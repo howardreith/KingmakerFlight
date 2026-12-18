@@ -1,0 +1,520 @@
+{
+  "stage": "C",
+  "tested": "7a8421023fd1e6f7c8d482eb6fe874956694f97d",
+  "product_dll": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+  "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+  "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+  "offline": [
+    651,
+    7,
+    87
+  ],
+  "generated": "2026-12-18T13:59:43Z",
+  "stacks": {
+    "Flight alone": {
+      "descent": {
+        "run": "20261218T134733Z-s13-fly-descent-open",
+        "scenario": "s13-fly-descent-open",
+        "stack": "Flight alone",
+        "commit": "7a84210",
+        "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+        "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+        "checks": "10/10",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "topHeight": 9.0,
+        "castEffectBuff": "KingmakerFlightFlyBuff",
+        "expiry": {
+          "from": 9.0,
+          "lossHeight": 9.0,
+          "measuredGameSeconds": 2.9789999999993597,
+          "expectedGameSeconds": 2.952756,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 9.00|landed|game seconds 2.979|clock 2.979|frames 75|expected 2.953",
+          "samples": 101,
+          "orderRefused": true,
+          "commandDuringDescent": "Fly|The Fly spell has ended: the character is drifting down to the ground.|True",
+          "refusal": "the Fly spell has ended: the character is drifting down to the ground",
+          "walk": true,
+          "endsSeen": [
+            1,
+            0,
+            0
+          ]
+        },
+        "dispel": {
+          "from": 5.63424,
+          "lossHeight": 5.63424,
+          "measuredGameSeconds": 1.8559999999997672,
+          "expectedGameSeconds": 1.848504,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Dispelled|from 6.00|landed|game seconds 1.976|clock 1.976|frames 50|expected 1.969",
+          "samples": 48,
+          "attempts": 1,
+          "failedRolls": 0,
+          "failedHeld": true
+        },
+        "recast": {
+          "recastAirborne": "Success",
+          "last": "Flight Tester|Other|released (no descent)",
+          "groundedAfterRecast": true,
+          "takeoffAgain": "Flight Tester|TakeOff|flying at 0.5 m.",
+          "tokenAgain": "KingmakerFlightFlyBuff"
+        },
+        "wings": {
+          "from": 3.0,
+          "lossHeight": 3.0,
+          "measuredGameSeconds": 0.989000000001397,
+          "expectedGameSeconds": 0.9842519,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 3.00|landed|game seconds 0.990|clock 0.989|frames 25|expected 0.984",
+          "samples": 51,
+          "effectBefore": "KingmakerFlightFlyBuff",
+          "wingsStillOn": true,
+          "wingsSource": "BuffWingsDraconicRed"
+        }
+      },
+      "turn": {
+        "run": "20261218T134923Z-s13-fly-descent-turn-open",
+        "scenario": "s13-fly-descent-turn-open",
+        "stack": "Flight alone",
+        "commit": "7a84210",
+        "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+        "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+        "checks": "9/9",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "order": {
+          "quoted": 10.0,
+          "spentMetres": 3.69718146,
+          "orderEnded": 1,
+          "legsAfter": 0,
+          "movedAfterLoss": 0.239899516,
+          "descending": true,
+          "orderRefused": true,
+          "clockStill": true,
+          "turnStillFlyers": true,
+          "refusal": "the Fly spell has ended: the character is drifting down to the ground"
+        },
+        "dispelDescent": {
+          "from": 3.32134342,
+          "measuredGameSeconds": 1.111,
+          "expectedGameSeconds": 1.0896796,
+          "clockSeconds": 0.0,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Dispelled|from 3.32|landed|game seconds 1.111|clock 0.000|frames 32|expected 1.090",
+          "turnsEnded": 0,
+          "samples": 29
+        },
+        "expiry": {
+          "from": 3.0,
+          "measuredGameSeconds": 0.987,
+          "expectedGameSeconds": 0.9842519,
+          "clockSeconds": 0.0,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 3.00|landed|game seconds 0.987|clock 0.000|frames 24|expected 0.984",
+          "turnsEnded": 2,
+          "samples": 26,
+          "recast": "cast by rule",
+          "height": 3.0,
+          "flyerTurn": true
+        },
+        "after": {
+          "flyerTurn": true,
+          "grounded": true,
+          "command": null,
+          "takeoffRefused": true,
+          "ended": true,
+          "turnsSeen": [
+            "Baron",
+            "Flight Tester"
+          ]
+        }
+      },
+      "regressions": [
+        {
+          "run": "20261218T135057Z-s13-fly-play-open",
+          "scenario": "s13-fly-play-open",
+          "stack": "Flight alone",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "19/19",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T135254Z-s13-fly-budget-pilot-open",
+          "scenario": "s13-fly-budget-pilot-open",
+          "stack": "Flight alone",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "27/27",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T135642Z-s09-destinations-loss-open",
+          "scenario": "s09-destinations-loss-open",
+          "stack": "Flight alone",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "8/8",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T135759Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Flight alone",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T135848Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Flight alone",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true
+        }
+      ]
+    },
+    "Call of the Wild 1.14.4c-2.1": {
+      "descent": {
+        "run": "20261218T133219Z-s13-fly-descent-open",
+        "scenario": "s13-fly-descent-open",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "7a84210",
+        "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+        "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+        "checks": "10/10",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "topHeight": 9.0,
+        "castEffectBuff": "FlyBuff",
+        "expiry": {
+          "from": 9.0,
+          "lossHeight": 9.0,
+          "measuredGameSeconds": 2.982000000003609,
+          "expectedGameSeconds": 2.952756,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 9.00|landed|game seconds 2.982|clock 2.982|frames 75|expected 2.953",
+          "samples": 101,
+          "orderRefused": true,
+          "commandDuringDescent": "Fly|The Fly spell has ended: the character is drifting down to the ground.|True",
+          "refusal": "the Fly spell has ended: the character is drifting down to the ground",
+          "walk": true,
+          "endsSeen": [
+            1,
+            0,
+            0
+          ]
+        },
+        "dispel": {
+          "from": 5.75616,
+          "lossHeight": 5.75616,
+          "measuredGameSeconds": 1.9110000000000582,
+          "expectedGameSeconds": 1.88850379,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Dispelled|from 6.00|landed|game seconds 1.990|clock 1.991|frames 50|expected 1.969",
+          "samples": 49,
+          "attempts": 4,
+          "failedRolls": 3,
+          "failedHeld": true
+        },
+        "recast": {
+          "recastAirborne": "Success",
+          "last": "Flight Tester|Other|released (no descent)",
+          "groundedAfterRecast": true,
+          "takeoffAgain": "Flight Tester|TakeOff|flying at 0.5 m.",
+          "tokenAgain": "FlyBuff"
+        },
+        "wings": {
+          "from": 3.0,
+          "lossHeight": 3.0,
+          "measuredGameSeconds": 0.9919999999983702,
+          "expectedGameSeconds": 0.9842519,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 3.00|landed|game seconds 0.991|clock 0.992|frames 25|expected 0.984",
+          "samples": 51,
+          "effectBefore": "FlyBuff",
+          "wingsStillOn": true,
+          "wingsSource": "BuffWingsDraconicRed"
+        }
+      },
+      "turn": {
+        "run": "20261218T133435Z-s13-fly-descent-turn-open",
+        "scenario": "s13-fly-descent-turn-open",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "7a84210",
+        "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+        "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+        "checks": "9/9",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "order": {
+          "quoted": 10.0,
+          "spentMetres": 3.83988786,
+          "orderEnded": 1,
+          "legsAfter": 0,
+          "movedAfterLoss": 0.243839979,
+          "descending": true,
+          "orderRefused": true,
+          "clockStill": true,
+          "turnStillFlyers": true,
+          "refusal": "the Fly spell has ended: the character is drifting down to the ground"
+        },
+        "dispelDescent": {
+          "from": 3.33522034,
+          "measuredGameSeconds": 1.118,
+          "expectedGameSeconds": 1.09423232,
+          "clockSeconds": 0.0,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Dispelled|from 3.34|landed|game seconds 1.118|clock 0.000|frames 28|expected 1.094",
+          "turnsEnded": 0,
+          "samples": 25
+        },
+        "expiry": {
+          "from": 3.0,
+          "measuredGameSeconds": 1.0,
+          "expectedGameSeconds": 0.9842519,
+          "clockSeconds": 0.0,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 3.00|landed|game seconds 1.000|clock 0.000|frames 22|expected 0.984",
+          "turnsEnded": 0,
+          "samples": 24,
+          "recast": "cast by rule",
+          "height": 3.0,
+          "flyerTurn": true
+        },
+        "after": {
+          "flyerTurn": true,
+          "grounded": true,
+          "command": null,
+          "takeoffRefused": true,
+          "ended": true,
+          "turnsSeen": [
+            "Baron",
+            "Baron",
+            "Kobold",
+            "Flight Tester"
+          ]
+        }
+      },
+      "regressions": [
+        {
+          "run": "20261218T133635Z-s13-fly-play-open",
+          "scenario": "s13-fly-play-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "19/19",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T133900Z-s13-fly-budget-pilot-open",
+          "scenario": "s13-fly-budget-pilot-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "27/27",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T134326Z-s09-destinations-loss-open",
+          "scenario": "s09-destinations-loss-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "8/8",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T134511Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T134626Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "7a84210",
+          "product": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+          "harness": "22cb83f7adbb786d32dde24d523c2a48532e8202e68ed7814859fe57777cef02",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true
+        }
+      ]
+    }
+  },
+  "failedAttempts": [
+    {
+      "run": "20261218T040556Z-s13-fly-descent-open",
+      "scenario": "s13-fly-descent-open",
+      "stack": "Flight alone",
+      "commit": "43a72e9",
+      "checks": "8/10",
+      "problems": [
+        "check failed: fly descent recast: a recast while airborne replaces the effect; the flight on the old one takes the existing free release (no descent), and the new effect takes off again",
+        "check failed: fly descent wings: with Wings on as well, the Fly flight's expiry descends on the spell (never moved onto the Wings); the Wings stay on and take off afterwards",
+        "required check missing: fly descent recast"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T040751Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "43a72e9",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T041657Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "c535b85",
+      "checks": "6/7",
+      "problems": [
+        "check failed: fly descent turn: the spell expiring mid-order ends the order at once (no further leg, no sideways move beyond its stop), its charge is settled once within its quote, and the flyer drifts down",
+        "required check missing: fly descent turn:",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T045414Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "03d798f",
+      "checks": "5/9",
+      "problems": [
+        "check failed: fly descent turn dispel: a dispel mid-order on the flyer's turn ends the order at once (no further leg, no sideways move), settles its charge once within its quote, and holds the flyer while the turn's time stands still, its orders refused",
+        "check failed: fly descent turn dispel descent: after the turn the flyer drifts down at 60 ft per round of game time, straight down, to the ground",
+        "check failed: fly descent turn expiry: the spell running out between turns drifts the flyer down at 60 ft per round of game time, straight down, to the ground"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T050155Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "6fedd0c",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T050213Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "6fedd0c",
+      "checks": "7/9",
+      "problems": [
+        "check failed: fly descent turn expiry: the spell running out between turns drifts the flyer down at 60 ft per round of game time, straight down, to the ground",
+        "check failed: fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground",
+        "required check missing: fly descent turn expiry"
+      ],
+      "reason": "retry: no runtime result (Steam start-up abort)"
+    },
+    {
+      "run": "20261218T053224Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "26bd1cd",
+      "checks": "8/9",
+      "problems": [
+        "check failed: fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground",
+        "required check missing: fly descent turn after",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T053805Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "bc96163",
+      "checks": "8/9",
+      "problems": [
+        "check failed: fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground with no Fly command",
+        "required check missing: fly descent turn after",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T122540Z-s13-fly-descent-turn-open",
+      "scenario": "s13-fly-descent-turn-open",
+      "stack": "Flight alone",
+      "commit": "08c1f02",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    }
+  ]
+}

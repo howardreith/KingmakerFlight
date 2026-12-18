@@ -1,0 +1,3132 @@
+{
+ "scenario": "s13-fly-descent-open",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [
+   "CallOfTheWild"
+  ],
+  "loadedMods": [
+   "CallOfTheWild",
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [
+   {
+    "id": "CallOfTheWild",
+    "version": "1.14.4c-2.1",
+    "active": true,
+    "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedLocation": "<path>",
+    "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedMvid": "u4",
+    "stagedMvid": "u4",
+    "matchesReceipt": true
+   }
+  ],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+  "active": true,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "data": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.2,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.3,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.3,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 10.3,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7094461,
+      "modelBoundsMaxY": 2.72377443,
+      "modelLowestAboveSurface": -0.143195868
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7037939,
+      "modelBoundsMaxY": 2.66431284,
+      "modelLowestAboveSurface": -0.1300894
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "name": "fly descent setup: the Wizard's Fly on the main character, airborne on it at the highest legal height (9 m, else 6 m)",
+   "passed": true,
+   "data": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u5|5|299.172|True|False|True|True|143584256"
+     ],
+     "slotsLeft": 1
+    },
+    "wizardSlotsLeft": 1,
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "topHeight": 9.0
+   }
+  },
+  {
+   "name": "fly descent expiry: when the spell expires the flyer keeps its owner and drifts down at 60 ft per round of game time (within 0.35 s of height / 3.048), straight down, refusing orders meanwhile, and is released on the ground",
+   "passed": true,
+   "data": {
+    "shortened": true,
+    "samples": [
+     [
+      43259.673,
+      9.0,
+      false
+     ],
+     [
+      43259.713,
+      9.0,
+      false
+     ],
+     [
+      43259.753,
+      9.0,
+      false
+     ],
+     [
+      43259.793,
+      9.0,
+      false
+     ],
+     [
+      43259.833,
+      9.0,
+      false
+     ],
+     [
+      43259.873,
+      9.0,
+      false
+     ],
+     [
+      43259.913,
+      9.0,
+      false
+     ],
+     [
+      43259.953,
+      9.0,
+      false
+     ],
+     [
+      43259.993,
+      9.0,
+      false
+     ],
+     [
+      43260.033,
+      9.0,
+      false
+     ],
+     [
+      43260.073,
+      9.0,
+      false
+     ],
+     [
+      43260.113,
+      9.0,
+      false
+     ],
+     [
+      43260.153,
+      9.0,
+      false
+     ],
+     [
+      43260.193,
+      9.0,
+      false
+     ],
+     [
+      43260.233,
+      9.0,
+      false
+     ],
+     [
+      43260.273,
+      9.0,
+      false
+     ],
+     [
+      43260.309,
+      9.0,
+      false
+     ],
+     [
+      43260.349,
+      9.0,
+      false
+     ],
+     [
+      43260.389,
+      9.0,
+      false
+     ],
+     [
+      43260.429,
+      9.0,
+      false
+     ],
+     [
+      43260.469,
+      9.0,
+      false
+     ],
+     [
+      43260.509,
+      9.0,
+      false
+     ],
+     [
+      43260.549,
+      9.0,
+      false
+     ],
+     [
+      43260.589,
+      9.0,
+      false
+     ],
+     [
+      43260.626,
+      9.0,
+      false
+     ],
+     [
+      43260.666,
+      9.0,
+      true
+     ],
+     [
+      43260.706,
+      8.878,
+      true
+     ],
+     [
+      43260.746,
+      8.756,
+      true
+     ],
+     [
+      43260.786,
+      8.634,
+      true
+     ],
+     [
+      43260.823,
+      8.512,
+      true
+     ],
+     [
+      43260.863,
+      8.401,
+      true
+     ],
+     [
+      43260.903,
+      8.279,
+      true
+     ],
+     [
+      43260.943,
+      8.157,
+      true
+     ],
+     [
+      43260.983,
+      8.035,
+      true
+     ],
+     [
+      43261.023,
+      7.913,
+      true
+     ],
+     [
+      43261.063,
+      7.791,
+      true
+     ],
+     [
+      43261.103,
+      7.669,
+      true
+     ],
+     [
+      43261.143,
+      7.547,
+      true
+     ],
+     [
+      43261.183,
+      7.425,
+      true
+     ],
+     [
+      43261.223,
+      7.304,
+      true
+     ],
+     [
+      43261.263,
+      7.182,
+      true
+     ],
+     [
+      43261.303,
+      7.06,
+      true
+     ],
+     [
+      43261.343,
+      6.938,
+      true
+     ],
+     [
+      43261.383,
+      6.816,
+      true
+     ],
+     [
+      43261.423,
+      6.694,
+      true
+     ],
+     [
+      43261.463,
+      6.572,
+      true
+     ],
+     [
+      43261.503,
+      6.45,
+      true
+     ],
+     [
+      43261.543,
+      6.328,
+      true
+     ],
+     [
+      43261.583,
+      6.206,
+      true
+     ],
+     [
+      43261.623,
+      6.084,
+      true
+     ],
+     [
+      43261.663,
+      5.962,
+      true
+     ],
+     [
+      43261.703,
+      5.841,
+      true
+     ],
+     [
+      43261.743,
+      5.719,
+      true
+     ],
+     [
+      43261.783,
+      5.597,
+      true
+     ],
+     [
+      43261.823,
+      5.475,
+      true
+     ],
+     [
+      43261.863,
+      5.353,
+      true
+     ],
+     [
+      43261.903,
+      5.231,
+      true
+     ],
+     [
+      43261.943,
+      5.109,
+      true
+     ],
+     [
+      43261.983,
+      4.987,
+      true
+     ],
+     [
+      43262.018,
+      4.865,
+      true
+     ],
+     [
+      43262.054,
+      4.757,
+      true
+     ],
+     [
+      43262.094,
+      4.647,
+      true
+     ],
+     [
+      43262.134,
+      4.525,
+      true
+     ],
+     [
+      43262.174,
+      4.403,
+      true
+     ],
+     [
+      43262.214,
+      4.282,
+      true
+     ],
+     [
+      43262.252,
+      4.16,
+      true
+     ],
+     [
+      43262.292,
+      4.045,
+      true
+     ],
+     [
+      43262.331,
+      3.923,
+      true
+     ],
+     [
+      43262.371,
+      3.804,
+      true
+     ],
+     [
+      43262.411,
+      3.683,
+      true
+     ],
+     [
+      43262.448,
+      3.561,
+      true
+     ],
+     [
+      43262.488,
+      3.448,
+      true
+     ],
+     [
+      43262.528,
+      3.326,
+      true
+     ],
+     [
+      43262.568,
+      3.204,
+      true
+     ],
+     [
+      43262.608,
+      3.082,
+      true
+     ],
+     [
+      43262.648,
+      2.96,
+      true
+     ],
+     [
+      43262.688,
+      2.838,
+      true
+     ],
+     [
+      43262.728,
+      2.716,
+      true
+     ],
+     [
+      43262.768,
+      2.595,
+      true
+     ],
+     [
+      43262.808,
+      2.473,
+      true
+     ],
+     [
+      43262.848,
+      2.351,
+      true
+     ],
+     [
+      43262.888,
+      2.229,
+      true
+     ],
+     [
+      43262.928,
+      2.107,
+      true
+     ],
+     [
+      43262.968,
+      1.985,
+      true
+     ],
+     [
+      43263.008,
+      1.863,
+      true
+     ],
+     [
+      43263.048,
+      1.741,
+      true
+     ],
+     [
+      43263.088,
+      1.619,
+      true
+     ],
+     [
+      43263.128,
+      1.497,
+      true
+     ],
+     [
+      43263.168,
+      1.375,
+      true
+     ],
+     [
+      43263.208,
+      1.253,
+      true
+     ],
+     [
+      43263.248,
+      1.132,
+      true
+     ],
+     [
+      43263.288,
+      1.01,
+      true
+     ],
+     [
+      43263.328,
+      0.888,
+      true
+     ],
+     [
+      43263.368,
+      0.766,
+      true
+     ],
+     [
+      43263.408,
+      0.644,
+      true
+     ],
+     [
+      43263.448,
+      0.522,
+      true
+     ],
+     [
+      43263.488,
+      0.5,
+      true
+     ],
+     [
+      43263.528,
+      0.5,
+      true
+     ],
+     [
+      43263.568,
+      0.5,
+      true
+     ],
+     [
+      43263.608,
+      0.5,
+      true
+     ],
+     [
+      43263.648,
+      -1.0,
+      true
+     ]
+    ],
+    "lossHeight": 9.0,
+    "orderDuringDescent": {
+     "action": "ascend",
+     "accepted": false,
+     "refusal": "the Fly spell has ended: the character is drifting down to the ground",
+     "altitudeBefore": null,
+     "altitudeAfter": 7.91315269,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "ascend refused: the Fly spell has ended: the character is drifting down to the ground at 7.91 m"
+    },
+    "commandDuringDescent": "3|Fly|The Fly spell has ended: the character is drifting down to the ground.|True",
+    "orderRefused": true,
+    "from": 9.0,
+    "measuredGameSeconds": 2.982000000003609,
+    "expectedGameSeconds": 2.952756,
+    "monotonic": true,
+    "drift": 0.0,
+    "grounded": true,
+    "last": "Flight Tester|Expired|from 9.00|landed|game seconds 2.982|clock 2.982|frames 75|expected 2.953",
+    "endsSeen": [
+     1,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "fly descent walk: after the descent the character walks away on the ground",
+   "passed": true,
+   "data": {
+    "finished": true,
+    "result": "Success",
+    "moved": 1.59731245,
+    "flyHeight": 0.0,
+    "ok": true
+   }
+  },
+  {
+   "name": "fly descent dispel: a failed Dispel Magic leaves the flight as it was; the successful one starts the same descent to the ground",
+   "passed": true,
+   "data": {
+    "recast": "Success",
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "attempts": [
+     {
+      "ability": "DispelMagicTarget",
+      "caster": "Baron",
+      "guid": "143775c49ae6b7446b805d3b2e702298",
+      "result": "cast",
+      "spellLevel": 0,
+      "success": false,
+      "heldAfterFailure": true
+     },
+     {
+      "ability": "DispelMagicTarget",
+      "caster": "Baron",
+      "guid": "143775c49ae6b7446b805d3b2e702298",
+      "result": "cast",
+      "spellLevel": 0,
+      "success": false,
+      "heldAfterFailure": true
+     },
+     {
+      "ability": "DispelMagicTarget",
+      "caster": "Baron",
+      "guid": "143775c49ae6b7446b805d3b2e702298",
+      "result": "cast",
+      "spellLevel": 0,
+      "success": false,
+      "heldAfterFailure": true
+     },
+     {
+      "ability": "DispelMagicTarget",
+      "caster": "Baron",
+      "guid": "143775c49ae6b7446b805d3b2e702298",
+      "result": "cast",
+      "spellLevel": 0,
+      "success": true
+     }
+    ],
+    "samples": [
+     [
+      43272.504,
+      5.756,
+      true
+     ],
+     [
+      43272.544,
+      5.634,
+      true
+     ],
+     [
+      43272.584,
+      5.512,
+      true
+     ],
+     [
+      43272.624,
+      5.39,
+      true
+     ],
+     [
+      43272.664,
+      5.268,
+      true
+     ],
+     [
+      43272.704,
+      5.147,
+      true
+     ],
+     [
+      43272.744,
+      5.025,
+      true
+     ],
+     [
+      43272.784,
+      4.903,
+      true
+     ],
+     [
+      43272.824,
+      4.781,
+      true
+     ],
+     [
+      43272.864,
+      4.659,
+      true
+     ],
+     [
+      43272.902,
+      4.537,
+      true
+     ],
+     [
+      43272.942,
+      4.421,
+      true
+     ],
+     [
+      43272.982,
+      4.299,
+      true
+     ],
+     [
+      43273.022,
+      4.177,
+      true
+     ],
+     [
+      43273.062,
+      4.055,
+      true
+     ],
+     [
+      43273.102,
+      3.933,
+      true
+     ],
+     [
+      43273.142,
+      3.811,
+      true
+     ],
+     [
+      43273.182,
+      3.689,
+      true
+     ],
+     [
+      43273.222,
+      3.567,
+      true
+     ],
+     [
+      43273.262,
+      3.445,
+      true
+     ],
+     [
+      43273.302,
+      3.323,
+      true
+     ],
+     [
+      43273.342,
+      3.201,
+      true
+     ],
+     [
+      43273.382,
+      3.079,
+      true
+     ],
+     [
+      43273.422,
+      2.957,
+      true
+     ],
+     [
+      43273.462,
+      2.836,
+      true
+     ],
+     [
+      43273.502,
+      2.714,
+      true
+     ],
+     [
+      43273.542,
+      2.592,
+      true
+     ],
+     [
+      43273.582,
+      2.47,
+      true
+     ],
+     [
+      43273.622,
+      2.348,
+      true
+     ],
+     [
+      43273.662,
+      2.226,
+      true
+     ],
+     [
+      43273.702,
+      2.104,
+      true
+     ],
+     [
+      43273.742,
+      1.982,
+      true
+     ],
+     [
+      43273.782,
+      1.86,
+      true
+     ],
+     [
+      43273.822,
+      1.738,
+      true
+     ],
+     [
+      43273.862,
+      1.616,
+      true
+     ],
+     [
+      43273.899,
+      1.494,
+      true
+     ],
+     [
+      43273.939,
+      1.383,
+      true
+     ],
+     [
+      43273.979,
+      1.261,
+      true
+     ],
+     [
+      43274.019,
+      1.139,
+      true
+     ],
+     [
+      43274.059,
+      1.017,
+      true
+     ],
+     [
+      43274.095,
+      0.895,
+      true
+     ],
+     [
+      43274.135,
+      0.786,
+      true
+     ],
+     [
+      43274.175,
+      0.664,
+      true
+     ],
+     [
+      43274.215,
+      0.543,
+      true
+     ],
+     [
+      43274.255,
+      0.5,
+      true
+     ],
+     [
+      43274.295,
+      0.5,
+      true
+     ],
+     [
+      43274.335,
+      0.5,
+      true
+     ],
+     [
+      43274.375,
+      0.5,
+      true
+     ],
+     [
+      43274.415,
+      -1.0,
+      true
+     ]
+    ],
+    "lossHeight": 5.75616,
+    "from": 5.75616,
+    "measuredGameSeconds": 1.9110000000000582,
+    "expectedGameSeconds": 1.88850379,
+    "monotonic": true,
+    "drift": 0.0,
+    "grounded": true,
+    "last": "Flight Tester|Dispelled|from 6.00|landed|game seconds 1.990|clock 1.991|frames 50|expected 1.969",
+    "failedRolls": 3
+   }
+  },
+  {
+   "name": "fly descent recast: a recast while airborne replaces the effect; the flight on the old one takes the existing free release (no descent), and the new effect takes off again",
+   "passed": true,
+   "data": {
+    "firstRested": "test setup: prepared again and rested",
+    "first": "Success",
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "recastAirborne": "Success",
+    "last": "Flight Tester|Other|released (no descent)",
+    "groundedAfterRecast": true,
+    "effects": [
+     "CallOfTheWild|FlyBuff|u5|5|297.9|True|False|True|True|1189593216"
+    ],
+    "takeoffAgain": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "tokenAgain": "FlyBuff#4"
+   }
+  },
+  {
+   "name": "fly descent wings: with Wings on as well, the Fly flight's expiry descends on the spell (never moved onto the Wings); the Wings stay on and take off afterwards",
+   "passed": true,
+   "data": {
+    "tokenBefore": "FlyBuff#4",
+    "shortened": true,
+    "samples": [
+     [
+      43286.545,
+      3.0,
+      false
+     ],
+     [
+      43286.585,
+      3.0,
+      false
+     ],
+     [
+      43286.625,
+      3.0,
+      false
+     ],
+     [
+      43286.665,
+      3.0,
+      false
+     ],
+     [
+      43286.705,
+      3.0,
+      false
+     ],
+     [
+      43286.745,
+      3.0,
+      false
+     ],
+     [
+      43286.785,
+      3.0,
+      false
+     ],
+     [
+      43286.825,
+      3.0,
+      false
+     ],
+     [
+      43286.865,
+      3.0,
+      false
+     ],
+     [
+      43286.901,
+      3.0,
+      false
+     ],
+     [
+      43286.941,
+      3.0,
+      false
+     ],
+     [
+      43286.981,
+      3.0,
+      false
+     ],
+     [
+      43287.021,
+      3.0,
+      false
+     ],
+     [
+      43287.061,
+      3.0,
+      false
+     ],
+     [
+      43287.101,
+      3.0,
+      false
+     ],
+     [
+      43287.141,
+      3.0,
+      false
+     ],
+     [
+      43287.177,
+      3.0,
+      false
+     ],
+     [
+      43287.214,
+      3.0,
+      false
+     ],
+     [
+      43287.254,
+      3.0,
+      false
+     ],
+     [
+      43287.294,
+      3.0,
+      false
+     ],
+     [
+      43287.334,
+      3.0,
+      false
+     ],
+     [
+      43287.374,
+      3.0,
+      false
+     ],
+     [
+      43287.414,
+      3.0,
+      false
+     ],
+     [
+      43287.454,
+      3.0,
+      false
+     ],
+     [
+      43287.494,
+      3.0,
+      false
+     ],
+     [
+      43287.534,
+      3.0,
+      true
+     ],
+     [
+      43287.574,
+      2.878,
+      true
+     ],
+     [
+      43287.614,
+      2.757,
+      true
+     ],
+     [
+      43287.654,
+      2.635,
+      true
+     ],
+     [
+      43287.694,
+      2.513,
+      true
+     ],
+     [
+      43287.734,
+      2.392,
+      true
+     ],
+     [
+      43287.774,
+      2.27,
+      true
+     ],
+     [
+      43287.814,
+      2.148,
+      true
+     ],
+     [
+      43287.854,
+      2.026,
+      true
+     ],
+     [
+      43287.894,
+      1.904,
+      true
+     ],
+     [
+      43287.931,
+      1.782,
+      true
+     ],
+     [
+      43287.971,
+      1.671,
+      true
+     ],
+     [
+      43288.008,
+      1.549,
+      true
+     ],
+     [
+      43288.048,
+      1.435,
+      true
+     ],
+     [
+      43288.088,
+      1.313,
+      true
+     ],
+     [
+      43288.128,
+      1.191,
+      true
+     ],
+     [
+      43288.168,
+      1.069,
+      true
+     ],
+     [
+      43288.208,
+      0.947,
+      true
+     ],
+     [
+      43288.248,
+      0.826,
+      true
+     ],
+     [
+      43288.288,
+      0.704,
+      true
+     ],
+     [
+      43288.328,
+      0.582,
+      true
+     ],
+     [
+      43288.368,
+      0.5,
+      true
+     ],
+     [
+      43288.408,
+      0.5,
+      true
+     ],
+     [
+      43288.446,
+      0.5,
+      true
+     ],
+     [
+      43288.486,
+      0.5,
+      true
+     ],
+     [
+      43288.526,
+      -1.0,
+      true
+     ]
+    ],
+    "lossHeight": 3.0,
+    "from": 3.0,
+    "measuredGameSeconds": 0.9919999999983702,
+    "expectedGameSeconds": 0.9842519,
+    "monotonic": true,
+    "drift": 0.0,
+    "grounded": true,
+    "last": "Flight Tester|Expired|from 3.00|landed|game seconds 0.991|clock 0.992|frames 25|expected 0.984",
+    "wingsStillOn": true,
+    "wingsTakeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": 0.5,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "takeoff ok at 0.5 m"
+    },
+    "wingsSource": "BuffWingsDraconicRed#5"
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -10.6772,
+    0.8219,
+    0.0164
+   ],
+   "view": [
+    -10.6772,
+    0.8219,
+    0.0164
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.821865737,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -10.6772,
+    0.8219,
+    0.0164
+   ],
+   "modelBoundsMinY": 0.66835165,
+   "modelBoundsMaxY": 2.679276,
+   "modelLowestAboveSurface": -0.153514087
+  },
+  "restoreScreenEdgeScrolling": "done",
+  "landFlyDescent": "done",
+  "restorePilotEquipment": "done",
+  "landBody-wizard": "done",
+  "removeWingsfly-descent": "done",
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 0,
+   "partyHitPointsRestored": 0
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [
+   "Akiros Insmort",
+   "Jhod Kavken",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Kressle"
+  ],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": false,
+  "unloadAttempted": false,
+  "productActivationUndone": false,
+  "productActive": true,
+  "restoreProductActivation": "done",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "paused": false,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -10.6772,
+    0.8219,
+    0.0164
+   ],
+   "view": [
+    -10.6772,
+    0.8219,
+    0.0164
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.821865737,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -10.6772,
+    0.8219,
+    0.0164
+   ],
+   "modelBoundsMinY": 0.66835165,
+   "modelBoundsMaxY": 2.679276,
+   "modelLowestAboveSurface": -0.153514087
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": [
+   "13:33:38.794 takeoff u1 altitude=0.5",
+   "13:33:40.031 altitude u1 altitude=9",
+   "13:33:45.375 altitude u1 altitude=8.878",
+   "13:33:45.420 altitude u1 altitude=8.756",
+   "13:33:45.466 altitude u1 altitude=8.634",
+   "13:33:45.503 altitude u1 altitude=8.512",
+   "13:33:45.549 altitude u1 altitude=8.401",
+   "13:33:45.593 altitude u1 altitude=8.279",
+   "13:33:45.653 altitude u1 altitude=8.157",
+   "13:33:45.704 altitude u1 altitude=8.035",
+   "13:33:45.754 altitude u1 altitude=7.913",
+   "13:33:45.802 altitude u1 altitude=7.791",
+   "13:33:45.857 altitude u1 altitude=7.669",
+   "13:33:45.909 altitude u1 altitude=7.547",
+   "13:33:45.961 altitude u1 altitude=7.425",
+   "13:33:46.020 altitude u1 altitude=7.304",
+   "13:33:46.078 altitude u1 altitude=7.182",
+   "13:33:46.132 altitude u1 altitude=7.06",
+   "13:33:46.181 altitude u1 altitude=6.938",
+   "13:33:46.231 altitude u1 altitude=6.816",
+   "13:33:46.286 altitude u1 altitude=6.694",
+   "13:33:46.328 altitude u1 altitude=6.572",
+   "13:33:46.373 altitude u1 altitude=6.45",
+   "13:33:46.431 altitude u1 altitude=6.328",
+   "13:33:46.487 altitude u1 altitude=6.206",
+   "13:33:46.541 altitude u1 altitude=6.084",
+   "13:33:46.594 altitude u1 altitude=5.962",
+   "13:33:46.645 altitude u1 altitude=5.841",
+   "13:33:46.692 altitude u1 altitude=5.719",
+   "13:33:46.753 altitude u1 altitude=5.597",
+   "13:33:46.801 altitude u1 altitude=5.475",
+   "13:33:46.847 altitude u1 altitude=5.353",
+   "13:33:46.908 altitude u1 altitude=5.231",
+   "13:33:46.959 altitude u1 altitude=5.109",
+   "13:33:47.002 altitude u1 altitude=4.987",
+   "13:33:47.037 altitude u1 altitude=4.865",
+   "13:33:47.073 altitude u1 altitude=4.757",
+   "13:33:47.119 altitude u1 altitude=4.647",
+   "13:33:47.160 altitude u1 altitude=4.525",
+   "13:33:47.210 altitude u1 altitude=4.403",
+   "13:33:47.272 altitude u1 altitude=4.282",
+   "13:33:47.310 altitude u1 altitude=4.16",
+   "13:33:47.356 altitude u1 altitude=4.045",
+   "13:33:47.397 altitude u1 altitude=3.923",
+   "13:33:47.451 altitude u1 altitude=3.804",
+   "13:33:47.503 altitude u1 altitude=3.683",
+   "13:33:47.539 altitude u1 altitude=3.561",
+   "13:33:47.584 altitude u1 altitude=3.448",
+   "13:33:47.635 altitude u1 altitude=3.326",
+   "13:33:47.678 altitude u1 altitude=3.204",
+   "13:33:47.734 altitude u1 altitude=3.082",
+   "13:33:47.786 altitude u1 altitude=2.96",
+   "13:33:47.843 altitude u1 altitude=2.838",
+   "13:33:47.896 altitude u1 altitude=2.716",
+   "13:33:47.957 altitude u1 altitude=2.595",
+   "13:33:48.010 altitude u1 altitude=2.473",
+   "13:33:48.071 altitude u1 altitude=2.351",
+   "13:33:48.112 altitude u1 altitude=2.229",
+   "13:33:48.160 altitude u1 altitude=2.107",
+   "13:33:48.211 altitude u1 altitude=1.985",
+   "13:33:48.271 altitude u1 altitude=1.863",
+   "13:33:48.331 altitude u1 altitude=1.741",
+   "13:33:48.383 altitude u1 altitude=1.619",
+   "13:33:48.429 altitude u1 altitude=1.497",
+   "13:33:48.477 altitude u1 altitude=1.375",
+   "13:33:48.532 altitude u1 altitude=1.253",
+   "13:33:48.589 altitude u1 altitude=1.132",
+   "13:33:48.648 altitude u1 altitude=1.01",
+   "13:33:48.704 altitude u1 altitude=0.888",
+   "13:33:48.765 altitude u1 altitude=0.766",
+   "13:33:48.818 altitude u1 altitude=0.644",
+   "13:33:48.878 altitude u1 altitude=0.522",
+   "13:33:48.944 altitude u1 altitude=0.5",
+   "13:33:49.142 released u1 altitude=0 (SourceLost)",
+   "13:33:54.728 takeoff u1 altitude=0.5",
+   "13:33:55.966 altitude u1 altitude=6",
+   "13:33:59.989 altitude u1 altitude=5.878",
+   "13:34:00.031 altitude u1 altitude=5.756",
+   "13:34:00.070 altitude u1 altitude=5.634",
+   "13:34:00.118 altitude u1 altitude=5.512",
+   "13:34:00.178 altitude u1 altitude=5.39",
+   "13:34:00.226 altitude u1 altitude=5.268",
+   "13:34:00.270 altitude u1 altitude=5.147",
+   "13:34:00.316 altitude u1 altitude=5.025",
+   "13:34:00.363 altitude u1 altitude=4.903",
+   "13:34:00.410 altitude u1 altitude=4.781",
+   "13:34:00.452 altitude u1 altitude=4.659",
+   "13:34:00.491 altitude u1 altitude=4.537",
+   "13:34:00.533 altitude u1 altitude=4.421",
+   "13:34:00.576 altitude u1 altitude=4.299",
+   "13:34:00.616 altitude u1 altitude=4.177",
+   "13:34:00.663 altitude u1 altitude=4.055",
+   "13:34:00.717 altitude u1 altitude=3.933",
+   "13:34:00.766 altitude u1 altitude=3.811",
+   "13:34:00.819 altitude u1 altitude=3.689",
+   "13:34:00.875 altitude u1 altitude=3.567",
+   "13:34:00.926 altitude u1 altitude=3.445",
+   "13:34:00.967 altitude u1 altitude=3.323",
+   "13:34:01.026 altitude u1 altitude=3.201",
+   "13:34:01.088 altitude u1 altitude=3.079",
+   "13:34:01.148 altitude u1 altitude=2.957",
+   "13:34:01.204 altitude u1 altitude=2.836",
+   "13:34:01.267 altitude u1 altitude=2.714",
+   "13:34:01.315 altitude u1 altitude=2.592",
+   "13:34:01.377 altitude u1 altitude=2.47",
+   "13:34:01.437 altitude u1 altitude=2.348",
+   "13:34:01.493 altitude u1 altitude=2.226",
+   "13:34:01.533 altitude u1 altitude=2.104",
+   "13:34:01.580 altitude u1 altitude=1.982",
+   "13:34:01.636 altitude u1 altitude=1.86",
+   "13:34:01.696 altitude u1 altitude=1.738",
+   "13:34:01.752 altitude u1 altitude=1.616",
+   "13:34:01.789 altitude u1 altitude=1.494",
+   "13:34:01.832 altitude u1 altitude=1.383",
+   "13:34:01.888 altitude u1 altitude=1.261",
+   "13:34:01.934 altitude u1 altitude=1.139",
+   "13:34:01.982 altitude u1 altitude=1.017",
+   "13:34:02.018 altitude u1 altitude=0.895",
+   "13:34:02.059 altitude u1 altitude=0.786",
+   "13:34:02.100 altitude u1 altitude=0.664",
+   "13:34:02.152 altitude u1 altitude=0.543",
+   "13:34:02.193 altitude u1 altitude=0.5",
+   "13:34:02.401 released u1 altitude=0 (SourceLost)",
+   "13:34:05.635 takeoff u1 altitude=0.5",
+   "13:34:06.862 altitude u1 altitude=3",
+   "13:34:10.594 released u1 altitude=0 (SourceLost)",
+   "13:34:13.231 takeoff u1 altitude=0.5",
+   "13:34:15.955 altitude u1 altitude=3",
+   "13:34:18.516 altitude u1 altitude=2.878",
+   "13:34:18.562 altitude u1 altitude=2.757",
+   "13:34:18.617 altitude u1 altitude=2.635",
+   "13:34:18.672 altitude u1 altitude=2.513",
+   "13:34:18.722 altitude u1 altitude=2.392",
+   "13:34:18.764 altitude u1 altitude=2.27",
+   "13:34:18.821 altitude u1 altitude=2.148",
+   "13:34:18.878 altitude u1 altitude=2.026",
+   "13:34:18.935 altitude u1 altitude=1.904",
+   "13:34:18.971 altitude u1 altitude=1.782",
+   "13:34:19.025 altitude u1 altitude=1.671",
+   "13:34:19.062 altitude u1 altitude=1.549",
+   "13:34:19.105 altitude u1 altitude=1.435",
+   "13:34:19.167 altitude u1 altitude=1.313",
+   "13:34:19.219 altitude u1 altitude=1.191",
+   "13:34:19.262 altitude u1 altitude=1.069",
+   "13:34:19.308 altitude u1 altitude=0.947",
+   "13:34:19.367 altitude u1 altitude=0.826",
+   "13:34:19.417 altitude u1 altitude=0.704",
+   "13:34:19.462 altitude u1 altitude=0.582",
+   "13:34:19.513 altitude u1 altitude=0.5",
+   "13:34:19.691 released u1 altitude=0 (SourceLost)",
+   "13:34:19.977 takeoff u1 altitude=0.5",
+   "13:34:21.186 released u1 altitude=0 (Landed)"
+  ]
+ },
+ "stages": [
+  {
+   "label": "open-area",
+   "openArea": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.2,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.3,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.3,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 10.3,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7094461,
+      "modelBoundsMaxY": 2.72377443,
+      "modelLowestAboveSurface": -0.143195868
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7037939,
+      "modelBoundsMaxY": 2.66431284,
+      "modelLowestAboveSurface": -0.1300894
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "label": "fly-descent",
+   "record": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u5|5|299.172|True|False|True|True|143584256"
+     ],
+     "slotsLeft": 1
+    },
+    "wizardSlotsLeft": 1,
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "topHeight": 9.0,
+    "expiry": {
+     "shortened": true,
+     "samples": [
+      [
+       43259.673,
+       9.0,
+       false
+      ],
+      [
+       43259.713,
+       9.0,
+       false
+      ],
+      [
+       43259.753,
+       9.0,
+       false
+      ],
+      [
+       43259.793,
+       9.0,
+       false
+      ],
+      [
+       43259.833,
+       9.0,
+       false
+      ],
+      [
+       43259.873,
+       9.0,
+       false
+      ],
+      [
+       43259.913,
+       9.0,
+       false
+      ],
+      [
+       43259.953,
+       9.0,
+       false
+      ],
+      [
+       43259.993,
+       9.0,
+       false
+      ],
+      [
+       43260.033,
+       9.0,
+       false
+      ],
+      [
+       43260.073,
+       9.0,
+       false
+      ],
+      [
+       43260.113,
+       9.0,
+       false
+      ],
+      [
+       43260.153,
+       9.0,
+       false
+      ],
+      [
+       43260.193,
+       9.0,
+       false
+      ],
+      [
+       43260.233,
+       9.0,
+       false
+      ],
+      [
+       43260.273,
+       9.0,
+       false
+      ],
+      [
+       43260.309,
+       9.0,
+       false
+      ],
+      [
+       43260.349,
+       9.0,
+       false
+      ],
+      [
+       43260.389,
+       9.0,
+       false
+      ],
+      [
+       43260.429,
+       9.0,
+       false
+      ],
+      [
+       43260.469,
+       9.0,
+       false
+      ],
+      [
+       43260.509,
+       9.0,
+       false
+      ],
+      [
+       43260.549,
+       9.0,
+       false
+      ],
+      [
+       43260.589,
+       9.0,
+       false
+      ],
+      [
+       43260.626,
+       9.0,
+       false
+      ],
+      [
+       43260.666,
+       9.0,
+       true
+      ],
+      [
+       43260.706,
+       8.878,
+       true
+      ],
+      [
+       43260.746,
+       8.756,
+       true
+      ],
+      [
+       43260.786,
+       8.634,
+       true
+      ],
+      [
+       43260.823,
+       8.512,
+       true
+      ],
+      [
+       43260.863,
+       8.401,
+       true
+      ],
+      [
+       43260.903,
+       8.279,
+       true
+      ],
+      [
+       43260.943,
+       8.157,
+       true
+      ],
+      [
+       43260.983,
+       8.035,
+       true
+      ],
+      [
+       43261.023,
+       7.913,
+       true
+      ],
+      [
+       43261.063,
+       7.791,
+       true
+      ],
+      [
+       43261.103,
+       7.669,
+       true
+      ],
+      [
+       43261.143,
+       7.547,
+       true
+      ],
+      [
+       43261.183,
+       7.425,
+       true
+      ],
+      [
+       43261.223,
+       7.304,
+       true
+      ],
+      [
+       43261.263,
+       7.182,
+       true
+      ],
+      [
+       43261.303,
+       7.06,
+       true
+      ],
+      [
+       43261.343,
+       6.938,
+       true
+      ],
+      [
+       43261.383,
+       6.816,
+       true
+      ],
+      [
+       43261.423,
+       6.694,
+       true
+      ],
+      [
+       43261.463,
+       6.572,
+       true
+      ],
+      [
+       43261.503,
+       6.45,
+       true
+      ],
+      [
+       43261.543,
+       6.328,
+       true
+      ],
+      [
+       43261.583,
+       6.206,
+       true
+      ],
+      [
+       43261.623,
+       6.084,
+       true
+      ],
+      [
+       43261.663,
+       5.962,
+       true
+      ],
+      [
+       43261.703,
+       5.841,
+       true
+      ],
+      [
+       43261.743,
+       5.719,
+       true
+      ],
+      [
+       43261.783,
+       5.597,
+       true
+      ],
+      [
+       43261.823,
+       5.475,
+       true
+      ],
+      [
+       43261.863,
+       5.353,
+       true
+      ],
+      [
+       43261.903,
+       5.231,
+       true
+      ],
+      [
+       43261.943,
+       5.109,
+       true
+      ],
+      [
+       43261.983,
+       4.987,
+       true
+      ],
+      [
+       43262.018,
+       4.865,
+       true
+      ],
+      [
+       43262.054,
+       4.757,
+       true
+      ],
+      [
+       43262.094,
+       4.647,
+       true
+      ],
+      [
+       43262.134,
+       4.525,
+       true
+      ],
+      [
+       43262.174,
+       4.403,
+       true
+      ],
+      [
+       43262.214,
+       4.282,
+       true
+      ],
+      [
+       43262.252,
+       4.16,
+       true
+      ],
+      [
+       43262.292,
+       4.045,
+       true
+      ],
+      [
+       43262.331,
+       3.923,
+       true
+      ],
+      [
+       43262.371,
+       3.804,
+       true
+      ],
+      [
+       43262.411,
+       3.683,
+       true
+      ],
+      [
+       43262.448,
+       3.561,
+       true
+      ],
+      [
+       43262.488,
+       3.448,
+       true
+      ],
+      [
+       43262.528,
+       3.326,
+       true
+      ],
+      [
+       43262.568,
+       3.204,
+       true
+      ],
+      [
+       43262.608,
+       3.082,
+       true
+      ],
+      [
+       43262.648,
+       2.96,
+       true
+      ],
+      [
+       43262.688,
+       2.838,
+       true
+      ],
+      [
+       43262.728,
+       2.716,
+       true
+      ],
+      [
+       43262.768,
+       2.595,
+       true
+      ],
+      [
+       43262.808,
+       2.473,
+       true
+      ],
+      [
+       43262.848,
+       2.351,
+       true
+      ],
+      [
+       43262.888,
+       2.229,
+       true
+      ],
+      [
+       43262.928,
+       2.107,
+       true
+      ],
+      [
+       43262.968,
+       1.985,
+       true
+      ],
+      [
+       43263.008,
+       1.863,
+       true
+      ],
+      [
+       43263.048,
+       1.741,
+       true
+      ],
+      [
+       43263.088,
+       1.619,
+       true
+      ],
+      [
+       43263.128,
+       1.497,
+       true
+      ],
+      [
+       43263.168,
+       1.375,
+       true
+      ],
+      [
+       43263.208,
+       1.253,
+       true
+      ],
+      [
+       43263.248,
+       1.132,
+       true
+      ],
+      [
+       43263.288,
+       1.01,
+       true
+      ],
+      [
+       43263.328,
+       0.888,
+       true
+      ],
+      [
+       43263.368,
+       0.766,
+       true
+      ],
+      [
+       43263.408,
+       0.644,
+       true
+      ],
+      [
+       43263.448,
+       0.522,
+       true
+      ],
+      [
+       43263.488,
+       0.5,
+       true
+      ],
+      [
+       43263.528,
+       0.5,
+       true
+      ],
+      [
+       43263.568,
+       0.5,
+       true
+      ],
+      [
+       43263.608,
+       0.5,
+       true
+      ],
+      [
+       43263.648,
+       -1.0,
+       true
+      ]
+     ],
+     "lossHeight": 9.0,
+     "orderDuringDescent": {
+      "action": "ascend",
+      "accepted": false,
+      "refusal": "the Fly spell has ended: the character is drifting down to the ground",
+      "altitudeBefore": null,
+      "altitudeAfter": 7.91315269,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "ascend refused: the Fly spell has ended: the character is drifting down to the ground at 7.91 m"
+     },
+     "commandDuringDescent": "3|Fly|The Fly spell has ended: the character is drifting down to the ground.|True",
+     "orderRefused": true,
+     "from": 9.0,
+     "measuredGameSeconds": 2.982000000003609,
+     "expectedGameSeconds": 2.952756,
+     "monotonic": true,
+     "drift": 0.0,
+     "grounded": true,
+     "last": "Flight Tester|Expired|from 9.00|landed|game seconds 2.982|clock 2.982|frames 75|expected 2.953",
+     "endsSeen": [
+      1,
+      0,
+      0
+     ],
+     "walk": {
+      "finished": true,
+      "result": "Success",
+      "moved": 1.59731245,
+      "flyHeight": 0.0,
+      "ok": true
+     }
+    },
+    "dispel": {
+     "recast": "Success",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "attempts": [
+      {
+       "ability": "DispelMagicTarget",
+       "caster": "Baron",
+       "guid": "143775c49ae6b7446b805d3b2e702298",
+       "result": "cast",
+       "spellLevel": 0,
+       "success": false,
+       "heldAfterFailure": true
+      },
+      {
+       "ability": "DispelMagicTarget",
+       "caster": "Baron",
+       "guid": "143775c49ae6b7446b805d3b2e702298",
+       "result": "cast",
+       "spellLevel": 0,
+       "success": false,
+       "heldAfterFailure": true
+      },
+      {
+       "ability": "DispelMagicTarget",
+       "caster": "Baron",
+       "guid": "143775c49ae6b7446b805d3b2e702298",
+       "result": "cast",
+       "spellLevel": 0,
+       "success": false,
+       "heldAfterFailure": true
+      },
+      {
+       "ability": "DispelMagicTarget",
+       "caster": "Baron",
+       "guid": "143775c49ae6b7446b805d3b2e702298",
+       "result": "cast",
+       "spellLevel": 0,
+       "success": true
+      }
+     ],
+     "samples": [
+      [
+       43272.504,
+       5.756,
+       true
+      ],
+      [
+       43272.544,
+       5.634,
+       true
+      ],
+      [
+       43272.584,
+       5.512,
+       true
+      ],
+      [
+       43272.624,
+       5.39,
+       true
+      ],
+      [
+       43272.664,
+       5.268,
+       true
+      ],
+      [
+       43272.704,
+       5.147,
+       true
+      ],
+      [
+       43272.744,
+       5.025,
+       true
+      ],
+      [
+       43272.784,
+       4.903,
+       true
+      ],
+      [
+       43272.824,
+       4.781,
+       true
+      ],
+      [
+       43272.864,
+       4.659,
+       true
+      ],
+      [
+       43272.902,
+       4.537,
+       true
+      ],
+      [
+       43272.942,
+       4.421,
+       true
+      ],
+      [
+       43272.982,
+       4.299,
+       true
+      ],
+      [
+       43273.022,
+       4.177,
+       true
+      ],
+      [
+       43273.062,
+       4.055,
+       true
+      ],
+      [
+       43273.102,
+       3.933,
+       true
+      ],
+      [
+       43273.142,
+       3.811,
+       true
+      ],
+      [
+       43273.182,
+       3.689,
+       true
+      ],
+      [
+       43273.222,
+       3.567,
+       true
+      ],
+      [
+       43273.262,
+       3.445,
+       true
+      ],
+      [
+       43273.302,
+       3.323,
+       true
+      ],
+      [
+       43273.342,
+       3.201,
+       true
+      ],
+      [
+       43273.382,
+       3.079,
+       true
+      ],
+      [
+       43273.422,
+       2.957,
+       true
+      ],
+      [
+       43273.462,
+       2.836,
+       true
+      ],
+      [
+       43273.502,
+       2.714,
+       true
+      ],
+      [
+       43273.542,
+       2.592,
+       true
+      ],
+      [
+       43273.582,
+       2.47,
+       true
+      ],
+      [
+       43273.622,
+       2.348,
+       true
+      ],
+      [
+       43273.662,
+       2.226,
+       true
+      ],
+      [
+       43273.702,
+       2.104,
+       true
+      ],
+      [
+       43273.742,
+       1.982,
+       true
+      ],
+      [
+       43273.782,
+       1.86,
+       true
+      ],
+      [
+       43273.822,
+       1.738,
+       true
+      ],
+      [
+       43273.862,
+       1.616,
+       true
+      ],
+      [
+       43273.899,
+       1.494,
+       true
+      ],
+      [
+       43273.939,
+       1.383,
+       true
+      ],
+      [
+       43273.979,
+       1.261,
+       true
+      ],
+      [
+       43274.019,
+       1.139,
+       true
+      ],
+      [
+       43274.059,
+       1.017,
+       true
+      ],
+      [
+       43274.095,
+       0.895,
+       true
+      ],
+      [
+       43274.135,
+       0.786,
+       true
+      ],
+      [
+       43274.175,
+       0.664,
+       true
+      ],
+      [
+       43274.215,
+       0.543,
+       true
+      ],
+      [
+       43274.255,
+       0.5,
+       true
+      ],
+      [
+       43274.295,
+       0.5,
+       true
+      ],
+      [
+       43274.335,
+       0.5,
+       true
+      ],
+      [
+       43274.375,
+       0.5,
+       true
+      ],
+      [
+       43274.415,
+       -1.0,
+       true
+      ]
+     ],
+     "lossHeight": 5.75616,
+     "from": 5.75616,
+     "measuredGameSeconds": 1.9110000000000582,
+     "expectedGameSeconds": 1.88850379,
+     "monotonic": true,
+     "drift": 0.0,
+     "grounded": true,
+     "last": "Flight Tester|Dispelled|from 6.00|landed|game seconds 1.990|clock 1.991|frames 50|expected 1.969",
+     "failedRolls": 3
+    },
+    "recast": {
+     "firstRested": "test setup: prepared again and rested",
+     "first": "Success",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "recastAirborne": "Success",
+     "last": "Flight Tester|Other|released (no descent)",
+     "groundedAfterRecast": true,
+     "effects": [
+      "CallOfTheWild|FlyBuff|u5|5|297.9|True|False|True|True|1189593216"
+     ],
+     "takeoffAgain": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "tokenAgain": "FlyBuff#4"
+    },
+    "wings": {
+     "tokenBefore": "FlyBuff#4",
+     "shortened": true,
+     "samples": [
+      [
+       43286.545,
+       3.0,
+       false
+      ],
+      [
+       43286.585,
+       3.0,
+       false
+      ],
+      [
+       43286.625,
+       3.0,
+       false
+      ],
+      [
+       43286.665,
+       3.0,
+       false
+      ],
+      [
+       43286.705,
+       3.0,
+       false
+      ],
+      [
+       43286.745,
+       3.0,
+       false
+      ],
+      [
+       43286.785,
+       3.0,
+       false
+      ],
+      [
+       43286.825,
+       3.0,
+       false
+      ],
+      [
+       43286.865,
+       3.0,
+       false
+      ],
+      [
+       43286.901,
+       3.0,
+       false
+      ],
+      [
+       43286.941,
+       3.0,
+       false
+      ],
+      [
+       43286.981,
+       3.0,
+       false
+      ],
+      [
+       43287.021,
+       3.0,
+       false
+      ],
+      [
+       43287.061,
+       3.0,
+       false
+      ],
+      [
+       43287.101,
+       3.0,
+       false
+      ],
+      [
+       43287.141,
+       3.0,
+       false
+      ],
+      [
+       43287.177,
+       3.0,
+       false
+      ],
+      [
+       43287.214,
+       3.0,
+       false
+      ],
+      [
+       43287.254,
+       3.0,
+       false
+      ],
+      [
+       43287.294,
+       3.0,
+       false
+      ],
+      [
+       43287.334,
+       3.0,
+       false
+      ],
+      [
+       43287.374,
+       3.0,
+       false
+      ],
+      [
+       43287.414,
+       3.0,
+       false
+      ],
+      [
+       43287.454,
+       3.0,
+       false
+      ],
+      [
+       43287.494,
+       3.0,
+       false
+      ],
+      [
+       43287.534,
+       3.0,
+       true
+      ],
+      [
+       43287.574,
+       2.878,
+       true
+      ],
+      [
+       43287.614,
+       2.757,
+       true
+      ],
+      [
+       43287.654,
+       2.635,
+       true
+      ],
+      [
+       43287.694,
+       2.513,
+       true
+      ],
+      [
+       43287.734,
+       2.392,
+       true
+      ],
+      [
+       43287.774,
+       2.27,
+       true
+      ],
+      [
+       43287.814,
+       2.148,
+       true
+      ],
+      [
+       43287.854,
+       2.026,
+       true
+      ],
+      [
+       43287.894,
+       1.904,
+       true
+      ],
+      [
+       43287.931,
+       1.782,
+       true
+      ],
+      [
+       43287.971,
+       1.671,
+       true
+      ],
+      [
+       43288.008,
+       1.549,
+       true
+      ],
+      [
+       43288.048,
+       1.435,
+       true
+      ],
+      [
+       43288.088,
+       1.313,
+       true
+      ],
+      [
+       43288.128,
+       1.191,
+       true
+      ],
+      [
+       43288.168,
+       1.069,
+       true
+      ],
+      [
+       43288.208,
+       0.947,
+       true
+      ],
+      [
+       43288.248,
+       0.826,
+       true
+      ],
+      [
+       43288.288,
+       0.704,
+       true
+      ],
+      [
+       43288.328,
+       0.582,
+       true
+      ],
+      [
+       43288.368,
+       0.5,
+       true
+      ],
+      [
+       43288.408,
+       0.5,
+       true
+      ],
+      [
+       43288.446,
+       0.5,
+       true
+      ],
+      [
+       43288.486,
+       0.5,
+       true
+      ],
+      [
+       43288.526,
+       -1.0,
+       true
+      ]
+     ],
+     "lossHeight": 3.0,
+     "from": 3.0,
+     "measuredGameSeconds": 0.9919999999983702,
+     "expectedGameSeconds": 0.9842519,
+     "monotonic": true,
+     "drift": 0.0,
+     "grounded": true,
+     "last": "Flight Tester|Expired|from 3.00|landed|game seconds 0.991|clock 0.992|frames 25|expected 0.984",
+     "wingsStillOn": true,
+     "wingsTakeoff": {
+      "action": "takeoff",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": null,
+      "altitudeAfter": 0.5,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "takeoff ok at 0.5 m"
+     },
+     "wingsSource": "BuffWingsDraconicRed#5",
+     "wingsLand": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 0.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,1886 @@
+{
+ "scenario": "s13-fly-descent-turn-open",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [
+   "CallOfTheWild"
+  ],
+  "loadedMods": [
+   "CallOfTheWild",
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [
+   {
+    "id": "CallOfTheWild",
+    "version": "1.14.4c-2.1",
+    "active": true,
+    "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedLocation": "<path>",
+    "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedMvid": "u4",
+    "stagedMvid": "u4",
+    "matchesReceipt": true
+   }
+  ],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "3767a9c724ca728741099dd5d98c88470ed72eb4e821375feed6283f1ea6fead",
+  "active": true,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "data": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.1,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 10.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7161782,
+      "modelBoundsMaxY": 2.72054982,
+      "modelLowestAboveSurface": -0.136463761
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.674737334,
+      "modelBoundsMaxY": 2.6585083,
+      "modelLowestAboveSurface": -0.159145951
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "name": "fly descent turn setup: on the spell at 3.0 m in native turn-based combat on the flyer's turn",
+   "passed": true,
+   "data": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u7|5|299.089|True|False|True|True|249155840"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "setup": {
+     "measuredAtTakeoffHeight": true,
+     "climbTo3": "ok",
+     "measuredAt3": true,
+     "turnBasedWait": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "fly descent turn dispel: a dispel mid-order on the flyer's turn ends the order at once (no further leg, no sideways move), settles its charge once within its quote, and refuses the flyer's orders while it drifts down",
+   "passed": true,
+   "data": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u7|5|299.089|True|False|True|True|249155840"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "setup": {
+     "measuredAtTakeoffHeight": true,
+     "climbTo3": "ok",
+     "measuredAt3": true,
+     "turnBasedWait": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      }
+     ]
+    },
+    "order": {
+     "probe": {
+      "active": true,
+      "target": 4.0,
+      "routeMetres": 8.0,
+      "sequence": "Diagonal",
+      "costMetres": 10.0,
+      "allowed": true,
+      "label": "4.0 m · costs 32.8 ft of 98.4 ft left",
+      "capturing": true,
+      "ground": [
+       -10.67646,
+       0.852642059,
+       -6.386318
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "quoted": 10.0,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1591,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 1
+     },
+     "moveOrders": 1,
+     "dispelled": true,
+     "descending": true,
+     "orderDuringDescent": {
+      "action": "ascend",
+      "accepted": false,
+      "refusal": "the Fly spell has ended: the character is drifting down to the ground",
+      "altitudeBefore": null,
+      "altitudeAfter": 2.96946025,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "ascend refused: the Fly spell has ended: the character is drifting down to the ground at 2.97 m"
+     },
+     "orderRefused": true,
+     "spentMetres": 3.83988786,
+     "orderEnded": 1,
+     "movedAfterLoss": 0.243839979,
+     "legsAfter": 0,
+     "clockStill": true,
+     "turnStillFlyers": true
+    },
+    "dispelDescent": {
+     "samples": [
+      [
+       43263.183,
+       2.848,
+       true
+      ],
+      [
+       43263.183,
+       2.726,
+       true
+      ],
+      [
+       43263.183,
+       2.605,
+       true
+      ],
+      [
+       43263.183,
+       2.483,
+       true
+      ],
+      [
+       43263.183,
+       2.362,
+       true
+      ],
+      [
+       43263.183,
+       2.242,
+       true
+      ],
+      [
+       43263.183,
+       2.12,
+       true
+      ],
+      [
+       43263.183,
+       1.998,
+       true
+      ],
+      [
+       43263.183,
+       1.876,
+       true
+      ],
+      [
+       43263.183,
+       1.754,
+       true
+      ],
+      [
+       43263.183,
+       1.632,
+       true
+      ],
+      [
+       43263.183,
+       1.51,
+       true
+      ],
+      [
+       43263.183,
+       1.388,
+       true
+      ],
+      [
+       43263.183,
+       1.266,
+       true
+      ],
+      [
+       43263.183,
+       1.144,
+       true
+      ],
+      [
+       43263.183,
+       1.023,
+       true
+      ],
+      [
+       43263.183,
+       0.901,
+       true
+      ],
+      [
+       43263.183,
+       0.78,
+       true
+      ],
+      [
+       43263.183,
+       0.658,
+       true
+      ],
+      [
+       43263.183,
+       0.536,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       -1.0,
+       true
+      ]
+     ],
+     "turnsEnded": 0,
+     "from": 3.33522034,
+     "clockSeconds": 0.0,
+     "measuredGameSeconds": 1.118,
+     "expectedGameSeconds": 1.09423232,
+     "monotonic": true,
+     "drift": 0.0,
+     "grounded": true,
+     "last": "Flight Tester|Dispelled|from 3.34|landed|game seconds 1.118|clock 0.000|frames 28|expected 1.094"
+    }
+   }
+  },
+  {
+   "name": "fly descent turn dispel descent: on the flyer's own turn (the game's clock still) it drifts straight down at 60 ft per 6 s of the turn's game time to the ground",
+   "passed": true,
+   "data": {
+    "samples": [
+     [
+      43263.183,
+      2.848,
+      true
+     ],
+     [
+      43263.183,
+      2.726,
+      true
+     ],
+     [
+      43263.183,
+      2.605,
+      true
+     ],
+     [
+      43263.183,
+      2.483,
+      true
+     ],
+     [
+      43263.183,
+      2.362,
+      true
+     ],
+     [
+      43263.183,
+      2.242,
+      true
+     ],
+     [
+      43263.183,
+      2.12,
+      true
+     ],
+     [
+      43263.183,
+      1.998,
+      true
+     ],
+     [
+      43263.183,
+      1.876,
+      true
+     ],
+     [
+      43263.183,
+      1.754,
+      true
+     ],
+     [
+      43263.183,
+      1.632,
+      true
+     ],
+     [
+      43263.183,
+      1.51,
+      true
+     ],
+     [
+      43263.183,
+      1.388,
+      true
+     ],
+     [
+      43263.183,
+      1.266,
+      true
+     ],
+     [
+      43263.183,
+      1.144,
+      true
+     ],
+     [
+      43263.183,
+      1.023,
+      true
+     ],
+     [
+      43263.183,
+      0.901,
+      true
+     ],
+     [
+      43263.183,
+      0.78,
+      true
+     ],
+     [
+      43263.183,
+      0.658,
+      true
+     ],
+     [
+      43263.183,
+      0.536,
+      true
+     ],
+     [
+      43263.183,
+      0.5,
+      true
+     ],
+     [
+      43263.183,
+      0.5,
+      true
+     ],
+     [
+      43263.183,
+      0.5,
+      true
+     ],
+     [
+      43263.183,
+      0.5,
+      true
+     ],
+     [
+      43263.183,
+      -1.0,
+      true
+     ]
+    ],
+    "turnsEnded": 0,
+    "from": 3.33522034,
+    "clockSeconds": 0.0,
+    "measuredGameSeconds": 1.118,
+    "expectedGameSeconds": 1.09423232,
+    "monotonic": true,
+    "drift": 0.0,
+    "grounded": true,
+    "last": "Flight Tester|Dispelled|from 3.34|landed|game seconds 1.118|clock 0.000|frames 28|expected 1.094"
+   }
+  },
+  {
+   "name": "fly descent turn expiry: the spell running out between turns drifts the flyer down at 60 ft per round of game time, straight down, to the ground",
+   "passed": true,
+   "data": {
+    "before": {
+     "turnBased": true,
+     "inCombat": true,
+     "turn": "Flight Tester",
+     "flyerInCombat": true,
+     "wizardInCombat": true,
+     "clock": 43263.183
+    },
+    "rested": "test setup: prepared again and rested",
+    "recast": "cast by rule",
+    "flyerTurn": true,
+    "effects": [
+     "CallOfTheWild|FlyBuff|u7|5|300|True|False|True|True|95711104"
+    ],
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "climb": null,
+    "height": 3.0,
+    "shortened": true,
+    "clockAtEnd": 43263.183,
+    "afterEnd": {
+     "turnBased": false,
+     "inCombat": true,
+     "turn": null,
+     "flyerInCombat": true,
+     "wizardInCombat": true,
+     "clock": 43263.183
+    },
+    "samples": [
+     [
+      43263.223,
+      3.0,
+      false
+     ],
+     [
+      43265.183,
+      3.0,
+      true
+     ],
+     [
+      43265.183,
+      2.636,
+      true
+     ],
+     [
+      43265.183,
+      2.382,
+      true
+     ],
+     [
+      43265.183,
+      2.264,
+      true
+     ],
+     [
+      43265.183,
+      2.146,
+      true
+     ],
+     [
+      43265.183,
+      2.024,
+      true
+     ],
+     [
+      43265.183,
+      1.902,
+      true
+     ],
+     [
+      43265.183,
+      1.78,
+      true
+     ],
+     [
+      43265.183,
+      1.658,
+      true
+     ],
+     [
+      43265.183,
+      1.536,
+      true
+     ],
+     [
+      43265.183,
+      1.415,
+      true
+     ],
+     [
+      43265.183,
+      1.293,
+      true
+     ],
+     [
+      43265.183,
+      1.171,
+      true
+     ],
+     [
+      43265.183,
+      1.049,
+      true
+     ],
+     [
+      43265.183,
+      0.927,
+      true
+     ],
+     [
+      43265.183,
+      0.805,
+      true
+     ],
+     [
+      43265.183,
+      0.683,
+      true
+     ],
+     [
+      43265.183,
+      0.561,
+      true
+     ],
+     [
+      43265.183,
+      0.5,
+      true
+     ],
+     [
+      43265.183,
+      0.5,
+      true
+     ],
+     [
+      43265.183,
+      0.5,
+      true
+     ],
+     [
+      43265.183,
+      0.5,
+      true
+     ],
+     [
+      43265.183,
+      -1.0,
+      true
+     ]
+    ],
+    "turnsEnded": 0,
+    "from": 3.0,
+    "clockSeconds": 0.0,
+    "measuredGameSeconds": 1.0,
+    "expectedGameSeconds": 0.9842519,
+    "monotonic": true,
+    "drift": 0.0,
+    "grounded": true,
+    "last": "Flight Tester|Expired|from 3.00|landed|game seconds 1.000|clock 0.000|frames 22|expected 0.984"
+   }
+  },
+  {
+   "name": "fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground with no Fly command",
+   "passed": true,
+   "data": {
+    "before": {
+     "turnBased": true,
+     "inCombat": true,
+     "turn": "Baron",
+     "flyerInCombat": true,
+     "wizardInCombat": true,
+     "clock": 43265.183
+    },
+    "turnsSeen": [
+     "Baron",
+     "Baron",
+     "Kobold",
+     "Flight Tester"
+    ],
+    "grounded": true,
+    "flyerTurn": true,
+    "command": null,
+    "takeoffRefused": true,
+    "ended": true,
+    "end": {
+     "turnBased": false,
+     "inCombat": true,
+     "turn": "Baron",
+     "flyerInCombat": true,
+     "wizardInCombat": true,
+     "clock": 43271.183
+    }
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -10.6765,
+    0.7791,
+    -1.5558
+   ],
+   "view": [
+    -10.6765,
+    0.7791,
+    -1.5558
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.779127359,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -10.6765,
+    0.7791,
+    -1.5558
+   ],
+   "modelBoundsMinY": 0.517677546,
+   "modelBoundsMaxY": 2.80310559,
+   "modelLowestAboveSurface": -0.2614498
+  },
+  "restoreScreenEdgeScrolling": "done",
+  "landFlyDescentTurn": "done",
+  "restorePilotEquipment": "done",
+  "landBody-wizard": "done",
+  "stopAimInjector": "done",
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 1,
+   "partyHitPointsRestored": 1,
+   "tutorialsRestoredTo": "AllTutorial",
+   "turnBasedFoundAtStart": false,
+   "turnBasedRestoredTo": false,
+   "preferencesSaved": true
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [
+   "Akiros Insmort",
+   "Jhod Kavken",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Kressle"
+  ],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": false,
+  "unloadAttempted": false,
+  "productActivationUndone": false,
+  "productActive": true,
+  "restoreProductActivation": "done",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "paused": true,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -10.6765,
+    0.7791,
+    -1.5558
+   ],
+   "view": [
+    -10.6765,
+    0.7791,
+    -1.5558
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.779127359,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -10.6765,
+    0.7791,
+    -1.5558
+   ],
+   "modelBoundsMinY": 0.517677546,
+   "modelBoundsMaxY": 2.80310559,
+   "modelLowestAboveSurface": -0.2614498
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": [
+   "13:35:53.260 takeoff u1 altitude=0.5",
+   "13:35:54.479 altitude u1 altitude=3",
+   "13:36:07.554 altitude u1 altitude=3.03",
+   "13:36:07.594 altitude u1 altitude=3.061",
+   "13:36:07.634 altitude u1 altitude=3.091",
+   "13:36:07.675 altitude u1 altitude=3.122",
+   "13:36:07.715 altitude u1 altitude=3.152",
+   "13:36:07.756 altitude u1 altitude=3.183",
+   "13:36:07.796 altitude u1 altitude=3.213",
+   "13:36:07.838 altitude u1 altitude=3.244",
+   "13:36:07.879 altitude u1 altitude=3.274",
+   "13:36:07.920 altitude u1 altitude=3.305",
+   "13:36:07.962 altitude u1 altitude=3.335",
+   "13:36:08.002 altitude u1 altitude=3.213",
+   "13:36:08.042 altitude u1 altitude=3.091",
+   "13:36:08.084 altitude u1 altitude=2.969",
+   "13:36:08.126 altitude u1 altitude=2.848",
+   "13:36:08.166 altitude u1 altitude=2.726",
+   "13:36:08.205 altitude u1 altitude=2.605",
+   "13:36:08.244 altitude u1 altitude=2.483",
+   "13:36:08.284 altitude u1 altitude=2.362",
+   "13:36:08.324 altitude u1 altitude=2.242",
+   "13:36:08.364 altitude u1 altitude=2.12",
+   "13:36:08.406 altitude u1 altitude=1.998",
+   "13:36:08.450 altitude u1 altitude=1.876",
+   "13:36:08.490 altitude u1 altitude=1.754",
+   "13:36:08.532 altitude u1 altitude=1.632",
+   "13:36:08.573 altitude u1 altitude=1.51",
+   "13:36:08.613 altitude u1 altitude=1.388",
+   "13:36:08.654 altitude u1 altitude=1.266",
+   "13:36:08.696 altitude u1 altitude=1.144",
+   "13:36:08.736 altitude u1 altitude=1.023",
+   "13:36:08.776 altitude u1 altitude=0.901",
+   "13:36:08.817 altitude u1 altitude=0.78",
+   "13:36:08.857 altitude u1 altitude=0.658",
+   "13:36:08.898 altitude u1 altitude=0.536",
+   "13:36:08.939 altitude u1 altitude=0.5",
+   "13:36:09.108 released u1 altitude=0 (SourceLost)",
+   "13:36:09.906 takeoff u1 altitude=0.5",
+   "13:36:11.113 altitude u1 altitude=3",
+   "13:36:13.523 altitude u1 altitude=2.636",
+   "13:36:13.561 altitude u1 altitude=2.382",
+   "13:36:13.600 altitude u1 altitude=2.264",
+   "13:36:13.640 altitude u1 altitude=2.146",
+   "13:36:13.683 altitude u1 altitude=2.024",
+   "13:36:13.726 altitude u1 altitude=1.902",
+   "13:36:13.767 altitude u1 altitude=1.78",
+   "13:36:13.810 altitude u1 altitude=1.658",
+   "13:36:13.853 altitude u1 altitude=1.536",
+   "13:36:13.896 altitude u1 altitude=1.415",
+   "13:36:13.940 altitude u1 altitude=1.293",
+   "13:36:13.981 altitude u1 altitude=1.171",
+   "13:36:14.022 altitude u1 altitude=1.049",
+   "13:36:14.065 altitude u1 altitude=0.927",
+   "13:36:14.115 altitude u1 altitude=0.805",
+   "13:36:14.155 altitude u1 altitude=0.683",
+   "13:36:14.198 altitude u1 altitude=0.561",
+   "13:36:14.239 altitude u1 altitude=0.5",
+   "13:36:14.404 released u1 altitude=0 (SourceLost)"
+  ]
+ },
+ "stages": [
+  {
+   "label": "open-area",
+   "openArea": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.1,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 10.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7161782,
+      "modelBoundsMaxY": 2.72054982,
+      "modelLowestAboveSurface": -0.136463761
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.674737334,
+      "modelBoundsMaxY": 2.6585083,
+      "modelLowestAboveSurface": -0.159145951
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "label": "fly-descent-turn",
+   "record": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u7|5|299.089|True|False|True|True|249155840"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "setup": {
+     "measuredAtTakeoffHeight": true,
+     "climbTo3": "ok",
+     "measuredAt3": true,
+     "turnBasedWait": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      }
+     ]
+    },
+    "order": {
+     "probe": {
+      "active": true,
+      "target": 4.0,
+      "routeMetres": 8.0,
+      "sequence": "Diagonal",
+      "costMetres": 10.0,
+      "allowed": true,
+      "label": "4.0 m · costs 32.8 ft of 98.4 ft left",
+      "capturing": true,
+      "ground": [
+       -10.67646,
+       0.852642059,
+       -6.386318
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "quoted": 10.0,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1591,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 1
+     },
+     "moveOrders": 1,
+     "dispelled": true,
+     "descending": true,
+     "orderDuringDescent": {
+      "action": "ascend",
+      "accepted": false,
+      "refusal": "the Fly spell has ended: the character is drifting down to the ground",
+      "altitudeBefore": null,
+      "altitudeAfter": 2.96946025,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "ascend refused: the Fly spell has ended: the character is drifting down to the ground at 2.97 m"
+     },
+     "orderRefused": true,
+     "spentMetres": 3.83988786,
+     "orderEnded": 1,
+     "movedAfterLoss": 0.243839979,
+     "legsAfter": 0,
+     "clockStill": true,
+     "turnStillFlyers": true
+    },
+    "dispelDescent": {
+     "samples": [
+      [
+       43263.183,
+       2.848,
+       true
+      ],
+      [
+       43263.183,
+       2.726,
+       true
+      ],
+      [
+       43263.183,
+       2.605,
+       true
+      ],
+      [
+       43263.183,
+       2.483,
+       true
+      ],
+      [
+       43263.183,
+       2.362,
+       true
+      ],
+      [
+       43263.183,
+       2.242,
+       true
+      ],
+      [
+       43263.183,
+       2.12,
+       true
+      ],
+      [
+       43263.183,
+       1.998,
+       true
+      ],
+      [
+       43263.183,
+       1.876,
+       true
+      ],
+      [
+       43263.183,
+       1.754,
+       true
+      ],
+      [
+       43263.183,
+       1.632,
+       true
+      ],
+      [
+       43263.183,
+       1.51,
+       true
+      ],
+      [
+       43263.183,
+       1.388,
+       true
+      ],
+      [
+       43263.183,
+       1.266,
+       true
+      ],
+      [
+       43263.183,
+       1.144,
+       true
+      ],
+      [
+       43263.183,
+       1.023,
+       true
+      ],
+      [
+       43263.183,
+       0.901,
+       true
+      ],
+      [
+       43263.183,
+       0.78,
+       true
+      ],
+      [
+       43263.183,
+       0.658,
+       true
+      ],
+      [
+       43263.183,
+       0.536,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       0.5,
+       true
+      ],
+      [
+       43263.183,
+       -1.0,
+       true
+      ]
+     ],
+     "turnsEnded": 0,
+     "from": 3.33522034,
+     "clockSeconds": 0.0,
+     "measuredGameSeconds": 1.118,
+     "expectedGameSeconds": 1.09423232,
+     "monotonic": true,
+     "drift": 0.0,
+     "grounded": true,
+     "last": "Flight Tester|Dispelled|from 3.34|landed|game seconds 1.118|clock 0.000|frames 28|expected 1.094"
+    },
+    "expiry": {
+     "before": {
+      "turnBased": true,
+      "inCombat": true,
+      "turn": "Flight Tester",
+      "flyerInCombat": true,
+      "wizardInCombat": true,
+      "clock": 43263.183
+     },
+     "rested": "test setup: prepared again and rested",
+     "recast": "cast by rule",
+     "flyerTurn": true,
+     "effects": [
+      "CallOfTheWild|FlyBuff|u7|5|300|True|False|True|True|95711104"
+     ],
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "climb": null,
+     "height": 3.0,
+     "shortened": true,
+     "clockAtEnd": 43263.183,
+     "afterEnd": {
+      "turnBased": false,
+      "inCombat": true,
+      "turn": null,
+      "flyerInCombat": true,
+      "wizardInCombat": true,
+      "clock": 43263.183
+     },
+     "samples": [
+      [
+       43263.223,
+       3.0,
+       false
+      ],
+      [
+       43265.183,
+       3.0,
+       true
+      ],
+      [
+       43265.183,
+       2.636,
+       true
+      ],
+      [
+       43265.183,
+       2.382,
+       true
+      ],
+      [
+       43265.183,
+       2.264,
+       true
+      ],
+      [
+       43265.183,
+       2.146,
+       true
+      ],
+      [
+       43265.183,
+       2.024,
+       true
+      ],
+      [
+       43265.183,
+       1.902,
+       true
+      ],
+      [
+       43265.183,
+       1.78,
+       true
+      ],
+      [
+       43265.183,
+       1.658,
+       true
+      ],
+      [
+       43265.183,
+       1.536,
+       true
+      ],
+      [
+       43265.183,
+       1.415,
+       true
+      ],
+      [
+       43265.183,
+       1.293,
+       true
+      ],
+      [
+       43265.183,
+       1.171,
+       true
+      ],
+      [
+       43265.183,
+       1.049,
+       true
+      ],
+      [
+       43265.183,
+       0.927,
+       true
+      ],
+      [
+       43265.183,
+       0.805,
+       true
+      ],
+      [
+       43265.183,
+       0.683,
+       true
+      ],
+      [
+       43265.183,
+       0.561,
+       true
+      ],
+      [
+       43265.183,
+       0.5,
+       true
+      ],
+      [
+       43265.183,
+       0.5,
+       true
+      ],
+      [
+       43265.183,
+       0.5,
+       true
+      ],
+      [
+       43265.183,
+       0.5,
+       true
+      ],
+      [
+       43265.183,
+       -1.0,
+       true
+      ]
+     ],
+     "turnsEnded": 0,
+     "from": 3.0,
+     "clockSeconds": 0.0,
+     "measuredGameSeconds": 1.0,
+     "expectedGameSeconds": 0.9842519,
+     "monotonic": true,
+     "drift": 0.0,
+     "grounded": true,
+     "last": "Flight Tester|Expired|from 3.00|landed|game seconds 1.000|clock 0.000|frames 22|expected 0.984"
+    }
+   }
+  }
+ ]
+}

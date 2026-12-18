@@ -2142,6 +2142,54 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') $script:SeedHash } 'Call of the Wild' 'another Call of the Wild build'
     }
 
+    Test-Case 'the Stage C verdicts read each descent, its cause, timing and landing, not only the labels' {
+        param($lab)
+        # The positive fixtures are Stage C's native records of both stacks (tests/runtime/fixtures/s13c), sanitized as the
+        # Stage A and B fixtures are.
+        $dir = Join-Path $PSScriptRoot 'fixtures/s13c'
+        function Load([string] $Name) { Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        function Verdict($Result) {
+            $Result | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation -Force
+            return Get-RunVerdict ([string] $Result.scenario) $Result ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        }
+        function StageOf($Result) { @($Result.stages | Where-Object { $_.label -like 'fly-descent*' })[0].record }
+        function Fails([string] $Name, [scriptblock] $Change, [string] $What) {
+            $r = Load $Name
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
+        Assert-That ($names.Count -eq 4) "expected Stage C's 4 native records, found $($names.Count)"
+        foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
+
+        # The cause, the timing, the landing.
+        Fails 's13-fly-descent-open.solo' { param($r) $e = (StageOf $r).expiry; $e.last = $e.last.Replace('|Expired|', '|Other|') } 'an expiry released without a descent'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).dispel.measuredGameSeconds = 0.5 } 'a dispel descent faster than 60 ft per round'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).expiry.measuredGameSeconds = 6.0 } 'an expiry descent at half the rate'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).expiry.grounded = $false } 'a descent that never landed'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).dispel.drift = 0.4 } 'a descent that drifted sideways'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).expiry.monotonic = $false } 'a descent that climbed'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).expiry.orderRefused = $false } 'an order carried out during the descent'
+        # Dispel attempts, recast, Wings.
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).dispel; $d.attempts = @($d.attempts | Where-Object { $_.success -ne $true }) } 'no successful dispel'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).recast; $c.last = $c.last.Replace('released (no descent)', 'descending') } 'a recast that descended'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).wings.wingsStillOn = $false } 'the Wings lost with the spell'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).wings.wingsSource = 'KingmakerFlightFlyBuff#9' } 'a flight after the expiry on the spell instead of the Wings'
+        # The paid order on the flyer's turn, the expiry between turns, the next turn.
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.legsAfter = 1 } 'a further leg after the dispel'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; $o.spentMetres = $o.quoted + 1 } 'an interrupted order charged beyond its quote'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.clockStill = $false } 'the clock moving during the flyer''s turn'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).expiry.measuredGameSeconds = 3.0 } 'an expiry between turns at the wrong rate'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (@($r.checks | Where-Object { $_.name -like 'fly descent turn after*' })[0]).data.command = '3|Fly|Click to take off|False' } 'a command after the spell ended'
+        # The stack.
+        Fails 's13-fly-descent-open.cotw' { param($r) $r.modStack.requestedMods = @() } 'Call of the Wild''s record on Flight alone'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $r.modStack.requestedMods = @('CallOfTheWild') } 'Flight alone''s record on Call of the Wild'
+    }
+
 
     Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {
         param($lab)
