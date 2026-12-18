@@ -32,13 +32,18 @@ namespace KingmakerFlight.RuntimeHarness
             UnityEngine.Object.FindObjectsOfType<ActionBarSlot>().FirstOrDefault(s => s.MechanicSlot != null && s.MechanicSlot.GetType().Name == "FlyCommandSlot"
                 && ReferenceEquals(s.MechanicSlot.Unit, unit) && s.gameObject.activeInHierarchy);
 
-        private static JObject FlyUiState(ActionBarSlot slot)
+        private JObject FlyUiState(ActionBarSlot slot)
         {
             JObject state = SlotState(slot);
             if (slot != null)
             {
                 state["type"] = slot.MechanicSlot?.GetType().Name;
                 state["iconSprite"] = slot.Icon?.sprite?.name;
+                // The drawn sprite is the stack's Fly spell's own icon (Call of the Wild builds its icons at run time,
+                // unnamed): compared by reference with the ability's Icon.
+                string flyGuid = product?.FlySpellAbilityGuid;
+                var spell = flyGuid == null ? null : Kingmaker.Blueprints.ResourcesLibrary.TryGetBlueprint(flyGuid) as Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility;
+                state["iconIsSpells"] = slot.Icon?.sprite != null && spell?.Icon != null && ReferenceEquals(slot.Icon.sprite, spell.Icon);
                 state["title"] = slot.MechanicSlot?.GetTitle();
             }
 
@@ -107,7 +112,7 @@ namespace KingmakerFlight.RuntimeHarness
             Unhover(slot);
             ui["hover"] = hover;
             Check("fly ui: the game's bar draws the recipient's Fly command with the spell's icon, unlit on the ground, and its hover text names the next order and the time left",
-                slot != null && (string)ui["slot"]["type"] == "FlyCommandSlot" && !string.IsNullOrEmpty((string)ui["slot"]["iconSprite"]) && (string)ui["slot"]["title"] == "Fly"
+                slot != null && (string)ui["slot"]["type"] == "FlyCommandSlot" && (bool?)ui["slot"]["iconIsSpells"] == true && (string)ui["slot"]["title"] == "Fly"
                 && (bool?)ui["slot"]["lit"] == false && ((string)hover["hint"] ?? "").Contains("Click to take off to 0.5 m on the Fly spell") && ((string)hover["hint"] ?? "").Contains(" left."), ui);
             if (slot == null) yield break;
 

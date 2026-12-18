@@ -205,7 +205,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["lastCheck"] = product.PilotLastCheck;
             float route = (float?)c["routeMetres"] ?? 0f;
             Check("fly budget corner: on the spell under the pilot a right-angle turn from the order's heading is priced with its bend (the displayed total above the route), carried out on the route for its displayed total, with its check (forced dice) shown",
-                (int?)c["cornerCommit"]?["committed"] == 1 && (float)c["displayedTotalMetres"] > route + 0.05f && Math.Abs((float)c["spentMetres"] - (float)c["displayedTotalMetres"]) < 0.15f
+                (int?)c["cornerCommit"]?["committed"] == 1 && (float)c["displayedTotalMetres"] > route + 0.05f && Math.Abs((float)c["spentMetres"] - (float)c["displayedTotalMetres"]) < LevelWalkTolerance
                 && Math.Abs((float)c["travelled"] - route) < 0.3f, c);
         }
 
