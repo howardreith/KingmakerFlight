@@ -542,9 +542,9 @@ The budget scenarios also measure (command path, with the game's own turn budget
 - under the pilot, a priced right-angle corner with its roll drawn in the readout;
 - after the second takeoff, the effect and the caster's uses read again.
 
-`s07-travel-open` adds a Wings landing and retakeoff after a 30 to 40 ft change in the same turn: the turn's threshold, forecast and distance flown are kept.
+`s07-travel-open` adds a Wings landing and retakeoff after a 30 to 40 ft change in the same turn: the turn's threshold, forecast and distance flown are kept. The pilot budget adds a turn with both sources: the Fly command lands, the Wings take off to 1.5 m (their price, no check), and 7 m on them is judged at the turn's own threshold.
 
-**Verdicts.** `Get-FlyPlayProblems`, `Get-FlyBudgetProblems` and `Get-FlyUnrequestedProblems` read each scenario's own record for its stack, including the actor, the engine's speeds, the budgets available before each order, arrival, the drawn rolls and the fresh readings. Their positive fixtures are Stage B's round-3 native records (`tests/runtime/fixtures/s13b`), and their negatives go through `Get-RunVerdict`.
+**Verdicts.** `Get-FlyPlayProblems`, `Get-FlyBudgetProblems` and `Get-FlyUnrequestedProblems` read each scenario's own record for its stack, including the actor, the engine's speeds, the budgets available before each order, arrival, the drawn rolls and the fresh readings. Round 4 adds the recipient's own drawn slot and active mark, the Wings toolbar's drawn marks and the cast's own effect through the second takeoff. Their positive fixtures are Stage B's round-4 native records (`tests/runtime/fixtures/s13b`), and their negatives go through `Get-RunVerdict`.
 
 **Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, `s07-travel-open`, on both stacks.
 

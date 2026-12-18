@@ -1869,7 +1869,7 @@ function Get-FlyBudgetProblems($Record, [bool] $Cotw, [bool] $Pilot) {
     $eg = @(Get-SpellItems $cycle 'effectsAgain' | ForEach-Object { [string] $_ })
     # The cast's own effect, through the landing and the second takeoff: its blueprint, caster, caster level, instance, live.
     $ec = @(Get-SpellItems (Get-RawProperty $Record 'cast') 'effects' | ForEach-Object { [string] $_ })
-    $castFields = if ($ec.Count -eq 1) { $ec[0] -split '\|' } else { @() }
+    $castFields = @(); if ($ec.Count -eq 1) { $castFields = @($ec[0] -split '\|') }
     foreach ($e in @($eb) + @($ea) + @($eg)) {
         $f = ([string] $e) -split '\|'
         if ($castFields.Count -lt 10 -or $f.Count -lt 10 -or $f[1] -cne $buff -or $f[1] -cne $castFields[1] -or $f[2] -cne $castFields[2] -or $f[3] -cne $castFields[3] -or $f[9] -cne $castFields[9] -or $f[5] -cne 'True' -or
