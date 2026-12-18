@@ -3567,6 +3567,16 @@ $script:RequiredChecks = @{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
+    's13-fly-descent-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly descent setup' = 1; 'fly descent expiry' = 1; 'fly descent walk' = 1; 'fly descent dispel' = 1; 'fly descent recast' = 1; 'fly descent wings' = 1
+    }
+    's13-fly-descent-turn-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly descent turn setup' = 1; 'fly descent turn:' = 1; 'fly descent turn after' = 1
+    }
     's13-fly-play-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

@@ -54,7 +54,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// A Wizard recruit (the sorcerer pregen's body, base Intelligence 16 as test setup) learns Fly at Wizard 5 through
         /// the level-up's own offer, prepares it and casts it on <paramref name="target"/> as a game command.
         /// </summary>
-        private IEnumerator CastFlyWithWizard(UnitEntityData target, JObject record, Action<UnitEntityData> done)
+        private IEnumerator CastFlyWithWizard(UnitEntityData target, JObject record, Action<UnitEntityData> done, int prepared = 1)
         {
             string flyGuid = product.FlySpellAbilityGuid;
             var fly = flyGuid == null ? null : ResourcesLibrary.TryGetBlueprint(flyGuid) as BlueprintAbility;
@@ -73,7 +73,7 @@ namespace KingmakerFlight.RuntimeHarness
             AbilityData known = book?.GetKnownSpells(3).FirstOrDefault(a => a.Blueprint == fly);
             if (known == null) yield break;
             book.UpdateAllSlotsSize();
-            book.Memorize(known);
+            for (int i = 0; i < prepared; i++) book.Memorize(known);
             RestController.ApplyRest(wizard.Descriptor);
             SpellSlot slot = book.GetMemorizedSpells(3).FirstOrDefault(s => s.Spell?.Blueprint == fly && s.Available);
             if (slot == null) yield break;
@@ -85,6 +85,25 @@ namespace KingmakerFlight.RuntimeHarness
             record["wizardSlotsLeft"] = book.GetAvailableForCastSpellCount(known);
             casterSlotsNow = () => book.GetAvailableForCastSpellCount(known);
             if (cast.Result == UnitCommand.ResultType.Success) done(wizard);
+        }
+
+        /// <summary>The Wizard casts its next prepared Fly on the target (a game command); the result, or why none was cast.</summary>
+        private IEnumerator CastFlyAgain(UnitEntityData wizard, UnitEntityData target, JObject into, string label)
+        {
+            string flyGuid = product.FlySpellAbilityGuid;
+            Spellbook book = wizard?.Descriptor.Spellbooks.FirstOrDefault(b => b.Blueprint.CharacterClass?.name == "WizardClass");
+            SpellSlot slot = book?.GetMemorizedSpells(3).FirstOrDefault(s => s.Spell?.Blueprint?.AssetGuid == flyGuid && s.Available);
+            if (slot == null)
+            {
+                into[label] = "no prepared Fly left";
+                yield break;
+            }
+
+            UnitCommand cast = UnitUseAbility.CreateCastCommand(slot.Spell, new TargetWrapper(target));
+            wizard.Commands.Run(cast);
+            for (float w = 0f; w < 20f && !cast.IsFinished; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.5f);
+            into[label] = cast.Result.ToString();
         }
 
         private static float MovedMetres(TurnController turn, float before, float speed) => (before - turn.GetRemainingTime()) * speed;

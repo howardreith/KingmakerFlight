@@ -124,6 +124,14 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string FlyCommandShown(UnitEntityData unit) => (string)Call("FlyCommandShown", unit);
 
+        public string FlyDescentLast => (string)Static("FlyDescentLast");
+
+        public bool FlyDescending(UnitEntityData unit) => (bool)Call("FlyDescending", unit);
+
+        public int[] FlyEndsSeen => (int[])Static("FlyEndsSeen");
+
+        public int AimLegCount => (int)Static("AimLegCount");
+
         public string ClickFlyCommand(UnitEntityData unit) => (string)Call("ClickFlyCommand", unit);
 
         public string StoreFlyCommandForTest(UnitEntityData unit, int index) => (string)Call("StoreFlyCommandForTest", unit, index);

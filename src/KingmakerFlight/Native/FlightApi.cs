@@ -52,7 +52,9 @@ namespace KingmakerFlight.Native
                 Controller.Changed += Record;
                 Controller.Changed += EndOrdersOnRelease;
                 Controller.ReleaseStarting += EndOrdersOnRelease;
-                Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit && FlightSourceRegistry.IsActive(unit.Unit, source);
+                // A Fly flight in its descent keeps its source until the descent ends (FlyDescent, Sprint 13 stage C).
+                Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit
+                    && (FlightSourceRegistry.IsActive(unit.Unit, source) || FlyDescent.Holds(unit.Unit.UniqueId, source));
                 Controls = new FlightControls(Controller, takeoffAltitude, step);
             }
 
@@ -82,6 +84,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
             try { FlyActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Fly command could not cancel: " + exception.Message); }
+            try { FlyDescent.CancelAll(); }
+            catch (Exception exception) { Main.Log("Fly descent could not cancel: " + exception.Message); }
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             TurnLifecycle.ResetRecord();
@@ -339,6 +343,14 @@ namespace KingmakerFlight.Native
 
         /// <summary>The speed a flight's movement is charged at now (Codex R1-F1).</summary>
         public static float FlightSpeedOf(UnitEntityData unit) => FlightSpeedMps(unit);
+
+        /// <summary>The last Fly descent: "name|cause|from h|outcome|game seconds s|frames n|expected s" (Sprint 13 stage C, tests).</summary>
+        public static string FlyDescentLast => FlyDescent.Last;
+
+        public static bool FlyDescending(UnitEntityData unit) => FlyDescent.Descending(unit);
+
+        /// <summary>Removals of a flight's own Fly effect seen: [expired, dispelled, other].</summary>
+        public static int[] FlyEndsSeen => new[] { FlyDescent.Expiries, FlyDescent.Dispels, FlyDescent.OtherEnds };
 
         /// <summary>Whether the flight's bound source is a Fly spell effect (Sprint 13).</summary>
         public static bool FlyingOnSpell(UnitEntityData unit)
@@ -1099,6 +1111,8 @@ namespace KingmakerFlight.Native
                     // off is then the free SourceLost release, not a paid descent).
                     CheckSources();
                     if (!Active || Controls == null) return new ControlResult(action, "flight is disabled", null);
+                    // While the Fly spell's descent runs, it alone moves the character (nothing need be pressed).
+                    if (FlyDescent.Descending(unit)) return new ControlResult(action, MagicalDescent.Refusal, OwnedAltitude(unit));
                     if (!landing && Unavailability() != null) return new ControlResult(action, Unavailability(), null);
                     FlightControls controls = Controls;
                     ControlContext context = Context(unit);
@@ -1394,7 +1408,7 @@ namespace KingmakerFlight.Native
 
         // Whether a held unit's recorded source (that exact Wings buff instance) is still active (the source-loss check).
         private static bool SourceActive(string unitId, string source) =>
-            Controller?.Find(unitId)?.Body is UnitFlightBody body && FlightSourceRegistry.IsActive(body.Unit, source);
+            Controller?.Find(unitId)?.Body is UnitFlightBody body && (FlightSourceRegistry.IsActive(body.Unit, source) || FlyDescent.Holds(unitId, source));
 
         /// <summary>
         /// The structured outcome of one control command for reflection callers ("ascend", "descend" or "land"): the
@@ -1489,8 +1503,11 @@ namespace KingmakerFlight.Native
 
         internal static void Tick() => Guarded(() =>
         {
-            // The source check runs before the controller's upkeep, so a lost source is seen before a pending landing is
-            // retried (and charged) or a lost view chooses another release reason.
+            // A Fly spell's descent goes down first (its hold ends at the bottom), then the source check releases what has
+            // lost its source, before the controller's upkeep, so a lost source is seen before a pending landing is retried
+            // (and charged) or a lost view chooses another release reason.
+            try { FlyDescent.Tick(); }
+            catch (Exception exception) { Main.Log("Fly descent failed: " + exception.Message); }
             CheckSources();
             Controller?.Tick();
             return true;
@@ -1560,6 +1577,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Wings action could not cancel at the area unload: " + exception.Message); }
             try { FlyActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Fly command could not cancel at the area unload: " + exception.Message); }
+            try { FlyDescent.CancelAll(); }
+            catch (Exception exception) { Main.Log("Fly descent could not cancel at the area unload: " + exception.Message); }
             try { GamepadFlightInput.Close("The area is unloading", finishRelease: true); }
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close at the area unload: " + exception.Message); }
             try { FlightPanel.Hide(); }
