@@ -21,6 +21,7 @@ using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UI.ActionBar;
+using Kingmaker.UI.UnitSettings;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Parts;
@@ -635,6 +636,20 @@ namespace KingmakerFlight.RuntimeHarness
             yield return DescentAim(a, wizard, record, false);
         }
 
+        /// <summary>What the game draws for the unit's activatable abilities now (a diagnostic when its Wings slot is not found).</summary>
+        private static JArray WingsSlotsSeen(UnitEntityData unit)
+        {
+            var seen = new JArray();
+            foreach (ActionBarSlot s in UnityEngine.Object.FindObjectsOfType<ActionBarSlot>())
+            {
+                if (!(s.MechanicSlot is MechanicActionBarSlotActivableAbility m)) continue;
+                seen.Add(new JObject { ["unit"] = m.Unit?.CharacterName, ["sameUnit"] = ReferenceEquals(m.Unit, unit), ["ability"] = m.ActivatableAbility?.Blueprint?.name,
+                    ["active"] = s.gameObject.activeInHierarchy });
+            }
+
+            return seen;
+        }
+
         /// <summary>
         /// Codex R1-F2 of stage C: the spell's expiry starts a descent (with the Wings still on, or on the spell alone); the
         /// game paused (test setup) above the minimum height, a fresh level Ctrl aim (the injected aiming input) is started
@@ -678,7 +693,26 @@ namespace KingmakerFlight.RuntimeHarness
                 // reason first; the toggle is unchanged and nothing is ordered, moved or charged (counted below with the aim).
                 var wa = new JObject();
                 c["wingsAction"] = wa;
+                // The drawn Wings slot at this moment (the bar may have been rebuilt since the grant: the cast, the Fly
+                // command's slot): found as drawn, else placed again in the stored bar and the flyer reselected so the game
+                // redraws it (UI frames run while paused), as B's toolbar cells do; where it was found is recorded.
                 ActionBarSlot slot = WingsSlot(a, wings);
+                wa["slotFound"] = slot != null ? "drawn" : null;
+                if (slot == null)
+                {
+                    wa["slotsBefore"] = WingsSlotsSeen(a);
+                    wa["replaced"] = EnsureWingsSlot(a, wings);
+                    Select(a);
+                    for (int f = 0; f < 60 && slot == null; f++)
+                    {
+                        yield return null;
+                        slot = WingsSlot(a, wings);
+                    }
+
+                    wa["slotFound"] = slot != null ? "after placing again and reselecting" : null;
+                    if (slot == null) wa["slotsAfter"] = WingsSlotsSeen(a);
+                }
+
                 wa["slot"] = slot != null;
                 wa["toggleBefore"] = wings != null && wings.IsOn;
                 wa["hint"] = product.WingsHint(a);
