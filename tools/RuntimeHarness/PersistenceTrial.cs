@@ -21,8 +21,9 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private JObject trial;
         private UnitEntityData second;
-        private bool Removal => request.Scenario == "s12-absent-write";
-        private bool PairTrial => request.Scenario.StartsWith("s12-party-", StringComparison.Ordinal);
+        private bool Removal => request.Scenario == "s12-absent-write" || request.Scenario == "s13-air-absent-write";
+        // The Fly trial's writer and reader are a pair trial: the companion on Wings, the Wizard the grounded third.
+        private bool PairTrial => request.Scenario.StartsWith("s12-party-", StringComparison.Ordinal) || request.Scenario == "s13-air-write" || request.Scenario == "s13-air-read" || request.Scenario == "s13-air-practice";
         private bool OpenTrial => request.Scenario.StartsWith("s12-open-", StringComparison.Ordinal);
         private bool Cold => !string.IsNullOrEmpty(request.Writer);
 
@@ -81,7 +82,7 @@ namespace KingmakerFlight.RuntimeHarness
             second = PairTrial && Cold
                 ? party.Single(a => a != flyer && product.OwnedAltitude(a).HasValue)
                 : party.First(a => a != flyer && a.View != null);
-            float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read"
+            float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read" && request.Scenario != "s13-air-return-read"
                 ? (OpenTrial ? .5f : 2.5f) : 0;
             var initial = Snapshot(flyer, first);
             trial["first"] = initial;
@@ -101,11 +102,13 @@ namespace KingmakerFlight.RuntimeHarness
             trial["idle"] = Snapshot(flyer, first);
             RequireSave("stable before input", (bool)trial["idle"]["ok"] && Unchanged(initial, (JObject)trial["idle"]));
             if (request.Scenario == "s12-practice") yield return ColdPractice();
+            else if (request.Scenario == "s13-air-practice") yield return FlyPractice();
             else if (SaveBoundary.Slots) yield return CycleSlots(path);
             else
             {
-                if (Cold) yield return LoadedPlay(first);
-                else yield return PrepareWriter();
+                if (Cold) yield return FlyTrial ? FlyLoadedPlay(first) : LoadedPlay(first);
+                else yield return FlyTrial ? FlyPrepareWriter() : PrepareWriter();
+                if (RetryTrial) yield return DescentProbe();
                 if (LateTrial) yield return LateRequests();
                 if (SaveBoundary.Writer) yield return SaveOnce();
                 if (LateTrial) yield return LateUnload();
@@ -127,9 +130,11 @@ namespace KingmakerFlight.RuntimeHarness
             float? owned = product?.OwnedAltitude(a);
             string source = product?.SourcedFlightOf(a);
             string active = product?.ActiveFlightSource(a);
+            // The flight's own source: the Wings, or for the Fly trial's main character its spell's effect.
+            string expected = FlyTrial && ReferenceEquals(a, flyer) ? FlyBuffName : "BuffWingsDraconicRed";
             bool ownership = height == 0 ? !owned.HasValue && source == null :
                 owned.HasValue && Mathf.Abs(owned.Value - height) <= .001f && !string.IsNullOrEmpty(source) &&
-                active == "BuffWingsDraconicRed" && source.StartsWith(active, StringComparison.Ordinal);
+                active == expected && source.StartsWith(active, StringComparison.Ordinal);
             bool ok = ownership && floor && Mathf.Abs(p.y - hit.point.y - height) <= .05f && (p - v).magnitude <= .05f &&
                 Mathf.Abs(a.FlyHeight - height) < .001f && !a.View.MovementAgent.IsReallyMoving;
             return new JObject
@@ -205,7 +210,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator SaveOnce(float? slotHeight = null)
         {
-            float height = slotHeight ?? (Removal || request.Scenario == "s12-ground-write" ? 0 : OpenTrial ? .5f : 2.5f);
+            float height = slotHeight ?? (Removal || RetryTrial || request.Scenario == "s12-ground-write" ? 0 : OpenTrial ? .5f : 2.5f);
             int ordinal = SaveBoundary.Requests;
             string suffix = ordinal == 0 ? "" : "-" + ordinal;
             trial.Remove("callbackFrame");
@@ -458,6 +463,36 @@ namespace KingmakerFlight.RuntimeHarness
                 while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area) yield return null;
                 trial["practice"] = new JObject { ["bothLabels"] = clock.Pairs, ["frames"] = clock.Draws,
                     ["hardwareAssessed"] = false, ["beforeCleanup"] = Snapshot(flyer, product.OwnedAltitude(flyer) ?? 0f) };
+                RequireSave("practice", Game.Instance.CurrentlyLoadedArea == area && clock.Pairs > 0 &&
+                    Game.Instance.CurrentMode == GameModeType.Default && !Game.Instance.Player.IsInCombat &&
+                    !flyer.View.MovementAgent.IsReallyMoving && !product.AimCapturing && !product.GamepadModeOpen, trial["practice"]);
+            }
+            finally { UnityEngine.Object.Destroy(clock); }
+        }
+
+        /// <summary>
+        /// The owner's practice on a fresh air writer (Sprint 13): the main character resumed on the Fly spell at 2.5 m, the
+        /// Wings companion at 1.5 m; the command lit is witnessed, then five minutes of the owner's own play with the clock
+        /// drawn, and nothing is driven by the harness.
+        /// </summary>
+        private IEnumerator FlyPractice()
+        {
+            var area = Game.Instance.CurrentlyLoadedArea;
+            Select(flyer);
+            Focus(flyer);
+            yield return Seconds(1.5f);
+            trial["lit"] = product.FlyCommandShown(flyer);
+            trial["effect"] = new JArray(product.FlyEffects(flyer));
+            RequireSave("command lit", ((string)trial["lit"] ?? "").EndsWith("|True") && product.FlyingOnSpell(flyer), trial["lit"]);
+            var clock = UnityEngine.Object.FindObjectOfType<HarnessHost>().gameObject.AddComponent<PracticeClock>();
+            try
+            {
+                clock.Place = "Aisle / resumed on the Fly spell";
+                clock.Until = Time.realtimeSinceStartup + 300f;
+                while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area) yield return null;
+                trial["practice"] = new JObject { ["bothLabels"] = clock.Pairs, ["frames"] = clock.Draws,
+                    ["hardwareAssessed"] = false, ["beforeCleanup"] = Snapshot(flyer, product.OwnedAltitude(flyer) ?? 0f),
+                    ["effectAtEnd"] = new JArray(product.FlyEffects(flyer)) };
                 RequireSave("practice", Game.Instance.CurrentlyLoadedArea == area && clock.Pairs > 0 &&
                     Game.Instance.CurrentMode == GameModeType.Default && !Game.Instance.Player.IsInCombat &&
                     !flyer.View.MovementAgent.IsReallyMoving && !product.AimCapturing && !product.GamepadModeOpen, trial["practice"]);

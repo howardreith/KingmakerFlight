@@ -2354,6 +2354,18 @@ function Get-SpellProblems([string] $Scenario, $Result) {
         's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
         's13-fly-descent-open' { $problems += @(Get-FlyDescentProblems (Get-StageRecord $Result 'fly-descent') $cotw) }
         's13-fly-descent-turn-open' { $problems += @(Get-FlyDescentTurnProblems $Result (Get-StageRecord $Result 'fly-descent-turn') $cotw) }
+        's13-air-read' {
+            $trial = Get-OptionalValue $Result @('trial')
+            if (@(Get-OptionalValue $trial @('effectAfterLoad')).Count -ne 1 -or -not ([string] (Get-OptionalValue $trial @('lit'))).EndsWith('|True') -or
+                (Get-OptionalValue $trial @('descent', 'grounded')) -ne $true -or -not ([string] (Get-OptionalValue $trial @('descent', 'last'))).Contains('|Expired|')) {
+                $problems += 'air reader: the resumed spell, its lit command or the grounded descent was not measured'
+            }
+        }
+        's13-air-retry-write' {
+            $probe = Get-OptionalValue $Result @('trial', 'descentProbe')
+            if ((Get-OptionalValue $probe @('stillDescending')) -ne $true -or -not ([string] (Get-OptionalValue $probe @('message'))).Contains('land before saving') -or
+                (Get-OptionalValue $probe @('descent', 'grounded')) -ne $true) { $problems += 'air retry: the refused save during the descent was not measured' }
+        }
         's13-learn-*' {
             $trial = Get-OptionalValue $Result @('trial')
             $outcome = [string] (Get-OptionalValue $trial @('outcome'))
@@ -3832,6 +3844,31 @@ $script:RequiredChecks = @{
         'source play: descend through the player controls' = 1; 'source play: land through the player controls' = 1
         'source play: toggling the Wings off during a sourced flight lands the flyer' = 1; 'source play: after the lost-source landing the flyer walks at least 1 m' = 1
         'source play: Dispel Magic on the airborne flyer removed the Mage Armor control' = 1; 'source play: the granted Wings feature added its activatable ability' = 1
+    }
+    's13-air-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell cast' = 1; 'save: sourced takeoff' = 1; 'save: grounded companion' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: independent party' = 1
+    }
+    's13-air-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: cold grounded companion' = 1; 'save: command lit' = 1; 'save: height accepted and settled' = 1; 'save: under chandelier' = 1; 'save: resumed control' = 1
+        'save: climbed' = 1; 'save: safe descent' = 1; 'save: independent party' = 1; 'save: companion landed' = 1; 'save: command gone' = 1; 'save: walk away' = 1
+    }
+    's13-air-practice' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: cold grounded companion' = 1; 'save: stable before input' = 1; 'save: command lit' = 1; 'save: practice' = 1
+    }
+    's13-air-retry-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell cast' = 1; 'save: sourced takeoff' = 1; 'save: descent save refused' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
+    }
+    's13-air-absent-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: walk away' = 1
+    }
+    's13-air-return-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell flight after return' = 1; 'save: walk away' = 1
     }
     's13-learn-write' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spell setup' = 1; 'save: casters joined' = 1

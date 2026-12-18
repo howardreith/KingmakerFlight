@@ -564,3 +564,17 @@ Rules: [FLY-SPELL.md](FLY-SPELL.md) (When the spell ends in flight). Results: [S
 **Verdicts.** `Get-FlyDescentProblems` and `Get-FlyDescentTurnProblems` read each scenario's own record for its stack: the frame samples themselves (summed game time against height / 3.048, monotonic, drift, the last owned height before the release), the cause and the landing in the product's report, the bound flight and effect, the forced dice and the dispel rules on the bound effect, the second caster, the settlement readings on the flyer's turn, and the cells above. Their positive fixtures are Stage C's native records (`tests/runtime/fixtures/s13c`), and their negatives go through `Get-RunVerdict`.
 
 **Also on the same build:** `s13-fly-play-open`, `s13-fly-budget-pilot-open`, `s09-destinations-loss-open` (the Wings' loss in motion keeps its guarded release), `s12-late-write`, `s03-hover-unload`, on both stacks.
+
+## Sprint 13 · Fly spell, stage D
+
+Rules: [FLY-SPELL.md](FLY-SPELL.md) (Saves of a spell flyer). Results: [STAGE-D.md](evidence/s13/STAGE-D.md).
+
+**Setup.** The Sprint 12 transfer rules: a writer process makes one save and exits; its reader is a separate cold process on the exact archive, with matching builds. Throne room: a Wizard recruit casts Fly on the main character and stands aside (test setup); a Wings companion hovers at 1.5 m.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-air-write` | The main character on the Fly spell at 2.5 m by its own command, the Wings companion at 1.5 m; one settled save |
+| `s13-air-read` | Cold load: the same effect (same end time, live), the command lit; to 0.5 m and under the chandelier; a climb; the spell's end and the controlled descent while the companion stays up; the companion lands; the command gone; a walk |
+| `s13-air-retry-write` | A save refused during the descent before any slot is prepared; after landing, one save |
+| `s13-air-absent-write`, `s13-air-return-read` | Call of the Wild: the airborne save loads with Flight removed (grounded, walk, save); restored, that mod's Fly is still running and its command takes off |
+| `s12-indoor-write`, `s12-indoor-read` | The Sprint 12 Wings pair, unchanged |

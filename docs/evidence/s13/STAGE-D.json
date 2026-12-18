@@ -1,0 +1,357 @@
+{
+  "stage": "D",
+  "tested": "b1e52f8ad996257a2b28d59a7e2ae26c3a722d3e",
+  "product_dll": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+  "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+  "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+  "offline": [
+    652,
+    7,
+    88
+  ],
+  "generated": "2026-12-18T17:31:39Z",
+  "stacks": {
+    "Flight alone": {
+      "airRead": {
+        "run": "20261218T171049Z-s13-air-read",
+        "scenario": "s13-air-read",
+        "stack": "Flight alone",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "17/17",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "writer": "20261218T170954Z-s13-air-write",
+        "first": {
+          "height": 2.50000024,
+          "source": "KingmakerFlightFlyBuff"
+        },
+        "companion": {
+          "height": 1.50000012
+        },
+        "effectAfterLoad": [
+          {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 294.998,
+            "active": true,
+            "suppressed": false
+          }
+        ],
+        "command": "Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:54 left.|True",
+        "passage": {
+          "peak": 0.0179048777,
+          "corrected": 4.917383e-07,
+          "offset": 0.398210526,
+          "nearLight": 8,
+          "continuous": true
+        },
+        "descent": {
+          "shortened": true,
+          "from": 4.0,
+          "measuredGameSeconds": 1.3202,
+          "expectedGameSeconds": 1.312336,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.337|clock 1.318|frames 48|expected 1.312",
+          "samples": 96
+        },
+        "clip": {
+          "file": "clips/s13-demo-resume-and-descent.gif",
+          "frames": 58,
+          "bytes": 2289381,
+          "failure": null
+        },
+        "companionLanded": true
+      },
+      "airWrite": {
+        "run": "20261218T170954Z-s13-air-write",
+        "scenario": "s13-air-write",
+        "stack": "Flight alone",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "clip": {
+          "file": "clips/s13-demo-cast-and-takeoff.gif",
+          "frames": 61,
+          "bytes": 2106338,
+          "failure": null
+        },
+        "wizardAt": [
+          18.75,
+          1.4084,
+          9.75
+        ],
+        "takeoff": "Flight Tester|TakeOff|flying at 0.5 m."
+      },
+      "retry": {
+        "run": "20261218T171140Z-s13-air-retry-write",
+        "scenario": "s13-air-retry-write",
+        "stack": "Flight alone",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "12/12",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "heightAtRequest": 2.5,
+        "message": "Flight could not save here. Stop on clear ground and land before saving.",
+        "stillDescending": true,
+        "descent": {
+          "from": 1.95874071,
+          "measuredGameSeconds": 0.8548,
+          "expectedGameSeconds": 0.6426315,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.854|clock 0.855|frames 24|expected 0.820",
+          "samples": 29
+        }
+      },
+      "regressions": [
+        {
+          "run": "20261218T171234Z-s12-indoor-write",
+          "scenario": "s12-indoor-write",
+          "stack": "Flight alone",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+          "checks": "10/10",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T171316Z-s12-indoor-read",
+          "scenario": "s12-indoor-read",
+          "stack": "Flight alone",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+          "checks": "13/13",
+          "passed": true,
+          "restored": true,
+          "released": true
+        }
+      ]
+    },
+    "Call of the Wild 1.14.4c-2.1": {
+      "airRead": {
+        "run": "20261218T171511Z-s13-air-read",
+        "scenario": "s13-air-read",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "17/17",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "writer": "20261218T171358Z-s13-air-write",
+        "first": {
+          "height": 2.50000024,
+          "source": "FlyBuff"
+        },
+        "companion": {
+          "height": 1.50000012
+        },
+        "effectAfterLoad": [
+          {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 294.979,
+            "active": true,
+            "suppressed": false
+          }
+        ],
+        "command": "Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:53 left.|True",
+        "passage": {
+          "peak": 0.00757825375,
+          "corrected": 3.57627869e-07,
+          "offset": 0.395916,
+          "nearLight": 7,
+          "continuous": true
+        },
+        "descent": {
+          "shortened": true,
+          "from": 4.0,
+          "measuredGameSeconds": 1.3198,
+          "expectedGameSeconds": 1.312336,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.324|clock 1.318|frames 50|expected 1.312",
+          "samples": 99
+        },
+        "clip": {
+          "file": "clips/s13-demo-resume-and-descent.gif",
+          "frames": 58,
+          "bytes": 2311670,
+          "failure": null
+        },
+        "companionLanded": true
+      },
+      "airWrite": {
+        "run": "20261218T171358Z-s13-air-write",
+        "scenario": "s13-air-write",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "clip": {
+          "file": "clips/s13-demo-cast-and-takeoff.gif",
+          "frames": 62,
+          "bytes": 2152476,
+          "failure": null
+        },
+        "wizardAt": [
+          18.75,
+          1.4084,
+          9.75
+        ],
+        "takeoff": "Flight Tester|TakeOff|flying at 0.5 m."
+      },
+      "retry": {
+        "run": "20261218T171622Z-s13-air-retry-write",
+        "scenario": "s13-air-retry-write",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "12/12",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "heightAtRequest": 2.5,
+        "message": "Flight could not save here. Stop on clear ground and land before saving.",
+        "stillDescending": true,
+        "descent": {
+          "from": 1.93138921,
+          "measuredGameSeconds": 0.8392,
+          "expectedGameSeconds": 0.6336579,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.842|clock 0.841|frames 24|expected 0.820",
+          "samples": 29
+        }
+      },
+      "absentWrite": {
+        "run": "20261218T171847Z-s13-air-absent-write",
+        "scenario": "s13-air-absent-write",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "b1e52f8",
+        "product": null,
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "11/11",
+        "passed": true,
+        "restored": true,
+        "released": true
+      },
+      "returnRead": {
+        "run": "20261218T171946Z-s13-air-return-read",
+        "scenario": "s13-air-return-read",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+        "checks": "8/8",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "effectAfterLoad": [
+          {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 292.339,
+            "active": true,
+            "suppressed": false
+          }
+        ],
+        "takeoff": "Flight Tester|TakeOff|flying at 0.5 m."
+      },
+      "regressions": [
+        {
+          "run": "20261218T172047Z-s12-indoor-write",
+          "scenario": "s12-indoor-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+          "checks": "10/10",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T172148Z-s12-indoor-read",
+          "scenario": "s12-indoor-read",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+          "checks": "13/13",
+          "passed": true,
+          "restored": true,
+          "released": true
+        }
+      ]
+    }
+  },
+  "failedAttempts": [
+    {
+      "run": "20261218T140239Z-s13-air-read",
+      "scenario": "s13-air-read",
+      "stack": "Flight alone",
+      "commit": "4242d0b",
+      "checks": "7/8",
+      "problems": [
+        "check failed: save: under chandelier",
+        "required check missing: save: only the load counter changed",
+        "required check missing: save: bounded operations"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T140651Z-s13-air-read",
+      "scenario": "s13-air-read",
+      "stack": "Call of the Wild",
+      "commit": "4242d0b",
+      "checks": "7/8",
+      "problems": [
+        "check failed: save: under chandelier",
+        "required check missing: save: only the load counter changed",
+        "required check missing: save: bounded operations"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T141856Z-s13-air-read",
+      "scenario": "s13-air-read",
+      "stack": "Flight alone",
+      "commit": "44e42f2",
+      "checks": "7/8",
+      "problems": [
+        "check failed: save: under chandelier",
+        "required check missing: save: only the load counter changed",
+        "required check missing: save: bounded operations"
+      ],
+      "reason": null
+    }
+  ]
+}
