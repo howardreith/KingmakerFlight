@@ -154,8 +154,13 @@ namespace KingmakerFlight.RuntimeHarness
             for (int i = removal + 1; i <= release; i++)
             {
                 double dt = (double)rows[i][1];
-                duration += dt;
-                quantum = Math.Max(quantum, dt);
+                // A paused frame applies no game time to the descent (the game may still report a delta for it).
+                if (!(bool)rows[i][10])
+                {
+                    duration += dt;
+                    quantum = Math.Max(quantum, dt);
+                }
+
                 double dx = (double)rows[i][3] - x0, dz = (double)rows[i][4] - z0;
                 maxDrift = Math.Max(maxDrift, Math.Sqrt(dx * dx + dz * dz));
                 if (i < release)

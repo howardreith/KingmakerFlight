@@ -1428,7 +1428,8 @@ namespace KingmakerFlight.Native
 
         // Whether a held unit's recorded source (that exact Wings buff instance) is still active (the source-loss check).
         private static bool SourceActive(string unitId, string source) =>
-            Controller?.Find(unitId)?.Body is UnitFlightBody body && (FlightSourceRegistry.IsActive(body.Unit, source) || FlyDescent.Holds(unitId, source));
+            Controller?.Find(unitId)?.Body is UnitFlightBody body && (FlightSourceRegistry.IsActive(body.Unit, source) || FlyDescent.Holds(unitId, source))
+            && !FlyDescent.LostAllActions(body.Unit, source);
 
         /// <summary>
         /// The structured outcome of one control command for reflection callers ("ascend", "descend" or "land"): the

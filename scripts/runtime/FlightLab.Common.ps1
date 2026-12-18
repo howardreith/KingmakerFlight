@@ -1959,7 +1959,8 @@ function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string]
     for ($i = $removal + 1; $i -le $release; $i++) {
         $dt = [double] $rows[$i][1]
         if ($dt -lt 0) { return @("descent: the $What has a negative frame time") }
-        $sum += $dt; $quantum = [Math]::Max($quantum, $dt)
+        # A paused frame applies no game time (the game may still report a delta for it).
+        if ($rows[$i][10] -ne $true) { $sum += $dt; $quantum = [Math]::Max($quantum, $dt) }
         $dx = [double] $rows[$i][3] - $x0; $dz = [double] $rows[$i][4] - $z0
         $drift = [Math]::Max($drift, [Math]::Sqrt($dx * $dx + $dz * $dz))
         if ($i -lt $release) {
