@@ -18,7 +18,7 @@ namespace KingmakerFlight.Tests
         public static void TheDescentIsSixtyFeetPerRoundOfGameTime()
         {
             Assert.Near(3.048f, MagicalDescent.MetresPerSecond, "60 ft per 6 s round");
-            Assert.Near(2.953f, MagicalDescent.Seconds(9f), "9 m takes about 2.95 s of game time");
+            Assert.Near(2.9528f, MagicalDescent.Seconds(9f), "9 m takes about 2.95 s of game time");
             Assert.Near(9f - 3.048f, MagicalDescent.HeightAfter(9f, 1f), "one second down");
             Assert.Equal(0f, MagicalDescent.HeightAfter(9f, 10f), "never below the ground");
             Assert.Equal(9f, MagicalDescent.HeightAfter(9f, -1f), "no time, no descent (a paused game)");
