@@ -3015,7 +3015,7 @@ $script:RequiredChecks = @{
     }
     's13-learn-write' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spell setup' = 1; 'save: casters joined' = 1
-        'save: learned through level-up' = 1; 'save: prepared twice' = 1; 'save: cast and active' = 1; 'save: learned state recorded' = 1
+        'save: learned through level-up' = 1; 'save: prepared twice' = 1; 'save: on the action bars' = 1; 'save: cast and active' = 1; 'save: learned state recorded' = 1
         'save: settled archive' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
     's13-learn-read' = [ordered]@{

@@ -208,10 +208,15 @@ namespace KingmakerFlight.RuntimeHarness
             RestController.ApplyRest(sorcerer.Descriptor);
             SpellSlot[] slots = wizardBook.GetMemorizedSpells(3).Where(s => s.Spell?.Blueprint == fly && s.Available).ToArray();
             RequireSave("prepared twice", memorized && slots.Length == 2, new JObject { ["slots"] = slots.Length });
-            // Both casters' bars: the prepared spell and the known spontaneous spell, as the spellbook window places them.
-            wizard.UISettings.SetSlot(new MechanicActionBarSlotMemorizedSpell { SpellSlot = slots[0], Unit = wizard }, 0);
+            // Both casters' bars, as the action bar builds them when the character is selected (TryToInitialize), then the
+            // prepared spell and the known spontaneous spell placed in the first empty slot if the bar did not place them.
             AbilityData spontaneous = sorcererBook.GetKnownSpells(3).First(a => a.Blueprint == fly);
-            sorcerer.UISettings.SetSlot(new MechanicActionBarSlotSpontaneusSpell { Spell = spontaneous, Unit = sorcerer }, 0);
+            wizard.UISettings.TryToInitialize(wizard);
+            sorcerer.UISettings.TryToInitialize(sorcerer);
+            setup["autoPlaced"] = new JArray(BarHasFly(wizard), BarHasFly(sorcerer));
+            if (!BarHasFly(wizard)) wizard.UISettings.SetSlot(new MechanicActionBarSlotMemorizedSpell { SpellSlot = slots[0], Unit = wizard }, FirstEmpty(wizard));
+            if (!BarHasFly(sorcerer)) sorcerer.UISettings.SetSlot(new MechanicActionBarSlotSpontaneusSpell { Spell = spontaneous, Unit = sorcerer }, FirstEmpty(sorcerer));
+            RequireSave("on the action bars", BarHasFly(wizard) && BarHasFly(sorcerer), setup["autoPlaced"]);
             UnitCommand onMain = UnitUseAbility.CreateCastCommand(slots[1].Spell, new TargetWrapper(flyer));
             wizard.Commands.Run(onMain);
             for (float w = 0f; w < 20f && !onMain.IsFinished; w += 0.1f) yield return Seconds(0.1f);
@@ -291,6 +296,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             return null;
         }
+
+        private static bool BarHasFly(UnitEntityData u) => (u.UISettings.Slots ?? new MechanicActionBarSlot[0]).Any(s =>
+            IsFly((s as MechanicActionBarSlotMemorizedSpell)?.Spell?.Blueprint) || IsFly((s as MechanicActionBarSlotSpontaneusSpell)?.Spell?.Blueprint));
+
+        private static int FirstEmpty(UnitEntityData u) => Array.FindIndex(u.UISettings.Slots, s => s == null || s is MechanicActionBarSlotEmpty);
 
         private static bool IsFly(BlueprintAbility b) => b != null && (b.AssetGuid == FlightFlyAbilityGuid || b.AssetGuid == CotwFlyAbilityGuid);
 
