@@ -1618,7 +1618,8 @@ function Get-SpellEffect([string] $Line) {
 # Whether the object carries the property at all (an absent measurement), as distinct from a present null or empty value.
 function Test-SpellField($Object, [string] $Name) { return $null -ne $Object -and $null -ne $Object.PSObject.Properties[$Name] }
 
-# A present array (possibly empty), as parsed; $null when the field is absent or not an array.
+# A present array (possibly empty), as parsed; $null when the field is absent or not an array. Assign it before use:
+# wrapping the call in @() nests the array.
 function Get-SpellArray($Object, [string] $Name) {
     if (-not (Test-SpellField $Object $Name)) { return $null }
     $value = $Object.PSObject.Properties[$Name].Value
@@ -1671,6 +1672,38 @@ function Get-SpellBaselineProblems($State, [bool] $Cotw, [string] $Who = 'missin
     return $problems
 }
 
+$script:SpellLoadLineCap = 200
+$script:VanillaWizardBooks = @('EldritchScoundrelSpellbook', 'EmpyrealSpellbook', 'SageSpellbook', 'SorcererSpellbook', 'WizardSpellbook')
+
+# The typed load diagnostics of a Sprint 13 trial, consistent with themselves and with the load's outcome: every retained
+# line typed (Warning, Error, Assert or Exception); as many lines as were counted, up to the harness's cap of 200; when
+# none was dropped, the counts by type equal the lines by type (an Assert counts as an error; zero events is zero lines);
+# the recorded load problem is one of the retained lines; and the game's LoadGameException is claimed exactly when a
+# retained line carries it.
+function Get-LoadDiagnosticProblems($Trial) {
+    $lines = Get-SpellArray $Trial 'loadErrors'
+    $counts = Get-OptionalValue $Trial @('loadLogCounts')
+    $n = @{}
+    foreach ($k in @('warnings', 'errors', 'exceptions')) { $v = Get-RawProperty $counts $k; if ($v -is [int] -or $v -is [long]) { $n[$k] = [int] $v } }
+    if ($null -eq $lines -or $n.Count -ne 3 -or -not (Test-SpellField $Trial 'loadProblem') -or -not ((Get-RawProperty $Trial 'loadGameException') -is [bool])) {
+        return @('missing-mod: the typed load diagnostics (lines, counts, problem, load failure) are missing')
+    }
+    $problems = @()
+    $typed = @($lines | Where-Object { ([string] $_) -match '\A(Warning|Error|Assert|Exception)\|' })
+    $total = $n['warnings'] + $n['errors'] + $n['exceptions']
+    if ($typed.Count -ne $lines.Count) { $problems += 'missing-mod: a retained load line has no type' }
+    if ($lines.Count -ne [Math]::Min($script:SpellLoadLineCap, $total)) { $problems += "missing-mod: $($lines.Count) load lines retained for $total counted" }
+    elseif ($total -le $script:SpellLoadLineCap) {
+        $byType = @{ warnings = @($lines -like 'Warning|*').Count; errors = @($lines -like 'Error|*').Count + @($lines -like 'Assert|*').Count; exceptions = @($lines -like 'Exception|*').Count }
+        foreach ($k in $byType.Keys) { if ($byType[$k] -ne $n[$k]) { $problems += "missing-mod: the load $k counted ($($n[$k])) differ from the lines retained ($($byType[$k]))" } }
+    }
+    $problem = [string] (Get-RawProperty $Trial 'loadProblem')
+    if ($problem -and -not @($lines | Where-Object { ([string] $_).StartsWith($problem, [StringComparison]::Ordinal) })) { $problems += 'missing-mod: the recorded load problem is not one of the retained lines' }
+    $carried = @($lines | Where-Object { ([string] $_).Contains('LoadGameException') }).Count -gt 0
+    if ((Get-RawProperty $Trial 'loadGameException') -ne $carried) { $problems += 'missing-mod: the load-failure claim contradicts the retained lines' }
+    return $problems
+}
+
 function Get-SpellProblems([string] $Scenario, $Result) {
     $problems = @()
     $requested = @(Get-OptionalValue $Result @('modStack', 'requestedMods') | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_ })
@@ -1699,6 +1732,13 @@ function Get-SpellProblems([string] $Scenario, $Result) {
                 if (($onList -join ',') -cne 'FlyAbility' -or $fly.Count -ne 1) { $problems += 'inventory: Call of the Wild''s Fly is not the one listed flight spell at Sorcerer/Wizard 3' }
             }
             elseif ($listed -ne 0 -or $onList.Count -ne 0) { $problems += 'inventory: a flight-granting spell is listed on Flight alone' }
+            $bookList = Get-SpellArray (Get-SpellCheckData $Result 'fly inventory: spellbooks on the Sorcerer/Wizard list') 'spellbooks'
+            $books = @($bookList | ForEach-Object { [string] $_ })
+            $booksOk = if ($cotw) { @($script:VanillaWizardBooks | Where-Object { $books -cnotcontains $_ }).Count -eq 0 } else { (($books | Sort-Object) -join ',') -ceq (($script:VanillaWizardBooks | Sort-Object) -join ',') }
+            if (-not $booksOk) { $problems += "inventory: the spellbooks on the Sorcerer/Wizard list are not this stack's: [$($books -join ', ')]" }
+            $jumps = Get-SpellArray (Get-SpellCheckData $Result 'fly inventory: the debug jumps recorded and excluded') 'jumps'
+            if ($null -eq $jumps -or (@($jumps | ForEach-Object { [string] (Get-RawProperty $_ 'name') } | Sort-Object) -join ',') -cne 'FlyTest,FlyTrampleTest' -or
+                @($jumps | Where-Object { (Get-RawProperty $_ 'present') -ne $true -or (Get-RawProperty $_ 'listed') -ne $false }).Count -gt 0) { $problems += 'inventory: the debug jumps were not recorded present and unlisted' }
             $existing = Get-SpellCheckData $Result 'fly inventory: the product''s verdict on an existing Fly'
             $facts = [string] (Get-OptionalValue $existing @('facts'))
             if (-not (Test-SpellField $existing 'facts')) { $problems += 'inventory: the existing Fly''s facts were not recorded' }
@@ -1712,6 +1752,14 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             $reg = Get-SpellCheckData $Result 'fly survey: registration'
             $expected = if ($cotw) { 'RegisteredUnlisted' } else { 'Listed' }
             if ([string] (Get-OptionalValue $reg @('registration')) -cne $expected -or (Get-OptionalValue $reg @('callOfTheWildVerified')) -ne $cotw) { $problems += "survey: the registration is not $expected for this stack" }
+            $objects = Get-SpellCheckData $Result 'fly survey: one object per Flight GUID'
+            $abilityObjects = Get-SpellArray $objects 'ability'; $buffObjects = Get-SpellArray $objects 'buff'
+            if ($null -eq $abilityObjects -or $null -eq $buffObjects -or ($abilityObjects -join ',') -cne 'KingmakerFlightFlyAbility|Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility' -or
+                ($buffObjects -join ',') -cne 'KingmakerFlightFlyBuff|Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff') { $problems += 'survey: one object per Flight GUID was not observed' }
+            $genuine = Get-SpellCheckData $Result 'fly survey: genuine Fly'
+            $expectedFly = if ($cotw) { "FlyAbility|$($g.ability)" } else { "KingmakerFlightFlyAbility|$($g.ability)" }
+            $level3 = Get-SpellArray $genuine 'wizardLevel3'
+            if ($null -eq $level3 -or ($level3 -join ',') -cne $expectedFly -or (Get-RawProperty $genuine 'debugJumpsPresentAndExcluded') -ne $true) { $problems += "survey: the only Fly at Sorcerer/Wizard 3 was not observed as $expectedFly" }
             $graph = Get-SpellCheckData $Result 'fly survey: graph'
             $expectGraph = @{ matches = $true; type = 'Spell'; range = 'Touch'; action = 'Standard'; school = 'Transmutation'; list = 'WizardSpellList@3'; durationRate = 'Minutes'; fromSpell = $true; dispellable = $true; buffFxLinks = $true; buffFromSpellFlag = $true }
             foreach ($k in $expectGraph.Keys) { if (-not (Test-SpellField $graph $k) -or (Get-RawProperty $graph $k) -cne $expectGraph[$k]) { $problems += "survey: Flight's Fly graph's $k was not measured as $($expectGraph[$k])" } }
@@ -1754,18 +1802,20 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             $before = Get-RawProperty $s 'usesBefore'; $after = Get-RawProperty $s 'usesAfter'
             if (-not ($before -is [int] -or $before -is [long]) -or -not ($after -is [int] -or $after -is [long]) -or $after -ne $before - 1) { $problems += 'cast: the Sorcerer''s cast did not spend exactly one 3rd-level use' }
             $d = Get-SpellCheckData $Result 'fly cast: a real Dispel Magic removes the exact Fly instance'
-            if (-not $d -or -not @(Get-OptionalValue $d @('rules') | Where-Object { $_.success -eq $true -and $_.exact -eq $true })) { $problems += 'cast: no successful dispel of the exact instance was recorded' }
+            $dRules = Get-SpellArray $d 'rules'; $failed = Get-RawProperty $d 'failedRolls'
+            if ($null -eq $dRules -or @($dRules | Where-Object { (Get-RawProperty $_ 'success') -eq $true -and (Get-RawProperty $_ 'exact') -eq $true }).Count -ne 1 -or
+                @($dRules | Where-Object { (Get-RawProperty $_ 'exact') -ne $true }).Count -gt 0 -or -not ($failed -is [int] -or $failed -is [long]) -or
+                $failed -ne @($dRules | Where-Object { (Get-RawProperty $_ 'success') -ne $true }).Count -or (Get-RawProperty $d 'grounded') -ne $true) {
+                $problems += 'cast: the dispel (one successful exact rule, its failed rolls, the target grounded) was not measured'
+            }
         }
         's13-learn-*' {
             $trial = Get-OptionalValue $Result @('trial')
             $outcome = [string] (Get-OptionalValue $trial @('outcome'))
             $walk = (Get-OptionalValue $trial @('walk', 'ok')) -eq $true
             $unresolved = Get-SpellArray $trial 'unresolvedGuids'
-            $counts = Get-OptionalValue $trial @('loadLogCounts')
-            $countsOk = @('warnings', 'errors', 'exceptions' | Where-Object { $v = Get-RawProperty $counts $_; $v -is [int] -or $v -is [long] }).Count -eq 3
-            if ($null -eq $unresolved -or -not (Test-SpellField $trial 'loadProblem') -or -not (Test-SpellField $trial 'archiveReferences') -or $null -eq (Get-SpellArray $trial 'loadErrors') -or -not $countsOk) {
-                $problems += 'missing-mod: the unresolved-GUID scan, the typed load diagnostics or the archive references are missing'
-            }
+            if ($null -eq $unresolved -or -not (Test-SpellField $trial 'archiveReferences')) { $problems += 'missing-mod: the unresolved-GUID scan or the archive references are missing' }
+            $problems += @(Get-LoadDiagnosticProblems $trial)
             if ($Scenario -ceq 's13-learn-absent' -and -not $cotw) {
                 $refs = Get-OptionalValue $trial @('archiveReferences', 'party.json')
                 $flightRefs = if (@($refs).Count -eq 4) { [int] @($refs)[0] + [int] @($refs)[1] } else { 0 }
@@ -1801,7 +1851,21 @@ function Get-SpellProblems([string] $Scenario, $Result) {
                     $problems += 'missing-mod reader: not loaded as saved (an affirmative comparison), with no unresolved blueprint or load warning, and walked'
                 }
                 $problems += @(Get-SpellBaselineProblems (Get-OptionalValue $trial @('state')) $cotw 'missing-mod reader')
-                if ($Scenario -ceq 's13-learn-absent-write' -and -not (Get-OptionalValue $trial @('archive', 'sha256'))) { $problems += 'missing-mod absent writer: no archive' }
+                if ($Scenario -ceq 's13-learn-absent-write') {
+                    if (-not (Get-OptionalValue $trial @('archive', 'sha256'))) { $problems += 'missing-mod absent writer: no archive' }
+                    # The party it saved, after its walk: the record the returning reader is compared with. The same party as
+                    # loaded (members, spellbooks, shortcuts and effects), still the baseline.
+                    $walked = Get-OptionalValue $trial @('afterWalk')
+                    $problems += @(Get-SpellBaselineProblems $walked $cotw 'missing-mod absent writer after its walk')
+                    $loadedParty = Get-SpellArray (Get-OptionalValue $trial @('state')) 'party'
+                    $before = @{}; foreach ($m in $loadedParty) { $before[[string] $m.unit] = $m }
+                    $afterParty = Get-SpellArray $walked 'party'
+                    if ($null -eq $afterParty) { $afterParty = @() }
+                    if ($afterParty.Count -ne $before.Count -or @($afterParty | Where-Object {
+                            $m0 = $before[[string] $_.unit]
+                            -not $m0 -or ($_.books | ConvertTo-Json -Depth 8 -Compress) -cne ($m0.books | ConvertTo-Json -Depth 8 -Compress) -or (@($_.bar) -join ';') -cne (@($m0.bar) -join ';') -or @($_.flyEffects).Count -ne @($m0.flyEffects).Count
+                        }).Count -gt 0) { $problems += 'missing-mod absent writer: the party after its walk is not the party it loaded' }
+                }
                 if ($Scenario -like 's13-learn-absent*' -and -not $cotw) { $problems += 'missing-mod: a Flight-alone absent load cannot pass as loaded' }
             }
         }
