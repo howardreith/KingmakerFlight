@@ -465,21 +465,34 @@ The guard tests include a mismatched producer, bad roster, unsupported slot name
 
 Rules and the missing-mod result: [FLY-SPELL.md](FLY-SPELL.md). Results: [evidence/s13/STAGE-A.md](evidence/s13/STAGE-A.md).
 
-**How to run them.** Every Sprint 13 scenario goes through `scripts/runtime/Invoke-NativeGate.ps1` with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`, once on Flight alone and once with `-WithMods CallOfTheWild`.
+**How to run them.** Every Sprint 13 scenario goes through `scripts/runtime/Invoke-NativeGate.ps1`, once on Flight alone and once with `-WithMods CallOfTheWild`. The launcher refuses anything other than:
+- the verified fast-start fixture `FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`;
+- Flight alone, or the pinned Call of the Wild 1.14.4c-2.1 build and settings (`Assert-SpellRun`).
 
-**Setup.** At load, the harness asks Flight to register its own Fly for that run (`RequestFlySpellForLab`), before the blueprint library loads. The player's saved option is never changed. With Call of the Wild that request leaves Flight's Fly registered but unlisted, and Call of the Wild's Fly is the spell.
+**Setup.** Except for the inventory, the harness asks Flight at load, before the blueprint library loads, to register its own Fly for that lab run. Flight accepts the request only in a process the lab launched in its isolated copy, and nothing else can register it. With Call of the Wild the request leaves Flight's Fly registered but unlisted, and that mod's verified Fly is the spell.
 
 **Input.** Learning, preparing and casting use the game's own level-up controller, spellbook, rest and cast command (`UnitUseAbility`). These are injected game operations, not physical input. The one direct buff injection is a labelled negative control.
 
 | Scenario | What it must show |
 |---|---|
-| `s13-spell-survey` | The registration requested before library load; the stack's verdict (Flight alone: Flight's Fly on exactly its seven lists; Call of the Wild: that mod's Fly verified and Flight's unlisted); one object per Flight GUID; Flight's Fly graph; text; the spellbooks using the Sorcerer/Wizard list; the only Fly at level 3 on that list; the 14 Wings sources still recognized |
-| `s13-spell-cast` | Two recruits of the sorcerer pregen, out of combat and grounded. A Wizard (base Intelligence set to 16, labelled test setup) learns Fly at Wizard 5 from the level-up's own 3rd-level offer, sizes its slots as opening the spellbook does, prepares and rests. A cast cancelled before it acts spends nothing. The real cast on the main character spends one slot and applies the recognized effect (caster, CL 5, at most 300 s). It is not a flight source in this stage and the target stays on the ground. A Sorcerer learns Fly at Sorcerer 6 and casts on itself: one 3rd-level use, CL 6, at most 360 s. A real Dispel Magic removes the exact instance (failed rolls recorded). The buff added without a cast is not recognized |
-| `s13-learn-write` | From the fast-start fixture, which stays the pre-learning recovery save: two casters learn Fly through level-up, the Wizard prepares it twice, the bars hold it (placed by the game when the bar initializes), the Wizard casts on the main character and the Sorcerer on itself. One new manual slot `FLIGHT_S13`, with no Flight member |
-| `s13-learn-read` | Flight present. Cold load of that archive; every party member's spellbooks, 3rd-level slots and uses, bar entries and Fly effects (spell, caster, CL, time left) match the writer's record; the main character walks |
-| `s13-learn-absent` | Flight removed. The archive's references to each spell's GUIDs are counted before loading. Flight alone: the load must fail as the game's `LoadGameException` with Flight's GUIDs unresolvable, and nothing is written. Call of the Wild: the load must complete with everything as saved, and the main character walks |
+| `s13-spell-inventory` | With no request: Flight's Fly off and its GUIDs unheld. The whole library read, with anything unreadable listed. Every ability whose effect applies a flight-granting buff (AddFlying in any assembly, a Wings identity or the Airborne feature), with its lists, levels and the buff's component assemblies. Flight alone has none listed; Call of the Wild has only its `FlyAbility` at Sorcerer/Wizard 3. Also: the spellbooks on that list; the debug jumps present, unlisted and excluded; the product's existing-Fly verdict (Absent or Verified); no spell hook and none of Flight's spell text, then none after the loader's unload |
+| `s13-spell-survey` | After the lab request:<br>• the stack's registration: Flight alone, Flight's Fly on the Sorcerer/Wizard list at level 3 and nowhere else; with Call of the Wild, that mod's Fly verified and Flight's registered but unlisted;<br>• one object per Flight GUID;<br>• Flight's Fly graph and text;<br>• the only Fly at level 3 on the list;<br>• the 14 Wings sources still recognized;<br>• the localization hook installed, and no spell hook after the loader's unload |
+| `s13-spell-cast` | Two recruits of the sorcerer pregen, out of combat and grounded.<br>• A Wizard (base Intelligence set to 16, labelled test setup) learns Fly at Wizard 5 from the level-up's own 3rd-level offer, sizes its slots as opening the spellbook does, prepares and rests.<br>• A cast cancelled before it acts spends nothing.<br>• The real cast on the main character spends one slot and applies the recognized effect (caster, CL 5, at most 300 s). It is not a flight source in this stage, and the target stays on the ground.<br>• A Sorcerer learns Fly at Sorcerer 6 and casts on itself: one 3rd-level use, CL 6, at most 360 s.<br>• A real Dispel Magic removes the exact instance, with failed rolls recorded.<br>• The buff added without a cast is not recognized |
+| `s13-learn-write` | From the fast-start fixture, which no trial ever writes, so it stays the pre-learning recovery save:<br>• two casters learn Fly through level-up;<br>• the Wizard prepares it twice;<br>• the bars hold it, placed by the game when the bar initializes;<br>• the Wizard casts on the main character and the Sorcerer on itself.<br>One new manual slot `FLIGHT_S13`, with no Flight member. Every party member is recorded by identity |
+| `s13-learn-read` | Flight present. Cold load of that archive. Every member is as saved: spells known and prepared by GUID, uses, bar entries and their usability, Fly effects, and the unrelated state. No GUID is unresolved and no load warning appears. The main character walks |
+| `s13-learn-absent` | Flight removed. Flight alone: the load must fail as the game's `LoadGameException` with no control and nothing written. The input must be unchanged (byte-identical, or changed by the load counter only), and exactly Flight's two GUIDs, referenced by the archive, unresolved (`SpellStateCheck.RefusalProblem`). Call of the Wild: the load must complete as saved, with nothing unresolved, and the main character walks |
 | `s13-learn-absent-write` | Call of the Wild only: as the previous row, then one new slot `FLIGHT_S13_RETURN` |
-| `s13-learn-return` | Call of the Wild only: Flight returned; the absent writer's save loads with everything as saved |
+| `s13-learn-return` | Call of the Wild only: Flight returned; the absent writer's save loads as saved |
+
+**Verdicts.** `Get-SpellProblems` reads each scenario's measurements, not only its check labels:
+- the stack and the owner of the spell;
+- the caster and the recipient of each effect, its caster level and its time left;
+- the exact dispel;
+- the registration and its lists;
+- the hooks after the unload;
+- each trial's outcome, comparison, walk and refusal proof.
+
+Its negative self-tests run in the gate.
 
 **Trial rules.** The `s13-learn-*` trials follow the Sprint 12 transfer rules above:
 - fresh profiles;
