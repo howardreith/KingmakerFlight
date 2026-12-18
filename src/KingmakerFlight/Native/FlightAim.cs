@@ -1443,7 +1443,10 @@ namespace KingmakerFlight.Native
             quotedSpeed = budget.SpeedMetresPerSecond(id);
             float remaining = Math.Max(0f, quotedRemainingSeconds) * quotedSpeed;
             CombatMode mode = FlightInput.CurrentCombatMode();
-            string other = !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
+            // While the Fly spell's descent runs, no aimed order is admitted, whatever other source is active (stage C,
+            // Codex R1-F2): the descent's reason first.
+            string other = FlyDescent.Descending(state.Unit) ? MagicalDescent.Refusal
+                : !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
                 : FlightSourceRegistry.ActiveSource(state.Unit) == null ? FlightController.SourceEndedDuring
                 : mode == CombatMode.RealTime ? "flight orders are not available in real-time combat"
                 // The same decision the click makes: a previous order of this character still being carried out refuses a new

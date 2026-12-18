@@ -146,24 +146,31 @@ namespace KingmakerFlight.RuntimeHarness
             derived["removalFrame"] = (int)rows[removal][0];
             derived["releaseFrame"] = release < 0 ? JValue.CreateNull() : new JValue((int)rows[release][0]);
             if (release < 0) return;
-            double duration = 0, quantum = 0, maxDrift = 0, maxStep = 0, pausedMove = 0;
-            int pausedFrames = 0;
+            // The product writes the descent's height in its own frame tick with that frame's game delta (a paused frame
+            // applies none). The removal observation (the first sample with the descending flag) is the start: its height is
+            // whatever the descent had reached in that frame, so the first interval counted is the next frame's. Each later
+            // sample's delta produced the drop from the sample before it. The last owned sample is the last height written;
+            // the release frame's delta covers the final, partial step to contact (at most one frame's drop).
+            double applied = 0, toContact = 0, quantum = 0, maxDrift = 0, maxStep = 0, pausedMove = 0;
+            int pausedFrames = 0, gaps = 0;
             bool monotonic = true;
             double x0 = (double)rows[removal][3], z0 = (double)rows[removal][4];
-            double from = (double)rows[removal][6];
+            double removalHeight = (double)rows[removal][6];
+            int lastOwned = release - 1;
             for (int i = removal + 1; i <= release; i++)
             {
+                if ((int)rows[i][0] != (int)rows[i - 1][0] + 1) gaps++;
                 double dt = (double)rows[i][1];
-                // A paused frame applies no game time to the descent (the game may still report a delta for it).
                 if (!(bool)rows[i][10])
                 {
-                    duration += dt;
+                    toContact += dt;
+                    if (i <= lastOwned) applied += dt;
                     quantum = Math.Max(quantum, dt);
                 }
 
                 double dx = (double)rows[i][3] - x0, dz = (double)rows[i][4] - z0;
                 maxDrift = Math.Max(maxDrift, Math.Sqrt(dx * dx + dz * dz));
-                if (i < release)
+                if (i <= lastOwned)
                 {
                     double before = (double)rows[i - 1][6], now = (double)rows[i][6];
                     if (now > before + 0.001) monotonic = false;
@@ -178,14 +185,23 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
 
-            derived["from"] = from;
-            derived["lastHeightBeforeRelease"] = (double)rows[release - 1][6];
+            double lastOwnedHeight = (double)rows[lastOwned][6];
+            double drop = removalHeight - lastOwnedHeight;
+            derived["from"] = removalHeight;
+            derived["removalHeight"] = removalHeight;
+            derived["lastOwnedHeight"] = lastOwnedHeight;
+            derived["lastHeightBeforeRelease"] = lastOwnedHeight;
+            derived["dropMetres"] = Math.Round(drop, 4);
+            derived["appliedSeconds"] = Math.Round(applied, 4);
+            derived["rate"] = applied > 0 ? Math.Round(drop / applied, 4) : -1;
             derived["supportAtRelease"] = (double)rows[release][7];
-            derived["durationGameSeconds"] = Math.Round(duration, 4);
-            derived["expectedGameSeconds"] = Math.Round(from / 3.048, 4);
-            derived["metresPerSecond"] = duration > 0 ? Math.Round(from / duration, 4) : -1;
+            derived["carrierAtRelease"] = (double)rows[release][5];
+            derived["durationGameSeconds"] = Math.Round(toContact, 4);
+            derived["expectedGameSeconds"] = Math.Round(removalHeight / 3.048, 4);
+            derived["metresPerSecond"] = toContact > 0 ? Math.Round(removalHeight / toContact, 4) : -1;
             derived["frameQuantum"] = Math.Round(quantum, 4);
             derived["frames"] = release - removal;
+            derived["frameGaps"] = gaps;
             derived["maxStep"] = Math.Round(maxStep, 4);
             derived["maxDrift"] = Math.Round(maxDrift, 4);
             derived["monotonic"] = monotonic;
@@ -211,6 +227,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             into["bound"] = product.SourcedFlightOf(a);
             into["boundEffect"] = TokenOf(FlyBuffOn(a));
+            int eventsBefore = product.RecentEvents().Length;
             DescentSampler sampler = StartTrace(a);
             yield return Frames(5);
             float top = product.OwnedAltitude(a) ?? 0f;
@@ -235,10 +252,12 @@ namespace KingmakerFlight.RuntimeHarness
                 if (descending && pauseMidway && !paused && h.HasValue && h.Value < top - 2.5f)
                 {
                     paused = true;
-                    Game.Instance.IsPaused = true;
-                    into["pause"] = "test setup: the game paused for 1 s of real time mid-descent";
-                    yield return Seconds(1f);
-                    Game.Instance.IsPaused = false;
+                    if (ClaimPause("descentPause", into))
+                    {
+                        into["pause"] = "test setup: the game paused for 1 s of real time mid-descent";
+                        yield return Seconds(1f);
+                        Retire("descentPause");
+                    }
                 }
 
                 if (lossHeight.HasValue && !h.HasValue) break;
@@ -246,14 +265,31 @@ namespace KingmakerFlight.RuntimeHarness
 
             yield return Frames(5);
             StopTrace(sampler, into);
-            into["from"] = lossHeight ?? top;
+            into["polledLossHeight"] = lossHeight;
+            into["from"] = into["derived"]?["removalHeight"];
             into["reportedGameSeconds"] = ReportedSeconds();
             into["measuredGameSeconds"] = into["derived"]?["durationGameSeconds"];
-            into["expectedGameSeconds"] = (lossHeight ?? top) / 3.048f;
+            into["expectedGameSeconds"] = into["derived"]?["expectedGameSeconds"];
             into["monotonic"] = into["derived"]?["monotonic"];
             into["drift"] = into["derived"]?["maxDrift"];
             into["grounded"] = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;
             into["last"] = product.FlyDescentLast;
+            RecordRelease(a, into, eventsBefore);
+        }
+
+        /// <summary>
+        /// The controller's own outcome of the descent's end: its events since the watch began (the release and its reason),
+        /// the releases still pending, the carrier and ownership; a landing is confirmed only with none pending, carrier 0
+        /// and the character unowned.
+        /// </summary>
+        private void RecordRelease(UnitEntityData a, JObject into, int eventsBefore)
+        {
+            string[] events = product.RecentEvents();
+            into["releaseEvents"] = new JArray(events.Skip(Math.Min(eventsBefore, events.Length)).Where(e => e.Contains(a.UniqueId) || e.Contains(a.CharacterName)).Take(12));
+            into["pendingReleases"] = product.PendingReleaseCount;
+            into["carrierAtEnd"] = a.FlyHeight;
+            into["ownedAtEnd"] = product.OwnedAltitude(a);
+            into["landingConfirmed"] = product.PendingReleaseCount == 0 && a.FlyHeight == 0f && product.OwnedAltitude(a) == null;
         }
 
         /// <summary>
@@ -262,6 +298,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private IEnumerator DescentAcrossTurns(UnitEntityData a, JObject into, float from, DescentSampler sampler)
         {
+            int eventsBefore = Math.Max(0, product.RecentEvents().Length - 4);
             int ended = 0;
             bool started = false;
             for (float w = 0f; w < 90f; w += Time.unscaledDeltaTime)
@@ -284,14 +321,16 @@ namespace KingmakerFlight.RuntimeHarness
             into["turnsEnded"] = ended;
             yield return Frames(5);
             StopTrace(sampler, into);
-            into["from"] = from;
+            into["lossHeightAtRemoval"] = from;
+            into["from"] = into["derived"]?["removalHeight"];
             into["reportedGameSeconds"] = ReportedSeconds();
             into["measuredGameSeconds"] = into["derived"]?["durationGameSeconds"];
-            into["expectedGameSeconds"] = from / 3.048f;
+            into["expectedGameSeconds"] = into["derived"]?["expectedGameSeconds"];
             into["monotonic"] = into["derived"]?["monotonic"];
             into["drift"] = into["derived"]?["maxDrift"];
             into["grounded"] = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;
             into["last"] = product.FlyDescentLast;
+            RecordRelease(a, into, eventsBefore);
         }
 
         /// <summary>
@@ -303,14 +342,17 @@ namespace KingmakerFlight.RuntimeHarness
         private static bool TraceHeld(JObject d, string cause)
         {
             JObject t = d["derived"] as JObject;
-            if (t == null || (int?)t["samplesBeforeRemoval"] < 1 || t["releaseFrame"] == null || t["releaseFrame"].Type == JTokenType.Null) return false;
+            if (t == null || (int?)t["samplesBeforeRemoval"] < 1 || t["releaseFrame"] == null || t["releaseFrame"].Type == JTokenType.Null || t["appliedSeconds"] == null) return false;
             double duration = (double)t["durationGameSeconds"], expected = (double)t["expectedGameSeconds"], quantum = (double)t["frameQuantum"];
+            double applied = (double)t["appliedSeconds"], drop = (double)t["dropMetres"];
             double tolerance = 2 * quantum + 0.02;
             double reported = (double?)d["reportedGameSeconds"] ?? -1;
-            return (bool?)d["grounded"] == true && (bool)t["monotonic"] && (double)t["maxDrift"] <= 0.05 && (bool)t["serialKept"]
+            return (bool?)d["grounded"] == true && (bool)t["monotonic"] && (double)t["maxDrift"] <= 0.05 && (bool)t["serialKept"] && (int)t["frameGaps"] == 0
+                && applied > 0 && Math.Abs(drop - 3.048 * applied) <= 3.048 * quantum + 0.001
                 && Math.Abs(duration - expected) <= tolerance && reported >= 0 && Math.Abs(reported - duration) <= tolerance
-                && (double)t["lastHeightBeforeRelease"] <= Math.Max(0.05, (double)t["maxStep"] + 0.01) && (int)t["frames"] >= 2
-                && ((string)d["last"] ?? "").Contains("|" + cause + "|") && ((string)d["last"] ?? "").Contains("|landed|");
+                && (double)t["lastOwnedHeight"] <= Math.Max(0.05, (double)t["maxStep"] + 0.01) && (int)t["frames"] >= 2
+                && Math.Abs((double)t["carrierAtRelease"]) < 0.001 && (double)t["supportAtRelease"] >= -0.01
+                && ((string)d["last"] ?? "").Contains("|" + cause + "|") && ((string)d["last"] ?? "").Contains("|landed|") && (bool?)d["landingConfirmed"] == true;
         }
 
         private static JObject CombatState(UnitEntityData a, UnitEntityData wizard) => new JObject
@@ -417,6 +459,7 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
             Unarmour(a, record);
             record["flyerId"] = a.UniqueId;
+            record["flyerName"] = a.CharacterName;
             UnitEntityData wizard = null;
             yield return CastFlyWithWizard(a, record, w => wizard = w, 4);
             record["wizardId"] = wizard?.UniqueId;
@@ -555,6 +598,65 @@ namespace KingmakerFlight.RuntimeHarness
             yield return DescentControls(a, wizard, record);
             yield return HelplessRelease(a, wizard, record);
             yield return InterruptedDescent(a, wizard, record);
+            yield return DescentAim(a, wizard, record);
+        }
+
+        /// <summary>
+        /// Codex R1-F2 of stage C: with the Wings still on, the spell's expiry starts a descent; the game paused (test setup)
+        /// above the minimum height, a fresh level Ctrl aim (the injected aiming input) is started and confirmed; it is refused
+        /// with the descent's reason: no order, no leg, no move, no roll; after landing the Wings take off normally.
+        /// </summary>
+        private IEnumerator DescentAim(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["aim"] = c;
+            StartInjector();
+            ActivatableAbility wings = GrantWingsAbility(a, DiagnoseWings[0][2], "fly-descent-aim");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            yield return Seconds(1.5f);
+            yield return CastFlyAgain(wizard, a, c, "cast");
+            c["takeoff"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            product.TrySetAltitude(a, 4f);
+            yield return Seconds(1.5f);
+            c["onSpell"] = product.FlyingOnSpell(a);
+            c["wingsOn"] = wings != null && wings.IsOn;
+            c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
+            for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
+            c["descending"] = product.FlyDescending(a);
+            c["paused"] = ClaimPause("aimPause", c);
+            c["heightAtPause"] = product.OwnedAltitude(a);
+            Vector3 start = a.Position;
+            int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused, rolled = product.PilotCheckCounts[0];
+            Vector3 far = Node(GroundOf(a) + a.View.transform.forward * 3f);
+            yield return AimTo(a, far, 0f, c, "probe");
+            c["label"] = product.AimLabel;
+            yield return CommitAim(a, far, 0f, c, "commit");
+            c["heightWhilePaused"] = product.OwnedAltitude(a);
+            Retire("aimPause");
+            for (float w = 0f; w < 4f && product.FlyDescending(a); w += 0.05f) yield return Seconds(0.05f);
+            yield return Seconds(0.5f);
+            c["committed"] = product.AimOrdersCommitted - committed;
+            c["ordersRefused"] = product.AimOrdersRefused - refused;
+            c["lastOrder"] = product.AimLastOrder;
+            c["legsAfter"] = product.AimLegCount;
+            c["moved"] = (a.Position - start).To2D().magnitude;
+            c["rolled"] = product.PilotCheckCounts[0] - rolled;
+            c["landed"] = product.OwnedAltitude(a) == null;
+            c["last"] = product.FlyDescentLast;
+            CommandOutcome wingsTakeoff = Outcome(a, "ascend", c, "wingsTakeoff");
+            yield return Seconds(1.2f);
+            c["wingsSource"] = product.SourcedFlightOf(a);
+            Outcome(a, "land", c, "wingsLand");
+            yield return Seconds(1.5f);
+            if (wings != null) wings.IsOn = false;
+            bool reasoned = ((string)c["label"] ?? "").Contains("drifting down") || ((string)c["lastOrder"] ?? "").Contains("drifting down");
+            Check("fly descent aim: with the Wings still on, a fresh level Ctrl aim started and confirmed during the descent (the game paused) is refused with the descent's reason: no order, no leg, no move, no roll; after landing the Wings take off normally",
+                (bool)c["onSpell"] && (bool)c["wingsOn"] && (bool)c["shortened"] && (bool)c["descending"] && (bool)c["paused"]
+                && c["heightWhilePaused"] != null && c["heightAtPause"] != null && Math.Abs((float)c["heightWhilePaused"] - (float)c["heightAtPause"]) < 0.001f
+                && (int)c["committed"] == 0 && reasoned && (int)c["legsAfter"] == 0 && (float)c["moved"] < 0.05f && (int)c["rolled"] == 0
+                && (bool)c["landed"] && ((string)c["last"] ?? "").Contains("|landed|")
+                && wingsTakeoff != null && wingsTakeoff.Accepted && ((string)c["wingsSource"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal), c);
         }
 
         /// <summary>
@@ -617,15 +719,13 @@ namespace KingmakerFlight.RuntimeHarness
             product.TrySetAltitude(a, 3f);
             yield return Seconds(1.5f);
             c["effectBefore"] = TokenOf(FlyBuffOn(a));
-            a.Descriptor.State.AddCondition(UnitCondition.CantMove);
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("cantMove", () => a.Descriptor.State.RemoveConditionAll(UnitCondition.CantMove)));
+            bool cantMoveOwned = ClaimCondition(a, UnitCondition.CantMove, "cantMove", c);
             yield return Seconds(0.8f);
-            c["cantMoveStillFlying"] = product.FlyingOnSpell(a) && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 3f) < 0.01f;
-            a.Descriptor.State.RemoveConditionAll(UnitCondition.CantMove);
+            c["cantMoveStillFlying"] = cantMoveOwned && product.FlyingOnSpell(a) && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 3f) < 0.01f;
+            Retire("cantMove");
             yield return Seconds(0.3f);
             int released = product.FlyDescentReleasedHelpless;
-            a.Descriptor.State.AddCondition(UnitCondition.Paralyzed);
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("paralyzed", () => a.Descriptor.State.RemoveConditionAll(UnitCondition.Paralyzed)));
+            c["paralysisOwned"] = ClaimCondition(a, UnitCondition.Paralyzed, "paralyzed", c);
             bool sawDescent = false;
             for (float w = 0f; w < 1.5f; w += 0.02f)
             {
@@ -640,7 +740,8 @@ namespace KingmakerFlight.RuntimeHarness
             c["last"] = product.FlyDescentLast;
             c["released"] = product.FlyDescentReleasedHelpless - released;
             c["effectAfter"] = TokenOf(FlyBuffOn(a));
-            a.Descriptor.State.RemoveConditionAll(UnitCondition.Paralyzed);
+            Retire("paralyzed");
+            c["paralyzedAfterRetire"] = a.Descriptor.State.HasCondition(UnitCondition.Paralyzed);
             yield return Seconds(1f);
             c["takeoffAgain"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
@@ -649,7 +750,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["land"] = product.ClickFlyCommand(a);
             yield return Seconds(1.5f);
             Check("fly descent helpless: a movement-only restriction leaves the spell flight up; a loss of all actions on a live effect releases it free to the ground (no descent, the same effect, no new spell); afterwards the command takes off again on it",
-                (bool)c["cantMoveStillFlying"] && (bool)c["helpless"] && (bool)c["grounded"] && Math.Abs((float)c["carrier"]) < 0.01f && !(bool)c["sawDescent"]
+                (bool)c["cantMoveStillFlying"] && (bool)c["paralysisOwned"] && !(bool)c["paralyzedAfterRetire"] && (bool)c["helpless"] && (bool)c["grounded"] && Math.Abs((float)c["carrier"]) < 0.01f && !(bool)c["sawDescent"]
                 && ((string)c["last"] ?? "").Contains("|LostAllActions|") && (int)c["released"] >= 1 && (string)c["effectAfter"] == (string)c["effectBefore"]
                 && ((string)c["takeoffAgain"] ?? "").Contains("|TakeOff|") && (bool)c["onSpellAgain"] && (string)c["effectAgain"] == (string)c["effectBefore"], c);
         }
@@ -672,6 +773,23 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
             yield return Seconds(0.3f);
             c["descendingBefore"] = product.FlyDescending(a);
+            float? ownedBefore = product.OwnedAltitude(a);
+            bool nativeWriter = NativeProbe.NativeWriterActive(a);
+            c["admission"] = new JObject
+            {
+                ["descending"] = product.FlyDescending(a), ["owned"] = ownedBefore, ["carrier"] = a.FlyHeight, ["harnessWriteHeld"] = harnessCarrierWrite.HasValue,
+                ["nativeWriter"] = nativeWriter, ["paused"] = Game.Instance.IsPaused,
+            };
+            bool admitted = product.FlyDescending(a) && ownedBefore.HasValue && Math.Abs(a.FlyHeight - ownedBefore.Value) <= 0.001f && !harnessCarrierWrite.HasValue
+                && !nativeWriter && !Game.Instance.IsPaused;
+            c["admitted"] = admitted;
+            if (!admitted)
+            {
+                // Nothing is written over state the harness does not own: the case fails as observed.
+                Check("fly descent interrupted: another writer of the carrier during the descent is never overwritten; the flight is let go and the descent reported as released by another cause, not landed; afterwards the character walks", false, c);
+                yield break;
+            }
+
             harnessCarrierWrite = 1.25f;
             a.FlyHeight = 1.25f;
             yield return Seconds(0.5f);
@@ -687,9 +805,48 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             c["walkAfter"] = (a.Position - before).To2D().magnitude;
             Check("fly descent interrupted: another writer of the carrier during the descent is never overwritten; the flight is let go and the descent reported as released by another cause, not landed; afterwards the character walks",
-                (bool)c["shortened"] && (bool)c["descendingBefore"] && c["owned"].Type == JTokenType.Null && !(bool)c["descendingAfter"] && Math.Abs((float)c["carrier"] - 1.25f) < 0.001f
+                (bool)c["shortened"] && (bool)c["admitted"] && (bool)c["descendingBefore"] && c["owned"].Type == JTokenType.Null && !(bool)c["descendingAfter"] && Math.Abs((float)c["carrier"] - 1.25f) < 0.001f
                 && ((string)c["last"] ?? "").Contains("released by another cause") && !((string)c["last"] ?? "").Contains("|landed|") && (bool)c["restored"]
                 && Math.Abs((float)c["carrierAfterRestore"]) < 0.001f && (float)c["walkAfter"] > 1f, c);
+        }
+
+        private readonly Dictionary<string, KeyValuePair<string, Action>> claims = new Dictionary<string, KeyValuePair<string, Action>>();
+
+        /// <summary>
+        /// Test setup: adds <paramref name="condition"/> to the unit only if it does not already have it (whatever it had
+        /// is never touched), with a cleanup claim that removes exactly the one the harness added. False: not claimed.
+        /// </summary>
+        private bool ClaimCondition(UnitEntityData unit, UnitCondition condition, string key, JObject into)
+        {
+            bool had = unit.Descriptor.State.HasCondition(condition);
+            into[key + "PresentBefore"] = had;
+            if (had) return false;
+            unit.Descriptor.State.AddCondition(condition);
+            var claim = new KeyValuePair<string, Action>(key, () => unit.Descriptor.State.RemoveCondition(condition));
+            scenarioCleanups.Add(claim);
+            claims[key] = claim;
+            return true;
+        }
+
+        /// <summary>Undoes a claim the harness holds (its condition removed, or the game unpaused) and retires its cleanup.</summary>
+        private void Retire(string key)
+        {
+            if (!claims.TryGetValue(key, out KeyValuePair<string, Action> claim)) return;
+            claims.Remove(key);
+            scenarioCleanups.Remove(claim);
+            claim.Value();
+        }
+
+        /// <summary>Test setup: pauses the game only if it is running (a pause the harness did not make is left alone).</summary>
+        private bool ClaimPause(string key, JObject into)
+        {
+            into[key + "PausedBefore"] = Game.Instance.IsPaused;
+            if (Game.Instance.IsPaused) return false;
+            Game.Instance.IsPaused = true;
+            var claim = new KeyValuePair<string, Action>(key, () => { if (Game.Instance.IsPaused) Game.Instance.IsPaused = false; });
+            scenarioCleanups.Add(claim);
+            claims[key] = claim;
+            return true;
         }
 
         /// <summary>The effect's end time shortened (test setup) as a descent's trigger, recorded in <paramref name="into"/>.</summary>
@@ -792,6 +949,7 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("landFlyDescentTurn", () => LandIfHeld(a)));
             Unarmour(a, record);
             record["flyerId"] = a.UniqueId;
+            record["flyerName"] = a.CharacterName;
             UnitEntityData wizard = null;
             yield return CastFlyWithWizard(a, record, w => wizard = w);
             record["wizardId"] = wizard?.UniqueId;
