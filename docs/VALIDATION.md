@@ -506,3 +506,21 @@ An absent field fails; a present empty one is read as a value. The fast-start fi
 - a refused load may not write.
 
 The Flight-absent pair stages the harness with its dedicated manifest, as `s12-absent-write` does.
+
+## Sprint 13 · Fly spell, stage B
+
+Rules: [FLY-SPELL.md](FLY-SPELL.md) (Flying on the spell). Results: [STAGE-B.md](evidence/s13/STAGE-B.md).
+
+**Setup.** As stage A: Flight alone with the lab's registration, or the pinned Call of the Wild build with that mod's Fly. A Wizard recruit learns, prepares and casts Fly on the main character through the game's own operations. The main character's armor and off-hand shield are removed first, so 60 ft is the unencumbered case; medium armor and a medium load are put back where a row needs 40 ft (test setup). Turn-based rows enter the game's own turn-based combat against one inactive enemy and act on the flyer's turn.
+
+**Input.** The recipient's Fly command is clicked through its bar slot (`OnClick`). The height keys and orders go through the player's command path (`Outcome`), and aimed orders through the injected aiming input as in Sprint 8. None of this is physical input.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-spell-cast` | Stage A's cast, with one change: the effect is now the recipient's flight source (the stack's Fly buff), and the cast alone lifts no one |
+| `s13-fly-play-open` | Out of combat:<br>• the recipient's bar shows the Fly command with its next order and time left; the caster's bar does not;<br>• a store of it keeps an empty slot and it still shows;<br>• with no Wings, the player's ascend takes off on the spell and climbs, the command is lit, and it lands with the spell going on;<br>• with Wings and Fly both on, the generic ascend takes the Wings, the Fly command refuses that flight, and after landing the command takes off on the spell;<br>• a second character's own Fly takes off on its own command at the same time, both at 60 ft;<br>• the airborne Sorcerer casts Fly on the Wizard (one use spent) and stays up;<br>• both land on their commands and move at the ground speed each had just before its takeoff |
+| `s13-fly-budget-open`, `s13-fly-budget-pilot-open` | Pilot off, then on (forced dice, the roll shown):<br>• the command takes off at 0.5 m; airborne the speed is 60 ft (6.096 m/s);<br>• on the flyer's turn, 1 m up costs 2 m and 1 m down 0.5 m (pilot on: the vertical climb's Fly check and its modifier shown);<br>• with a medium load 40 ft, light again 60 ft;<br>• a 3 m move with a 1 m climb approved with exactly its displayed total, charged that total within 15 cm, at 60 and 40 ft (medium armor);<br>• 10 cm short of that total, refused before the click with nothing spent;<br>• a fresh 3 s budget (18.288 m at 60 ft, 12.192 m at 40 ft): a level 10 m order travels and leaves the rest;<br>• the command lands for half the drop, the spell going on (same instance), and takes off again with no slot spent |
+
+**Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, on both stacks.
+
+**Gate fixtures.** Stage B's cast records replace stage A's two cast fixtures (`tests/runtime/fixtures/s13`), sanitized by the same rule.

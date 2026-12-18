@@ -1,0 +1,1069 @@
+{
+  "stage": "B",
+  "tested": "63674217ccf03ec4af84a19723a704a1ec1ca7ea",
+  "product_dll": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+  "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+  "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+  "offline": [
+    639,
+    7,
+    87
+  ],
+  "generated": "2026-12-18T07:09:55Z",
+  "stacks": {
+    "Flight alone": {
+      "cast": {
+        "run": "20261218T063232Z-s13-spell-cast",
+        "scenario": "s13-spell-cast",
+        "stack": "Flight alone",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "effect": {
+          "owner": "Flight",
+          "buff": "KingmakerFlightFlyBuff",
+          "casterLevel": 5,
+          "secondsLeft": 299.019
+        },
+        "activeSource": "KingmakerFlightFlyBuff",
+        "flyHeight": 0.0
+      },
+      "play": {
+        "run": "20261218T063324Z-s13-fly-play-open",
+        "scenario": "s13-fly-play-open",
+        "stack": "Flight alone",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "11/11",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "recipientCommand": "Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:58 left.",
+        "casterCommand": null,
+        "storedAs": "MechanicActionBarSlotEmpty",
+        "storesRefused": 1,
+        "ascend": {
+          "takeoff": "takeoff ok at 0.5 m",
+          "climb": "altitude ok at 1.5 m",
+          "lit": "True",
+          "land": "Flight Tester|Land|landed."
+        },
+        "wingsBesideFly": {
+          "sources": [
+            "BuffWingsDraconicRed",
+            "KingmakerFlightFlyBuff"
+          ],
+          "genericSource": "BuffWingsDraconicRed",
+          "commandWhileOnWings": "Flight Tester|Refuse|Fly: flying on another source; land with that source's own command first.",
+          "commandSource": "KingmakerFlightFlyBuff"
+        },
+        "secondFlyer": {
+          "clicks": [
+            "Flight Tester|TakeOff|flying at 0.5 m.",
+            "Baron|TakeOff|flying at 0.5 m."
+          ],
+          "tokens": [
+            "KingmakerFlightFlyBuff",
+            "KingmakerFlightFlyBuff"
+          ],
+          "airSpeeds": [
+            6.096,
+            6.096
+          ]
+        },
+        "airborneCast": {
+          "result": "Success",
+          "usesBefore": 3,
+          "usesAfter": 2,
+          "heightBefore": 0.5,
+          "heightAfter": 0.5,
+          "wizardEffect": {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 6,
+            "secondsLeft": 359.148
+          }
+        },
+        "landed": {
+          "groundMain": [
+            3.048,
+            3.048
+          ],
+          "groundSorcerer": [
+            3.048,
+            3.048
+          ]
+        },
+        "groundBeforeCast": 3.048,
+        "groundWithSpell": 3.048
+      },
+      "pilotOff": {
+        "run": "20261218T070527Z-s13-fly-budget-open",
+        "scenario": "s13-fly-budget-open",
+        "stack": "Flight alone",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "14/14",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "speed": {
+          "air": 6.096,
+          "feet": 60,
+          "ground": 3.048
+        },
+        "height": {
+          "up": "ok",
+          "upSpent": 2.0,
+          "down": "ok",
+          "downSpent": 0.499998569,
+          "upRefusal": null,
+          "roll": null
+        },
+        "load": {
+          "label": "test setup: the character's load set to Medium",
+          "encumbranceBefore": "Light",
+          "feetBefore": 60,
+          "feetLoaded": 40,
+          "speedLoaded": 4.064,
+          "encumbranceAfter": "Light",
+          "feetLight": 60
+        },
+        "exact": [
+          {
+            "feet": 60,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 5.00020075,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 5.00000334,
+            "speedMps": 6.096,
+            "previewAllowed": true
+          },
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          },
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 9.973912,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.314089
+          },
+          {
+            "feet": 40,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 5.000199,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 5.00000334,
+            "speedMps": 4.064,
+            "previewAllowed": true
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0218811,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.17011952
+          }
+        ],
+        "short": [
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          }
+        ],
+        "fresh": [
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 9.973912,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.314089
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0218811,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.17011952
+          }
+        ],
+        "landing": {
+          "fromHeight": 3.0,
+          "spentMetres": 1.49999952,
+          "airSpeed": 4.064,
+          "groundSpeedAfter": 2.032,
+          "sameEffect": true
+        },
+        "again": {
+          "click": "Flight Tester|TakeOff|flying at 0.5 m.",
+          "spentMetres": 0.5000005,
+          "wizardSlotsLeft": 0
+        }
+      },
+      "pilotOn": {
+        "run": "20261218T063539Z-s13-fly-budget-pilot-open",
+        "scenario": "s13-fly-budget-pilot-open",
+        "stack": "Flight alone",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "14/14",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "speed": {
+          "air": 6.096,
+          "feet": 60,
+          "ground": 3.048
+        },
+        "height": {
+          "up": "ok",
+          "upSpent": 2.0,
+          "down": "ok",
+          "downSpent": 0.499998569,
+          "upRefusal": "climbing 1.0 m straight up costs 6.6 ft of movement (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +8, 45% to succeed; on a failure the climb is not made and steep climbs are blocked for the rest of this turn. Press again within 5 s to try",
+          "roll": "Flight Tester: vertical climb: Fly d20 20 +8 = 28 vs DC 20: success."
+        },
+        "load": {
+          "label": "test setup: the character's load set to Medium",
+          "encumbranceBefore": "Light",
+          "feetBefore": 60,
+          "feetLoaded": 40,
+          "speedLoaded": 4.064,
+          "encumbranceAfter": "Light",
+          "feetLight": 60
+        },
+        "exact": [
+          {
+            "feet": 60,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 4.00020075,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 4.00020075,
+            "speedMps": 6.096,
+            "previewAllowed": true
+          },
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90019822,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          },
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0870094,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.200991
+          },
+          {
+            "feet": 40,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 4.0002,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 4.000002,
+            "speedMps": 4.064,
+            "previewAllowed": true
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90020013,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0362654,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.15573478
+          }
+        ],
+        "short": [
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90019822,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90020013,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          }
+        ],
+        "fresh": [
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0870094,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.200991
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0362654,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.15573478
+          }
+        ],
+        "landing": {
+          "fromHeight": 3.0,
+          "spentMetres": 1.49999952,
+          "airSpeed": 4.064,
+          "groundSpeedAfter": 2.032,
+          "sameEffect": true
+        },
+        "again": {
+          "click": "Flight Tester|TakeOff|flying at 0.5 m.",
+          "spentMetres": 0.5000005,
+          "wizardSlotsLeft": 0
+        }
+      },
+      "regressions": [
+        {
+          "run": "20261218T063745Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Flight alone",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T063837Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Flight alone",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T063942Z-s07-budget-open",
+          "scenario": "s07-budget-open",
+          "stack": "Flight alone",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "11/11",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T064315Z-s08-aim-steady-open",
+          "scenario": "s08-aim-steady-open",
+          "stack": "Flight alone",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "12/12",
+          "passed": true,
+          "restored": true,
+          "released": true
+        }
+      ]
+    },
+    "Call of the Wild 1.14.4c-2.1": {
+      "cast": {
+        "run": "20261218T064658Z-s13-spell-cast",
+        "scenario": "s13-spell-cast",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "effect": {
+          "owner": "CallOfTheWild",
+          "buff": "FlyBuff",
+          "casterLevel": 5,
+          "secondsLeft": 299.079
+        },
+        "activeSource": "FlyBuff",
+        "flyHeight": 0.0
+      },
+      "play": {
+        "run": "20261218T064811Z-s13-fly-play-open",
+        "scenario": "s13-fly-play-open",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "11/11",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "recipientCommand": "Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:58 left.",
+        "casterCommand": null,
+        "storedAs": "MechanicActionBarSlotEmpty",
+        "storesRefused": 1,
+        "ascend": {
+          "takeoff": "takeoff ok at 0.5 m",
+          "climb": "altitude ok at 1.5 m",
+          "lit": "True",
+          "land": "Flight Tester|Land|landed."
+        },
+        "wingsBesideFly": {
+          "sources": [
+            "BuffWingsDraconicRed",
+            "FlyBuff"
+          ],
+          "genericSource": "BuffWingsDraconicRed",
+          "commandWhileOnWings": "Flight Tester|Refuse|Fly: flying on another source; land with that source's own command first.",
+          "commandSource": "FlyBuff"
+        },
+        "secondFlyer": {
+          "clicks": [
+            "Flight Tester|TakeOff|flying at 0.5 m.",
+            "Baron|TakeOff|flying at 0.5 m."
+          ],
+          "tokens": [
+            "FlyBuff",
+            "FlyBuff"
+          ],
+          "airSpeeds": [
+            6.096,
+            6.096
+          ]
+        },
+        "airborneCast": {
+          "result": "Success",
+          "usesBefore": 3,
+          "usesAfter": 2,
+          "heightBefore": 0.5,
+          "heightAfter": 0.5,
+          "wizardEffect": {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 6,
+            "secondsLeft": 359.166
+          }
+        },
+        "landed": {
+          "groundMain": [
+            4.064,
+            4.064
+          ],
+          "groundSorcerer": [
+            4.064,
+            4.064
+          ]
+        },
+        "groundBeforeCast": 3.048,
+        "groundWithSpell": 4.064
+      },
+      "pilotOff": {
+        "run": "20261218T065005Z-s13-fly-budget-open",
+        "scenario": "s13-fly-budget-open",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "14/14",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "speed": {
+          "air": 6.096,
+          "feet": 60,
+          "ground": 3.048
+        },
+        "height": {
+          "up": "ok",
+          "upSpent": 2.0,
+          "down": "ok",
+          "downSpent": 0.499998569,
+          "upRefusal": null,
+          "roll": null
+        },
+        "load": {
+          "label": "test setup: the character's load set to Medium",
+          "encumbranceBefore": "Light",
+          "feetBefore": 60,
+          "feetLoaded": 40,
+          "speedLoaded": 4.064,
+          "encumbranceAfter": "Light",
+          "feetLight": 60
+        },
+        "exact": [
+          {
+            "feet": 60,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 5.00020075,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 5.00020075,
+            "speedMps": 6.096,
+            "previewAllowed": true
+          },
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          },
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.1458778,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.142122
+          },
+          {
+            "feet": 40,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 5.000199,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 5.00000334,
+            "speedMps": 4.064,
+            "previewAllowed": true
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0479412,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.14405918
+          }
+        ],
+        "short": [
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 5.0,
+            "availableBeforeConfirmMetres": 4.900201,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left."
+          }
+        ],
+        "fresh": [
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.1458778,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.142122
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0479412,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.14405918
+          }
+        ],
+        "landing": {
+          "fromHeight": 3.0,
+          "spentMetres": 1.49999952,
+          "airSpeed": 4.064,
+          "groundSpeedAfter": 3.048,
+          "sameEffect": true
+        },
+        "again": {
+          "click": "Flight Tester|TakeOff|flying at 0.5 m.",
+          "spentMetres": 0.5,
+          "wizardSlotsLeft": 0
+        }
+      },
+      "pilotOn": {
+        "run": "20261218T065233Z-s13-fly-budget-pilot-open",
+        "scenario": "s13-fly-budget-pilot-open",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "6367421",
+        "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+        "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+        "checks": "14/14",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "speed": {
+          "air": 6.096,
+          "feet": 60,
+          "ground": 3.048
+        },
+        "height": {
+          "up": "ok",
+          "upSpent": 2.0,
+          "down": "ok",
+          "downSpent": 0.499998569,
+          "upRefusal": "climbing 1.0 m straight up costs 6.6 ft of movement (twice the rise) and needs a Fly check, DC 20 (vertical climb): Fly +8, 45% to succeed; on a failure the climb is not made and steep climbs are blocked for the rest of this turn. Press again within 5 s to try",
+          "roll": "Flight Tester: vertical climb: Fly d20 20 +8 = 28 vs DC 20: success."
+        },
+        "load": {
+          "label": "test setup: the character's load set to Medium",
+          "encumbranceBefore": "Light",
+          "feetBefore": 60,
+          "feetLoaded": 40,
+          "speedLoaded": 4.064,
+          "encumbranceAfter": "Light",
+          "feetLight": 60
+        },
+        "exact": [
+          {
+            "feet": 60,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 4.00020075,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 4.00020075,
+            "speedMps": 6.096,
+            "previewAllowed": true
+          },
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90019822,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          },
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0914192,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.196581
+          },
+          {
+            "feet": 40,
+            "kind": "exact",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 4.0002,
+            "spareMetres": 0.0,
+            "committed": 1,
+            "spentMetres": 4.0,
+            "speedMps": 4.064,
+            "previewAllowed": true
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90020013,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 9.988201,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.20379972
+          }
+        ],
+        "short": [
+          {
+            "feet": 60,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90019822,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 6.096,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          },
+          {
+            "feet": 40,
+            "kind": "short",
+            "rise": 1.0,
+            "displayedTotalMetres": 4.0,
+            "availableBeforeConfirmMetres": 3.90020013,
+            "spareMetres": -0.1,
+            "committed": 0,
+            "spentMetres": 0.0,
+            "speedMps": 4.064,
+            "previewAllowed": false,
+            "refusal": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 12.8 ft left."
+          }
+        ],
+        "fresh": [
+          {
+            "feet": 60,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 10.0914192,
+            "speedMps": 6.096,
+            "budgetMetres": 18.288,
+            "travelled": 10.0,
+            "leftMetres": 8.196581
+          },
+          {
+            "feet": 40,
+            "kind": "fresh3s",
+            "displayedTotalMetres": 10.0,
+            "spentMetres": 9.988201,
+            "speedMps": 4.064,
+            "budgetMetres": 12.192,
+            "travelled": 10.0,
+            "leftMetres": 2.20379972
+          }
+        ],
+        "landing": {
+          "fromHeight": 3.0,
+          "spentMetres": 1.49999952,
+          "airSpeed": 4.064,
+          "groundSpeedAfter": 3.048,
+          "sameEffect": true
+        },
+        "again": {
+          "click": "Flight Tester|TakeOff|flying at 0.5 m.",
+          "spentMetres": 0.5,
+          "wizardSlotsLeft": 0
+        }
+      },
+      "regressions": [
+        {
+          "run": "20261218T065500Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T065613Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T065718Z-s07-budget-open",
+          "scenario": "s07-budget-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "11/11",
+          "passed": true,
+          "restored": true,
+          "released": true
+        },
+        {
+          "run": "20261218T070110Z-s08-aim-steady-open",
+          "scenario": "s08-aim-steady-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "6367421",
+          "product": "32ccb5229202789ae860dc8c41865e2191e02534b1370e0a1b038944f4ea0202",
+          "harness": "e5ce8a1c6f45afb597ce137c1527d2a9e528960fe911191ca58e46fda498ae71",
+          "checks": "12/12",
+          "passed": true,
+          "restored": true,
+          "released": true
+        }
+      ]
+    }
+  },
+  "failedAttempts": [
+    {
+      "run": "20261218T030209Z-s13-fly-budget-open",
+      "scenario": "s13-fly-budget-open",
+      "stack": "Flight alone",
+      "commit": "aa8ff63",
+      "checks": "11/14",
+      "problems": [
+        "check failed: fly budget height: on the flyer's turn 1 m up costs 2 m and 1 m down 0.5 m at 60 ft (pilot off)",
+        "check failed: fly budget load: with a medium or heavy load (and no armor) the airborne speed is 40 ft; Light again is 60 ft",
+        "check failed: fly budget landing: the command lands the flyer from its height for half the drop, the spell goes on (same instance, clock not reset), and the ground speed is the character's own again"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T030713Z-s13-fly-budget-open",
+      "scenario": "s13-fly-budget-open",
+      "stack": "Flight alone",
+      "commit": "0177915",
+      "checks": "9/14",
+      "problems": [
+        "check failed: fly budget load: with a medium or heavier load the airborne speed is 40 ft; with a light load again 60 ft",
+        "check failed: fly budget exact: a 3 m move with a 1 m climb from 3.0 m, approved with exactly its displayed total at the spell's rates, completes at its endpoint and height, charged that total within 15 cm, at 60 and 40 ft (pilot off)",
+        "check failed: fly budget short: 10 cm short of that total the order is refused before the click and nothing is spent, at 60 and 40 ft (pilot off)"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T035809Z-s13-fly-play-open",
+      "scenario": "s13-fly-play-open",
+      "stack": "Flight alone",
+      "commit": "1c48750",
+      "checks": "9/11",
+      "problems": [
+        "check failed: fly play: a second character's own Fly takes off on its own command at the same time, on its own effect, both at 60 ft",
+        "check failed: fly play: the airborne Sorcerer casts Fly on the Wizard (one use spent), staying airborne on its own spell",
+        "required check missing: fly play: a second character's own Fly"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T055950Z-s13-fly-play-open",
+      "scenario": "s13-fly-play-open",
+      "stack": "Flight alone",
+      "commit": "b3913d5",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T061546Z-s13-fly-play-open",
+      "scenario": "s13-fly-play-open",
+      "stack": "Call of the Wild",
+      "commit": "b3913d5",
+      "checks": "10/11",
+      "problems": [
+        "check failed: fly play: both land on their commands; on the ground each moves at its own ground speed again",
+        "required check missing: fly play: both land on their commands",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T063458Z-s13-fly-budget-open",
+      "scenario": "s13-fly-budget-open",
+      "stack": "Flight alone",
+      "commit": "6367421",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T063518Z-s13-fly-budget-open",
+      "scenario": "s13-fly-budget-open",
+      "stack": "Flight alone",
+      "commit": "6367421",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": "retry after 20261218T063458Z-s13-fly-budget-open: no runtime result (Steam start-up abort)"
+    },
+    {
+      "run": "20261218T063924Z-s07-budget-open",
+      "scenario": "s07-budget-open",
+      "stack": "Flight alone",
+      "commit": "6367421",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    }
+  ]
+}

@@ -97,3 +97,60 @@ What was observed natively (runs in [the Stage A evidence](evidence/s13/STAGE-A.
 | Call of the Wild, its own Fly | Only Call of the Wild's GUIDs, none of Flight's | Loads with every member as saved and nothing unresolved; walks; saves a new slot | That new save loads as saved with Flight back |
 
 So, while Flight's own Fly is learned or held anywhere in a save, that save needs Flight, with the same lab registration, to load. That is a blocker for ordinary use of Flight's own Fly, and why it stays confined to the lab. Flight never strips a learned choice and never edits a save. With Call of the Wild, Flight adds no saved reference of its own. The later stages must keep it that way: the recipient's command and any resume data must survive Flight's absence.
+
+## Flying on the spell (Stage B)
+
+A live Fly effect makes its recipient able to fly. The effect is the one Stage A recognizes: the stack's verified Fly buff, applied by that spell's own ability, with its caster and a positive caster level. Mass Fly, Overland Flight and any copy are not this spell, and a buff added without a cast is not recognized. The flight is bound to that exact effect instance. It never moves silently to another source: if the bound effect goes, the flight's source is gone (Stage C decides what happens then).
+
+### Which source a command uses
+
+| Command | Source |
+|---|---|
+| The recipient's Fly command | That character's Fly effect, or nothing. It never takes off on Wings. |
+| Any other takeoff (the Wings toolbar, the height keys, Ctrl aiming, Shift step, the controller) | The Wings exactly as before when any are active. Otherwise the Fly effect with the most time left. |
+
+The chosen source shows in the flight's status and in the command's tooltip. The Fly command refuses a flight that is on Wings ("flying on another source; land with that source's own command first").
+
+### The recipient's command
+
+While a Fly effect is on a character, or carries it, that character's action bar shows a Fly command in its first empty slot. The caster's bar shows nothing unless the caster is also the recipient.
+
+- **Icon and tooltip:** the spell's own icon. The tooltip gives the next order (take off, or land), its price or why it is refused, and the spell's time left.
+- **Light:** lit only while the character is airborne on that effect.
+- **Click:** on the ground it takes off to 0.5 m on the spell. In the air it lands, paying the displayed descent. Landing never ends the spell, refreshes its clock or spends a slot or use.
+- **Never stored:** the command is drawn by the bar at run time and is never written into the character's slots. A store of it keeps an empty slot, and a drag of it is refused. Nothing of Flight's enters a save, there is no duplicate after loading, and the other slots are untouched.
+- **Held press:** a press is bound to the exact command (its effect) and to the order it showed, as the Wings toolbar's presses are.
+
+### Speed
+
+| Airborne on the spell | Speed per move (one 3 s move action) |
+|---|---|
+| No armor or light armor, and a light load | 60 ft: 6.096 m/s, 18.288 m per move |
+| Medium or heavy armor, or a medium or heavy load | 40 ft: 4.064 m/s, 12.192 m per move |
+| Overloaded | The takeoff is refused |
+
+The reduction applies once even when armor and load both qualify. On the ground the character's own speed applies; the spell changes nothing there.
+
+### Height prices
+
+H is the horizontal distance and V the height change, in metres of movement.
+
+| | Up | Down |
+|---|---|---|
+| Fly spell, pilot off | H + 2V | H + V/2 |
+| Fly spell, pilot on | max(H, V) + V | max(H, V/2) |
+| Wings | Unchanged: their Sprint 8 prices, pilot off and on | |
+
+These rates price every height change on the spell:
+- the height keys and Shift step;
+- aimed orders and their quotes;
+- the 0.5 m takeoff, priced on its own;
+- a voluntary landing, which pays its displayed descent at the double-speed rate ("(double speed)" in the quote).
+
+A displayed total is what is charged. An order 10 cm short of its total is refused before the click, and nothing is spent.
+
+### The Fly check
+
+With the pilot on, the check is Dex + the signed armor and load penalty + size + Good maneuverability (+4) + half the caster's effective caster level, read from the live effect. Each term counts once. A Medium character with Dex +2 under CL 5 has +8 (observed natively); under CL 6, +9 (offline).
+
+**Another stack's Fly may do more.** Call of the Wild's `FlyBuff` raises the recipient's ground speed out of combat (30 to 40 ft observed); that is the mod's own effect. Flight changes speed only while the recipient is airborne on the spell.
