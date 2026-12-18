@@ -93,6 +93,14 @@ namespace KingmakerFlight.RuntimeHarness
             string flyGuid = product.FlySpellAbilityGuid;
             Spellbook book = wizard?.Descriptor.Spellbooks.FirstOrDefault(b => b.Blueprint.CharacterClass?.name == "WizardClass");
             SpellSlot slot = book?.GetMemorizedSpells(3).FirstOrDefault(s => s.Spell?.Blueprint?.AssetGuid == flyGuid && s.Available);
+            if (slot == null && book != null)
+            {
+                // Test setup: a level 5 Wizard has two 3rd-level slots; it prepares Fly again and rests (only the Wizard).
+                AbilityData known = book.GetKnownSpells(3).FirstOrDefault(k => k.Blueprint?.AssetGuid == flyGuid);
+                if (known != null) { book.Memorize(known); RestController.ApplyRest(wizard.Descriptor); into[label + "Rested"] = "test setup: prepared again and rested"; }
+                slot = book.GetMemorizedSpells(3).FirstOrDefault(s => s.Spell?.Blueprint?.AssetGuid == flyGuid && s.Available);
+            }
+
             if (slot == null)
             {
                 into[label] = "no prepared Fly left";
