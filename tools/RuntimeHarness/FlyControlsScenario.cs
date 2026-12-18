@@ -123,16 +123,46 @@ namespace KingmakerFlight.RuntimeHarness
                 float budget = available();
                 int committed = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0], moves = MoveOrderCounter.Count;
                 Vector3 origin = GroundOf(a), point = origin;
+                float[] incoming = forward > 0f ? product.TravelHeadingOf(a) : null;
                 if (forward > 0f)
                 {
-                    // Exactly `forward` metres level from the flyer's own position, on clear ground: the first heading whose
-                    // node is the point itself (within 0.2 m), starting with the scenario's open course.
-                    foreach (Vector3 heading in Directions(dir))
+                    // Exactly `forward` metres level from the flyer's own position, on clear ground, and along the flyer's
+                    // incoming heading this turn when it has one: the mission's table excludes bend fees, and with the pilot
+                    // on a point off that heading adds a sharp-turn fee and a check (run 20261218T232353Z: 92 degrees off,
+                    // +1.524 m on each horizontal row). With no incoming heading any course is a fresh start: the first
+                    // heading whose node is the point itself (within 0.2 m), starting with the scenario's open course.
+                    bool found = false;
+                    IEnumerable<Vector3> courses = incoming != null ? new[] { new Vector3(incoming[0], 0f, incoming[1]).normalized } : Directions(dir);
+                    foreach (Vector3 heading in courses)
                     {
                         Vector3 candidate = Node(origin + heading * forward);
                         if ((candidate - (origin + heading * forward)).To2D().magnitude > 0.2f) continue;
                         point = candidate;
+                        found = true;
                         break;
+                    }
+
+                    if (!found && incoming != null)
+                    {
+                        // The incoming heading is blocked here: a fresh turn of the flyer's has none (test setup), then any
+                        // clear course from the same home point.
+                        yield return EndTurn(turn);
+                        yield return FlyerTurnNow(a, t => turn = t);
+                        yield return CombatPosition(a, turn, home, from);
+                        for (int i = 0; i < 40 && a.View.MovementAgent.IsReallyMoving; i++) yield return Seconds(0.05f);
+                        yield return Frames(3);
+                        start = product.OwnedAltitude(a) ?? -1f;
+                        budget = available();
+                        committed = product.AimOrdersCommitted; rolls = product.PilotCheckCounts[0]; moves = MoveOrderCounter.Count;
+                        origin = GroundOf(a);
+                        incoming = product.TravelHeadingOf(a);
+                        foreach (Vector3 heading in Directions(dir))
+                        {
+                            Vector3 candidate = Node(origin + heading * forward);
+                            if ((candidate - (origin + heading * forward)).To2D().magnitude > 0.2f) continue;
+                            point = candidate;
+                            break;
+                        }
                     }
 
                     sample.Ui = false;
@@ -164,7 +194,9 @@ namespace KingmakerFlight.RuntimeHarness
                 var row = new JObject
                 {
                     ["name"] = name, ["pilot"] = pilot, ["from"] = start, ["origin"] = new JArray(origin.x, origin.y, origin.z), ["point"] = new JArray(point.x, point.y, point.z),
-                    ["pointDistance"] = (point - origin).To2D().magnitude, ["target"] = product.AimTarget, ["sequence"] = product.AimSequenceName,
+                    ["pointDistance"] = (point - origin).To2D().magnitude,
+                    ["incomingHeading"] = incoming == null ? null : new JArray(incoming[0], incoming[1]),
+                    ["offHeadingDegrees"] = incoming == null || forward <= 0f ? 0f : Vector3.Angle(new Vector3(incoming[0], 0f, incoming[1]), (point - origin).To2D().magnitude > 0.01f ? new Vector3(point.x - origin.x, 0f, point.z - origin.z) : Vector3.forward), ["target"] = product.AimTarget, ["sequence"] = product.AimSequenceName,
                     ["routeMetres"] = forward > 0f ? product.AimRouteMetres : 0f, ["quote"] = product.AimCostMetres, ["expected"] = expected,
                     ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["available"] = budget, ["previewSpend"] = budget - available(),
                     ["previewRolls"] = product.PilotCheckCounts[0] - rolls,
@@ -210,7 +242,11 @@ namespace KingmakerFlight.RuntimeHarness
                 float quote = (float?)row["quote"] ?? -1f;
                 float route = (float?)row["routeMetres"] ?? -1f;
                 bool carried = i == 3;
-                bool ok = (bool)row["allowed"] && (string)row["sequence"] == kinds[i]
+                string label = (string)row["label"] ?? "";
+                // No bend fee of any kind for these rows (the mission's table excludes them): no sharp turn, bend or turning check.
+                bool bendFree = !label.Contains("sharp") && !label.Contains("bend") && !label.Contains("°") && (float)row["offHeadingDegrees"] < 5f;
+                row["bendFree"] = bendFree;
+                bool ok = bendFree && (bool)row["allowed"] && (string)row["sequence"] == kinds[i]
                     && Math.Abs(((float?)row["target"] ?? -9f) - (float)row["from"] - rises[i]) < 0.01f
                     && Math.Abs(quote - (float)row["expected"]) < 0.05f && (i == 2 || i == 3 || (Math.Abs(route - 4f) < 0.2f && Math.Abs((float)row["pointDistance"] - 4f) < 0.2f))
                     && Math.Abs(quote - table[i]) < 0.25f && Math.Abs((float)row["previewSpend"]) < 0.002f && (int)row["previewRolls"] == 0
