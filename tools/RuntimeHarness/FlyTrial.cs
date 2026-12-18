@@ -79,6 +79,22 @@ namespace KingmakerFlight.RuntimeHarness
 
         private string FlyBuffName => WithCallOfTheWild ? "FlyBuff" : "KingmakerFlightFlyBuff";
 
+        private string FlyBuffGuid => WithCallOfTheWild ? CotwFlyBuffGuid : FlightFlyBuffGuid;
+
+        private string FlyAbilityGuid => WithCallOfTheWild ? CotwFlyAbilityGuid : FlightFlyAbilityGuid;
+
+        /// <summary>
+        /// What a trial archive holds about the flight (Codex R1-F3 of stage D): both flyers' saved carrier and positions, the
+        /// main character's Fly effects with their own cast's caster, level and end time, the save's game time and the caster's
+        /// Fly spellbook; and, for a reader, the same facts live in the same frame. The rule marks a record of this round.
+        /// </summary>
+        private void RecordFlyState(string archiveKey, string liveKey, byte[] archive)
+        {
+            trial["stateRule"] = SavedFlightState.Rule;
+            trial[archiveKey] = SavedFlightState.Read(archive, flyer.UniqueId, FlyBuffGuid, FlyAbilityGuid, flyer.UniqueId, second?.UniqueId);
+            if (liveKey != null) trial[liveKey] = SavedFlightState.Live(flyer, FlyBuffGuid, FlyAbilityGuid);
+        }
+
         private IEnumerator FlyPrepareWriter()
         {
             var site = new JObject();

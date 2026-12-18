@@ -101,6 +101,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(10);
             trial["idle"] = Snapshot(flyer, first);
             RequireSave("stable before input", (bool)trial["idle"]["ok"] && Unchanged(initial, (JObject)trial["idle"]));
+            // A cold Fly reader: what its input archive holds (the writer's save, byte-identical to the writer's archive by the
+            // transfer rules) and the same facts live right after the load (Codex R1-F3 of stage D).
+            if (Cold && FlyTrial) RecordFlyState("inputState", "loadedAt", File.ReadAllBytes(path));
             if (request.Scenario == "s12-practice") yield return ColdPractice();
             else if (request.Scenario == "s13-air-practice") yield return FlyPractice();
             else if (SaveBoundary.Slots) yield return CycleSlots(path);
@@ -231,6 +234,8 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.Shot("save-before" + suffix);
             SaveInfo slot = SaveBoundary.Automatic || SaveBoundary.Quick ? null :
                 ordinal > 0 && !LateTrial ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
+            // A Fly writer: the live facts the archive must hold (Codex R1-F3 of stage D), read just before the request.
+            if (FlyTrial) trial["liveAtSave"] = SavedFlightState.Live(flyer, FlyBuffGuid, FlyAbilityGuid);
             SaveBoundary.Arm(slot);
             trial["requestFrame"] = Time.frameCount;
             evidence.WriteJson("trial-request" + suffix + ".json", trial);
@@ -298,6 +303,7 @@ namespace KingmakerFlight.RuntimeHarness
             trial["archive"] = new JObject { ["file"] = Path.GetFileName(path), ["sha256"] = Evidence.Sha256(path),
                 ["bytes"] = bytes.Length, ["problem"] = error, ["frame"] = Time.frameCount };
             RequireSave("settled archive", error == null, trial["archive"]);
+            if (FlyTrial) RecordFlyState("savedState", null, bytes);
             if (SaveBoundary.Slots)
             {
                 SaveBoundary.RecordSlot();
