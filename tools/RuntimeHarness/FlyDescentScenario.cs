@@ -8,6 +8,10 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.Abilities;
+using Kingmaker.Controllers.Rest;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UnitLogic.Buffs;
@@ -115,7 +119,6 @@ namespace KingmakerFlight.RuntimeHarness
             double? lossAt = null, landedAt = null;
             float last = from;
             bool monotonic = true;
-            int flyerTurns = 0;
             for (float w = 0f; w < 90f; w += Time.unscaledDeltaTime)
             {
                 yield return null;
@@ -132,24 +135,45 @@ namespace KingmakerFlight.RuntimeHarness
                     break;
                 }
 
-                TurnController live = CurrentTurn;
-                if (live != null && live.Unit == a && descending)
-                {
-                    flyerTurns++;
-                    yield return EndTurn(live);
-                }
             }
 
             yield return Frames(5);
             into["from"] = from;
-            into["flyerTurnsEnded"] = flyerTurns;
-            // Lowering only happens as the game's time passes, so the time from the loss to the landing is that of the drop.
-            into["measuredGameSeconds"] = lossAt.HasValue && landedAt.HasValue ? landedAt.Value - lossAt.Value : -1;
+            into["clockSeconds"] = lossAt.HasValue && landedAt.HasValue ? landedAt.Value - lossAt.Value : -1;
+            // The game time the descent applied, from the product's own record ("game seconds N"): the frames' delta time.
+            string report = product.FlyDescentLast ?? "";
+            int at = report.IndexOf("|game seconds ", StringComparison.Ordinal);
+            into["measuredGameSeconds"] = at < 0 ? -1 : double.Parse(report.Substring(at + 14).Split('|')[0], System.Globalization.CultureInfo.InvariantCulture);
             into["expectedGameSeconds"] = from / 3.048f;
             into["monotonic"] = monotonic;
             into["drift"] = (a.Position - start).To2D().magnitude;
             into["grounded"] = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;
             into["last"] = product.FlyDescentLast;
+        }
+
+        private static JObject CombatState(UnitEntityData a, UnitEntityData wizard) => new JObject
+        {
+            ["turnBased"] = TurnBasedReady(), ["inCombat"] = Game.Instance.Player.IsInCombat, ["turn"] = CurrentTurn?.Unit?.CharacterName,
+            ["flyerInCombat"] = a.CombatState.IsInCombat, ["wizardInCombat"] = wizard?.CombatState.IsInCombat, ["clock"] = Game.Instance.TimeController.GameTime.TotalSeconds,
+        };
+
+        /// <summary>The Wizard's prepared Fly cast on the target through the game's cast rule (no command); the rule's result.</summary>
+        private string RecastByRule(UnitEntityData wizard, UnitEntityData target, JObject into)
+        {
+            string flyGuid = product.FlySpellAbilityGuid;
+            Spellbook book = wizard?.Descriptor.Spellbooks.FirstOrDefault(b => b.Blueprint.CharacterClass?.name == "WizardClass");
+            SpellSlot slot = book?.GetMemorizedSpells(3).FirstOrDefault(x => x.Spell?.Blueprint?.AssetGuid == flyGuid && x.Available);
+            if (slot == null && book != null)
+            {
+                AbilityData known = book.GetKnownSpells(3).FirstOrDefault(k => k.Blueprint?.AssetGuid == flyGuid);
+                if (known != null) { book.Memorize(known); RestController.ApplyRest(wizard.Descriptor); into["rested"] = "test setup: prepared again and rested"; }
+                slot = book.GetMemorizedSpells(3).FirstOrDefault(x => x.Spell?.Blueprint?.AssetGuid == flyGuid && x.Available);
+            }
+
+            if (slot == null) return "no prepared Fly";
+            var rule = Rulebook.Trigger(new RuleCastSpell(slot.Spell, new TargetWrapper(target)));
+            slot.Spell.Spend();
+            return rule.Success ? "cast by rule" : "the rule failed";
         }
 
         private static bool TurnDescentHeld(JObject d, string cause) =>
@@ -333,14 +357,14 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
 
-            // In native turn-based combat the game's time stands still during a turn and passes between turns (TimeController,
-            // CombatController.TickTime): an effect's time runs out between turns, and the 60 ft per round descent takes the
-            // round's game time, across the turns. Two losses are measured here.
+            // In native turn-based combat the game's clock stands still during a turn (CombatController.TickTime), while each
+            // frame still passes game delta time, as a move does; an effect's time therefore runs out only between turns. The
+            // descent is driven by that delta time: 60 ft per 6 s of it, during the turn as a move would be.
             //
             // 1. A Dispel Magic mid-order on the flyer's own turn: a long aimed order (8 m out, climbing 1 m), paid; once it has
             // moved 2 m the game's dispel rule removes the effect (its check skipped: test setup, the open scenario rolls real
-            // ones). The order ends at once and its charge is settled within its quote; the flyer is held in the air while its
-            // turn's time stands still, its orders refused; the descent runs as the game's time passes after the turn.
+            // ones). The order ends at once and its charge is settled within its quote, the flyer's orders are refused, and it
+            // drifts straight down at the descent's rate on that turn.
             var order = new JObject();
             record["order"] = order;
             SetRemainingMetres(a, turn, 30f);
@@ -361,46 +385,41 @@ namespace KingmakerFlight.RuntimeHarness
             if (effect != null) Rulebook.Trigger(new RuleDispelMagic(wizard ?? a, a, effect, RuleDispelMagic.CheckType.None, StatType.Unknown));
             Vector3 atLoss = a.Position;
             float? lossHeight = product.OwnedAltitude(a);
-            yield return Seconds(1f);
+            yield return Frames(3);
             order["descending"] = product.FlyDescending(a);
-            order["heightHeld"] = lossHeight.HasValue && product.OwnedAltitude(a).HasValue && Math.Abs(product.OwnedAltitude(a).Value - lossHeight.Value) < 0.01f;
-            order["gameTimeStill"] = Math.Abs(Game.Instance.TimeController.GameTime.TotalSeconds - frozenAt) < 0.001;
             CommandOutcome refused = Outcome(a, "ascend", order, "orderDuringDescent");
             order["orderRefused"] = refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("drifting down");
             order["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
             order["orderEnded"] = product.AimOrdersEndedByRelease - ended;
             order["movedAfterLoss"] = (a.Position - atLoss).To2D().magnitude;
-            order["legsAfter"] = product.AimLegCount;
-            Check("fly descent turn dispel: a dispel mid-order on the flyer's turn ends the order at once (no further leg, no sideways move), settles its charge once within its quote, and holds the flyer while the turn's time stands still, its orders refused",
-                (int?)order["commit"]?["committed"] == 1 && (bool)order["dispelled"] && (int)order["orderEnded"] == 1 && (int)order["legsAfter"] == 0
-                && (float)order["movedAfterLoss"] < 0.6f && (float)order["spentMetres"] <= quoted + 0.01f && (float)order["spentMetres"] > 0f
-                && (bool)order["descending"] && (bool)order["heightHeld"] && (bool)order["gameTimeStill"] && (bool)order["orderRefused"], record);
             var dispelDescent = new JObject();
             record["dispelDescent"] = dispelDescent;
             yield return DescentAcrossTurns(a, dispelDescent, lossHeight ?? 0f);
-            Check("fly descent turn dispel descent: after the turn the flyer drifts down at 60 ft per round of game time, straight down, to the ground",
-                TurnDescentHeld(dispelDescent, "Dispelled"), dispelDescent);
+            order["legsAfter"] = product.AimLegCount;
+            order["movedAfterLoss"] = (a.Position - atLoss).To2D().magnitude;
+            order["clockStill"] = Math.Abs(Game.Instance.TimeController.GameTime.TotalSeconds - frozenAt) < 0.001;
+            order["turnStillFlyers"] = CurrentTurn?.Unit == a;
+            Check("fly descent turn dispel: a dispel mid-order on the flyer's turn ends the order at once (no further leg, no sideways move), settles its charge once within its quote, and refuses the flyer's orders while it drifts down",
+                (int?)order["commit"]?["committed"] == 1 && (bool)order["dispelled"] && (int)order["orderEnded"] == 1 && (int)order["legsAfter"] == 0
+                && (float)order["movedAfterLoss"] < 0.6f && (float)order["spentMetres"] <= quoted + 0.01f && (float)order["spentMetres"] > 0f
+                && (bool)order["descending"] && (bool)order["orderRefused"], record);
+            Check("fly descent turn dispel descent: on the flyer's own turn (the game's clock still) it drifts straight down at 60 ft per 6 s of the turn's game time to the ground",
+                TurnDescentHeld(dispelDescent, "Dispelled") && (bool)order["clockStill"] && (bool)order["turnStillFlyers"], dispelDescent);
 
-            // 2. The spell's own expiry between turns: the Wizard casts Fly on the flyer again on its own turn; on the flyer's
-            // next turn it takes off by its command and climbs to 3 m; its time is shortened to end half a second of game time
-            // later (test setup) and the turn is ended: the effect runs out as time passes, and the flyer drifts down.
+            // 2. The spell's own expiry between turns. Still on the flyer's turn, on the ground: the Wizard's prepared Fly
+            // (prepared again and rested if spent: test setup) is cast on it through the game's cast rule (RuleCastSpell,
+            // injected: it is not the Wizard's turn). The flyer takes off by its command and climbs to 3 m; its time is
+            // shortened to end half a second of game time later (test setup) and the turn is ended: the effect runs out when
+            // the game's clock moves between turns, and the flyer drifts down.
             var expiry = new JObject();
             record["expiry"] = expiry;
-            TurnController wizardTurn = null;
-            if (wizard != null) yield return FlyerTurn(wizard, CurrentTurn, t => wizardTurn = t);
-            expiry["wizardTurn"] = wizardTurn?.Unit == wizard;
-            if (wizardTurn?.Unit == wizard)
-            {
-                wizard.Position = GroundOf(a) + forward * 1.2f;
-                yield return Seconds(0.3f);
-                yield return CastFlyAgain(wizard, a, expiry, "recast");
-                yield return EndTurn(wizardTurn);
-            }
-
-            TurnController again = null;
-            yield return FlyerTurn(a, CurrentTurn, t => again = t);
+            expiry["before"] = CombatState(a, wizard);
+            expiry["recast"] = RecastByRule(wizard, a, expiry);
+            for (float w = 0f; w < 5f && product.FlyEffects(a).Length == 0; w += 0.1f) yield return Seconds(0.1f);
+            TurnController again = CurrentTurn;
             expiry["flyerTurn"] = again?.Unit == a;
-            if (again?.Unit == a)
+            expiry["effects"] = new JArray(product.FlyEffects(a));
+            if (again?.Unit == a && product.FlyEffects(a).Length == 1)
             {
                 Select(a);
                 SetRemainingMetres(a, again, 30f);
@@ -411,15 +430,18 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(1.5f);
                 expiry["height"] = product.OwnedAltitude(a);
                 expiry["shortened"] = ShortenEffect(FlyBuffOn(a), 0.5f);
+                expiry["clockAtEnd"] = Game.Instance.TimeController.GameTime.TotalSeconds;
                 yield return EndTurn(again);
             }
 
+            expiry["afterEnd"] = CombatState(a, wizard);
             float expiryFrom = (float?)expiry["height"] ?? 0f;
             yield return DescentAcrossTurns(a, expiry, expiryFrom);
             Check("fly descent turn expiry: the spell running out between turns drifts the flyer down at 60 ft per round of game time, straight down, to the ground",
                 (bool?)expiry["shortened"] == true && expiryFrom > 2.5f && TurnDescentHeld(expiry, "Expired"), expiry);
 
             // The turns go on: the flyer's next turn comes and ends normally, on the ground.
+            record["beforeLastTurn"] = CombatState(a, wizard);
             TurnController last = null;
             yield return FlyerTurn(a, CurrentTurn, t => last = t);
             bool grounded = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;

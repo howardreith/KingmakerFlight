@@ -168,9 +168,12 @@ namespace KingmakerFlight.Native
         private static void Finish(Descent d, string how)
         {
             descents.Remove(d.UnitId);
-            double seconds = (Game.Instance?.TimeController?.GameTime.TotalSeconds ?? d.StartGameSeconds) - d.StartGameSeconds;
+            // The game time the descent applied: the frames' game delta time. In turn-based combat the game's clock stands
+            // still during a turn while its frames still pass game time (as a move does), so the clock alone would read 0.
+            double clock = (Game.Instance?.TimeController?.GameTime.TotalSeconds ?? d.StartGameSeconds) - d.StartGameSeconds;
             Last = (d.Unit?.CharacterName ?? d.UnitId) + "|" + d.Cause + "|from " + d.From.ToString("0.00") + "|" + how + "|game seconds "
-                + seconds.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|frames " + d.Frames + "|expected "
+                + d.Elapsed.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|clock " + clock.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                + "|frames " + d.Frames + "|expected "
                 + MagicalDescent.Seconds(d.From).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
         }
 
