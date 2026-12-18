@@ -2681,6 +2681,10 @@ function Get-SpellProblems([string] $Scenario, $Result) {
         's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
         's13-fly-descent-open' { $problems += @(Get-FlyDescentProblems (Get-StageRecord $Result 'fly-descent') $cotw) }
         's13-fly-descent-turn-open' { $problems += @(Get-FlyDescentTurnProblems $Result (Get-StageRecord $Result 'fly-descent-turn') $cotw) }
+        's13-fly-controls-open' { $problems += @(Get-FlyControlsProblems $Result $cotw $owner $false) }
+        's13-fly-controls-pilot-open' { $problems += @(Get-FlyControlsProblems $Result $cotw $owner $true) }
+        's13-fly-pad-open' { $problems += @(Get-FlyPadProblems $Result $cotw $owner) }
+        's13-fly-realtime-open' { $problems += @(Get-FlyRealTimeProblems $Result $cotw $owner) }
         's13-air-*' { $problems += @(Get-AirTrialProblems $Scenario $Result $cotw $owner) }
         's13-learn-*' {
             $trial = Get-OptionalValue $Result @('trial')
@@ -2925,6 +2929,97 @@ function Get-SourceSurveyProblems($Result) {
         }
     }
     return $problems
+}
+
+# Sprint 13 D round 3 (Codex R1-F7 on PR #39): the player's controls and the real-time fallback on the Fly spell. Each run's
+# own measurements, bound to the recipient, the Wizard's effect and the stack the run staged, not only its labels.
+function Get-FlyControlsSetupProblems($Result, [bool] $Cotw, [string] $Owner) {
+    $p = @()
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $setup = Get-SpellCheckData $Result 'fly controls setup:'
+    $effects = @(Get-SpellItems $setup 'effects' | ForEach-Object { [string] $_ })
+    $e = if ($effects.Count -eq 1) { Get-SpellEffect $effects[0] } else { $null }
+    $caster = [string] (Get-RawProperty $setup 'caster'); $recipient = [string] (Get-RawProperty $setup 'recipient')
+    if (-not $e -or $e.owner -cne $Owner -or $e.buff -cne $buff -or -not $caster -or $e.caster -cne $caster -or -not $recipient -or $caster -ceq $recipient -or $e.level -cne '5' -or
+        $e.active -cne 'True' -or $e.suppressed -cne 'False' -or $e.fromSpell -cne 'True' -or (Get-RawProperty $setup 'grantedWings') -ne 0 -or (Get-RawProperty $setup 'groundedAfterCast') -ne $true) {
+        $p += "fly controls: the Wizard's $buff on the wingless recipient (caster level 5, its caster not the recipient, no Wings, still grounded) was not observed"
+    }
+    $source = Get-OptionalValue $Result @('flightSource')
+    $takeoffs = @(Get-SpellItems $source 'takeoffs')
+    $grants = Get-SpellArray $source 'grants'
+    if ([string] (Get-RawProperty $source 'spellBuff') -cne $buff -or $null -eq $grants -or $grants.Count -ne 0 -or $takeoffs.Count -lt 1 -or
+        @($takeoffs | Where-Object { [string] (Get-RawProperty $_ 'boundSource') -cne $buff -or (Get-RawProperty $_ 'bound') -ne $true -or (Get-RawProperty $_ 'activeOwnedByFlyer') -ne $true }).Count -gt 0) {
+        $p += "fly controls: every takeoff bound to the flyer's own $buff, with no Wings granted, was not observed"
+    }
+    return $p
+}
+
+function Get-FlyControlsProblems($Result, [bool] $Cotw, [string] $Owner, [bool] $Pilot) {
+    $p = @(Get-FlyControlsSetupProblems $Result $Cotw $Owner)
+    $glide = @(Get-SpellItems $Result 'stages' | Where-Object { [string] (Get-RawProperty $_ 'label') -ceq 'combat-glide' })
+    $record = if ($glide.Count -eq 1) { Get-RawProperty $glide[0] 'combatGlide' } else { $null }
+    if ($null -eq $record -or (Get-RawProperty $record 'pilot') -ne $Pilot -or ($Pilot -and [string] (Get-RawProperty $record 'pilotSwitch') -cne 'ok')) { $p += "fly controls: the pilot was not $(if ($Pilot) { 'on' } else { 'off' }) for the destination cells" }
+    # The spell's prices (FLY-SPELL.md): 1 m straight up 2; 6 m forward and 1 m up 8 with the pilot off, 7 with it on; level 4 m 4.
+    $combined = if ($Pilot) { 7.0 } else { 8.0 }
+    $level = Get-SpellCheckData $Result 'destination level:'
+    if (-not (Test-Near (Get-RawProperty $level 'quote') 4.0 0.05) -or -not (Test-Near (Get-RawProperty $level 'spent') 4.0 0.15) -or (Get-RawProperty $level 'committed') -ne 1) { $p += 'fly controls: the level 4 m click on the spell (quote and debit 4 m) was not measured' }
+    $vertical = Get-SpellCheckData $Result 'destination vertical:'
+    if (-not (Test-Near (Get-RawProperty $vertical 'quote') 2.0 0.01) -or -not (Test-Near (Get-RawProperty $vertical 'spent') 2.0 0.002) -or (Get-RawProperty $vertical 'committed') -ne 1) { $p += 'fly controls: the 1 m vertical on the spell (quote and debit 2 m) was not measured' }
+    foreach ($name in 'destination combined:', 'destination first wheel:') {
+        $c = Get-SpellCheckData $Result $name
+        if (-not (Test-Near (Get-RawProperty $c 'quote') $combined 0.06) -or -not (Test-Near (Get-RawProperty $c 'spent') $combined 0.05)) { $p += "fly controls: $name 6 m forward and 1 m up on the spell at $combined m was not measured" }
+    }
+    $table =Get-SpellCheckData $Result 'fly price table:'
+    $rows = @(if ($table -is [Array]) { $table } else { @() })
+    $want = if ($Pilot) { 4.0, 6.0, 4.0, 2.0, 4.0 } else { 4.0, 8.0, 4.0, 2.0, 5.0 }
+    $names = 'level 4 m', '4 m forward and 2 m up', '2 m straight up', '4 m straight down', '4 m forward and 2 m down'
+    $kinds = 'MoveOnly', 'Diagonal', 'VerticalOnly', 'VerticalOnly', 'Diagonal'
+    if ($rows.Count -ne 5) { $p += 'fly controls: the spell''s price table (five rows) was not measured' }
+    else {
+        for ($i = 0; $i -lt 5; $i++) {
+            $r = $rows[$i]
+            $carried = $i -eq 3
+            $ok = [string] (Get-RawProperty $r 'name') -ceq $names[$i] -and [string] (Get-RawProperty $r 'sequence') -ceq $kinds[$i] -and (Get-RawProperty $r 'pilot') -eq $Pilot -and
+                (Test-Near (Get-RawProperty $r 'quote') $want[$i] 0.25) -and (Test-Near (Get-RawProperty $r 'quote') ([double] (Get-RawProperty $r 'expected')) 0.05) -and
+                (Test-Near (Get-RawProperty $r 'previewSpend') 0.0 0.002) -and (Get-RawProperty $r 'previewRolls') -eq 0 -and (Get-RawProperty $r 'moves') -eq 0
+            if ($carried) { $ok = $ok -and (Get-RawProperty $r 'committed') -eq 1 -and (Test-Near (Get-RawProperty $r 'spent') ([double] (Get-RawProperty $r 'quote')) 0.01) -and (Test-Near (Get-RawProperty $r 'end') 0.5 0.01) }
+            else { $ok = $ok -and (Get-RawProperty $r 'committed') -eq 0 -and (Test-Near (Get-RawProperty $r 'spent') 0.0 0.002) -and (Get-RawProperty $r 'previewCleared') -eq $true }
+            if (-not $ok) { $p += "fly controls: the price row '$($names[$i])' at the spell's rates ($($want[$i]) m) was not measured" }
+        }
+    }
+    return $p
+}
+
+function Get-FlyPadProblems($Result, [bool] $Cotw, [string] $Owner) {
+    $p = @(Get-FlyControlsSetupProblems $Result $Cotw $Owner)
+    # Pilot off: 1 m straight up 2; a combined 1 m climb H + 2; a level order its path; Land from 2.5 m half the drop.
+    $v = Get-SpellCheckData $Result 'pad order VerticalOnly:'
+    if (-not (Test-Near (Get-RawProperty $v 'quote') 2.0 0.05) -or -not (Test-Near (Get-RawProperty $v 'spent') ([double] (Get-RawProperty $v 'quote')) 0.01) -or (Get-RawProperty $v 'orders') -ne 1) { $p += 'fly pad: the 1 m vertical on the spell (2 m) was not measured' }
+    $d = Get-SpellCheckData $Result 'pad order Diagonal:'
+    if (-not ((Get-RawProperty $d 'path') -gt 1.0) -or -not (Test-Near (Get-RawProperty $d 'quote') ([double] (Get-RawProperty $d 'path') + 2.0) 0.05) -or -not (Test-Near (Get-RawProperty $d 'spent') ([double] (Get-RawProperty $d 'quote')) 0.01)) { $p += 'fly pad: the combined order on the spell (path + 2 m) was not measured' }
+    $m = Get-SpellCheckData $Result 'pad order MoveOnly:'
+    if (-not (Test-Near (Get-RawProperty $m 'quote') ([double] (Get-RawProperty $m 'path')) 0.05) -or -not (Test-Near (Get-RawProperty $m 'spent') ([double] (Get-RawProperty $m 'quote')) 0.15)) { $p += 'fly pad: the level order on the spell (its path) was not measured' }
+    $l = Get-SpellCheckData $Result 'pad landing:'
+    if (-not (Test-Near (Get-RawProperty $l 'from') 2.5 0.002) -or -not (Test-Near (Get-RawProperty $l 'budget') 6.0 0.002) -or -not (Test-Near (Get-RawProperty $l 'after') 4.75 0.002)) { $p += 'fly pad: the Land button on the spell (half the 2.5 m drop) was not measured' }
+    return $p
+}
+
+function Get-FlyRealTimeProblems($Result, [bool] $Cotw, [string] $Owner) {
+    $p = @(Get-FlyControlsSetupProblems $Result $Cotw $Owner)
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $s = Get-SpellCheckData $Result 'fly realtime start:'
+    $before = Get-SpellEffect ([string] (Get-RawProperty $s 'effectBefore')); $after = Get-SpellEffect ([string] (Get-RawProperty $s 'effectAfter'))
+    if (-not $before -or -not $after -or $before.buff -cne $buff -or $before.instance -cne $after.instance -or $after.active -cne 'True' -or (Get-RawProperty (Get-RawProperty $s 'click') 'committed') -ne 1 -or
+        -not ((Get-RawProperty $s 'movedBeforeCombat') -ge 1.0) -or (Get-RawProperty $s 'ordersEndedByRelease') -ne 1 -or (Get-RawProperty $s 'inCombat') -ne $true -or (Get-RawProperty $s 'turnBasedCombat') -ne $false -or
+        $null -ne (Get-RawProperty $s 'ownedHeight') -or (Get-RawProperty $s 'grounded') -ne $true) { $p += 'fly realtime: the order ended and the landing at real-time combat start, the same spell instance going on, was not measured' }
+    $r = Get-SpellCheckData $Result 'fly realtime refusal:'
+    if (([string] (Get-RawProperty $r 'click')).Contains('|TakeOff|') -or (Get-RawProperty $r 'grounded') -ne $true -or $null -ne (Get-RawProperty $r 'ownedHeight')) { $p += 'fly realtime: the refused command in real-time combat was not measured' }
+    $t = Get-SpellCheckData $Result 'fly realtime to turn-based:'
+    if (-not ([string] (Get-RawProperty $t 'click')).Contains('|TakeOff|') -or (Get-RawProperty $t 'onSpell') -ne $true -or (Get-RawProperty $t 'flyerTurn') -ne $true -or -not (Test-Near (Get-RawProperty $t 'spent') 0.5 0.02)) { $p += 'fly realtime: the takeoff on the spell after the switch to turn-based was not measured' }
+    $b = Get-SpellCheckData $Result 'fly realtime from turn-based:'
+    $be = Get-SpellEffect ([string] (Get-RawProperty $b 'effect'))
+    if ((Get-RawProperty $b 'airborneBefore') -ne $true -or (Get-RawProperty $b 'grounded') -ne $true -or $null -ne (Get-RawProperty $b 'ownedHeight') -or (Get-RawProperty $b 'turnBasedCombat') -ne $false -or -not $be -or $be.buff -cne $buff) { $p += 'fly realtime: the landing on the switch back to real time, the spell going on, was not measured' }
+    return $p
 }
 
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
@@ -4260,6 +4355,17 @@ $script:RequiredChecks = @{
         'fly budget corner' = 1; 'fly budget sustain' = 1
         'fly budget restricted takeoff' = 1; 'fly budget restricted threshold' = 1; 'fly budget rolled takeoff: the minimum' = 1; 'fly budget key confirmation' = 1
         'fly budget mixed sources' = 1
+    }
+    # Sprint 13 D round 3 (Codex R1-F7): the qualified Wings cells on the Fly spell, at the spell's prices, and its price table;
+    # the gamepad cells; the real-time fallback. The source watch requires every takeoff on the stack's Fly buff, no Wings.
+    's13-fly-controls-open' = $destinationChecks + [ordered]@{ 'fly controls setup:' = 1; 'fly price table:' = 1 }
+    's13-fly-controls-pilot-open' = $destinationChecks + [ordered]@{ 'fly controls setup:' = 1; 'fly price table:' = 1 }
+    's13-fly-pad-open' = $padChecks + [ordered]@{ 'floor pad:' = 1; 'fly controls setup:' = 1 }
+    's13-fly-realtime-open' = [ordered]@{
+        'flight source:' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly controls setup:' = 1; 'fly realtime start:' = 1; 'fly realtime refusal:' = 1; 'fly realtime to turn-based:' = 1; 'fly realtime from turn-based:' = 1
     }
     's13-spell-cast' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

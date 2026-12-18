@@ -241,7 +241,7 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 12f);
             Func<float> balance = () => turn.GetRemainingTime() * a.CurrentSpeedMps;
             int baseline = product.AimOrdersCommitted, moves = PadMoves.Count, rolls = product.PilotCheckCounts[0];
-            if (request.Scenario == "s09-pad-floor-open")
+            if (request.Scenario == "s09-pad-floor-open" || request.Scenario == "s13-fly-pad-open")
             {
                 var roof = new GameObject("Flight lab pad roof");
                 roof.transform.position = a.Position + Vector3.up * 2.5f;
@@ -332,7 +332,11 @@ namespace KingmakerFlight.RuntimeHarness
                 float[] route = product.AimPreviewRoute;
                 int shownLegs = vertical ? 0 : (route?.Length ?? 0) / 3 - 1;
                 float path = RouteLength(route);
-                float expected = vertical ? (pilot ? 2f : 1f) : path + (combined ? 1f : 0f);
+                // The Wings' Sprint 8 prices, or the spell's: 1 m straight up 2 either way; a combined climb of 1 m beside a
+                // path of at least 1 m H + 2 with the pilot off, max(H, 1) + 1 = H + 1 with it on.
+                float expected = flySpellPrices
+                    ? (vertical ? SpellUpPrice(0f, 1f, pilot) : combined ? SpellUpPrice(path, 1f, pilot) : path)
+                    : vertical ? (pilot ? 2f : 1f) : path + (combined ? 1f : 0f);
                 float target = kind == "MoveOnly" ? height : height + 1f;
                 float quote = product.AimCostMetres ?? -1f;
                 bool shown = product.AimPreviewDrawn && product.AimAllowed && product.AimSequenceName == kind
@@ -408,7 +412,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("pad landing: explicit Land returned the flyer to ground without a destination order",
                 ReferenceEquals(turn, CurrentTurn) && from > 0f && LandedState(a) && product.AimOrdersCommitted == ordersBeforeLanding
                 && !product.AimActive && Math.Abs(from - 2.5f) < 0.002f && Math.Abs(beforeLanding - 6f) < 0.002f
-                && Math.Abs(balance() - 3.5f) < 0.002f && product.GamepadModeOpen,
+                && Math.Abs(balance() - (flySpellPrices ? 6f - SpellDownPrice(0f, 2.5f, pilot) : 3.5f)) < 0.002f && product.GamepadModeOpen,
                 new JObject { ["from"] = from, ["budget"] = beforeLanding, ["after"] = balance(), ["message"] = product.PlayerMessage });
             yield return VirtualPad.Press(PadBack);
             yield return Frames(6);

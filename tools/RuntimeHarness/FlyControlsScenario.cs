@@ -1,0 +1,364 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UI.SettingsUI;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 13 stage D round 3 (Codex R1-F7 on PR #39): the player's controls and the world fallbacks on the Fly spell,
+    /// not on Wings. A Wizard recruit casts Fly on the wingless main character through the game's own cast; then the
+    /// qualified Wings scenarios' own cells run on that spell flight, with the spell's prices where a cell has a price:
+    /// <list type="bullet">
+    /// <item>"s13-fly-controls-open" (pilot off) and "s13-fly-controls-pilot-open" (pilot on): the experimental destination
+    /// controls' cells of "s09-destinations" (the grounded PageUp takeoff, the ordinary level click, the PageUp/PageDown
+    /// preview over the flyer, the Page keys' fallback, the first Ctrl+wheel edit, level, vertical and combined orders in
+    /// turn-based combat with their forecasts and debits, a changed approval refused and recovered, cancels, unclaimed
+    /// Shift/UI input, delayed routes and the native handover), then the spell's price table (level 4 m; 4 m forward and
+    /// 2 m up; 2 m straight up; 4 m straight down, carried out; 4 m forward and 2 m down), each previewed with its quote
+    /// against the spell's formula and cancelled with nothing spent;</item>
+    /// <item>"s13-fly-pad-open": in gamepad mode, the "s09-pad-floor" cells (entry and takeoff, cursor, forced close,
+    /// pending cancel, a refused roof, approval and recovery, vertical, level and combined orders, landing, exit);</item>
+    /// <item>"s13-fly-realtime-open": the existing grounded fallback for real-time combat on the spell: an aimed order under
+    /// way when real-time combat starts is ended and the flyer landed, the spell going on; the Fly command refused in
+    /// real-time combat; the combat switched to turn-based, where the command takes off on the flyer's turn; switched back to
+    /// real time, which lands it again.</item>
+    /// </list>
+    /// Input tier: the product's input injection (mouse, keys, wheel) and injected Rewired buttons and axes; the moves are
+    /// the game's own; the pilot's dice are fixed at 20 by the harness where a check is rolled. Physical input is not
+    /// observed. The flight-source watch requires every takeoff bound to the very Fly effect on the flyer and no Wings grant.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        // The spell's prices for the reused destination and pad cells (FLY-SPELL.md, "Height prices"): up H + 2V with the
+        // pilot off and max(H, V) + V with it on; down H + V/2 off and max(H, V/2) on. Off: the Wings' Sprint 8 prices.
+        private bool flySpellPrices;
+
+        // The gamepad cells cast the spell instead of granting the Wings.
+        private bool padFlySpell;
+
+        // The stack's Fly buff the flyer's effect uses (from the cast's own effect), for the source watch.
+        private string flySpellBuff;
+
+        private static float SpellUpPrice(float h, float v, bool pilot) => pilot ? Math.Max(h, v) + v : h + 2f * v;
+
+        private static float SpellDownPrice(float h, float v, bool pilot) => pilot ? Math.Max(h, v / 2f) : h + v / 2f;
+
+        private IEnumerator FlyControls(UnitEntityData a, UnitEntityData b, bool pilot)
+        {
+            var record = new JObject { ["pilot"] = pilot };
+            stages.Add(new JObject { ["label"] = "fly-controls", ["record"] = record });
+            yield return FlySpellSetup(a, record);
+            if (flySpellBuff == null) yield break;
+            yield return WithSourceWatch(CombatGlide(a, b, pilot, destinations: true, flySpell: true), a, b, () => flySpellBuff);
+        }
+
+        private IEnumerator FlyPad(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "fly-pad", ["record"] = record });
+            padFlySpell = true;
+            flySpellPrices = true;
+            yield return WithSourceWatch(PadDestinationRun(a, b, false, false, "s13-fly-pad"), a, b, () => flySpellBuff);
+            record["flySpellBuff"] = flySpellBuff;
+        }
+
+        /// <summary>
+        /// The Wizard's Fly on the main character (no Wings), checked grounded on that effect with the stack's buff recorded;
+        /// from here the destination cells price at the spell's rates.
+        /// </summary>
+        private IEnumerator FlySpellSetup(UnitEntityData a, JObject record)
+        {
+            UnitEntityData wizard = null;
+            yield return CastFlyWithWizard(a, record, w => wizard = w);
+            string[] effects = product.FlyEffects(a);
+            string[] effect = effects.Length == 1 ? effects[0].Split('|') : null;
+            record["caster"] = wizard?.UniqueId;
+            record["recipient"] = a.UniqueId;
+            record["effects"] = new JArray(effects);
+            record["grantedWings"] = wingsGrants.Count;
+            record["groundedAfterCast"] = LandedState(a);
+            bool ok = wizard != null && effect != null && effect.Length >= 10 && effect[2] == wizard.UniqueId && effect[3] == "5"
+                && wingsGrants.Count == 0 && LandedState(a);
+            Check("fly controls setup: a Wizard's Fly on the wingless main character at caster level 5 (one effect, its caster the Wizard), the recipient still on the ground", ok, record);
+            if (!ok) yield break;
+            flySpellBuff = effect[1];
+            flySpellPrices = true;
+        }
+
+        /// <summary>
+        /// The mission's price table on the spell, on the flyer's turn: each order previewed with the experimental controls
+        /// (a hover, Ctrl+wheel detents, Page keys), its quote checked against the spell's formula and the route it shows,
+        /// then cancelled with nothing spent or rolled; the straight 4 m descent is carried out for exactly its quote.
+        /// </summary>
+        private IEnumerator FlyPriceTable(UnitEntityData a, TurnController turn, Vector3 home, Vector3 dir, bool pilot, JObject record)
+        {
+            var sample = new DestinationSample();
+            AimInjector.Destination = sample;
+            var rows = new JArray();
+            record["priceTable"] = rows;
+            Func<float> available = () => turn.GetRemainingTime() * a.CurrentSpeedMps;
+
+            IEnumerator Row(string name, float from, int wheel, int page, float forward, bool carry)
+            {
+                yield return FlyerTurnNow(a, t => turn = t);
+                yield return CombatPosition(a, turn, home, from);
+                sample.Ctrl = false; sample.Wheel = 0; sample.Page = 0;
+                sample.Escape = true;
+                yield return Frames(4);
+                float start = product.OwnedAltitude(a) ?? -1f;
+                float budget = available();
+                int committed = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0], moves = MoveOrderCounter.Count;
+                if (forward > 0f)
+                {
+                    sample.Ui = false;
+                    sample.Ground = Node(home + dir * forward);
+                    sample.X += 20f;
+                    yield return Seconds(0.8f);
+                }
+                else
+                {
+                    sample.Ui = true;
+                    sample.Ground = null;
+                }
+
+                for (int i = 0; i < Math.Abs(wheel); i++)
+                {
+                    sample.Ctrl = true;
+                    sample.Wheel = Math.Sign(wheel);
+                    yield return Frames(3);
+                }
+
+                sample.Ctrl = false;
+                for (int i = 0; i < Math.Abs(page); i++)
+                {
+                    sample.Page = Math.Sign(page);
+                    yield return Frames(4);
+                }
+
+                yield return Seconds(0.6f);
+                float rise = (product.AimTarget ?? -1f) - start;
+                float h = forward > 0f ? product.AimRouteMetres ?? -1f : 0f;
+                float expected = rise >= 0f ? SpellUpPrice(h, rise, pilot) : SpellDownPrice(h, -rise, pilot);
+                var row = new JObject
+                {
+                    ["name"] = name, ["pilot"] = pilot, ["from"] = start, ["target"] = product.AimTarget, ["sequence"] = product.AimSequenceName,
+                    ["routeMetres"] = forward > 0f ? product.AimRouteMetres : 0f, ["quote"] = product.AimCostMetres, ["expected"] = expected,
+                    ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["available"] = budget, ["previewSpend"] = budget - available(),
+                    ["previewRolls"] = product.PilotCheckCounts[0] - rolls,
+                };
+                rows.Add(row);
+                if (carry)
+                {
+                    sample.Enter = sample.EnterHeld = true;
+                    yield return Frames(5);
+                    sample.EnterHeld = false;
+                    yield return Seconds(2f);
+                    row["spent"] = budget - available();
+                    row["end"] = product.OwnedAltitude(a);
+                }
+                else
+                {
+                    sample.Escape = sample.EscapeHeld = true;
+                    yield return Frames(4);
+                    sample.EscapeHeld = false;
+                    yield return Frames(3);
+                    row["spent"] = budget - available();
+                    row["previewCleared"] = !product.AimActive;
+                }
+
+                row["committed"] = product.AimOrdersCommitted - committed;
+                row["moves"] = MoveOrderCounter.Count - moves;
+                row["rolls"] = product.PilotCheckCounts[0] - rolls;
+            }
+
+            // Mission table (pilot off / on): level 4 m costs 4; 4 m forward and 2 m up 8 / 6; 2 m straight up 4; 4 m straight
+            // down 2; 4 m forward and 2 m down 5 / 4. Each quote is also checked against the formula for the route shown.
+            yield return Row("level 4 m", 2.5f, 0, 0, 4f, false);
+            yield return Row("4 m forward and 2 m up", 0.5f, 2, 0, 4f, false);
+            yield return Row("2 m straight up", 0.5f, 0, 2, 0f, false);
+            yield return Row("4 m straight down", 4.5f, 0, -4, 0f, true);
+            yield return Row("4 m forward and 2 m down", 2.5f, -2, 0, 4f, false);
+            float[] table = pilot ? new[] { 4f, 6f, 4f, 2f, 4f } : new[] { 4f, 8f, 4f, 2f, 5f };
+            string[] kinds = { "MoveOnly", "Diagonal", "VerticalOnly", "VerticalOnly", "Diagonal" };
+            float[] rises = { 0f, 2f, 2f, -4f, -2f };
+            bool all = rows.Count == 5;
+            for (int i = 0; all && i < 5; i++)
+            {
+                JObject row = (JObject)rows[i];
+                float quote = (float?)row["quote"] ?? -1f;
+                float route = (float?)row["routeMetres"] ?? -1f;
+                bool carried = i == 3;
+                bool ok = (bool)row["allowed"] && (string)row["sequence"] == kinds[i]
+                    && Math.Abs(((float?)row["target"] ?? -9f) - (float)row["from"] - rises[i]) < 0.01f
+                    && Math.Abs(quote - (float)row["expected"]) < 0.05f && (route < 0f || i == 2 || i == 3 || Math.Abs(route - 4f) < 0.2f)
+                    && Math.Abs(quote - table[i]) < 0.25f && Math.Abs((float)row["previewSpend"]) < 0.002f && (int)row["previewRolls"] == 0
+                    && (carried
+                        ? (int)row["committed"] == 1 && (int)row["moves"] == 0 && Math.Abs((float)row["spent"] - quote) < 0.01f && Math.Abs(((float?)row["end"] ?? -1f) - 0.5f) < 0.01f
+                        : (int)row["committed"] == 0 && (int)row["moves"] == 0 && Math.Abs((float)row["spent"]) < 0.002f && (bool)row["previewCleared"]);
+                row["passed"] = ok;
+                all &= ok;
+            }
+
+            Check("fly price table: on the spell (pilot " + (pilot ? "on" : "off") + ") level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (" + string.Join(", ", table.Select(x => x.ToString("0"))) + " for 4 m routes), nothing spent or rolled on a cancelled preview, the straight descent carried out for exactly its quote", all, rows);
+        }
+
+        /// <summary>The existing grounded fallback for real-time combat, on the spell (see the class summary).</summary>
+        private IEnumerator FlyRealTime(UnitEntityData a)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "fly-realtime", ["record"] = record });
+            EnsureMoveOrderCounter();
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landFlyRealTime", () => LandIfHeld(a)));
+            Unarmour(a, record);
+            yield return FlySpellSetup(a, record);
+            if (flySpellBuff == null) yield break;
+            SettingsEntityBool turnBased = SettingsRoot.Instance.EnableTurnBasedMode;
+            bool turnBasedBefore = turnBased.CurrentValue;
+            record["turnBasedSettingBefore"] = turnBasedBefore;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreTurnBasedSetting", () => turnBased.CurrentValue = turnBasedBefore));
+            if (turnBasedBefore) turnBased.CurrentValue = false;
+            Select(a);
+            Focus(a);
+            yield return Seconds(1f);
+
+            // 1. Airborne on the spell with an aimed order under way when real-time combat starts.
+            var start = new JObject();
+            record["combatStart"] = start;
+            start["takeoffClick"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.5f);
+            yield return ClimbToStageAltitude(a, start);
+            start["onSpell"] = product.FlyingOnSpell(a);
+            string effectBefore = product.FlyEffects(a).FirstOrDefault();
+            start["effectBefore"] = effectBefore;
+            Vector3 ground = GroundOf(a);
+            Vector3? target = null;
+            Vector3 heading = AwayFromCamera(a);
+            foreach (Vector3 direction in Directions(AwayFromCamera(a)))
+            {
+                Vector3 candidate = Node(ground + direction * 6f);
+                if ((candidate - (ground + direction * 6f)).To2D().magnitude > 0.4f) continue;
+                target = candidate;
+                heading = direction;
+                break;
+            }
+
+            if (!target.HasValue || !((string)start["takeoffClick"] ?? "").Contains("|TakeOff|") || !ClimbedToStageAltitude(start) || product.FlyingOnSpell(a) != true)
+            {
+                start["error"] = target.HasValue ? "no spell flight at 3 m" : "no open 6 m route";
+                Check("fly realtime start: real-time combat starting during an aimed order on the spell ended the order and landed the flyer, the spell going on (the same effect)", false, record);
+                yield break;
+            }
+
+            yield return AimTo(a, target.Value, 0f, start, "preview");
+            int ended = product.AimOrdersEndedByRelease;
+            Vector3 from = a.Position;
+            yield return ClickAim(start, "click");
+            yield return ReleaseAim();
+            for (float w = 0f; w < 8f && (a.Position - from).To2D().magnitude < 1f; w += 0.02f) yield return Seconds(0.02f);
+            start["movedBeforeCombat"] = (a.Position - from).To2D().magnitude;
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, ground - heading * 5f);
+            if (enemy == null)
+            {
+                start["error"] = "no enemy could be spawned";
+                Check("fly realtime start: real-time combat starting during an aimed order on the spell ended the order and landed the flyer, the spell going on (the same effect)", false, record);
+                yield break;
+            }
+
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            StartCombat(enemy, a);
+            int frames = 0;
+            for (; frames < 300 && (product.AimOrdersEndedByRelease == ended || product.OwnedAltitude(a).HasValue); frames++) yield return null;
+            yield return Seconds(2f);
+            string effectAfter = product.FlyEffects(a).FirstOrDefault();
+            start["framesToEnd"] = frames;
+            start["ordersEndedByRelease"] = product.AimOrdersEndedByRelease - ended;
+            start["inCombat"] = Game.Instance.Player.IsInCombat;
+            start["turnBasedCombat"] = TurnBasedReady();
+            start["ownedHeight"] = product.OwnedAltitude(a);
+            start["grounded"] = LandedUnit(a);
+            start["lastOrder"] = product.AimLastOrder;
+            start["effectAfter"] = effectAfter;
+            start["moving"] = a.View.MovementAgent.IsReallyMoving;
+            bool sameEffect = effectBefore != null && effectAfter != null && effectBefore.Split('|').Length >= 10 && effectAfter.Split('|').Length >= 10
+                && effectBefore.Split('|')[9] == effectAfter.Split('|')[9] && effectBefore.Split('|')[1] == flySpellBuff;
+            bool startOk = (int)start["click"]["committed"] == 1 && (float)start["movedBeforeCombat"] >= 1f && (int)start["ordersEndedByRelease"] == 1
+                && (bool)start["inCombat"] && !(bool)start["turnBasedCombat"] && (float?)start["ownedHeight"] == null && (bool)start["grounded"]
+                && !(bool)start["moving"] && sameEffect;
+            Check("fly realtime start: real-time combat starting during an aimed order on the spell ended the order and landed the flyer, the spell going on (the same effect)", startOk, start);
+
+            // 2. The command in real-time combat: refused, nothing lifted.
+            var refusal = new JObject { ["shown"] = product.FlyCommandShown(a) };
+            record["refusal"] = refusal;
+            refusal["click"] = product.ClickFlyCommand(a);
+            yield return Seconds(1f);
+            refusal["grounded"] = LandedUnit(a);
+            refusal["ownedHeight"] = product.OwnedAltitude(a);
+            refusal["message"] = product.PlayerMessage;
+            string said = ((string)refusal["click"] ?? "") + " " + ((string)refusal["shown"] ?? "") + " " + ((string)refusal["message"] ?? "");
+            Check("fly realtime refusal: in real-time combat the Fly command takes no one off (the turn-based mode named), the flyer stays on the ground",
+                !((string)refusal["click"] ?? "").Contains("|TakeOff|") && (bool)refusal["grounded"] && (float?)refusal["ownedHeight"] == null && said.Contains("turn-based"), refusal);
+
+            // 3. Switched to turn-based during the combat: on the flyer's turn the command takes off on the spell.
+            var toTurns = new JObject();
+            record["toTurnBased"] = toTurns;
+            EnableTurnBased();
+            var wait = new JArray();
+            toTurns["wait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, turn, t => seen = t);
+                if (seen != null) turn = seen;
+            }
+
+            toTurns["flyerTurn"] = turn?.Unit == a;
+            if (turn?.Unit == a)
+            {
+                Select(a);
+                yield return Seconds(1f);
+                SetRemainingMetres(a, turn, 12f);
+                yield return Seconds(0.2f);
+                float before = turn.GetRemainingTime() * a.CurrentSpeedMps;
+                toTurns["click"] = product.ClickFlyCommand(a);
+                yield return Seconds(1.5f);
+                toTurns["spent"] = before - turn.GetRemainingTime() * a.CurrentSpeedMps;
+                toTurns["onSpell"] = product.FlyingOnSpell(a);
+            }
+
+            Check("fly realtime to turn-based: the combat switched to turn-based; on the flyer's turn the Fly command takes off on the spell at 0.5 m for the takeoff's 0.5 m of movement",
+                TurnBasedReady() && (bool)toTurns["flyerTurn"] && ((string)toTurns["click"] ?? "").Contains("|TakeOff|") && toTurns["onSpell"]?.Type == JTokenType.Boolean && (bool)toTurns["onSpell"]
+                && ReachedStep(a, PlayerTakeoffAltitude) && Math.Abs(((float?)toTurns["spent"] ?? -1f) - 0.5f) < 0.02f, toTurns);
+
+            // 4. Switched back to real time: the existing fallback lands the flyer again; the spell goes on.
+            var back = new JObject();
+            record["toRealTime"] = back;
+            bool airborne = product.OwnedAltitude(a).HasValue;
+            turnBased.CurrentValue = false;
+            int waited = 0;
+            for (; waited < 300 && product.OwnedAltitude(a).HasValue; waited++) yield return null;
+            yield return Seconds(1.5f);
+            back["airborneBefore"] = airborne;
+            back["frames"] = waited;
+            back["inCombat"] = Game.Instance.Player.IsInCombat;
+            back["turnBasedCombat"] = TurnBasedReady();
+            back["grounded"] = LandedUnit(a);
+            back["ownedHeight"] = product.OwnedAltitude(a);
+            back["effect"] = product.FlyEffects(a).FirstOrDefault();
+            Check("fly realtime from turn-based: switching the combat back to real time lands the spell flyer, the spell going on",
+                airborne && (bool)back["inCombat"] && !(bool)back["turnBasedCombat"] && (bool)back["grounded"] && (float?)back["ownedHeight"] == null
+                && ((string)back["effect"] ?? "").Split('|').ElementAtOrDefault(1) == flySpellBuff, back);
+        }
+    }
+}
