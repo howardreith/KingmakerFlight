@@ -26,8 +26,48 @@ namespace KingmakerFlight.RuntimeHarness
     /// "s13-air-return-read": Flight back; grounded, the spell still on; the command takes off and lands; walk.</item>
     /// </list>
     /// </summary>
+    /// <summary>A caption drawn at the top of the screen while a demonstration clip records (the lab's own evidence only).</summary>
+    internal sealed class DemoCaption : MonoBehaviour
+    {
+        public static string Text;
+
+        private static readonly Action<Rect, string> Box = (Action<Rect, string>)Delegate.CreateDelegate(
+            typeof(Action<Rect, string>), Type.GetType("UnityEngine.GUI, UnityEngine.IMGUIModule", true)
+                .GetMethod("Box", new[] { typeof(Rect), typeof(string) }));
+
+        private void OnGUI()
+        {
+            if (!string.IsNullOrEmpty(Text)) Box(new Rect(Screen.width / 2f - 300f, 6f, 600f, 30f), "Flight lab · Fly spell · " + Text);
+        }
+    }
+
     internal sealed partial class ElevationScenario
     {
+        private ClipRecorder demoFilm;
+        private bool demoFilming;
+
+        /// <summary>Starts recording an annotated demonstration clip alongside the trial (one frame every 6, 480 px wide).</summary>
+        private void StartDemoClip(string caption)
+        {
+            var host = UnityEngine.Object.FindObjectOfType<HarnessHost>();
+            if (host == null) return;
+            if (host.GetComponent<DemoCaption>() == null) host.gameObject.AddComponent<DemoCaption>();
+            DemoCaption.Text = caption;
+            demoFilm = new ClipRecorder(480, 1f);
+            demoFilming = true;
+            host.StartCoroutine(demoFilm.Record(60f, 6, () => !demoFilming));
+        }
+
+        private void StopDemoClip(string name)
+        {
+            demoFilming = false;
+            DemoCaption.Text = null;
+            if (demoFilm == null) return;
+            trial["clip"] = new JObject { ["file"] = "clips/" + name + ".gif", ["frames"] = demoFilm.FrameCount,
+                ["bytes"] = demoFilm.Save(System.IO.Path.Combine(evidence.Directory, "clips", name + ".gif")), ["failure"] = demoFilm.Failure };
+            demoFilm = null;
+        }
+
         private bool FlyTrial => request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal);
 
         private bool RetryTrial => request.Scenario == "s13-air-retry-write";
@@ -54,17 +94,22 @@ namespace KingmakerFlight.RuntimeHarness
             var cast = new JObject();
             trial["flyCast"] = cast;
             UnitEntityData wizard = null;
+            if (!RetryTrial) StartDemoClip("a Wizard learns and prepares Fly and casts it on a companion without Wings");
             yield return CastFlyWithWizard(flyer, cast, w => wizard = w);
             flyer.Position = AisleHome;
             Select(flyer);
             Focus(flyer);
             yield return Seconds(1f);
             RequireSave("spell cast", wizard != null && product.FlyEffects(flyer).Length == 1 && product.ActiveFlightSource(flyer) == FlyBuffName, cast);
+            DemoCaption.Text = "the companion stays on the floor until the Fly command takes off: 0.5 m";
             trial["takeoff"] = product.ClickFlyCommand(flyer);
             yield return Frames(8);
             RequireSave("sourced takeoff", ((string)trial["takeoff"] ?? "").Contains("|TakeOff|") && product.FlyingOnSpell(flyer), trial["takeoff"]);
+            yield return Seconds(1.5f);
+            DemoCaption.Text = "climb to 2.5 m, then save (a Wings companion hovers at 1.5 m)";
             trial["climb"] = product.TrySetAltitude(flyer, 2.5f);
-            yield return Seconds(.6f);
+            yield return Seconds(2f);
+            if (!RetryTrial) StopDemoClip("s13-demo-cast-and-takeoff");
         }
 
         /// <summary>The retry writer's descent: a save asked for while the spell's descent runs is refused before any slot.</summary>
@@ -103,6 +148,8 @@ namespace KingmakerFlight.RuntimeHarness
             trial["effectAfterLoad"] = new JArray(effect);
             if (first > 0)
             {
+                StartDemoClip("after the restart: resumed at 2.5 m on the same spell");
+                yield return Seconds(1.5f);
                 trial["lit"] = product.FlyCommandShown(flyer);
                 RequireSave("command lit", ((string)trial["lit"] ?? "").EndsWith("|True") && product.FlyingOnSpell(flyer) && effect.Length == 1, trial["lit"]);
                 Select(second);
@@ -114,8 +161,10 @@ namespace KingmakerFlight.RuntimeHarness
                 var ready = Snapshot(flyer, .5f);
                 trial["beforeTravel"] = ready;
                 RequireSave("height accepted and settled", refusal == null && (bool)ready["ok"] && (long)ready["serial"] == (long)trial["first"]["serial"] && ReachedStep(flyer, .5f), ready);
+                DemoCaption.Text = "descend to 0.5 m and fly under the chandelier";
                 yield return TravelAfterLoad(AisleGoal, .5f, "airMove");
                 RequireSave("resumed control", (bool)trial["airMove"]["ok"]);
+                DemoCaption.Text = "climb at the far end";
                 // Climb at the far end, as high as Flight allows there (4 m, else 3 m).
                 string climb = product.TrySetAltitude(flyer, 4f);
                 float top = 4f;
@@ -125,8 +174,12 @@ namespace KingmakerFlight.RuntimeHarness
                 RequireSave("climbed", climb == null && ReachedStep(flyer, top), new JObject { ["top"] = top, ["refusal"] = climb });
                 var descent = new JObject();
                 trial["descent"] = descent;
+                DemoCaption.Text = "the spell ends: drifting down at 60 ft per round, orders refused";
                 descent["shortened"] = ShortenEffect(FlyBuffOn(flyer), 1f);
                 yield return WatchDescent(flyer, descent, true);
+                DemoCaption.Text = "safely on the ground; the Wings companion is still flying";
+                yield return Seconds(2f);
+                StopDemoClip("s13-demo-resume-and-descent");
                 var companion = Snapshot(second, 1.5f);
                 trial["companionAfterDescent"] = companion;
                 RequireSave("safe descent", DescentHeld(descent, "Expired", true), descent);
