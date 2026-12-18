@@ -453,15 +453,46 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly descent turn expiry: the spell running out between turns drifts the flyer down at 60 ft per round of game time, straight down, to the ground",
                 (bool?)expiry["shortened"] == true && expiryFrom > 2.5f && TurnDescentHeld(expiry, "Expired"), expiry);
 
-            // The turns go on: the flyer's next turn comes and ends normally, on the ground.
-            record["beforeLastTurn"] = CombatState(a, wizard);
-            TurnController last = null;
-            yield return FlyerTurn(a, CurrentTurn, t => last = t);
+            // The turns go on: the flyer's turn (already current, or the next to come) acts on the ground and ends normally;
+            // every other turn is ended as it comes (the turn-based tick runs only unpaused). Up to 60 s.
+            var after = new JObject { ["before"] = CombatState(a, wizard) };
+            var turnsSeen = new JArray();
+            after["turnsSeen"] = turnsSeen;
+            TurnController flyerTurn = null, previousSeen = null;
+            for (float w = 0f; w < 60f && flyerTurn == null; w += Time.unscaledDeltaTime)
+            {
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                TurnController live = CurrentTurn;
+                if (live != null && TurnBasedReady() && (live.Status == TurnController.TurnStatus.Preparing || live.Status == TurnController.TurnStatus.Acting))
+                {
+                    if (!ReferenceEquals(live, previousSeen) && turnsSeen.Count < 20) turnsSeen.Add(live.Unit?.CharacterName);
+                    previousSeen = live;
+                    if (live.Unit == a) { flyerTurn = live; break; }
+                    yield return EndTurn(live);
+                    continue;
+                }
+
+                yield return null;
+            }
+
             bool grounded = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;
-            if (last?.Unit == a) yield return EndTurn(last);
-            yield return Seconds(1f);
-            Check("fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground",
-                last?.Unit == a && grounded && (CurrentTurn == null || !ReferenceEquals(CurrentTurn, last)), new JObject { ["grounded"] = grounded, ["turn"] = last?.Unit == a });
+            after["grounded"] = grounded;
+            after["flyerTurn"] = flyerTurn != null;
+            if (flyerTurn != null)
+            {
+                Select(a);
+                yield return Seconds(0.5f);
+                // On the ground, with the spell gone, the command is gone and a takeoff is refused.
+                after["command"] = product.FlyCommandShown(a);
+                after["takeoffRefused"] = product.TryTakeOff(a, .5f) != null;
+                yield return EndTurn(flyerTurn);
+                yield return Seconds(1f);
+                after["ended"] = !ReferenceEquals(CurrentTurn, flyerTurn) || flyerTurn.Status == TurnController.TurnStatus.Ended;
+            }
+
+            after["end"] = CombatState(a, wizard);
+            Check("fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground with no Fly command",
+                flyerTurn != null && grounded && (bool?)after["ended"] == true && after["command"]?.Type == JTokenType.Null && (bool?)after["takeoffRefused"] == true, after);
         }
     }
 }
