@@ -48,8 +48,9 @@ namespace KingmakerFlight.RuntimeHarness
         private void LoadLog(string message, string stack, LogType type)
         {
             if (type != LogType.Exception && type != LogType.Error) return;
-            if (message == null || message.IndexOf("blueprint", StringComparison.OrdinalIgnoreCase) < 0 && message.IndexOf("Serializ", StringComparison.OrdinalIgnoreCase) < 0) return;
-            lock (loadErrors) if (loadErrors.Count < 40) loadErrors.Add(message.Length > 400 ? message.Substring(0, 400) : message);
+            string text = (message ?? "") + " | " + (stack ?? "");
+            if (!new[] { "blueprint", "Serializ", "LoadGameException", "PostLoad" }.Any(k => text.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)) return;
+            lock (loadErrors) if (loadErrors.Count < 40) loadErrors.Add(text.Length > 600 ? text.Substring(0, 600) : text);
         }
 
         private IEnumerator SpellTrial()
@@ -84,6 +85,18 @@ namespace KingmakerFlight.RuntimeHarness
             trial["inputSha256"] = Evidence.Sha256(path);
             RequireSave("immutable input", request.Save == (Cold ? "Manual_1_FLIGHT_TRANSFER.zks" : "Manual_1_FLIGHT_FIXTURE.zks"));
             var original = ScenarioChecks.ReadTrial(File.ReadAllBytes(path));
+            // What the archive refers to: each member's count of Flight's own Fly GUIDs and Call of the Wild's, and whether
+            // Flight's GUIDs resolve to a blueprint in this process.
+            var references = new JObject();
+            foreach (KeyValuePair<string, byte[]> member in original)
+            {
+                string text = System.Text.Encoding.UTF8.GetString(member.Value);
+                int Count(string g) { int n = 0; for (int i = text.IndexOf(g, StringComparison.Ordinal); i >= 0; i = text.IndexOf(g, i + 1, StringComparison.Ordinal)) n++; return n; }
+                int[] counts = { Count(FlightFlyAbilityGuid), Count(FlightFlyBuffGuid), Count(CotwFlyAbilityGuid), Count(CotwFlyBuffGuid) };
+                if (counts.Any(c => c > 0)) references[member.Key] = new JArray(counts);
+            }
+            trial["archiveReferences"] = references;
+            trial["flightGuidsResolve"] = ResourcesLibrary.TryGetBlueprint(FlightFlyAbilityGuid) != null && ResourcesLibrary.TryGetBlueprint(FlightFlyBuffGuid) != null;
             SaveInfo save = Game.Instance.SaveManager.LoadZipSave(path);
             if (save == null) throw new InvalidDataException();
             Application.logMessageReceivedThreaded += LoadLog;
@@ -106,7 +119,7 @@ namespace KingmakerFlight.RuntimeHarness
                     int errors;
                     lock (loadErrors) errors = loadErrors.Count;
                     if (errors > 0 && errorAt < 0) errorAt = Time.realtimeSinceStartup;
-                    if (errorAt >= 0 && Time.realtimeSinceStartup - errorAt > 90f) break;
+                    if (errorAt >= 0 && Time.realtimeSinceStartup - errorAt > 30f) break;
                 }
             }
             finally
@@ -119,7 +132,10 @@ namespace KingmakerFlight.RuntimeHarness
             trial["outcome"] = loaded ? "loaded" : errorsSeen.Length > 0 ? "refused" : "timeout";
             trial["loadSeconds"] = Time.realtimeSinceStartup - started;
             trial["loadErrors"] = new JArray(errorsSeen);
-            trial["missingFlightGuids"] = new JArray(new[] { FlightFlyAbilityGuid, FlightFlyBuffGuid }.Where(g => errorsSeen.Any(e => e.Contains(g))));
+            trial["loadGameException"] = errorsSeen.Any(e => e.Contains("LoadGameException"));
+            // Flight's own references the archive holds that this process cannot resolve.
+            bool flightReferences = references.Properties().Any(m => (int)m.Value[0] + (int)m.Value[1] > 0);
+            trial["unresolvedFlightReferences"] = flightReferences && !(bool)trial["flightGuidsResolve"];
             evidence.WriteJson("trial-first.json", trial);
             if (!loaded)
             {
@@ -130,8 +146,9 @@ namespace KingmakerFlight.RuntimeHarness
                 trial["requests"] = SaveBoundary.Requests;
                 trial["prepared"] = SaveBoundary.Prepared;
                 trial["denied"] = SaveBoundary.Denied;
-                RequireSave("absent load outcome as expected for this stack", !WithCallOfTheWild && trial["missingFlightGuids"].Any()
-                    && SaveBoundary.Requests == 0 && SaveBoundary.Denied == 0, trial);
+                RequireSave("absent load outcome as expected for this stack", !WithCallOfTheWild && (bool)trial["unresolvedFlightReferences"]
+                    && (bool)trial["loadGameException"] && SaveBoundary.Requests == 0 && SaveBoundary.Denied == 0,
+                    new JObject { ["outcome"] = trial["outcome"], ["references"] = references, ["loadGameException"] = trial["loadGameException"], ["errors"] = trial["loadErrors"] });
                 yield break;
             }
 
