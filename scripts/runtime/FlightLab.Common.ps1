@@ -2134,6 +2134,18 @@ function Get-SpellProblems([string] $Scenario, $Result) {
         's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
         's13-fly-descent-open' { $problems += @(Get-FlyDescentProblems (Get-StageRecord $Result 'fly-descent') $cotw) }
         's13-fly-descent-turn-open' { $problems += @(Get-FlyDescentTurnProblems $Result (Get-StageRecord $Result 'fly-descent-turn') $cotw) }
+        's13-air-read' {
+            $trial = Get-OptionalValue $Result @('trial')
+            if (@(Get-OptionalValue $trial @('effectAfterLoad')).Count -ne 1 -or -not ([string] (Get-OptionalValue $trial @('lit'))).EndsWith('|True') -or
+                (Get-OptionalValue $trial @('descent', 'grounded')) -ne $true -or -not ([string] (Get-OptionalValue $trial @('descent', 'last'))).Contains('|Expired|')) {
+                $problems += 'air reader: the resumed spell, its lit command or the grounded descent was not measured'
+            }
+        }
+        's13-air-retry-write' {
+            $probe = Get-OptionalValue $Result @('trial', 'descentProbe')
+            if ((Get-OptionalValue $probe @('stillDescending')) -ne $true -or -not ([string] (Get-OptionalValue $probe @('message'))).Contains('land before saving') -or
+                (Get-OptionalValue $probe @('descent', 'grounded')) -ne $true) { $problems += 'air retry: the refused save during the descent was not measured' }
+        }
         's13-learn-*' {
             $trial = Get-OptionalValue $Result @('trial')
             $outcome = [string] (Get-OptionalValue $trial @('outcome'))
