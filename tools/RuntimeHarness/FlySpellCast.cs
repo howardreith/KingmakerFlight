@@ -172,25 +172,19 @@ namespace KingmakerFlight.RuntimeHarness
                 && selfFields != null && selfFields[2] == sorcerer.UniqueId && selfFields[3] == "6" && selfLeft > 340 && selfLeft <= 360,
                 new JObject { ["result"] = selfCast.Result.ToString(), ["usesAfter"] = sorcererBook.GetSpontaneousSlots(3), ["effects"] = new JArray(selfEffects) });
 
-            // 5. Negative control: the buff alone, with no spell, is not a Fly effect.
-            BlueprintBuff buffBlueprint = applied.Blueprint;
-            int recognizedBefore = product.FlyEffects(wizard).Length;
-            Buff injected = wizard.Descriptor.Buffs.AddBuff(buffBlueprint, wizard, TimeSpan.FromMinutes(1), null);
-            yield return null;
-            bool injectedRecognized = product.FlyEffects(wizard).Length != recognizedBefore;
-            injected?.Remove();
-            Check("fly cast: negative control: the buff added without a cast is not recognized", injected != null && !injectedRecognized,
-                new JObject { ["injected"] = injected != null, ["recognized"] = injectedRecognized, ["label"] = "direct buff injection (negative control only)" });
-
-            // 6. A real Dispel Magic removes the exact instance.
+            // 5. A real Dispel Magic removes the exact instance.
             var dispels = new DispelLog { HeightNow = () => flyer.FlyHeight };
             var attempts = new JArray();
             EventBus.Subscribe(dispels);
             try
             {
+                // The spell's effect resolves on later frames: each attempt is waited for before the next.
                 for (int i = 0; i < 12 && flyer.Descriptor.Buffs.Enumerable.Contains(applied); i++)
                 {
                     JObject attempt = Cast(sorcerer, flyer, "DispelMagicTarget");
+                    int rulesBefore = dispels.Entries.Count;
+                    for (float w = 0f; w < 3f && dispels.Entries.Count == rulesBefore; w += 0.1f) yield return Seconds(0.1f);
+                    attempt["rules"] = dispels.Entries.Count - rulesBefore;
                     attempt["after"] = flyer.Descriptor.Buffs.Enumerable.Contains(applied) ? "present" : "removed";
                     attempts.Add(attempt);
                 }
@@ -207,6 +201,18 @@ namespace KingmakerFlight.RuntimeHarness
                 && dispels.Entries.Where(e => !e.Success).All(e => ReferenceEquals(e.Buff, applied));
             Check("fly cast: a real Dispel Magic removes the exact Fly instance", removedByDispel && product.FlyEffects(flyer).Length == 0 && flyer.FlyHeight == 0f,
                 new JObject { ["attempts"] = attempts, ["rules"] = new JArray(rules), ["failedRolls"] = dispels.Entries.Count(e => !e.Success), ["grounded"] = flyer.FlyHeight == 0f });
+
+            // 6. Negative control: the buff alone, with no spell, is not a Fly effect (added to the main character after the
+            // dispel, found as the new instance of that blueprint, then removed).
+            BlueprintBuff buffBlueprint = applied.Blueprint;
+            var present = new HashSet<Buff>(flyer.Descriptor.Buffs.Enumerable);
+            flyer.Descriptor.Buffs.AddBuff(buffBlueprint, wizard, TimeSpan.FromMinutes(1), null);
+            yield return null;
+            Buff injected = flyer.Descriptor.Buffs.Enumerable.FirstOrDefault(x => x.Blueprint == buffBlueprint && !present.Contains(x));
+            bool injectedRecognized = product.FlyEffects(flyer).Length != 0;
+            injected?.Remove();
+            Check("fly cast: negative control: the buff added without a cast is not recognized", injected != null && !injectedRecognized,
+                new JObject { ["injected"] = injected != null, ["recognized"] = injectedRecognized, ["label"] = "direct buff injection (negative control only)" });
         }
 
         /// <summary>
