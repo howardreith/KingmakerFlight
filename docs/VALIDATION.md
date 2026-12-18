@@ -460,3 +460,33 @@ The ordinary product and harness must match the build receipt. The single remova
 For every writer except the slot stress test and the late-flight probe, require one matched request, one slot preparation, one new archive and the loaded input. The late-flight probe requires three requests and preparations. The first two leave only the loaded input. The third creates the single new archive. The slot test creates B once and replaces B twice. At the second B state it observes two native automatic requests. Neither is armed for a write. An independent guard rejects unarmed slot preparation. Each prior file must retain its hash until it is reloaded, and each load may only increment the normal counter. The product must refuse, the transition must complete and B must resume controlled flight before the next probe or replacement. Its last archive is never a transfer source. Readers leave only their input. The normal game may update its load count. Before cold transfer, recheck the writer's request, result, summary, successful release, physical paths, stack and input/output digests. Keep raw archives and detailed evidence private.
 
 The guard tests include a mismatched producer, bad roster, unsupported slot name, substituted bytes, truncated archive, extra counter change and drift exceeding 5 cm in aggregate. The existing combat interruption scenario checks the game's save prohibition without issuing a request. See [lifecycle](SAVE-LIFECYCLE.md), [candidate 2 evidence](evidence/s12/CANDIDATE-2.md) and [practice](evidence/s12/PLAYTEST.md).
+
+## Sprint 13 · Fly spell, stage A
+
+Rules and the missing-mod result: [FLY-SPELL.md](FLY-SPELL.md). Results: [evidence/s13/STAGE-A.md](evidence/s13/STAGE-A.md).
+
+**How to run them.** Every Sprint 13 scenario goes through `scripts/runtime/Invoke-NativeGate.ps1` with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`, once on Flight alone and once with `-WithMods CallOfTheWild`.
+
+**Setup.** At load, the harness asks Flight to register its own Fly for that run (`RequestFlySpellForLab`), before the blueprint library loads. The player's saved option is never changed. With Call of the Wild that request leaves Flight's Fly registered but unlisted, and Call of the Wild's Fly is the spell.
+
+**Input.** Learning, preparing and casting use the game's own level-up controller, spellbook, rest and cast command (`UnitUseAbility`). These are injected game operations, not physical input. The one direct buff injection is a labelled negative control.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-spell-survey` | The registration requested before library load; the stack's verdict (Flight alone: Flight's Fly on exactly its seven lists; Call of the Wild: that mod's Fly verified and Flight's unlisted); one object per Flight GUID; Flight's Fly graph; text; the spellbooks using the Sorcerer/Wizard list; the only Fly at level 3 on that list; the 14 Wings sources still recognized |
+| `s13-spell-cast` | Two recruits of the sorcerer pregen, out of combat and grounded. A Wizard (base Intelligence set to 16, labelled test setup) learns Fly at Wizard 5 from the level-up's own 3rd-level offer, sizes its slots as opening the spellbook does, prepares and rests. A cast cancelled before it acts spends nothing. The real cast on the main character spends one slot and applies the recognized effect (caster, CL 5, at most 300 s). It is not a flight source in this stage and the target stays on the ground. A Sorcerer learns Fly at Sorcerer 6 and casts on itself: one 3rd-level use, CL 6, at most 360 s. A real Dispel Magic removes the exact instance (failed rolls recorded). The buff added without a cast is not recognized |
+| `s13-learn-write` | From the fast-start fixture, which stays the pre-learning recovery save: two casters learn Fly through level-up, the Wizard prepares it twice, the bars hold it (placed by the game when the bar initializes), the Wizard casts on the main character and the Sorcerer on itself. One new manual slot `FLIGHT_S13`, with no Flight member |
+| `s13-learn-read` | Flight present. Cold load of that archive; every party member's spellbooks, 3rd-level slots and uses, bar entries and Fly effects (spell, caster, CL, time left) match the writer's record; the main character walks |
+| `s13-learn-absent` | Flight removed. The archive's references to each spell's GUIDs are counted before loading. Flight alone: the load must fail as the game's `LoadGameException` with Flight's GUIDs unresolvable, and nothing is written. Call of the Wild: the load must complete with everything as saved, and the main character walks |
+| `s13-learn-absent-write` | Call of the Wild only: as the previous row, then one new slot `FLIGHT_S13_RETURN` |
+| `s13-learn-return` | Call of the Wild only: Flight returned; the absent writer's save loads with everything as saved |
+
+**Trial rules.** The `s13-learn-*` trials follow the Sprint 12 transfer rules above:
+- fresh profiles;
+- a verified writer of the same commit, build and roster;
+- the fixed slot names and counts;
+- one write per writer;
+- readers leave only their input;
+- a refused load may not write.
+
+The Flight-absent pair stages the harness with its dedicated manifest, as `s12-absent-write` does.

@@ -1,0 +1,685 @@
+{
+  "stage": "A",
+  "tested": "5d4cb7c7302cd13984e6166559090aa842ddfb9e",
+  "product_dll": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+  "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+  "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+  "offline": [
+    627,
+    7,
+    86
+  ],
+  "generated": "2026-12-18T02:40:54Z",
+  "stacks": {
+    "Flight alone": {
+      "survey": {
+        "run": "20261218T024013Z-s13-spell-survey",
+        "scenario": "s13-spell-survey",
+        "stack": "Flight alone",
+        "commit": "5d4cb7c",
+        "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+        "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "registration": "no Call of the Wild Fly; Flight's own Fly registered on 7 lists",
+        "spellbooks": [
+          "EldritchScoundrelSpellbook",
+          "EmpyrealSpellbook",
+          "SageSpellbook",
+          "SorcererSpellbook",
+          "WizardSpellbook"
+        ],
+        "wizardLevel3Fly": [
+          "KingmakerFlightFlyAbility"
+        ],
+        "graph": {
+          "matches": true,
+          "type": "Spell",
+          "range": "Touch",
+          "action": "Standard",
+          "components": [
+            "SpellComponent",
+            "SpellListComponent",
+            "AbilityEffectRunAction"
+          ],
+          "school": "Transmutation",
+          "list": "WizardSpellList@3",
+          "durationRate": "Minutes",
+          "fromSpell": true,
+          "dispellable": true,
+          "buffStacking": "Replace",
+          "buffFxLinks": true,
+          "buffFromSpellFlag": true,
+          "buffComponents": 0,
+          "metamagic": "Quicken, Extend, Heighten, Reach"
+        },
+        "flightLists": [
+          "ThassilonianAbjurationSpellList@3",
+          "ThassilonianConjurationSpellList@3",
+          "ThassilonianEvocationSpellList@3",
+          "ThassilonianNecromancySpellList@3",
+          "ThassilonianTransmutationSpellList@3",
+          "WizardSpellList@3",
+          "WizardTransmutationSpellList@3"
+        ],
+        "text": {
+          "name": "Fly",
+          "duration": "1 minute/level",
+          "save": "Will negates (harmless)"
+        },
+        "flightNamedCandidates": 7
+      },
+      "cast": {
+        "run": "20261218T023711Z-s13-spell-cast",
+        "scenario": "s13-spell-cast",
+        "stack": "Flight alone",
+        "commit": "5d4cb7c",
+        "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+        "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "wizardLevelUp": {
+          "level": 5,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": true,
+          "level3Choices": 21,
+          "selected": true
+        },
+        "wizardPrepared": {
+          "level3Slots": 2,
+          "memorized": true,
+          "availableBeforeRest": 0,
+          "availableAfterRest": 1,
+          "slotLevel": 3,
+          "arcaneSpellFailure": 0
+        },
+        "cancelled": {
+          "startedBeforeCancel": false,
+          "actedBeforeCancel": false,
+          "result": "Interrupt",
+          "available": 1,
+          "effects": []
+        },
+        "wizardCast": {
+          "result": "Success",
+          "slotsAfter": 0,
+          "effect": {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 299.087,
+            "fromSpell": true,
+            "dispellable": true
+          },
+          "actionType": "Standard",
+          "input": "UnitUseAbility command (injected, not physical input)"
+        },
+        "stillGrounded": {
+          "activeSource": null,
+          "flyHeight": 0.0
+        },
+        "sorcererLevelUp": {
+          "level": 6,
+          "offeredAtLevel3": true,
+          "selected": true
+        },
+        "sorcererCast": {
+          "result": "Success",
+          "level3UsesAfter": 3,
+          "effect": {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 6,
+            "secondsLeft": 359.021,
+            "fromSpell": true,
+            "dispellable": true
+          }
+        },
+        "dispel": {
+          "attempts": 1,
+          "failedRolls": 0,
+          "exactInstanceRemoved": true,
+          "grounded": true
+        },
+        "negativeControl": {
+          "injected": true,
+          "recognized": false,
+          "label": "direct buff injection (negative control only)"
+        }
+      },
+      "missingMod": [
+        {
+          "run": "20261218T022455Z-s13-learn-write",
+          "scenario": "s13-learn-write",
+          "stack": "Flight alone",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "12/12",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "",
+          "outcome": "loaded",
+          "archiveReferences": {},
+          "loadGameException": false,
+          "unresolvedFlightReferences": false,
+          "difference": null,
+          "archive": "8cc103ad7425bb61443eebb490eba52b83987e66541e2df8bd3580e36c01380b"
+        },
+        {
+          "run": "20261218T022548Z-s13-learn-read",
+          "scenario": "s13-learn-read",
+          "stack": "Flight alone",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "20261218T022455Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              6,
+              4,
+              0,
+              0
+            ]
+          },
+          "loadGameException": false,
+          "unresolvedFlightReferences": false,
+          "difference": null,
+          "archive": null
+        },
+        {
+          "run": "20261218T022630Z-s13-learn-absent",
+          "scenario": "s13-learn-absent",
+          "stack": "Flight alone",
+          "commit": "5d4cb7c",
+          "product": null,
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "5/5",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": true,
+          "writer": "20261218T022455Z-s13-learn-write",
+          "outcome": "refused",
+          "archiveReferences": {
+            "party.json": [
+              6,
+              4,
+              0,
+              0
+            ]
+          },
+          "loadGameException": true,
+          "unresolvedFlightReferences": true,
+          "difference": null,
+          "archive": null
+        }
+      ],
+      "regressions": [
+        {
+          "run": "20261218T023300Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Flight alone",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        },
+        {
+          "run": "20261218T023349Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Flight alone",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        }
+      ]
+    },
+    "Call of the Wild 1.14.4c-2.1": {
+      "survey": {
+        "run": "20261218T023801Z-s13-spell-survey",
+        "scenario": "s13-spell-survey",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "5d4cb7c",
+        "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+        "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "registration": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a genuine Fly is listed)",
+        "spellbooks": [
+          "ArcanistMemorizationSpellbook",
+          "ArcanistSpellbook",
+          "CrossbloodedSorcererSpellbook",
+          "EldritchScoundrelSpellbook",
+          "EmpyrealSpellbook",
+          "SageSpellbook",
+          "SorcererSpellbook",
+          "WizardSpellbook"
+        ],
+        "wizardLevel3Fly": [
+          "FlyAbility"
+        ],
+        "graph": {
+          "matches": true,
+          "type": "Spell",
+          "range": "Touch",
+          "action": "Standard",
+          "components": [
+            "SpellComponent",
+            "SpellListComponent",
+            "AbilityEffectRunAction"
+          ],
+          "school": "Transmutation",
+          "list": "WizardSpellList@3",
+          "durationRate": "Minutes",
+          "fromSpell": true,
+          "dispellable": true,
+          "buffStacking": "Replace",
+          "buffFxLinks": true,
+          "buffFromSpellFlag": true,
+          "buffComponents": 0,
+          "metamagic": "268469308"
+        },
+        "flightLists": [],
+        "text": {
+          "name": "Fly",
+          "duration": "1 minute/level",
+          "save": "Will negates (harmless)"
+        },
+        "flightNamedCandidates": 59
+      },
+      "cast": {
+        "run": "20261218T023859Z-s13-spell-cast",
+        "scenario": "s13-spell-cast",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "5d4cb7c",
+        "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+        "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "wizardLevelUp": {
+          "level": 5,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": true,
+          "level3Choices": 49,
+          "selected": true
+        },
+        "wizardPrepared": {
+          "level3Slots": 2,
+          "memorized": true,
+          "availableBeforeRest": 0,
+          "availableAfterRest": 1,
+          "slotLevel": 3,
+          "arcaneSpellFailure": 0
+        },
+        "cancelled": {
+          "startedBeforeCancel": false,
+          "actedBeforeCancel": false,
+          "result": "Interrupt",
+          "available": 1,
+          "effects": []
+        },
+        "wizardCast": {
+          "result": "Success",
+          "slotsAfter": 0,
+          "effect": {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 299.117,
+            "fromSpell": true,
+            "dispellable": true
+          },
+          "actionType": "Standard",
+          "input": "UnitUseAbility command (injected, not physical input)"
+        },
+        "stillGrounded": {
+          "activeSource": null,
+          "flyHeight": 0.0
+        },
+        "sorcererLevelUp": {
+          "level": 6,
+          "offeredAtLevel3": true,
+          "selected": true
+        },
+        "sorcererCast": {
+          "result": "Success",
+          "level3UsesAfter": 3,
+          "effect": {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 6,
+            "secondsLeft": 358.97,
+            "fromSpell": true,
+            "dispellable": true
+          }
+        },
+        "dispel": {
+          "attempts": 3,
+          "failedRolls": 2,
+          "exactInstanceRemoved": true,
+          "grounded": true
+        },
+        "negativeControl": {
+          "injected": true,
+          "recognized": false,
+          "label": "direct buff injection (negative control only)"
+        }
+      },
+      "missingMod": [
+        {
+          "run": "20261218T022740Z-s13-learn-write",
+          "scenario": "s13-learn-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "12/12",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "",
+          "outcome": "loaded",
+          "archiveReferences": {},
+          "loadGameException": false,
+          "unresolvedFlightReferences": false,
+          "difference": null,
+          "archive": "9cf983640f559201c28f7bbf022435953dd384fbc12999003e8a6b51c7c4317d"
+        },
+        {
+          "run": "20261218T022856Z-s13-learn-read",
+          "scenario": "s13-learn-read",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "20261218T022740Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "loadGameException": false,
+          "unresolvedFlightReferences": false,
+          "difference": null,
+          "archive": null
+        },
+        {
+          "run": "20261218T022954Z-s13-learn-absent",
+          "scenario": "s13-learn-absent",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "5d4cb7c",
+          "product": null,
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "7/7",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": true,
+          "writer": "20261218T022740Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "loadGameException": false,
+          "unresolvedFlightReferences": false,
+          "difference": null,
+          "archive": null
+        },
+        {
+          "run": "20261218T023049Z-s13-learn-absent-write",
+          "scenario": "s13-learn-absent-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "5d4cb7c",
+          "product": null,
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "8/8",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": true,
+          "writer": "20261218T022740Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "loadGameException": false,
+          "unresolvedFlightReferences": false,
+          "difference": null,
+          "archive": "c52f7a3b0f5cfece806a8e3a5d6e6118d6b3a9980067c0d0494f292bc0cf9264"
+        },
+        {
+          "run": "20261218T023148Z-s13-learn-return",
+          "scenario": "s13-learn-return",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "20261218T023049Z-s13-learn-absent-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "loadGameException": false,
+          "unresolvedFlightReferences": false,
+          "difference": null,
+          "archive": null
+        }
+      ],
+      "regressions": [
+        {
+          "run": "20261218T023432Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        },
+        {
+          "run": "20261218T023542Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "5d4cb7c",
+          "product": "2b90cb7b5d3a4bc458f1d2d46298086d9fd7f474e22d8bf6dc274af926b83d51",
+          "harness": "fd85fde2cf22bfdb99d89633cf2b26c24c1630067c607d5f2f851e54279f8249",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        }
+      ]
+    }
+  },
+  "failedAttempts": [
+    {
+      "run": "20261218T012059Z-s13-spell-survey",
+      "scenario": "s13-spell-survey",
+      "stack": "Call of the Wild",
+      "commit": "5c0abb3",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T012918Z-s13-spell-cast",
+      "scenario": "s13-spell-cast",
+      "stack": "Flight alone",
+      "commit": "8656721",
+      "checks": "5/6",
+      "problems": [
+        "check failed: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: a cancelled cast spends nothing and applies nothing"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T013329Z-s13-spell-cast",
+      "scenario": "s13-spell-cast",
+      "stack": "Flight alone",
+      "commit": "cc282ad",
+      "checks": "5/6",
+      "problems": [
+        "check failed: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: a cancelled cast spends nothing and applies nothing"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T013734Z-s13-spell-cast",
+      "scenario": "s13-spell-cast",
+      "stack": "Flight alone",
+      "commit": "e446b2c",
+      "checks": "11/13",
+      "problems": [
+        "check failed: fly cast: negative control: the buff added without a cast is not recognized",
+        "check failed: fly cast: a real Dispel Magic removes the exact Fly instance",
+        "required check missing: fly cast: negative control: the buff added without a cast is not recognized"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T015227Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "1c7f026",
+      "checks": "6/6",
+      "problems": [
+        "required check missing: save: cast and active",
+        "required check missing: save: learned state recorded",
+        "required check missing: save: settled archive"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T020208Z-s13-learn-absent",
+      "scenario": "s13-learn-absent",
+      "stack": "Flight alone",
+      "commit": "e00ecca",
+      "checks": "3/4",
+      "problems": [
+        "check failed: save: load outcome",
+        "required check missing: save: absent load outcome as expected for this stack",
+        "teardown did not leave the unit grounded and released"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T021334Z-s13-learn-read",
+      "scenario": "s13-learn-read",
+      "stack": "Flight alone",
+      "commit": "27cd669",
+      "checks": "2/3",
+      "problems": [
+        "check failed: save: load outcome",
+        "required check missing: save: spells, slots, bars and effects as saved",
+        "required check missing: save: walk away"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T021822Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "b847dec",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result",
+        "save trial: Trial identity differs."
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T021947Z-s13-learn-read",
+      "scenario": "s13-learn-read",
+      "stack": "Flight alone",
+      "commit": "b847dec",
+      "checks": "3/4",
+      "problems": [
+        "check failed: save: walk away",
+        "required check missing: save: walk away",
+        "required check missing: save: only the load counter changed"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T023652Z-s13-spell-survey",
+      "scenario": "s13-spell-survey",
+      "stack": "Flight alone",
+      "commit": "5d4cb7c",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    }
+  ]
+}
