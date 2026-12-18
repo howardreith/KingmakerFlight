@@ -1867,12 +1867,19 @@ function Get-FlyBudgetProblems($Record, [bool] $Cotw, [bool] $Pilot) {
         -not (Test-Near (Get-RawProperty $cycle 'landSpentMetres') (0.5 * [double] (Get-RawProperty $cycle 'from')) 0.03) -or -not (Test-Near (Get-RawProperty $cycle 'flightSpeed') 4.064 0.01) -or
         -not (Test-Near ([double] (Get-RawProperty $cycle 'againSpentSeconds') * 4.064) 0.5 0.03) -or (Get-RawProperty $Record 'wizardSlotsLeft') -ne 0 -or (Get-RawProperty (Get-RawProperty $Record 'cast') 'slotsLeft') -ne 0) { $p += "budget: the landing and second takeoff on the same $buff instance (no fresh cast) were not observed" }
     $eg = @(Get-SpellItems $cycle 'effectsAgain' | ForEach-Object { [string] $_ })
+    # The cycle's clicks are the recipient's own (its name first, as the product reports it).
+    $actor = [string] (Get-RawProperty $Record 'actor')
+    if (-not $actor -or @((Get-RawProperty $Record 'takeoffClick'), (Get-RawProperty $cycle 'landClick'), (Get-RawProperty $cycle 'againClick') | Where-Object { -not ([string] $_).StartsWith($actor + '|') }).Count -gt 0) {
+        $p += 'budget: the takeoff, the landing and the second takeoff were not all the recipient''s own clicks'
+    }
     # The cast's own effect, through the landing and the second takeoff: its blueprint, caster, caster level, instance, live.
     $ec = @(Get-SpellItems (Get-RawProperty $Record 'cast') 'effects' | ForEach-Object { [string] $_ })
     $castFields = @(); if ($ec.Count -eq 1) { $castFields = @($ec[0] -split '\|') }
+    $live = { param($f) $f.Count -ge 10 -and [string] $f[2] -ne '' -and [string] $f[9] -ne '' -and $f[5] -ceq 'True' -and $f[6] -ceq 'False' -and [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture) -gt 0 }
+    if (-not (& $live $castFields)) { $p += 'budget: the cast''s effect was not read live (active, not suppressed, time left, a caster)' }
     foreach ($e in @($eb) + @($ea) + @($eg)) {
         $f = ([string] $e) -split '\|'
-        if ($castFields.Count -lt 10 -or $f.Count -lt 10 -or $f[1] -cne $buff -or $f[1] -cne $castFields[1] -or $f[2] -cne $castFields[2] -or $f[3] -cne $castFields[3] -or $f[9] -cne $castFields[9] -or $f[5] -cne 'True' -or
+        if (-not (& $live $f) -or $castFields.Count -lt 10 -or $f[1] -cne $buff -or $f[1] -cne $castFields[1] -or $f[2] -cne $castFields[2] -or $f[3] -cne $castFields[3] -or $f[9] -cne $castFields[9] -or
             [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture) -gt [double]::Parse($castFields[4], [Globalization.CultureInfo]::InvariantCulture)) { $p += 'budget: an effect of the cycle is not the cast''s own (blueprint, caster, caster level, instance, live, time not reset)'; break }
     }
     if ($ea.Count -ne 1 -or $eg.Count -ne 1 -or ($eg[0] -split '\|')[1] -cne $buff -or ($eg[0] -split '\|')[9] -cne ($ea[0] -split '\|')[9] -or (Get-RawProperty $cycle 'sameEffectAgain') -ne $true -or
@@ -1924,7 +1931,7 @@ function Get-FlyBudgetProblems($Record, [bool] $Cotw, [bool] $Pilot) {
             @(Get-SpellItems $sustain 'readout' | Where-Object { @(([string] $_) -split "`n") -ccontains $sustainRoll }).Count -ne 1 -or -not ((Get-RawProperty $sustain 'readoutFrame') -gt 0)) { $p += 'budget: the ground-start turn''s slow-flight forecast and its drawn check were not observed' }
         $mixed = Get-RawProperty $r2 'mixedSources'
         $own = [double] (Get-RawProperty $mixed 'ownSpeed') * 3
-        if ((Get-RawProperty $mixed 'observed') -ne $true -or (Get-RawProperty $mixed 'startOnSpell') -ne $true -or [string] (Get-RawProperty $mixed 'takeoff') -cne 'ok' -or -not ([string] (Get-RawProperty $mixed 'takeoffSource')).StartsWith('BuffWings') -or
+        if ((Get-RawProperty $mixed 'observed') -ne $true -or (Get-RawProperty $mixed 'freshTurn') -ne $true -or -not (Test-Near (Get-RawProperty $mixed 'turnStartNormalMove') 18.288 0.05) -or -not (Test-Near (Get-RawProperty $mixed 'startSpeed') 6.096 0.01) -or (Get-RawProperty $mixed 'startOnSpell') -ne $true -or [string] (Get-RawProperty $mixed 'takeoff') -cne 'ok' -or -not ([string] (Get-RawProperty $mixed 'takeoffSource')).StartsWith('BuffWings') -or
             -not (Test-Near (Get-RawProperty $mixed 'takeoffSpentMetres') 1.5 0.03) -or (Get-RawProperty $mixed 'takeoffRolled') -ne 0 -or (Get-RawProperty $mixed 'takeoffFailed') -ne 0 -or
             -not (Test-Near (Get-RawProperty $mixed 'normalMove') $own 0.05) -or -not ($own -lt 17.288) -or -not ((Get-RawProperty $mixed 'airborneMetres') -gt $own / 2) -or -not ((Get-RawProperty $mixed 'airborneMetres') -lt 9.144) -or
             [string] (Get-RawProperty $mixed 'sustain') -cne 'Routine flight' -or (Get-RawProperty $mixed 'sustainChecks') -ne 0 -or (Get-RawProperty $mixed 'stillAloft') -ne $true) { $p += 'budget: the Wings after the spell in one turn (their takeoff unchecked, their own threshold) were not observed' }

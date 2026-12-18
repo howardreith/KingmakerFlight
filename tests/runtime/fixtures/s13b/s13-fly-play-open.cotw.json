@@ -68,7 +68,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.2,
+        "t": 1.0,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -78,27 +78,17 @@
         "dialog": null
        },
        {
-        "t": 4.3,
-        "area": null,
-        "mode": "None",
-        "loading": true,
-        "loadingScreen": true,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 7.3,
+        "t": 4.1,
         "area": "ThornRiverCamp",
         "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
+        "loading": true,
+        "loadingScreen": true,
         "mainView": true,
         "paused": false,
         "dialog": null
        },
        {
-        "t": 10.3,
+        "t": 7.1,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -205,9 +195,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.7109606,
-      "modelBoundsMaxY": 2.72185278,
-      "modelLowestAboveSurface": -0.141681314
+      "modelBoundsMinY": 0.711032748,
+      "modelBoundsMaxY": 2.73230743,
+      "modelLowestAboveSurface": -0.141609192
      },
      "ally": {
       "unit": "Baron",
@@ -236,9 +226,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.659633,
-      "modelBoundsMaxY": 2.64621782,
-      "modelLowestAboveSurface": -0.1742503
+      "modelBoundsMinY": 0.6994708,
+      "modelBoundsMaxY": 2.67453957,
+      "modelLowestAboveSurface": -0.134412467
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -616,7 +606,7 @@
     "oneFreeOverlay": false,
     "full": 139,
     "fullOverlay": true,
-    "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:56 left.|False",
+    "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:55 left.|False",
     "click": "Flight Tester|TakeOff|flying at 0.5 m.",
     "onSpell": true,
     "land": "Flight Tester|Land|landed.",
@@ -650,7 +640,7 @@
      "mode": "OutOfCombat",
      "text": "altitude ok at 1.5 m"
     },
-    "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:51 left.|True",
+    "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:50 left.|True",
     "landClick": "Flight Tester|Land|landed."
    }
   },
@@ -718,7 +708,7 @@
      "lit": true,
      "activeMarkShown": true,
      "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
-     "activeMarkSprite": "AnimSequence_30",
+     "activeMarkSprite": "AnimSequence_32",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
@@ -734,7 +724,7 @@
      "lit": false,
      "activeMarkShown": false,
      "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-     "activeMarkSprite": "AnimSequence_28",
+     "activeMarkSprite": "AnimSequence_29",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -775,7 +765,7 @@
      "lit": true,
      "activeMarkShown": true,
      "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
-     "activeMarkSprite": "AnimSequence_30",
+     "activeMarkSprite": "AnimSequence_32",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
@@ -791,7 +781,7 @@
      "lit": false,
      "activeMarkShown": false,
      "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-     "activeMarkSprite": "AnimSequence_28",
+     "activeMarkSprite": "AnimSequence_29",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -827,7 +817,7 @@
      "lit": false,
      "activeMarkShown": false,
      "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
-     "activeMarkSprite": "AnimSequence_31",
+     "activeMarkSprite": "AnimSequence_33",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
@@ -891,7 +881,7 @@
     "heightBefore": 0.5,
     "heightAfter": 0.5,
     "wizardEffects": [
-     "CallOfTheWild|FlyBuff|u6|6|359.135|True|False|True|True|2024188160"
+     "CallOfTheWild|FlyBuff|u6|6|359.072|True|False|True|True|-871513984"
     ]
    }
   },
@@ -940,9 +930,9 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.716949,
-   "modelBoundsMaxY": 2.72847939,
-   "modelLowestAboveSurface": -0.135692954
+   "modelBoundsMinY": 0.708462358,
+   "modelBoundsMaxY": 2.730319,
+   "modelLowestAboveSurface": -0.144179583
   },
   "restoreScreenEdgeScrolling": "done",
   "landFlyPlay": "done",
@@ -1013,36 +1003,36 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.716949,
-   "modelBoundsMaxY": 2.72847939,
-   "modelLowestAboveSurface": -0.135692954
+   "modelBoundsMinY": 0.708462358,
+   "modelBoundsMaxY": 2.730319,
+   "modelLowestAboveSurface": -0.144179583
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "13:04:33.523 takeoff u1 altitude=0.5",
-   "13:04:34.821 released u1 altitude=0 (Landed)",
-   "13:04:36.479 takeoff u1 altitude=0.5",
-   "13:04:38.215 released u1 altitude=0 (Landed)",
-   "13:04:44.535 takeoff u1 altitude=0.5",
-   "13:04:45.776 released u1 altitude=0 (Landed)",
-   "13:04:47.554 takeoff u1 altitude=0.5",
-   "13:04:48.779 released u1 altitude=0 (Landed)",
-   "13:04:50.301 takeoff u1 altitude=0.5",
-   "13:04:51.517 altitude u1 altitude=1.5",
-   "13:04:52.750 released u1 altitude=0 (Landed)",
-   "13:04:55.784 takeoff u1 altitude=0.5",
-   "13:04:57.523 released u1 altitude=0 (Landed)",
-   "13:04:59.068 takeoff u1 altitude=0.5",
-   "13:05:00.276 released u1 altitude=0 (Landed)",
-   "13:05:03.815 takeoff u1 altitude=0.5",
-   "13:05:06.765 released u1 altitude=0 (Landed)",
-   "13:05:08.282 takeoff u1 altitude=0.5",
-   "13:05:10.447 released u1 altitude=0 (Landed)",
-   "13:05:18.667 takeoff u1 altitude=0.5",
-   "13:05:18.667 takeoff u6 altitude=0.5",
-   "13:05:24.629 released u1 altitude=0 (Landed)",
-   "13:05:24.629 released u6 altitude=0 (Landed)"
+   "14:48:32.826 takeoff u1 altitude=0.5",
+   "14:48:34.169 released u1 altitude=0 (Landed)",
+   "14:48:35.902 takeoff u1 altitude=0.5",
+   "14:48:37.630 released u1 altitude=0 (Landed)",
+   "14:48:43.913 takeoff u1 altitude=0.5",
+   "14:48:45.141 released u1 altitude=0 (Landed)",
+   "14:48:46.990 takeoff u1 altitude=0.5",
+   "14:48:48.212 released u1 altitude=0 (Landed)",
+   "14:48:49.716 takeoff u1 altitude=0.5",
+   "14:48:50.925 altitude u1 altitude=1.5",
+   "14:48:52.163 released u1 altitude=0 (Landed)",
+   "14:48:55.218 takeoff u1 altitude=0.5",
+   "14:48:56.959 released u1 altitude=0 (Landed)",
+   "14:48:58.497 takeoff u1 altitude=0.5",
+   "14:48:59.725 released u1 altitude=0 (Landed)",
+   "14:49:03.310 takeoff u1 altitude=0.5",
+   "14:49:06.369 released u1 altitude=0 (Landed)",
+   "14:49:07.891 takeoff u1 altitude=0.5",
+   "14:49:10.075 released u1 altitude=0 (Landed)",
+   "14:49:18.110 takeoff u1 altitude=0.5",
+   "14:49:18.110 takeoff u6 altitude=0.5",
+   "14:49:23.757 released u1 altitude=0 (Landed)",
+   "14:49:23.757 released u6 altitude=0 (Landed)"
   ]
  },
  "stages": [
@@ -1057,7 +1047,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.2,
+        "t": 1.0,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -1067,27 +1057,17 @@
         "dialog": null
        },
        {
-        "t": 4.3,
-        "area": null,
-        "mode": "None",
-        "loading": true,
-        "loadingScreen": true,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 7.3,
+        "t": 4.1,
         "area": "ThornRiverCamp",
         "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
+        "loading": true,
+        "loadingScreen": true,
         "mainView": true,
         "paused": false,
         "dialog": null
        },
        {
-        "t": 10.3,
+        "t": 7.1,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -1194,9 +1174,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.7109606,
-      "modelBoundsMaxY": 2.72185278,
-      "modelLowestAboveSurface": -0.141681314
+      "modelBoundsMinY": 0.711032748,
+      "modelBoundsMaxY": 2.73230743,
+      "modelLowestAboveSurface": -0.141609192
      },
      "ally": {
       "unit": "Baron",
@@ -1225,9 +1205,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.659633,
-      "modelBoundsMaxY": 2.64621782,
-      "modelLowestAboveSurface": -0.1742503
+      "modelBoundsMinY": 0.6994708,
+      "modelBoundsMaxY": 2.67453957,
+      "modelLowestAboveSurface": -0.134412467
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -1294,7 +1274,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u7|5|299.132|True|False|True|True|1732819328"
+      "CallOfTheWild|FlyBuff|u7|5|299.088|True|False|True|True|187395072"
      ],
      "slotsLeft": 0
     },
@@ -1462,7 +1442,7 @@
       "oneFreeOverlay": false,
       "full": 139,
       "fullOverlay": true,
-      "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:56 left.|False",
+      "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:55 left.|False",
       "click": "Flight Tester|TakeOff|flying at 0.5 m.",
       "onSpell": true,
       "land": "Flight Tester|Land|landed.",
@@ -1495,7 +1475,7 @@
       "mode": "OutOfCombat",
       "text": "altitude ok at 1.5 m"
      },
-     "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:51 left.|True",
+     "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:50 left.|True",
      "landClick": "Flight Tester|Land|landed."
     },
     "both": {
@@ -1555,7 +1535,7 @@
       "lit": true,
       "activeMarkShown": true,
       "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
-      "activeMarkSprite": "AnimSequence_30",
+      "activeMarkSprite": "AnimSequence_32",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
@@ -1571,7 +1551,7 @@
       "lit": false,
       "activeMarkShown": false,
       "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-      "activeMarkSprite": "AnimSequence_28",
+      "activeMarkSprite": "AnimSequence_29",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -1607,7 +1587,7 @@
       "lit": false,
       "activeMarkShown": false,
       "activeMarkColor": "RGBA(0.278, 0.903, 0.034, 1.000)",
-      "activeMarkSprite": "AnimSequence_31",
+      "activeMarkSprite": "AnimSequence_33",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(0.000, 0.000, 0.000, 0.000)",
@@ -1663,7 +1643,7 @@
      "heightBefore": 0.5,
      "heightAfter": 0.5,
      "wizardEffects": [
-      "CallOfTheWild|FlyBuff|u6|6|359.135|True|False|True|True|2024188160"
+      "CallOfTheWild|FlyBuff|u6|6|359.072|True|False|True|True|-871513984"
      ]
     },
     "landed": {

@@ -2286,6 +2286,18 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-budget-pilot-open.cotw' { param($r) $c = (StageOf $r).cycle; $f = $c.effectsAgain[0] -split '\|'; $f[2] = '00000000-0000-0000-0000-000000000000'; $c.effectsAgain = @($f -join '|') } 'another caster''s effect after the second takeoff (same instance)'
         Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.mixedSources.takeoffRolled = 1 } 'a Wings takeoff rolled for its climb'
         Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.mixedSources.normalMove = 18.288 } 'the Wings judged at the spell''s threshold'
+        # Round 5 (Codex R1-F9 of round 4, R4-F2): the cast and the cycle's effects live, the cycle's clicks the recipient's,
+        # and the mixed-source turn begun on the spell.
+        function Field($Effect, [int] $Index, [string] $Value) { $f = $Effect -split '\|'; $f[$Index] = $Value; return ($f -join '|') }
+        Fails 's13-fly-budget-open.solo' { param($r) $c = (StageOf $r).cycle; $c.effectsAgain = @(Field $c.effectsAgain[0] 6 'True') } 'a suppressed effect after the second takeoff'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) $c = (StageOf $r).cycle; $c.effectsAgain = @(Field $c.effectsAgain[0] 4 '0') } 'no time left on the effect after the second takeoff'
+        Fails 's13-fly-budget-open.cotw' { param($r) $c = (StageOf $r).cast; $c.effects = @(Field $c.effects[0] 5 'False') } 'an inactive original cast'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) $s = StageOf $r; $s.cast.effects = @(Field $s.cast.effects[0] 2 ''); $c = $s.cycle
+            $c.effectsBefore = @(Field $c.effectsBefore[0] 2 ''); $c.effectsAfter = @(Field $c.effectsAfter[0] 2 ''); $c.effectsAgain = @(Field $c.effectsAgain[0] 2 '') } 'an empty caster, matching throughout'
+        Fails 's13-fly-budget-open.cotw' { param($r) $c = (StageOf $r).cycle; $c.againClick = 'Somebody Else|TakeOff|flying at 0.5 m.' } 'a second takeoff clicked for another actor'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).cycle.landClick = 'Somebody Else|Land|landed.' } 'a landing clicked for another actor'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.mixedSources.turnStartNormalMove = 9.144 } 'a mixed-source turn not begun at the spell''s threshold'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.mixedSources.freshTurn = $false } 'a mixed-source cell in a reused turn'
         # The boundary.
         Fails 's13-fly-unrequested-open.cotw' { param($r) (StageOf $r).admitted = $true } 'spell flight admitted without a request'
         Fails 's13-fly-unrequested-open.cotw' { param($r) (StageOf $r).command = '3|Fly|Click to take off|False' } 'a command drawn without a request'

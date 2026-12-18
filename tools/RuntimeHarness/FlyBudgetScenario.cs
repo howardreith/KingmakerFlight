@@ -143,6 +143,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["commandShown"] = shown;
             string click = product.ClickFlyCommand(a);
             record["takeoffClick"] = click;
+            record["actor"] = a.CharacterName;
             yield return Seconds(1.5f);
             float air = a.CurrentSpeedMps;
             int? feet = product.FlySpellSpeedFeet(a);
