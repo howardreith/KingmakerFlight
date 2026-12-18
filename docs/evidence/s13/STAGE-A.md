@@ -1,8 +1,8 @@
 # Sprint 13 · Stage A results: learn, prepare, cast, and removal tested early
 
-Tested source `fc187bd`. The product DLL `c288d92a…`, harness `8e65e9ee…` and Info.json `e5bc860d…` (version 0.1.3) are the same across these runs. The Windows gate passed: 631 behavior tests, 7 build-input checks, 87 runtime-lab checks. Both experimental options stay off. Machine-readable record: [STAGE-A.json](STAGE-A.json). Rules: [FLY-SPELL.md](../../FLY-SPELL.md).
+Tested source `0ba27fc`. The product DLL `c288d92a…`, harness `f3fc9165…` and Info.json `e5bc860d…` (version 0.1.3) are the same across these runs. The Windows gate passed: 631 behavior tests, 7 build-input checks, 87 runtime-lab checks. Both experimental options stay off. Machine-readable record: [STAGE-A.json](STAGE-A.json). Rules: [FLY-SPELL.md](../../FLY-SPELL.md).
 
-This is round 3. It corrects the four findings the round 2 review kept open (R1-F2, F4, F5, F7). Every cell was rerun on the corrected source with fresh writers; the earlier rounds' runs are superseded.
+This is round 4. R1-F2 and R1-F4 were verified in round 3. This round completes R1-F5 (the restored prepared shortcut's actual usability) and R1-F7 (gate completeness). Every cell was rerun on the corrected source with fresh writers; the earlier rounds' runs are superseded.
 
 Every run used the isolated game copy and the fast-start fixture, whose bytes are now pinned for every Sprint 13 scenario. Each run was restored with its lock and reservation released.
 
@@ -59,17 +59,20 @@ Every party member is recorded by identity:
 - known spells by GUID per level;
 - prepared slots with their availability, and spontaneous uses;
 - every shortcut with what it is bound to (the spell, ability, toggle or item blueprint), whether that binding belongs to the character (the slot's unit and the spellbook, caster or owner behind it), and whether it is usable;
+- for a prepared spell, the slot the shortcut holds (level, index, available or spent); for every shortcut, the engine's own reading: the uses it offers (`GetResource`, for a prepared spell the available prepared copies) and whether the engine counts it available;
 - the Fly effects with their caster, CL, time left, activity and suppression;
 - level, hit points, the six ability scores, features, abilities, toggles, equipment and whether the character is on the ground.
 
-The gate checks the writer's own record first. It must hold one Wizard and one Sorcerer with the stack's Fly bound and usable, the Wizard's two prepared slots (one spent), and the two active, unsuppressed effects from the expected casters. Each reader is then compared exactly with that record.
+The gate checks the writer's own record first. It must hold one Wizard and one Sorcerer with the stack's Fly bound and usable, the Wizard's two prepared slots (one spent), and the two active, unsuppressed effects from the expected casters. The Wizard's shortcut must hold the available copy, with the engine offering one use. Each reader is then compared exactly with that record, and its own party must pass the same check.
+
+**The prepared shortcut after the load.** In every writer and every successful reader on both stacks, the Wizard's Fly shortcut holds `slot 3:0:available`. The engine offers it one use and counts it available. The spent copy (`3:1`) is not the one held, so the surviving use stays reachable through the shortcut after the load.
 
 Every warning, error and exception logged from before the archive is opened until the load ends is recorded with its type. Only lines about blueprints, GUIDs, serialization or the game's load failure bear on the load. A warning counts as an error does. The fixture's own load always logs the same 4 engine warnings and 3 engine errors (asset bundles, fog of war, a particle mesh, lightmaps); these are recorded and bear on nothing.
 
 | Stack | Writer | Flight present: cold read | Flight removed | Flight returned |
 |---|---|---|---|---|
-| Flight alone | `20261218T043344Z-s13-learn-write`, 12/12. Baseline as above; every shortcut bound. The archive's party data holds 6 references to Flight's ability and 4 to its buff | `…043434Z-s13-learn-read`, 6/6: every member as saved, shortcuts and effect states included; nothing unresolved; no line bearing on the load; walks | `…043514Z-s13-learn-absent`, 5/5: **does not load.** Exactly Flight's two GUIDs are unresolved and nothing else is. The game's load fails with a `NullReferenceException` in `Player.PostLoad`, then a `LoadGameException`, and gives no control. Nothing is written, and the input changed only by the game's load counter | The read on the left is the recovery: the same save, never rewritten, loads with every member as saved in the configuration that wrote it |
-| Call of the Wild | `…044125Z-s13-learn-write`, 12/12. The archive holds only that mod's GUIDs (6 and 4) | `…044239Z-s13-learn-read`, 6/6, as saved | `…044342Z-s13-learn-absent`, 7/7: **loads, every member as saved**, nothing unresolved, no line bearing on the load; walks. `…044441Z-s13-learn-absent-write`, 8/8: also saves a new slot | `…044539Z-s13-learn-return`, 6/6: that save loads as saved |
+| Flight alone | `20261218T051607Z-s13-learn-write`, 12/12. Baseline as above; every shortcut bound. The archive's party data holds 6 references to Flight's ability and 4 to its buff | `…051654Z-s13-learn-read`, 6/6: every member as saved, shortcuts and effect states included; nothing unresolved; no line bearing on the load; walks | `…051730Z-s13-learn-absent`, 5/5: **does not load.** Exactly Flight's two GUIDs are unresolved and nothing else is. The game's load fails with a `NullReferenceException` in `Player.PostLoad`, then a `LoadGameException`, and gives no control. Nothing is written, and the input changed only by the game's load counter (the recorded comparison, consistent with its hashes) | The read on the left is the recovery: the same save, never rewritten, loads with every member as saved in the configuration that wrote it |
+| Call of the Wild | `…052310Z-s13-learn-write`, 12/12. The archive holds only that mod's GUIDs (6 and 4) | `…052417Z-s13-learn-read`, 6/6, as saved | `…052513Z-s13-learn-absent`, 7/7: **loads, every member as saved**, nothing unresolved, no line bearing on the load; walks. `…052608Z-s13-learn-absent-write`, 8/8: also saves a new slot | `…052707Z-s13-learn-return`, 6/6: that save loads as saved |
 
 **Reading.** With Flight's own Fly learned, prepared, placed or active, a save needs Flight with the same lab registration to load. That is why it is confined to the lab, and a blocker for ordinary use. On the Call of the Wild stack the spell is that mod's, and removing Flight leaves the save loadable and unchanged. Flight adds no saved reference of its own there, and the later stages keep it so.
 
@@ -77,8 +80,8 @@ Every warning, error and exception logged from before the archive is opened unti
 
 | Scenario | Flight alone | Call of the Wild |
 |---|---|---|
-| `s12-late-write` | `20261218T043612Z`, 20/20 | `…044635Z`, 20/20 |
-| `s03-hover-unload` | `…043703Z`, 6/6 | `…044745Z`, 6/6 |
+| `s12-late-write` | `20261218T051828Z`, 20/20 | `…052802Z`, 20/20 |
+| `s03-hover-unload` | `…051917Z`, 6/6 | `…052912Z`, 6/6 |
 
 Both unload through the sequence that removes the spell hooks.
 
@@ -96,6 +99,6 @@ Both unload through the sequence that removes the spell hooks.
 | `…033052Z` inventory | **Product and harness defect.** The loader's Harmony throws when asked about a method never patched; Flight's new unload hook check would have thrown in every unload | Product `9e16008`: ask only about patched methods |
 | `…042505Z` learn-write | 12/12, but the gate refused it: the first load filter counted the fixture's engine warning ("Mesh … missing read/write flag") as bearing on the load | Harness `fc187bd`: only blueprint, GUID, serialization and load-failure lines count; these engine lines are a recorded negative |
 
-Earlier rounds' passing runs (`5d4cb7c`, `9e16008`, `3183eb4`) are superseded by the runs above.
+Earlier rounds' passing runs (`5d4cb7c`, `9e16008`, `3183eb4`, `fc187bd`) are superseded by the runs above.
 
 Not covered in this stage: takeoff, movement and pricing (Stage B), the descent on expiry or dispel (Stage C), airborne saves of a spell flyer (Stage D). Extend and other metamagic were not exercised.

@@ -1,24 +1,24 @@
 {
   "stage": "A",
-  "tested": "fc187bdd2e9991d3c2d50ca61aef4785b83772d7",
+  "tested": "0ba27fcd0c03bb8d9569c87caca694255b7f7a51",
   "product_dll": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-  "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+  "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
   "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
   "offline": [
     631,
     7,
     87
   ],
-  "generated": "2026-12-18T04:48:52Z",
+  "generated": "2026-12-18T05:30:19Z",
   "stacks": {
     "Flight alone": {
       "inventory": {
-        "run": "20261218T043104Z-s13-spell-inventory",
+        "run": "20261218T051358Z-s13-spell-inventory",
         "scenario": "s13-spell-inventory",
         "stack": "Flight alone",
-        "commit": "fc187bd",
+        "commit": "0ba27fc",
         "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
         "checks": "11/11",
         "passed": true,
         "restored": true,
@@ -69,12 +69,12 @@
         }
       },
       "survey": {
-        "run": "20261218T043149Z-s13-spell-survey",
+        "run": "20261218T051438Z-s13-spell-survey",
         "scenario": "s13-spell-survey",
         "stack": "Flight alone",
-        "commit": "fc187bd",
+        "commit": "0ba27fc",
         "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
         "checks": "14/14",
         "passed": true,
         "restored": true,
@@ -129,12 +129,12 @@
         "flightNamedCandidates": 7
       },
       "cast": {
-        "run": "20261218T043231Z-s13-spell-cast",
+        "run": "20261218T051517Z-s13-spell-cast",
         "scenario": "s13-spell-cast",
         "stack": "Flight alone",
-        "commit": "fc187bd",
+        "commit": "0ba27fc",
         "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
         "checks": "13/13",
         "passed": true,
         "restored": true,
@@ -170,7 +170,7 @@
             "owner": "Flight",
             "buff": "KingmakerFlightFlyBuff",
             "casterLevel": 5,
-            "secondsLeft": 299.049,
+            "secondsLeft": 299.028,
             "fromSpell": true,
             "dispellable": true
           },
@@ -195,7 +195,7 @@
             "owner": "Flight",
             "buff": "KingmakerFlightFlyBuff",
             "casterLevel": 6,
-            "secondsLeft": 358.978,
+            "secondsLeft": 359.024,
             "fromSpell": true,
             "dispellable": true
           }
@@ -214,12 +214,12 @@
       },
       "missingMod": [
         {
-          "run": "20261218T043344Z-s13-learn-write",
+          "run": "20261218T051607Z-s13-learn-write",
           "scenario": "s13-learn-write",
           "stack": "Flight alone",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "12/12",
           "passed": true,
           "restored": true,
@@ -232,6 +232,8 @@
           "loadGameException": false,
           "refusalProblem": null,
           "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
           "difference": null,
           "loadLogCounts": {
             "warnings": 4,
@@ -245,9 +247,9 @@
               "role": "main",
               "books": 0,
               "shortcuts": [
-                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
-                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
-                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -269,8 +271,8 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable"
+                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [],
               "features": 22
@@ -279,9 +281,9 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable"
+                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -293,21 +295,21 @@
               "features": 22
             }
           ],
-          "archive": "828eac49d5b5f87273f789a7874592902ea29dd0b2b2c424e3ecb1a410267dbf"
+          "archive": "6872ff1f423aa4c3310d91cc1f3a546da9123dc9b74abf85529f4ebf07b91c0e"
         },
         {
-          "run": "20261218T043434Z-s13-learn-read",
+          "run": "20261218T051654Z-s13-learn-read",
           "scenario": "s13-learn-read",
           "stack": "Flight alone",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": false,
-          "writer": "20261218T043344Z-s13-learn-write",
+          "writer": "20261218T051607Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -321,6 +323,8 @@
           "loadGameException": false,
           "refusalProblem": null,
           "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
           "difference": null,
           "loadLogCounts": {
             "warnings": 4,
@@ -334,9 +338,9 @@
               "role": "main",
               "books": 0,
               "shortcuts": [
-                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
-                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
-                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -358,8 +362,8 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable"
+                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [],
               "features": 22
@@ -368,9 +372,9 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable"
+                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -385,18 +389,18 @@
           "archive": null
         },
         {
-          "run": "20261218T043514Z-s13-learn-absent",
+          "run": "20261218T051730Z-s13-learn-absent",
           "scenario": "s13-learn-absent",
           "stack": "Flight alone",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": null,
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "5/5",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": true,
-          "writer": "20261218T043344Z-s13-learn-write",
+          "writer": "20261218T051607Z-s13-learn-write",
           "outcome": "refused",
           "archiveReferences": {
             "party.json": [
@@ -413,6 +417,8 @@
           "loadGameException": true,
           "refusalProblem": null,
           "inputByteIdentical": false,
+          "archiveComparison": "load counter only",
+          "archiveUnchanged": true,
           "difference": null,
           "loadLogCounts": {
             "warnings": 1,
@@ -427,12 +433,12 @@
       ],
       "regressions": [
         {
-          "run": "20261218T043612Z-s12-late-write",
+          "run": "20261218T051828Z-s12-late-write",
           "scenario": "s12-late-write",
           "stack": "Flight alone",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "20/20",
           "passed": true,
           "restored": true,
@@ -440,12 +446,12 @@
           "flightAbsent": false
         },
         {
-          "run": "20261218T043703Z-s03-hover-unload",
+          "run": "20261218T051917Z-s03-hover-unload",
           "scenario": "s03-hover-unload",
           "stack": "Flight alone",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "6/6",
           "passed": true,
           "restored": true,
@@ -456,12 +462,12 @@
     },
     "Call of the Wild 1.14.4c-2.1": {
       "inventory": {
-        "run": "20261218T043753Z-s13-spell-inventory",
+        "run": "20261218T051959Z-s13-spell-inventory",
         "scenario": "s13-spell-inventory",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "fc187bd",
+        "commit": "0ba27fc",
         "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
         "checks": "11/11",
         "passed": true,
         "restored": true,
@@ -3106,12 +3112,12 @@
         }
       },
       "survey": {
-        "run": "20261218T043900Z-s13-spell-survey",
+        "run": "20261218T052100Z-s13-spell-survey",
         "scenario": "s13-spell-survey",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "fc187bd",
+        "commit": "0ba27fc",
         "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
         "checks": "14/14",
         "passed": true,
         "restored": true,
@@ -3167,12 +3173,12 @@
         "flightNamedCandidates": 59
       },
       "cast": {
-        "run": "20261218T044007Z-s13-spell-cast",
+        "run": "20261218T052200Z-s13-spell-cast",
         "scenario": "s13-spell-cast",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "fc187bd",
+        "commit": "0ba27fc",
         "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
         "checks": "13/13",
         "passed": true,
         "restored": true,
@@ -3208,7 +3214,7 @@
             "owner": "CallOfTheWild",
             "buff": "FlyBuff",
             "casterLevel": 5,
-            "secondsLeft": 299.116,
+            "secondsLeft": 299.075,
             "fromSpell": true,
             "dispellable": true
           },
@@ -3233,14 +3239,14 @@
             "owner": "CallOfTheWild",
             "buff": "FlyBuff",
             "casterLevel": 6,
-            "secondsLeft": 358.987,
+            "secondsLeft": 358.986,
             "fromSpell": true,
             "dispellable": true
           }
         },
         "dispel": {
-          "attempts": 1,
-          "failedRolls": 0,
+          "attempts": 2,
+          "failedRolls": 1,
           "exactInstanceRemoved": true,
           "grounded": true
         },
@@ -3252,12 +3258,12 @@
       },
       "missingMod": [
         {
-          "run": "20261218T044125Z-s13-learn-write",
+          "run": "20261218T052310Z-s13-learn-write",
           "scenario": "s13-learn-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "12/12",
           "passed": true,
           "restored": true,
@@ -3270,6 +3276,8 @@
           "loadGameException": false,
           "refusalProblem": null,
           "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
           "difference": null,
           "loadLogCounts": {
             "warnings": 4,
@@ -3283,9 +3291,9 @@
               "role": "main",
               "books": 0,
               "shortcuts": [
-                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
-                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
-                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3307,11 +3315,11 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [],
               "features": 27
@@ -3320,12 +3328,12 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3337,21 +3345,21 @@
               "features": 27
             }
           ],
-          "archive": "de98c71663d93a90b6ea478077a317159c67e0cc7469f8f8ee100ae1781af1dc"
+          "archive": "c6928d25675ca2df03d9b216b7525ec8f211b9a00191c225666884c80ebddb03"
         },
         {
-          "run": "20261218T044239Z-s13-learn-read",
+          "run": "20261218T052417Z-s13-learn-read",
           "scenario": "s13-learn-read",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": false,
-          "writer": "20261218T044125Z-s13-learn-write",
+          "writer": "20261218T052310Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3365,6 +3373,8 @@
           "loadGameException": false,
           "refusalProblem": null,
           "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
           "difference": null,
           "loadLogCounts": {
             "warnings": 4,
@@ -3378,9 +3388,9 @@
               "role": "main",
               "books": 0,
               "shortcuts": [
-                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
-                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
-                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3402,11 +3412,11 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [],
               "features": 27
@@ -3415,12 +3425,12 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3435,18 +3445,18 @@
           "archive": null
         },
         {
-          "run": "20261218T044342Z-s13-learn-absent",
+          "run": "20261218T052513Z-s13-learn-absent",
           "scenario": "s13-learn-absent",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": null,
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "7/7",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": true,
-          "writer": "20261218T044125Z-s13-learn-write",
+          "writer": "20261218T052310Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3460,6 +3470,8 @@
           "loadGameException": false,
           "refusalProblem": null,
           "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
           "difference": null,
           "loadLogCounts": {
             "warnings": 4,
@@ -3473,9 +3485,9 @@
               "role": "main",
               "books": 0,
               "shortcuts": [
-                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
-                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
-                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3497,11 +3509,11 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [],
               "features": 27
@@ -3510,12 +3522,12 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3530,18 +3542,18 @@
           "archive": null
         },
         {
-          "run": "20261218T044441Z-s13-learn-absent-write",
+          "run": "20261218T052608Z-s13-learn-absent-write",
           "scenario": "s13-learn-absent-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": null,
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "8/8",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": true,
-          "writer": "20261218T044125Z-s13-learn-write",
+          "writer": "20261218T052310Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3555,6 +3567,8 @@
           "loadGameException": false,
           "refusalProblem": null,
           "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
           "difference": null,
           "loadLogCounts": {
             "warnings": 4,
@@ -3568,9 +3582,9 @@
               "role": "main",
               "books": 0,
               "shortcuts": [
-                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
-                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
-                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3592,11 +3606,11 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [],
               "features": 27
@@ -3605,12 +3619,12 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3622,21 +3636,21 @@
               "features": 27
             }
           ],
-          "archive": "6596aec293496374d4088cf73ae161f8f5049fd76f16f58c95f2de66cfe559ae"
+          "archive": "17965c44fd89ed20469ed54ebf350ce5040e2fb8f74f2e71ba72c9a6459b21fc"
         },
         {
-          "run": "20261218T044539Z-s13-learn-return",
+          "run": "20261218T052707Z-s13-learn-return",
           "scenario": "s13-learn-return",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": false,
-          "writer": "20261218T044441Z-s13-learn-absent-write",
+          "writer": "20261218T052608Z-s13-learn-absent-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3650,6 +3664,8 @@
           "loadGameException": false,
           "refusalProblem": null,
           "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
           "difference": null,
           "loadLogCounts": {
             "warnings": 4,
@@ -3663,9 +3679,9 @@
               "role": "main",
               "books": 0,
               "shortcuts": [
-                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
-                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
-                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3687,11 +3703,11 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [],
               "features": 27
@@ -3700,12 +3716,12 @@
               "role": "party",
               "books": 1,
               "shortcuts": [
-                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
-                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
-                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
-                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
-                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
-                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
               ],
               "flyEffects": [
                 {
@@ -3722,12 +3738,12 @@
       ],
       "regressions": [
         {
-          "run": "20261218T044635Z-s12-late-write",
+          "run": "20261218T052802Z-s12-late-write",
           "scenario": "s12-late-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "20/20",
           "passed": true,
           "restored": true,
@@ -3735,12 +3751,12 @@
           "flightAbsent": false
         },
         {
-          "run": "20261218T044745Z-s03-hover-unload",
+          "run": "20261218T052912Z-s03-hover-unload",
           "scenario": "s03-hover-unload",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "fc187bd",
+          "commit": "0ba27fc",
           "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
-          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
           "checks": "6/6",
           "passed": true,
           "restored": true,
