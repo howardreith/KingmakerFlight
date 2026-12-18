@@ -170,7 +170,8 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// Under the pilot, a turn begun airborne on the spell (Fly available, no Wings): the Fly command lands; the Wings
+        /// Under the pilot, a fresh turn begun airborne on the spell with no restriction (its threshold the spell's 18.288 m;
+        /// Fly available, no Wings): the Fly command lands; the Wings
         /// are granted and switched on (test setup); the Wings take off to 1.5 m (their price, metre for metre, and no climb
         /// check: the takeoff's check is the spell's); then a 7 m level flight, between the Wings' half move and the
         /// spell's, is judged at the turn's own (Wings) threshold: forecast routine flight, and the turn ends with no check.
@@ -178,15 +179,22 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private IEnumerator MixedSourceTurn(UnitEntityData a, Vector3 forward, JObject c)
         {
+            // A fresh turn, begun airborne on the spell with no restriction (Codex R4-F2): the turn the cells before ended in
+            // is ended first.
+            TurnController was = CurrentTurn;
+            c["restrictedBefore"] = a.Descriptor.State.HasCondition(UnitCondition.Slowed);
+            if (was != null && was.Unit == a) yield return EndTurn(was);
             TurnController turn = null;
-            yield return FlyerTurn(a, null, t => turn = t);
+            yield return FlyerTurn(a, was, t => turn = t);
             c["observed"] = false;
             if (turn == null || turn.Unit != a) { c["why"] = "no acting turn"; yield break; }
+            c["freshTurn"] = !ReferenceEquals(turn, was);
             Select(a);
             yield return Seconds(0.3f);
             float[] start = product.TravelOf(a);
             c["turnStartNormalMove"] = start == null ? -1f : start[1];
             c["startOnSpell"] = product.FlyingOnSpell(a);
+            c["startSpeed"] = product.FlightSpeedOf(a);
             SetRemainingSeconds(a, 3f);
             c["land"] = product.ClickFlyCommand(a);
             yield return Seconds(1.5f);
@@ -238,8 +246,9 @@ namespace KingmakerFlight.RuntimeHarness
             c["backOnSpell"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
             float wingsHalf = (float)c["normalMove"] / 2f;
-            Check("fly budget mixed sources: under the pilot, a Wings takeoff to 1.5 m in a turn begun on the spell costs its height and rolls nothing, and 7 m flown on the Wings is judged at the turn's own threshold (routine flight, no check at the turn's end), not the spell's",
-                (bool)c["startOnSpell"] && ((string)c["land"] ?? "").Contains("|Land|") && (string)c["takeoff"] == "ok" && ((string)c["takeoffSource"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal)
+            Check("fly budget mixed sources: under the pilot, in a fresh turn begun airborne on the spell (threshold 18.288 m), a Wings takeoff to 1.5 m after the Fly command lands costs its height and rolls nothing, and 7 m flown on the Wings is judged at the turn's own threshold (routine flight, no check at the turn's end), not the spell's",
+                (bool)c["freshTurn"] && (bool)c["startOnSpell"] && Math.Abs((float)c["turnStartNormalMove"] - 3f * FlySpeed60) < 0.05f && Math.Abs((float)c["startSpeed"] - FlySpeed60) < 0.01f
+                && ((string)c["land"] ?? "").Contains("|Land|") && (string)c["takeoff"] == "ok" && ((string)c["takeoffSource"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal)
                 && Math.Abs((float)c["takeoffSpentMetres"] - 1.5f) < 0.03f && (int)c["takeoffRolled"] == 0 && (int)c["takeoffFailed"] == 0
                 && Math.Abs((float)c["normalMove"] - 3f * ownSpeed) < 0.05f && (float)c["normalMove"] < 3f * FlySpeed60 - 1f
                 && (float)c["airborneMetres"] > wingsHalf && (float)c["airborneMetres"] < 3f * FlySpeed60 / 2f
