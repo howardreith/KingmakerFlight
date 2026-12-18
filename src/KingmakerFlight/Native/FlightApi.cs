@@ -266,6 +266,32 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static string RequestFlySpellForLab() => FlySpell.RequestFromLab();
 
+        /// <summary>The native lab inventory's request to read the library without Flight's spell (Sprint 14); null when accepted.</summary>
+        public static string SuppressFlySpellForLab() => FlySpell.SuppressFromLab();
+
+        /// <summary>The player's spell-flight option (Sprint 14, experimental, off by default).</summary>
+        public static bool SpellFlightOption => Main.Settings.SpellFlight;
+
+        /// <summary>Changes the spell-flight option as the mod manager's toggle does; returns the refusal, or null.</summary>
+        public static string SetSpellFlightOption(bool on) => Main.SetSpellFlightOption(on);
+
+        /// <summary>Whether Flight's own Fly is on its lists now (Sprint 14).</summary>
+        public static bool FlySpellOffered => FlySpell.Resolution.Offered;
+
+        /// <summary>The lists Flight's own Fly joins when offered, and the candidates it does not join ("name: reason").</summary>
+        public static string[] FlySpellOfferLists => (string[])FlySpell.Resolution.Lists.Clone();
+
+        /// <summary>
+        /// Why a flight option cannot be changed now: anyone airborne or still being released, or a flight order or takeoff
+        /// under way. Null when it can.
+        /// </summary>
+        internal static string FlightChangeRefusal(string option)
+        {
+            if ((Controller?.OwnedCount ?? 0) > 0 || (Controller?.PendingReleaseCount ?? 0) > 0) return "land everyone first: " + option + " can be changed only with everyone on the ground";
+            if (FlightAim.LegCount > 0 || FlightAim.CommitPending || WingsActionBar.AnyTakeoffPending) return "wait for the flight order to finish: " + option + " cannot be changed during one";
+            return null;
+        }
+
         /// <summary>Flight's Fly spell hooks installed now: "library", "localization", both or "" (tests).</summary>
         public static string FlySpellHooks => FlySpell.HooksInstalled;
 

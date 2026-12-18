@@ -135,6 +135,36 @@ namespace KingmakerFlight
             bool pilot = UnityEngine.GUILayout.Toggle(FlightApi.PilotEnabled, " " + PilotOptionLabel);
             if (pilot != FlightApi.PilotEnabled) SetPilotOption(pilot);
             if (pilotOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + pilotOptionRefusal + ".");
+
+            bool spell = UnityEngine.GUILayout.Toggle(Settings.SpellFlight, " " + SpellFlightOptionLabel);
+            if (spell != Settings.SpellFlight) SetSpellFlightOption(spell);
+            if (spellOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + spellOptionRefusal + ".");
+        }
+
+        internal const string SpellFlightOptionLabel = "Spell flight (experimental): Flight offers its own Fly to Wizards and Sorcerers when no other mod "
+            + "supplies one, and a Fly spell lets its target take off from its own action bar. A character who learns Flight's Fly needs Flight "
+            + "installed to load that save. Change it with everyone on the ground.";
+
+        /// <summary>The last refusal of the spell-flight option, shown under it until the next change.</summary>
+        private static string spellOptionRefusal;
+
+        /// <summary>
+        /// The mod manager's spell-flight option (Sprint 14): saved at once; Flight's own Fly is offered or withdrawn in this
+        /// session (characters who learned it keep it). Refused, changing nothing, while anyone is airborne or an order or
+        /// takeoff is under way. Returns the refusal, or null.
+        /// </summary>
+        internal static string SetSpellFlightOption(bool on)
+        {
+            string refusal = on == Settings.SpellFlight ? null : FlightApi.FlightChangeRefusal("spell flight");
+            if (refusal == null && on != Settings.SpellFlight)
+            {
+                Settings.SpellFlight = on;
+                SaveSettings();
+                Log("Spell flight " + (on ? "on" : "off") + " (mod manager option): " + FlySpell.Reoffer(on));
+            }
+
+            spellOptionRefusal = refusal;
+            return refusal;
         }
 
         internal static void SetDestinationControls(bool enabled)
