@@ -68,6 +68,11 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 near = flyer.Position + flyer.View.transform.right * 4f;
             yield return RecruitBody(pregen, flyer, near, u => wizard = u, record, "wizard");
             if (wizard == null) { Check("fly cast: a Wizard learns Fly through level-up", false, record); yield break; }
+            // Test setup: the body is the sorcerer pregen; a Wizard needs Intelligence 13 for 3rd-level slots, so its base
+            // Intelligence is set to 16 before its first Wizard level (recorded).
+            int intelligenceBefore = wizard.Stats.Intelligence.BaseValue;
+            wizard.Stats.Intelligence.BaseValue = 16;
+            record["wizardIntelligence"] = new JObject { ["before"] = intelligenceBefore, ["setTo"] = 16, ["label"] = "test setup" };
             var wizardLevels = new JArray();
             for (int level = 1; level <= 5; level++) wizardLevels.Add(LevelUp(wizard, wizardClass, level == 5 ? fly : null));
             Spellbook wizardBook = wizard.Descriptor.Spellbooks.FirstOrDefault(b => b.Blueprint.CharacterClass == wizardClass);
