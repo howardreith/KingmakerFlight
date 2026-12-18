@@ -4,6 +4,15 @@ Tested source `0ba27fc`. The product DLL `c288d92a…`, harness `f3fc9165…` an
 
 This is round 4. R1-F2 and R1-F4 were verified in round 3. This round completes R1-F5 (the restored prepared shortcut's actual usability) and R1-F7 (gate completeness). Every cell was rerun on the corrected source with fresh writers; the earlier rounds' runs are superseded.
 
+**Round 5 (gate only).** The review verified R1-F5 in round 4. Round 5 changes only the gate scripts and their fixtures: the product DLL and the harness are byte-identical, so the round 4 runs below stand. The gate now checks:
+- the typed load diagnostics against their counts, their 200-line cap and the load's outcome;
+- the absent writer's party after its walk, against the party it loaded;
+- the inventory's spellbooks and debug jumps;
+- the survey's GUID identities;
+- the dispel's grounded result.
+
+Its positive fixtures are these round 4 records themselves, sanitized (`tests/runtime/fixtures/s13`). Each of them passes the new verdict, and every named omission fails it through `Get-RunVerdict` while all labels still pass.
+
 Every run used the isolated game copy and the fast-start fixture, whose bytes are now pinned for every Sprint 13 scenario. Each run was restored with its lock and reservation released.
 
 Learning, preparing and casting are the game's own operations, driven by the harness rather than physical input:
