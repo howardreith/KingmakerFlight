@@ -170,6 +170,8 @@ namespace KingmakerFlight.RuntimeHarness
                 bool unchanged = afterHash == (string)trial["inputSha256"] || ScenarioChecks.CountedOnce(original, ScenarioChecks.ReadTrial(afterBytes));
                 trial["inputAfterSha256"] = afterHash;
                 trial["countedHash"] = afterHash;
+                trial["archiveUnchanged"] = unchanged;
+                trial["archiveComparison"] = afterHash == (string)trial["inputSha256"] ? "byte-identical" : unchanged ? "load counter only" : "changed";
                 trial["requests"] = SaveBoundary.Requests;
                 trial["prepared"] = SaveBoundary.Prepared;
                 trial["denied"] = SaveBoundary.Denied;
@@ -327,15 +329,20 @@ namespace KingmakerFlight.RuntimeHarness
                     if (slot == null || slot is MechanicActionBarSlotEmpty) continue;
                     // Each entry: index, slot type, what it is bound to (the spell, ability, toggle or item blueprint), whether
                     // that binding belongs to this character (the slot's unit, and the spellbook, caster or owner behind it),
-                    // and whether it is usable (a prepared slot still one of its spellbook's own; a spontaneous spell known).
-                    string identity;
+                    // whether it is usable (a prepared slot still one of its spellbook's own; a spontaneous spell known), the
+                    // prepared slot it holds (level:index:available or spent), and the engine's own reading of the shortcut: the
+                    // uses it offers (GetResource: for a prepared spell the available prepared copies of it) and whether the
+                    // engine counts it available now (its IsNotAvailable, with the reason when not).
+                    string identity, held = "-";
                     bool usable, bound = ReferenceEquals(slot.Unit, u);
                     if (slot is MechanicActionBarSlotMemorizedSpell memorized)
                     {
                         identity = memorized.Spell?.Blueprint?.AssetGuid ?? "null";
                         bound &= memorized.Spell?.Spellbook != null && ReferenceEquals(memorized.Spell.Spellbook.Owner, u.Descriptor);
-                        usable = memorized.SpellSlot != null && memorized.Spell?.Spellbook != null
-                            && memorized.Spell.Spellbook.GetMemorizedSpellSlots(memorized.SpellSlot.SpellLevel).Any(x => ReferenceEquals(x, memorized.SpellSlot));
+                        int index = memorized.SpellSlot == null || memorized.Spell?.Spellbook == null ? -1
+                            : Array.FindIndex(memorized.Spell.Spellbook.GetMemorizedSpellSlots(memorized.SpellSlot.SpellLevel).ToArray(), x => ReferenceEquals(x, memorized.SpellSlot));
+                        usable = index >= 0;
+                        held = memorized.SpellSlot == null ? "none" : memorized.SpellSlot.SpellLevel + ":" + index + ":" + (memorized.SpellSlot.Available ? "available" : "spent");
                     }
                     else if (slot is MechanicActionBarSlotSpontaneusSpell spontaneous)
                     {
@@ -353,7 +360,10 @@ namespace KingmakerFlight.RuntimeHarness
                         usable = !slot.IsBad();
                     }
 
-                    bar.Add(i + "|" + slot.GetType().Name + "|" + identity + "|" + (bound ? "bound" : "misbound") + "|" + (usable ? "usable" : "unusable"));
+                    bool engineAvailable = !(bool)NotAvailable.GetValue(slot, null);
+                    string reason = engineAvailable ? "" : ":" + Sanitized(slot is MechanicActionBarSlotMemorizedSpell m2 ? m2.Spell?.GetUnavailableReason() : null);
+                    bar.Add(i + "|" + slot.GetType().Name + "|" + identity + "|" + (bound ? "bound" : "misbound") + "|" + (usable ? "usable" : "unusable")
+                        + "|slot " + held + "|uses " + slot.GetResource() + "|engine " + (engineAvailable ? "available" : "unavailable" + reason));
                 }
 
                 var fly = u.Descriptor.Buffs.Enumerable.Where(bf => bf.Blueprint.AssetGuid == FlightFlyBuffGuid || bf.Blueprint.AssetGuid == CotwFlyBuffGuid)
@@ -384,6 +394,12 @@ namespace KingmakerFlight.RuntimeHarness
 
             return new JObject { ["party"] = units, ["gameTime"] = Game.Instance.TimeController.GameTime.TotalSeconds, ["area"] = Game.Instance.CurrentlyLoadedArea?.name };
         }
+
+        // The engine's own availability of a shortcut (MechanicActionBarSlot.IsNotAvailable, a protected property).
+        private static readonly System.Reflection.PropertyInfo NotAvailable = typeof(MechanicActionBarSlot).GetProperty("IsNotAvailable",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+
+        private static string Sanitized(string reason) => string.IsNullOrEmpty(reason) ? "unknown" : new string(reason.Where(c => c != '|' && c != '"').Take(60).ToArray());
 
         /// <summary>The party record as the comparison reads it: each member's parts in canonical (unindented) JSON.</summary>
         private static Dictionary<string, SpellStateCheck.Member> Members(JObject record)

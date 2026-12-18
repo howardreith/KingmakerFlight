@@ -30,6 +30,15 @@ namespace KingmakerFlight.Tests
             Assert.True(SpellStateCheck.Difference(Party(Wizard()), Party(Wizard(bar: "0|MechanicActionBarSlotMemorizedSpell|" + Fly + "|bound|usable" + toggle + Toggle + "|bound|unusable"))) != null,
                 "an invalid non-spell shortcut");
             Assert.True(SpellStateCheck.Difference(Party(Wizard(effects: effect)), Party(Wizard(effects: FlyBuff + "|w|5|299.1|active|suppressed"))) != null, "a suppressed effect");
+            // R1-F5: the same two Fly entries in the spellbook, but the shortcut lost access to the available prepared copy.
+            string prepared = "0|MechanicActionBarSlotMemorizedSpell|" + Fly + "|bound|usable|slot 3:0:available|uses 1|engine available";
+            var saved = Party(Wizard(bar: prepared));
+            Assert.Null(SpellStateCheck.Difference(saved, Party(Wizard(bar: prepared))), "the same prepared shortcut");
+            Assert.True(SpellStateCheck.Difference(saved, Party(Wizard(bar: prepared.Replace("slot 3:0:available", "slot 3:1:spent")))) != null, "the shortcut moved to the spent copy");
+            Assert.True(SpellStateCheck.Difference(saved, Party(Wizard(bar: prepared.Replace("uses 1|engine available", "uses 0|engine unavailable:no uses")))) != null,
+                "the shortcut no longer reaches the available use (the engine counts none)");
+            Assert.True(SpellStateCheck.Difference(saved, Party(Wizard(bar: prepared.Replace("slot 3:0:available", "slot 3:-1:available").Replace("|usable|", "|unusable|")))) != null,
+                "the shortcut holds a stale copy no longer in the spellbook");
             Assert.True(SpellStateCheck.Difference(Party(Wizard(effects: effect)), Party(Wizard(effects: FlyBuff + "|w|5|299.1|inactive|unsuppressed"))) != null, "an inactive effect");
             Assert.True(SpellStateCheck.Difference(Party(Wizard(effects: effect)), Party(Wizard(effects: FlyBuff + "|w|5|299.1"))) != null, "an effect record without its state");
             Assert.True(SpellStateCheck.Difference(Party(Wizard()), Party(Wizard(state: "{\"level\":5,\"hp\":29}"))) != null, "unrelated state changed");
