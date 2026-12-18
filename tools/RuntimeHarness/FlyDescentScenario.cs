@@ -492,7 +492,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             after["end"] = CombatState(a, wizard);
             Check("fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground with no Fly command",
-                flyerTurn != null && grounded && (bool?)after["ended"] == true && after["command"]?.Type == JTokenType.Null && (bool?)after["takeoffRefused"] == true, after);
+                flyerTurn != null && grounded && (bool?)after["ended"] == true && (string)after["command"] == null && (bool?)after["takeoffRefused"] == true, after);
         }
     }
 }
