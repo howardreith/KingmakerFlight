@@ -163,7 +163,10 @@ namespace KingmakerFlight.Native
                     FlightSource source = FlightSources.ByBuffGuid(blueprint.AssetGuid);
                     if (source == null)
                     {
-                        if (blueprint.name.IndexOf("Wings", StringComparison.OrdinalIgnoreCase) >= 0) parts.Add(blueprint.name + " (" + blueprint.AssetGuid + "): not a recognized flight source");
+                        SpellSource spell = FlySpell.SourceOf(buff);
+                        if (spell != null) parts.Add("Fly (" + spell.Owner + "): " + (!buff.Active ? "inactive" : buff.IsSuppressed ? "suppressed" : "recognized, " + (int)buff.TimeLeft.TotalSeconds + " s left"));
+                        else if (SpellSources.ByBuffGuid(blueprint.AssetGuid) != null) parts.Add(blueprint.name + ": not applied by the Fly spell itself (not a flight source)");
+                        else if (blueprint.name.IndexOf("Wings", StringComparison.OrdinalIgnoreCase) >= 0) parts.Add(blueprint.name + " (" + blueprint.AssetGuid + "): not a recognized flight source");
                         continue;
                     }
 
@@ -197,7 +200,7 @@ namespace KingmakerFlight.Native
                 Fail(exception);
             }
 
-            return "no Wings buff on the unit" + (toggles.Count == 0 ? " and no Wings ability" : " (" + string.Join(", ", toggles.ToArray()) + ")");
+            return "no Wings buff or Fly spell on the unit" + (toggles.Count == 0 ? " and no Wings ability" : " (" + string.Join(", ", toggles.ToArray()) + ")");
         }
 
         /// <summary>Lookup or component-read failures while checking a unit's buffs (each candidate fails alone).</summary>
@@ -215,13 +218,64 @@ namespace KingmakerFlight.Native
         public static Buff ActiveSource(UnitEntityData unit)
         {
             List<Buff> valid = ActiveSources(unit);
-            if (!FlightApi.PilotEnabled) return valid.FirstOrDefault();
-            int chosen = SourceChoice.Choose(valid.Select(b => b.Blueprint.AssetGuid).ToList());
-            return chosen < 0 ? null : valid[chosen];
+            // An explicit source action (the recipient's Fly command) takes off on exactly the effect it names, if it is valid.
+            Buff preferred = Preferred;
+            if (preferred != null) return valid.Contains(preferred) ? preferred : null;
+            // Generic commands (keys, aim, panel, controller, the Wings icon): the Wings first, exactly as before Sprint 13;
+            // the Fly spell only when no Wings source is active, and then the effect with the most time left (storage order
+            // on a tie).
+            List<Buff> wings = valid.Where(b => FlySpell.SourceOf(b) == null).ToList();
+            if (wings.Count > 0)
+            {
+                if (!FlightApi.PilotEnabled) return wings.FirstOrDefault();
+                int chosen = SourceChoice.Choose(wings.Select(b => b.Blueprint.AssetGuid).ToList());
+                return chosen < 0 ? null : wings[chosen];
+            }
+
+            Buff best = null;
+            foreach (Buff fly in valid)
+                if (best == null || fly.TimeLeft > best.TimeLeft) best = fly;
+            return best;
         }
 
-        /// <summary>Every active, unsuppressed, verified recognized source buff on the unit, in storage order.</summary>
+        [ThreadStatic] private static Buff preferred;
+
+        /// <summary>The source an explicit source action asked for, for the command being prepared now (null: none).</summary>
+        internal static Buff Preferred => preferred;
+
+        /// <summary>
+        /// Runs one command with an explicit source (Sprint 13: the recipient's Fly command). Inside it, a takeoff chooses
+        /// that exact effect or none; outside it nothing is preferred.
+        /// </summary>
+        internal static T WithPreferred<T>(Buff source, Func<T> command)
+        {
+            Buff earlier = preferred;
+            preferred = source;
+            try { return command(); }
+            finally { preferred = earlier; }
+        }
+
+        /// <summary>
+        /// Every active, unsuppressed, verified recognized source buff on the unit, in storage order: the Wings, then the
+        /// Fly spell's live effects (Sprint 13: the recognized spell's buff, applied by that spell's own ability).
+        /// </summary>
         public static List<Buff> ActiveSources(UnitEntityData unit)
+        {
+            List<Buff> found = WingsSources(unit);
+            try
+            {
+                foreach (FlySpell.Effect effect in FlySpell.EffectsOn(unit))
+                    if (effect.Active && !effect.Suppressed) found.Add(effect.Buff);
+            }
+            catch (Exception exception)
+            {
+                Fail(exception);
+            }
+
+            return found;
+        }
+
+        private static List<Buff> WingsSources(UnitEntityData unit)
         {
             var found = new List<Buff>();
             if (unit == null || ResourcesLibrary.LibraryObject == null) return found;
@@ -287,6 +341,8 @@ namespace KingmakerFlight.Native
             try
             {
                 if (!SafeBuffs(unit).Contains(buff)) return false;
+                // A Fly spell effect: the same exact instance, still the recognized spell's, active and unsuppressed.
+                if (FlySpell.SourceOf(buff) != null) return buff.Active && !buff.IsSuppressed;
                 BlueprintBuff blueprint = buff.Blueprint;
                 FlightSource source = FlightSources.ByBuffGuid(blueprint?.AssetGuid);
                 if (source == null || !buff.Active || buff.IsSuppressed) return false;

@@ -107,7 +107,7 @@ namespace KingmakerFlight.Tests
             Assert.True(!MovementChecks.FreeStep(inCombat, null, 0.5f, 0.5f), "decided in combat: not the free case");
             CommandOutcome refused = Free(null, null);
             refused.Accepted = false;
-            refused.Refusal = "no flight source: this character needs active wings to fly";
+            refused.Refusal = "no flight source: this character needs active wings or a Fly spell to fly";
             Assert.True(!MovementChecks.FreeStep(refused, null, 0.5f, 0.0f), "a refusal");
             Assert.True(!MovementChecks.FreeStep(null, null, 0.5f, 0.5f), "no outcome");
         }

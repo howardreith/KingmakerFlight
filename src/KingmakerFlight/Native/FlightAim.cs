@@ -1462,7 +1462,7 @@ namespace KingmakerFlight.Native
                     : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route);
             }
             AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
-                pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
+                pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null, FlightApi.RatesOf(state.Unit));
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
             if (pilot != null) FlightPilot.ProjectInto(state.Unit, ref quote);
             return quote;
@@ -1483,7 +1483,7 @@ namespace KingmakerFlight.Native
             BendPlan plan = state.VerticalOnly || state.Route == null || state.RouteProblem != null
                 ? new BendPlan(null, null, 0f)
                 : PilotRules.Plan(Points(state.Route), heading ? travel.HeadingX : (float?)null, heading ? travel.HeadingZ : (float?)null, travel?.Prior, travel?.MetresSincePrior ?? 0f);
-            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, plan);
+            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, plan, profile.Rates.DescentShare);
         }
 
         /// <summary>Why the aim no longer applies (the preview is cleared), or null.</summary>

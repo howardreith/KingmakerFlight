@@ -164,6 +164,12 @@ namespace KingmakerFlight.Native
             /// <summary>For a press on a Wings action: the toggle and what the press showed (order, height, cost).</summary>
             public ActivatableAbility Ability;
             public WingsPress Shown;
+
+            /// <summary>For a press on a recipient's Fly command (Sprint 13): that command, bound to its exact effect.</summary>
+            public FlyCommandSlot Fly;
+
+            /// <summary>The press touched a flight command of either kind.</summary>
+            public bool PressedOnFlight => PressedOnWings || Fly != null;
         }
 
         private static Press press;
@@ -202,7 +208,7 @@ namespace KingmakerFlight.Native
                 if (eventData == null || eventData.button != PointerEventData.InputButton.Left || __instance == null) return;
                 // A new press replaces any earlier one still recorded: that one's hold on a flight's height ends with it.
                 Press earlier = press;
-                if (earlier != null && earlier.PressedOnWings) FlightAim.HoldGlide(earlier.Unit, false);
+                if (earlier != null && earlier.PressedOnFlight) FlightAim.HoldGlide(earlier.Unit, false);
                 ActionBarSlot slot = __instance.GetComponentInParent<ActionBarSlot>();
                 // Every action bar press is recorded (Codex S05-2 round 3: a press on another ability can end on a Wings slot).
                 var wings = slot?.MechanicSlot as MechanicActionBarSlotActivableAbility;
@@ -219,6 +225,15 @@ namespace KingmakerFlight.Native
                     UnitEntityData pressed = wings.Unit;
                     ActivatableAbility ability = wings.ActivatableAbility;
                     press.Shown = HeldPressCapture.Capture(() => FlightAim.HoldGlide(pressed, true), () => FlightAim.HoldGlide(pressed, false), () => Snapshot(pressed, ability));
+                }
+
+                // A press on a recipient's Fly command is bound the same way to the order it showed, and to its exact effect.
+                var fly = slot?.MechanicSlot as FlyCommandSlot;
+                if (press != null && FlyActionBar.Handles(fly))
+                {
+                    press.Fly = fly;
+                    UnitEntityData pressed = fly.Unit;
+                    press.Shown = HeldPressCapture.Capture(() => FlightAim.HoldGlide(pressed, true), () => FlightAim.HoldGlide(pressed, false), () => FlyActionBar.Snapshot(fly));
                 }
             }
             catch (Exception)
@@ -248,7 +263,7 @@ namespace KingmakerFlight.Native
             {
                 press = null;
                 // Released without a click on the button: the flight's height goes on.
-                if (current.PressedOnWings) FlightAim.HoldGlide(current.Unit, false);
+                if (current.PressedOnFlight) FlightAim.HoldGlide(current.Unit, false);
                 return;
             }
 
@@ -268,16 +283,18 @@ namespace KingmakerFlight.Native
                 // The press is over: its hold on the pressed character's flight height ends here, whatever this click then does
                 // (a refused or rebound click, another ability's dispatch, or the Wings click that decides; review of S08-B on
                 // DESKTOP: a refused changed-selection click once left the hold set after the release).
-                if (current.PressedOnWings) FlightAim.HoldGlide(current.Unit, false);
+                if (current.PressedOnFlight) FlightAim.HoldGlide(current.Unit, false);
                 UnitEntityData shown = current.Slot?.MechanicSlot?.Unit;
                 // A press on a Wings action whose button now holds anything else (another ability of the same character
                 // included) is not that press's click either.
                 bool rebound = current.PressedOnWings
-                    && !ReferenceEquals((current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility)?.ActivatableAbility, current.Ability);
+                    && !ReferenceEquals((current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility)?.ActivatableAbility, current.Ability)
+                    || current.Fly != null && !ReferenceEquals(current.Slot?.MechanicSlot, current.Fly);
                 bool changed = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, shown) || rebound;
                 // Flight's guard covers a gesture that touched a Wings action at either end; any other changed-selection
                 // click is the game's own behaviour.
-                bool wings = current.PressedOnWings || Handles(current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility);
+                bool wings = current.PressedOnFlight || Handles(current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility)
+                    || FlyActionBar.Handles(current.Slot?.MechanicSlot as FlyCommandSlot);
                 if (!changed)
                 {
                     // The slot's own click (dispatched by this button now) checks the press against what it showed.
@@ -293,7 +310,7 @@ namespace KingmakerFlight.Native
                 if (!wings) return true;
                 HeldSelectionRefusals++;
                 bool selection = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, shown);
-                string text = (shown ?? current.Unit)?.CharacterName + ": the " + (selection ? "selection" : "button") + " changed while the Wings button was held; nothing was done. Click it again.";
+                string text = (shown ?? current.Unit)?.CharacterName + ": the " + (selection ? "selection" : "button") + " changed while the " + (current.Fly != null ? "Fly" : "Wings") + " button was held; nothing was done. Click it again.";
                 FlightInput.ShowMessage(text);
                 LastClick = (shown ?? current.Unit)?.CharacterName + "|" + (selection ? "HeldSelectionChanged" : "HeldSlotChanged") + "|" + text;
                 return false;
@@ -670,11 +687,29 @@ namespace KingmakerFlight.Native
                 {
                     hintFrame = Time.frameCount;
                     var bound = hovered.MechanicSlot as MechanicActionBarSlotActivableAbility;
-                    hintText = Handles(bound) ? Hint(bound.Unit, bound.ActivatableAbility) : null;
+                    var fly = hovered.MechanicSlot as FlyCommandSlot;
+                    hintText = Handles(bound) ? Hint(bound.Unit, bound.ActivatableAbility) : FlyActionBar.Handles(fly) ? FlyActionBar.Hint(fly) : null;
                 }
 
                 return hintText;
             }
+        }
+
+        /// <summary>
+        /// For a click on a recipient's Fly command (Sprint 13): whether the pointer gesture that dispatched it (if any) still
+        /// stands: pressed on that same command (its exact effect), and showing the same order, height and cost now. A
+        /// hotkey or a test has no gesture and stands. <paramref name="held"/> is the refusal when it does not.
+        /// </summary>
+        internal static bool GestureHolds(FlyCommandSlot slot, Func<WingsPress> now, out string held)
+        {
+            held = null;
+            Press gesture = dispatchingFrame == Time.frameCount ? dispatching : null;
+            dispatching = null;
+            if (gesture == null) return true;
+            if (ReferenceEquals(gesture.Fly, slot) && WingsAction.PressHolds(gesture.Shown, now())) return true;
+            HeldChangeRefusals++;
+            held = "what the Fly button would do changed while it was held; nothing was done. Click it again.";
+            return false;
         }
 
         /// <summary>The hint the last IMGUI pass drew (native tests read it to see what the player saw).</summary>

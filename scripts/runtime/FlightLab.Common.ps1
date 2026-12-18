@@ -3352,7 +3352,7 @@ $script:RequiredChecks = @{
         'fly cast: a Wizard learns Fly through level-up' = 1; 'fly cast: the Wizard prepares Fly in a 3rd-level slot' = 1
         'fly cast: a cancelled cast spends nothing and applies nothing' = 1
         'fly cast: the Wizard''s cast spends one prepared slot and applies Fly for 5 minutes at caster level 5' = 1
-        'fly cast: the effect gives no flight in this stage and the target stays on the ground' = 1
+        'fly cast: the effect is a flight source and the target stays on the ground until it takes off' = 1
         'fly cast: a Sorcerer learns Fly through level-up' = 1
         'fly cast: the Sorcerer''s self cast spends one 3rd-level use and applies Fly for 6 minutes at caster level 6' = 1
         'fly cast: negative control: the buff added without a cast is not recognized' = 1

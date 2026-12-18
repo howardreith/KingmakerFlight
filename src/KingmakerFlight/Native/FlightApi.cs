@@ -80,6 +80,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             try { WingsActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
+            try { FlyActionBar.CancelAll(); }
+            catch (Exception exception) { Main.Log("Fly command could not cancel: " + exception.Message); }
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             TurnLifecycle.ResetRecord();
@@ -1061,7 +1063,12 @@ namespace KingmakerFlight.Native
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
                 Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
-                AscentFactor = PilotAppliesTo(unit, mode) ? 2f : 1f,
+                // The pilot's half-speed ascent, otherwise the source's own climb rate (the Fly spell: 2; the Wings: 1, as 0.1.2);
+                // a descent at the source's share (the Fly spell: half).
+                AscentFactor = PilotAppliesTo(unit, mode) ? 2f : RatesOf(unit).AscentFactor,
+                DescentFactor = RatesOf(unit).DescentShare,
+                // The Fly spell cannot lift an overloaded character (only a grounded unit's takeoff is refused with it).
+                TakeoffRefusal = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)) : null,
                 // After a five-foot step (or in its mode) no movement but a landing (owner review of candidate 2).
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
@@ -1171,8 +1178,30 @@ namespace KingmakerFlight.Native
             if (unit == null) return null;
             string token = Controls?.SourceOf(unit.UniqueId);
             Kingmaker.UnitLogic.Buffs.Buff buff = token != null ? FlightSourceRegistry.BuffFor(token) : FlightSourceRegistry.ActiveSource(unit);
+            // A Fly spell effect has its own profile, built from the live effect: the caster's level and the flyer's load.
+            SpellSource spell = FlySpell.SourceOf(buff);
+            if (spell != null) return ManeuverProfile.ForSpell(spell, buff.Context?.Params?.CasterLevel ?? 0, FlyLoad.SpeedFeet(unit));
             return ManeuverProfiles.ForBuffGuid(buff?.Blueprint?.AssetGuid);
         }
+
+        /// <summary>The flight source's height rates (the Wings': 0.1.2's; the Fly spell's: half-speed up, double-speed down).</summary>
+        internal static FlightRates RatesOf(UnitEntityData unit) => ProfileOf(unit)?.Rates ?? FlightRates.Wings;
+
+        /// <summary>
+        /// The Fly spell's speed while Flight holds the unit airborne on a Fly effect (Sprint 13), in metres per second, or
+        /// null: 60 ft per move, or 40 ft in medium or heavy armor or with a medium or heavy load. On the ground, and on
+        /// any other source, the unit's own speed stands.
+        /// </summary>
+        internal static float? FlySpellSpeed(UnitEntityData unit)
+        {
+            if (unit == null || !Active || Controls == null) return null;
+            string token = Controls.SourceOf(unit.UniqueId);
+            if (token == null || FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token)) == null || !(Controller?.OwnedAltitude(unit.UniqueId)).HasValue) return null;
+            return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit));
+        }
+
+        /// <summary>The airborne Fly speed in feet now, or null (tests: see <see cref="FlySpellSpeed"/>).</summary>
+        public static int? FlySpellSpeedFeet(UnitEntityData unit) => FlySpellSpeed(unit).HasValue ? FlyLoad.SpeedFeet(unit) : (int?)null;
 
         /// <summary>The profile's buff name and status ("BuffWingsDraconicRed Qualified"), or null (diagnostics and tests).</summary>
         public static string ManeuverProfileName(UnitEntityData unit)
@@ -1395,6 +1424,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Flight aim could not reset at the area unload: " + exception.Message); }
             try { WingsActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Wings action could not cancel at the area unload: " + exception.Message); }
+            try { FlyActionBar.CancelAll(); }
+            catch (Exception exception) { Main.Log("Fly command could not cancel at the area unload: " + exception.Message); }
             try { GamepadFlightInput.Close("The area is unloading", finishRelease: true); }
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close at the area unload: " + exception.Message); }
             try { FlightPanel.Hide(); }
@@ -1498,6 +1529,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
                 try { WingsActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
+                try { FlyActionBar.Tick(); }
+                catch (Exception exception) { Main.Log("Fly command failed: " + exception.Message); }
                 try { FlightAim.Poll(pageHandled); }
                 catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
             }

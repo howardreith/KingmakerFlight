@@ -136,8 +136,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["effects"] = new JArray(effects), ["actionType"] = fly.ActionType.ToString(), ["range"] = fly.Range.ToString(), ["injected"] = "UnitUseAbility command",
                 ["caster"] = wizard.UniqueId, ["recipient"] = flyer.UniqueId, ["mainCharacter"] = Game.Instance.Player.MainCharacter.Value?.UniqueId, ["availableBefore"] = 1,
             });
-            Check("fly cast: the effect gives no flight in this stage and the target stays on the ground",
-                !product.FlyEffectIsFlightSource(flyer) && product.ActiveFlightSource(flyer) == null && flyer.FlyHeight == heightBefore && flyer.FlyHeight == 0f,
+            // Stage B: the effect is the character's flight source, and casting alone does not lift it.
+            Check("fly cast: the effect is a flight source and the target stays on the ground until it takes off",
+                product.FlyEffectIsFlightSource(flyer) && product.ActiveFlightSource(flyer) != null && flyer.FlyHeight == heightBefore && flyer.FlyHeight == 0f && product.OwnedAltitude(flyer) == null,
                 new JObject { ["activeSource"] = product.ActiveFlightSource(flyer), ["flyHeight"] = flyer.FlyHeight });
             yield return Shot("s13-cast-wizard-on-ally");
 

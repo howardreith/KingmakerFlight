@@ -214,7 +214,7 @@ namespace KingmakerFlight.Native
         internal static string ClimbGate(UnitEntityData unit, float from, float rise)
         {
             LastWasPreview = false;
-            ManeuverCost cost = ManeuverCost.Of(0f, from, from + rise, new List<RouteBend>());
+            ManeuverCost cost = ManeuverCost.Of(0f, from, from + rise, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
             if (cost.CheckDc == null) return null;
             PilotCheckContext context = CheckContext(unit);
             string refusal = AimPlan.PilotCheckRefusal(cost, context);
@@ -535,7 +535,7 @@ namespace KingmakerFlight.Native
             object turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             long flight = FlightApi.FlightSerialOf(unit);
             ShownPanelRisk shown = panelShown;
-            ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>());
+            ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             int? shownModifier = modifier.Available ? modifier.Total : (int?)null;
             if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn) && Mathf.Abs(shown.From - from) < 0.001f
@@ -613,7 +613,7 @@ namespace KingmakerFlight.Native
         internal static string ClimbNote(UnitEntityData unit, float? from, float target)
         {
             if (!from.HasValue || target <= from.Value || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return null;
-            ManeuverCost cost = ManeuverCost.Of(0f, from.Value, target, new List<RouteBend>());
+            ManeuverCost cost = ManeuverCost.Of(0f, from.Value, target, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
             if (cost.CheckDc == null) return null;
             PilotCheckContext context = CheckContext(unit);
             string refusal = AimPlan.PilotCheckRefusal(cost, context);

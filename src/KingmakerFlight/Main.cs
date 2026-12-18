@@ -43,6 +43,8 @@ namespace KingmakerFlight
             Log("Ground hazard guard: " + GroundHazardGuard.Status + ".");
             WingsActionBar.Install(modEntry.Info.Id);
             Log("Wings action: " + WingsActionBar.Status + ".");
+            FlyActionBar.Install(modEntry.Info.Id);
+            Log("Fly command: " + FlyActionBar.Status + ".");
             FlightAim.Install(modEntry.Info.Id);
             DestinationBindings.Install(modEntry.Info.Id);
             Log("Flight aim: " + FlightAim.Status + ".");
@@ -209,13 +211,15 @@ namespace KingmakerFlight
                     Log((hazardRemoved ? "Ground hazard guard " : "Unload refused: ground hazard guard ") + GroundHazardGuard.Status + ".");
                     bool wingsRemoved = WingsActionBar.Remove();
                     Log((wingsRemoved ? "Wings action " : "Unload refused: Wings action ") + WingsActionBar.Status + ".");
+                    bool flyRemoved = FlyActionBar.Remove();
+                    Log((flyRemoved ? "Fly command " : "Unload refused: Fly command ") + FlyActionBar.Status + ".");
                     bool aimRemoved = FlightAim.Remove() & DestinationBindings.Remove();
                     Log((aimRemoved ? "Flight aim " : "Unload refused: Flight aim ") + FlightAim.Status + ".");
                     bool spellRemoved = FlySpell.Remove();
                     Log((spellRemoved ? "Fly spell hooks removed." : "Unload refused: a Fly spell hook remains."));
                     bool turnsRemoved = TurnLifecycle.Remove();
                     Log((turnsRemoved ? "Turn lifecycle " : "Unload refused: turn lifecycle ") + TurnLifecycle.Status + ".");
-                    return removed && floorsRemoved && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved && spellRemoved;
+                    return removed && floorsRemoved && guardRemoved && hazardRemoved && wingsRemoved && flyRemoved && aimRemoved && turnsRemoved && spellRemoved;
                 });
             return done;
         }
