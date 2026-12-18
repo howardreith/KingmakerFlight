@@ -48,6 +48,9 @@ namespace KingmakerFlight.Native
 
             // The owner's write was refused: why (the guarded release then decides; this is not a landing).
             public string Refused;
+
+            // Frames waited for a pending placement after the release.
+            public int PendingFrames;
         }
 
         private sealed class Listener : IUnitBuffHandler
@@ -205,7 +208,12 @@ namespace KingmakerFlight.Native
                 // Released by something else meanwhile (death, area change, unload, another writer): the descent is over.
                 if (FlightApi.Controller?.FlightSerial(d.UnitId) != d.Serial || d.Unit == null)
                 {
-                    Finish(d, d.Refused != null ? "stopped: " + d.Refused + "; released by the guarded release" : d.Bottom ? "landed" : "released by another cause");
+                    // The flight has been let go: its outcome is what the release did. A placement still pending is waited
+                    // for; "landed" only once the character is on the ground and no longer held (Codex R1-F6).
+                    if (d.Unit != null && FlightApi.LandingPending(d.Unit) && d.PendingFrames++ < 600) continue;
+                    bool placed = d.Unit != null && !FlightApi.OwnedAltitude(d.Unit).HasValue && d.Unit.FlyHeight <= 0.001f && !FlightApi.LandingPending(d.Unit);
+                    Finish(d, d.Refused != null ? "stopped: " + d.Refused + "; released by the guarded release" + (placed ? ", on the ground" : ", placement not confirmed")
+                        : d.Bottom ? (placed ? "landed" : "released at the bottom, placement not confirmed") : "released by another cause");
                     continue;
                 }
 

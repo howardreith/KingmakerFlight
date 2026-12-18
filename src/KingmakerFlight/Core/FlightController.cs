@@ -695,6 +695,9 @@ namespace KingmakerFlight.Core
         /// <summary><see cref="TryDescendTo"/>'s answer when the floor's clearance is reached below the minimum height: contact.</summary>
         public const string DescentContact = "the ground is reached";
 
+        /// <summary>The height below which a magical descent's floor-clearance refusal is contact (one frame's step and more).</summary>
+        public const float DescentContactMetres = 0.15f;
+
         private string SetAltitude(IFlightBody body, float altitude, bool descent)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
@@ -709,8 +712,9 @@ namespace KingmakerFlight.Core
             if (descent ? altitude < 0f || altitude > Limits.Maximum : !Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
             string floorRefusal = (record.Body as IFloorClearance)?.CheckHeight(altitude);
-            // A magical descent's write in its last half metre that the floor's clearance refuses has reached the ground.
-            if (floorRefusal != null) return descent && altitude < Limits.Minimum ? DescentContact : floorRefusal;
+            // A magical descent's write within a few centimetres of the support that the floor's clearance refuses has reached
+            // the ground; higher up (a missing or unsafe floor) it is a refusal like any other (Codex R1-F6).
+            if (floorRefusal != null) return descent && altitude <= DescentContactMetres ? DescentContact : floorRefusal;
             // Re-checked at the write boundary: a hook in the carrier read may have ended the source without calling Flight
             // (Codex round 16).
             if (SourceGone(record))
