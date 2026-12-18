@@ -136,14 +136,15 @@ namespace KingmakerFlight.Native
         public const float MoveActionSeconds = 3f;
 
         /// <summary>
-        /// One normal move, in metres: the unit's current effective speed (UnitEntityData.CurrentSpeedMps, which reflects
-        /// conditions such as entanglement) over one move action. For an unhindered unit it equals the Speed stat.
+        /// One normal move, in metres: the unit's current effective flight speed over one move action. For the Wings that is
+        /// UnitEntityData.CurrentSpeedMps (which reflects conditions such as entanglement; for an unhindered unit the Speed
+        /// stat); airborne on the Fly spell, or about to take off on it, the spell's 60 or 40 ft (Codex R1-F2).
         /// </summary>
         public static float? NormalMoveMetres(UnitEntityData unit)
         {
             try
             {
-                float metres = unit.CurrentSpeedMps * MoveActionSeconds;
+                float metres = FlightApi.FlightSpeedMps(unit) * MoveActionSeconds;
                 return metres > 0f ? metres : (float?)null;
             }
             catch (Exception)

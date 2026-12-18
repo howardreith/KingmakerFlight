@@ -296,6 +296,9 @@ namespace KingmakerFlight.Core
         /// </summary>
         public ManeuverCost Pilot;
 
+        /// <summary>The terms the quote was made on (speed, source, flight, turn: FlightApi.OrderTerms), or null when not read.</summary>
+        public string Terms;
+
         /// <summary>The flyer's Fly modifier the check would be rolled with (null: none needed or none readable).</summary>
         public FlyModifier PilotModifier;
 
@@ -361,6 +364,11 @@ namespace KingmakerFlight.Core
 
         public const string OrderChanged = "the order is no longer the one that was shown; check it again";
 
+        public const string TermsChanged = "the order's speed, source or turn changed since it was shown; nothing was done: check it again";
+
+        /// <summary>The terms the label showed (speed, source, flight, turn), or null.</summary>
+        public string Terms;
+
         public float FromHeight;
         public float ToHeight;
         public AimSequence Sequence;
@@ -396,7 +404,7 @@ namespace KingmakerFlight.Core
             CheckDc = shown.Pilot?.CheckDc, ShownRefusal = shown.Refusal,
             CheckModifier = shown.PilotModifier != null && shown.PilotModifier.Available ? shown.PilotModifier.Total : (int?)null,
             CheckKeys = shown.Pilot?.Reasons.Select(r => r.Key).Distinct().ToArray(),
-            ShownSustain = shown.ProjectedSustain, ShownSustainChance = shown.ProjectedChance,
+            ShownSustain = shown.ProjectedSustain, ShownSustainChance = shown.ProjectedChance, Terms = shown.Terms,
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -421,6 +429,8 @@ namespace KingmakerFlight.Core
             if (heightInstructedSince) return HeightInstructed;
             if (!heightNow.HasValue || Math.Abs(heightNow.Value - FromHeight) > 0.001f) return HeightChanged;
             if (ShownRefusal != null) return ShownRefusal;
+            // The speed it was priced at, its source, its flight and its turn are part of the approval (Codex R1-F3).
+            if (Terms != null && !string.Equals(now.Terms, Terms, StringComparison.Ordinal)) return TermsChanged;
             if (now.Sequence != Sequence || Math.Abs(now.ToHeight - ToHeight) > 0.001f || (now.Charged && !Charged)) return OrderChanged;
             if (now.Charged && now.CostMetres > CostMetres + CostRounding)
                 return "the order would cost more than was shown (" + FlightPanelText.Feet(now.CostMetres) + ", shown " + FlightPanelText.Feet(CostMetres) + "): the character has moved; check it again";

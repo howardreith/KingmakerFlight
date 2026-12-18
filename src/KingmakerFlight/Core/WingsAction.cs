@@ -25,6 +25,12 @@ namespace KingmakerFlight.Core
     /// <summary>The facts one Wings click is decided on, read from the game at the click.</summary>
     public struct WingsClickState
     {
+        /// <summary>
+        /// Airborne on another source than the Wings (Sprint 13: the Fly spell): the refusal the Wings action gives, which
+        /// neither lands nor changes that flight (Codex R1-F4). Null otherwise.
+        /// </summary>
+        public string OtherSourceFlight;
+
         /// <summary>Flight accepts new orders (the mod is enabled and its controls exist).</summary>
         public bool FlightActive;
 
@@ -57,6 +63,9 @@ namespace KingmakerFlight.Core
     public struct WingsPress
     {
         public WingsClick Decision;
+
+        /// <summary>The order's terms at the press (speed, source, flight, turn: Codex R1-F3), or null when not read.</summary>
+        public string Terms;
 
         /// <summary>The owned altitude at the press (null: on the ground).</summary>
         public float? From;
@@ -93,6 +102,12 @@ namespace KingmakerFlight.Core
                 return WingsClick.Busy;
             }
 
+            if (state.Airborne && state.OtherSourceFlight != null)
+            {
+                refusal = state.OtherSourceFlight;
+                return WingsClick.Refuse;
+            }
+
             if (state.Airborne) return WingsClick.Land;
             if (state.SourceActive) return WingsClick.TakeOff;
             if (state.ToggleOn)
@@ -123,7 +138,8 @@ namespace KingmakerFlight.Core
         public static bool PressHolds(WingsPress pressed, WingsPress now) =>
             pressed.Decision == now.Decision && pressed.Allowed == now.Allowed
             && pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value)
-            && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f;
+            && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f
+            && string.Equals(pressed.Terms, now.Terms, System.StringComparison.Ordinal);
 
         /// <summary>The icon's light: on exactly when Flight holds the character airborne.</summary>
         public static bool Lit(bool flightActive, bool airborne) => flightActive && airborne;

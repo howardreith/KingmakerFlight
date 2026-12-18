@@ -60,6 +60,13 @@ namespace KingmakerFlight.Core
         /// </summary>
         public string TakeoffRefusal;
 
+        /// <summary>
+        /// The Fly spell's takeoff (Sprint 13): above the minimum height a takeoff is the takeoff to that height, priced on
+        /// its own, plus the climb from there at this factor per metre. Zero (the Wings, as before): the takeoff costs its
+        /// height, metre for metre.
+        /// </summary>
+        public float TakeoffClimbFactor;
+
         /// <summary>The descent cost factor in effect (1 when unset).</summary>
         public float DescentShare => DescentFactor > 0f ? DescentFactor : 1f;
 
@@ -352,7 +359,8 @@ namespace KingmakerFlight.Core
             {
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
                 if (context.TakeoffRefusal != null) return Result(context.TakeoffRefusal);
-                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, target, () => Controller.TryTakeOff(body, target, context.Source), out float takeoffSpent, out MovementReceipt takeoffReceipt);
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffMetres(target, context), () => Controller.TryTakeOff(body, target, context.Source),
+                    out float takeoffSpent, out MovementReceipt takeoffReceipt, target);
                 return Result(refusal, takeoffSpent, takeoffReceipt);
             }
 
@@ -381,6 +389,10 @@ namespace KingmakerFlight.Core
 
         private static string AlreadyAt(float altitude) => "already flying at " + altitude.ToString("0.0") + " m";
 
+        /// <summary>The movement a takeoff to <paramref name="target"/> costs (see <see cref="ControlContext.TakeoffClimbFactor"/>).</summary>
+        private float TakeoffMetres(float target, ControlContext context) =>
+            context.TakeoffClimbFactor <= 0f || target <= TakeoffAltitude ? target : TakeoffAltitude + (target - TakeoffAltitude) * context.TakeoffClimbFactor;
+
         /// <summary>
         /// What <see cref="ExecuteTo"/> would do with <paramref name="target"/> now (null lands), and what it would cost,
         /// without changing anything. The refusals and their order are those of the command itself; the controller's own
@@ -404,7 +416,7 @@ namespace KingmakerFlight.Core
                 return quote;
             }
 
-            quote.Metres = !target.HasValue ? current.GetValueOrDefault() : Math.Abs(target.Value - current.GetValueOrDefault());
+            quote.Metres = !target.HasValue ? current.GetValueOrDefault() : current.HasValue ? Math.Abs(target.Value - current.Value) : TakeoffMetres(target.Value, context);
             // A climb from the air costs ClimbFactor per metre (the pilot's half-speed ascent); a takeoff never. A descent or a
             // landing costs the source's share per metre.
             if (target.HasValue && current.HasValue && target.Value > current.Value) quote.Metres *= context.ClimbFactor;
@@ -430,7 +442,7 @@ namespace KingmakerFlight.Core
                     quote.RemainingSeconds = context.Budget.RemainingSeconds(body.Id);
                     quote.CostSeconds = CombatMovement.CostSeconds(quote.Metres, quote.SpeedMetresPerSecond);
                     movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds,
-                        target.HasValue && current.HasValue ? target.Value - current.Value : (float?)null);
+                        !target.HasValue ? current : current.HasValue ? target.Value - current.Value : target.Value);
                 }
                 else
                 {

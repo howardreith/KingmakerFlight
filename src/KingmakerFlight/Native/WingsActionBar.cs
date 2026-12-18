@@ -182,10 +182,12 @@ namespace KingmakerFlight.Native
         public static int HeldChangeRefusals { get; private set; }
 
         /// <summary>What a click on the unit's Wings action would do now: the order, the height it starts from and its cost.</summary>
-        private static WingsPress Snapshot(UnitEntityData unit, ActivatableAbility ability)
+        private static WingsPress Snapshot(UnitEntityData unit, ActivatableAbility ability) => FlightSourceRegistry.WithWingsOnly(() => SnapshotOnWings(unit, ability));
+
+        private static WingsPress SnapshotOnWings(UnitEntityData unit, ActivatableAbility ability)
         {
             WingsClickState state = State(unit, ability, diagnose: false);
-            var shown = new WingsPress { Decision = WingsAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(unit) };
+            var shown = new WingsPress { Decision = WingsAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(unit), Terms = FlightApi.OrderTerms(unit) };
             if (shown.Decision != WingsClick.TakeOff && shown.Decision != WingsClick.ActivateThenTakeOff && shown.Decision != WingsClick.Land) return shown;
             float? target = state.Airborne ? (float?)null : Main.TakeoffAltitude;
             FlightQuote quote = shown.Decision == WingsClick.ActivateThenTakeOff ? FlightApi.QuoteAssumingSource(unit, target) : FlightApi.Quote(unit, target);
@@ -346,7 +348,7 @@ namespace KingmakerFlight.Native
             try
             {
                 if (!Handles(__instance)) return;
-                __result = WingsAction.Lit(true, FlightApi.IsHeldAirborne(__instance.Unit));
+                __result = WingsAction.Lit(true, FlightApi.IsHeldAirborne(__instance.Unit) && !FlightApi.FlyingOnSpell(__instance.Unit));
             }
             catch (Exception)
             {
@@ -362,7 +364,7 @@ namespace KingmakerFlight.Native
             {
                 var slot = __instance?.MechanicSlot as MechanicActionBarSlotActivableAbility;
                 if (!Handles(slot) || __instance.ActiveMark == null) return;
-                bool lit = WingsAction.Lit(true, FlightApi.IsHeldAirborne(slot.Unit));
+                bool lit = WingsAction.Lit(true, FlightApi.IsHeldAirborne(slot.Unit) && !FlightApi.FlyingOnSpell(slot.Unit));
                 GameObject mark = __instance.ActiveMark.gameObject;
                 if (mark.activeSelf != lit) mark.SetActive(lit);
             }
@@ -441,7 +443,13 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>The facts the click and the hint are decided on.</summary>
-        internal static WingsClickState State(UnitEntityData unit, ActivatableAbility ability, bool diagnose = true)
+        internal static WingsClickState State(UnitEntityData unit, ActivatableAbility ability, bool diagnose = true) =>
+            FlightSourceRegistry.WithWingsOnly(() => StateOnWings(unit, ability, diagnose));
+
+        /// <summary>The refusal of the Wings action on a flight held by the Fly spell (Codex R1-F4).</summary>
+        internal const string OnFlySpell = "flying on the Fly spell; land with its own Fly command first";
+
+        private static WingsClickState StateOnWings(UnitEntityData unit, ActivatableAbility ability, bool diagnose)
         {
             bool landing = FlightApi.LandingPending(unit);
             bool waiting = TakeoffPending(unit);
@@ -455,6 +463,7 @@ namespace KingmakerFlight.Native
                 PendingWhat = waiting ? "taking off" : landing ? "landing" : transition,
                 SourceActive = FlightSourceRegistry.ActiveSource(unit) != null,
                 ToggleOn = ability != null && ability.IsOn,
+                OtherSourceFlight = FlightApi.FlyingOnSpell(unit) ? OnFlySpell : null,
             };
             if (ability != null && !ability.IsOn && !ability.IsAvailable)
                 state.ToggleUnavailable = !ability.IsAvailableByResources ? "it has no uses left" : "its requirements are not met";
@@ -466,7 +475,9 @@ namespace KingmakerFlight.Native
         /// A click on the unit's Wings action: true when Flight handled it (the game's toggle must not run), false for the
         /// game's own behaviour. Every order goes through FlightApi.ExecuteTo, the panel's and controller's command path.
         /// </summary>
-        internal static bool Click(UnitEntityData unit, ActivatableAbility ability)
+        internal static bool Click(UnitEntityData unit, ActivatableAbility ability) => FlightSourceRegistry.WithWingsOnly(() => ClickOnWings(unit, ability));
+
+        private static bool ClickOnWings(UnitEntityData unit, ActivatableAbility ability)
         {
             if (unit == null || SourceOf(ability) == null) return false;
             // A pointer click is bound to its press: the order, the height and the cost the press showed must still hold
@@ -563,7 +574,9 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>Per frame: the press gesture, and a takeoff waiting for its Wings (proceeds once they count, else refused).</summary>
-        internal static void Tick()
+        internal static void Tick() => FlightSourceRegistry.WithWingsOnly(TickOnWings);
+
+        private static void TickOnWings()
         {
             TrackPress();
             if (hovered != null && hovered.gameObject == null) hovered = null;
@@ -718,7 +731,9 @@ namespace KingmakerFlight.Native
         public static int LastDrawnFrame { get; private set; } = -1;
 
         /// <summary>The next click's order and cost (or refusal) for a unit's Wings action; the order is quoted only when actionable.</summary>
-        internal static string Hint(UnitEntityData unit, ActivatableAbility ability)
+        internal static string Hint(UnitEntityData unit, ActivatableAbility ability) => FlightSourceRegistry.WithWingsOnly(() => HintOnWings(unit, ability));
+
+        private static string HintOnWings(UnitEntityData unit, ActivatableAbility ability)
         {
             if (unit == null || ability == null) return null;
             WingsClickState state = State(unit, ability);

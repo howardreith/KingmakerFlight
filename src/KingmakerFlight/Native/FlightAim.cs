@@ -1465,6 +1465,7 @@ namespace KingmakerFlight.Native
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null, FlightApi.RatesOf(state.Unit));
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
             if (pilot != null) FlightPilot.ProjectInto(state.Unit, ref quote);
+            quote.Terms = FlightApi.OrderTerms(state.Unit);
             return quote;
         }
 

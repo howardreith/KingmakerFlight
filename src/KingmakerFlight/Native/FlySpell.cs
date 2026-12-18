@@ -55,6 +55,13 @@ namespace KingmakerFlight.Native
         /// <summary>Set only by an accepted lab request (<see cref="RequestFromLab"/>) before the library loads.</summary>
         internal static bool LabRequested { get; private set; }
 
+        /// <summary>
+        /// Whether a Fly effect may be a flight source in this process (Codex R1-F6). Until spell flight is complete (its end
+        /// in flight, its saves) it is admitted only in a native lab run whose request was accepted: in any other game a
+        /// recognized effect (Call of the Wild's included) is only recognized, never flown on, and no command is drawn for it.
+        /// </summary>
+        internal static bool FlightAdmitted => LabRequested;
+
         /// <summary>The isolated test copy's own company identity (the native lab's profile isolation), and its request argument.</summary>
         private const string LabCompany = "KMFlightTest";
         private const string LabRequestArgument = "-kmfRequest=";

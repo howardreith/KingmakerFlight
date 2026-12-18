@@ -59,21 +59,27 @@ namespace KingmakerFlight.Native
         private static string shownPlanUnit;
         private static float? shownPlanFrom;
         private static float? shownPlanTarget;
+        private static string shownPlanTerms;
         private static int shownPlanAllowedSince = int.MaxValue;
 
         /// <summary>Confirmations under the pilot of a plan not yet on screen as allowed: only shown, nothing carried out.</summary>
         internal static int UnseenConfirmations;
 
+        /// <summary>Confirmations refused because the plan's terms changed since it was shown (Codex R1-F3).</summary>
+        internal static int StaleTermConfirmations;
+
         private static bool SameHeight(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b.Value) < 0.001f);
 
         private static void NoteShownPlan(float? from, float? target, bool allowed)
         {
-            bool same = shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, from) && SameHeight(shownPlanTarget, target);
+            string terms = FlightApi.OrderTerms(unit);
+            bool same = shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, from) && SameHeight(shownPlanTarget, target) && string.Equals(shownPlanTerms, terms, StringComparison.Ordinal);
             if (!same)
             {
                 shownPlanUnit = unit.UniqueId;
                 shownPlanFrom = from;
                 shownPlanTarget = target;
+                shownPlanTerms = terms;
                 shownPlanAllowedSince = int.MaxValue;
             }
 
@@ -301,7 +307,7 @@ namespace KingmakerFlight.Native
             if (FlightInput.CurrentCombatMode() == CombatMode.TurnBased && budget.IsActing(unit.UniqueId))
                 movement = "  Movement left: " + FlightPanelText.Feet(Math.Max(0f, budget.RemainingSeconds(unit.UniqueId)) * budget.SpeedMetresPerSecond(unit.UniqueId)) + ".";
             state.text = owned.HasValue
-                ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")." + movement
+                ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")" + (FlightApi.BoundSourceLabel(unit) is string on ? " on " + on : "") + "." + movement
                 : SourceName() + ": can fly." + movement;
             climbNote = null;
 
@@ -410,6 +416,14 @@ namespace KingmakerFlight.Native
             {
                 UnseenConfirmations++;
                 return unit.CharacterName + ": this order was not on screen yet; check it and confirm again.";
+            }
+
+            // The plan's terms (speed, source, flight, turn) as shown are part of the confirmation (Codex R1-F3): a plan shown
+            // on other terms, such as a grounded plan whose Fly effect was replaced, is not carried out.
+            if (shownPlanUnit == unit.UniqueId && shownPlanTerms != null && !string.Equals(shownPlanTerms, FlightApi.OrderTerms(unit), StringComparison.Ordinal))
+            {
+                StaleTermConfirmations++;
+                return unit.CharacterName + ": " + AimApproval.TermsChanged + ".";
             }
 
             // The panel's (and the controller's) confirmation: under the pilot it is for the risk the panel showed.

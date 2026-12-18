@@ -75,6 +75,94 @@ namespace KingmakerFlight.Tests
             Assert.True(land.Accepted, "landing: " + land);
         }
 
+        public static void ASpellTakeoffIsChargedAtTheSpellsSpeedAndAHigherOneClimbsAtItsRate()
+        {
+            // Codex R1-F1: the budget's speed is the flight's (the harness's fake: 60 ft while the ground speed is 30 ft).
+            var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);
+            var body = new FakeBody("flyer");
+            var budget = new FakeBudget { ActingId = "flyer", Remaining = 6f, Speed = 6.096f };
+            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, AscentFactor = 2f, DescentFactor = 0.5f, Source = "FlyBuff#1", TakeoffClimbFactor = 2f };
+            FlightQuote high = controls.Quote(body, 1.5f, context);
+            Assert.Near(2.5f, high.CostMetres, "a takeoff to 1.5 m on the spell is the 0.5 m takeoff plus 1 m of climb at twice its rise");
+            Assert.True(controls.ExecuteTo(body, 1.5f, context).Accepted, "carried out");
+            Assert.Near(2.5f / 6.096f, budget.Spent.Sum(), "charged 2.5 m at the spell's speed");
+            var fresh = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);
+            Assert.Near(0.5f, fresh.Quote(new FakeBody("flyer"), 0.5f, context).CostMetres, "the 0.5 m takeoff alone is priced on its own");
+            var wings = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = new FakeBudget { ActingId = "w", Remaining = 6f, Speed = 9.144f }, Source = "BuffWingsDraconicRed#1" };
+            Assert.Near(1.5f, controls.Quote(new FakeBody("w"), 1.5f, wings).CostMetres, "the Wings' takeoff still costs its height, metre for metre");
+            var poor = new FakeBudget { ActingId = "flyer", Remaining = 0.05f, Speed = 6.096f };
+            FlightQuote refused = controls.Quote(new FakeBody("flyer"), 0.5f, new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = poor, Source = "FlyBuff#1", TakeoffClimbFactor = 2f });
+            Assert.True(!refused.Allowed, "0.30 m of movement left does not buy the 0.5 m takeoff: " + refused.Refusal);
+        }
+
+        public static void ATurnBegunOnTheGroundIsJudgedAtTheSpellsSpeedOnceItFlies()
+        {
+            // Codex R1-F2: 6 m flown on a 60 ft spell flyer whose ground speed is 30 ft.
+            var travel = new TurnTravel("flyer", new object(), 9.144f);
+            travel.AddFlight(6f);
+            Assert.Equal(SustainKind.Routine, travel.Sustain(true, false), "judged at the ground's 30 ft, 6 m is more than half a move");
+            travel.FlightBegan(18.288f);
+            Assert.Equal(SustainKind.SlowFlight, travel.Sustain(true, false), "at the spell's 60 ft, 6 m is under half a move: slow flight");
+            Assert.Near(6f, travel.AirborneMetres, "the distance flown is kept");
+            travel.FlightBegan(null);
+            Assert.Near(18.288f, travel.NormalMoveMetres.Value, "an unreadable speed leaves the threshold as it was");
+            var exactlyHalf = new TurnTravel("flyer", new object(), 18.288f);
+            exactlyHalf.AddFlight(9.144f);
+            Assert.Equal(SustainKind.SlowFlight, exactlyHalf.Sustain(true, false), "exactly half a move is still slow flight");
+            var above = new TurnTravel("flyer", new object(), 18.288f);
+            above.AddFlight(9.3f);
+            Assert.Equal(SustainKind.Routine, above.Sustain(true, false), "above half a move is routine");
+        }
+
+        public static void AnApprovalOrAHeldPressOnOtherTermsIsNotCarriedOut()
+        {
+            // Codex R1-F3: the speed, source, flight and turn an order was shown on are part of its approval.
+            var shown = new AimQuote { FromHeight = 3f, ToHeight = 3f, Sequence = AimSequence.MoveOnly, Charged = true, CostMetres = 5f, Terms = "6.096|FlyBuff#1|7|12" };
+            AimApproval approval = AimApproval.Of(shown);
+            Assert.Null(approval.Refusal(shown, 3f, false), "the same order on the same terms");
+            AimQuote slower = shown;
+            slower.Terms = "4.064|FlyBuff#1|7|12";
+            Assert.Equal(AimApproval.TermsChanged, approval.Refusal(slower, 3f, false), "60 ft became 40 ft, still affordable: not carried out");
+            AimQuote replaced = shown;
+            replaced.Terms = "6.096|FlyBuff#2|7|12";
+            Assert.Equal(AimApproval.TermsChanged, approval.Refusal(replaced, 3f, false), "another effect");
+            AimQuote nextTurn = shown;
+            nextTurn.Terms = "6.096|FlyBuff#1|7|13";
+            Assert.Equal(AimApproval.TermsChanged, approval.Refusal(nextTurn, 3f, false), "another turn");
+            var press = new WingsPress { Decision = WingsClick.TakeOff, Allowed = true, Charged = true, CostMetres = 0.5f, Terms = "6.096|FlyBuff#1|ground|12" };
+            WingsPress later = press;
+            later.Terms = "6.096|FlyBuff#1|ground|13";
+            Assert.True(WingsAction.PressHolds(press, press), "the same press holds");
+            Assert.True(!WingsAction.PressHolds(press, later), "a press held across a turn does not");
+        }
+
+        public static void TheWingsActionRefusesAFlightOnTheSpell()
+        {
+            // Codex R1-F4: the Wings action neither lands nor changes a flight held by the Fly spell.
+            var state = new WingsClickState { FlightActive = true, PartyControllable = true, Airborne = true, SourceActive = true, ToggleOn = true, OtherSourceFlight = "flying on the Fly spell; land with its own Fly command first" };
+            Assert.Equal(WingsClick.Refuse, WingsAction.Decide(state, out string refusal), "refused");
+            Assert.True(refusal.Contains("Fly spell"), refusal);
+            state.OtherSourceFlight = null;
+            Assert.Equal(WingsClick.Land, WingsAction.Decide(state, out string _), "a flight on the Wings lands as before");
+        }
+
+        public static void AnUnaffordableLandingNamesItsWholeDropAndItsHalfCost()
+        {
+            // Codex R1-F7: from 3 m on the spell with less than 1.5 m left, the quote names the 3 m drop and the 1.5 m cost.
+            var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);
+            var body = new FakeBody("flyer");
+            var budget = new FakeBudget { ActingId = "flyer", Remaining = 10f, Speed = 6.096f };
+            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, AscentFactor = 2f, DescentFactor = 0.5f, Source = "FlyBuff#1" };
+            Assert.True(controls.ExecuteTo(body, 3f, context).Accepted, "at 3 m");
+            budget.Remaining = 1.2f / 6.096f;
+            FlightQuote quote = controls.Quote(body, null, context);
+            string expected = CombatMovement.Affordability(1.5f, 6.096f, budget.Remaining, 3f);
+            Assert.Equal(expected, quote.Refusal, "the quote's refusal");
+            ControlResult land = controls.Execute(body, FlightCommand.Land, context);
+            Assert.Equal(expected, land.Refusal, "the landing's own refusal is the same text");
+            Assert.True(quote.Refusal.StartsWith("not enough movement left: 9.8 ft of altitude needs 4.9 ft of movement"), quote.Refusal);
+        }
+
         public static void AnOverloadRefusesOnlyTheTakeoff()
         {
             var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);

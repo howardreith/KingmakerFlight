@@ -85,10 +85,20 @@ namespace KingmakerFlight.Core
         public object Turn { get; internal set; }
 
         /// <summary>
-        /// One normal move, sampled once when the turn was first seen (a speed change later in the turn does not move the
-        /// threshold), or null when it could not be read: unknown, never zero.
+        /// One normal move, sampled when the turn was first seen and again when a flight begins in it (the flight's own source
+        /// decides its speed: a turn begun on the ground and flown on the Fly spell is judged at the spell's speed). Any other
+        /// speed change in the turn does not move the threshold. Null when it could not be read: unknown, never zero.
         /// </summary>
-        public float? NormalMoveMetres { get; }
+        public float? NormalMoveMetres { get; private set; }
+
+        /// <summary>
+        /// A flight begins in this turn (a takeoff): its normal move, read at that flight's speed, becomes the threshold. The
+        /// distance flown, the failures and the bends recorded so far are kept.
+        /// </summary>
+        public void FlightBegan(float? normalMoveMetres)
+        {
+            if (normalMoveMetres.HasValue && normalMoveMetres.Value > 0f) NormalMoveMetres = normalMoveMetres;
+        }
 
         public float? HalfSpeedMetres => NormalMoveMetres / 2f;
 

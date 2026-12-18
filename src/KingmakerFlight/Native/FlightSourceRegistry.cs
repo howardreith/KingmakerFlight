@@ -221,10 +221,11 @@ namespace KingmakerFlight.Native
             // An explicit source action (the recipient's Fly command) takes off on exactly the effect it names, if it is valid.
             Buff preferred = Preferred;
             if (preferred != null) return valid.Contains(preferred) ? preferred : null;
-            // Generic commands (keys, aim, panel, controller, the Wings icon): the Wings first, exactly as before Sprint 13;
-            // the Fly spell only when no Wings source is active, and then the effect with the most time left (storage order
-            // on a tie).
+            // Generic commands (keys, aim, panel, controller): the Wings first, exactly as before Sprint 13; the Fly spell only
+            // when no Wings source is active, and then the effect with the most time left (storage order on a tie). The Wings
+            // action itself chooses among the Wings only (Codex R1-F4).
             List<Buff> wings = valid.Where(b => FlySpell.SourceOf(b) == null).ToList();
+            if (wingsOnly) valid = wings;
             if (wings.Count > 0)
             {
                 if (!FlightApi.PilotEnabled) return wings.FirstOrDefault();
@@ -239,6 +240,22 @@ namespace KingmakerFlight.Native
         }
 
         [ThreadStatic] private static Buff preferred;
+
+        [ThreadStatic] private static bool wingsOnly;
+
+        /// <summary>
+        /// Runs one Wings-action step (its hint, press, click or delayed activation) with the Wings as the only sources a
+        /// takeoff may choose (Codex R1-F4): the Wings action never takes off on a Fly spell.
+        /// </summary>
+        internal static T WithWingsOnly<T>(Func<T> step)
+        {
+            bool earlier = wingsOnly;
+            wingsOnly = true;
+            try { return step(); }
+            finally { wingsOnly = earlier; }
+        }
+
+        internal static void WithWingsOnly(Action step) => WithWingsOnly<bool>(() => { step(); return true; });
 
         /// <summary>The source an explicit source action asked for, for the command being prepared now (null: none).</summary>
         internal static Buff Preferred => preferred;
@@ -264,7 +281,8 @@ namespace KingmakerFlight.Native
             List<Buff> found = WingsSources(unit);
             try
             {
-                foreach (FlySpell.Effect effect in FlySpell.EffectsOn(unit))
+                // Fly effects only where spell flight is admitted (Codex R1-F6: an authorized lab run until it is complete).
+                foreach (FlySpell.Effect effect in FlySpell.FlightAdmitted ? FlySpell.EffectsOn(unit) : Enumerable.Empty<FlySpell.Effect>())
                     if (effect.Active && !effect.Suppressed) found.Add(effect.Buff);
             }
             catch (Exception exception)
@@ -342,7 +360,7 @@ namespace KingmakerFlight.Native
             {
                 if (!SafeBuffs(unit).Contains(buff)) return false;
                 // A Fly spell effect: the same exact instance, still the recognized spell's, active and unsuppressed.
-                if (FlySpell.SourceOf(buff) != null) return buff.Active && !buff.IsSuppressed;
+                if (FlySpell.SourceOf(buff) != null) return FlySpell.FlightAdmitted && buff.Active && !buff.IsSuppressed;
                 BlueprintBuff blueprint = buff.Blueprint;
                 FlightSource source = FlightSources.ByBuffGuid(blueprint?.AssetGuid);
                 if (source == null || !buff.Active || buff.IsSuppressed) return false;

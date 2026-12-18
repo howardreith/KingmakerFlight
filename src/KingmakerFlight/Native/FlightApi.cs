@@ -684,8 +684,9 @@ namespace KingmakerFlight.Native
         /// source instance it took off on.
         /// </summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
-            // Under the pilot a takeoff follows its rules (no takeoff after a five-foot step): the command path.
-            unit != null && PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+            // Under the pilot a takeoff follows its rules (no takeoff after a five-foot step): the command path. So does a
+            // takeoff on the Fly spell (its overload refusal, its takeoff and climb prices; Codex R1-F1).
+            unit != null && (PilotAppliesTo(unit, FlightInput.CurrentCombatMode()) || Active && FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null)
                 ? ExecuteTo(unit, altitude, null).Refusal
                 : Guarded(() =>
             {
@@ -879,13 +880,16 @@ namespace KingmakerFlight.Native
                 ? ExecuteTo(unit, altitude, OwnedAltitude(unit)).Refusal
                 : Guarded(() =>
             {
-                // The height change at the flight source's own rates (the Wings: one metre per metre; the Fly spell: a climb
-                // twice its rise, a descent half its drop).
-                float rise = unit == null ? 0f : altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude);
-                FlightRates rates = RatesOf(unit);
-                string refusal = CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
-                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, rise > 0f ? rise * rates.AscentFactor : rise * rates.DescentShare,
-                        () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
+                // Availability and the unit first (Codex R1-F8), then the height change at the flight source's own rates (the
+                // Wings: one metre per metre; the Fly spell: a climb twice its rise, a descent half its drop).
+                string refusal = CheckSourcesThen() ?? (!Active || Controller == null ? "flight is disabled" : unit == null ? "no unit" : null);
+                if (refusal == null)
+                {
+                    float rise = altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude);
+                    FlightRates rates = RatesOf(unit);
+                    refusal = CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, rise > 0f ? rise * rates.AscentFactor : rise * rates.DescentShare,
+                        () => Controller.TrySetAltitude(Find(unit), altitude), out float _);
+                }
                 // Carried out or refused, as for the player's commands (Prepared).
                 if (unit != null) FlightAim.HeightInstructed(unit);
                 return refusal;
@@ -1120,6 +1124,8 @@ namespace KingmakerFlight.Native
                 DescentFactor = RatesOf(unit).DescentShare,
                 // The Fly spell cannot lift an overloaded character (only a grounded unit's takeoff is refused with it).
                 TakeoffRefusal = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)) : null,
+                // On the spell a takeoff above the minimum height also climbs at the spell's rate (Codex R1-F1).
+                TakeoffClimbFactor = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? RatesOf(unit).AscentFactor : 0f,
                 // After a five-foot step (or in its mode) no movement but a landing (owner review of candidate 2).
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
@@ -1249,6 +1255,52 @@ namespace KingmakerFlight.Native
             string token = Controls.SourceOf(unit.UniqueId);
             if (token == null || FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token)) == null || !(Controller?.OwnedAltitude(unit.UniqueId)).HasValue) return null;
             return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit));
+        }
+
+        /// <summary>
+        /// The speed a flight's movement is measured at in turn-based combat (Codex R1-F1): airborne on the Fly spell its 60 or
+        /// 40 ft; on the ground with the spell as the source a takeoff would use now (the explicit command's effect, or the
+        /// generic choice), the same, so the takeoff is charged at the speed it flies; otherwise the unit's own current speed
+        /// (the Wings, exactly as before).
+        /// </summary>
+        internal static float FlightSpeedMps(UnitEntityData unit)
+        {
+            if (unit == null) return 0f;
+            float? airborne = FlySpellSpeed(unit);
+            if (airborne.HasValue) return airborne.Value;
+            if (Active && Controller != null && !Controller.OwnedAltitude(unit.UniqueId).HasValue && FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null)
+                return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit));
+            return unit.CurrentSpeedMps;
+        }
+
+        /// <summary>
+        /// The terms an order is shown and approved on (Codex R1-F3): the flight speed it is priced at, the exact source a
+        /// takeoff would use or the flight is bound to, the flight itself (its serial; "ground" before a takeoff) and the turn
+        /// (its serial in turn-based combat; "-" otherwise). An approval given on other terms is not carried out.
+        /// </summary>
+        internal static string OrderTerms(UnitEntityData unit)
+        {
+            if (unit == null) return null;
+            try
+            {
+                Kingmaker.UnitLogic.Buffs.Buff source = FlightSourceRegistry.ActiveSource(unit);
+                long? flight = Controller?.FlightSerial(unit.UniqueId);
+                TurnBased.Controllers.TurnController turn = Kingmaker.Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                return FlightSpeedMps(unit).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|" + (source == null ? "none" : source.Blueprint?.name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(source).ToString(System.Globalization.CultureInfo.InvariantCulture)) + "|"
+                    + (flight.HasValue ? flight.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "ground") + "|"
+                    + (turn != null && turn.Unit == unit ? TurnLifecycle.SerialOf(turn).ToString(System.Globalization.CultureInfo.InvariantCulture) : "-");
+            }
+            catch (Exception)
+            {
+                return "unreadable";
+            }
+        }
+
+        /// <summary>The source the unit's flight is bound to, for the player: "the Fly spell", "the Wings", or null on the ground.</summary>
+        internal static string BoundSourceLabel(UnitEntityData unit)
+        {
+            if (unit == null || !IsHeldAirborne(unit)) return null;
+            return FlyingOnSpell(unit) ? "the Fly spell" : "the Wings";
         }
 
         /// <summary>The airborne Fly speed in feet now, or null (tests: see <see cref="FlySpellSpeed"/>).</summary>

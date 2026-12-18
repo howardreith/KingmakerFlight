@@ -115,6 +115,7 @@ namespace KingmakerFlight.Native
             new KeyValuePair<MethodInfo, HarmonyPatchType>(setSlot, HarmonyPatchType.Prefix),
             new KeyValuePair<MethodInfo, HarmonyPatchType>(baseSpeed, HarmonyPatchType.Postfix),
             new KeyValuePair<MethodInfo, HarmonyPatchType>(dragSlot, HarmonyPatchType.Prefix),
+            new KeyValuePair<MethodInfo, HarmonyPatchType>(endDrag, HarmonyPatchType.Prefix),
         };
 
         internal static void Install(string harmonyId)
@@ -124,7 +125,8 @@ namespace KingmakerFlight.Native
             setSlot = typeof(UnitUISettings).GetMethod("SetSlot", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(MechanicActionBarSlot), typeof(int) }, null);
             baseSpeed = typeof(UnitEntityData).GetProperty("BaseSpeedMps", BindingFlags.Instance | BindingFlags.Public)?.GetGetMethod();
             dragSlot = typeof(ActionBarSlot).GetMethod("SetDragSlot", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(Kingmaker.UI.DragNDrop.DragNDropManager) }, null);
-            if (getSlot == null || setSlot == null || baseSpeed == null || dragSlot == null)
+            endDrag = typeof(ActionBarIndexSlot).GetMethod("EndDrag", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(UnityEngine.EventSystems.PointerEventData) }, null);
+            if (getSlot == null || setSlot == null || baseSpeed == null || dragSlot == null || endDrag == null || indexField == null || selectedSlotField == null)
             {
                 lifecycle.Unavailable("not installed: the bar's GetSlot or SetSlot, or the unit's base speed, was not found (nothing patched)");
                 return;
@@ -137,6 +139,7 @@ namespace KingmakerFlight.Native
                 harmony.Patch(setSlot, new HarmonyMethod(typeof(FlyActionBar).GetMethod(nameof(SetSlotPrefix), BindingFlags.NonPublic | BindingFlags.Static)), null, null);
                 harmony.Patch(baseSpeed, null, new HarmonyMethod(typeof(FlyActionBar).GetMethod(nameof(BaseSpeedPostfix), BindingFlags.NonPublic | BindingFlags.Static)), null);
                 harmony.Patch(dragSlot, new HarmonyMethod(typeof(FlyActionBar).GetMethod(nameof(DragPrefix), BindingFlags.NonPublic | BindingFlags.Static)), null, null);
+                harmony.Patch(endDrag, new HarmonyMethod(typeof(FlyActionBar).GetMethod(nameof(EndDragPrefix), BindingFlags.NonPublic | BindingFlags.Static)), null, null);
                 bool listed = Targets().All(t => Owned(t.Key, t.Value));
                 lifecycle.Installed(listed, "the Fly command's bar slot, its store guard and the spell's airborne speed installed" + (listed ? "" : " (not all listed)"));
             }
@@ -197,7 +200,7 @@ namespace KingmakerFlight.Native
         /// <summary>The command shown for the character now, or null.</summary>
         internal static FlyCommandSlot CommandFor(UnitEntityData unit)
         {
-            if (unit == null || !FlightApi.Active || !FlightInput.PartyControllable(unit)) return null;
+            if (unit == null || !FlightApi.Active || !FlySpell.FlightAdmitted || !FlightInput.PartyControllable(unit)) return null;
             Buff effect = EffectFor(unit);
             SpellSource spell = FlySpell.SourceOf(effect);
             if (spell == null) return null;
@@ -207,22 +210,32 @@ namespace KingmakerFlight.Native
             return command;
         }
 
-        /// <summary>The bar index the command shows in: the first slot the player left empty, or -1.</summary>
-        internal static int IndexFor(UnitEntityData unit)
+        /// <summary>
+        /// The bar index the command shows in: the first slot the player left empty; on a bar with no empty slot at all, the
+        /// bar's last slot, drawn over (Codex R1-F5: the command stays reachable, and that slot's own stored shortcut is kept
+        /// and shows again when the spell ends or a slot is freed); -1 when the bar is not built.
+        /// </summary>
+        internal static int IndexFor(UnitEntityData unit) => IndexFor(unit, out bool _);
+
+        internal static int IndexFor(UnitEntityData unit, out bool overlay)
         {
+            overlay = false;
             MechanicActionBarSlot[] slots = unit?.UISettings?.Slots;
-            if (slots == null) return -1;
+            if (slots == null || slots.Length == 0) return -1;
             for (int i = 0; i < slots.Length; i++)
                 if (slots[i] == null || slots[i] is MechanicActionBarSlotEmpty) return i;
-            return -1;
+            overlay = true;
+            return slots.Length - 1;
         }
 
         private static void GetSlotPostfix(UnitUISettings __instance, int index, UnitEntityData unit, ref MechanicActionBarSlot __result)
         {
             try
             {
-                if (!(__result == null || __result is MechanicActionBarSlotEmpty) || unit == null || !ReferenceEquals(unit.UISettings, __instance)) return;
-                if (index != IndexFor(unit)) return;
+                if (unit == null || !ReferenceEquals(unit.UISettings, __instance)) return;
+                if (index != IndexFor(unit, out bool overlay)) return;
+                // An empty place, or (a full bar) the last place drawn over: its stored shortcut is not touched.
+                if (!overlay && !(__result == null || __result is MechanicActionBarSlotEmpty)) return;
                 FlyCommandSlot command = CommandFor(unit);
                 if (command != null) __result = command;
             }
@@ -239,6 +252,34 @@ namespace KingmakerFlight.Native
             if (!(slot is FlyCommandSlot command)) return;
             StoresRefused++;
             slot = new MechanicActionBarSlotEmpty { Unit = command.Unit };
+        }
+
+        private static MethodInfo endDrag;
+        private static readonly FieldInfo indexField = typeof(ActionBarIndexSlot).GetField("m_Index", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo selectedSlotField = typeof(ActionBarSlot).GetField("Selected", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>Drops refused onto the command drawn over a full bar's last slot.</summary>
+        public static int DropsRefused { get; private set; }
+
+        // On a full bar the command is drawn over the last slot (IndexFor). A drop there would store the dragged shortcut over
+        // that slot's own hidden one and swap the command (stored as empty) into the drag's origin, losing both bindings: the
+        // drop is refused and nothing is stored (Codex R1-F5).
+        private static bool EndDragPrefix(ActionBarIndexSlot __instance)
+        {
+            try
+            {
+                ActionBarIndexSlot target = Kingmaker.UI.DragNDrop.DragNDropManager.DropTarget?.transform.GetComponent<ActionBarIndexSlot>();
+                if (target == null || !(selectedSlotField.GetValue(target) is UnitEntityData unit)) return true;
+                int place = IndexFor(unit, out bool overlay);
+                if (!overlay || CommandFor(unit) == null || (int)indexField.GetValue(target) != place) return true;
+                DropsRefused++;
+                __instance.TryToSet(__instance.MechanicSlot);
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
         }
 
         // The command itself cannot be dragged (a drop would copy another slot over its place).
@@ -261,27 +302,29 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // The characters whose command was showing at the last check: a change redraws the bar of a shown character.
-        private static readonly Dictionary<string, Buff> shown = new Dictionary<string, Buff>(StringComparer.Ordinal);
+        // The characters whose command was showing at the last check, with its place: a change of effect or of place (a
+        // shortcut put where it was) redraws the bar of a shown character.
+        private static readonly Dictionary<string, KeyValuePair<Buff, int>> shown = new Dictionary<string, KeyValuePair<Buff, int>>(StringComparer.Ordinal);
 
         /// <summary>Per frame: when a character's command appears, changes effect or goes, the bars showing it are redrawn.</summary>
         internal static void Tick()
         {
             if (!lifecycle.Ready || Game.Instance?.Player == null) return;
             bool changed = false;
-            var now = new Dictionary<string, Buff>(StringComparer.Ordinal);
+            var now = new Dictionary<string, KeyValuePair<Buff, int>>(StringComparer.Ordinal);
             foreach (UnitEntityData unit in Game.Instance.Player.Party)
             {
                 FlyCommandSlot command = CommandFor(unit);
                 if (command == null) continue;
-                now[unit.UniqueId] = command.Effect;
-                if (!shown.TryGetValue(unit.UniqueId, out Buff before) || !ReferenceEquals(before, command.Effect)) changed = true;
+                var place = new KeyValuePair<Buff, int>(command.Effect, IndexFor(unit));
+                now[unit.UniqueId] = place;
+                if (!shown.TryGetValue(unit.UniqueId, out KeyValuePair<Buff, int> before) || !ReferenceEquals(before.Key, place.Key) || before.Value != place.Value) changed = true;
             }
 
             if (shown.Keys.Any(k => !now.ContainsKey(k))) changed = true;
             foreach (string gone in commands.Keys.Where(k => !now.ContainsKey(k)).ToList()) commands.Remove(gone);
             shown.Clear();
-            foreach (KeyValuePair<string, Buff> entry in now) shown[entry.Key] = entry.Value;
+            foreach (KeyValuePair<string, KeyValuePair<Buff, int>> entry in now) shown[entry.Key] = entry.Value;
             if (changed) RefreshBars();
         }
 
@@ -342,7 +385,8 @@ namespace KingmakerFlight.Native
         internal static WingsPress Snapshot(FlyCommandSlot slot)
         {
             FlyClickState state = State(slot);
-            var shownPress = new WingsPress { Decision = FlyAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(slot.Unit) };
+            var shownPress = new WingsPress { Decision = FlyAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(slot.Unit),
+                Terms = FlightSourceRegistry.WithPreferred(slot.Effect, () => FlightApi.OrderTerms(slot.Unit)) };
             if (shownPress.Decision != WingsClick.TakeOff && shownPress.Decision != WingsClick.Land) return shownPress;
             FlightQuote quote = QuoteFor(slot, state);
             shownPress.Allowed = quote.Allowed;
