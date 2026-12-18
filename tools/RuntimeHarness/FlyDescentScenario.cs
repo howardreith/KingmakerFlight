@@ -864,6 +864,9 @@ namespace KingmakerFlight.RuntimeHarness
             order["beforeRemoval"] = TurnReading(a, turn);
             var dispelDescent = new JObject();
             record["dispelDescent"] = dispelDescent;
+            // The descent's own record names the flight and the effect it was bound to (as the real-time descents do).
+            dispelDescent["bound"] = order["bound"];
+            dispelDescent["boundEffect"] = order["effectToken"];
             DescentSampler sampler = StartTrace(a);
             yield return Frames(3);
             double frozenAt = Game.Instance.TimeController.GameTime.TotalSeconds;
