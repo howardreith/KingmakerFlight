@@ -2165,11 +2165,26 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         (Get-EffectCaster ([string] (Get-RawProperty $second 'effectAfterTakeoff'))) -cne $secondId -or [string] (Get-RawProperty $second 'tokenAfterTakeoff') -ceq [string] (Get-RawProperty $second 'tokenBefore')) {
         $p += 'descent: the second caster''s replacement (a free release, no descent or transfer, then a takeoff on the second caster''s effect) was not measured'
     }
+    # The replacement's identities (Codex R1-F11 of stage C, round 4): the flight replaced is the recast's re-takeoff, and the
+    # second caster's takeoff is a flight of this stack's spell on that caster's effect instance.
+    $secondAfter = [string] (Get-RawProperty $second 'tokenAfterTakeoff')
+    if (-not ([string] (Get-RawProperty $second 'tokenBefore')).StartsWith($buff + '#') -or [string] (Get-RawProperty $second 'tokenBefore') -cne [string] (Get-RawProperty $recast 'tokenAgain') -or
+        -not $secondAfter.StartsWith($buff + '#') -or -not (Get-EffectToken ([string] (Get-RawProperty $second 'effectAfterTakeoff'))).StartsWith($buff + '#') -or
+        $after.Count -ne 1 -or (Get-EffectToken ([string] (Get-RawProperty $second 'effectAfterTakeoff'))) -cne (Get-EffectToken $after[0])) {
+        $p += 'descent: the second caster''s replacement and takeoff identities (the recast''s flight replaced; a flight of this stack''s spell on the second caster''s effect) were not recorded'
+    }
     # The Wings beside the spell.
     $wings = Get-RawProperty $Record 'wings'
     $p += @(Get-DescentProblems $wings 'Expired' 'expiry beside the Wings' (Get-EffectToken ([string] (Get-RawProperty $wings 'effect'))) $name)
     if (-not ([string] (Get-RawProperty $wings 'tokenBefore')).StartsWith($buff + '#') -or (Get-RawProperty $wings 'wingsStillOn') -ne $true -or -not ([string] (Get-RawProperty $wings 'wingsSource')).StartsWith('BuffWings')) {
         $p += 'descent: with the Wings also on, the spell''s expiry (on the spell, the Wings kept and flown after) was not measured'
+    }
+    # Its own flight (Codex R1-F11 of stage C, round 4): the traced flight is the one the cell recorded, which is the second
+    # caster's takeoff (the same source token and effect instance), not another cell's.
+    $wingsEffect = Get-EffectToken ([string] (Get-RawProperty $wings 'effect'))
+    if ([string] (Get-RawProperty $wings 'bound') -cne [string] (Get-RawProperty $wings 'tokenBefore') -or [string] (Get-RawProperty $wings 'tokenBefore') -cne $secondAfter -or
+        -not $wingsEffect -or [string] (Get-RawProperty $wings 'boundEffect') -cne $wingsEffect -or $wingsEffect -cne (Get-EffectToken ([string] (Get-RawProperty $second 'effectAfterTakeoff')))) {
+        $p += 'descent: the Wings cell''s trace is not its own flight (the second caster''s takeoff, on that effect)'
     }
     # Controls during a descent (displacements present, non-negative and within 5 cm).
     $c = Get-RawProperty $Record 'controls'
@@ -2221,7 +2236,10 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
             ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|") -and ([string] (Get-RawProperty $commit 'lastOrder')).Contains('drifting down') -and
             (Get-RawProperty $Aim 'committed') -eq 0 -and (Get-RawProperty $Aim 'ordersRefused') -ge 1 -and [string] (Get-RawProperty $Aim 'lastOrder') -ceq [string] (Get-RawProperty $commit 'lastOrder') -and
             (Get-RawProperty $Aim 'legsAfter') -eq 0 -and (Test-DescentNumber $moved) -and $moved -ge 0 -and $moved -le 0.05 -and (Get-RawProperty $Aim 'rolled') -eq 0 -and (Get-RawProperty $Aim 'settlementsAdded') -eq 0 -and
-            (Get-RawProperty $Aim 'landed') -eq $true -and ([string] (Get-RawProperty $Aim 'last')).Contains('|landed|')
+            (Get-RawProperty $Aim 'landed') -eq $true -and ([string] (Get-RawProperty $Aim 'last')).Contains('|landed|') -and
+            # The preview itself (Codex R1-F11 of stage C, round 4): drawn, refused, naming the descent.
+            $null -ne (Get-RawProperty $Aim 'probe') -and (Get-RawProperty (Get-RawProperty $Aim 'probe') 'active') -eq $true -and (Get-RawProperty (Get-RawProperty $Aim 'probe') 'allowed') -eq $false -and
+            ([string] (Get-RawProperty (Get-RawProperty $Aim 'probe') 'label')).Contains('drifting down')
     }
     $aim = Get-RawProperty $Record 'aim'
     if (-not (& $aimHeld $aim) -or (Get-RawProperty $aim 'wingsOn') -ne $true -or -not ([string] (Get-RawProperty $aim 'activeSourceDuring')).StartsWith('BuffWings') -or
@@ -2233,6 +2251,34 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     if (-not (& $aimHeld $solo) -or (Get-RawProperty $solo 'wingsOn') -ne $false -or -not (Test-SpellField $solo 'activeSourceDuring') -or $null -ne (Get-RawProperty $solo 'activeSourceDuring') -or
         -not (Test-DescentNumber $soloWalk) -or $soloWalk -le 1) {
         $p += 'descent: a Ctrl aim during a spell-only descent (no source left: refused with the descent''s reason; no order, leg, move, roll or charge; a walk after) was not measured'
+    }
+    # Each trace is its own flight's (Codex R1-F11 of stage C, round 4): the owned samples of the expiry, low, dispel and Wings
+    # traces each carry one flight serial, the four distinct (each cell flies its own takeoff). Round 5 records (marker
+    # descentRound = 5) also carry the serial the cell began with, which the trace must match.
+    $round5 = (Get-RawProperty $Record 'descentRound') -eq 5
+    $serials = @{}
+    foreach ($k in 'expiry', 'low', 'dispel', 'wings') {
+        $cell = Get-RawProperty $Record $k
+        $rows = Get-SpellArray $cell 'samples'
+        $own = @(if ($null -ne $rows) { foreach ($r in $rows) { if (@($r).Count -ge 9 -and (Test-DescentNumber $r[8]) -and [long] $r[8] -ge 0) { [long] $r[8] } } })
+        $distinct = @($own | Select-Object -Unique)
+        if ($own.Count -eq 0 -or $distinct.Count -ne 1) { $p += "descent: the $k trace does not carry one flight's serial"; continue }
+        $start = Get-RawProperty $cell 'serialAtStart'
+        if ($round5 -and -not ((Test-DescentNumber $start) -and [long] $start -eq $distinct[0])) { $p += "descent: the $k trace is not the flight its cell began with" }
+        $serials[$k] = $distinct[0]
+    }
+    if ($serials.Count -eq 4 -and @($serials.Values | Select-Object -Unique).Count -ne 4) { $p += 'descent: two cells share one flight''s trace (each cell flies its own takeoff)' }
+    # The Wings action during the descent (Codex R1-F2 of stage C, round 4; round-5 records): the decision hint names the descent,
+    # the slot's real click gives the descent's reason, the toggle stays on and the height holds while paused.
+    if ($round5) {
+        $wa = Get-RawProperty $aim 'wingsAction'
+        $waClick = [string] (Get-RawProperty (Get-RawProperty $wa 'click') 'wingsClick')
+        if ($null -eq $wa -or (Get-RawProperty $wa 'slot') -ne $true -or [string] (Get-RawProperty $wa 'hint') -cne 'Wings: refused: the Fly spell has ended: the character is drifting down to the ground.' -or
+            -not $waClick.StartsWith("$name|") -or -not $waClick.Contains('drifting down') -or $waClick -ceq [string] (Get-RawProperty $wa 'clickBefore') -or
+            (Get-RawProperty $wa 'toggleBefore') -ne $true -or (Get-RawProperty $wa 'toggleAfter') -ne $true -or (Get-RawProperty $wa 'descending') -ne $true -or
+            -not (Test-DescentNumber (Get-RawProperty $wa 'height')) -or -not (Test-Near (Get-RawProperty $wa 'height') ([double] (Get-RawProperty $aim 'heightAtPause')) 0.001)) {
+            $p += 'descent: the Wings action during the descent (its hint and its slot click giving the descent''s reason; the toggle unchanged; nothing moved) was not measured'
+        }
     }
     return $p
 }
@@ -2288,6 +2334,13 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
         -not (Test-Near (Get-RawProperty $l 'moveCooldown') ([double] (Get-RawProperty $s 'moveCooldown')) 0.0005) -or (Get-RawProperty $b0 'standard') -ne $true -or (Get-RawProperty $s 'standard') -ne $true -or
         (Get-RawProperty $l 'standard') -ne $true -or (Get-RawProperty $b0 'turn') -ne (Get-RawProperty $l 'turn') -or (Get-RawProperty $l 'sameTurn') -ne $true) {
         $p += 'descent turn: the order''s single settlement (its receipt equal to the movement the turn lost, no later debit, the turn and its standard action unchanged) was not measured'
+    }
+    # The settlement counts (Codex R1-F11 of stage C, round 4): present at all four readings, unchanged from the order to the
+    # removal, exactly one more at the settlement, unchanged after the landing.
+    $counts = @((Get-RawProperty $b0 'settlements'), (Get-RawProperty $b1 'settlements'), (Get-RawProperty $s 'settlements'), (Get-RawProperty $l 'settlements'))
+    if ($counts.Count -ne 4 -or @($counts | Where-Object { -not (Test-DescentNumber $_) }).Count -gt 0 -or [long] $counts[1] -ne [long] $counts[0] -or
+        [long] $counts[2] -ne [long] $counts[0] + 1 -or [long] $counts[3] -ne [long] $counts[2]) {
+        $p += 'descent turn: the settlement counts (before the order, before the removal, at the settlement, after landing) do not show exactly one settlement at the removal'
     }
     # The receipt's components against what was observed (Codex R1-F11 of stage C): its route and base the approved terms, its
     # extra the climb's part of them; the walk the horizontal distance the recipient covered from the order to the settlement;

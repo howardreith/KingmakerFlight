@@ -20,6 +20,7 @@ using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.PubSubSystem;
+using Kingmaker.UI.ActionBar;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Parts;
@@ -237,6 +238,8 @@ namespace KingmakerFlight.RuntimeHarness
         {
             into["bound"] = product.SourcedFlightOf(a);
             into["boundEffect"] = TokenOf(FlyBuffOn(a));
+            // The traced flight's own serial (Codex R1-F11 of stage C, round 5): every owned sample must carry it.
+            into["serialAtStart"] = product.FlightSerialOf(a);
             int eventsBefore = product.RecentEvents().Length;
             DescentSampler sampler = StartTrace(a);
             yield return Frames(5);
@@ -486,6 +489,9 @@ namespace KingmakerFlight.RuntimeHarness
             Unarmour(a, record);
             record["flyerId"] = a.UniqueId;
             record["flyerName"] = a.CharacterName;
+            // Round 5 of stage C: the traces carry their flight's serial and the Wings-on aim cell its Wings action (the
+            // verdict requires both when this marker is present).
+            record["descentRound"] = 5;
             UnitEntityData wizard = null;
             yield return CastFlyWithWizard(a, record, w => wizard = w, 4);
             record["wizardId"] = wizard?.UniqueId;
@@ -642,6 +648,7 @@ namespace KingmakerFlight.RuntimeHarness
             StartInjector();
             ActivatableAbility wings = withWings ? GrantWingsAbility(a, DiagnoseWings[0][2], "fly-descent-aim") : null;
             if (wings != null && !wings.IsOn) wings.IsOn = true;
+            if (wings != null) c["wingsSlot"] = EnsureWingsSlot(a, wings);
             yield return Seconds(1.5f);
             yield return CastFlyAgain(wizard, a, c, "cast");
             c["takeoff"] = product.ClickFlyCommand(a);
@@ -664,6 +671,30 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, far, 0f, c, "probe");
             c["label"] = product.AimLabel;
             yield return CommitAim(a, far, 0f, c, "commit");
+            if (withWings)
+            {
+                // Codex R1-F2 of stage C, round 4: the Wings action during the spell's descent (the Wings available): its
+                // decision hint, its drawn hover and a click through the bar slot's real handler all give the descent's
+                // reason first; the toggle is unchanged and nothing is ordered, moved or charged (counted below with the aim).
+                var wa = new JObject();
+                c["wingsAction"] = wa;
+                ActionBarSlot slot = WingsSlot(a, wings);
+                wa["slot"] = slot != null;
+                wa["toggleBefore"] = wings != null && wings.IsOn;
+                wa["hint"] = product.WingsHint(a);
+                JObject hover = Hover(slot);
+                yield return Frames(3);
+                hover["drawn"] = product.WingsLastDrawnHint;
+                Unhover(slot);
+                wa["hover"] = hover;
+                wa["clickBefore"] = product.WingsLastClick;
+                wa["click"] = slot != null ? UiClick(slot) : null;
+                yield return Frames(5);
+                wa["toggleAfter"] = wings != null && wings.IsOn;
+                wa["height"] = product.OwnedAltitude(a);
+                wa["descending"] = product.FlyDescending(a);
+                wa["onSpell"] = product.FlyingOnSpell(a);
+            }
             c["heightWhilePaused"] = product.OwnedAltitude(a);
             yield return ReleasePause("aimPause", c);
             for (float w = 0f; w < 4f && product.FlyDescending(a); w += 0.05f) yield return Seconds(0.05f);
@@ -693,6 +724,12 @@ namespace KingmakerFlight.RuntimeHarness
                 if (wings != null) wings.IsOn = false;
                 Check("fly descent aim: with the Wings still on, a fresh level Ctrl aim started and confirmed during the descent (the game paused) is refused with the descent's reason: no order, no leg, no move, no roll; after landing the Wings take off normally",
                     held && (bool)c["wingsOn"] && wingsTakeoff != null && wingsTakeoff.Accepted && ((string)c["wingsSource"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal), c);
+                JObject wa = (JObject)c["wingsAction"];
+                Check("fly descent wings action: during the spell's descent with the Wings available, the Wings action's hint and its click through the bar slot give the descent's reason first: no toggle, order, move or charge",
+                    wa != null && (bool)wa["slot"] && (string)wa["hint"] == "Wings: refused: the Fly spell has ended: the character is drifting down to the ground."
+                    && ((string)wa["click"]?["wingsClick"] ?? "").Contains("drifting down") && (string)wa["click"]?["wingsClick"] != (string)wa["clickBefore"]
+                    && (bool)wa["toggleBefore"] && (bool)wa["toggleAfter"] && (bool)wa["descending"] && wa["height"] != null && c["heightAtPause"] != null
+                    && Math.Abs((float)wa["height"] - (float)c["heightAtPause"]) < 0.001f && held, c);
                 yield break;
             }
 
