@@ -3346,6 +3346,12 @@ $script:RequiredChecks = @{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
+    's13-fly-play-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly play: the recipient''s bar shows the Fly command' = 1; 'fly play: the command is never stored' = 1; 'fly play: with no Wings the player''s ascend' = 1
+        'fly play: with Wings and Fly both on' = 1; 'fly play: a second character''s own Fly' = 1; 'fly play: the airborne Sorcerer casts Fly' = 1; 'fly play: both land on their commands' = 1
+    }
     's13-fly-budget-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

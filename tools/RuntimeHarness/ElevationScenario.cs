@@ -278,6 +278,12 @@ namespace KingmakerFlight.RuntimeHarness
                 result["openEnvironment"] = Environment(flyer, ally);
             }
 
+            if (scenario == "s13-fly-play")
+            {
+                yield return FlyPlay(flyer);
+                yield break;
+            }
+
             if (scenario == "s13-fly-budget" || scenario == "s13-fly-budget-pilot")
             {
                 yield return FlyBudget(flyer, scenario == "s13-fly-budget-pilot");
