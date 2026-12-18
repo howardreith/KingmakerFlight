@@ -140,8 +140,6 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string FlyCommandLastClick => (string)Static("FlyCommandLastClick");
 
-        public int AimLegCount => (int)Static("AimLegCount");
-
         public int FlyCommandDropsRefused => (int)Static("FlyCommandDropsRefused");
 
         public int FlyCommandPlace(UnitEntityData unit, out bool overlay)
@@ -288,7 +286,6 @@ namespace KingmakerFlight.RuntimeHarness
         public int HoverPoseRigs => (int)api.GetProperty("HoverPoseRigs").GetValue(null, null);
 
         public string HoverPoseBoneOwnership(UnitEntityData unit) => (string)Call("HoverPoseBoneOwnership", unit);
-
 
         /// <summary>The product's developer override (see FlightApi.AllowUnsourcedFlight).</summary>
         public bool AllowUnsourcedFlight
