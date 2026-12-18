@@ -2528,6 +2528,84 @@ function Get-AirTrialProblems([string] $Scenario, $Result, [bool] $Cotw, [string
             if ([string] (Get-OptionalValue $t @('walk', 'unit')) -cne $mc -or (Get-OptionalValue $t @('walk', 'ok')) -ne $true) { $p += 'air reader: the main character''s walk was not measured' }
         }
     }
+    $p += @(Get-AirArchiveProblems $Scenario $t)
+    return $p
+}
+
+# Stage D round 3 (Codex R1-F3): what the archive itself holds, read by the harness from the archive's own party.json and
+# player.json, against verified ground and the live facts. Required for a record of this round (the harness marks it with
+# stateRule 'archive-v1'); records of earlier rounds carry neither the marker nor these fields (their fixtures predate the
+# archive reading) and are judged by the checks above.
+function Get-AirArchiveProblems([string] $Scenario, $t) {
+    $p = @()
+    if ([string] (Get-RawProperty $t 'stateRule') -cne 'archive-v1') { return $p }
+    $reader = $Scenario -cin @('s13-air-read', 's13-air-return-read', 's13-air-practice')
+    if (-not $reader -and $Scenario -cnotin @('s13-air-write', 's13-air-retry-write')) { return $p }
+    $key = if ($reader) { 'inputState' } else { 'savedState' }
+    $s = Get-RawProperty $t $key
+    if ($null -eq $s -or [string] (Get-RawProperty $s 'rule') -cne 'archive-v1' -or $null -ne (Get-RawProperty $s 'error')) { return @("air archive: the archive's own record ($key) is missing or unreadable") }
+    function Num($v) { if ($v -is [double] -or $v -is [decimal] -or $v -is [int] -or $v -is [long] -or $v -is [single]) { return [double] $v } return $null }
+    function Clock($v) { $x = [TimeSpan]::Zero; if ([TimeSpan]::TryParse([string] $v, [ref] $x)) { return $x } return $null }
+    # Both flyers saved on verified ground (the grounded projection): carrier 0, the position over the live point on its
+    # support, the previous position the same point.
+    # Assigned in each branch: an if expression would unwrap the single pair of the retry writer.
+    if ($reader) { $refs = @(@((Get-RawProperty $t 'first'), 'the main character'), @((Get-RawProperty $t 'companion'), 'the companion')) }
+    elseif ($Scenario -ceq 's13-air-write') { $refs = @(@((Get-RawProperty $t 'before'), 'the main character'), @((Get-RawProperty $t 'other'), 'the companion')) }
+    else { $refs = @(, @((Get-RawProperty $t 'before'), 'the main character')) }
+    $rows = Get-SpellArray $s 'units'
+    foreach ($ref in $refs) {
+        $snap = $ref[0]; $who = $ref[1]
+        $unit = [string] (Get-RawProperty $snap 'unit')
+        $row = @(if ($rows) { $rows | Where-Object { [string] (Get-RawProperty $_ 'unit') -ceq $unit } })
+        $pos = if ($row.Count -eq 1) { Get-RawProperty $row[0] 'position' } else { $null }; $prev = if ($row.Count -eq 1) { Get-RawProperty $row[0] 'previous' } else { $null }
+        $carrier = if ($row.Count -eq 1) { Num (Get-RawProperty $row[0] 'flyHeight') } else { $null }
+        $ok = $unit -and $row.Count -eq 1 -and (Get-RawProperty $row[0] 'found') -eq $true -and $null -ne $carrier -and [Math]::Abs($carrier) -le 0.001
+        foreach ($axis in 'x', 'y', 'z') {
+            $a = Num (Get-RawProperty $pos $axis); $b = Num (Get-RawProperty $prev $axis)
+            $want = if ($axis -ceq 'y') { Num (Get-RawProperty $snap 'support') } else { Num (Get-RawProperty $snap $axis) }
+            if ($null -eq $a -or $null -eq $b -or $null -eq $want -or [Math]::Abs($a - $want) -gt 0.05 -or [Math]::Abs($a - $b) -gt 0.001) { $ok = $false }
+        }
+        if (-not $ok) { $p += "air archive: $who is not saved on verified ground (carrier 0, the live point on its support, the previous position the same)" }
+    }
+    # The Fly effect as saved: its own cast's caster, level and end time, against the live effect at the save (writer) or
+    # right after the load (reader); the remaining time follows from the saved end and the clock.
+    $saved = Get-SpellArray $s 'effects'
+    $live = if ($reader) { Get-RawProperty $t 'loadedAt' } else { Get-RawProperty $t 'liveAtSave' }
+    $liveEffects = Get-SpellArray $live 'effects'
+    $gameTime = Clock (Get-RawProperty $s 'gameTime'); $liveTime = Clock (Get-RawProperty $live 'gameTime')
+    if ($Scenario -ceq 's13-air-retry-write') {
+        if ($null -eq $saved -or $saved.Count -ne 0) { $p += 'air archive: the save after the landing still holds the ended spell' }
+    }
+    elseif ($null -eq $saved -or $saved.Count -ne 1 -or $null -eq $liveEffects -or $liveEffects.Count -ne 1 -or $null -eq $gameTime -or $null -eq $liveTime) {
+        $p += 'air archive: the saved and live Fly effects (one each) and their clocks were not read'
+    }
+    else {
+        $e = $saved[0]; $l = $liveEffects[0]
+        $end = Clock (Get-RawProperty $e 'endTime'); $liveEnd = Clock (Get-RawProperty $l 'endTime')
+        $level = Num (Get-RawProperty $e 'casterLevel'); $liveLevel = Num (Get-RawProperty $l 'casterLevel')
+        $caster = [string] (Get-RawProperty $e 'caster')
+        if (-not $caster -or $caster -cne [string] (Get-RawProperty $l 'caster') -or $caster -ceq [string] (Get-OptionalValue $t @('first', 'unit'))) { $p += 'air archive: the saved cast''s caster is not the live effect''s (and not its recipient)' }
+        if ($null -eq $level -or $level -le 0 -or $level -ne $liveLevel) { $p += 'air archive: the saved cast''s caster level is not the live effect''s' }
+        if ((Get-RawProperty $e 'active') -ne $true -or (Get-RawProperty $e 'suppressed') -ne $false) { $p += 'air archive: the saved effect is not active and unsuppressed' }
+        if ($null -eq $end -or $null -eq $liveEnd -or [Math]::Abs(($end - $liveEnd).TotalSeconds) -gt 0.001) { $p += 'air archive: the saved end time is not the live effect''s' }
+        else {
+            $remaining = ($end - $gameTime).TotalSeconds
+            if ($remaining -le 0 -or $remaining -gt 300.001) { $p += "air archive: the saved effect's remaining time ($remaining s) is not that of a fresh cast" }
+            $left = Num (Get-RawProperty $l 'secondsLeft')
+            if ($null -eq $left -or [Math]::Abs(($end - $liveTime).TotalSeconds - $left) -gt 0.05) { $p += 'air archive: the live remaining time does not follow from the saved end and the clock' }
+            if ($reader -and ($liveTime - $gameTime).TotalSeconds -lt -0.001) { $p += 'air archive: the loaded clock is behind the save''s' }
+            if (-not $reader -and [Math]::Abs(($gameTime - $liveTime).TotalSeconds) -gt 1) { $p += 'air archive: the save''s clock is not the clock at the request' }
+        }
+    }
+    # The caster's Fly spellbook: known, its slots and those still available, the same in the archive and live.
+    $book = Get-RawProperty $s 'spellbook'; $liveBook = Get-RawProperty $live 'spellbook'
+    if ($Scenario -cne 's13-air-retry-write') {
+        $same = $null -ne $book -and $null -ne $liveBook -and [string] (Get-RawProperty $book 'owner') -ceq [string] (Get-RawProperty $liveBook 'owner')
+        foreach ($n in 'known', 'slots', 'available') { if ($same -and (Num (Get-RawProperty $book $n)) -ne (Num (Get-RawProperty $liveBook $n))) { $same = $false } }
+        if (-not $same -or (Num (Get-RawProperty $book 'known')) -lt 1 -or ($saved -and $saved.Count -eq 1 -and [string] (Get-RawProperty $book 'owner') -cne [string] (Get-RawProperty $saved[0] 'caster'))) {
+            $p += 'air archive: the caster''s Fly spellbook (known, slots, available) is not the same in the archive and live'
+        }
+    }
     return $p
 }
 

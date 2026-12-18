@@ -2404,6 +2404,65 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That ($names.Count -eq 9) "expected Stage D's 9 native records, found $($names.Count)"
         foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
 
+        # Round 3's archive reading (Codex R1-F3). These fixtures predate it, so a record of this round is built from each
+        # fixture's own observations exactly as the round-3 harness writes it (the archive's own carrier and positions on the
+        # verified ground of the recorded snapshots, the recorded effect's caster, level and end time, the Wizard's spent Fly
+        # slot); the requalified native records replace these constructions when they are sanitized as fixtures.
+        function Archive($r) {
+            $t = $r.trial
+            $reader = $r.scenario -cin @('s13-air-read', 's13-air-return-read', 's13-air-practice')
+            $snaps = if ($reader) { @($t.first, $t.companion) } elseif ($r.scenario -ceq 's13-air-write') { @($t.before, $t.other) } else { @(, $t.before) }
+            $units = @($snaps | ForEach-Object { [pscustomobject]@{ unit = $_.unit; found = $true; flyHeight = 0.0
+                position = [pscustomobject]@{ x = $_.x; y = $_.support; z = $_.z }; previous = [pscustomobject]@{ x = $_.x; y = $_.support; z = $_.z } } })
+            $saveTime = [TimeSpan]::FromSeconds(43240); $liveTime = if ($reader) { $saveTime + [TimeSpan]::FromSeconds(1) } else { $saveTime }
+            $line = if ($reader) { [string] @($(if ($t.PSObject.Properties['effectAfterLoad']) { $t.effectAfterLoad } else { $t.effect }))[0] } elseif ($r.scenario -ceq 's13-air-write') { [string] @($t.flyCast.cast.effects)[0] } else { '' }
+            $saved = @(); $live = @(); $book = $null
+            if ($line) {
+                $f = $line -split '\|'
+                $end = $liveTime + [TimeSpan]::FromSeconds([double] $f[4])
+                $saved = @([pscustomobject]@{ caster = $f[2]; casterLevel = [int] $f[3]; endTime = $end.ToString(); active = $true; suppressed = $false; fromSpell = $true })
+                $live = @([pscustomobject]@{ caster = $f[2]; casterLevel = [int] $f[3]; endTime = $end.ToString(); secondsLeft = [double] $f[4]; active = $true; suppressed = $false })
+                $book = [pscustomobject]@{ owner = $f[2]; known = 1; slots = 1; available = 0 }
+            }
+            $state = [pscustomobject]@{ rule = 'archive-v1'; gameTime = $saveTime.ToString(); units = $units; effects = $saved; spellbook = $book }
+            $now = [pscustomobject]@{ gameTime = $liveTime.ToString(); effects = $live; spellbook = $(if ($book) { $book.PSObject.Copy() } else { $null }) }
+            $t | Add-Member -NotePropertyName stateRule -NotePropertyValue 'archive-v1' -Force
+            if ($reader) { $t | Add-Member -NotePropertyName inputState -NotePropertyValue $state -Force; $t | Add-Member -NotePropertyName loadedAt -NotePropertyValue $now -Force }
+            else { $t | Add-Member -NotePropertyName savedState -NotePropertyValue $state -Force; $t | Add-Member -NotePropertyName liveAtSave -NotePropertyValue $now -Force }
+            return $r
+        }
+        foreach ($name in $names | Where-Object { $_ -cnotlike 's13-air-absent-write*' }) {
+            $v = Verdict (Archive (Load $name)); Assert-That ($v.passed) "the round-3 archive reading of $name failed the verdict: $($v.problems -join '; ')"
+        }
+        function ArchiveFails([string] $Name, [scriptblock] $Change, [string] $What) {
+            $r = Archive (Load $Name)
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -like 'air archive:*' }).Count -gt 0) "$What passed the verdict"
+        }
+        ArchiveFails 's13-air-write.solo' { param($r) $r.trial.PSObject.Properties.Remove('savedState') } 'a round-3 writer without the archive''s record'
+        ArchiveFails 's13-air-read.cotw' { param($r) $r.trial.inputState | Add-Member -NotePropertyName error -NotePropertyValue 'InvalidDataException: boom' -Force } 'an unreadable input archive'
+        ArchiveFails 's13-air-write.cotw' { param($r) @($r.trial.savedState.units)[0].flyHeight = 2.5 } 'the main character saved with its carrier aloft'
+        ArchiveFails 's13-air-write.solo' { param($r) @($r.trial.savedState.units)[1].flyHeight = 1.5 } 'the companion saved with its carrier aloft'
+        ArchiveFails 's13-air-read.solo' { param($r) @($r.trial.inputState.units)[0].position.x = [double] @($r.trial.inputState.units)[0].position.x + 0.3 } 'a saved position shifted 0.3 m'
+        ArchiveFails 's13-air-read.cotw' { param($r) @($r.trial.inputState.units)[1].position.y = [double] @($r.trial.inputState.units)[1].position.y + 1.5 } 'a companion saved in the air (position above its support)'
+        ArchiveFails 's13-air-write.cotw' { param($r) @($r.trial.savedState.units)[0].previous.z = [double] @($r.trial.savedState.units)[0].previous.z + 0.2 } 'a previous position not the saved point'
+        ArchiveFails 's13-air-retry-write.solo' { param($r) @($r.trial.savedState.units)[0].found = $false } 'a flyer missing from the archive'
+        ArchiveFails 's13-air-read.solo' { param($r) @($r.trial.inputState.effects)[0].caster = $r.trial.companion.unit } 'a saved cast from another caster'
+        ArchiveFails 's13-air-write.solo' { param($r) @($r.trial.savedState.effects)[0].caster = $r.trial.before.unit } 'a saved cast by its recipient'
+        ArchiveFails 's13-air-read.cotw' { param($r) @($r.trial.inputState.effects)[0].casterLevel = 6 } 'a saved caster level not the loaded effect''s'
+        ArchiveFails 's13-air-practice.solo' { param($r) @($r.trial.loadedAt.effects)[0].casterLevel = 0 } 'a loaded effect with no caster level'
+        ArchiveFails 's13-air-read.solo' { param($r) @($r.trial.inputState.effects)[0].endTime = ([TimeSpan]::Parse(@($r.trial.inputState.effects)[0].endTime) + [TimeSpan]::FromSeconds(30)).ToString() } 'a saved end time not the loaded effect''s'
+        ArchiveFails 's13-air-return-read.cotw' { param($r) @($r.trial.loadedAt.effects)[0].secondsLeft = [double] @($r.trial.loadedAt.effects)[0].secondsLeft + 20 } 'a remaining time that does not follow from the saved end and the clock'
+        ArchiveFails 's13-air-read.cotw' { param($r) $r.trial.inputState.effects = @() } 'an archive without the Fly effect'
+        ArchiveFails 's13-air-write.cotw' { param($r) @($r.trial.savedState.effects)[0].suppressed = $true } 'a saved effect suppressed'
+        ArchiveFails 's13-air-retry-write.cotw' { param($r) $r.trial.savedState.effects = @([pscustomobject]@{ caster = 'x'; casterLevel = 5; endTime = '12:05:00'; active = $true; suppressed = $false }) } 'a grounded save still holding the ended spell'
+        ArchiveFails 's13-air-read.solo' { param($r) $r.trial.inputState.spellbook = $null } 'a missing spellbook state'
+        ArchiveFails 's13-air-write.solo' { param($r) $r.trial.liveAtSave.spellbook.available = 1 } 'a spent slot back in the archive (live and saved slots differ)'
+        ArchiveFails 's13-air-read.cotw' { param($r) $r.trial.loadedAt.spellbook.known = 0; $r.trial.inputState.spellbook.known = 0 } 'a caster who no longer knows Fly'
+        ArchiveFails 's13-air-write.cotw' { param($r) $r.trial.savedState.gameTime = ([TimeSpan]::FromSeconds(43300)).ToString() } 'a save clock not the clock at the request'
+
         # Missing, null and empty observations.
         Fails 's13-air-read.solo' { param($r) $r.trial.PSObject.Properties.Remove('passage') } 'a reader without its passage'
         Fails 's13-air-read.cotw' { param($r) $r.trial.PSObject.Properties.Remove('descent') } 'a reader without its descent'
