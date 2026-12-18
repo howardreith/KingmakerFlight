@@ -2044,6 +2044,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
         function CheckOf($Result, [string] $Prefix) { @($Result.checks | Where-Object { ([string] $_.name).StartsWith($Prefix) })[0].data }
         function Fails([string] $Name, [scriptblock] $Change, [string] $What) {
+            if (-not (Test-Path -LiteralPath (Join-Path $dir "$Name.json"))) { return }
             $r = Load $Name
             & $Change $r
             Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
@@ -2051,14 +2052,16 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
         }
         $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
-        Assert-That ($names.Count -eq 14) "expected the 14 round 4 records, found $($names.Count)"
+        # Stage B changes the cast's flight-source check: its two cast records are Stage B's own native runs (added once run).
+        Assert-That ($names.Count -eq 12) "expected the 12 native records carried from Stage A, found $($names.Count)"
         foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
 
         # The cast: acquisition, controls, recipient, expenditure, dispel, stack.
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: a Wizard learns').levels = $null } 'null level-up data'
         Fails 's13-spell-cast.solo' { param($r) @((CheckOf $r 'fly cast: a Wizard learns').levels)[-1].selected = $false } 'a level-up where Fly was not chosen'
         Fails 's13-spell-cast.cotw' { param($r) (CheckOf $r 'fly cast: a Sorcerer learns').PSObject.Properties.Remove('levels') } 'a Sorcerer level-up without its levels'
-        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the effect gives no flight').PSObject.Properties.Remove('activeSource') } 'a grounded control without its source measurement'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the effect is a flight source').PSObject.Properties.Remove('activeSource') } 'a grounded control without its source measurement'
+        Fails 's13-spell-cast.cotw' { param($r) (CheckOf $r 'fly cast: the effect is a flight source').activeSource = 'BuffWingsDraconicRed' } 'a grounded control naming another source'
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: negative control').recognized = $true } 'an injected buff recognized'
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the Wizard''s cast').recipient = 'bystander' } 'a different non-caster recipient'
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the Wizard''s cast').availableAfter = 1 } 'a Wizard cast that spent nothing'

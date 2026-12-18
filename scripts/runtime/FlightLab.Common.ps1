@@ -1817,8 +1817,10 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             $sLast = @(Get-OptionalValue $sl @('levels'))[-1]
             if ((Get-RawProperty $sl 'casterLevel') -ne 6 -or [string] (Get-RawProperty $sLast 'class') -cne 'SorcererClass' -or (Get-RawProperty $sLast 'classLevel') -ne 6 -or
                 (Get-RawProperty $sLast 'offeredAtLevel3') -ne $true -or (Get-RawProperty $sLast 'selected') -ne $true) { $problems += 'cast: the Sorcerer''s level-up selection of Fly was not measured' }
-            $grounded = Get-SpellCheckData $Result 'fly cast: the effect gives no flight'
-            if (-not (Test-SpellField $grounded 'activeSource') -or $null -ne (Get-RawProperty $grounded 'activeSource') -or (Get-RawProperty $grounded 'flyHeight') -ne 0) { $problems += 'cast: the grounded control was not measured' }
+            # Stage B: the effect is the recipient's flight source (the stack's Fly buff), and the cast alone lifts no one.
+            $grounded = Get-SpellCheckData $Result 'fly cast: the effect is a flight source'
+            $flyBuff = if ($cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+            if ([string] (Get-RawProperty $grounded 'activeSource') -cne $flyBuff -or (Get-RawProperty $grounded 'flyHeight') -ne 0) { $problems += 'cast: the effect as a grounded flight source was not measured' }
             $control = Get-SpellCheckData $Result 'fly cast: negative control'
             if ((Get-RawProperty $control 'injected') -ne $true -or (Get-RawProperty $control 'recognized') -ne $false) { $problems += 'cast: the injection control was not measured' }
             $prep = Get-SpellCheckData $Result 'fly cast: the Wizard prepares Fly'
