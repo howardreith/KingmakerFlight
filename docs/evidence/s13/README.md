@@ -31,47 +31,58 @@ Codex (gpt-6.3-astra, max effort) reviewed each draft independently through the 
 |---|---|---|---|
 | A (#36) | 7 | ready for owner review | Wings identities populated; Fly timing and rank checked; warnings in the load diagnostics; shortcut usability; verdict completeness; raw engine lines removed from fixtures (they remain in the history at `781e63c`) |
 | B (#37) | 6 | ready for owner review | Takeoffs and thresholds at the spell's speed; approvals, held presses, panel presses and key confirmations bound to their terms; the Wings action uses the Wings only; full-bar placement; the lab-only boundary; effective speed restrictions; the pilot's check on higher spell takeoffs (spell only); the Wings' own threshold after a spell flight; verdicts that read actors, drawn marks, live effects and the cast through the cycle; the whole-budget moves; the Wings several-pieces residual documented (a Sprint 8 settlement limit) |
-| C (#38) | 2 reviewed, round 3 in progress | changes required at round 2 | Round 2: the move stops at the removal; the player's moves, height changes and quotes refused during a descent; the descent continuous to contact; the pilot leaves a descent alone; a helpless spell flyer released free; a refused write never reported as a landing; forced-dice dispels, a second caster, frame traces, settlement readings; the full regression matrix. Round 3 (open): aimed orders during a descent with Wings on; contact only near the ground and landing only after a confirmed placement; frame-interval timing; stricter verdicts; the harness's ownership of its temporary changes; qualification on B's final head |
-| D (#39) | 1 (submitted with this summary) | | |
+| C (#38) | 3 reviewed, round 4 in progress | changes required at round 3 | Round 2: the move stops at the removal; the player's moves, height changes and quotes refused during a descent; the descent continuous to contact; the pilot leaves a descent alone; a helpless spell flyer released free. Round 3: the aim refused during a descent whatever other source is active; contact only near the support; landing only after a confirmed placement; aligned frame timing; ownership-aware harness cleanup. Round 4 (open): the descent's reason before the pilot's and the lost source's; contact only for the floor's own clearance; the outcome from the controller's own release; preceding-delta timing; stricter verdicts |
+| D (#39) | 1 reviewed; round 2 recorded with this summary | changes required at round 1 | Round 2: the resumed effect's own cast verified (caster in the game, positive caster level), an overloaded recipient not resumed, the diagnostic after the final check; substantive D verdicts with fixtures and negatives; independent, verified air-trial teardown; Stage C round 3 merged and the whole sprint requalified on that build; numerical receipts. Open: control and movement cells on Fly (R1-F7), the archive's own grounded fields (R1-F3), receipts for every combined cell (R1-F8), Stage C round 4 (R1-F6) |
 
 ## Qualification
 
-The candidate build (Stage D `b1e52f8`: product DLL `626f1ffa…`, Info.json `e5bc860d…`, version 0.1.3) ran every scenario of the sprint and the regressions on both stacks:
+The candidate build (Stage D `498f348`, tested source `2c5ed2c`: Stage C round 3 and Stage D round 2; product DLL `ef28ca76…`, harness `1b4d430f…`, Info.json `e5bc860d…`, version 0.1.3) ran every scenario of the sprint and the regressions on both stacks:
 
 | Stage | Scenario | Flight alone | Call of the Wild |
 |---|---|---|---|
-| A | `s13-spell-inventory` | `20261218T173326Z`, 11/11 | `20261218T180119Z`, 11/11 |
-| A | `s13-spell-survey` | `20261218T173407Z`, 14/14 | `20261218T180220Z`, 14/14 |
-| A | `s13-spell-cast` | `20261218T173447Z`, 13/13 | `20261218T180321Z`, 13/13 |
-| A | `s13-learn-write` | `20261218T173537Z`, 12/12 | `20261218T180435Z`, 12/12 |
-| A | `s13-learn-read` | `20261218T173625Z`, 6/6 | `20261218T180546Z`, 6/6 |
-| A | `s13-learn-absent` | `20261218T173701Z`, 5/5 | `20261218T180650Z`, 7/7 |
-| A | `s13-learn-absent-write` | — | `20261218T180750Z`, 8/8 |
-| A | `s13-learn-return` | — | `20261218T180855Z`, 6/6 |
-| B | `s13-fly-play-open` | `20261218T173759Z`, 19/19 | `20261218T180951Z`, 19/19 |
-| B | `s13-fly-budget-open` | `20261218T173955Z`, 21/21 | `20261218T181211Z`, 21/21 |
-| B | `s13-fly-budget-pilot-open` | `20261218T174252Z`, 27/27 | `20261218T181538Z`, 27/27 |
-| B | `s07-travel-open` | `20261218T174641Z`, 16/16 | `20261218T181949Z`, 16/16 |
-| B | `s13-fly-unrequested-open` | — | `20261218T182144Z`, 7/7 |
-| C | `s13-fly-descent-open` | `20261218T174815Z`, 15/15 | `20261218T182314Z`, 15/15 |
-| C | `s13-fly-descent-turn-open` | `20261218T175050Z`, 10/10 | `20261218T182610Z`, 10/10 |
-| D | `s13-air-write` | `20261218T172918Z`, 13/13 | `20261218T173010Z`, 13/13 |
-| D | `s13-air-read` | `20261218T171049Z`, 17/17 | `20261218T171511Z`, 17/17 |
-| D | `s13-air-retry-write` | `20261218T171140Z`, 12/12 | `20261218T171622Z`, 12/12 |
-| D | `s13-air-absent-write` | — | `20261218T171847Z`, 11/11 |
-| D | `s13-air-return-read` | — | `20261218T171946Z`, 8/8 |
-| D | `s13-air-practice` | `20261218T172341Z`, 9/9 | — |
-| regression | `s12-indoor-write` | `20261218T171234Z`, 10/10 | `20261218T172047Z`, 10/10 |
-| regression | `s12-indoor-read` | `20261218T171316Z`, 13/13 | `20261218T172148Z`, 13/13 |
-| regression | `s12-late-write` | `20261218T175217Z`, 20/20 | `20261218T182759Z`, 20/20 |
-| regression | `s03-hover-unload` | `20261218T175306Z`, 6/6 | `20261218T182909Z`, 6/6 |
-| regression | `s07-budget-open` | `20261218T175350Z`, 11/11 | `20261218T183013Z`, 11/11 |
-| regression | `s08-aim-steady-open` | `20261218T175701Z`, 12/12 | `20261218T183340Z`, 12/12 |
-| regression | `s09-destinations-loss-open` | `20261218T180002Z`, 8/8 | `20261218T183701Z`, 8/8 |
+| A | `s13-spell-inventory` | `20261218T202424Z`, 11/11 | `20261218T205322Z`, 11/11 |
+| A | `s13-spell-survey` | `20261218T202507Z`, 14/14 | `20261218T205423Z`, 14/14 |
+| A | `s13-spell-cast` | `20261218T202551Z`, 13/13 | `20261218T205524Z`, 13/13 |
+| A | `s13-learn-write` | `20261218T202643Z`, 12/12 | `20261218T205635Z`, 12/12 |
+| A | `s13-learn-read` | `20261218T202733Z`, 6/6 | `20261218T205744Z`, 6/6 |
+| A | `s13-learn-absent` | `20261218T202813Z`, 5/5 | `20261218T205840Z`, 7/7 |
+| A | `s13-learn-absent-write` | — | `20261218T205936Z`, 8/8 |
+| A | `s13-learn-return` | — | `20261218T210036Z`, 6/6 |
+| B | `s13-fly-play-open` | `20261218T202917Z`, 19/19 | `20261218T210132Z`, 19/19 |
+| B | `s13-fly-budget-open` | `20261218T203119Z`, 21/21 | `20261218T210350Z`, 21/21 |
+| B | `s13-fly-budget-pilot-open` | `20261218T203420Z`, 27/27 | `20261218T210711Z`, 27/27 |
+| B | `s07-travel-open` | `20261218T203812Z`, 16/16 | `20261218T211115Z`, 16/16 |
+| B | `s13-fly-unrequested-open` | — | `20261218T211311Z`, 7/7 |
+| C | `s13-fly-descent-open` | `20261218T204006Z`, 16/16 | `20261218T211441Z`, 16/16 |
+| C | `s13-fly-descent-turn-open` | failed (`20261218T204254Z`) | `20261218T211751Z`, 10/10 |
+| D | `s13-air-write` | `20261218T201958Z`, 13/13 | `20261218T202053Z`, 13/13 |
+| D | `s13-air-read` | `20261218T200052Z`, 17/17 | `20261218T200524Z`, 17/17 |
+| D | `s13-air-retry-write` | `20261218T200145Z`, 12/12 | `20261218T200637Z`, 12/12 |
+| D | `s13-air-absent-write` | — | `20261218T200907Z`, 11/11 |
+| D | `s13-air-return-read` | — | `20261218T201011Z`, 8/8 |
+| D | `s13-air-practice` | `20261218T201419Z`, 9/9 | — |
+| regression | `s12-indoor-write` | `20261218T200239Z`, 10/10 | `20261218T201114Z`, 10/10 |
+| regression | `s12-indoor-read` | `20261218T200323Z`, 13/13 | `20261218T201218Z`, 13/13 |
+| regression | `s12-late-write` | `20261218T204426Z`, 20/20 | `20261218T211953Z`, 20/20 |
+| regression | `s03-hover-unload` | `20261218T204515Z`, 6/6 | `20261218T212114Z`, 6/6 |
+| regression | `s07-budget-open` | `20261218T204559Z`, 11/11 | `20261218T212219Z`, 11/11 |
+| regression | `s08-aim-steady-open` | `20261218T204904Z`, 12/12 | `20261218T212553Z`, 12/12 |
+| regression | `s09-destinations-loss-open` | `20261218T205205Z`, 8/8 | `20261218T212938Z`, 8/8 |
 
-54 passing runs on `b1e52f8`; 0 failed or aborted runs on this build (kept on the stage pages).
+53 passing runs on `2c5ed2c`; 2 failed or aborted runs on this build (kept on the stage pages).
 
-Stage C's round-3 corrections (open review) are not in this build.
+The two failures on this build are kept on [STAGE-D.md](STAGE-D.md): a game start-up abort (retried once) and one turn-based descent whose standard action read unavailable at the settlement (Flight alone; the settlement itself correct; unexplained). Stage C's round 4 (open review) is not in this build.
+
+## The candidate
+
+`KingmakerFlight-0.1.3-S13-candidate-2.zip` (private: not published, not installed), sha256 `211ea45152dafff0ef3b4d55c90c9bb1d39d8934d9d656622e90c8f4a3725b6d`, 214964 bytes, built from `498f348` by the gate and reopened after packing: every member compared with the gated build.
+
+| Member | sha256 | Bytes |
+|---|---|---|
+| `KingmakerFlight/Info.json` | `e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7` | 307 |
+| `KingmakerFlight/KingmakerFlight.dll` | `ef28ca7657caba09f972578d04714105bae5f7b36161b1023d14e041dc894a3c` | 521728 |
+
+The owner's practice worktree is a clean checkout of `498f348` whose build is byte-identical (DLL `ef28ca76…`, harness `1b4d430f…`). Its practice writers are separate from the qualification writers and are listed on STAGE-D.md; their saves stay private. The candidate's handoff (private) carries the guarded ten-minute procedure: the isolated test copy only, a fresh profile, the practice writer's save, the Fly command, a level flight, a height change, the spell's end and its descent, a save refused during the descent, and the restore.
 
 ## Failures kept
 
