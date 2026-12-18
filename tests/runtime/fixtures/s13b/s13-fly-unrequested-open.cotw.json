@@ -18,8 +18,8 @@
     "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
     "loadedLocation": "<path>",
     "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
-    "loadedMvid": "u7",
-    "stagedMvid": "u7",
+    "loadedMvid": "u5",
+    "stagedMvid": "u5",
     "matchesReceipt": true
    }
   ],
@@ -27,7 +27,7 @@
  },
  "product": {
   "version": "0.1.3",
-  "assemblySha256": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
+  "assemblySha256": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
   "active": true,
   "carrierHook": {
    "ready": true,
@@ -98,7 +98,7 @@
         "dialog": null
        },
        {
-        "t": 10.1,
+        "t": 10.0,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -205,9 +205,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.7071835,
-      "modelBoundsMaxY": 2.727425,
-      "modelLowestAboveSurface": -0.14545846
+      "modelBoundsMinY": 0.7081479,
+      "modelBoundsMaxY": 2.7122817,
+      "modelLowestAboveSurface": -0.144494057
      },
      "ally": {
       "unit": "Baron",
@@ -236,9 +236,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.6916677,
-      "modelBoundsMaxY": 2.67592621,
-      "modelLowestAboveSurface": -0.14221561
+      "modelBoundsMinY": 0.7044403,
+      "modelBoundsMaxY": 2.66376662,
+      "modelLowestAboveSurface": -0.12944299
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -319,13 +319,13 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u12|5|299.165|True|False|True|True|-1462218496"
+      "CallOfTheWild|FlyBuff|u12|5|299.163|True|False|True|True|971441920"
      ],
      "slotsLeft": 0
     },
     "wizardSlotsLeft": 0,
     "effects": [
-     "CallOfTheWild|FlyBuff|u12|5|298.226|True|False|True|True|-1462218496"
+     "CallOfTheWild|FlyBuff|u12|5|298.292|True|False|True|True|971441920"
     ],
     "command": null,
     "activeSource": null,
@@ -399,9 +399,9 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.7120974,
-   "modelBoundsMaxY": 2.73468471,
-   "modelLowestAboveSurface": -0.140544534
+   "modelBoundsMinY": 0.738401651,
+   "modelBoundsMaxY": 2.732804,
+   "modelLowestAboveSurface": -0.114240289
   },
   "restoreScreenEdgeScrolling": "done",
   "landFlyUnrequested": "done",
@@ -470,15 +470,15 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.7120974,
-   "modelBoundsMaxY": 2.73468471,
-   "modelLowestAboveSurface": -0.140544534
+   "modelBoundsMinY": 0.738401651,
+   "modelBoundsMaxY": 2.732804,
+   "modelLowestAboveSurface": -0.114240289
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "09:40:18.918 takeoff u1 altitude=0.5",
-   "09:40:20.174 released u1 altitude=0 (Landed)"
+   "11:47:16.442 takeoff u1 altitude=0.5",
+   "11:47:17.681 released u1 altitude=0 (Landed)"
   ]
  },
  "stages": [
@@ -523,7 +523,7 @@
         "dialog": null
        },
        {
-        "t": 10.1,
+        "t": 10.0,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -630,9 +630,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.7071835,
-      "modelBoundsMaxY": 2.727425,
-      "modelLowestAboveSurface": -0.14545846
+      "modelBoundsMinY": 0.7081479,
+      "modelBoundsMaxY": 2.7122817,
+      "modelLowestAboveSurface": -0.144494057
      },
      "ally": {
       "unit": "Baron",
@@ -661,9 +661,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.6916677,
-      "modelBoundsMaxY": 2.67592621,
-      "modelLowestAboveSurface": -0.14221561
+      "modelBoundsMinY": 0.7044403,
+      "modelBoundsMaxY": 2.66376662,
+      "modelLowestAboveSurface": -0.12944299
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -733,13 +733,13 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u12|5|299.165|True|False|True|True|-1462218496"
+      "CallOfTheWild|FlyBuff|u12|5|299.163|True|False|True|True|971441920"
      ],
      "slotsLeft": 0
     },
     "wizardSlotsLeft": 0,
     "effects": [
-     "CallOfTheWild|FlyBuff|u12|5|298.226|True|False|True|True|-1462218496"
+     "CallOfTheWild|FlyBuff|u12|5|298.292|True|False|True|True|971441920"
     ],
     "command": null,
     "activeSource": null,

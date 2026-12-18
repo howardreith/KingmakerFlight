@@ -116,7 +116,7 @@ The chosen source shows in the command's tooltip and in the flight panel's statu
 
 ### The recipient's command
 
-While a Fly effect is on a character, or carries it, that character's action bar shows a Fly command in its first empty slot. The caster's bar shows nothing unless the caster is also the recipient. When a shortcut is put where the command shows, the command moves to the next empty slot and the bar is redrawn. On a bar with no empty slot at all (140 places), it is drawn over the bar's last place. That place's own stored shortcut is not touched and shows again when the spell ends or a slot is freed, and a drop onto it is refused while it is covered.
+While a Fly effect is on a character, or carries it, that character's action bar shows a Fly command in its first empty slot. The caster's bar shows nothing unless the caster is also the recipient. When a shortcut is put where the command shows, the command moves to the next empty slot and the bar is redrawn. On a bar with no empty slot at all (140 places), the command is placed over the bar's last place. That place's own stored shortcut is not touched and shows again when the spell ends or a slot is freed, and a drop onto it is refused while it is covered. (The full-bar placement, its takeoff and landing are measured through the product's placement and the command's own click, not through the drawn bar: the game draws only the bar's visible page.)
 
 - **Icon and tooltip:** the spell's own icon. The tooltip gives the next order (take off, or land), its price or why it is refused, and the spell's time left.
 - **Light:** lit only while the character is airborne on that effect.
@@ -134,6 +134,8 @@ While a Fly effect is on a character, or carries it, that character's action bar
 
 The reduction applies once even when armor and load both qualify. On the ground the character's own speed applies; the spell changes nothing there.
 
+**Restrictions still apply.** The spell's 60 or 40 ft is the flyer's base speed; the game's own restrictions (staggered, slowed, entangled, difficult terrain) still reduce it, exactly as on the ground. Prices, the takeoff from the ground and the pilot's threshold all use that effective speed: halved, 60 ft flies as 30 ft (measured with the game's own Slowed condition as test setup; a flyer is immune to difficult terrain on both stacks' Fly).
+
 ### Height prices
 
 H is the horizontal distance and V the height change, in metres of movement.
@@ -147,17 +149,17 @@ H is the horizontal distance and V the height change, in metres of movement.
 These rates price every height change on the spell:
 - the height keys and Shift step;
 - aimed orders and their quotes;
-- the 0.5 m takeoff, priced on its own, and a takeoff to a greater height as that takeoff plus the climb from 0.5 m at the climb rate (also for the direct `TryTakeOff`, which follows the command path on the spell);
+- the 0.5 m takeoff, priced on its own, and a takeoff to a greater height as that takeoff plus the climb from 0.5 m at the climb rate (also for the direct `TryTakeOff`, which follows the command path on the spell). With the pilot on, the climb above 0.5 m is a climb like any other: its check (DC 20 for a vertical climb) is rolled before anything is charged, and a failure refuses the takeoff and blocks steep climbs for the rest of the turn. The 0.5 m takeoff itself never rolls;
 - a voluntary landing, which pays its displayed descent at the double-speed rate ("(double speed)" in the quote, which names the whole drop as the altitude and half of it as the cost).
 
-In turn-based combat every price is charged at the flight's speed: airborne on the spell its 60 or 40 ft, and for its takeoff from the ground the same (not the ground speed). An order that changes height is settled at exactly its displayed total. A level order (a move only, a corner) is charged by the game's own walk, which can overrun its displayed total by up to about 17 cm (measured 10.153 m for a 10 m order, 4.693 m for a 4.524 m corner). An order 10 cm short of its total is refused before the click, and nothing is spent.
+In turn-based combat every price is charged at the flight's effective speed: airborne on the spell its 60 or 40 ft with any restriction, and for its takeoff from the ground the same (not the ground speed). An order that changes height is settled at exactly its displayed total. A level order (a move only, a corner) is charged by the game's own walk, which can overrun its displayed total by up to about 17 cm (measured 10.153 m for a 10 m order, 4.693 m for a 4.524 m corner). An order 10 cm short of its total is refused before the click, and nothing is spent.
 
-**An approval is for its terms.** An aimed order, a held press and a panel plan are approved on terms: the speed they were priced at, the exact source, the flight, and the turn. Clicked or released after any of these changed (60 ft became 40 ft, the effect was replaced, the turn ended), they are not carried out. Nothing is spent, nobody moves and nothing is rolled; a fresh look and click on the new terms is.
+**An approval is for its terms.** An aimed order, a held Fly or panel press, a panel plan and a climb key's confirmation are approved on terms: the effective speed they were priced at, the exact source (the flight's own in the air, the one a takeoff would use on the ground), the flight, and the turn. Clicked or released after any of these changed (a restriction halved the speed, the effect was replaced, the turn ended), they are not carried out. Nothing is spent, nobody moves and nothing is rolled; a fresh look and click on the new terms is. A climb key's second press after such a change shows the preview again instead of rolling.
 
 ### The Fly check
 
 With the pilot on, the check is Dex + the signed armor and load penalty + size + Good maneuverability (+4) + half the caster's effective caster level, read from the live effect. Each term counts once. A Medium character with Dex +2 under CL 5 has +8 (observed natively, with the forced roll drawn: "Fly d20 20 +8 = 28 vs DC 15"); under CL 6, +9 (offline).
 
-The pilot's threshold for staying aloft (half a normal move) is the flight's: a turn begun on the ground and flown on the spell is judged at the spell's 60 or 40 ft from its takeoff on (6 m flown at 60 ft is slow flight, not the routine flight it would be at a 30 ft ground speed).
+The pilot's threshold for staying aloft (half a normal move) is the flight's: a turn begun on the ground and flown on the spell is judged at the spell's effective speed from its takeoff on (6 m flown at 60 ft is slow flight, not the routine flight it would be at a 30 ft ground speed). Only a takeoff on the spell sets it: a Wings flight keeps its turn's own threshold, as before, even when it lands and takes off again after a speed change.
 
-**Another stack's Fly may do more.** Call of the Wild's `FlyBuff` raises the recipient's ground speed out of combat (30 to 40 ft observed); that is the mod's own effect. Flight changes speed only while the recipient is airborne on the spell.
+**Another stack's Fly may do more.** Call of the Wild's `FlyBuff` raises the recipient's ground speed (30 to 40 ft observed, on the ground in turn-based combat and out of it); that is the mod's own effect. Flight changes speed only while the recipient is airborne on the spell, so on that stack a ground-start takeoff is measured from a 40 ft ground speed.

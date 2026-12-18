@@ -523,22 +523,29 @@ Rules: [FLY-SPELL.md](FLY-SPELL.md) (Flying on the spell). Results: [STAGE-B.md]
 
 | `s13-fly-unrequested-open` | Call of the Wild only, with no lab request: that mod's Fly verified and recognized when cast, Flight's own off, spell flight not admitted; no command, no source, the ascend and the direct takeoff refused; the Wings still fly |
 
-**Round 2 (Codex R1-F1..F11).** `s13-fly-play-open` also observes the command through the game's UI:
+**Rounds 2 and 3 (Codex R1-F1..F11, R2-F1..F4).** `s13-fly-play-open` also observes the command through the game's UI (drawn UI: injected UGUI pointer events on the drawn slot or button):
 - the slot the bar draws, the spell's own sprite, its light and drawn hover text;
-- UGUI press and release;
+- UGUI press and release, every click the recipient's own;
 - holds across an order, selection or effect change;
+- the diagnostic panel's Confirm held on a grounded plan across a same-price recast and the panel's redraw, then a fresh press;
 - the drag refused, the unrelated shortcuts kept;
-- a one-free and a full bar;
 - the Wings icon beside the spell.
 
-The budget scenarios also measure, from a turn begun on the ground:
-- the takeoff at the spell's speed (exact, short, overload, explicit and generic, 1.5 m), and the threshold and the slow-flight check (pilot);
-- a hold across a turn, and a stale approval after a 60 to 40 ft change;
-- the whole move at 60 and 40 ft, and a stopped order;
-- under the pilot, a priced right-angle corner.
+A one-free and a full bar are measured through the product's placement and the command's own click (not the drawn bar: the game draws only the bar's visible page).
 
-**Verdicts.** `Get-FlyPlayProblems`, `Get-FlyBudgetProblems` and `Get-FlyUnrequestedProblems` read each scenario's own record for its stack. Their positive fixtures are Stage B's native records (`tests/runtime/fixtures/s13b`), and their negatives go through `Get-RunVerdict`.
+The budget scenarios also measure (command path, with the game's own turn budget read):
+- from a turn begun on the ground: the takeoff at the spell's speed (exact, short, overload, explicit and generic, 1.5 m), the 0.5 m takeoff without a roll, and under the pilot the 1.5 m takeoff's DC 20 climb check, a forced failure and its refused retry; the threshold and the slow-flight check drawn in the readout (pilot);
+- a hold across a turn;
+- a stale approval: the game's Slowed condition (test setup) applied on the click's own frame; a fresh order with it still on, charged at the restricted speed; the next turn's threshold under it (pilot); a takeoff under it;
+- under the pilot, a climb key's confirmation across that speed change;
+- the whole move at 60 and 40 ft (the budget less 1 mm), with the acting turn's last readings, and a stopped order;
+- under the pilot, a priced right-angle corner with its roll drawn in the readout;
+- after the second takeoff, the effect and the caster's uses read again.
 
-**Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, on both stacks.
+`s07-travel-open` adds a Wings landing and retakeoff after a 30 to 40 ft change in the same turn: the turn's threshold, forecast and distance flown are kept.
+
+**Verdicts.** `Get-FlyPlayProblems`, `Get-FlyBudgetProblems` and `Get-FlyUnrequestedProblems` read each scenario's own record for its stack, including the actor, the engine's speeds, the budgets available before each order, arrival, the drawn rolls and the fresh readings. Their positive fixtures are Stage B's round-3 native records (`tests/runtime/fixtures/s13b`), and their negatives go through `Get-RunVerdict`.
+
+**Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, `s07-travel-open`, on both stacks.
 
 **Gate fixtures.** Stage B's cast records replace stage A's two cast fixtures (`tests/runtime/fixtures/s13`), sanitized by the same rule.

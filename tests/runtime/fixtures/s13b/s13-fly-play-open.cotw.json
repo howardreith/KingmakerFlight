@@ -18,8 +18,8 @@
     "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
     "loadedLocation": "<path>",
     "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
-    "loadedMvid": "u7",
-    "stagedMvid": "u7",
+    "loadedMvid": "u5",
+    "stagedMvid": "u5",
     "matchesReceipt": true
    }
   ],
@@ -27,7 +27,7 @@
  },
  "product": {
   "version": "0.1.3",
-  "assemblySha256": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
+  "assemblySha256": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
   "active": true,
   "carrierHook": {
    "ready": true,
@@ -68,7 +68,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.2,
+        "t": 1.0,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -78,7 +78,7 @@
         "dialog": null
        },
        {
-        "t": 4.3,
+        "t": 4.2,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -88,17 +88,7 @@
         "dialog": null
        },
        {
-        "t": 7.3,
-        "area": "ThornRiverCamp",
-        "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 10.3,
+        "t": 7.2,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -205,9 +195,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.714580059,
-      "modelBoundsMaxY": 2.72066975,
-      "modelLowestAboveSurface": -0.138061881
+      "modelBoundsMinY": 0.7071506,
+      "modelBoundsMaxY": 2.72925949,
+      "modelLowestAboveSurface": -0.145491362
      },
      "ally": {
       "unit": "Baron",
@@ -236,9 +226,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.699817061,
-      "modelBoundsMaxY": 2.66071224,
-      "modelLowestAboveSurface": -0.134066224
+      "modelBoundsMinY": 0.700802565,
+      "modelBoundsMaxY": 2.672109,
+      "modelLowestAboveSurface": -0.133080721
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -271,6 +261,7 @@
    "name": "fly ui: the game's bar draws the recipient's Fly command with the spell's icon, unlit on the ground, and its hover text names the next order and the time left",
    "passed": true,
    "data": {
+    "actor": "Flight Tester",
     "shortcutsBefore": [
      "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
      "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
@@ -306,6 +297,7 @@
    "name": "fly ui: an injected press and release takes off on the spell and lights the command; another lands it",
    "passed": true,
    "data": {
+    "actor": "Flight Tester",
     "shortcutsBefore": [
      "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
      "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
@@ -347,7 +339,7 @@
       "lit": true,
       "activeMarkShown": true,
       "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-      "activeMarkSprite": "AnimSequence_28",
+      "activeMarkSprite": "AnimSequence_29",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -370,7 +362,7 @@
       "lit": false,
       "activeMarkShown": false,
       "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-      "activeMarkSprite": "AnimSequence_29",
+      "activeMarkSprite": "AnimSequence_30",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -431,9 +423,31 @@
    }
   },
   {
+   "name": "fly ui panel: a Confirm press held on a grounded takeoff plan across a same-price recast of the effect and the panel's redraw does nothing when released; a fresh press takes off on the new effect",
+   "passed": true,
+   "data": {
+    "visible": true,
+    "plan": true,
+    "planned": 0.5,
+    "pressed": true,
+    "recast": "cast by rule",
+    "redrawnPlan": 0.5,
+    "released": true,
+    "staleAction": "confirm: Flight: the order's speed, source or turn changed while the button was held; nothing was done. Press it again.",
+    "staleGrounded": true,
+    "replaced": true,
+    "freshReleased": true,
+    "freshAction": "confirm: Flight Tester: flying at 0.5 m.",
+    "freshOnSpell": true,
+    "freshSource": "FlyBuff",
+    "landing": "Flight Tester|Land|landed."
+   }
+  },
+  {
    "name": "fly ui: the command cannot be dragged, and the recipient's unrelated shortcuts are all still stored, the same and usable",
    "passed": true,
    "data": {
+    "actor": "Flight Tester",
     "shortcutsBefore": [
      "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
      "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
@@ -475,7 +489,7 @@
       "lit": true,
       "activeMarkShown": true,
       "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-      "activeMarkSprite": "AnimSequence_28",
+      "activeMarkSprite": "AnimSequence_29",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -498,7 +512,7 @@
       "lit": false,
       "activeMarkShown": false,
       "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-      "activeMarkSprite": "AnimSequence_29",
+      "activeMarkSprite": "AnimSequence_30",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -550,6 +564,23 @@
       "click": "Flight Tester|HeldChanged|what the Fly button would do changed while it was held; nothing was done. Click it again.",
       "grounded": true,
       "replaced": true
+     },
+     "panel": {
+      "visible": true,
+      "plan": true,
+      "planned": 0.5,
+      "pressed": true,
+      "recast": "cast by rule",
+      "redrawnPlan": 0.5,
+      "released": true,
+      "staleAction": "confirm: Flight: the order's speed, source or turn changed while the button was held; nothing was done. Press it again.",
+      "staleGrounded": true,
+      "replaced": true,
+      "freshReleased": true,
+      "freshAction": "confirm: Flight Tester: flying at 0.5 m.",
+      "freshOnSpell": true,
+      "freshSource": "FlyBuff",
+      "landing": "Flight Tester|Land|landed."
      }
     },
     "drag": {
@@ -575,7 +606,7 @@
     "oneFreeOverlay": false,
     "full": 139,
     "fullOverlay": true,
-    "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:58 left.|False",
+    "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:56 left.|False",
     "click": "Flight Tester|TakeOff|flying at 0.5 m.",
     "onSpell": true,
     "land": "Flight Tester|Land|landed.",
@@ -609,7 +640,7 @@
      "mode": "OutOfCombat",
      "text": "altitude ok at 1.5 m"
     },
-    "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:54 left.|True",
+    "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:52 left.|True",
     "landClick": "Flight Tester|Land|landed."
    }
   },
@@ -754,7 +785,7 @@
     "heightBefore": 0.5,
     "heightAfter": 0.5,
     "wizardEffects": [
-     "CallOfTheWild|FlyBuff|u8|6|359.208|True|False|True|True|-1775991040"
+     "CallOfTheWild|FlyBuff|u6|6|359.169|True|False|True|True|590606208"
     ]
    }
   },
@@ -803,14 +834,15 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.722706854,
-   "modelBoundsMaxY": 2.72078133,
-   "modelLowestAboveSurface": -0.129935086
+   "modelBoundsMinY": 0.7140341,
+   "modelBoundsMaxY": 2.727973,
+   "modelLowestAboveSurface": -0.13860786
   },
   "restoreScreenEdgeScrolling": "done",
   "landFlyPlay": "done",
   "restorePilotEquipment": "done",
   "landBody-wizard": "done",
+  "restoreDiagnosticPanelOption": "done",
   "removeWingsfly-play": "done",
   "landBody-sorcerer": "done",
   "allowUnsourcedFlightRestored": false,
@@ -875,34 +907,36 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.722706854,
-   "modelBoundsMaxY": 2.72078133,
-   "modelLowestAboveSurface": -0.129935086
+   "modelBoundsMinY": 0.7140341,
+   "modelBoundsMaxY": 2.727973,
+   "modelLowestAboveSurface": -0.13860786
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "09:20:37.263 takeoff u1 altitude=0.5",
-   "09:20:38.564 released u1 altitude=0 (Landed)",
-   "09:20:40.243 takeoff u1 altitude=0.5",
-   "09:20:42.026 released u1 altitude=0 (Landed)",
-   "09:20:46.141 takeoff u1 altitude=0.5",
-   "09:20:47.361 released u1 altitude=0 (Landed)",
-   "09:20:48.873 takeoff u1 altitude=0.5",
-   "09:20:50.091 altitude u1 altitude=1.5",
-   "09:20:51.329 released u1 altitude=0 (Landed)",
-   "09:20:54.390 takeoff u1 altitude=0.5",
-   "09:20:56.098 released u1 altitude=0 (Landed)",
-   "09:20:57.608 takeoff u1 altitude=0.5",
-   "09:20:58.851 released u1 altitude=0 (Landed)",
-   "09:21:02.400 takeoff u1 altitude=0.5",
-   "09:21:05.350 released u1 altitude=0 (Landed)",
-   "09:21:06.880 takeoff u1 altitude=0.5",
-   "09:21:09.011 released u1 altitude=0 (Landed)",
-   "09:21:17.229 takeoff u1 altitude=0.5",
-   "09:21:17.230 takeoff u8 altitude=0.5",
-   "09:21:23.151 released u1 altitude=0 (Landed)",
-   "09:21:23.151 released u8 altitude=0 (Landed)"
+   "11:31:16.720 takeoff u1 altitude=0.5",
+   "11:31:18.048 released u1 altitude=0 (Landed)",
+   "11:31:19.733 takeoff u1 altitude=0.5",
+   "11:31:21.479 released u1 altitude=0 (Landed)",
+   "11:31:27.794 takeoff u1 altitude=0.5",
+   "11:31:29.030 released u1 altitude=0 (Landed)",
+   "11:31:30.831 takeoff u1 altitude=0.5",
+   "11:31:32.206 released u1 altitude=0 (Landed)",
+   "11:31:33.751 takeoff u1 altitude=0.5",
+   "11:31:34.974 altitude u1 altitude=1.5",
+   "11:31:36.183 released u1 altitude=0 (Landed)",
+   "11:31:39.239 takeoff u1 altitude=0.5",
+   "11:31:40.991 released u1 altitude=0 (Landed)",
+   "11:31:42.517 takeoff u1 altitude=0.5",
+   "11:31:43.720 released u1 altitude=0 (Landed)",
+   "11:31:47.241 takeoff u1 altitude=0.5",
+   "11:31:50.187 released u1 altitude=0 (Landed)",
+   "11:31:51.688 takeoff u1 altitude=0.5",
+   "11:31:53.819 released u1 altitude=0 (Landed)",
+   "11:32:02.122 takeoff u1 altitude=0.5",
+   "11:32:02.122 takeoff u6 altitude=0.5",
+   "11:32:08.319 released u1 altitude=0 (Landed)",
+   "11:32:08.319 released u6 altitude=0 (Landed)"
   ]
  },
  "stages": [
@@ -917,7 +951,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.2,
+        "t": 1.0,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -927,7 +961,7 @@
         "dialog": null
        },
        {
-        "t": 4.3,
+        "t": 4.2,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -937,17 +971,7 @@
         "dialog": null
        },
        {
-        "t": 7.3,
-        "area": "ThornRiverCamp",
-        "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 10.3,
+        "t": 7.2,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -1054,9 +1078,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.714580059,
-      "modelBoundsMaxY": 2.72066975,
-      "modelLowestAboveSurface": -0.138061881
+      "modelBoundsMinY": 0.7071506,
+      "modelBoundsMaxY": 2.72925949,
+      "modelLowestAboveSurface": -0.145491362
      },
      "ally": {
       "unit": "Baron",
@@ -1085,9 +1109,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.699817061,
-      "modelBoundsMaxY": 2.66071224,
-      "modelLowestAboveSurface": -0.134066224
+      "modelBoundsMinY": 0.700802565,
+      "modelBoundsMaxY": 2.672109,
+      "modelLowestAboveSurface": -0.133080721
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -1154,7 +1178,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u9|5|299.132|True|False|True|True|1133616768"
+      "CallOfTheWild|FlyBuff|u7|5|299.13|True|False|True|True|-1253499264"
      ],
      "slotsLeft": 0
     },
@@ -1168,6 +1192,7 @@
      "afterStore": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:58 left.|False"
     },
     "ui": {
+     "actor": "Flight Tester",
      "shortcutsBefore": [
       "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
       "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
@@ -1209,7 +1234,7 @@
        "lit": true,
        "activeMarkShown": true,
        "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-       "activeMarkSprite": "AnimSequence_28",
+       "activeMarkSprite": "AnimSequence_29",
        "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
        "backgroundShown": true,
        "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -1232,7 +1257,7 @@
        "lit": false,
        "activeMarkShown": false,
        "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-       "activeMarkSprite": "AnimSequence_29",
+       "activeMarkSprite": "AnimSequence_30",
        "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
        "backgroundShown": true,
        "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -1284,6 +1309,23 @@
        "click": "Flight Tester|HeldChanged|what the Fly button would do changed while it was held; nothing was done. Click it again.",
        "grounded": true,
        "replaced": true
+      },
+      "panel": {
+       "visible": true,
+       "plan": true,
+       "planned": 0.5,
+       "pressed": true,
+       "recast": "cast by rule",
+       "redrawnPlan": 0.5,
+       "released": true,
+       "staleAction": "confirm: Flight: the order's speed, source or turn changed while the button was held; nothing was done. Press it again.",
+       "staleGrounded": true,
+       "replaced": true,
+       "freshReleased": true,
+       "freshAction": "confirm: Flight Tester: flying at 0.5 m.",
+       "freshOnSpell": true,
+       "freshSource": "FlyBuff",
+       "landing": "Flight Tester|Land|landed."
       }
      },
      "drag": {
@@ -1304,7 +1346,7 @@
       "oneFreeOverlay": false,
       "full": 139,
       "fullOverlay": true,
-      "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:58 left.|False",
+      "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:56 left.|False",
       "click": "Flight Tester|TakeOff|flying at 0.5 m.",
       "onSpell": true,
       "land": "Flight Tester|Land|landed.",
@@ -1337,7 +1379,7 @@
       "mode": "OutOfCombat",
       "text": "altitude ok at 1.5 m"
      },
-     "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:54 left.|True",
+     "lit": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 4:52 left.|True",
      "landClick": "Flight Tester|Land|landed."
     },
     "both": {
@@ -1441,7 +1483,7 @@
      "heightBefore": 0.5,
      "heightAfter": 0.5,
      "wizardEffects": [
-      "CallOfTheWild|FlyBuff|u8|6|359.208|True|False|True|True|-1775991040"
+      "CallOfTheWild|FlyBuff|u6|6|359.169|True|False|True|True|590606208"
      ]
     },
     "landed": {

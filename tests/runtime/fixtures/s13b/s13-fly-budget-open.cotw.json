@@ -18,8 +18,8 @@
     "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
     "loadedLocation": "<path>",
     "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
-    "loadedMvid": "u7",
-    "stagedMvid": "u7",
+    "loadedMvid": "u5",
+    "stagedMvid": "u5",
     "matchesReceipt": true
    }
   ],
@@ -27,7 +27,7 @@
  },
  "product": {
   "version": "0.1.3",
-  "assemblySha256": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
+  "assemblySha256": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
   "active": true,
   "carrierHook": {
    "ready": true,
@@ -68,7 +68,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.0,
+        "t": 1.3,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -78,7 +78,7 @@
         "dialog": null
        },
        {
-        "t": 4.0,
+        "t": 4.3,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -88,7 +88,7 @@
         "dialog": null
        },
        {
-        "t": 7.0,
+        "t": 7.3,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -98,7 +98,7 @@
         "dialog": null
        },
        {
-        "t": 10.0,
+        "t": 10.3,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -205,9 +205,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.690348148,
-      "modelBoundsMaxY": 2.72283578,
-      "modelLowestAboveSurface": -0.162293792
+      "modelBoundsMinY": 0.71474123,
+      "modelBoundsMaxY": 2.71850944,
+      "modelLowestAboveSurface": -0.13790071
      },
      "ally": {
       "unit": "Baron",
@@ -236,9 +236,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.7006478,
-      "modelBoundsMaxY": 2.66856313,
-      "modelLowestAboveSurface": -0.133235514
+      "modelBoundsMinY": 0.699738741,
+      "modelBoundsMaxY": 2.65901661,
+      "modelLowestAboveSurface": -0.134144545
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -307,7 +307,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u10|5|299.094|True|False|True|True|359904768"
+      "CallOfTheWild|FlyBuff|u9|5|299.098|True|False|True|True|-421664640"
      ],
      "slotsLeft": 0
     },
@@ -388,7 +388,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u10|5|299.094|True|False|True|True|359904768"
+      "CallOfTheWild|FlyBuff|u9|5|299.098|True|False|True|True|-421664640"
      ],
      "slotsLeft": 0
     },
@@ -513,7 +513,7 @@
    }
   },
   {
-   "name": "fly budget approval: an order shown at 60 ft and clicked once the speed is 40 ft (still affordable) is not carried out: nothing spent, nobody moved, nothing rolled; a fresh click on the new terms is",
+   "name": "fly budget approval: an order shown at 60 ft and clicked once a speed restriction halves the speed (still affordable) is not carried out: nothing spent, nobody moved, nothing rolled; a fresh order with the restriction in force is carried out and charged at the engine's restricted speed",
    "passed": true,
    "data": {
     "startHeight": 3.0,
@@ -534,15 +534,20 @@
      ],
      "routeState": "request=1 waiting=False problem=none pending=none callbacks=6 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
     },
-    "termsShown": "6.096|FlyBuff#359904768|1|5",
-    "termsAtClick": "4.064|FlyBuff#359904768|1|5",
+    "termsShown": "6.096|FlyBuff#-421664640|1|5",
+    "speedShown": 6.096,
+    "shownTotalMetres": 3.0,
+    "termsAtClick": "3.048|FlyBuff#-421664640|1|5",
+    "engineSpeed": 3.048,
+    "speedAtClick": 3.048,
+    "clickFrame": 2049,
     "capturedAtClick": true,
     "stale": {
      "committed": 0,
      "refused": 1,
      "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the order's speed, source or turn changed since it was shown; nothing was done: check it again.",
      "capturedAtClick": true,
-     "confirmFrame": 1950,
+     "confirmFrame": 2049,
      "pointerHeldOnClickFrames": true,
      "ordersBefore": 2,
      "moveOrders": 0
@@ -550,6 +555,7 @@
     "moveOrders": 1,
     "staleSpentSeconds": 0.0,
     "staleMoved": 0.0,
+    "staleRolled": 0,
     "fresh": {
      "active": true,
      "target": 3.0,
@@ -557,7 +563,7 @@
      "sequence": "MoveOnly",
      "costMetres": 3.0,
      "allowed": true,
-     "label": "3.0 m · costs 9.8 ft of 39.4 ft left",
+     "label": "3.0 m · costs 9.8 ft of 19.7 ft left",
      "capturing": true,
      "ground": [
       -10.67646,
@@ -566,16 +572,25 @@
      ],
      "routeState": "request=1 waiting=False problem=none pending=none callbacks=8 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
     },
+    "freshTotalMetres": 3.0,
+    "termsFresh": "3.048|FlyBuff#-421664640|1|5",
     "freshCommit": {
      "committed": 1,
      "refused": 0,
      "lastOrder": "Flight Tester|MoveOnly|moving.",
      "capturedAtClick": true,
-     "confirmFrame": 2002,
+     "confirmFrame": 2107,
      "pointerHeldOnClickFrames": true,
      "ordersBefore": 2,
      "moveOrders": 1
-    }
+    },
+    "freshSpentSeconds": 0.9844489,
+    "freshTravelled": 3.0,
+    "engineSpeedAfter": 3.048,
+    "restricted": true,
+    "restrictedTurnNormalMove": -1.0,
+    "restrictedTurnSpeed": 3.048,
+    "unrestrictedSpeed": 6.096
    }
   },
   {
@@ -604,7 +619,7 @@
      "ownTurn": true,
      "remainingSeconds": 1.968504,
      "moveCooldown": 4.031496,
-     "timeMoved": 5.107344
+     "timeMoved": 0.0
     },
     "capturedAtClick": true,
     "commit": {
@@ -612,7 +627,7 @@
      "refused": 0,
      "lastOrder": "Flight Tester|MoveOnly|moving.",
      "capturedAtClick": true,
-     "confirmFrame": 2216,
+     "confirmFrame": 2676,
      "pointerHeldOnClickFrames": true,
      "ordersBefore": 4,
      "moveOrders": 1
@@ -620,20 +635,20 @@
     "moveOrders": 1,
     "after": {
      "ownTurn": true,
-     "remainingSeconds": 0.9903736,
-     "moveCooldown": 5.00962639,
-     "timeMoved": 6.08547449
+     "remainingSeconds": 0.955625057,
+     "moveCooldown": 5.044375,
+     "timeMoved": 1.01287949
     },
-    "movedBeforeStop": 5.71884727,
-    "movedAfterStop": 0.243840218,
-    "travelled": 5.96268749,
-    "spentMetres": 5.96268272,
+    "movedBeforeStop": 5.939416,
+    "movedAfterStop": 0.235096455,
+    "travelled": 6.17451239,
+    "spentMetres": 6.17451,
     "legsAfter": 0,
-    "spentLater": 5.96268272
+    "spentLater": 6.17451
    }
   },
   {
-   "name": "fly budget takeoff: from a turn begun on the ground (ground speed below the spell's) the spell's 0.5 m takeoff is charged at the spell's speed, explicit and generic; exactly affordable it is made, 10 cm short or overloaded it is refused with nothing spent; a takeoff to 1.5 m is charged the takeoff plus the climb",
+   "name": "fly budget rolled takeoff: with the pilot off no takeoff rolls a check",
    "passed": true,
    "data": {
     "land": "Flight Tester|Land|landed.",
@@ -645,6 +660,7 @@
     "shortSpentSeconds": 0.0,
     "shortGrounded": true,
     "exact": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "exactRolled": 0,
     "exactBefore": {
      "ownTurn": true,
      "remainingSeconds": 0.08252096,
@@ -688,7 +704,77 @@
     "overloadGrounded": true,
     "high": "ok",
     "highSpentSeconds": 0.410105,
-    "highAltitude": 1.5
+    "highAltitude": 1.5,
+    "highRolled": 0,
+    "highCheck": null,
+    "afterHigh": {
+     "land": "Flight Tester|Land|landed."
+    }
+   }
+  },
+  {
+   "name": "fly budget takeoff: from a turn begun on the ground (ground speed below the spell's) the spell's 0.5 m takeoff is charged at the spell's speed, explicit and generic; exactly affordable it is made, 10 cm short or overloaded it is refused with nothing spent; a takeoff to 1.5 m is charged the takeoff plus the climb",
+   "passed": true,
+   "data": {
+    "land": "Flight Tester|Land|landed.",
+    "groundSpeed": 4.064,
+    "flightSpeed": 6.096,
+    "turnStartNormalMove": -1.0,
+    "grounded": true,
+    "short": "Flight Tester|TakeOff|cannot takeoff: not enough movement left: 1.6 ft of altitude needs 1.6 ft of movement, 1.3 ft left.",
+    "shortSpentSeconds": 0.0,
+    "shortGrounded": true,
+    "exact": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "exactRolled": 0,
+    "exactBefore": {
+     "ownTurn": true,
+     "remainingSeconds": 0.08252096,
+     "moveCooldown": 5.917479,
+     "timeMoved": 0.0
+    },
+    "exactAfter": {
+     "ownTurn": true,
+     "remainingSeconds": 0.000499725342,
+     "moveCooldown": 5.99950027,
+     "timeMoved": 0.0
+    },
+    "exactSpentSeconds": 0.08202124,
+    "exactOnSpell": true,
+    "flightNormalMove": -1.0,
+    "holdAcrossTurn": {
+     "pressed": true,
+     "released": true,
+     "clickBefore": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "click": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "newClick": false,
+     "heightBefore": 0.5,
+     "heightAfter": 0.5
+    },
+    "landAgain": "Flight Tester|Land|landed.",
+    "genericTakeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": 0.5,
+     "spentSeconds": 0.082021,
+     "mode": "TurnBased",
+     "text": "takeoff ok at 0.5 m (0.08 s of movement)"
+    },
+    "genericSpentSeconds": 0.082021,
+    "genericOnSpell": true,
+    "landThird": "Flight Tester|Land|landed.",
+    "overload": "Flight Tester|Refuse|Fly: too heavily loaded to fly: Fly carries at most a heavy load.",
+    "overloadSpentSeconds": 0.0,
+    "overloadGrounded": true,
+    "high": "ok",
+    "highSpentSeconds": 0.410105,
+    "highAltitude": 1.5,
+    "highRolled": 0,
+    "highCheck": null,
+    "afterHigh": {
+     "land": "Flight Tester|Land|landed."
+    }
    }
   },
   {
@@ -705,7 +791,19 @@
    }
   },
   {
-   "name": "fly budget full move: a level order of the whole 3 s move less 0.4 m (17.888 m at 60 ft, 11.792 m at 40 ft) travels its length and leaves 0.4 m, its movement time read from the engine (pilot off)",
+   "name": "fly budget restricted takeoff: under a speed restriction the spell's 0.5 m takeoff from the ground is charged at the restricted speed",
+   "passed": true,
+   "data": {
+    "land": "Flight Tester|Land|landed.",
+    "restrictedGroundedFirst": true,
+    "restrictedFlightSpeed": 3.048,
+    "restrictedClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "restrictedSpentSeconds": 0.164042,
+    "restrictedOnSpell": true
+   }
+  },
+  {
+   "name": "fly budget full move: a level order of the whole 3 s move (18.288 m at 60 ft, 12.192 m at 40 ft) travels its length and leaves nothing usable, its movement time read from the engine (pilot off)",
    "passed": true,
    "data": {
     "approval": {
@@ -727,15 +825,20 @@
       ],
       "routeState": "request=1 waiting=False problem=none pending=none callbacks=6 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
      },
-     "termsShown": "6.096|FlyBuff#359904768|1|5",
-     "termsAtClick": "4.064|FlyBuff#359904768|1|5",
+     "termsShown": "6.096|FlyBuff#-421664640|1|5",
+     "speedShown": 6.096,
+     "shownTotalMetres": 3.0,
+     "termsAtClick": "3.048|FlyBuff#-421664640|1|5",
+     "engineSpeed": 3.048,
+     "speedAtClick": 3.048,
+     "clickFrame": 2049,
      "capturedAtClick": true,
      "stale": {
       "committed": 0,
       "refused": 1,
       "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the order's speed, source or turn changed since it was shown; nothing was done: check it again.",
       "capturedAtClick": true,
-      "confirmFrame": 1950,
+      "confirmFrame": 2049,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 2,
       "moveOrders": 0
@@ -743,6 +846,7 @@
      "moveOrders": 1,
      "staleSpentSeconds": 0.0,
      "staleMoved": 0.0,
+     "staleRolled": 0,
      "fresh": {
       "active": true,
       "target": 3.0,
@@ -750,7 +854,7 @@
       "sequence": "MoveOnly",
       "costMetres": 3.0,
       "allowed": true,
-      "label": "3.0 m · costs 9.8 ft of 39.4 ft left",
+      "label": "3.0 m · costs 9.8 ft of 19.7 ft left",
       "capturing": true,
       "ground": [
        -10.67646,
@@ -759,16 +863,25 @@
       ],
       "routeState": "request=1 waiting=False problem=none pending=none callbacks=8 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
      },
+     "freshTotalMetres": 3.0,
+     "termsFresh": "3.048|FlyBuff#-421664640|1|5",
      "freshCommit": {
       "committed": 1,
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 2002,
+      "confirmFrame": 2107,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 2,
       "moveOrders": 1
-     }
+     },
+     "freshSpentSeconds": 0.9844489,
+     "freshTravelled": 3.0,
+     "engineSpeedAfter": 3.048,
+     "restricted": true,
+     "restrictedTurnNormalMove": -1.0,
+     "restrictedTurnSpeed": 3.048,
+     "unrestrictedSpeed": 6.096
     },
     "full60": {
      "feet": 60,
@@ -778,25 +891,26 @@
      "probe": {
       "active": true,
       "target": 3.0,
-      "routeMetres": 17.888,
+      "routeMetres": 18.287,
       "sequence": "MoveOnly",
-      "costMetres": 17.888,
+      "costMetres": 18.287,
       "allowed": true,
-      "label": "3.0 m · costs 58.7 ft of 60 ft left",
+      "label": "3.0 m · costs 60 ft of 60 ft left",
       "capturing": true,
       "ground": [
        -10.67646,
        0.852642059,
-       -16.2743187
+       -16.6733189
       ],
-      "routeState": "request=1 waiting=False problem=none pending=none callbacks=10 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=10 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.011 m from the destination node"
      },
-     "displayedTotalMetres": 17.888,
+     "displayedTotalMetres": 18.287,
+     "requestedMetres": 18.287,
      "before": {
       "ownTurn": true,
       "remainingSeconds": 3.0,
       "moveCooldown": 3.0,
-      "timeMoved": 2.14362478
+      "timeMoved": 0.0
      },
      "capturedAtClick": true,
      "commit": {
@@ -804,25 +918,26 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 2071,
+      "confirmFrame": 2372,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 3,
       "moveOrders": 1
      },
      "moveOrders": 1,
+     "turnContinued": false,
      "after": {
       "ownTurn": true,
-      "remainingSeconds": 0.03628111,
-      "moveCooldown": 5.963719,
-      "timeMoved": 5.107344
+      "remainingSeconds": 0.0,
+      "moveCooldown": 6.029392,
+      "timeMoved": 3.02939415
      },
      "speedMps": 6.096,
      "budgetMetres": 18.288,
-     "orderMetres": 17.888,
-     "travelled": 17.888,
-     "spentMetres": 18.0668316,
-     "leftMetres": 0.221169651,
-     "timeMovedSeconds": 2.96371937
+     "orderMetres": 18.287,
+     "travelled": 18.287,
+     "spentMetres": 18.288,
+     "leftMetres": 0.0,
+     "timeMovedSeconds": 3.02939415
     },
     "stop": {
      "startHeight": 3.0,
@@ -847,7 +962,7 @@
       "ownTurn": true,
       "remainingSeconds": 1.968504,
       "moveCooldown": 4.031496,
-      "timeMoved": 5.107344
+      "timeMoved": 0.0
      },
      "capturedAtClick": true,
      "commit": {
@@ -855,7 +970,7 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 2216,
+      "confirmFrame": 2676,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 4,
       "moveOrders": 1
@@ -863,16 +978,16 @@
      "moveOrders": 1,
      "after": {
       "ownTurn": true,
-      "remainingSeconds": 0.9903736,
-      "moveCooldown": 5.00962639,
-      "timeMoved": 6.08547449
+      "remainingSeconds": 0.955625057,
+      "moveCooldown": 5.044375,
+      "timeMoved": 1.01287949
      },
-     "movedBeforeStop": 5.71884727,
-     "movedAfterStop": 0.243840218,
-     "travelled": 5.96268749,
-     "spentMetres": 5.96268272,
+     "movedBeforeStop": 5.939416,
+     "movedAfterStop": 0.235096455,
+     "travelled": 6.17451239,
+     "spentMetres": 6.17451,
      "legsAfter": 0,
-     "spentLater": 5.96268272
+     "spentLater": 6.17451
     },
     "takeoff": {
      "land": "Flight Tester|Land|landed.",
@@ -884,6 +999,7 @@
      "shortSpentSeconds": 0.0,
      "shortGrounded": true,
      "exact": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "exactRolled": 0,
      "exactBefore": {
       "ownTurn": true,
       "remainingSeconds": 0.08252096,
@@ -927,7 +1043,17 @@
      "overloadGrounded": true,
      "high": "ok",
      "highSpentSeconds": 0.410105,
-     "highAltitude": 1.5
+     "highAltitude": 1.5,
+     "highRolled": 0,
+     "highCheck": null,
+     "afterHigh": {
+      "land": "Flight Tester|Land|landed.",
+      "restrictedGroundedFirst": true,
+      "restrictedFlightSpeed": 3.048,
+      "restrictedClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+      "restrictedSpentSeconds": 0.164042,
+      "restrictedOnSpell": true
+     }
     },
     "full40": {
      "feet": 40,
@@ -937,25 +1063,26 @@
      "probe": {
       "active": true,
       "target": 3.0,
-      "routeMetres": 11.7920008,
+      "routeMetres": 12.191,
       "sequence": "MoveOnly",
-      "costMetres": 11.7920008,
+      "costMetres": 12.191,
       "allowed": true,
-      "label": "3.0 m · costs 38.7 ft of 40 ft left",
+      "label": "3.0 m · costs 40 ft of 40 ft left",
       "capturing": true,
       "ground": [
        -10.67646,
        0.852642059,
-       -10.178319
+       -10.5773182
       ],
       "routeState": "request=1 waiting=False problem=none pending=none callbacks=19 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
      },
-     "displayedTotalMetres": 11.7920008,
+     "displayedTotalMetres": 12.191,
+     "requestedMetres": 12.191,
      "before": {
       "ownTurn": true,
       "remainingSeconds": 3.0,
       "moveCooldown": 3.0,
-      "timeMoved": 3.211215
+      "timeMoved": 3.2209692
      },
      "capturedAtClick": true,
      "commit": {
@@ -963,25 +1090,26 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 3318,
+      "confirmFrame": 3962,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 7,
       "moveOrders": 1
      },
      "moveOrders": 1,
+     "turnContinued": false,
      "after": {
       "ownTurn": true,
-      "remainingSeconds": 0.07338476,
-      "moveCooldown": 5.926615,
-      "timeMoved": 6.13783073
+      "remainingSeconds": 0.0,
+      "moveCooldown": 6.02374649,
+      "timeMoved": 6.24471569
      },
      "speedMps": 4.064,
      "budgetMetres": 12.192,
-     "orderMetres": 11.7920008,
-     "travelled": 11.7920008,
-     "spentMetres": 11.8937645,
-     "leftMetres": 0.298235685,
-     "timeMovedSeconds": 2.92661572
+     "orderMetres": 12.191,
+     "travelled": 12.191,
+     "spentMetres": 12.192,
+     "leftMetres": 0.0,
+     "timeMovedSeconds": 3.02374649
     }
    }
   },
@@ -1026,7 +1154,7 @@
       "refused": 0,
       "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
       "capturedAtClick": true,
-      "confirmFrame": 1499,
+      "confirmFrame": 1567,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 0,
       "moveOrders": 1
@@ -1077,7 +1205,7 @@
       "refused": 1,
       "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
       "capturedAtClick": true,
-      "confirmFrame": 1747,
+      "confirmFrame": 1836,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 1,
       "moveOrders": 0
@@ -1121,15 +1249,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 1841,
+      "confirmFrame": 1940,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 1,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "travelled": 10.0,
-     "spentMetres": 9.95841,
-     "leftMetres": 8.329591,
+     "spentMetres": 10.1060228,
+     "leftMetres": 8.181977,
      "speedMps": 6.096
     },
     {
@@ -1170,15 +1298,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
       "capturedAtClick": true,
-      "confirmFrame": 2971,
+      "confirmFrame": 3610,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 5,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "committed": 1,
-     "spentMetres": 5.00000525,
-     "settlement": "walked=3.0719 route=3.0000 base=5.0000 extra=2.0000 charged=1.9281 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+     "spentMetres": 5.000001,
+     "settlement": "walked=3.0817 route=3.0000 base=5.0000 extra=2.0000 charged=1.9183 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
      "lastOrder": "Flight Tester|Diagonal|arrived at 4.0 m.",
      "atPoint": true,
      "atHeight": true
@@ -1221,7 +1349,7 @@
       "refused": 1,
       "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
       "capturedAtClick": true,
-      "confirmFrame": 3094,
+      "confirmFrame": 3739,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 6,
       "moveOrders": 0
@@ -1265,15 +1393,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 3188,
+      "confirmFrame": 3832,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 6,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "travelled": 10.0,
-     "spentMetres": 9.978503,
-     "leftMetres": 2.21349669,
+     "spentMetres": 10.0083122,
+     "leftMetres": 2.1836884,
      "speedMps": 4.064
     }
    ]
@@ -1319,7 +1447,7 @@
       "refused": 0,
       "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
       "capturedAtClick": true,
-      "confirmFrame": 1499,
+      "confirmFrame": 1567,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 0,
       "moveOrders": 1
@@ -1370,7 +1498,7 @@
       "refused": 1,
       "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
       "capturedAtClick": true,
-      "confirmFrame": 1747,
+      "confirmFrame": 1836,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 1,
       "moveOrders": 0
@@ -1414,15 +1542,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 1841,
+      "confirmFrame": 1940,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 1,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "travelled": 10.0,
-     "spentMetres": 9.95841,
-     "leftMetres": 8.329591,
+     "spentMetres": 10.1060228,
+     "leftMetres": 8.181977,
      "speedMps": 6.096
     },
     {
@@ -1463,15 +1591,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
       "capturedAtClick": true,
-      "confirmFrame": 2971,
+      "confirmFrame": 3610,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 5,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "committed": 1,
-     "spentMetres": 5.00000525,
-     "settlement": "walked=3.0719 route=3.0000 base=5.0000 extra=2.0000 charged=1.9281 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+     "spentMetres": 5.000001,
+     "settlement": "walked=3.0817 route=3.0000 base=5.0000 extra=2.0000 charged=1.9183 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
      "lastOrder": "Flight Tester|Diagonal|arrived at 4.0 m.",
      "atPoint": true,
      "atHeight": true
@@ -1514,7 +1642,7 @@
       "refused": 1,
       "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
       "capturedAtClick": true,
-      "confirmFrame": 3094,
+      "confirmFrame": 3739,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 6,
       "moveOrders": 0
@@ -1558,15 +1686,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 3188,
+      "confirmFrame": 3832,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 6,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "travelled": 10.0,
-     "spentMetres": 9.978503,
-     "leftMetres": 2.21349669,
+     "spentMetres": 10.0083122,
+     "leftMetres": 2.1836884,
      "speedMps": 4.064
     }
    ]
@@ -1612,7 +1740,7 @@
       "refused": 0,
       "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
       "capturedAtClick": true,
-      "confirmFrame": 1499,
+      "confirmFrame": 1567,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 0,
       "moveOrders": 1
@@ -1663,7 +1791,7 @@
       "refused": 1,
       "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
       "capturedAtClick": true,
-      "confirmFrame": 1747,
+      "confirmFrame": 1836,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 1,
       "moveOrders": 0
@@ -1707,15 +1835,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 1841,
+      "confirmFrame": 1940,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 1,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "travelled": 10.0,
-     "spentMetres": 9.95841,
-     "leftMetres": 8.329591,
+     "spentMetres": 10.1060228,
+     "leftMetres": 8.181977,
      "speedMps": 6.096
     },
     {
@@ -1756,15 +1884,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
       "capturedAtClick": true,
-      "confirmFrame": 2971,
+      "confirmFrame": 3610,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 5,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "committed": 1,
-     "spentMetres": 5.00000525,
-     "settlement": "walked=3.0719 route=3.0000 base=5.0000 extra=2.0000 charged=1.9281 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+     "spentMetres": 5.000001,
+     "settlement": "walked=3.0817 route=3.0000 base=5.0000 extra=2.0000 charged=1.9183 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
      "lastOrder": "Flight Tester|Diagonal|arrived at 4.0 m.",
      "atPoint": true,
      "atHeight": true
@@ -1807,7 +1935,7 @@
       "refused": 1,
       "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
       "capturedAtClick": true,
-      "confirmFrame": 3094,
+      "confirmFrame": 3739,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 6,
       "moveOrders": 0
@@ -1851,15 +1979,15 @@
       "refused": 0,
       "lastOrder": "Flight Tester|MoveOnly|moving.",
       "capturedAtClick": true,
-      "confirmFrame": 3188,
+      "confirmFrame": 3832,
       "pointerHeldOnClickFrames": true,
       "ordersBefore": 6,
       "moveOrders": 1
      },
      "moveOrders": 1,
      "travelled": 10.0,
-     "spentMetres": 9.978503,
-     "leftMetres": 2.21349669,
+     "spentMetres": 10.0083122,
+     "leftMetres": 2.1836884,
      "speedMps": 4.064
     }
    ]
@@ -1868,16 +1996,17 @@
    "name": "fly budget landing: the command lands the flyer from its height for half the drop, the spell goes on (same instance, clock not reset), and the ground speed is the character's own again",
    "passed": true,
    "data": {
+    "landOnFlyersTurn": true,
     "airSpeed": 4.064,
     "landClick": "Flight Tester|Land|landed.",
     "landSpentMetres": 1.49999952,
     "from": 3.0,
     "groundSpeedAfter": 3.048,
     "effectsBefore": [
-     "CallOfTheWild|FlyBuff|u10|5|277.675|True|False|True|True|359904768"
+     "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
     ],
     "effectsAfter": [
-     "CallOfTheWild|FlyBuff|u10|5|277.675|True|False|True|True|359904768"
+     "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
     ]
    }
   },
@@ -1885,16 +2014,17 @@
    "name": "fly budget again: the command takes off again on the same spell for the 0.5 m takeoff charged at the spell's 40 ft (not the ground speed), no slot spent and no new effect",
    "passed": true,
    "data": {
+    "landOnFlyersTurn": true,
     "airSpeed": 4.064,
     "landClick": "Flight Tester|Land|landed.",
     "landSpentMetres": 1.49999952,
     "from": 3.0,
     "groundSpeedAfter": 3.048,
     "effectsBefore": [
-     "CallOfTheWild|FlyBuff|u10|5|277.675|True|False|True|True|359904768"
+     "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
     ],
     "effectsAfter": [
-     "CallOfTheWild|FlyBuff|u10|5|277.675|True|False|True|True|359904768"
+     "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
     ],
     "againOnFlyersTurn": true,
     "groundSpeed": 3.048,
@@ -1902,7 +2032,11 @@
     "againClick": "Flight Tester|TakeOff|flying at 0.5 m.",
     "againSpentSeconds": 0.123031378,
     "againSpentMetres": 0.499999523,
-    "wizardSlotsLeft": 0
+    "wizardSlotsLeft": 0,
+    "effectsAgain": [
+     "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
+    ],
+    "sameEffectAgain": true
    }
   }
  ],
@@ -1912,31 +2046,31 @@
    "id": "u1",
    "entity": [
     -10.6765,
-    1.0838,
-    -10.1783
+    1.0927,
+    -10.5773
    ],
    "view": [
     -10.6765,
-    1.0838,
-    -10.1783
+    1.0927,
+    -10.5773
    ],
    "entityViewDelta": 0.0,
    "flyHeight": 0.50000006,
    "productOwnedAltitude": 0.5,
-   "referenceSurfaceY": 0.583762944,
-   "entityAboveSurface": 0.50000006,
+   "referenceSurfaceY": 0.5926558,
+   "entityAboveSurface": 0.5000001,
    "moving": false,
    "canMove": true,
    "overheadClearanceGroundMask": null,
    "overheadClearanceAnyLayer": null,
    "navAnchor": [
     -10.6765,
-    1.0838,
-    -10.1783
+    1.0927,
+    -10.5773
    ],
-   "modelBoundsMinY": 0.798369765,
-   "modelBoundsMaxY": 3.125843,
-   "modelLowestAboveSurface": 0.214606822
+   "modelBoundsMinY": 1.08001852,
+   "modelBoundsMaxY": 3.10319042,
+   "modelLowestAboveSurface": 0.487362742
   },
   "restoreScreenEdgeScrolling": "done",
   "forcedDice": "done",
@@ -1944,6 +2078,7 @@
   "restorePilotEquipment": "done",
   "landBody-wizard": "done",
   "stopAimInjector": "done",
+  "restriction": "done",
   "allowUnsourcedFlightRestored": false,
   "restoreAllowUnsourcedFlight": "done",
   "removeHarnessPatches": "done",
@@ -1988,18 +2123,18 @@
    "id": "u1",
    "entity": [
     -10.6765,
-    0.5838,
-    -10.1783
+    0.5927,
+    -10.5773
    ],
    "view": [
     -10.6765,
-    0.5838,
-    -10.1783
+    0.5927,
+    -10.5773
    ],
    "entityViewDelta": 0.0,
    "flyHeight": 0.0,
    "productOwnedAltitude": null,
-   "referenceSurfaceY": 0.583762944,
+   "referenceSurfaceY": 0.5926558,
    "entityAboveSurface": 0.0,
    "moving": false,
    "canMove": true,
@@ -2007,64 +2142,66 @@
    "overheadClearanceAnyLayer": null,
    "navAnchor": [
     -10.6765,
-    0.5838,
-    -10.1783
+    0.5927,
+    -10.5773
    ],
-   "modelBoundsMinY": 0.4550411,
-   "modelBoundsMaxY": 2.625843,
-   "modelLowestAboveSurface": -0.128721833
+   "modelBoundsMinY": 0.772277236,
+   "modelBoundsMaxY": 2.60319018,
+   "modelLowestAboveSurface": 0.179621458
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "09:22:54.388 takeoff u1 altitude=0.5",
-   "09:22:55.920 altitude u1 altitude=3",
-   "09:23:03.717 altitude u1 altitude=4",
-   "09:23:04.921 altitude u1 altitude=3",
-   "09:23:08.462 altitude u1 altitude=3.079",
-   "09:23:08.507 altitude u1 altitude=3.161",
-   "09:23:08.556 altitude u1 altitude=3.242",
-   "09:23:08.607 altitude u1 altitude=3.323",
-   "09:23:08.660 altitude u1 altitude=3.404",
-   "09:23:08.716 altitude u1 altitude=3.486",
-   "09:23:08.766 altitude u1 altitude=3.567",
-   "09:23:08.817 altitude u1 altitude=3.648",
-   "09:23:08.871 altitude u1 altitude=3.73",
-   "09:23:08.930 altitude u1 altitude=3.811",
-   "09:23:08.986 altitude u1 altitude=3.892",
-   "09:23:09.036 altitude u1 altitude=3.973",
-   "09:23:09.083 altitude u1 altitude=4",
-   "09:23:17.551 altitude u1 altitude=3",
-   "09:23:45.713 released u1 altitude=0 (Landed)",
-   "09:23:57.120 takeoff u1 altitude=0.5",
-   "09:24:07.810 released u1 altitude=0 (Landed)",
-   "09:24:09.462 takeoff u1 altitude=0.5",
-   "09:24:10.679 released u1 altitude=0 (Landed)",
-   "09:24:13.032 takeoff u1 altitude=1.5",
-   "09:24:15.636 altitude u1 altitude=3",
-   "09:24:18.500 altitude u1 altitude=3.054",
-   "09:24:18.542 altitude u1 altitude=3.108",
-   "09:24:18.587 altitude u1 altitude=3.162",
-   "09:24:18.637 altitude u1 altitude=3.216",
-   "09:24:18.688 altitude u1 altitude=3.271",
-   "09:24:18.726 altitude u1 altitude=3.325",
-   "09:24:18.770 altitude u1 altitude=3.377",
-   "09:24:18.810 altitude u1 altitude=3.431",
-   "09:24:18.860 altitude u1 altitude=3.482",
-   "09:24:18.911 altitude u1 altitude=3.536",
-   "09:24:18.963 altitude u1 altitude=3.59",
-   "09:24:19.021 altitude u1 altitude=3.645",
-   "09:24:19.076 altitude u1 altitude=3.699",
-   "09:24:19.128 altitude u1 altitude=3.753",
-   "09:24:19.175 altitude u1 altitude=3.807",
-   "09:24:19.229 altitude u1 altitude=3.861",
-   "09:24:19.285 altitude u1 altitude=3.916",
-   "09:24:19.342 altitude u1 altitude=3.97",
-   "09:24:19.379 altitude u1 altitude=4",
-   "09:24:21.487 altitude u1 altitude=3",
-   "09:24:39.445 released u1 altitude=0 (Landed)",
-   "09:24:41.674 takeoff u1 altitude=0.5",
-   "09:24:43.194 released u1 altitude=0 (Landed)"
+   "11:27:35.105 takeoff u1 altitude=0.5",
+   "11:27:36.635 altitude u1 altitude=3",
+   "11:27:44.499 altitude u1 altitude=4",
+   "11:27:45.716 altitude u1 altitude=3",
+   "11:27:49.196 altitude u1 altitude=3.081",
+   "11:27:49.237 altitude u1 altitude=3.161",
+   "11:27:49.277 altitude u1 altitude=3.243",
+   "11:27:49.317 altitude u1 altitude=3.324",
+   "11:27:49.358 altitude u1 altitude=3.405",
+   "11:27:49.397 altitude u1 altitude=3.487",
+   "11:27:49.438 altitude u1 altitude=3.568",
+   "11:27:49.483 altitude u1 altitude=3.649",
+   "11:27:49.525 altitude u1 altitude=3.73",
+   "11:27:49.565 altitude u1 altitude=3.812",
+   "11:27:49.606 altitude u1 altitude=3.893",
+   "11:27:49.645 altitude u1 altitude=3.974",
+   "11:27:49.688 altitude u1 altitude=4",
+   "11:27:57.826 altitude u1 altitude=3",
+   "11:28:39.501 released u1 altitude=0 (Landed)",
+   "11:28:50.184 takeoff u1 altitude=0.5",
+   "11:29:00.233 released u1 altitude=0 (Landed)",
+   "11:29:01.881 takeoff u1 altitude=0.5",
+   "11:29:03.087 released u1 altitude=0 (Landed)",
+   "11:29:05.385 takeoff u1 altitude=1.5",
+   "11:29:06.888 released u1 altitude=0 (Landed)",
+   "11:29:08.837 takeoff u1 altitude=0.5",
+   "11:29:11.128 altitude u1 altitude=3",
+   "11:29:14.094 altitude u1 altitude=3.054",
+   "11:29:14.146 altitude u1 altitude=3.108",
+   "11:29:14.186 altitude u1 altitude=3.163",
+   "11:29:14.227 altitude u1 altitude=3.217",
+   "11:29:14.274 altitude u1 altitude=3.271",
+   "11:29:14.323 altitude u1 altitude=3.325",
+   "11:29:14.383 altitude u1 altitude=3.379",
+   "11:29:14.425 altitude u1 altitude=3.433",
+   "11:29:14.465 altitude u1 altitude=3.488",
+   "11:29:14.504 altitude u1 altitude=3.54",
+   "11:29:14.556 altitude u1 altitude=3.594",
+   "11:29:14.605 altitude u1 altitude=3.648",
+   "11:29:14.649 altitude u1 altitude=3.702",
+   "11:29:14.698 altitude u1 altitude=3.756",
+   "11:29:14.744 altitude u1 altitude=3.81",
+   "11:29:14.802 altitude u1 altitude=3.865",
+   "11:29:14.858 altitude u1 altitude=3.919",
+   "11:29:14.915 altitude u1 altitude=3.973",
+   "11:29:14.952 altitude u1 altitude=4",
+   "11:29:16.982 altitude u1 altitude=3",
+   "11:29:42.087 released u1 altitude=0 (Landed)",
+   "11:29:44.330 takeoff u1 altitude=0.5",
+   "11:29:45.872 released u1 altitude=0 (Landed)"
   ]
  },
  "stages": [
@@ -2079,7 +2216,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.0,
+        "t": 1.3,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -2089,7 +2226,7 @@
         "dialog": null
        },
        {
-        "t": 4.0,
+        "t": 4.3,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -2099,7 +2236,7 @@
         "dialog": null
        },
        {
-        "t": 7.0,
+        "t": 7.3,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -2109,7 +2246,7 @@
         "dialog": null
        },
        {
-        "t": 10.0,
+        "t": 10.3,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -2216,9 +2353,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.690348148,
-      "modelBoundsMaxY": 2.72283578,
-      "modelLowestAboveSurface": -0.162293792
+      "modelBoundsMinY": 0.71474123,
+      "modelBoundsMaxY": 2.71850944,
+      "modelLowestAboveSurface": -0.13790071
      },
      "ally": {
       "unit": "Baron",
@@ -2247,9 +2384,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.7006478,
-      "modelBoundsMaxY": 2.66856313,
-      "modelLowestAboveSurface": -0.133235514
+      "modelBoundsMinY": 0.699738741,
+      "modelBoundsMaxY": 2.65901661,
+      "modelLowestAboveSurface": -0.134144545
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -2317,7 +2454,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u10|5|299.094|True|False|True|True|359904768"
+      "CallOfTheWild|FlyBuff|u9|5|299.098|True|False|True|True|-421664640"
      ],
      "slotsLeft": 0
     },
@@ -2460,7 +2597,7 @@
        "refused": 0,
        "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
        "capturedAtClick": true,
-       "confirmFrame": 1499,
+       "confirmFrame": 1567,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 0,
        "moveOrders": 1
@@ -2511,7 +2648,7 @@
        "refused": 1,
        "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
        "capturedAtClick": true,
-       "confirmFrame": 1747,
+       "confirmFrame": 1836,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 1,
        "moveOrders": 0
@@ -2555,15 +2692,15 @@
        "refused": 0,
        "lastOrder": "Flight Tester|MoveOnly|moving.",
        "capturedAtClick": true,
-       "confirmFrame": 1841,
+       "confirmFrame": 1940,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 1,
        "moveOrders": 1
       },
       "moveOrders": 1,
       "travelled": 10.0,
-      "spentMetres": 9.95841,
-      "leftMetres": 8.329591,
+      "spentMetres": 10.1060228,
+      "leftMetres": 8.181977,
       "speedMps": 6.096
      },
      {
@@ -2604,15 +2741,15 @@
        "refused": 0,
        "lastOrder": "Flight Tester|Diagonal|climbing to 4.0 m on the way.",
        "capturedAtClick": true,
-       "confirmFrame": 2971,
+       "confirmFrame": 3610,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 5,
        "moveOrders": 1
       },
       "moveOrders": 1,
       "committed": 1,
-      "spentMetres": 5.00000525,
-      "settlement": "walked=3.0719 route=3.0000 base=5.0000 extra=2.0000 charged=1.9281 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+      "spentMetres": 5.000001,
+      "settlement": "walked=3.0817 route=3.0000 base=5.0000 extra=2.0000 charged=1.9183 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
       "lastOrder": "Flight Tester|Diagonal|arrived at 4.0 m.",
       "atPoint": true,
       "atHeight": true
@@ -2655,7 +2792,7 @@
        "refused": 1,
        "lastOrder": "Flight Tester|Diagonal|Flight Tester: cannot fly there: not enough movement left: 16.4 ft needed, 16.1 ft left.",
        "capturedAtClick": true,
-       "confirmFrame": 3094,
+       "confirmFrame": 3739,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 6,
        "moveOrders": 0
@@ -2699,15 +2836,15 @@
        "refused": 0,
        "lastOrder": "Flight Tester|MoveOnly|moving.",
        "capturedAtClick": true,
-       "confirmFrame": 3188,
+       "confirmFrame": 3832,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 6,
        "moveOrders": 1
       },
       "moveOrders": 1,
       "travelled": 10.0,
-      "spentMetres": 9.978503,
-      "leftMetres": 2.21349669,
+      "spentMetres": 10.0083122,
+      "leftMetres": 2.1836884,
       "speedMps": 4.064
      }
     ],
@@ -2740,15 +2877,20 @@
        ],
        "routeState": "request=1 waiting=False problem=none pending=none callbacks=6 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
       },
-      "termsShown": "6.096|FlyBuff#359904768|1|5",
-      "termsAtClick": "4.064|FlyBuff#359904768|1|5",
+      "termsShown": "6.096|FlyBuff#-421664640|1|5",
+      "speedShown": 6.096,
+      "shownTotalMetres": 3.0,
+      "termsAtClick": "3.048|FlyBuff#-421664640|1|5",
+      "engineSpeed": 3.048,
+      "speedAtClick": 3.048,
+      "clickFrame": 2049,
       "capturedAtClick": true,
       "stale": {
        "committed": 0,
        "refused": 1,
        "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the order's speed, source or turn changed since it was shown; nothing was done: check it again.",
        "capturedAtClick": true,
-       "confirmFrame": 1950,
+       "confirmFrame": 2049,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 2,
        "moveOrders": 0
@@ -2756,6 +2898,7 @@
       "moveOrders": 1,
       "staleSpentSeconds": 0.0,
       "staleMoved": 0.0,
+      "staleRolled": 0,
       "fresh": {
        "active": true,
        "target": 3.0,
@@ -2763,7 +2906,7 @@
        "sequence": "MoveOnly",
        "costMetres": 3.0,
        "allowed": true,
-       "label": "3.0 m · costs 9.8 ft of 39.4 ft left",
+       "label": "3.0 m · costs 9.8 ft of 19.7 ft left",
        "capturing": true,
        "ground": [
         -10.67646,
@@ -2772,16 +2915,25 @@
        ],
        "routeState": "request=1 waiting=False problem=none pending=none callbacks=8 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
       },
+      "freshTotalMetres": 3.0,
+      "termsFresh": "3.048|FlyBuff#-421664640|1|5",
       "freshCommit": {
        "committed": 1,
        "refused": 0,
        "lastOrder": "Flight Tester|MoveOnly|moving.",
        "capturedAtClick": true,
-       "confirmFrame": 2002,
+       "confirmFrame": 2107,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 2,
        "moveOrders": 1
-      }
+      },
+      "freshSpentSeconds": 0.9844489,
+      "freshTravelled": 3.0,
+      "engineSpeedAfter": 3.048,
+      "restricted": true,
+      "restrictedTurnNormalMove": -1.0,
+      "restrictedTurnSpeed": 3.048,
+      "unrestrictedSpeed": 6.096
      },
      "full60": {
       "feet": 60,
@@ -2791,25 +2943,26 @@
       "probe": {
        "active": true,
        "target": 3.0,
-       "routeMetres": 17.888,
+       "routeMetres": 18.287,
        "sequence": "MoveOnly",
-       "costMetres": 17.888,
+       "costMetres": 18.287,
        "allowed": true,
-       "label": "3.0 m · costs 58.7 ft of 60 ft left",
+       "label": "3.0 m · costs 60 ft of 60 ft left",
        "capturing": true,
        "ground": [
         -10.67646,
         0.852642059,
-        -16.2743187
+        -16.6733189
        ],
-       "routeState": "request=1 waiting=False problem=none pending=none callbacks=10 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
+       "routeState": "request=1 waiting=False problem=none pending=none callbacks=10 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.011 m from the destination node"
       },
-      "displayedTotalMetres": 17.888,
+      "displayedTotalMetres": 18.287,
+      "requestedMetres": 18.287,
       "before": {
        "ownTurn": true,
        "remainingSeconds": 3.0,
        "moveCooldown": 3.0,
-       "timeMoved": 2.14362478
+       "timeMoved": 0.0
       },
       "capturedAtClick": true,
       "commit": {
@@ -2817,25 +2970,26 @@
        "refused": 0,
        "lastOrder": "Flight Tester|MoveOnly|moving.",
        "capturedAtClick": true,
-       "confirmFrame": 2071,
+       "confirmFrame": 2372,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 3,
        "moveOrders": 1
       },
       "moveOrders": 1,
+      "turnContinued": false,
       "after": {
        "ownTurn": true,
-       "remainingSeconds": 0.03628111,
-       "moveCooldown": 5.963719,
-       "timeMoved": 5.107344
+       "remainingSeconds": 0.0,
+       "moveCooldown": 6.029392,
+       "timeMoved": 3.02939415
       },
       "speedMps": 6.096,
       "budgetMetres": 18.288,
-      "orderMetres": 17.888,
-      "travelled": 17.888,
-      "spentMetres": 18.0668316,
-      "leftMetres": 0.221169651,
-      "timeMovedSeconds": 2.96371937
+      "orderMetres": 18.287,
+      "travelled": 18.287,
+      "spentMetres": 18.288,
+      "leftMetres": 0.0,
+      "timeMovedSeconds": 3.02939415
      },
      "stop": {
       "startHeight": 3.0,
@@ -2860,7 +3014,7 @@
        "ownTurn": true,
        "remainingSeconds": 1.968504,
        "moveCooldown": 4.031496,
-       "timeMoved": 5.107344
+       "timeMoved": 0.0
       },
       "capturedAtClick": true,
       "commit": {
@@ -2868,7 +3022,7 @@
        "refused": 0,
        "lastOrder": "Flight Tester|MoveOnly|moving.",
        "capturedAtClick": true,
-       "confirmFrame": 2216,
+       "confirmFrame": 2676,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 4,
        "moveOrders": 1
@@ -2876,16 +3030,16 @@
       "moveOrders": 1,
       "after": {
        "ownTurn": true,
-       "remainingSeconds": 0.9903736,
-       "moveCooldown": 5.00962639,
-       "timeMoved": 6.08547449
+       "remainingSeconds": 0.955625057,
+       "moveCooldown": 5.044375,
+       "timeMoved": 1.01287949
       },
-      "movedBeforeStop": 5.71884727,
-      "movedAfterStop": 0.243840218,
-      "travelled": 5.96268749,
-      "spentMetres": 5.96268272,
+      "movedBeforeStop": 5.939416,
+      "movedAfterStop": 0.235096455,
+      "travelled": 6.17451239,
+      "spentMetres": 6.17451,
       "legsAfter": 0,
-      "spentLater": 5.96268272
+      "spentLater": 6.17451
      },
      "takeoff": {
       "land": "Flight Tester|Land|landed.",
@@ -2897,6 +3051,7 @@
       "shortSpentSeconds": 0.0,
       "shortGrounded": true,
       "exact": "Flight Tester|TakeOff|flying at 0.5 m.",
+      "exactRolled": 0,
       "exactBefore": {
        "ownTurn": true,
        "remainingSeconds": 0.08252096,
@@ -2940,7 +3095,17 @@
       "overloadGrounded": true,
       "high": "ok",
       "highSpentSeconds": 0.410105,
-      "highAltitude": 1.5
+      "highAltitude": 1.5,
+      "highRolled": 0,
+      "highCheck": null,
+      "afterHigh": {
+       "land": "Flight Tester|Land|landed.",
+       "restrictedGroundedFirst": true,
+       "restrictedFlightSpeed": 3.048,
+       "restrictedClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+       "restrictedSpentSeconds": 0.164042,
+       "restrictedOnSpell": true
+      }
      },
      "full40": {
       "feet": 40,
@@ -2950,25 +3115,26 @@
       "probe": {
        "active": true,
        "target": 3.0,
-       "routeMetres": 11.7920008,
+       "routeMetres": 12.191,
        "sequence": "MoveOnly",
-       "costMetres": 11.7920008,
+       "costMetres": 12.191,
        "allowed": true,
-       "label": "3.0 m · costs 38.7 ft of 40 ft left",
+       "label": "3.0 m · costs 40 ft of 40 ft left",
        "capturing": true,
        "ground": [
         -10.67646,
         0.852642059,
-        -10.178319
+        -10.5773182
        ],
        "routeState": "request=1 waiting=False problem=none pending=none callbacks=19 discarded=0 | ABPathWithClearance end node is another node (listed last: another), last point 0.000 m from the destination node"
       },
-      "displayedTotalMetres": 11.7920008,
+      "displayedTotalMetres": 12.191,
+      "requestedMetres": 12.191,
       "before": {
        "ownTurn": true,
        "remainingSeconds": 3.0,
        "moveCooldown": 3.0,
-       "timeMoved": 3.211215
+       "timeMoved": 3.2209692
       },
       "capturedAtClick": true,
       "commit": {
@@ -2976,25 +3142,26 @@
        "refused": 0,
        "lastOrder": "Flight Tester|MoveOnly|moving.",
        "capturedAtClick": true,
-       "confirmFrame": 3318,
+       "confirmFrame": 3962,
        "pointerHeldOnClickFrames": true,
        "ordersBefore": 7,
        "moveOrders": 1
       },
       "moveOrders": 1,
+      "turnContinued": false,
       "after": {
        "ownTurn": true,
-       "remainingSeconds": 0.07338476,
-       "moveCooldown": 5.926615,
-       "timeMoved": 6.13783073
+       "remainingSeconds": 0.0,
+       "moveCooldown": 6.02374649,
+       "timeMoved": 6.24471569
       },
       "speedMps": 4.064,
       "budgetMetres": 12.192,
-      "orderMetres": 11.7920008,
-      "travelled": 11.7920008,
-      "spentMetres": 11.8937645,
-      "leftMetres": 0.298235685,
-      "timeMovedSeconds": 2.92661572
+      "orderMetres": 12.191,
+      "travelled": 12.191,
+      "spentMetres": 12.192,
+      "leftMetres": 0.0,
+      "timeMovedSeconds": 3.02374649
      }
     },
     "mediumArmour": {
@@ -3003,16 +3170,17 @@
      "speed": 4.064
     },
     "cycle": {
+     "landOnFlyersTurn": true,
      "airSpeed": 4.064,
      "landClick": "Flight Tester|Land|landed.",
      "landSpentMetres": 1.49999952,
      "from": 3.0,
      "groundSpeedAfter": 3.048,
      "effectsBefore": [
-      "CallOfTheWild|FlyBuff|u10|5|277.675|True|False|True|True|359904768"
+      "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
      ],
      "effectsAfter": [
-      "CallOfTheWild|FlyBuff|u10|5|277.675|True|False|True|True|359904768"
+      "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
      ],
      "againOnFlyersTurn": true,
      "groundSpeed": 3.048,
@@ -3020,7 +3188,11 @@
      "againClick": "Flight Tester|TakeOff|flying at 0.5 m.",
      "againSpentSeconds": 0.123031378,
      "againSpentMetres": 0.499999523,
-     "wizardSlotsLeft": 0
+     "wizardSlotsLeft": 0,
+     "effectsAgain": [
+      "CallOfTheWild|FlyBuff|u9|5|259.511|True|False|True|True|-421664640"
+     ],
+     "sameEffectAgain": true
     }
    }
   }

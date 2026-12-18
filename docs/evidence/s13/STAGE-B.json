@@ -1,24 +1,24 @@
 {
   "stage": "B",
-  "tested": "e1cc1f59b9db78a1bb65427ec1eb251fe26a3925",
-  "product_dll": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-  "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+  "tested": "41a47f83b5646c630aa0ea16826c7cccf273f58e",
+  "product_dll": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+  "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
   "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
   "offline": [
-    644,
+    646,
     7,
     87
   ],
-  "generated": "2026-12-18T09:49:21Z",
+  "generated": "2026-12-18T12:14:58Z",
   "stacks": {
     "Flight alone": {
       "cast": {
-        "run": "20261218T090006Z-s13-spell-cast",
+        "run": "20261218T115822Z-s13-spell-cast",
         "scenario": "s13-spell-cast",
         "stack": "Flight alone",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
         "checks": "13/13",
         "passed": true,
         "restored": true,
@@ -27,19 +27,19 @@
           "owner": "Flight",
           "buff": "KingmakerFlightFlyBuff",
           "casterLevel": 5,
-          "secondsLeft": 299.072
+          "secondsLeft": 299.085
         },
         "activeSource": "KingmakerFlightFlyBuff",
         "flyHeight": 0.0
       },
       "play": {
-        "run": "20261218T090101Z-s13-fly-play-open",
+        "run": "20261218T115435Z-s13-fly-play-open",
         "scenario": "s13-fly-play-open",
         "stack": "Flight alone",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
-        "checks": "18/18",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+        "checks": "19/19",
         "passed": true,
         "restored": true,
         "released": true,
@@ -86,7 +86,7 @@
             "owner": "Flight",
             "buff": "KingmakerFlightFlyBuff",
             "casterLevel": 6,
-            "secondsLeft": 359.128
+            "secondsLeft": 359.132
           }
         },
         "landed": {
@@ -164,13 +164,13 @@
         }
       },
       "pilotOff": {
-        "run": "20261218T090258Z-s13-fly-budget-open",
+        "run": "20261218T115115Z-s13-fly-budget-open",
         "scenario": "s13-fly-budget-open",
         "stack": "Flight alone",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
-        "checks": "19/19",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+        "checks": "21/21",
         "passed": true,
         "restored": true,
         "released": true,
@@ -226,11 +226,11 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0588722,
+            "spentMetres": 9.980801,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.229129
+            "leftMetres": 8.30719948
           },
           {
             "feet": 40,
@@ -261,11 +261,11 @@
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0154371,
+            "spentMetres": 10.0204916,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.176563
+            "leftMetres": 2.171509
           }
         ],
         "short": [
@@ -301,21 +301,21 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0588722,
+            "spentMetres": 9.980801,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.229129
+            "leftMetres": 8.30719948
           },
           {
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0154371,
+            "spentMetres": 10.0204916,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.176563
+            "leftMetres": 2.171509
           }
         ],
         "landing": {
@@ -335,10 +335,20 @@
         },
         "round2": {
           "approval": {
-            "termsShown": "6.096|KingmakerFlightFlyBuff#-1902953216|1|5",
-            "termsAtClick": "4.064|KingmakerFlightFlyBuff#-1902953216|1|5",
+            "termsShown": "6.096|KingmakerFlightFlyBuff#1473796096|1|5",
+            "termsAtClick": "3.048|KingmakerFlightFlyBuff#1473796096|1|5",
+            "speedShown": 6.096,
+            "engineSpeed": 3.048,
+            "speedAtClick": 3.048,
             "staleSpentSeconds": 0.0,
             "staleMoved": 0.0,
+            "staleRolled": 0,
+            "freshTotalMetres": 3.0,
+            "freshSpentSeconds": 0.9952488,
+            "freshTravelled": 3.0,
+            "restricted": true,
+            "restrictedTurnNormalMove": -1.0,
+            "unrestrictedSpeed": 6.096,
             "staleCommitted": 0,
             "staleOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the order's speed, source or turn changed since it was shown; nothing was done: check it again.",
             "freshCommitted": 1
@@ -346,29 +356,33 @@
           "full60": {
             "speedMps": 6.096,
             "budgetMetres": 18.288,
-            "orderMetres": 17.888,
-            "travelled": 17.888,
-            "spentMetres": 17.86606,
-            "leftMetres": 0.421939373,
-            "timeMovedSeconds": 2.93078446,
-            "displayedTotalMetres": 17.888
+            "orderMetres": 18.287,
+            "requestedMetres": 18.287,
+            "turnContinued": false,
+            "travelled": 18.287,
+            "spentMetres": 18.288,
+            "leftMetres": 0.0,
+            "timeMovedSeconds": 3.02117515,
+            "displayedTotalMetres": 18.287
           },
           "full40": {
             "speedMps": 4.064,
             "budgetMetres": 12.192,
-            "orderMetres": 11.7920008,
-            "travelled": 11.7920008,
-            "spentMetres": 11.7783337,
-            "leftMetres": 0.413666636,
-            "timeMovedSeconds": 2.89821219,
-            "displayedTotalMetres": 11.7920008
+            "orderMetres": 12.191,
+            "requestedMetres": 12.191,
+            "turnContinued": true,
+            "travelled": 12.191,
+            "spentMetres": 12.1775713,
+            "leftMetres": 0.0144293522,
+            "timeMovedSeconds": 2.99644947,
+            "displayedTotalMetres": 12.191
           },
           "stop": {
-            "movedBeforeStop": 5.763065,
-            "movedAfterStop": 0.243840218,
-            "travelled": 6.006905,
-            "spentMetres": 6.006901,
-            "spentLater": 6.006901,
+            "movedBeforeStop": 5.305854,
+            "movedAfterStop": 0.243839979,
+            "travelled": 5.549694,
+            "spentMetres": 5.54969072,
+            "spentLater": 5.54969072,
             "legsAfter": 0
           },
           "corner": null,
@@ -388,6 +402,17 @@
             "high": "ok",
             "highSpentSeconds": 0.410105,
             "highAltitude": 1.5,
+            "exactRolled": 0,
+            "highRolled": 0,
+            "highCheck": null,
+            "afterHigh": {
+              "land": "Flight Tester|Land|landed.",
+              "restrictedGroundedFirst": true,
+              "restrictedFlightSpeed": 3.048,
+              "restrictedClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+              "restrictedSpentSeconds": 0.164042,
+              "restrictedOnSpell": true
+            },
             "exactCooldown": [
               5.917479,
               5.99950027
@@ -400,17 +425,25 @@
               "heightAfter": 0.5
             },
             "sustain": null
+          },
+          "keyConfirmation": null,
+          "afterSecondTakeoff": {
+            "effectsAgain": [
+              "KingmakerFlightFlyBuff|remaining 265.772"
+            ],
+            "sameEffectAgain": true,
+            "casterUsesNow": 0
           }
         }
       },
       "pilotOn": {
-        "run": "20261218T090558Z-s13-fly-budget-pilot-open",
+        "run": "20261218T114731Z-s13-fly-budget-pilot-open",
         "scenario": "s13-fly-budget-pilot-open",
         "stack": "Flight alone",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
-        "checks": "22/22",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+        "checks": "26/26",
         "passed": true,
         "restored": true,
         "released": true,
@@ -445,7 +478,7 @@
             "availableBeforeConfirmMetres": 4.00020075,
             "spareMetres": 0.0,
             "committed": 1,
-            "spentMetres": 4.00020075,
+            "spentMetres": 4.000003,
             "speedMps": 6.096,
             "previewAllowed": true
           },
@@ -466,11 +499,11 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.964418,
+            "spentMetres": 10.1485958,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.323583
+            "leftMetres": 8.139404
           },
           {
             "feet": 40,
@@ -480,7 +513,7 @@
             "availableBeforeConfirmMetres": 4.0002,
             "spareMetres": 0.0,
             "committed": 1,
-            "spentMetres": 4.000002,
+            "spentMetres": 4.0,
             "speedMps": 4.064,
             "previewAllowed": true
           },
@@ -501,11 +534,11 @@
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0129242,
+            "spentMetres": 9.966987,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.17907643
+            "leftMetres": 2.22501349
           }
         ],
         "short": [
@@ -541,21 +574,21 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.964418,
+            "spentMetres": 10.1485958,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.323583
+            "leftMetres": 8.139404
           },
           {
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0129242,
+            "spentMetres": 9.966987,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.17907643
+            "leftMetres": 2.22501349
           }
         ],
         "landing": {
@@ -575,10 +608,20 @@
         },
         "round2": {
           "approval": {
-            "termsShown": "6.096|KingmakerFlightFlyBuff#-256995840|1|5",
-            "termsAtClick": "4.064|KingmakerFlightFlyBuff#-256995840|1|5",
+            "termsShown": "6.096|KingmakerFlightFlyBuff#-1986592768|1|1",
+            "termsAtClick": "3.048|KingmakerFlightFlyBuff#-1986592768|1|1",
+            "speedShown": 6.096,
+            "engineSpeed": 3.048,
+            "speedAtClick": 3.048,
             "staleSpentSeconds": 0.0,
             "staleMoved": 0.0,
+            "staleRolled": 0,
+            "freshTotalMetres": 3.0,
+            "freshSpentSeconds": 0.99311924,
+            "freshTravelled": 3.0,
+            "restricted": true,
+            "restrictedTurnNormalMove": 9.144,
+            "unrestrictedSpeed": 6.096,
             "staleCommitted": 0,
             "staleOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the order's speed, source or turn changed since it was shown; nothing was done: check it again.",
             "freshCommitted": 1
@@ -586,39 +629,49 @@
           "full60": {
             "speedMps": 6.096,
             "budgetMetres": 18.288,
-            "orderMetres": 17.888,
-            "travelled": 17.888,
-            "spentMetres": 17.8405972,
-            "leftMetres": 0.447402924,
-            "timeMovedSeconds": 2.92660666,
-            "displayedTotalMetres": 17.888
+            "orderMetres": 18.287,
+            "requestedMetres": 18.287,
+            "turnContinued": false,
+            "travelled": 18.287,
+            "spentMetres": 18.288,
+            "leftMetres": 0.0,
+            "timeMovedSeconds": 3.0312078,
+            "displayedTotalMetres": 18.287
           },
           "full40": {
             "speedMps": 4.064,
             "budgetMetres": 12.192,
-            "orderMetres": 11.7920008,
-            "travelled": 11.7920008,
-            "spentMetres": 11.8306894,
-            "leftMetres": 0.3613113,
-            "timeMovedSeconds": 2.91109443,
-            "displayedTotalMetres": 11.7920008
+            "orderMetres": 12.191,
+            "requestedMetres": 12.191,
+            "turnContinued": false,
+            "travelled": 12.191,
+            "spentMetres": 12.192,
+            "leftMetres": 0.0,
+            "timeMovedSeconds": 3.00000024,
+            "displayedTotalMetres": 12.191
           },
           "stop": {
-            "movedBeforeStop": 5.94238329,
-            "movedAfterStop": 0.22426796,
-            "travelled": 6.16665125,
-            "spentMetres": 6.16665268,
-            "spentLater": 6.16665268,
+            "movedBeforeStop": 5.965781,
+            "movedAfterStop": 0.243840218,
+            "travelled": 6.20962143,
+            "spentMetres": 6.209621,
+            "spentLater": 6.209621,
             "legsAfter": 0
           },
           "corner": {
             "cornerLabel": "3.0 m · costs 14.8 ft of 38.9 ft left (move 9.8 ft + 90° sharp 5 ft = 14.8 ft) · Fly check DC 15 (sharp turn 90°): Fly +8, 70% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Routine flight · no check at turn end",
             "routeMetres": 3.0,
             "displayedTotalMetres": 4.524,
-            "spentMetres": 4.688865,
+            "spentMetres": 4.66152668,
             "travelled": 3.0,
             "checksRolled": 1,
-            "lastCheck": "Flight Tester: flight order (sharp turn 90°): Fly d20 20 +8 = 28 vs DC 15: success."
+            "lastCheck": "Flight Tester: flight order (sharp turn 90°): Fly d20 20 +8 = 28 vs DC 15: success.",
+            "readout": [
+              "Flight Tester flying at 3.0 m  (PgUp/PgDn altitude, End land, Ctrl + mouse to aim)",
+              "Flight Tester · Routine flight · no check at turn end",
+              "Flight Tester: flight order (sharp turn 90°): Fly d20 20 +8 = 28 vs DC 15: success.\nFlight Tester: arrived."
+            ],
+            "readoutFrame": 2743
           },
           "takeoff": {
             "groundSpeed": 3.048,
@@ -636,6 +689,30 @@
             "high": "ok",
             "highSpentSeconds": 0.410105,
             "highAltitude": 1.5,
+            "exactRolled": 0,
+            "highRolled": 1,
+            "highCheck": "Flight Tester: vertical climb: Fly d20 20 +8 = 28 vs DC 20: success.",
+            "afterHigh": {
+              "land": "Flight Tester|Land|landed.",
+              "failed": "the Fly check for the climb failed (Fly d20 1 +8 = 9 vs DC 20: failure); it cannot be tried again this turn",
+              "failedRolled": 1,
+              "failedCheck": "Flight Tester: vertical climb: Fly d20 1 +8 = 9 vs DC 20: failure; the climb was not made, and cannot be tried again this turn.",
+              "failedSpentSeconds": 0.0,
+              "failedGrounded": true,
+              "retry": "a failed steep climb cannot be tried again this turn",
+              "retryRolled": 0,
+              "retrySpentSeconds": 0.0,
+              "retryGrounded": true,
+              "queuedLeft": 0,
+              "minimumAgain": "Flight Tester|TakeOff|flying at 0.5 m.",
+              "minimumAgainRolled": 0,
+              "landBeforeRestricted": "Flight Tester|Land|landed.",
+              "restrictedGroundedFirst": true,
+              "restrictedFlightSpeed": 3.048,
+              "restrictedClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+              "restrictedSpentSeconds": 0.164042,
+              "restrictedOnSpell": true
+            },
             "exactCooldown": [
               5.917479,
               5.99950027
@@ -648,74 +725,131 @@
               "heightAfter": 0.5
             },
             "sustain": {
-              "label": "1.5 m · costs 19.7 ft of 60 ft left (move 19.7 ft = 19.7 ft)\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+              "label": "0.5 m · costs 19.7 ft of 60 ft left (move 19.7 ft = 19.7 ft)\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
               "airborneMetres": 6.0,
               "normalMove": 18.288,
               "sustainChecks": 1,
-              "lastCheck": "Flight Tester: slow flight at the end of the turn (flew 19.7 ft of 60 ft): Fly d20 20 +8 = 28 vs DC 10: success; still aloft."
+              "lastCheck": "Flight Tester: slow flight at the end of the turn (flew 19.7 ft of 60 ft): Fly d20 20 +8 = 28 vs DC 10: success; still aloft.",
+              "readout": [
+                "Flight Tester: slow flight at the end of the turn (flew 19.7 ft of 60 ft): Fly d20 20 +8 = 28 vs DC 10: success; still aloft."
+              ],
+              "readoutFrame": 3534
             }
+          },
+          "keyConfirmation": {
+            "termsPreview": "6.096|KingmakerFlightFlyBuff#-1986592768|1|1",
+            "termsChanged": "3.048|KingmakerFlightFlyBuff#-1986592768|1|1",
+            "secondSpentSeconds": 0.0,
+            "secondRolled": 0,
+            "secondHeight": 3.0,
+            "freshSpentSeconds": 0.656168,
+            "freshRolled": 1,
+            "freshHeight": 4.0,
+            "freshSpeed": 3.048,
+            "speedAfter": 6.096
+          },
+          "afterSecondTakeoff": {
+            "effectsAgain": [
+              "KingmakerFlightFlyBuff|remaining 259.569"
+            ],
+            "sameEffectAgain": true,
+            "casterUsesNow": 0
           }
         }
       },
       "regressions": [
         {
-          "run": "20261218T090914Z-s12-late-write",
+          "run": "20261218T115916Z-s12-late-write",
           "scenario": "s12-late-write",
           "stack": "Flight alone",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "20/20",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T091006Z-s03-hover-unload",
+          "run": "20261218T120008Z-s03-hover-unload",
           "scenario": "s03-hover-unload",
           "stack": "Flight alone",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T091053Z-s07-budget-open",
+          "run": "20261218T120115Z-s07-budget-open",
           "scenario": "s07-budget-open",
           "stack": "Flight alone",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "11/11",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T091417Z-s08-aim-steady-open",
+          "run": "20261218T120440Z-s08-aim-steady-open",
           "scenario": "s08-aim-steady-open",
           "stack": "Flight alone",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "12/12",
           "passed": true,
           "restored": true,
           "released": true
+        },
+        {
+          "run": "20261218T115640Z-s07-travel-open",
+          "scenario": "s07-travel-open",
+          "stack": "Flight alone",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+          "checks": "16/16",
+          "passed": true,
+          "restored": true,
+          "released": true
         }
-      ]
+      ],
+      "wingsRetakeoff": {
+        "before": {
+          "label": "beforeSpeedChange",
+          "metres": 3.0,
+          "normalMove": 9.144,
+          "hasHeading": 1.0,
+          "sustain": "Slow flight"
+        },
+        "speedBefore": 3.048,
+        "speedChanged": 4.064,
+        "source": "BuffWingsDraconicRed",
+        "after": {
+          "label": "afterRetakeoff",
+          "metres": 3.0,
+          "normalMove": 9.144,
+          "hasHeading": 0.0,
+          "sustain": "Slow flight"
+        },
+        "speedRestored": 3.048,
+        "land": true,
+        "takeoff": true
+      }
     },
     "Call of the Wild 1.14.4c-2.1": {
       "cast": {
-        "run": "20261218T091803Z-s13-spell-cast",
+        "run": "20261218T113427Z-s13-spell-cast",
         "scenario": "s13-spell-cast",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
         "checks": "13/13",
         "passed": true,
         "restored": true,
@@ -724,19 +858,19 @@
           "owner": "CallOfTheWild",
           "buff": "FlyBuff",
           "casterLevel": 5,
-          "secondsLeft": 299.08
+          "secondsLeft": 299.059
         },
         "activeSource": "FlyBuff",
         "flyHeight": 0.0
       },
       "play": {
-        "run": "20261218T091919Z-s13-fly-play-open",
+        "run": "20261218T112959Z-s13-fly-play-open",
         "scenario": "s13-fly-play-open",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
-        "checks": "18/18",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+        "checks": "19/19",
         "passed": true,
         "restored": true,
         "released": true,
@@ -783,7 +917,7 @@
             "owner": "CallOfTheWild",
             "buff": "FlyBuff",
             "casterLevel": 6,
-            "secondsLeft": 359.208
+            "secondsLeft": 359.169
           }
         },
         "landed": {
@@ -861,13 +995,13 @@
         }
       },
       "pilotOff": {
-        "run": "20261218T092137Z-s13-fly-budget-open",
+        "run": "20261218T112616Z-s13-fly-budget-open",
         "scenario": "s13-fly-budget-open",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
-        "checks": "19/19",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+        "checks": "21/21",
         "passed": true,
         "restored": true,
         "released": true,
@@ -923,11 +1057,11 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.95841,
+            "spentMetres": 10.1060228,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.329591
+            "leftMetres": 8.181977
           },
           {
             "feet": 40,
@@ -937,7 +1071,7 @@
             "availableBeforeConfirmMetres": 5.000199,
             "spareMetres": 0.0,
             "committed": 1,
-            "spentMetres": 5.00000525,
+            "spentMetres": 5.000001,
             "speedMps": 4.064,
             "previewAllowed": true
           },
@@ -958,11 +1092,11 @@
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.978503,
+            "spentMetres": 10.0083122,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.21349669
+            "leftMetres": 2.1836884
           }
         ],
         "short": [
@@ -998,21 +1132,21 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.95841,
+            "spentMetres": 10.1060228,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.329591
+            "leftMetres": 8.181977
           },
           {
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.978503,
+            "spentMetres": 10.0083122,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.21349669
+            "leftMetres": 2.1836884
           }
         ],
         "landing": {
@@ -1032,10 +1166,20 @@
         },
         "round2": {
           "approval": {
-            "termsShown": "6.096|FlyBuff#359904768|1|5",
-            "termsAtClick": "4.064|FlyBuff#359904768|1|5",
+            "termsShown": "6.096|FlyBuff#-421664640|1|5",
+            "termsAtClick": "3.048|FlyBuff#-421664640|1|5",
+            "speedShown": 6.096,
+            "engineSpeed": 3.048,
+            "speedAtClick": 3.048,
             "staleSpentSeconds": 0.0,
             "staleMoved": 0.0,
+            "staleRolled": 0,
+            "freshTotalMetres": 3.0,
+            "freshSpentSeconds": 0.9844489,
+            "freshTravelled": 3.0,
+            "restricted": true,
+            "restrictedTurnNormalMove": -1.0,
+            "unrestrictedSpeed": 6.096,
             "staleCommitted": 0,
             "staleOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the order's speed, source or turn changed since it was shown; nothing was done: check it again.",
             "freshCommitted": 1
@@ -1043,29 +1187,33 @@
           "full60": {
             "speedMps": 6.096,
             "budgetMetres": 18.288,
-            "orderMetres": 17.888,
-            "travelled": 17.888,
-            "spentMetres": 18.0668316,
-            "leftMetres": 0.221169651,
-            "timeMovedSeconds": 2.96371937,
-            "displayedTotalMetres": 17.888
+            "orderMetres": 18.287,
+            "requestedMetres": 18.287,
+            "turnContinued": false,
+            "travelled": 18.287,
+            "spentMetres": 18.288,
+            "leftMetres": 0.0,
+            "timeMovedSeconds": 3.02939415,
+            "displayedTotalMetres": 18.287
           },
           "full40": {
             "speedMps": 4.064,
             "budgetMetres": 12.192,
-            "orderMetres": 11.7920008,
-            "travelled": 11.7920008,
-            "spentMetres": 11.8937645,
-            "leftMetres": 0.298235685,
-            "timeMovedSeconds": 2.92661572,
-            "displayedTotalMetres": 11.7920008
+            "orderMetres": 12.191,
+            "requestedMetres": 12.191,
+            "turnContinued": false,
+            "travelled": 12.191,
+            "spentMetres": 12.192,
+            "leftMetres": 0.0,
+            "timeMovedSeconds": 3.02374649,
+            "displayedTotalMetres": 12.191
           },
           "stop": {
-            "movedBeforeStop": 5.71884727,
-            "movedAfterStop": 0.243840218,
-            "travelled": 5.96268749,
-            "spentMetres": 5.96268272,
-            "spentLater": 5.96268272,
+            "movedBeforeStop": 5.939416,
+            "movedAfterStop": 0.235096455,
+            "travelled": 6.17451239,
+            "spentMetres": 6.17451,
+            "spentLater": 6.17451,
             "legsAfter": 0
           },
           "corner": null,
@@ -1085,6 +1233,17 @@
             "high": "ok",
             "highSpentSeconds": 0.410105,
             "highAltitude": 1.5,
+            "exactRolled": 0,
+            "highRolled": 0,
+            "highCheck": null,
+            "afterHigh": {
+              "land": "Flight Tester|Land|landed.",
+              "restrictedGroundedFirst": true,
+              "restrictedFlightSpeed": 3.048,
+              "restrictedClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+              "restrictedSpentSeconds": 0.164042,
+              "restrictedOnSpell": true
+            },
             "exactCooldown": [
               5.917479,
               5.99950027
@@ -1097,17 +1256,25 @@
               "heightAfter": 0.5
             },
             "sustain": null
+          },
+          "keyConfirmation": null,
+          "afterSecondTakeoff": {
+            "effectsAgain": [
+              "FlyBuff|remaining 259.511"
+            ],
+            "sameEffectAgain": true,
+            "casterUsesNow": 0
           }
         }
       },
       "pilotOn": {
-        "run": "20261218T092456Z-s13-fly-budget-pilot-open",
+        "run": "20261218T112203Z-s13-fly-budget-pilot-open",
         "scenario": "s13-fly-budget-pilot-open",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
-        "checks": "22/22",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+        "checks": "26/26",
         "passed": true,
         "restored": true,
         "released": true,
@@ -1163,11 +1330,11 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0911283,
+            "spentMetres": 10.0980844,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.196872
+            "leftMetres": 8.189916
           },
           {
             "feet": 40,
@@ -1198,11 +1365,11 @@
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.988801,
+            "spentMetres": 10.0342913,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.203199
+            "leftMetres": 2.15770936
           }
         ],
         "short": [
@@ -1238,21 +1405,21 @@
             "feet": 60,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 10.0911283,
+            "spentMetres": 10.0980844,
             "speedMps": 6.096,
             "budgetMetres": 18.288,
             "travelled": 10.0,
-            "leftMetres": 8.196872
+            "leftMetres": 8.189916
           },
           {
             "feet": 40,
             "kind": "fresh3s",
             "displayedTotalMetres": 10.0,
-            "spentMetres": 9.988801,
+            "spentMetres": 10.0342913,
             "speedMps": 4.064,
             "budgetMetres": 12.192,
             "travelled": 10.0,
-            "leftMetres": 2.203199
+            "leftMetres": 2.15770936
           }
         ],
         "landing": {
@@ -1272,10 +1439,20 @@
         },
         "round2": {
           "approval": {
-            "termsShown": "6.096|FlyBuff#1574981888|1|5",
-            "termsAtClick": "4.064|FlyBuff#1574981888|1|5",
+            "termsShown": "6.096|FlyBuff#-2030999424|1|5",
+            "termsAtClick": "3.048|FlyBuff#-2030999424|1|5",
+            "speedShown": 6.096,
+            "engineSpeed": 3.048,
+            "speedAtClick": 3.048,
             "staleSpentSeconds": 0.0,
             "staleMoved": 0.0,
+            "staleRolled": 0,
+            "freshTotalMetres": 3.0,
+            "freshSpentSeconds": 0.9876056,
+            "freshTravelled": 3.0,
+            "restricted": true,
+            "restrictedTurnNormalMove": 9.144,
+            "unrestrictedSpeed": 6.096,
             "staleCommitted": 0,
             "staleOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the order's speed, source or turn changed since it was shown; nothing was done: check it again.",
             "freshCommitted": 1
@@ -1283,39 +1460,49 @@
           "full60": {
             "speedMps": 6.096,
             "budgetMetres": 18.288,
-            "orderMetres": 17.888,
-            "travelled": 17.888,
-            "spentMetres": 18.02656,
-            "leftMetres": 0.261440456,
-            "timeMovedSeconds": 2.9571135,
-            "displayedTotalMetres": 17.888
+            "orderMetres": 18.287,
+            "requestedMetres": 18.287,
+            "turnContinued": false,
+            "travelled": 18.287,
+            "spentMetres": 18.288,
+            "leftMetres": 0.0,
+            "timeMovedSeconds": 3.00000119,
+            "displayedTotalMetres": 18.287
           },
           "full40": {
             "speedMps": 4.064,
             "budgetMetres": 12.192,
-            "orderMetres": 11.7920008,
-            "travelled": 11.7920008,
-            "spentMetres": 11.780756,
-            "leftMetres": 0.4112443,
-            "timeMovedSeconds": 2.898808,
-            "displayedTotalMetres": 11.7920008
+            "orderMetres": 12.191,
+            "requestedMetres": 12.191,
+            "turnContinued": false,
+            "travelled": 12.191,
+            "spentMetres": 12.192,
+            "leftMetres": 0.0,
+            "timeMovedSeconds": 3.02055883,
+            "displayedTotalMetres": 12.191
           },
           "stop": {
-            "movedBeforeStop": 5.83102655,
+            "movedBeforeStop": 5.724718,
             "movedAfterStop": 0.243840218,
-            "travelled": 6.074867,
-            "spentMetres": 6.074862,
-            "spentLater": 6.074862,
+            "travelled": 5.96855831,
+            "spentMetres": 5.9685545,
+            "spentLater": 5.9685545,
             "legsAfter": 0
           },
           "corner": {
-            "cornerLabel": "3.0 m · costs 14.8 ft of 39 ft left (move 9.8 ft + 90° sharp 5 ft = 14.8 ft) · Fly check DC 15 (sharp turn 90°): Fly +8, 70% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Routine flight · no check at turn end",
+            "cornerLabel": "3.0 m · costs 14.8 ft of 38.8 ft left (move 9.8 ft + 90° sharp 5 ft = 14.8 ft) · Fly check DC 15 (sharp turn 90°): Fly +8, 70% to succeed; on a failure the order is not carried out and sharp turns are blocked for the rest of this turn\nafter this order, turn end: Routine flight · no check at turn end",
             "routeMetres": 3.0,
             "displayedTotalMetres": 4.524,
-            "spentMetres": 4.69274569,
+            "spentMetres": 4.69391727,
             "travelled": 3.0,
             "checksRolled": 1,
-            "lastCheck": "Flight Tester: flight order (sharp turn 90°): Fly d20 20 +8 = 28 vs DC 15: success."
+            "lastCheck": "Flight Tester: flight order (sharp turn 90°): Fly d20 20 +8 = 28 vs DC 15: success.",
+            "readout": [
+              "Flight Tester flying at 3.0 m  (PgUp/PgDn altitude, End land, Ctrl + mouse to aim)",
+              "Flight Tester · Routine flight · no check at turn end",
+              "Flight Tester: flight order (sharp turn 90°): Fly d20 20 +8 = 28 vs DC 15: success.\nFlight Tester: arrived."
+            ],
+            "readoutFrame": 2816
           },
           "takeoff": {
             "groundSpeed": 4.064,
@@ -1333,6 +1520,30 @@
             "high": "ok",
             "highSpentSeconds": 0.410105,
             "highAltitude": 1.5,
+            "exactRolled": 0,
+            "highRolled": 1,
+            "highCheck": "Flight Tester: vertical climb: Fly d20 20 +8 = 28 vs DC 20: success.",
+            "afterHigh": {
+              "land": "Flight Tester|Land|landed.",
+              "failed": "the Fly check for the climb failed (Fly d20 1 +8 = 9 vs DC 20: failure); it cannot be tried again this turn",
+              "failedRolled": 1,
+              "failedCheck": "Flight Tester: vertical climb: Fly d20 1 +8 = 9 vs DC 20: failure; the climb was not made, and cannot be tried again this turn.",
+              "failedSpentSeconds": 0.0,
+              "failedGrounded": true,
+              "retry": "a failed steep climb cannot be tried again this turn",
+              "retryRolled": 0,
+              "retrySpentSeconds": 0.0,
+              "retryGrounded": true,
+              "queuedLeft": 0,
+              "minimumAgain": "Flight Tester|TakeOff|flying at 0.5 m.",
+              "minimumAgainRolled": 0,
+              "landBeforeRestricted": "Flight Tester|Land|landed.",
+              "restrictedGroundedFirst": true,
+              "restrictedFlightSpeed": 3.048,
+              "restrictedClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+              "restrictedSpentSeconds": 0.164042,
+              "restrictedOnSpell": true
+            },
             "exactCooldown": [
               5.917479,
               5.99950027
@@ -1345,22 +1556,45 @@
               "heightAfter": 0.5
             },
             "sustain": {
-              "label": "1.5 m · costs 19.7 ft of 60 ft left (move 19.7 ft = 19.7 ft)\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+              "label": "0.5 m · costs 19.7 ft of 60 ft left (move 19.7 ft = 19.7 ft)\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
               "airborneMetres": 6.0,
               "normalMove": 18.288,
               "sustainChecks": 1,
-              "lastCheck": "Flight Tester: slow flight at the end of the turn (flew 19.7 ft of 60 ft): Fly d20 20 +8 = 28 vs DC 10: success; still aloft."
+              "lastCheck": "Flight Tester: slow flight at the end of the turn (flew 19.7 ft of 60 ft): Fly d20 20 +8 = 28 vs DC 10: success; still aloft.",
+              "readout": [
+                "Flight Tester: slow flight at the end of the turn (flew 19.7 ft of 60 ft): Fly d20 20 +8 = 28 vs DC 10: success; still aloft."
+              ],
+              "readoutFrame": 3591
             }
+          },
+          "keyConfirmation": {
+            "termsPreview": "6.096|FlyBuff#-2030999424|1|1",
+            "termsChanged": "3.048|FlyBuff#-2030999424|1|1",
+            "secondSpentSeconds": 0.0,
+            "secondRolled": 0,
+            "secondHeight": 3.0,
+            "freshSpentSeconds": 0.656168,
+            "freshRolled": 1,
+            "freshHeight": 4.0,
+            "freshSpeed": 3.048,
+            "speedAfter": 6.096
+          },
+          "afterSecondTakeoff": {
+            "effectsAgain": [
+              "FlyBuff|remaining 253.685"
+            ],
+            "sameEffectAgain": true,
+            "casterUsesNow": 0
           }
         }
       },
       "unrequested": {
-        "run": "20261218T093859Z-s13-fly-unrequested-open",
+        "run": "20261218T114556Z-s13-fly-unrequested-open",
         "scenario": "s13-fly-unrequested-open",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "e1cc1f5",
-        "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-        "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+        "commit": "41a47f8",
+        "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+        "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
         "checks": "7/7",
         "passed": true,
         "restored": true,
@@ -1372,7 +1606,7 @@
           "owner": "CallOfTheWild",
           "buff": "FlyBuff",
           "casterLevel": 5,
-          "secondsLeft": 298.226
+          "secondsLeft": 298.292
         },
         "command": null,
         "activeSource": null,
@@ -1383,54 +1617,88 @@
       },
       "regressions": [
         {
-          "run": "20261218T092832Z-s12-late-write",
+          "run": "20261218T113540Z-s12-late-write",
           "scenario": "s12-late-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "20/20",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T092944Z-s03-hover-unload",
+          "run": "20261218T113652Z-s03-hover-unload",
           "scenario": "s03-hover-unload",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T093049Z-s07-budget-open",
+          "run": "20261218T120830Z-s07-budget-open",
           "scenario": "s07-budget-open",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "11/11",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T093433Z-s08-aim-steady-open",
+          "run": "20261218T114152Z-s08-aim-steady-open",
           "scenario": "s08-aim-steady-open",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "e1cc1f5",
-          "product": "a7bfffeda3fbd242ccee0c0245c75c5ef26f1299e6215b6f932f0c948b6afc62",
-          "harness": "c7563472f393232a6d5571c87e326c1534c16e28a75d215f8758b7dcfee16118",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
           "checks": "12/12",
           "passed": true,
           "restored": true,
           "released": true
+        },
+        {
+          "run": "20261218T113222Z-s07-travel-open",
+          "scenario": "s07-travel-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "41a47f8",
+          "product": "97e11732aecabc0772e622e1781667791a422ac6087e1143c97822a1fa0ceeef",
+          "harness": "1c60b09c2f26ed6465d468e3a0d16efc4b612fe1dcf933b8b352358c9e86301f",
+          "checks": "16/16",
+          "passed": true,
+          "restored": true,
+          "released": true
         }
-      ]
+      ],
+      "wingsRetakeoff": {
+        "before": {
+          "label": "beforeSpeedChange",
+          "metres": 3.0,
+          "normalMove": 9.144,
+          "hasHeading": 1.0,
+          "sustain": "Slow flight"
+        },
+        "speedBefore": 3.048,
+        "speedChanged": 4.064,
+        "source": "BuffWingsDraconicRed",
+        "after": {
+          "label": "afterRetakeoff",
+          "metres": 3.0,
+          "normalMove": 9.144,
+          "hasHeading": 0.0,
+          "sustain": "Slow flight"
+        },
+        "speedRestored": 3.048,
+        "land": true,
+        "takeoff": true
+      }
     }
   },
   "failedAttempts": [
@@ -1613,6 +1881,104 @@
       "scenario": "s13-fly-unrequested-open",
       "stack": "Call of the Wild",
       "commit": "e1cc1f5",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T103245Z-s13-fly-budget-pilot-open",
+      "scenario": "s13-fly-budget-pilot-open",
+      "stack": "Flight alone",
+      "commit": "86aaf73",
+      "checks": "23/26",
+      "problems": [
+        "check failed: fly budget approval: an order shown at 60 ft and clicked once a speed restriction halves the speed (still affordable) is not carried out: nothing spent, nobody moved, nothing rolled; a fresh order with the restriction in force is carried out and charged at the engine's restricted speed",
+        "check failed: fly budget landing: the command lands the flyer from its height for half the drop, the spell goes on (same instance, clock not reset), and the ground speed is the character's own again",
+        "check failed: fly budget again: the command takes off again on the same spell for the 0.5 m takeoff charged at the spell's 40 ft (not the ground speed), no slot spent and no new effect"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T103637Z-s13-fly-budget-open",
+      "scenario": "s13-fly-budget-open",
+      "stack": "Flight alone",
+      "commit": "86aaf73",
+      "checks": "18/21",
+      "problems": [
+        "check failed: fly budget approval: an order shown at 60 ft and clicked once a speed restriction halves the speed (still affordable) is not carried out: nothing spent, nobody moved, nothing rolled; a fresh order with the restriction in force is carried out and charged at the engine's restricted speed",
+        "check failed: fly budget landing: the command lands the flyer from its height for half the drop, the spell goes on (same instance, clock not reset), and the ground speed is the character's own again",
+        "check failed: fly budget again: the command takes off again on the same spell for the 0.5 m takeoff charged at the spell's 40 ft (not the ground speed), no slot spent and no new effect"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T104000Z-s13-fly-play-open",
+      "scenario": "s13-fly-play-open",
+      "stack": "Flight alone",
+      "commit": "86aaf73",
+      "checks": "19/19",
+      "problems": [
+        "play: the panel Confirm held across a recast and redraw was not observed doing nothing, then a fresh press taking off"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T104205Z-s07-travel-open",
+      "scenario": "s07-travel-open",
+      "stack": "Flight alone",
+      "commit": "86aaf73",
+      "checks": "15/16",
+      "problems": [
+        "check failed: travel wings retakeoff: a Wings flight landed and taken off again after a speed change in the same turn keeps the turn's threshold, forecast and distance flown",
+        "required check missing: travel wings retakeoff",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T104905Z-s13-fly-budget-pilot-open",
+      "scenario": "s13-fly-budget-pilot-open",
+      "stack": "Flight alone",
+      "commit": "ce55336",
+      "checks": "26/26",
+      "problems": [
+        "budget: the priced corner and its drawn roll were not observed"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T110957Z-s13-fly-budget-pilot-open",
+      "scenario": "s13-fly-budget-pilot-open",
+      "stack": "Call of the Wild",
+      "commit": "ce55336",
+      "checks": "22/26",
+      "problems": [
+        "check failed: fly budget key confirmation: a climb key's confirmation is for the terms its preview showed: after a speed change between presses (risk unchanged) the next press previews again with nothing spent, climbed or rolled; the press after it rolls and climbs at the restricted speed",
+        "check failed: fly budget approval: an order shown at 60 ft and clicked once a speed restriction halves the speed (still affordable) is not carried out: nothing spent, nobody moved, nothing rolled; a fresh order with the restriction in force is carried out and charged at the engine's restricted speed",
+        "check failed: fly budget restricted threshold: a turn begun under the restriction is judged at the restricted speed (one normal move 9.144 m)"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T113759Z-s07-budget-open",
+      "scenario": "s07-budget-open",
+      "stack": "Call of the Wild",
+      "commit": "41a47f8",
+      "checks": "10/11",
+      "problems": [
+        "check failed: budget several pieces: on a natural obstacle route measured at two or more pieces, a climb of 1 m from 3.0 m with exactly its total and with a metre to spare completes within the same bounds at 20, 30 and 40 ft (pilot on; fails, as unobserved, when no obstacle route is found)",
+        "required check missing: budget several pieces:",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T120054Z-s07-budget-open",
+      "scenario": "s07-budget-open",
+      "stack": "Flight alone",
+      "commit": "41a47f8",
       "checks": "0/0",
       "problems": [
         "no runtime result"
