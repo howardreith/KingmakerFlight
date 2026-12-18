@@ -98,6 +98,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var ui = new JObject();
             record["ui"] = ui;
+            ui["actor"] = a.CharacterName;
             Select(a);
             yield return Seconds(0.8f);
             string[] shortcutsBefore = StoredShortcuts(a);
@@ -172,6 +173,50 @@ namespace KingmakerFlight.RuntimeHarness
                 && Math.Abs(((float?)holds["orderChange"]["heightAfter"] ?? -1f) - (heightBeforeRelease ?? -2f)) < 0.001f
                 && (bool)holds["selectionChange"]["grounded"] && (bool)holds["effectChange"]["grounded"] && (bool)holds["effectChange"]["replaced"]
                 && ((string)holds["effectChange"]["click"] ?? "").IndexOf("TakeOff|flying", StringComparison.Ordinal) < 0, holds);
+
+            // The flight panel's Confirm on a grounded takeoff plan, held across a same-price replacement of the effect (a
+            // recast) and the panel's redraw: released, it does nothing; a fresh press takes off on the new effect (Codex
+            // R1-F3). Test setup: the diagnostic panel shown (off by default, restored by the cleanup).
+            var panelHold = new JObject();
+            holds["panel"] = panelHold;
+            bool panelDefault = product.DiagnosticPanel;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDiagnosticPanelOption", () => product.DiagnosticPanel = panelDefault));
+            product.DiagnosticPanel = true;
+            Select(a);
+            yield return Seconds(0.5f);
+            panelHold["visible"] = product.PanelVisible && product.PanelUnitId == a.UniqueId;
+            panelHold["plan"] = product.PanelPress("higher");
+            yield return Frames(3);
+            panelHold["planned"] = product.PanelPlannedAltitude;
+            string[] panelEffectBefore = product.FlyEffects(a);
+            PointerEventData confirmHeld = UguiDown("confirm");
+            panelHold["pressed"] = confirmHeld != null;
+            panelHold["recast"] = RecastFly(wizard, a, panelHold);
+            yield return Seconds(1f);
+            panelHold["redrawnPlan"] = product.PanelPlannedAltitude;
+            int actionsBefore = product.PanelActions.Length;
+            panelHold["released"] = confirmHeld != null && UguiRelease("confirm", confirmHeld);
+            yield return Seconds(0.5f);
+            panelHold["staleAction"] = product.PanelActions.Length > actionsBefore ? product.PanelActions.Last() : null;
+            panelHold["staleGrounded"] = product.OwnedAltitude(a) == null;
+            string[] panelEffectAfter = product.FlyEffects(a);
+            panelHold["replaced"] = panelEffectBefore.Length == 1 && panelEffectAfter.Length == 1 && panelEffectBefore[0].Split('|')[9] != panelEffectAfter[0].Split('|')[9];
+            if (product.PanelPlannedAltitude == null) product.PanelPress("higher");
+            yield return Frames(3);
+            PointerEventData freshPress = UguiDown("confirm");
+            panelHold["freshReleased"] = freshPress != null && UguiRelease("confirm", freshPress);
+            yield return Seconds(1.2f);
+            panelHold["freshAction"] = product.PanelActions.LastOrDefault();
+            panelHold["freshOnSpell"] = product.FlyingOnSpell(a);
+            panelHold["freshSource"] = product.ActiveFlightSource(a);
+            panelHold["landing"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.5f);
+            product.DiagnosticPanel = panelDefault;
+            yield return Frames(3);
+            Check("fly ui panel: a Confirm press held on a grounded takeoff plan across a same-price recast of the effect and the panel's redraw does nothing when released; a fresh press takes off on the new effect",
+                (bool)panelHold["visible"] && (bool)panelHold["pressed"] && (bool)panelHold["replaced"] && (bool)panelHold["released"]
+                && ((string)panelHold["staleAction"] ?? "").Contains("speed, source or turn changed while the button was held") && (bool)panelHold["staleGrounded"]
+                && (bool)panelHold["freshReleased"] && (bool)panelHold["freshOnSpell"] && ((string)panelHold["landing"] ?? "").Contains("|Land|"), panelHold);
 
             // The command cannot be dragged, and every unrelated shortcut is still stored, the same, and usable.
             var drag = new JObject();

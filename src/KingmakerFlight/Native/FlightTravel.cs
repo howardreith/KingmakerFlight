@@ -174,7 +174,7 @@ namespace KingmakerFlight.Native
             // A landing or a takeoff: the flyer starts afresh (no incoming heading, no bend to continue). A takeoff also sets the
             // turn's threshold at the new flight's speed (Codex R1-F2: a turn begun on the ground, flown on the Fly spell).
             if (airborne != t.LastAirborne) travel.ClearHeading();
-            if (airborne && !t.LastAirborne) travel.FlightBegan(FlyReadings.NormalMoveMetres(unit));
+            if (airborne && !t.LastAirborne) travel.FlightBegan(FlyReadings.NormalMoveMetres(unit), FlightApi.FlyingOnSpell(unit));
             t.LastTimeMoved = moved;
             t.LastPosition = position;
             t.LastAirborne = airborne;

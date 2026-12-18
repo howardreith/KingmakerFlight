@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.ActionBar;
@@ -46,13 +47,31 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static float Spent(JObject before, JObject after) => (float)before["remainingSeconds"] - (float)after["remainingSeconds"];
 
+        /// <summary>Test setup: the game's Slowed condition on or off (halves the engine's speed, nothing else in the engine).</summary>
+        private void Restrict(UnitEntityData unit, bool on)
+        {
+            if (on)
+            {
+                unit.Descriptor.State.AddCondition(UnitCondition.Slowed);
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("restriction", () => unit.Descriptor.State.RemoveConditionAll(UnitCondition.Slowed)));
+            }
+            else
+            {
+                unit.Descriptor.State.RemoveConditionAll(UnitCondition.Slowed);
+            }
+        }
+
         /// <summary>The round-2 cells at 60 ft (the armor still off), between the 60 ft cases and the medium armor.</summary>
         private IEnumerator FlyBudgetAt60(UnitEntityData a, Vector3 home, Vector3 forward, Vector3 right, bool pilot, JObject record)
         {
             var r2 = new JObject();
             record["round2"] = r2;
 
-            // An approval given at 60 ft is not carried out once the speed is 40 ft (still affordable); a fresh one is.
+            // An approval given at 60 ft is not carried out once a speed restriction halves the speed (still affordable); a
+            // fresh one, with the restriction still in force, is carried out and charged at the restricted speed (Codex R1-F3,
+            // R2-F1). Test setup: the game's own Slowed condition, which halves the engine's speed and changes nothing else
+            // in the engine (no Fly check, no action; flyers are immune to difficult terrain), removed again below and by the
+            // cleanup.
             var approval = new JObject();
             r2["approval"] = approval;
             TurnController turn = null;
@@ -64,23 +83,60 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 there = Node(GroundOf(a) + forward * 3f);
             yield return AimTo(a, there, 0f, approval, "shown");
             approval["termsShown"] = product.OrderTermsOf(a);
-            Kingmaker.UnitLogic.Encumbrance was = a.Descriptor.Encumbrance;
-            a.Descriptor.Encumbrance = Kingmaker.UnitLogic.Encumbrance.Medium;
-            approval["termsAtClick"] = product.OrderTermsOf(a);
+            approval["speedShown"] = product.FlightSpeedOf(a);
+            approval["shownTotalMetres"] = product.AimCostMetres ?? 0f;
+            int rolledBefore = product.PilotCheckCounts[0];
+            // On the click's own frame, before the click is delivered: the preview on screen is still the 60 ft one.
+            AimInjector.OnConfirm = () =>
+            {
+                Restrict(a, true);
+                approval["termsAtClick"] = product.OrderTermsOf(a);
+                approval["engineSpeed"] = a.ModifiedSpeedMps;
+                approval["speedAtClick"] = product.FlightSpeedOf(a);
+                approval["clickFrame"] = Time.frameCount;
+            };
             float before = turn.GetRemainingTime();
             Vector3 start = a.Position;
             yield return CommitAim(a, there, 0f, approval, "stale");
             yield return Seconds(0.8f);
             approval["staleSpentSeconds"] = before - turn.GetRemainingTime();
             approval["staleMoved"] = (a.Position - start).To2D().magnitude;
-            a.Descriptor.Encumbrance = was;
+            approval["staleRolled"] = product.PilotCheckCounts[0] - rolledBefore;
             yield return Seconds(0.2f);
             yield return AimTo(a, there, 0f, approval, "fresh");
+            approval["freshTotalMetres"] = product.AimCostMetres ?? 0f;
+            approval["termsFresh"] = product.OrderTermsOf(a);
+            float freshBefore = turn.GetRemainingTime();
+            Vector3 freshStart = a.Position;
             yield return CommitAim(a, there, 0f, approval, "freshCommit");
             for (float w = 0f; w < 6f && (product.AimDescentPending || w < 0.5f); w += 0.05f) yield return Seconds(0.05f);
-            Check("fly budget approval: an order shown at 60 ft and clicked once the speed is 40 ft (still affordable) is not carried out: nothing spent, nobody moved, nothing rolled; a fresh click on the new terms is",
-                (int?)approval["stale"]?["committed"] == 0 && ((string)approval["stale"]?["lastOrder"] ?? "").Contains("speed, source or turn changed")
-                && Math.Abs((float)approval["staleSpentSeconds"]) < 0.001f && (float)approval["staleMoved"] < 0.05f && (int?)approval["freshCommit"]?["committed"] == 1, approval);
+            yield return Seconds(0.5f);
+            approval["freshSpentSeconds"] = freshBefore - turn.GetRemainingTime();
+            approval["freshTravelled"] = (a.Position - freshStart).To2D().magnitude;
+            approval["engineSpeedAfter"] = a.ModifiedSpeedMps;
+            approval["restricted"] = a.Descriptor.State.HasCondition(UnitCondition.Slowed);
+            // The pilot's threshold for a turn begun under the restriction: one normal move at the restricted speed.
+            yield return EndTurn(CurrentTurn);
+            TurnController restrictedTurn = null;
+            yield return FlyerTurn(a, null, t => restrictedTurn = t);
+            float[] travel = product.TravelOf(a);
+            approval["restrictedTurnNormalMove"] = travel == null ? -1f : travel[1];
+            approval["restrictedTurnSpeed"] = product.FlightSpeedOf(a);
+            Restrict(a, false);
+            approval["unrestrictedSpeed"] = product.FlightSpeedOf(a);
+            float restrictedSpeed = FlySpeed60 * 0.5f;
+            Check("fly budget approval: an order shown at 60 ft and clicked once a speed restriction halves the speed (still affordable) is not carried out: nothing spent, nobody moved, nothing rolled; a fresh order with the restriction in force is carried out and charged at the engine's restricted speed",
+                Math.Abs((float)approval["speedShown"] - FlySpeed60) < 0.01f && Math.Abs((float)approval["engineSpeed"] - restrictedSpeed) < 0.01f && Math.Abs((float)approval["speedAtClick"] - restrictedSpeed) < 0.01f
+                && (int?)approval["stale"]?["committed"] == 0 && ((string)approval["stale"]?["lastOrder"] ?? "").Contains("speed, source or turn changed")
+                && Math.Abs((float)approval["staleSpentSeconds"]) < 0.001f && (float)approval["staleMoved"] < 0.05f && (int)approval["staleRolled"] == 0
+                && (int?)approval["freshCommit"]?["committed"] == 1 && (bool)approval["restricted"] && Math.Abs((float)approval["freshTravelled"] - 3f) < 0.2f
+                && Math.Abs((float)approval["freshSpentSeconds"] - (float)approval["freshTotalMetres"] / restrictedSpeed) < LevelWalkTolerance / restrictedSpeed
+                && Math.Abs((float)approval["unrestrictedSpeed"] - FlySpeed60) < 0.01f, approval);
+            if (pilot)
+            {
+                Check("fly budget restricted threshold: a turn begun under the restriction is judged at the restricted speed (one normal move 9.144 m)",
+                    Math.Abs((float)approval["restrictedTurnNormalMove"] - 3f * restrictedSpeed) < 0.05f, approval);
+            }
 
             // A full move at 60 ft, and a stopped order.
             var full = new JObject { ["feet"] = 60 };
@@ -116,16 +172,27 @@ namespace KingmakerFlight.RuntimeHarness
             float budget = speed * 3f;
             SetRemainingSeconds(a, 3f);
             yield return Seconds(0.2f);
-            float distance = budget - 0.4f;
+            // The whole budget, 1 mm short so that rounding cannot make it unaffordable (Codex R1-F11).
+            float distance = budget - 0.001f;
             Vector3 far = Node(GroundOf(a) + forward * distance);
             yield return AimTo(a, far, 0f, c, "probe");
             c["displayedTotalMetres"] = product.AimCostMetres ?? 0f;
+            c["requestedMetres"] = (far - a.Position).To2D().magnitude;
             c["before"] = Movement(a);
             Vector3 start = a.Position;
             yield return CommitAim(a, far, 0f, c);
-            for (float w = 0f; w < 25f && (product.AimDescentPending || w < 0.5f); w += 0.02f) yield return Seconds(0.02f);
+            // The acting turn's last movement readings, even if the turn completes when the movement is spent.
+            JObject last = Movement(a);
+            for (float w = 0f; w < 25f && (product.AimDescentPending || w < 0.5f); w += 0.02f)
+            {
+                yield return Seconds(0.02f);
+                if (CurrentTurn != null && CurrentTurn.Unit == a) last = Movement(a);
+            }
+
             yield return Seconds(1f);
-            c["after"] = Movement(a);
+            if (CurrentTurn != null && CurrentTurn.Unit == a) last = Movement(a);
+            c["turnContinued"] = CurrentTurn != null && CurrentTurn.Unit == a;
+            c["after"] = last;
             c["observed"] = (int?)c["commit"]?["committed"] == 1;
             c["speedMps"] = speed;
             c["budgetMetres"] = budget;
@@ -203,6 +270,9 @@ namespace KingmakerFlight.RuntimeHarness
             c["routeMetres"] = c["cornerProbe"]?["routeMetres"];
             c["checksRolled"] = product.PilotCheckCounts[0] - checksBefore[0];
             c["lastCheck"] = product.PilotLastCheck;
+            // What the game's screen showed for it (the flight readout's drawn lines and the frame they were drawn on).
+            c["readout"] = new JArray(product.ReadoutLines() ?? new string[0]);
+            c["readoutFrame"] = product.ReadoutFrame;
             float route = (float?)c["routeMetres"] ?? 0f;
             Check("fly budget corner: on the spell under the pilot a right-angle turn from the order's heading is priced with its bend (the displayed total above the route), carried out on the route for its displayed total, with its check (forced dice) shown",
                 (int?)c["cornerCommit"]?["committed"] == 1 && (float)c["displayedTotalMetres"] > route + 0.05f && Math.Abs((float)c["spentMetres"] - (float)c["displayedTotalMetres"]) < LevelWalkTolerance
@@ -244,7 +314,9 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingSeconds(a, takeoffSeconds + 0.0005f);
             yield return Frames(3);
             JObject exactBefore = Movement(a);
+            int exactRolled = product.PilotCheckCounts[0];
             c["exact"] = product.ClickFlyCommand(a);
+            c["exactRolled"] = product.PilotCheckCounts[0] - exactRolled;
             yield return Seconds(1.2f);
             JObject exactAfter = Movement(a);
             c["exactBefore"] = exactBefore;
@@ -305,10 +377,63 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingSeconds(a, 3f);
             yield return Frames(3);
             JObject highBefore = Movement(a);
+            int highRolled = product.PilotCheckCounts[0];
+            string checkBefore = product.PilotLastCheck;
             c["high"] = product.TryTakeOff(a, 1.5f) ?? "ok";
             yield return Seconds(1.5f);
             c["highSpentSeconds"] = Spent(highBefore, Movement(a));
             c["highAltitude"] = product.OwnedAltitude(a);
+            c["highRolled"] = product.PilotCheckCounts[0] - highRolled;
+            c["highCheck"] = string.Equals(checkBefore, product.PilotLastCheck, StringComparison.Ordinal) ? null : product.PilotLastCheck;
+
+            // Land, then (pilot on) a forced failure of the higher takeoff's check and a retry in the same turn; then a
+            // takeoff under the speed restriction, charged at the restricted speed (both modes).
+            var after = new JObject();
+            c["afterHigh"] = after;
+            SetRemainingSeconds(a, 3f);
+            after["land"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.5f);
+            if (pilot)
+            {
+                SetRemainingSeconds(a, 3f);
+                yield return Frames(3);
+                JObject failBefore = Movement(a);
+                int rolled = product.PilotCheckCounts[0];
+                ForcedDice.Queue(1);
+                after["failed"] = product.TryTakeOff(a, 1.5f) ?? "ok";
+                yield return Seconds(0.8f);
+                after["failedRolled"] = product.PilotCheckCounts[0] - rolled;
+                after["failedCheck"] = product.PilotLastCheck;
+                after["failedSpentSeconds"] = Spent(failBefore, Movement(a));
+                after["failedGrounded"] = product.OwnedAltitude(a) == null;
+                rolled = product.PilotCheckCounts[0];
+                JObject retryBefore = Movement(a);
+                after["retry"] = product.TryTakeOff(a, 1.5f) ?? "ok";
+                yield return Seconds(0.8f);
+                after["retryRolled"] = product.PilotCheckCounts[0] - rolled;
+                after["retrySpentSeconds"] = Spent(retryBefore, Movement(a));
+                after["retryGrounded"] = product.OwnedAltitude(a) == null;
+                after["queuedLeft"] = ForcedDice.DropQueued();
+                int minimumRolled = product.PilotCheckCounts[0];
+                after["minimumAgain"] = product.ClickFlyCommand(a);
+                yield return Seconds(1.2f);
+                after["minimumAgainRolled"] = product.PilotCheckCounts[0] - minimumRolled;
+            }
+
+            if (pilot)
+            {
+                Check("fly budget rolled takeoff: the minimum takeoff rolls nothing; a takeoff to 1.5 m rolls the vertical climb's check (DC 20) for the metre above it; a forced failure refuses it with nothing spent, and the retry in the same turn is refused without a roll",
+                    (int)c["exactRolled"] == 0 && (int)c["highRolled"] == 1 && ((string)c["highCheck"] ?? "").Contains("vs DC 20: success")
+                    && (int)after["failedRolled"] == 1 && ((string)after["failedCheck"] ?? "").Contains("vs DC 20: failure") && (string)after["failed"] != "ok"
+                    && Math.Abs((float)after["failedSpentSeconds"]) < 0.0005f && (bool)after["failedGrounded"]
+                    && (int)after["retryRolled"] == 0 && (string)after["retry"] != "ok" && ((string)after["retry"]).Contains("cannot be tried again") && Math.Abs((float)after["retrySpentSeconds"]) < 0.0005f && (bool)after["retryGrounded"]
+                    && ((string)after["minimumAgain"] ?? "").Contains("|TakeOff|") && (int)after["minimumAgainRolled"] == 0, c);
+            }
+            else
+            {
+                Check("fly budget rolled takeoff: with the pilot off no takeoff rolls a check",
+                    (int)c["exactRolled"] == 0 && (int)c["highRolled"] == 0, c);
+            }
             Check("fly budget takeoff: from a turn begun on the ground (ground speed below the spell's) the spell's 0.5 m takeoff is charged at the spell's speed, explicit and generic; exactly affordable it is made, 10 cm short or overloaded it is refused with nothing spent; a takeoff to 1.5 m is charged the takeoff plus the climb",
                 (bool)c["grounded"] && (float)c["groundSpeed"] < FlySpeed60 - 0.5f && Math.Abs((float)c["flightSpeed"] - FlySpeed60) < 0.01f
                 && ((string)c["short"] ?? "").Contains("not enough movement") && Math.Abs((float)c["shortSpentSeconds"]) < 0.0005f && (bool)c["shortGrounded"]
@@ -349,6 +474,34 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("fly budget sustain: under the pilot a 6 m flight on a turn begun on the ground forecasts slow flight (under half of the spell's 18.288 m move) and its turn ends with that check, rolled and shown",
                     ((string)sustain["label"] ?? "").Contains("Slow flight") && (int)sustain["sustainChecks"] == 1 && ((string)sustain["lastCheck"] ?? "").IndexOf("slow", StringComparison.OrdinalIgnoreCase) >= 0, sustain);
             }
+
+            // Last (it begins a flight at the restricted speed): on the flyer's own turn, landed first.
+            TurnController last = null;
+            yield return FlyerTurn(a, null, t => last = t);
+            Select(a);
+            yield return Seconds(0.3f);
+            if (product.OwnedAltitude(a) != null)
+            {
+                SetRemainingSeconds(a, 3f);
+                after["landBeforeRestricted"] = product.ClickFlyCommand(a);
+                yield return Seconds(1.5f);
+            }
+
+            after["restrictedGroundedFirst"] = product.OwnedAltitude(a) == null;
+            Restrict(a, true);
+            SetRemainingSeconds(a, 3f);
+            yield return Frames(3);
+            JObject restrictedBefore = Movement(a);
+            after["restrictedFlightSpeed"] = product.FlightSpeedOf(a);
+            after["restrictedClick"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            after["restrictedSpentSeconds"] = Spent(restrictedBefore, Movement(a));
+            after["restrictedOnSpell"] = product.FlyingOnSpell(a);
+            Restrict(a, false);
+            float restricted = FlySpeed60 * 0.5f;
+            Check("fly budget restricted takeoff: under a speed restriction the spell's 0.5 m takeoff from the ground is charged at the restricted speed",
+                Math.Abs((float)after["restrictedFlightSpeed"] - restricted) < 0.01f && ((string)after["restrictedClick"] ?? "").Contains("|TakeOff|") && (bool)after["restrictedOnSpell"]
+                && Math.Abs((float)after["restrictedSpentSeconds"] - 0.5f / restricted) < 0.003f, after);
         }
     }
 }

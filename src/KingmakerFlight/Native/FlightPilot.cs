@@ -50,6 +50,9 @@ namespace KingmakerFlight.Native
             public float Rise;
             public float Until;
 
+            // The order's terms at the preview (speed, source, flight, turn: Codex R1-F3 of Sprint 13 stage B).
+            public string Terms;
+
             // The risk the preview showed: a confirmation is only for that risk (owner review of S07).
             public int Modifier;
             public int Dc;
@@ -224,8 +227,10 @@ namespace KingmakerFlight.Native
             if (KeyDepth > 0)
             {
                 PendingConfirmation pending = confirmation;
+                string terms = FlightApi.OrderTerms(unit);
                 bool same = pending != null && pending.UnitId == unit.UniqueId && pending.Flight == flight && ReferenceEquals(pending.Turn, turn)
-                    && Mathf.Abs(pending.From - from) < 0.001f && Mathf.Abs(pending.Rise - rise) < 0.001f && Time.realtimeSinceStartup <= pending.Until;
+                    && Mathf.Abs(pending.From - from) < 0.001f && Mathf.Abs(pending.Rise - rise) < 0.001f && Time.realtimeSinceStartup <= pending.Until
+                    && string.Equals(pending.Terms, terms, StringComparison.Ordinal);
                 // A confirmation is for the risk its preview showed: a lower modifier or a higher DC needs a new preview.
                 bool worse = same && (context.Modifier.Total < pending.Modifier || cost.CheckDc.Value > pending.Dc);
                 if (!same || worse)
@@ -234,7 +239,7 @@ namespace KingmakerFlight.Native
                     confirmation = new PendingConfirmation
                     {
                         UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Rise = rise, Until = Time.realtimeSinceStartup + ConfirmSeconds,
-                        Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
+                        Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value, Terms = terms,
                     };
                     LastWasPreview = true;
                     float chance = FlyRules.Chance(context.Modifier.Total, cost.CheckDc.Value);

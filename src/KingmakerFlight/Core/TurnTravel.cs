@@ -95,9 +95,15 @@ namespace KingmakerFlight.Core
         /// A flight begins in this turn (a takeoff): its normal move, read at that flight's speed, becomes the threshold. The
         /// distance flown, the failures and the bends recorded so far are kept.
         /// </summary>
-        public void FlightBegan(float? normalMoveMetres)
+        public void FlightBegan(float? normalMoveMetres) => FlightBegan(normalMoveMetres, true);
+
+        /// <summary>
+        /// As <see cref="FlightBegan(float?)"/>, only for a flight on the Fly spell (<paramref name="onSpell"/>): a Wings flight
+        /// keeps the turn's own baseline, as before Sprint 13 (Codex R2-F2).
+        /// </summary>
+        public void FlightBegan(float? normalMoveMetres, bool onSpell)
         {
-            if (normalMoveMetres.HasValue && normalMoveMetres.Value > 0f) NormalMoveMetres = normalMoveMetres;
+            if (onSpell && normalMoveMetres.HasValue && normalMoveMetres.Value > 0f) NormalMoveMetres = normalMoveMetres;
         }
 
         public float? HalfSpeedMetres => NormalMoveMetres / 2f;

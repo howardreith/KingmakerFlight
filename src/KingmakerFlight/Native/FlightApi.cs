@@ -1282,18 +1282,24 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// The speed a flight's movement is measured at in turn-based combat (Codex R1-F1): airborne on the Fly spell its 60 or
-        /// 40 ft; on the ground with the spell as the source a takeoff would use now (the explicit command's effect, or the
-        /// generic choice), the same, so the takeoff is charged at the speed it flies; otherwise the unit's own current speed
-        /// (the Wings, exactly as before).
+        /// The speed a flight's movement is measured at in turn-based combat (Codex R1-F1, R2-F1): the engine's own effective
+        /// speed. Airborne on the Fly spell that is the unit's modified speed: the spell's 60 or 40 ft as its base (the base
+        /// speed postfix) times the unit's own restrictions (staggered, slowed, entangled, difficult terrain...). On the
+        /// ground with the spell as the source a takeoff would use now (the explicit command's effect, or the generic choice),
+        /// the spell's base times the same restrictions, so the takeoff is charged at the speed it flies. Otherwise the unit's
+        /// own current speed (the Wings, exactly as before).
         /// </summary>
         internal static float FlightSpeedMps(UnitEntityData unit)
         {
             if (unit == null) return 0f;
-            float? airborne = FlySpellSpeed(unit);
-            if (airborne.HasValue) return airborne.Value;
+            if (FlySpellSpeed(unit).HasValue) return unit.ModifiedSpeedMps;
             if (Active && Controller != null && !Controller.OwnedAltitude(unit.UniqueId).HasValue && FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null)
-                return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit));
+            {
+                float baseGround = unit.BaseSpeedMps;
+                float restrictions = baseGround > 0f ? unit.ModifiedSpeedMps / baseGround : 1f;
+                return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit)) * restrictions;
+            }
+
             return unit.CurrentSpeedMps;
         }
 
@@ -1307,8 +1313,9 @@ namespace KingmakerFlight.Native
             if (unit == null) return null;
             try
             {
-                Kingmaker.UnitLogic.Buffs.Buff source = FlightSourceRegistry.ActiveSource(unit);
+                // Airborne: the source the flight is bound to; on the ground: the one a takeoff would use now.
                 long? flight = Controller?.FlightSerial(unit.UniqueId);
+                Kingmaker.UnitLogic.Buffs.Buff source = flight.HasValue ? FlightSourceRegistry.BuffFor(SourcedFlightOf(unit)) : FlightSourceRegistry.ActiveSource(unit);
                 TurnBased.Controllers.TurnController turn = Kingmaker.Game.Instance?.TurnBasedCombatController?.CurrentTurn;
                 return FlightSpeedMps(unit).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|" + (source == null ? "none" : source.Blueprint?.name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(source).ToString(System.Globalization.CultureInfo.InvariantCulture)) + "|"
                     + (flight.HasValue ? flight.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "ground") + "|"

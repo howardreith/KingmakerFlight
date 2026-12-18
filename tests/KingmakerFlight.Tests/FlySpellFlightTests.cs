@@ -114,6 +114,47 @@ namespace KingmakerFlight.Tests
             Assert.Equal(SustainKind.Routine, above.Sustain(true, false), "above half a move is routine");
         }
 
+        public static void AWingsFlightKeepsItsTurnsThreshold()
+        {
+            // Codex R2-F2: a Wings takeoff never moves the turn's baseline; a flight on the spell does.
+            var travel = new TurnTravel("flyer", new object(), 9.144f);
+            travel.AddFlight(3f);
+            travel.FlightBegan(6.096f, false);
+            Assert.Near(9.144f, travel.NormalMoveMetres.Value, "a Wings takeoff (its speed changed before it) keeps the turn's baseline");
+            Assert.Near(3f, travel.AirborneMetres, "and the distance flown");
+            travel.FlightBegan(18.288f, true);
+            Assert.Near(18.288f, travel.NormalMoveMetres.Value, "a flight on the spell sets its own");
+        }
+
+        public static void AHigherSpellTakeoffMeetsThePilotsClimbRules()
+        {
+            // Codex R2-F3: the part above the minimum takeoff is a climb under the pilot; the minimum takeoff never rolls.
+            var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);
+            var rises = new List<float>();
+            string gateRefusal = null;
+            var budget = new FakeBudget { ActingId = "flyer", Remaining = 6f, Speed = 6.096f };
+            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, AscentFactor = 2f, DescentFactor = 0.5f, Source = "FlyBuff#1",
+                TakeoffClimbFactor = 2f, PilotClimbGate = rise => { rises.Add(rise); return gateRefusal; } };
+            ControlResult low = controls.ExecuteTo(Acting(budget, "low"), 0.5f, context);
+            Assert.True(low.Accepted, "the minimum takeoff: " + low);
+            Assert.Equal(0, rises.Count, "never rolls");
+            Assert.True(controls.ExecuteTo(Acting(budget, "high"), 1.5f, context).Accepted, "a takeoff to 1.5 m");
+            Assert.Equal(1, rises.Count, "rolls once");
+            Assert.Near(1f, rises[0], "for the 1 m above the minimum");
+            budget.Spent.Clear();
+            gateRefusal = "the check failed";
+            ControlResult failed = controls.ExecuteTo(Acting(budget, "third"), 1.5f, context);
+            Assert.True(!failed.Accepted && failed.Refusal == "the check failed", "a failed check refuses the takeoff");
+            Assert.Near(0f, budget.Spent.Sum(), "and nothing is spent");
+            Assert.True(controls.Controller.OwnedAltitude("third") == null, "nor taken off");
+        }
+
+        private static FakeBody Acting(FakeBudget budget, string id)
+        {
+            budget.ActingId = id;
+            return new FakeBody(id);
+        }
+
         public static void AnApprovalOrAHeldPressOnOtherTermsIsNotCarriedOut()
         {
             // Codex R1-F3: the speed, source, flight and turn an order was shown on are part of its approval.
@@ -134,6 +175,10 @@ namespace KingmakerFlight.Tests
             later.Terms = "6.096|FlyBuff#1|ground|13";
             Assert.True(WingsAction.PressHolds(press, press), "the same press holds");
             Assert.True(!WingsAction.PressHolds(press, later), "a press held across a turn does not");
+            var shownPanel = new PanelView("flyer", null, 0.5f, "Take off | 0.5 m", "6.096|FlyBuff#1|ground|12");
+            Assert.Null(PanelView.Changed(shownPanel, new PanelView("flyer", null, 0.5f, "Take off | 0.5 m", "6.096|FlyBuff#1|ground|12")), "the same panel order on the same terms");
+            Assert.Equal("the order's speed, source or turn changed", PanelView.Changed(shownPanel, new PanelView("flyer", null, 0.5f, "Take off | 0.5 m", "6.096|FlyBuff#2|ground|12")),
+                "a same-price effect replacement redrawn before the release");
         }
 
         public static void TheWingsActionRefusesAFlightOnTheSpell()

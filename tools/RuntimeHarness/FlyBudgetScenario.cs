@@ -83,10 +83,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.5f);
             record["cast"] = new JObject { ["result"] = cast.Result.ToString(), ["effects"] = new JArray(product.FlyEffects(target)), ["slotsLeft"] = book.GetAvailableForCastSpellCount(known) };
             record["wizardSlotsLeft"] = book.GetAvailableForCastSpellCount(known);
+            casterSlotsNow = () => book.GetAvailableForCastSpellCount(known);
             if (cast.Result == UnitCommand.ResultType.Success) done(wizard);
         }
 
         private static float MovedMetres(TurnController turn, float before, float speed) => (before - turn.GetRemainingTime()) * speed;
+
+        // The budget scenario's caster's Fly uses left, read when asked (null until the cast).
+        private Func<int> casterSlotsNow;
 
         private IEnumerator FlyBudget(UnitEntityData a, bool pilot)
         {
@@ -188,6 +192,43 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly budget height: on the flyer's turn 1 m up costs 2 m and 1 m down 0.5 m at 60 ft (" + mode + (pilot ? "; the steep climb's check rolled and shown" : "") + ")",
                 (string)keys["up"] == "ok" && (string)keys["down"] == "ok" && Math.Abs((float)keys["upSpent"] - 2f) < 0.02f && Math.Abs((float)keys["downSpent"] - 0.5f) < 0.02f
                 && (!pilot || ((string)keys["roll"] ?? "").Contains("Fly d20")), keys);
+            if (pilot)
+            {
+                var stale = new JObject();
+                keys["staleTerms"] = stale;
+                SetRemainingMetres(a, turn, 12f);
+                yield return Seconds(0.2f);
+                float height = product.OwnedAltitude(a) ?? -1f;
+                float start = turn.GetRemainingTime();
+                int rolled = product.PilotCheckCounts[0];
+                CommandOutcome preview = Outcome(a, "ascend", stale, "preview");
+                stale["termsPreview"] = product.OrderTermsOf(a);
+                Restrict(a, true);
+                stale["termsChanged"] = product.OrderTermsOf(a);
+                yield return Seconds(0.2f);
+                CommandOutcome second = Outcome(a, "ascend", stale, "afterSpeedChange");
+                yield return Seconds(0.5f);
+                stale["secondSpentSeconds"] = start - turn.GetRemainingTime();
+                stale["secondRolled"] = product.PilotCheckCounts[0] - rolled;
+                stale["secondHeight"] = product.OwnedAltitude(a);
+                float freshStart = turn.GetRemainingTime();
+                CommandOutcome third = Outcome(a, "ascend", stale, "fresh");
+                yield return Seconds(1.2f);
+                stale["freshSpentSeconds"] = freshStart - turn.GetRemainingTime();
+                stale["freshRolled"] = product.PilotCheckCounts[0] - rolled;
+                stale["freshHeight"] = product.OwnedAltitude(a);
+                stale["freshSpeed"] = product.FlightSpeedOf(a);
+                Outcome(a, "descend", stale, "back");
+                yield return Seconds(1.2f);
+                Restrict(a, false);
+                stale["speedAfter"] = product.FlightSpeedOf(a);
+                Check("fly budget key confirmation: a climb key's confirmation is for the terms its preview showed: after a speed change between presses (risk unchanged) the next press previews again with nothing spent, climbed or rolled; the press after it rolls and climbs at the restricted speed",
+                    preview != null && !preview.Accepted && second != null && !second.Accepted && (second.Refusal ?? "").Contains("Press again")
+                    && Math.Abs((float)stale["secondSpentSeconds"]) < 0.0005f && (int)stale["secondRolled"] == 0 && Math.Abs(((float?)stale["secondHeight"] ?? -9f) - height) < 0.001f
+                    && third != null && third.Accepted && (int)stale["freshRolled"] == 1 && Math.Abs(((float?)stale["freshHeight"] ?? -9f) - (height + 1f)) < 0.02f
+                    && Math.Abs((float)stale["freshSpeed"] - FlySpeed60 * 0.5f) < 0.01f && Math.Abs((float)stale["freshSpentSeconds"] - 2f / (FlySpeed60 * 0.5f)) < 0.01f
+                    && Math.Abs((float)stale["speedAfter"] - FlySpeed60) < 0.01f, stale);
+            }
 
             Vector3 home = Node(GroundOf(a)), away = Node(GroundOf(a) + forward * 3f), hop = Node(GroundOf(a) + forward * 1f);
             var cases = new JArray();
@@ -220,12 +261,15 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
 
-            // The full move at each speed (Codex R1-F11): an order 0.4 m short of the whole 3 s budget travels its length, the
-            // engine's movement time counts it at the airborne speed, and 0.4 m is left.
+            // The full move at each speed (Codex R1-F11): an order of the whole 3 s budget (1 mm short, for rounding) travels
+            // its length within the engine's walk, the engine's movement time counts it at the airborne speed, and nothing
+            // usable is left; the acting turn's readings are its last ones even if the turn completes.
             Func<JObject, float, bool> wholeMove = (m, speed) => m != null && (bool?)m["observed"] == true && Math.Abs((float)m["speedMps"] - speed) < 0.01f
-                && Math.Abs((float)m["budgetMetres"] - speed * 3f) < 0.02f && Math.Abs((float)m["travelled"] - (float)m["orderMetres"]) < 0.3f
-                && Math.Abs((float)m["leftMetres"] - 0.4f) < 0.2f && Math.Abs((float)m["spentMetres"] - (float)m["displayedTotalMetres"]) < LevelWalkTolerance;
-            Check("fly budget full move: a level order of the whole 3 s move less 0.4 m (17.888 m at 60 ft, 11.792 m at 40 ft) travels its length and leaves 0.4 m, its movement time read from the engine (" + mode + ")",
+                && Math.Abs((float)m["budgetMetres"] - speed * 3f) < 0.02f && Math.Abs((float)m["orderMetres"] - (float)m["budgetMetres"]) < 0.002f
+                && Math.Abs((float)m["requestedMetres"] - (float)m["budgetMetres"]) < 0.05f && Math.Abs((float)m["travelled"] - (float)m["requestedMetres"]) < LevelWalkTolerance
+                && (float)m["leftMetres"] < LevelWalkTolerance && (float)m["leftMetres"] > -0.01f && (float)m["timeMovedSeconds"] > 2.9f
+                && Math.Abs((float)m["spentMetres"] - (float)m["displayedTotalMetres"]) < LevelWalkTolerance;
+            Check("fly budget full move: a level order of the whole 3 s move (18.288 m at 60 ft, 12.192 m at 40 ft) travels its length and leaves nothing usable, its movement time read from the engine (" + mode + ")",
                 wholeMove((JObject)record["round2"]?["full60"], FlySpeed60) && wholeMove((JObject)record["round2"]?["full40"], FlySpeed40), record["round2"]);
 
             List<JObject> all = cases.OfType<JObject>().ToList();
@@ -252,6 +296,12 @@ namespace KingmakerFlight.RuntimeHarness
             // Landing through the command, then a second takeoff through it, on the same spell.
             var cycle = new JObject();
             record["cycle"] = cycle;
+            TurnController landTurn = null;
+            yield return FlyerTurn(a, null, t => landTurn = t);
+            if (landTurn != null) turn = landTurn;
+            cycle["landOnFlyersTurn"] = landTurn != null && landTurn.Unit == a;
+            Select(a);
+            yield return Seconds(0.3f);
             string[] effectsBefore = product.FlyEffects(a);
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.2f);
@@ -288,11 +338,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             cycle["againSpentSeconds"] = before - turn.GetRemainingTime();
             cycle["againSpentMetres"] = (before - turn.GetRemainingTime()) * flightSpeed;
-            cycle["wizardSlotsLeft"] = record["wizardSlotsLeft"];
+            cycle["wizardSlotsLeft"] = casterSlotsNow == null ? -1 : casterSlotsNow();
+            string[] effectsAgain = product.FlyEffects(a);
+            cycle["effectsAgain"] = new JArray(effectsAgain);
+            cycle["sameEffectAgain"] = effectsAfter.Length == 1 && effectsAgain.Length == 1 && effectsAfter[0].Split('|')[9] == effectsAgain[0].Split('|')[9]
+                && double.Parse(effectsAgain[0].Split('|')[4], System.Globalization.CultureInfo.InvariantCulture) <= double.Parse(effectsAfter[0].Split('|')[4], System.Globalization.CultureInfo.InvariantCulture);
             Check("fly budget again: the command takes off again on the same spell for the 0.5 m takeoff charged at the spell's 40 ft (not the ground speed), no slot spent and no new effect",
                 ((string)cycle["againClick"] ?? "").Contains("|TakeOff|") && product.FlyingOnSpell(a) && ReachedStep(a, PlayerTakeoffAltitude)
                 && Math.Abs((float)cycle["againSpentMetres"] - 0.5f) < 0.03f && Math.Abs(flightSpeed - FlySpeed40) < 0.01f && groundSpeed < flightSpeed - 0.5f
-                && product.FlyEffects(a).Length == 1 && (int?)record["wizardSlotsLeft"] == 0, cycle);
+                && (bool)cycle["sameEffectAgain"] && (int?)cycle["wizardSlotsLeft"] == (int?)record["wizardSlotsLeft"], cycle);
         }
 
         /// <summary>Puts a new item of a medium armor blueprint on the flyer (removed again by the equipment cleanup).</summary>

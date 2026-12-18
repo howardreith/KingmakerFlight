@@ -359,8 +359,22 @@ namespace KingmakerFlight.Core
             {
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
                 if (context.TakeoffRefusal != null) return Result(context.TakeoffRefusal);
-                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffMetres(target, context), () => Controller.TryTakeOff(body, target, context.Source),
-                    out float takeoffSpent, out MovementReceipt takeoffReceipt, target);
+                // Above the minimum height the takeoff is also a climb: under the pilot it meets the climb's rules (its check,
+                // DC 20 for a vertical climb, and a failure's block), after the controller's own read-only check, before any
+                // charge (Codex R2-F3). The minimum takeoff itself never rolls.
+                Func<float, string> takeoffGate = target > TakeoffAltitude ? context.PilotClimbGate : null;
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffMetres(target, context), () =>
+                {
+                    if (takeoffGate != null)
+                    {
+                        string pre = Controller.TakeOffPrecheck(body, target, context.Source);
+                        if (pre != null) return pre;
+                        string refused = takeoffGate(target - TakeoffAltitude);
+                        if (refused != null) return refused;
+                    }
+
+                    return Controller.TryTakeOff(body, target, context.Source);
+                }, out float takeoffSpent, out MovementReceipt takeoffReceipt, target);
                 return Result(refusal, takeoffSpent, takeoffReceipt);
             }
 
