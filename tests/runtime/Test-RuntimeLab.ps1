@@ -2590,6 +2590,44 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (@(Get-ChildItem -LiteralPath $saves -File).Count -eq 1) 'a refused master was staged'
     }
 
+    Test-Case 'the wrong-icon verdict (Pro''s W1) reads each climb''s heights, arrival, click and source, not only the labels' {
+        # Synthetic until the native record exists: the shape the harness writes (FlyWrongIconScenario.cs).
+        function Cell($Half, $Press, $Arrive, $After, $Order, $Click, $ClickKey, $Source, $Held = 0) {
+            $c = [ordered]@{ heightAtHalf = $Half; heightAtPress = $Press; heightAtArrival = $Arrive; heightAfter = $After; lastOrder = $Order; pressed = $true; released = $true
+                heldChangeRefusals = $Held; sourceAfter = $Source; flyClick = $null; wingsClick = $null }
+            $c[$ClickKey] = $Click
+            return [pscustomobject] $c
+        }
+        function Good {
+            [pscustomobject]@{
+                spellUninterrupted = Cell 2.5 $null 4.5 $null 'Flight Tester|Diagonal|arrived at 4.5 m' $null 'flyClick' 'KingmakerFlightFlyBuff#1'
+                wingsPressedDuringSpellClimb = Cell 2.5 2.5 4.49 4.49 'Flight Tester|Diagonal|arrived at 4.5 m' 'Flight Tester|Refuse|cannot land: flying on the Fly spell' 'wingsClick' 'KingmakerFlightFlyBuff#1'
+                wingsUninterrupted = Cell 2.5 $null 4.5 $null 'Flight Tester|Diagonal|arrived at 4.5 m' $null 'flyClick' 'BuffWingsDraconicRed#3'
+                flyPressedDuringWingsClimb = Cell 2.5 2.52 4.5 4.5 'Flight Tester|Diagonal|arrived at 4.5 m' 'Flight Tester|Refuse|Fly: flying on another source' 'flyClick' 'BuffWingsDraconicRed#3'
+                flyPressedDuringSpellClimb = Cell 2.5 2.5 2.5 $null 'Flight Tester|Diagonal|arrived while a press on the Wings action held the height; the height reached stands (2.5 m).' 'Flight Tester|Land|landing' 'flyClick' $null
+            }
+        }
+        $ok = @(Get-FlyWrongIconProblems (Good))
+        Assert-That ($ok.Count -eq 0) "a good record failed: $($ok -join '; ')"
+        $mutations = @(
+            @{ name = 'a wrong press that froze the climb'; edit = { param($r) $r.wingsPressedDuringSpellClimb.heightAtArrival = 2.5; $r.wingsPressedDuringSpellClimb.heightAfter = 2.5 } },
+            @{ name = 'a wrong press whose arrival was the held one'; edit = { param($r) $r.flyPressedDuringWingsClimb.lastOrder = 'arrived while a press on the Wings action held the height' } },
+            @{ name = 'a wrong click refused as a held change'; edit = { param($r) $r.flyPressedDuringWingsClimb.heldChangeRefusals = 1 } },
+            @{ name = 'a wrong click that landed the flight'; edit = { param($r) $r.wingsPressedDuringSpellClimb.heightAfter = $null } },
+            @{ name = 'a wrong click on the wrong source'; edit = { param($r) $r.flyPressedDuringWingsClimb.sourceAfter = 'KingmakerFlightFlyBuff#1' } },
+            @{ name = 'no uninterrupted climb'; edit = { param($r) $r.spellUninterrupted.heightAtArrival = $null } },
+            @{ name = 'a press never made'; edit = { param($r) $r.wingsPressedDuringSpellClimb.pressed = $false } },
+            @{ name = 'a right press that did not hold'; edit = { param($r) $r.flyPressedDuringSpellClimb.heightAtArrival = 4.5 } },
+            @{ name = 'a right press that did not land'; edit = { param($r) $r.flyPressedDuringSpellClimb.flyClick = 'Flight Tester|Refuse|x'; $r.flyPressedDuringSpellClimb.heightAfter = 2.5 } }
+        )
+        foreach ($m in $mutations) {
+            $r = Good
+            & $m.edit $r
+            Assert-That (@(Get-FlyWrongIconProblems $r).Count -gt 0) "$($m.name) passed the verdict"
+        }
+        Assert-That (@(Get-FlyWrongIconProblems $null).Count -gt 0) 'a missing record passed the verdict'
+    }
+
     Test-Case 'a run is credited to a mod stack only when that stack was observed loaded: an inactive, missing, mismatched or extra mod fails the verdict' {
         param($lab)
         $receipt = @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.1'; assembly = 'CallOfTheWild.dll'; assembly_sha256 = ('a' * 64) })

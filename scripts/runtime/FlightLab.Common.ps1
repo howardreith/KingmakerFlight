@@ -2334,6 +2334,38 @@ function Get-FlyUnrequestedProblems($Record, [bool] $Cotw) {
     return $p
 }
 
+# Pro's W1 of Sprint 13: the wrong-icon presses read from their own measurements. Each wrong press was made halfway, the
+# climb went on past it to the uninterrupted climb's height on the same source (within 0.15 m), its arrival is its own, its
+# click was that source's refusal and left the flight up; the right icon's press held the height through the arrival and landed.
+function Get-FlyWrongIconProblems($Record) {
+    if ($null -eq $Record) { return @('wrong icon: the scenario''s record is missing') }
+    $p = @()
+    function Num($Cell, [string] $Name) { $v = Get-RawProperty $Cell $Name; if ($v -is [double] -or $v -is [int] -or $v -is [long] -or $v -is [decimal]) { [double] $v } else { $null } }
+    foreach ($pair in @(@('wingsPressedDuringSpellClimb', 'spellUninterrupted', 'wingsClick', 'Fly spell', 'KingmakerFlightFlyBuff|FlyBuff'),
+                        @('flyPressedDuringWingsClimb', 'wingsUninterrupted', 'flyClick', '|Refuse|', 'BuffWings'))) {
+        $cell = Get-RawProperty $Record $pair[0]; $plain = Get-RawProperty $Record $pair[1]
+        $end = Num $plain 'heightAtArrival'; $half = Num $plain 'heightAtHalf'
+        $pressAt = Num $cell 'heightAtPress'; $arrived = Num $cell 'heightAtArrival'; $after = Num $cell 'heightAfter'
+        if ($null -eq $end -or $null -eq $half -or $end - $half -le 0.5 -or ([string] (Get-RawProperty $plain 'lastOrder')).Contains('held the height')) {
+            $p += "wrong icon: the uninterrupted climb for $($pair[0]) was not measured"; continue
+        }
+        if ((Get-RawProperty $cell 'pressed') -ne $true -or (Get-RawProperty $cell 'released') -ne $true -or $null -eq $pressAt -or $null -eq $arrived -or $null -eq $after -or
+            $arrived - $pressAt -le 0.5 -or [Math]::Abs($arrived - $end) -ge 0.15 -or [Math]::Abs($after - $arrived) -ge 0.1 -or
+            ([string] (Get-RawProperty $cell 'lastOrder')).Contains('held the height') -or (Get-RawProperty $cell 'heldChangeRefusals') -ne 0 -or
+            -not ([string] (Get-RawProperty $cell $pair[2])).Contains($pair[3]) -or [string] (Get-RawProperty $cell 'sourceAfter') -notmatch $pair[4]) {
+            $p += "wrong icon: $($pair[0]): the climb was not left alone (pressed, climbed on to the uninterrupted height, its own arrival, the source's refusal, still up)"
+        }
+    }
+    $right = Get-RawProperty $Record 'flyPressedDuringSpellClimb'
+    $rPress = Num $right 'heightAtPress'; $rArrive = Num $right 'heightAtArrival'
+    if ((Get-RawProperty $right 'pressed') -ne $true -or $null -eq $rPress -or $null -eq $rArrive -or [Math]::Abs($rArrive - $rPress) -ge 0.1 -or
+        -not ([string] (Get-RawProperty $right 'lastOrder')).Contains('held the height') -or -not ([string] (Get-RawProperty $right 'flyClick')).Contains('|Land|') -or
+        $null -ne (Get-RawProperty $right 'heightAfter')) {
+        $p += 'wrong icon: the right icon''s press did not hold the height through the arrival and land'
+    }
+    return $p
+}
+
 # A Fly trial snapshot of the named unit (Codex R1-F4 of stage D): settled, at the height, flying on the named source; or, on
 # the ground, with no flight and the named source only available ('' for none).
 function Test-AirSnapshot($Snapshot, [string] $Unit, [double] $Height, [string] $Active) {
@@ -2643,6 +2675,7 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             }
         }
         's13-fly-play-open' { $problems += @(Get-FlyPlayProblems (Get-StageRecord $Result 'fly-play') $cotw) }
+        's13-fly-wrong-icon-open' { $problems += @(Get-FlyWrongIconProblems (Get-StageRecord $Result 'fly-wrong-icon')) }
         's13-fly-budget-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $false) }
         's13-fly-budget-pilot-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $true) }
         's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
@@ -4198,6 +4231,12 @@ $script:RequiredChecks = @{
         'fly ui: the game''s bar draws' = 1; 'fly ui: an injected press' = 1; 'fly ui: a hold whose order' = 1; 'fly ui: the command cannot be dragged' = 1
         'fly ui: with one free slot' = 1; 'fly ui: with the Wings off and Fly on' = 1; 'fly ui: on the spell with the Wings also on' = 1
         'fly ui panel: a Confirm press held' = 1
+    }
+    # Pro's W1 of Sprint 13: a press on the other source's action holds nothing; the right source's still holds.
+    's13-fly-wrong-icon-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly wrong icon: a press on the Wings action' = 1; 'fly wrong icon: a press on the Fly command halfway' = 1; 'fly wrong icon: a press on the Fly command during its own climb' = 1
     }
     's13-fly-unrequested-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
