@@ -48,6 +48,7 @@ namespace KingmakerFlight
             Log("Flight aim: " + FlightAim.Status + ".");
             TurnLifecycle.Install(modEntry.Info.Id);
             Log("Turn lifecycle: " + TurnLifecycle.Status + ".");
+            FlySpell.Install(modEntry.Info.Id);
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
             modEntry.OnGUI = OnGUI;
@@ -131,7 +132,19 @@ namespace KingmakerFlight
             bool pilot = UnityEngine.GUILayout.Toggle(FlightApi.PilotEnabled, " " + PilotOptionLabel);
             if (pilot != FlightApi.PilotEnabled) SetPilotOption(pilot);
             if (pilotOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + pilotOptionRefusal + ".");
+
+            bool fly = UnityEngine.GUILayout.Toggle(Settings.FlySpell, " " + FlySpellOptionLabel);
+            if (fly != Settings.FlySpell)
+            {
+                Settings.FlySpell = fly;
+                SaveSettings();
+            }
+
+            UnityEngine.GUILayout.Label("    " + FlySpell.Status + ".");
         }
+
+        internal const string FlySpellOptionLabel = "Flight's own Fly spell (experimental, applies at the next game start). "
+            + "A save in which a character learned, prepared or carries it needs Flight to load.";
 
         internal static void SetDestinationControls(bool enabled)
         {

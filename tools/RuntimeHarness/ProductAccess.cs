@@ -95,6 +95,25 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string[] FlightSourcesReport() => (string[])api.GetMethod("FlightSourcesReport").Invoke(null, null);
 
+        private object Static(string name) => api.GetProperty(name, BindingFlags.Public | BindingFlags.Static).GetValue(null, null);
+
+        /// <summary>Sprint 13: the Fly spell's state at library load (see FlightApi.FlySpellStatus and its neighbours).</summary>
+        public string FlySpellStatus => (string)Static("FlySpellStatus");
+
+        public string FlySpellRegistration => (string)Static("FlySpellRegistration");
+
+        public bool CallOfTheWildFlyVerified => (bool)Static("CallOfTheWildFlyVerified");
+
+        public string[] FlySpellListed => (string[])Static("FlySpellListed");
+
+        public string[] FlySpellUnlisted => (string[])Static("FlySpellUnlisted");
+
+        public string FlySpellAbilityGuid => (string)Static("FlySpellAbilityGuid");
+
+        public string[] FlyEffects(UnitEntityData unit) => (string[])Call("FlyEffects", unit);
+
+        public bool FlyEffectIsFlightSource(UnitEntityData unit) => (bool)Call("FlyEffectIsFlightSource", unit);
+
         public string[] FlightSourceToggles() => (string[])api.GetMethod("FlightSourceToggles").Invoke(null, null);
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);

@@ -234,6 +234,52 @@ namespace KingmakerFlight.Native
             return FlightSourceRegistry.CandidateFailures != failuresBefore ? "lookup failed" : "none";
         }
 
+        /// <summary>The Fly spell's state at library load (Sprint 13): Call of the Wild's Fly verdict and Flight's own registration.</summary>
+        public static string FlySpellStatus => FlySpell.Status;
+
+        /// <summary>Flight's own Fly registration: Off, Listed, RegisteredUnlisted or Refused.</summary>
+        public static string FlySpellRegistration => FlySpell.Registration.ToString();
+
+        public static bool CallOfTheWildFlyVerified => FlySpell.CallOfTheWildVerified;
+
+        /// <summary>The lists Flight's own Fly joined, and those it could not join with the reason.</summary>
+        public static string[] FlySpellListed => (string[])FlySpell.Listed.Clone();
+
+        public static string[] FlySpellUnlisted => (string[])FlySpell.Unlisted.Clone();
+
+        /// <summary>The recognized Fly ability's GUID on this stack (Call of the Wild's when verified, else Flight's own when registered), or null.</summary>
+        public static string FlySpellAbilityGuid =>
+            FlySpell.CallOfTheWildVerified ? SpellSources.CallOfTheWildFly.AbilityGuid
+            : FlySpell.Ability != null ? SpellSources.FlightFly.AbilityGuid : null;
+
+        /// <summary>
+        /// For the native lab only, before the blueprint library loads: registers Flight's own Fly as if its option were on,
+        /// without changing the saved option. Returns false when the library has already loaded (too late to apply).
+        /// </summary>
+        public static bool RequestFlySpellForLab()
+        {
+            FlySpell.LabRequested = true;
+            return Kingmaker.Blueprints.ResourcesLibrary.LibraryObject == null;
+        }
+
+        /// <summary>
+        /// The recognized Fly effects on the unit, one line each:
+        /// "owner|buffName|caster uniqueId|caster level|seconds left|active|suppressed|fromSpell|dispellable|instance".
+        /// The instance is the buff's identity in this session (a reference hash), to tell two casts apart.
+        /// </summary>
+        public static string[] FlyEffects(UnitEntityData unit) =>
+            FlySpell.EffectsOn(unit).Select(e =>
+                e.Source.Owner + "|" + e.Buff.Blueprint.name + "|" + (e.Caster?.UniqueId ?? "") + "|" + e.CasterLevel + "|"
+                + e.TimeLeft.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + e.Active + "|" + e.Suppressed + "|"
+                + e.FromSpell + "|" + e.Dispellable + "|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.Buff)).ToArray();
+
+        /// <summary>Whether the unit's active flight source is a Fly effect: never in Sprint 13 stage A (a Fly effect is not a source yet).</summary>
+        public static bool FlyEffectIsFlightSource(UnitEntityData unit)
+        {
+            var source = FlightSourceRegistry.ActiveSource(unit);
+            return source != null && FlySpell.SourceOf(source.Blueprint) != null;
+        }
+
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
         public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;
 

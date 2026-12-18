@@ -225,6 +225,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s13-spell-survey")
+            {
+                yield return FlySpellSurvey(flyer);
+                yield break;
+            }
+
             if (request.Scenario == "s03-source-survey")
             {
                 yield return SourceSurvey(flyer);

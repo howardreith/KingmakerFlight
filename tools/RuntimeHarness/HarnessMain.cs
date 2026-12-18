@@ -40,9 +40,22 @@ namespace KingmakerFlight.RuntimeHarness
             evidence = new Evidence(request.EvidenceDir);
             result = new JObject { ["runId"] = request.RunId, ["scenario"] = request.Scenario, ["requestPath"] = requestPath, ["status"] = "running" };
             harmony = HarmonyInstance.Create("howardreith.kingmaker.flight.runtimeharness");
+            if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal)) result["flySpellRequest"] = RequestFlySpell();
             modEntry.OnUpdate = OnUpdate;
             modEntry.Logger.Log("Harness run " + request.RunId + " armed.");
             return true;
+        }
+
+        /// <summary>
+        /// Sprint 13: asks Flight, before the blueprint library loads, to register its own Fly for this lab run (its saved
+        /// option is left alone). "absent" when Flight is not loaded, "late" when the library had already loaded.
+        /// </summary>
+        private static string RequestFlySpell()
+        {
+            Type api = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == "KingmakerFlight")
+                .Select(a => a.GetType("KingmakerFlight.Native.FlightApi")).FirstOrDefault(t => t != null);
+            if (api == null) return "absent";
+            return (bool)api.GetMethod("RequestFlySpellForLab").Invoke(null, null) ? "requested" : "late";
         }
 
         private static void OnUpdate(UnityModManager.ModEntry modEntry, float deltaTime)
