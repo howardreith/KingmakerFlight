@@ -156,6 +156,22 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// The admission guard for taking over the carrier during the Fly spell's descent (Codex R2-F1 of stage C), applied
+        /// in the same frame as the write: a live descent, the game running (a paused descent does not advance), no carrier
+        /// write the harness already holds, and the handoff guard at the descent's own current altitude (owned by the product,
+        /// the live carrier exactly its marked bits for that altitude, no native writer, no pit part). Null admits;
+        /// otherwise the reason, and nothing is written.
+        /// </summary>
+        public static string DescentInterruptionRefusal(bool descending, float? ownedAltitude, float? carrier, bool nativeWriterActive, bool pitPartPresent, bool paused, bool harnessWriteHeld)
+        {
+            if (!descending) return "no live descent";
+            if (paused) return "the game is paused (the descent does not advance)";
+            if (harnessWriteHeld) return "the harness already holds a carrier write";
+            if (!ownedAltitude.HasValue) return "not owned by the product";
+            return HandoffAdmissionRefusal(ownedAltitude.Value, ownedAltitude, carrier, nativeWriterActive, pitPartPresent);
+        }
+
+        /// <summary>
         /// The ordinary-landing control for the same-value handoff: with no foreign write the landing request completed,
         /// the carrier is exactly zero and the entity on its surface, nothing is owned, and the product placed the unit.
         /// </summary>
@@ -612,6 +628,68 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             return what + " read back " + now + " after the undo; captured " + change.Before;
+        }
+    }
+
+    /// <summary>What an <see cref="OwnedUndo.Release"/> did: undone and read back, left alone, or failed (the change kept).</summary>
+    internal sealed class UndoReadback
+    {
+        /// <summary>The harness held no standing change.</summary>
+        public bool NothingHeld;
+
+        /// <summary>The state no longer held the harness's value (someone else's): it was left alone and the change settled.</summary>
+        public bool Foreign;
+
+        /// <summary>The captured value was written back.</summary>
+        public bool Undone;
+
+        /// <summary>The readback's error (the change stays standing for teardown), or null.</summary>
+        public string Error;
+
+        public string Describe() => NothingHeld ? "nothing held" : Foreign ? "left alone: the state no longer held the harness's value"
+            : Error != null ? "kept for teardown: " + Error : "restored to the captured value";
+    }
+
+    /// <summary>
+    /// A temporary change the harness makes and later undoes only while it still stands (Codex R2-F1 of stage C): the change
+    /// is recorded before it is made and only when the state does not already hold that value (a state someone else set is
+    /// never claimed); the undo writes the captured value back only over the harness's own value, then reads the state back
+    /// for a bounded time; only a confirmed readback (or a state that no longer holds the harness's value) settles it, and
+    /// an undo that did not read back keeps the change standing for teardown's own undo and readback. The game, the waits
+    /// and the setter are injected, so the same logic runs natively and against disposable controls.
+    /// </summary>
+    internal static class OwnedUndo
+    {
+        /// <summary>Makes the change if the state does not already hold it; true when the harness made it.</summary>
+        public static bool Claim<T>(HarnessChange<T> change, Func<T> read, Action<T> set, T value)
+        {
+            T now = read();
+            if (EqualityComparer<T>.Default.Equals(now, value)) return false;
+            change.Record(now, value);
+            set(value);
+            return true;
+        }
+
+        /// <summary>Yields the seconds to wait between readbacks (at most <paramref name="maxSeconds"/> in all).</summary>
+        public static IEnumerable<float> Release<T>(HarnessChange<T> change, Func<T> read, Action<T> set, float maxSeconds, float step, string what, UndoReadback result)
+        {
+            if (!change.Initiated)
+            {
+                result.NothingHeld = true;
+                yield break;
+            }
+
+            if (!change.ShouldUndo(read()))
+            {
+                result.Foreign = true;
+                change.Settled();
+                yield break;
+            }
+
+            set(change.Before);
+            result.Undone = true;
+            for (float waited = 0f; waited < maxSeconds && !EqualityComparer<T>.Default.Equals(read(), change.Before); waited += step) yield return step;
+            result.Error = HarnessUndo.Verify(change, true, read, what);
         }
     }
 

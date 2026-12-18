@@ -1949,18 +1949,25 @@ function Get-FlyBudgetProblems($Record, [bool] $Cotw, [bool] $Pilot) {
 # (-9 none), flight serial, descending, paused]). The verdict reads the samples themselves (Codex R1-F9 and R1-F11 of stage C):
 # - consecutive frames from before the removal through the release;
 # - the removal observation (the first descending sample) is the start: its height is whatever the descent had reached in that
-#   frame, so each later sample's game delta produced the drop from the sample before it (paused frames apply none);
-# - the drop from the removal observation to the last owned sample, over the deltas that produced it, is 3.048 m/s within one
-#   frame's quantum; the release frame's delta covers the final, partial step to contact;
+#   frame; each sample's game delta and pause state drove the drop from it to the next sample (round 4: the relation the samples
+#   show, the product's tick running after the sampler's frame), paused frames applying none;
+# - every drop from the removal observation to the last owned sample is 3.048 m/s times the preceding sample's delta (within
+#   2 mm), and the aggregate within one frame's quantum; the last owned sample's own delta drove the final, partial step to
+#   contact (the last owned height at most that drop); the release sample's delta is not the descent's;
 # - the time to contact within two frames (and 20 ms) of the removal height / 3.048, and the product's own report within the same
 #   (its game seconds, and its starting height within one frame's step of the removal observation);
 # - heights never rising, one flight throughout, straight down (5 cm), continuous to the support (the last owned height within
-#   one frame's step and 5 cm), the carrier 0 and the support found at the release;
-# - the controller's landing confirmed (nothing pending, carrier 0, unowned), and the report naming this cause and the landing;
-# - the record's summary agreeing with the samples, and the descent bound to the effect it was recorded on.
+#   one frame's step and 5 cm), the carrier 0 and the character on its support at the release (the ground-contact tolerance:
+#   at most 5 cm above it and 1 cm below; every observed release placed it at 0.0 m);
+# - the controller's landing confirmed (nothing pending, carrier 0, unowned), and the report naming the recipient, this cause and
+#   the landing;
+# - the record's summary agreeing with the samples (its times only when it states the same interval rule), and the descent bound
+#   to the effect it was recorded on.
 function Test-DescentNumber($Value) { return $Value -is [double] -or $Value -is [int] -or $Value -is [long] -or $Value -is [single] -or $Value -is [decimal] }
+$script:DescentStepTolerance = 0.002
+$script:DescentGroundTolerance = 0.05
 
-function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string] $Bound) {
+function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string] $Bound, [string] $Name) {
     if ($null -eq $Descent) { return @("descent: the $What was not recorded") }
     $rows = Get-SpellArray $Descent 'samples'
     $t = Get-RawProperty $Descent 'derived'
@@ -1975,25 +1982,34 @@ function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string]
     $release = -1
     if ($removal -ge 0) { for ($i = $removal + 1; $i -lt $rows.Count; $i++) { if ([double] $rows[$i][6] -lt 0) { $release = $i; break } } }
     if ($removal -lt 1 -or $release -lt $removal + 2) { return @("descent: the $What was not sampled from before its removal through its release") }
-    $applied = 0.0; $toContact = 0.0; $quantum = 0.0; $drift = 0.0; $step = 0.0; $monotonic = $true; $gaps = 0
+    $applied = 0.0; $toContact = 0.0; $quantum = 0.0; $drift = 0.0; $step = 0.0; $stepError = 0.0; $monotonic = $true; $gaps = 0
     $x0 = [double] $rows[$removal][3]; $z0 = [double] $rows[$removal][4]; $serial = [string] $rows[$removal][8]
     $lastOwned = $release - 1
-    for ($i = $removal + 1; $i -le $release; $i++) {
-        if ([long] $rows[$i][0] -ne [long] $rows[$i - 1][0] + 1) { $gaps++ }
+    # Sample i's delta and pause state drove the drop from sample i to i + 1 (the last owned sample's, the final step to
+    # contact); the release sample's delta is not the descent's.
+    for ($i = $removal; $i -lt $release; $i++) {
         $dt = [double] $rows[$i][1]
         if ($dt -lt 0) { return @("descent: the $What has a negative frame time") }
-        if ($rows[$i][10] -ne $true) { $toContact += $dt; $quantum = [Math]::Max($quantum, $dt); if ($i -le $lastOwned) { $applied += $dt } }
+        $paused = $rows[$i][10] -eq $true
+        if (-not $paused) { $toContact += $dt; $quantum = [Math]::Max($quantum, $dt); if ($i -lt $lastOwned) { $applied += $dt } }
+        if ($i -lt $lastOwned) {
+            $before = [double] $rows[$i][6]; $now = [double] $rows[$i + 1][6]
+            if ($now -gt $before + 0.001 -or [string] $rows[$i + 1][8] -cne $serial) { $monotonic = $false }
+            $step = [Math]::Max($step, $before - $now)
+            $stepError = [Math]::Max($stepError, [Math]::Abs(($before - $now) - $(if ($paused) { 0.0 } else { 3.048 * $dt })))
+        }
+    }
+    for ($i = $removal + 1; $i -le $release; $i++) {
+        if ([long] $rows[$i][0] -ne [long] $rows[$i - 1][0] + 1) { $gaps++ }
         $dx = [double] $rows[$i][3] - $x0; $dz = [double] $rows[$i][4] - $z0
         $drift = [Math]::Max($drift, [Math]::Sqrt($dx * $dx + $dz * $dz))
-        if ($i -le $lastOwned) {
-            if ([double] $rows[$i][6] -gt [double] $rows[$i - 1][6] + 0.001 -or [string] $rows[$i][8] -cne $serial) { $monotonic = $false }
-            $step = [Math]::Max($step, [double] $rows[$i - 1][6] - [double] $rows[$i][6])
-        }
     }
     $from = [double] $rows[$removal][6]
     $lastHeight = [double] $rows[$lastOwned][6]
+    $finalDelta = if ($rows[$lastOwned][10] -eq $true) { 0.0 } else { [double] $rows[$lastOwned][1] }
     $drop = $from - $lastHeight
     $tolerance = 2 * $quantum + 0.02
+    $support = [double] $rows[$release][7]
     $last = [string] (Get-RawProperty $Descent 'last')
     $reported = Get-RawProperty $Descent 'reportedGameSeconds'
     $reportFrom = if ($last -match '\|from ([0-9]+\.[0-9]+)\|') { [double] $Matches[1] } else { -1.0 }
@@ -2008,17 +2024,22 @@ function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string]
     $flightToken = [string] (Get-RawProperty $Descent 'bound')
     $p = @()
     if ($gaps -gt 0 -or -not $monotonic -or $drift -gt 0.05 -or $applied -le 0 -or [Math]::Abs($drop - 3.048 * $applied) -gt 3.048 * $quantum + 0.001 -or
+        $stepError -gt $script:DescentStepTolerance -or $lastHeight -gt 3.048 * $finalDelta + $script:DescentStepTolerance -or
         -not (Test-Near $toContact ($from / 3.048) $tolerance) -or $lastHeight -gt [Math]::Max(0.05, $step + 0.01) -or
-        [Math]::Abs([double] $rows[$release][5]) -gt 0.001 -or [double] $rows[$release][7] -lt -0.01 -or
+        [Math]::Abs([double] $rows[$release][5]) -gt 0.001 -or $support -lt -0.01 -or $support -gt $script:DescentGroundTolerance -or
         -not (Test-DescentNumber $reported) -or -not (Test-Near $reported $toContact $tolerance) -or (Get-RawProperty $Descent 'grounded') -ne $true) {
         $p += "descent: the $What ($Cause) was not measured landing at 60 ft per round of game time, continuously and straight down"
     }
-    if (-not (Test-Near $summary['durationGameSeconds'] $toContact 0.001) -or -not (Test-Near $summary['appliedSeconds'] $applied 0.001) -or -not (Test-Near $summary['dropMetres'] $drop 0.001) -or
+    # The harness's time summary is compared only when it states the interval rule the verdict applies (records made before
+    # that rule carry another one; their times are then the verdict's own, from the samples).
+    $sameRule = [string] (Get-RawProperty $t 'intervalRule') -ceq 'preceding'
+    if (($sameRule -and (-not (Test-Near $summary['durationGameSeconds'] $toContact 0.001) -or -not (Test-Near $summary['appliedSeconds'] $applied 0.001))) -or -not (Test-Near $summary['dropMetres'] $drop 0.001) -or
         -not (Test-Near $summary['removalHeight'] $from 0.0001) -or -not (Test-Near $summary['lastOwnedHeight'] $lastHeight 0.0001) -or -not (Test-Near $summary['maxDrift'] $drift 0.001) -or
-        $summary['maxDrift'] -lt 0 -or -not (Test-Near $summary['carrierAtRelease'] ([double] $rows[$release][5]) 0.0001) -or -not (Test-DescentNumber $recordedFrom) -or -not (Test-Near $recordedFrom $from 0.0001)) {
+        $summary['maxDrift'] -lt 0 -or -not (Test-Near $summary['carrierAtRelease'] ([double] $rows[$release][5]) 0.0001) -or -not (Test-Near $summary['supportAtRelease'] $support 0.0001) -or
+        -not (Test-DescentNumber $recordedFrom) -or -not (Test-Near $recordedFrom $from 0.0001)) {
         $p += "descent: the $What's recorded summary does not agree with its samples"
     }
-    if (-not $last.Contains("|$Cause|") -or -not $last.Contains('|landed|') -or -not (Test-Near $reportFrom $from ($step + 0.01))) { $p += "descent: the product's report is not this $What's ($Cause, from its height, landed)" }
+    if (-not $Name -or -not $last.StartsWith("$Name|") -or -not $last.Contains("|$Cause|") -or -not $last.Contains('|landed|') -or -not (Test-Near $reportFrom $from ($step + 0.01))) { $p += "descent: the product's report is not this $What's (the recipient, $Cause, from its height, landed)" }
     if ((Get-RawProperty $Descent 'landingConfirmed') -ne $true -or (Get-RawProperty $Descent 'pendingReleases') -ne 0 -or -not (Test-SpellField $Descent 'ownedAtEnd') -or $null -ne (Get-RawProperty $Descent 'ownedAtEnd')) {
         $p += "descent: the $What's landing was not confirmed by the controller (nothing pending, carrier 0, unowned)"
     }
@@ -2032,6 +2053,13 @@ function Get-EffectToken([string] $Effect) {
     $f = $Effect -split '\|'
     if ($f.Count -lt 10) { return '' }
     return $f[1] + '#' + $f[9]
+}
+
+# The blueprint name of an effect line, or '' when it has none.
+function Get-EffectBlueprint([string] $Effect) {
+    $f = $Effect -split '\|'
+    if ($f.Count -lt 2) { return '' }
+    return [string] $f[1]
 }
 
 function Get-EffectCaster([string] $Effect) {
@@ -2059,7 +2087,7 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # The expiry from the top, with an order probed and a paused interval, on the cast's own effect.
     $expiry = Get-RawProperty $Record 'expiry'
     $expiryEffect = Get-EffectToken ([string] (Get-RawProperty $expiry 'effectBefore'))
-    $p += @(Get-DescentProblems $expiry 'Expired' 'expiry' $expiryEffect)
+    $p += @(Get-DescentProblems $expiry 'Expired' 'expiry' $expiryEffect $name)
     $probe = Get-RawProperty $expiry 'orderDuringDescent'
     if ($expiryEffect -cne (Get-EffectToken $effects[0]) -or (Get-RawProperty $expiry 'shortened') -ne $true -or -not (Test-Near (Get-RawProperty $expiry 'heightBefore') ([double] $top) 0.05) -or
         (Get-RawProperty $expiry 'orderRefused') -ne $true -or $null -eq $probe -or (Get-RawProperty $probe 'accepted') -ne $false -or -not ([string] (Get-RawProperty $probe 'refusal')).Contains('drifting down') -or
@@ -2076,11 +2104,12 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
             }
         }
     }
-    if ($paused -lt 5 -or $pausedChange -gt 0.0005 -or (Get-RawProperty $expiry 'descentPausePausedBefore') -ne $false) { $p += 'descent: the paused interval (nothing moving while the game is paused) was not measured' }
+    if ($paused -lt 5 -or $pausedChange -gt 0.0005 -or (Get-RawProperty $expiry 'descentPausePausedBefore') -ne $false -or (Get-RawProperty $expiry 'descentPauseClaimed') -ne $true -or
+        [string] (Get-RawProperty $expiry 'descentPauseUndo') -cne 'restored to the captured value') { $p += 'descent: the paused interval (nothing moving while the game is paused; the harness''s own pause, undone and read back) was not measured' }
     # The same from 0.5 m, on this stack's spell cast by the recorded Wizard.
     $low = Get-RawProperty $Record 'low'
     $lowEffect = [string] (Get-RawProperty $low 'effect')
-    $p += @(Get-DescentProblems $low 'Expired' 'expiry from 0.5 m' (Get-EffectToken $lowEffect))
+    $p += @(Get-DescentProblems $low 'Expired' 'expiry from 0.5 m' (Get-EffectToken $lowEffect) $name)
     if ((Get-RawProperty $low 'shortened') -ne $true -or -not (Test-Near (Get-RawProperty $low 'heightBefore') 0.5 0.01) -or ($lowEffect -split '\|')[1] -cne $buff -or (Get-EffectCaster $lowEffect) -cne $wizard -or
         -not (Test-RecipientClick (Get-RawProperty $low 'takeoff') $name)) { $p += 'descent: the expiry from 0.5 m (this stack''s spell, the recorded flyer) was not measured' }
     # The dispel: two attempts, the rule on the bound effect observed failing (the flight held), then succeeding.
@@ -2099,10 +2128,26 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         -not ([string] (Get-RawProperty $attempts[1] 'reportAfter')).Contains('|Dispelled|')) {
         $p += 'descent: the failed Dispel Magic rule on the bound effect (the flight held) and the successful one classified Dispelled were not measured'
     }
-    $p += @(Get-DescentProblems $dispel 'Dispelled' 'dispel' $bound)
-    # A recast while airborne.
+    $p += @(Get-DescentProblems $dispel 'Dispelled' 'dispel' $bound $name)
+    # A cell's own cast (this stack's Fly, by the recorded Wizard), its takeoff by the recorded flyer and its descent report for
+    # that flyer and cause (Codex R1-F11 of stage C).
+    $cellBound = {
+        param($Cell, [string] $Cause)
+        $e = [string] (Get-RawProperty $Cell 'effect')
+        $null -ne $Cell -and (Get-EffectBlueprint $e) -ceq $buff -and (Get-EffectCaster $e) -ceq $wizard -and (Test-RecipientClick (Get-RawProperty $Cell 'takeoff') $name) -and
+            ([string] (Get-RawProperty $Cell 'takeoff')).Contains('|TakeOff|') -and ([string] (Get-RawProperty $Cell 'last')).StartsWith("$name|$Cause|")
+    }
+    # A recast while airborne: the old effect's and flight's identities recorded, the new effect another instance of this
+    # stack's spell by the same Wizard.
     $recast = Get-RawProperty $Record 'recast'
     $recastLast = [string] (Get-RawProperty $recast 'last')
+    $oldEffect = [string] (Get-RawProperty $recast 'effectBefore')
+    $newEffects = @(Get-SpellItems $recast 'effects' | ForEach-Object { [string] $_ })
+    if (-not ([string] (Get-RawProperty $recast 'tokenBefore')).StartsWith($buff + '#') -or (Get-EffectBlueprint $oldEffect) -cne $buff -or (Get-EffectCaster $oldEffect) -cne $wizard -or
+        $newEffects.Count -ne 1 -or ($newEffects[0] -split '\|')[1] -cne $buff -or (Get-EffectCaster $newEffects[0]) -cne $wizard -or (Get-EffectToken $newEffects[0]) -ceq (Get-EffectToken $oldEffect) -or
+        -not (Test-RecipientClick (Get-RawProperty $recast 'takeoff') $name) -or -not $recastLast.StartsWith("$name|")) {
+        $p += 'descent: the recast''s identities (the old flight and effect, a new instance of this stack''s spell by the Wizard, the recipient) were not recorded'
+    }
     if ([string] (Get-RawProperty $recast 'recastAirborne') -cne 'Success' -or -not $recastLast.Contains('|Other|') -or -not $recastLast.Contains('released (no descent)') -or
         (Get-RawProperty $recast 'groundedAfterRecast') -ne $true -or -not (Test-RecipientClick (Get-RawProperty $recast 'takeoffAgain') $name) -or -not ([string] (Get-RawProperty $recast 'takeoffAgain')).Contains('|TakeOff|') -or
         -not ([string] (Get-RawProperty $recast 'tokenAgain')).StartsWith($buff + '#') -or [string] (Get-RawProperty $recast 'tokenAgain') -ceq [string] (Get-RawProperty $recast 'tokenBefore')) {
@@ -2122,7 +2167,7 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     }
     # The Wings beside the spell.
     $wings = Get-RawProperty $Record 'wings'
-    $p += @(Get-DescentProblems $wings 'Expired' 'expiry beside the Wings' (Get-EffectToken ([string] (Get-RawProperty $wings 'effect'))))
+    $p += @(Get-DescentProblems $wings 'Expired' 'expiry beside the Wings' (Get-EffectToken ([string] (Get-RawProperty $wings 'effect'))) $name)
     if (-not ([string] (Get-RawProperty $wings 'tokenBefore')).StartsWith($buff + '#') -or (Get-RawProperty $wings 'wingsStillOn') -ne $true -or -not ([string] (Get-RawProperty $wings 'wingsSource')).StartsWith('BuffWings')) {
         $p += 'descent: with the Wings also on, the spell''s expiry (on the spell, the Wings kept and flown after) was not measured'
     }
@@ -2133,8 +2178,8 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     if ($null -eq $c -or (Get-RawProperty $c 'moveUnderway') -ne $true -or (Get-RawProperty $c 'descending') -ne $true -or -not (Test-DescentNumber $m1) -or $m1 -lt 0 -or $m1 -gt 0.05 -or
         -not (Test-DescentNumber $m2) -or $m2 -lt 0 -or $m2 -gt 0.05 -or -not ((Get-RawProperty $c 'clickRefused') -ge 1) -or -not ([string] (Get-RawProperty $c 'heightChange')).Contains('drifting down') -or
         $null -eq $ascend -or (Get-RawProperty $ascend 'accepted') -ne $false -or -not ([string] (Get-RawProperty $ascend 'refusal')).Contains('drifting down') -or (Get-RawProperty $c 'landed') -ne $true -or
-        -not ([string] (Get-RawProperty $c 'last')).Contains('|landed|') -or -not (Test-DescentNumber $walk) -or $walk -le 1) {
-        $p += 'descent: the controls during a descent (a move stopped, a new move, a height change and the ascend refused, a walk after) were not measured'
+        -not ([string] (Get-RawProperty $c 'last')).Contains('|landed|') -or -not (Test-DescentNumber $walk) -or $walk -le 1 -or -not (& $cellBound $c 'Expired')) {
+        $p += 'descent: the controls during a descent (on this stack''s spell by the Wizard, the recipient''s: a move stopped, a new move, a height change and the ascend refused, a walk after) were not measured'
     }
     # A loss of all actions.
     $h = Get-RawProperty $Record 'helpless'
@@ -2149,19 +2194,45 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # A descent interrupted by another writer.
     $x = Get-RawProperty $Record 'interrupted'
     $xLast = [string] (Get-RawProperty $x 'last')
+    $xa = Get-RawProperty $x 'admission'
+    $marked = [string] (Get-RawProperty $xa 'expectedMarkedBits')
+    if ($null -eq $xa -or -not (Test-SpellField $xa 'refusal') -or $null -ne (Get-RawProperty $xa 'refusal') -or -not ($marked -match '^0x[0-9A-F]{8}$') -or [string] (Get-RawProperty $xa 'carrierBits') -cne $marked -or
+        -not (Test-DescentNumber (Get-RawProperty $xa 'owned')) -or (Get-RawProperty $xa 'descending') -ne $true -or (Get-RawProperty $xa 'paused') -ne $false -or (Get-RawProperty $xa 'nativeWriter') -ne $false -or
+        (Get-RawProperty $xa 'pitPart') -ne $false -or (Get-RawProperty $xa 'harnessWriteHeld') -ne $false -or -not (& $cellBound $x 'Expired') -or -not $xLast.Contains('ForeignWriter')) {
+        $p += 'descent: the interruption was not admitted on the product''s exact marked carrier of a live, running descent on this stack''s spell, or not released by the foreign writer'
+    }
     if ($null -eq $x -or (Get-RawProperty $x 'admitted') -ne $true -or (Get-RawProperty $x 'descendingBefore') -ne $true -or -not (Test-SpellField $x 'owned') -or $null -ne (Get-RawProperty $x 'owned') -or
         (Get-RawProperty $x 'descendingAfter') -ne $false -or -not (Test-Near (Get-RawProperty $x 'carrier') 1.25 0.001) -or -not $xLast.Contains('released by another cause') -or $xLast.Contains('|landed|') -or
         (Get-RawProperty $x 'restored') -ne $true -or -not (Test-Near (Get-RawProperty $x 'carrierAfterRestore') 0 0.001) -or -not ((Get-RawProperty $x 'walkAfter') -gt 1)) {
         $p += 'descent: the descent interrupted by another writer (admitted, let go, released by another cause, restored, a walk) was not measured'
     }
-    # A Ctrl aim during the descent with the Wings still on (the game paused).
+    # A Ctrl aim during the descent (the game paused by the harness, then undone and read back), with the Wings still on and on
+    # the spell alone: the preview and the confirmed click both refused with the descent's reason (the click's frame recorded,
+    # nothing committed, at least one refused, no move order dispatched), no leg, move, roll or settlement; landed.
+    $aimHeld = {
+        param($Aim)
+        $commit = Get-RawProperty $Aim 'commit'
+        $moved = Get-RawProperty $Aim 'moved'
+        $null -ne $Aim -and (& $cellBound $Aim 'Expired') -and (Get-RawProperty $Aim 'onSpell') -eq $true -and (Get-RawProperty $Aim 'shortened') -eq $true -and (Get-RawProperty $Aim 'descending') -eq $true -and
+            (Get-RawProperty $Aim 'paused') -eq $true -and (Get-RawProperty $Aim 'aimPausePausedBefore') -eq $false -and [string] (Get-RawProperty $Aim 'aimPauseUndo') -ceq 'restored to the captured value' -and
+            (Test-DescentNumber (Get-RawProperty $Aim 'heightAtPause')) -and (Test-Near (Get-RawProperty $Aim 'heightWhilePaused') ([double] (Get-RawProperty $Aim 'heightAtPause')) 0.001) -and
+            ([string] (Get-RawProperty $Aim 'label')).Contains('drifting down') -and $null -ne $commit -and (Get-RawProperty $commit 'committed') -eq 0 -and (Get-RawProperty $commit 'refused') -ge 1 -and
+            (Get-RawProperty $commit 'moveOrders') -eq 0 -and (Get-RawProperty $commit 'capturedAtClick') -eq $true -and (Test-DescentNumber (Get-RawProperty $commit 'confirmFrame')) -and (Get-RawProperty $commit 'confirmFrame') -gt 0 -and
+            ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|") -and ([string] (Get-RawProperty $commit 'lastOrder')).Contains('drifting down') -and
+            (Get-RawProperty $Aim 'committed') -eq 0 -and (Get-RawProperty $Aim 'ordersRefused') -ge 1 -and [string] (Get-RawProperty $Aim 'lastOrder') -ceq [string] (Get-RawProperty $commit 'lastOrder') -and
+            (Get-RawProperty $Aim 'legsAfter') -eq 0 -and (Test-DescentNumber $moved) -and $moved -ge 0 -and $moved -le 0.05 -and (Get-RawProperty $Aim 'rolled') -eq 0 -and (Get-RawProperty $Aim 'settlementsAdded') -eq 0 -and
+            (Get-RawProperty $Aim 'landed') -eq $true -and ([string] (Get-RawProperty $Aim 'last')).Contains('|landed|')
+    }
     $aim = Get-RawProperty $Record 'aim'
-    $reasoned = ([string] (Get-RawProperty $aim 'label')).Contains('drifting down') -or ([string] (Get-RawProperty $aim 'lastOrder')).Contains('drifting down')
-    $moved = Get-RawProperty $aim 'moved'
-    if ($null -eq $aim -or (Get-RawProperty $aim 'wingsOn') -ne $true -or (Get-RawProperty $aim 'descending') -ne $true -or (Get-RawProperty $aim 'paused') -ne $true -or (Get-RawProperty $aim 'committed') -ne 0 -or
-        -not $reasoned -or (Get-RawProperty $aim 'legsAfter') -ne 0 -or -not (Test-DescentNumber $moved) -or $moved -lt 0 -or $moved -gt 0.05 -or (Get-RawProperty $aim 'rolled') -ne 0 -or
-        (Get-RawProperty $aim 'landed') -ne $true -or (Get-RawProperty (Get-RawProperty $aim 'wingsTakeoff') 'accepted') -ne $true -or -not ([string] (Get-RawProperty $aim 'wingsSource')).StartsWith('BuffWings')) {
-        $p += 'descent: a Ctrl aim during the descent with the Wings on (refused with its reason; no order, leg, move or roll; the Wings after) was not measured'
+    if (-not (& $aimHeld $aim) -or (Get-RawProperty $aim 'wingsOn') -ne $true -or -not ([string] (Get-RawProperty $aim 'activeSourceDuring')).StartsWith('BuffWings') -or
+        (Get-RawProperty (Get-RawProperty $aim 'wingsTakeoff') 'accepted') -ne $true -or -not ([string] (Get-RawProperty $aim 'wingsSource')).StartsWith('BuffWings')) {
+        $p += 'descent: a Ctrl aim during the descent with the Wings on (refused with its reason; no order, leg, move, roll or charge; the Wings after) was not measured'
+    }
+    $solo = Get-RawProperty $Record 'aimSpellOnly'
+    $soloWalk = Get-RawProperty $solo 'walkAfter'
+    if (-not (& $aimHeld $solo) -or (Get-RawProperty $solo 'wingsOn') -ne $false -or -not (Test-SpellField $solo 'activeSourceDuring') -or $null -ne (Get-RawProperty $solo 'activeSourceDuring') -or
+        -not (Test-DescentNumber $soloWalk) -or $soloWalk -le 1) {
+        $p += 'descent: a Ctrl aim during a spell-only descent (no source left: refused with the descent''s reason; no order, leg, move, roll or charge; a walk after) was not measured'
     }
     return $p
 }
@@ -2179,7 +2250,7 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     $bound = [string] (Get-RawProperty $order 'effectToken')
     $probe = Get-RawProperty $order 'probe'
     $refusal = Get-RawProperty $order 'orderDuringDescent'
-    $rules = @(Get-SpellItems $order 'rules' | Where-Object { [string] (Get-RawProperty $_ 'buff') -ceq $bound })
+    $rules = @(Get-SpellItems $order 'rules' | Where-Object { [string] (Get-RawProperty $_ 'buff') -ceq $bound -and (Get-RawProperty $_ 'resolved') -eq $true })
     $movedAfter = Get-RawProperty $order 'movedAfterLoss'
     if ($null -eq $probe -or @($probe.PSObject.Properties).Count -eq 0 -or (Get-RawProperty $probe 'active') -ne $true -or -not ((Get-RawProperty $order 'quoted') -gt 0) -or
         (Get-RawProperty (Get-RawProperty $order 'commit') 'committed') -ne 1 -or (Get-RawProperty $order 'dispelled') -ne $true -or $bound -cne (Get-EffectToken $effects[0]) -or
@@ -2190,6 +2261,15 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
         (Get-RawProperty $order 'clockStill') -ne $true -or (Get-RawProperty $order 'turnStillFlyers') -ne $true) {
         $p += 'descent turn: the paid order ended by the dispel on the bound effect on the flyer''s turn (no further leg or move, orders refused, the clock still) was not measured'
     }
+    # The approved terms (Codex R1-F11 of stage C): the preview allowed the order at the quoted cost over its route to its target,
+    # and the recipient's click committed exactly that one order.
+    $commit = Get-RawProperty $order 'commit'
+    if ((Get-RawProperty $probe 'allowed') -ne $true -or -not (Test-DescentNumber (Get-RawProperty $probe 'costMetres')) -or -not (Test-Near (Get-RawProperty $probe 'costMetres') ([double] (Get-RawProperty $order 'quoted')) 0.0005) -or
+        -not (Test-DescentNumber (Get-RawProperty $probe 'routeMetres')) -or -not ((Get-RawProperty $probe 'routeMetres') -gt 0) -or -not (Test-DescentNumber (Get-RawProperty $probe 'target')) -or
+        $null -eq $commit -or (Get-RawProperty $commit 'refused') -ne 0 -or (Get-RawProperty $commit 'moveOrders') -ne 1 -or (Get-RawProperty $commit 'capturedAtClick') -ne $true -or
+        -not (Test-DescentNumber (Get-RawProperty $commit 'confirmFrame')) -or -not ((Get-RawProperty $commit 'confirmFrame') -gt 0) -or -not ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|")) {
+        $p += 'descent turn: the paid order''s approved terms (the preview''s cost, route and target, the recipient''s one committed click) were not recorded'
+    }
     # The settlement: one receipt at the removal whose walk and climb charge are what the turn's movement lost since the order
     # began; nothing after it; the turn and its standard action unchanged.
     $b0 = Get-RawProperty $order 'beforeOrder'; $b1 = Get-RawProperty $order 'beforeRemoval'; $s = Get-RawProperty $order 'atSettlement'; $l = Get-RawProperty $order 'afterLanding'
@@ -2197,6 +2277,8 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     $receipt = [string] (Get-RawProperty $s 'lastSettlement')
     $walked = if ($receipt -match '(^| )walked=([0-9.]+)') { [double] $Matches[2] } else { -1.0 }
     $charged = if ($receipt -match ' charged=([0-9.]+)') { [double] $Matches[1] } else { -1.0 }
+    $part = @{}
+    foreach ($k in 'route', 'base', 'extra', 'arrivalWalk', 'bends', 'p', 'v') { $part[$k] = if ($receipt -match " $k=([0-9.]+)") { [double] $Matches[1] } else { -1.0 } }
     $lost = if ((Test-DescentNumber (Get-RawProperty $b0 'remainingSeconds')) -and (Test-DescentNumber (Get-RawProperty $s 'remainingSeconds')) -and (Test-DescentNumber $speed)) {
         ([double] (Get-RawProperty $b0 'remainingSeconds') - [double] (Get-RawProperty $s 'remainingSeconds')) * [double] $speed } else { -1.0 }
     if ($null -eq $b0 -or $null -eq $b1 -or $null -eq $s -or $null -eq $l -or ([int] (Get-RawProperty $s 'settlements') - [int] (Get-RawProperty $b1 'settlements')) -ne 1 -or
@@ -2207,11 +2289,27 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
         (Get-RawProperty $l 'standard') -ne $true -or (Get-RawProperty $b0 'turn') -ne (Get-RawProperty $l 'turn') -or (Get-RawProperty $l 'sameTurn') -ne $true) {
         $p += 'descent turn: the order''s single settlement (its receipt equal to the movement the turn lost, no later debit, the turn and its standard action unchanged) was not measured'
     }
-    $p += @(Get-DescentProblems (Get-RawProperty $Record 'dispelDescent') 'Dispelled' 'turn''s dispel' $bound)
+    # The receipt's components against what was observed (Codex R1-F11 of stage C): its route and base the approved terms, its
+    # extra the climb's part of them; the walk the horizontal distance the recipient covered from the order to the settlement;
+    # the climb charge the extra in proportion to the progress (between the confirmed and the written fractions); the height at
+    # the removal the written fraction of the climb; no arrival walk or bend fee on this straight order cut short.
+    $p0 = @(Get-SpellItems $b0 'position'); $p1 = @(Get-SpellItems $s 'position')
+    $walkSeen = if ($p0.Count -eq 2 -and $p1.Count -eq 2 -and (Test-DescentNumber $p0[0]) -and (Test-DescentNumber $p1[0])) { [Math]::Sqrt([Math]::Pow([double] $p1[0] - [double] $p0[0], 2) + [Math]::Pow([double] $p1[1] - [double] $p0[1], 2)) } else { -1.0 }
+    $h0 = Get-RawProperty $order 'heightBeforeOrder'; $target = Get-RawProperty $probe 'target'
+    $hRemoval = Get-RawProperty (Get-RawProperty (Get-RawProperty $Record 'dispelDescent') 'derived') 'removalHeight'
+    $lo = [Math]::Min($part['p'], $part['v']); $hi = [Math]::Max($part['p'], $part['v'])
+    if (@($part.Values | Where-Object { $_ -lt 0 }).Count -gt 0 -or -not (Test-Near $part['route'] ([double] (Get-RawProperty $probe 'routeMetres')) 0.0005) -or
+        -not (Test-Near $part['base'] ([double] (Get-RawProperty $order 'quoted')) 0.0005) -or -not (Test-Near $part['extra'] ($part['base'] - $part['route']) 0.0005) -or
+        $walkSeen -lt 0 -or -not (Test-Near $walked $walkSeen 0.02) -or $charged -lt $part['extra'] * $lo - 0.01 -or $charged -gt $part['extra'] * $hi + 0.01 -or $part['p'] -gt 1 -or $part['v'] -gt 1 -or
+        $part['arrivalWalk'] -ne 0 -or $part['bends'] -ne 0 -or -not (Test-DescentNumber $h0) -or -not (Test-DescentNumber $target) -or -not (Test-DescentNumber $hRemoval) -or
+        -not (Test-Near $hRemoval ([double] $h0 + $part['v'] * ([double] $target - [double] $h0)) 0.02)) {
+        $p += 'descent turn: the receipt''s components (route, base and extra of the approved terms; the walk, the climb charge and the height against the movement and climb observed) do not reconcile'
+    }
+    $p += @(Get-DescentProblems (Get-RawProperty $Record 'dispelDescent') 'Dispelled' 'turn''s dispel' $bound $name)
     # The expiry between turns.
     $expiry = Get-RawProperty $Record 'expiry'
     $after = @(Get-SpellItems $expiry 'effects' | ForEach-Object { [string] $_ })
-    $p += @(Get-DescentProblems $expiry 'Expired' 'expiry between turns' $(if ($after.Count -eq 1) { Get-EffectToken $after[0] } else { '' }))
+    $p += @(Get-DescentProblems $expiry 'Expired' 'expiry between turns' $(if ($after.Count -eq 1) { Get-EffectToken $after[0] } else { '' }) $name)
     if ((Get-RawProperty $expiry 'flyerTurn') -ne $true -or (Get-RawProperty $expiry 'shortened') -ne $true -or -not (Test-Near (Get-RawProperty $expiry 'height') 3.0 0.05) -or $after.Count -ne 1 -or
         ($after[0] -split '\|')[1] -cne $buff -or (Get-EffectCaster $after[0]) -cne $wizard -or -not (Test-RecipientClick (Get-RawProperty $expiry 'takeoff') $name)) {
         $p += 'descent turn: the recast, takeoff and climb before the expiry between turns were not measured'
@@ -3858,7 +3956,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly descent setup' = 1; 'fly descent expiry' = 1; 'fly descent walk' = 1; 'fly descent low' = 1; 'fly descent dispel' = 1; 'fly descent recast' = 1
         'fly descent second caster' = 1; 'fly descent wings' = 1
-        'fly descent controls' = 1; 'fly descent helpless' = 1; 'fly descent interrupted' = 1; 'fly descent aim' = 1
+        'fly descent controls' = 1; 'fly descent helpless' = 1; 'fly descent interrupted' = 1; 'fly descent aim' = 1; 'fly descent spell-only aim' = 1
     }
     's13-fly-descent-turn-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
