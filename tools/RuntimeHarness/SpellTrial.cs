@@ -179,8 +179,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if (SpellRemoval)
                     RequireSave("absent load outcome as expected for this stack", WithCallOfTheWild && difference == null, new JObject { ["outcome"] = "loaded", ["difference"] = difference });
                 else RequireSave("spells, slots, bars and effects as saved", difference == null, new JObject { ["difference"] = difference });
-                yield return TravelAfterLoad(flyer.Position + Vector3.forward * -1.6f, 0, "walk");
-                RequireSave("walk away", (bool)trial["walk"]["ok"]);
+                yield return WalkAway();
+                RequireSave("walk away", (bool)trial["walk"]["ok"], trial["walk"]);
                 trial["afterWalk"] = SpellState();
                 if (request.Scenario == "s13-learn-absent-write") yield return SaveSpellOnce();
             }
@@ -192,6 +192,20 @@ namespace KingmakerFlight.RuntimeHarness
             trial["denied"] = SaveBoundary.Denied;
             RequireSave("bounded operations", SaveBoundary.Requests == SaveBoundary.Maximum && SaveBoundary.Prepared == SaveBoundary.Maximum
                 && SaveBoundary.Denied == 0 && (!SpellRemoval || NoFlight()));
+        }
+
+        /// <summary>Ordinary movement after the load: the main character's move order finishes at least 1 m away, on the ground.</summary>
+        private IEnumerator WalkAway()
+        {
+            Vector3 origin = flyer.Position;
+            var order = new UnitMoveTo(origin + Vector3.forward * -1.6f, .3f);
+            flyer.Commands.Run(order);
+            for (float w = 0f; w < 15f && !order.IsFinished; w += 0.1f) yield return Seconds(0.1f);
+            yield return Frames(6);
+            float moved = HorizontalDistance(origin, flyer.Position);
+            trial["walk"] = new JObject { ["finished"] = order.IsFinished, ["result"] = order.Result.ToString(), ["moved"] = moved, ["flyHeight"] = flyer.FlyHeight,
+                ["ok"] = order.IsFinished && moved > 1f && flyer.FlyHeight == 0f && (product == null || product.OwnedCount == 0) };
+            evidence.Shot("cold-walk");
         }
 
         /// <summary>The writer's setup: two casters learn Fly through level-up, the Wizard prepares it, both bars hold it, both cast it.</summary>
