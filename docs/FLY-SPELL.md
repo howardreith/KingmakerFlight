@@ -33,7 +33,7 @@ Sources:
 
 ## How the spell is found
 
-**The inventory comes first, with Flight's own Fly off** (`s13-spell-inventory`). The scenario reads the whole library as the game and any staged mod built it, with nothing of Flight's registered. It finds flight-granting abilities by what their effects do, not by their names: an action that applies a buff carrying AddFlying (from any assembly), a Wings identity, or the Airborne feature. For each one it records every list and level it is on, and the assemblies of the buff's components. It also records:
+**The inventory comes first, with Flight's own Fly off** (`s13-spell-inventory`). The scenario reads the whole library as the game and any staged mod built it, with nothing of Flight's registered. It finds flight-granting abilities by what their effects do, not by their names: an action that applies a buff carrying AddFlying (from any assembly), a Wings identity, or the Airborne feature. The Wings identities are the product's 14 declared Wings buffs: all 14 must resolve and be recognized, and Bull's Strength's buff must not be (the detector's controls). For each one it records every list and level it is on, and the assemblies of the buff's components. It also records:
 - the spellbooks that use the Sorcerer/Wizard list;
 - flight-like names;
 - the debug jumps FlyTest and FlyTrampleTest, excluded;
@@ -47,8 +47,8 @@ Results:
 
 Call of the Wild's Fly is verified only when its identity and its behaviour-critical graph match (`FlyGraph.Problem`, with offline negative cases):
 - `FlyAbility` `e70ed627…` is an ordinary level 3 transmutation on the Sorcerer/Wizard list.
-- It is a harmless touch on self or an ally.
-- Its single action applies `FlyBuff` `bc91b41b…` to the target, not the caster, for minutes per caster level.
+- It is a harmless touch on self or an ally, cast as one standard action (not swift, move, free or full-round).
+- Its single action applies `FlyBuff` `bc91b41b…` to the target, not the caster, for minutes per caster level. The duration's rank must be the caster level as is: no rank config for it, or one based on the caster level with no progression, minimum or maximum. Call of the Wild's has one, `CasterLevel`, `AsIs`.
 - That buff is a dispellable spell effect carrying Call of the Wild's own `AddFlying`.
 
 Any other listed Fly, or Call of the Wild's with another graph, is incompatible. It is not recognized, and Flight adds no second Fly beside it. Flight changes none of that mod's assets.

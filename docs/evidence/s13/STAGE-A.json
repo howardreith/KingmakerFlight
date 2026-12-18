@@ -1,25 +1,25 @@
 {
   "stage": "A",
-  "tested": "9e16008b157554a296b86347b17e8823713936b9",
-  "product_dll": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-  "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+  "tested": "fc187bdd2e9991d3c2d50ca61aef4785b83772d7",
+  "product_dll": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+  "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
   "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
   "offline": [
-    630,
+    631,
     7,
     87
   ],
-  "generated": "2026-12-18T03:52:52Z",
+  "generated": "2026-12-18T04:48:52Z",
   "stacks": {
     "Flight alone": {
       "inventory": {
-        "run": "20261218T033508Z-s13-spell-inventory",
+        "run": "20261218T043104Z-s13-spell-inventory",
         "scenario": "s13-spell-inventory",
         "stack": "Flight alone",
-        "commit": "9e16008",
-        "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-        "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
-        "checks": "10/10",
+        "commit": "fc187bd",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "checks": "11/11",
         "passed": true,
         "restored": true,
         "released": true,
@@ -53,6 +53,14 @@
           }
         ],
         "existingFly": "Absent",
+        "existingFlyFacts": null,
+        "wings": {
+          "declared": 14,
+          "resolved": 14,
+          "recognizedWithSet": 14,
+          "recognizedByEffectAloneWithEmptySet": 0,
+          "ordinaryBuffRejected": true
+        },
         "hooks": {
           "before": "",
           "after": "",
@@ -61,12 +69,12 @@
         }
       },
       "survey": {
-        "run": "20261218T033551Z-s13-spell-survey",
+        "run": "20261218T043149Z-s13-spell-survey",
         "scenario": "s13-spell-survey",
         "stack": "Flight alone",
-        "commit": "9e16008",
-        "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-        "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+        "commit": "fc187bd",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
         "checks": "14/14",
         "passed": true,
         "restored": true,
@@ -121,12 +129,12 @@
         "flightNamedCandidates": 7
       },
       "cast": {
-        "run": "20261218T033633Z-s13-spell-cast",
+        "run": "20261218T043231Z-s13-spell-cast",
         "scenario": "s13-spell-cast",
         "stack": "Flight alone",
-        "commit": "9e16008",
-        "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-        "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+        "commit": "fc187bd",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
         "checks": "13/13",
         "passed": true,
         "restored": true,
@@ -156,16 +164,18 @@
         },
         "wizardCast": {
           "result": "Success",
+          "slotsBefore": 1,
           "slotsAfter": 0,
           "effect": {
             "owner": "Flight",
             "buff": "KingmakerFlightFlyBuff",
             "casterLevel": 5,
-            "secondsLeft": 299.08,
+            "secondsLeft": 299.049,
             "fromSpell": true,
             "dispellable": true
           },
           "actionType": "Standard",
+          "recipientIsMainCharacter": true,
           "input": "UnitUseAbility command (injected, not physical input)"
         },
         "stillGrounded": {
@@ -179,19 +189,20 @@
         },
         "sorcererCast": {
           "result": "Success",
+          "level3UsesBefore": 4,
           "level3UsesAfter": 3,
           "effect": {
             "owner": "Flight",
             "buff": "KingmakerFlightFlyBuff",
             "casterLevel": 6,
-            "secondsLeft": 358.995,
+            "secondsLeft": 358.978,
             "fromSpell": true,
             "dispellable": true
           }
         },
         "dispel": {
-          "attempts": 1,
-          "failedRolls": 0,
+          "attempts": 2,
+          "failedRolls": 1,
           "exactInstanceRemoved": true,
           "grounded": true
         },
@@ -203,12 +214,12 @@
       },
       "missingMod": [
         {
-          "run": "20261218T033726Z-s13-learn-write",
+          "run": "20261218T043344Z-s13-learn-write",
           "scenario": "s13-learn-write",
           "stack": "Flight alone",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "12/12",
           "passed": true,
           "restored": true,
@@ -222,53 +233,81 @@
           "refusalProblem": null,
           "inputByteIdentical": null,
           "difference": null,
-          "loadWarnings": 0,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
           "walk": null,
           "members": [
             {
               "role": "main",
               "books": 0,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 26
             },
             {
               "role": "party",
               "books": 0,
-              "bar": 0,
-              "flyEffects": 0,
+              "shortcuts": [],
+              "flyEffects": [],
               "features": 4
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 2,
-              "flyEffects": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable"
+              ],
+              "flyEffects": [],
               "features": 22
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 22
             }
           ],
-          "archive": "ac8961c0dafe0b0f9aa36e1e1007db474a18d1c7892f7ea3c1915a3ac0332c71"
+          "archive": "828eac49d5b5f87273f789a7874592902ea29dd0b2b2c424e3ecb1a410267dbf"
         },
         {
-          "run": "20261218T033815Z-s13-learn-read",
+          "run": "20261218T043434Z-s13-learn-read",
           "scenario": "s13-learn-read",
           "stack": "Flight alone",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": false,
-          "writer": "20261218T033726Z-s13-learn-write",
+          "writer": "20261218T043344Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -283,53 +322,81 @@
           "refusalProblem": null,
           "inputByteIdentical": null,
           "difference": null,
-          "loadWarnings": 0,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
           "walk": true,
           "members": [
             {
               "role": "main",
               "books": 0,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 26
             },
             {
               "role": "party",
               "books": 0,
-              "bar": 0,
-              "flyEffects": 0,
+              "shortcuts": [],
+              "flyEffects": [],
               "features": 4
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 2,
-              "flyEffects": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable"
+              ],
+              "flyEffects": [],
               "features": 22
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 22
             }
           ],
           "archive": null
         },
         {
-          "run": "20261218T033854Z-s13-learn-absent",
+          "run": "20261218T043514Z-s13-learn-absent",
           "scenario": "s13-learn-absent",
           "stack": "Flight alone",
-          "commit": "9e16008",
+          "commit": "fc187bd",
           "product": null,
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "5/5",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": true,
-          "writer": "20261218T033726Z-s13-learn-write",
+          "writer": "20261218T043344Z-s13-learn-write",
           "outcome": "refused",
           "archiveReferences": {
             "party.json": [
@@ -347,7 +414,12 @@
           "refusalProblem": null,
           "inputByteIdentical": false,
           "difference": null,
-          "loadWarnings": 1,
+          "loadLogCounts": {
+            "warnings": 1,
+            "errors": 2,
+            "exceptions": 6
+          },
+          "loadProblem": "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Player.PostLoad () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
           "walk": null,
           "members": [],
           "archive": null
@@ -355,12 +427,12 @@
       ],
       "regressions": [
         {
-          "run": "20261218T033954Z-s12-late-write",
+          "run": "20261218T043612Z-s12-late-write",
           "scenario": "s12-late-write",
           "stack": "Flight alone",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "20/20",
           "passed": true,
           "restored": true,
@@ -368,12 +440,12 @@
           "flightAbsent": false
         },
         {
-          "run": "20261218T034047Z-s03-hover-unload",
+          "run": "20261218T043703Z-s03-hover-unload",
           "scenario": "s03-hover-unload",
           "stack": "Flight alone",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "6/6",
           "passed": true,
           "restored": true,
@@ -384,13 +456,13 @@
     },
     "Call of the Wild 1.14.4c-2.1": {
       "inventory": {
-        "run": "20261218T034132Z-s13-spell-inventory",
+        "run": "20261218T043753Z-s13-spell-inventory",
         "scenario": "s13-spell-inventory",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "9e16008",
-        "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-        "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
-        "checks": "10/10",
+        "commit": "fc187bd",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
+        "checks": "11/11",
         "passed": true,
         "restored": true,
         "released": true,
@@ -3018,6 +3090,14 @@
           }
         ],
         "existingFly": "Verified",
+        "existingFlyFacts": "action Standard; standard True; duration rank is the caster level True; rank configs [Default:CasterLevel:AsIs:-:-]",
+        "wings": {
+          "declared": 14,
+          "resolved": 14,
+          "recognizedWithSet": 14,
+          "recognizedByEffectAloneWithEmptySet": 14,
+          "ordinaryBuffRejected": true
+        },
         "hooks": {
           "before": "",
           "after": "",
@@ -3026,12 +3106,12 @@
         }
       },
       "survey": {
-        "run": "20261218T034236Z-s13-spell-survey",
+        "run": "20261218T043900Z-s13-spell-survey",
         "scenario": "s13-spell-survey",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "9e16008",
-        "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-        "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+        "commit": "fc187bd",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
         "checks": "14/14",
         "passed": true,
         "restored": true,
@@ -3087,12 +3167,12 @@
         "flightNamedCandidates": 59
       },
       "cast": {
-        "run": "20261218T034340Z-s13-spell-cast",
+        "run": "20261218T044007Z-s13-spell-cast",
         "scenario": "s13-spell-cast",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "9e16008",
-        "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-        "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+        "commit": "fc187bd",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
         "checks": "13/13",
         "passed": true,
         "restored": true,
@@ -3122,16 +3202,18 @@
         },
         "wizardCast": {
           "result": "Success",
+          "slotsBefore": 1,
           "slotsAfter": 0,
           "effect": {
             "owner": "CallOfTheWild",
             "buff": "FlyBuff",
             "casterLevel": 5,
-            "secondsLeft": 298.991,
+            "secondsLeft": 299.116,
             "fromSpell": true,
             "dispellable": true
           },
           "actionType": "Standard",
+          "recipientIsMainCharacter": true,
           "input": "UnitUseAbility command (injected, not physical input)"
         },
         "stillGrounded": {
@@ -3145,12 +3227,13 @@
         },
         "sorcererCast": {
           "result": "Success",
+          "level3UsesBefore": 4,
           "level3UsesAfter": 3,
           "effect": {
             "owner": "CallOfTheWild",
             "buff": "FlyBuff",
             "casterLevel": 6,
-            "secondsLeft": 359.014,
+            "secondsLeft": 358.987,
             "fromSpell": true,
             "dispellable": true
           }
@@ -3169,12 +3252,12 @@
       },
       "missingMod": [
         {
-          "run": "20261218T034454Z-s13-learn-write",
+          "run": "20261218T044125Z-s13-learn-write",
           "scenario": "s13-learn-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "12/12",
           "passed": true,
           "restored": true,
@@ -3188,53 +3271,87 @@
           "refusalProblem": null,
           "inputByteIdentical": null,
           "difference": null,
-          "loadWarnings": 0,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
           "walk": null,
           "members": [
             {
               "role": "main",
               "books": 0,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 31
             },
             {
               "role": "party",
               "books": 0,
-              "bar": 0,
-              "flyEffects": 0,
+              "shortcuts": [],
+              "flyEffects": [],
               "features": 9
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 5,
-              "flyEffects": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [],
               "features": 27
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 6,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 27
             }
           ],
-          "archive": "965dc740d38965e901dad9e289914c9b7805bd92cccdf1aab261f90e78e5773e"
+          "archive": "de98c71663d93a90b6ea478077a317159c67e0cc7469f8f8ee100ae1781af1dc"
         },
         {
-          "run": "20261218T034606Z-s13-learn-read",
+          "run": "20261218T044239Z-s13-learn-read",
           "scenario": "s13-learn-read",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": false,
-          "writer": "20261218T034454Z-s13-learn-write",
+          "writer": "20261218T044125Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3249,53 +3366,87 @@
           "refusalProblem": null,
           "inputByteIdentical": null,
           "difference": null,
-          "loadWarnings": 0,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
           "walk": true,
           "members": [
             {
               "role": "main",
               "books": 0,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 31
             },
             {
               "role": "party",
               "books": 0,
-              "bar": 0,
-              "flyEffects": 0,
+              "shortcuts": [],
+              "flyEffects": [],
               "features": 9
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 5,
-              "flyEffects": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [],
               "features": 27
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 6,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 27
             }
           ],
           "archive": null
         },
         {
-          "run": "20261218T034702Z-s13-learn-absent",
+          "run": "20261218T044342Z-s13-learn-absent",
           "scenario": "s13-learn-absent",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "9e16008",
+          "commit": "fc187bd",
           "product": null,
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "7/7",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": true,
-          "writer": "20261218T034454Z-s13-learn-write",
+          "writer": "20261218T044125Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3310,53 +3461,87 @@
           "refusalProblem": null,
           "inputByteIdentical": null,
           "difference": null,
-          "loadWarnings": 0,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
           "walk": true,
           "members": [
             {
               "role": "main",
               "books": 0,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 31
             },
             {
               "role": "party",
               "books": 0,
-              "bar": 0,
-              "flyEffects": 0,
+              "shortcuts": [],
+              "flyEffects": [],
               "features": 9
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 5,
-              "flyEffects": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [],
               "features": 27
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 6,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 27
             }
           ],
           "archive": null
         },
         {
-          "run": "20261218T034800Z-s13-learn-absent-write",
+          "run": "20261218T044441Z-s13-learn-absent-write",
           "scenario": "s13-learn-absent-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "9e16008",
+          "commit": "fc187bd",
           "product": null,
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "8/8",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": true,
-          "writer": "20261218T034454Z-s13-learn-write",
+          "writer": "20261218T044125Z-s13-learn-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3371,53 +3556,87 @@
           "refusalProblem": null,
           "inputByteIdentical": null,
           "difference": null,
-          "loadWarnings": 0,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
           "walk": true,
           "members": [
             {
               "role": "main",
               "books": 0,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 31
             },
             {
               "role": "party",
               "books": 0,
-              "bar": 0,
-              "flyEffects": 0,
+              "shortcuts": [],
+              "flyEffects": [],
               "features": 9
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 5,
-              "flyEffects": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [],
               "features": 27
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 6,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 27
             }
           ],
-          "archive": "f879ba82549a6ff83d8ec9735aef53974d3e4b804dd6e76adb4d3ce3403b6638"
+          "archive": "6596aec293496374d4088cf73ae161f8f5049fd76f16f58c95f2de66cfe559ae"
         },
         {
-          "run": "20261218T034904Z-s13-learn-return",
+          "run": "20261218T044539Z-s13-learn-return",
           "scenario": "s13-learn-return",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "6/6",
           "passed": true,
           "restored": true,
           "released": true,
           "flightAbsent": false,
-          "writer": "20261218T034800Z-s13-learn-absent-write",
+          "writer": "20261218T044441Z-s13-learn-absent-write",
           "outcome": "loaded",
           "archiveReferences": {
             "party.json": [
@@ -3432,35 +3651,69 @@
           "refusalProblem": null,
           "inputByteIdentical": null,
           "difference": null,
-          "loadWarnings": 0,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
           "walk": true,
           "members": [
             {
               "role": "main",
               "books": 0,
-              "bar": 3,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 31
             },
             {
               "role": "party",
               "books": 0,
-              "bar": 0,
-              "flyEffects": 0,
+              "shortcuts": [],
+              "flyEffects": [],
               "features": 9
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 5,
-              "flyEffects": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [],
               "features": 27
             },
             {
               "role": "party",
               "books": 1,
-              "bar": 6,
-              "flyEffects": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
               "features": 27
             }
           ],
@@ -3469,12 +3722,12 @@
       ],
       "regressions": [
         {
-          "run": "20261218T035005Z-s12-late-write",
+          "run": "20261218T044635Z-s12-late-write",
           "scenario": "s12-late-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "20/20",
           "passed": true,
           "restored": true,
@@ -3482,12 +3735,12 @@
           "flightAbsent": false
         },
         {
-          "run": "20261218T035118Z-s03-hover-unload",
+          "run": "20261218T044745Z-s03-hover-unload",
           "scenario": "s03-hover-unload",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "9e16008",
-          "product": "b0c7fd6dfce6374fc98d153df2c3146f346ce64b7f8f9bca47b5625ed2193bc0",
-          "harness": "ef730cec69852895d9057587468fb5cd6cdd961fb00a278017177040f4760609",
+          "commit": "fc187bd",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "8e65e9ee0535166b3b9eb68ca6b4022b30aed0a4e1e410a24a90bf82b0036876",
           "checks": "6/6",
           "passed": true,
           "restored": true,
@@ -3644,6 +3897,29 @@
       "checks": "0/0",
       "problems": [
         "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T042505Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "3183eb4",
+      "checks": "12/12",
+      "problems": [
+        "missing-mod writer: the fixture did not load cleanly or the archive was not recorded"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T043325Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "fc187bd",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result",
+        "save trial: Trial identity differs."
       ],
       "reason": null
     }
