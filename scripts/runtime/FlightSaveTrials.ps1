@@ -143,5 +143,5 @@ function Get-VerifiedTransfer($Lab, $Scenario, $Writer, $Build, [string[]] $Requ
     $verdict = Get-RunVerdict $w.scenario $r $w.exit $w.restoration $Build.dll_sha256 @{ TestData = $Lab.TestData; Evidence = $dir; Profile = $profile } -StagedMods @($w.third_party_mods)
     if (-not $verdict.passed) { throw 'Writer evidence does not pass replay.' }
     Assert-SaveResult $Lab $w $r $profile $q.save $q.writer
-    return @{ third = Get-OptionalValue $r.trial @('third'); observation = $r.trial.before; other = $r.trial.other; process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
+    return @{ third = Get-OptionalValue $r.trial @('third'); observation = Get-OptionalValue $r.trial @('before'); other = Get-OptionalValue $r.trial @('other'); process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
 }
