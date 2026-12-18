@@ -158,7 +158,8 @@ namespace KingmakerFlight.Core
                 case WingsClick.Busy:
                     return char.ToUpperInvariant(refusal[0]) + refusal.Substring(1) + ".";
                 case WingsClick.Refuse:
-                    return "Take off: refused: " + refusal + ".";
+                    // Airborne on another source the Wings action neither lands nor takes off: it names itself (Codex R1-F4).
+                    return (state.Airborne && state.OtherSourceFlight != null ? "Wings: refused: " : "Take off: refused: ") + refusal + ".";
                 case WingsClick.Land:
                     return "Click to land from " + FlightPanelText.Height(quote.From) + ". " + FlightPanelText.Cost(quote);
                 default:

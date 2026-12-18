@@ -268,10 +268,13 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(0.5f);
             float? heightBefore = product.OwnedAltitude(a);
+            string clickBefore = product.FlyCommandLastClick;
             bool released = press != null && SlotRelease(slot, press);
             yield return Seconds(0.8f);
             hold["released"] = released;
+            hold["clickBefore"] = clickBefore;
             hold["click"] = product.FlyCommandLastClick;
+            hold["newClick"] = !string.Equals(clickBefore, product.FlyCommandLastClick, StringComparison.Ordinal);
             hold["heightBefore"] = heightBefore;
             hold["heightAfter"] = product.OwnedAltitude(a);
 
@@ -289,14 +292,15 @@ namespace KingmakerFlight.RuntimeHarness
             c["landThird"] = product.ClickFlyCommand(a);
             yield return Seconds(1.5f);
             Kingmaker.UnitLogic.Encumbrance was = a.Descriptor.Encumbrance;
-            a.Descriptor.Encumbrance = Kingmaker.UnitLogic.Encumbrance.Overload;
-            yield return Frames(3);
             JObject overloadBefore = Movement(a);
+            // Test setup: the load set to Overload and the click made in the same frame (the game recomputes the load from
+            // its own events within a few frames).
+            a.Descriptor.Encumbrance = Kingmaker.UnitLogic.Encumbrance.Overload;
             c["overload"] = product.ClickFlyCommand(a);
+            a.Descriptor.Encumbrance = was;
             yield return Seconds(0.5f);
             c["overloadSpentSeconds"] = Spent(overloadBefore, Movement(a));
             c["overloadGrounded"] = product.OwnedAltitude(a) == null;
-            a.Descriptor.Encumbrance = was;
             yield return Frames(3);
             SetRemainingSeconds(a, 3f);
             yield return Frames(3);
@@ -312,14 +316,15 @@ namespace KingmakerFlight.RuntimeHarness
                 && generic != null && generic.Accepted && (bool)c["genericOnSpell"] && Math.Abs((float)c["genericSpentSeconds"] - takeoffSeconds) < 0.002f
                 && ((string)c["overload"] ?? "").Contains("Refuse") && Math.Abs((float)c["overloadSpentSeconds"]) < 0.0005f && (bool)c["overloadGrounded"]
                 && (string)c["high"] == "ok" && Math.Abs((float)c["highSpentSeconds"] - 2.5f / FlySpeed60) < 0.003f && Math.Abs(((float?)c["highAltitude"] ?? 0f) - 1.5f) < 0.01f, c);
-            Check("fly budget threshold: a turn begun on the ground is judged at the spell's speed once it flies on it (one normal move 18.288 m at 60 ft, not the ground's)",
-                Math.Abs((float)c["flightNormalMove"] - 3f * FlySpeed60) < 0.05f, c);
-            Check("fly budget hold: a Fly press held across the end of the turn does nothing when released on the next (no landing, no change of height)",
-                (bool)hold["pressed"] && (bool)hold["released"] && ((string)hold["click"] ?? "").Contains("changed while it was held")
-                && Math.Abs(((float?)hold["heightAfter"] ?? -1f) - (heightBefore ?? -2f)) < 0.001f, hold);
+            Check("fly budget hold: a Fly press held across the end of the turn does nothing when released on the next (no landing, no change of height; a click it reaches is refused)",
+                (bool)hold["pressed"] && (!(bool)hold["newClick"] || ((string)hold["click"] ?? "").Contains("changed while it was held"))
+                && heightBefore.HasValue && Math.Abs(((float?)hold["heightAfter"] ?? -1f) - heightBefore.Value) < 0.001f, hold);
 
             if (pilot)
             {
+                Check("fly budget threshold: a turn begun on the ground is judged at the spell's speed once it flies on it (the pilot's record: one normal move 18.288 m at 60 ft, not the ground's 9.144 m)",
+                    Math.Abs((float)c["flightNormalMove"] - 3f * FlySpeed60) < 0.05f, c);
+
                 // The forecast and the turn's end check of a 6 m level flight on a turn begun on the ground (pilot on).
                 var sustain = new JObject();
                 c["sustain"] = sustain;

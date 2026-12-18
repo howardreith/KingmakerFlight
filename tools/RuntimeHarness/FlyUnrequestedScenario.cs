@@ -40,7 +40,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.5f);
             record["grounded"] = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;
             Check("fly unrequested: the ordinary spell is cast and its effect recognized, but no Fly command is drawn and neither the player's ascend nor the direct takeoff flies on it",
-                wizard != null && product.FlyEffects(a).Length == 1 && record["command"].Type == JTokenType.Null && (string)record["activeSource"] == null
+                wizard != null && product.FlyEffects(a).Length == 1 && (string)record["command"] == null && (string)record["activeSource"] == null
                 && ascend != null && !ascend.Accepted && (string)record["direct"] != null && (bool)record["grounded"], record);
 
             // The Wings still work as before.
