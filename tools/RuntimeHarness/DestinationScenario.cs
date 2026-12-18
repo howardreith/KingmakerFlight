@@ -348,6 +348,9 @@ namespace KingmakerFlight.RuntimeHarness
             edit["spent"] = budget - turn.GetRemainingTime() * a.CurrentSpeedMps;
             edit["orders"] = product.AimOrdersCommitted - committed;
             edit["moves"] = MoveOrderCounter.Count - moves;
+            // The order's account (walked, charged, residual): on the spell its debit has run over the quote by up to 9 cm
+            // (runs 20261218T230212Z, 225618Z) where the Wings settle exactly; the receipt shows where.
+            edit["receipt"] = product.LastSettlement;
             Check("destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
                 film.Failure == null && film.FrameCount >= 10 && (long)edit["bytes"] > 0
                 && nearMoved && hovered && old > 0 && next > old && shown && (bool)edit["discardedOldAnswer"]

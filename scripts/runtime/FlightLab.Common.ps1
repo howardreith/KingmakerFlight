@@ -3078,9 +3078,12 @@ function Get-FlyPadProblems($Result, [bool] $Cotw, [string] $Owner) {
     $d = Get-SpellCheckData $Result 'pad order Diagonal:'
     if (-not ((Get-RawProperty $d 'path') -gt 1.0) -or -not (Test-Near (Get-RawProperty $d 'quote') ([double] (Get-RawProperty $d 'path') + 2.0) 0.05) -or -not (Test-Near (Get-RawProperty $d 'spent') ([double] (Get-RawProperty $d 'quote')) 0.01)) { $p += 'fly pad: the combined order on the spell (path + 2 m) was not measured' }
     $m = Get-SpellCheckData $Result 'pad order MoveOnly:'
-    if (-not (Test-Near (Get-RawProperty $m 'quote') ([double] (Get-RawProperty $m 'path')) 0.05) -or -not (Test-Near (Get-RawProperty $m 'spent') ([double] (Get-RawProperty $m 'quote')) 0.15)) { $p += 'fly pad: the level order on the spell (its path) was not measured' }
+    # A level order is charged by the game's own walk: up to about 17 cm over at the spell's speed (FLY-SPELL.md).
+    if (-not (Test-Near (Get-RawProperty $m 'quote') ([double] (Get-RawProperty $m 'path')) 0.05) -or -not (Test-Near (Get-RawProperty $m 'spent') ([double] (Get-RawProperty $m 'quote')) 0.17)) { $p += 'fly pad: the level order on the spell (its path) was not measured' }
+    # The landing's cost in the turn's time at the flight's speed (the ground speed after it is the character's own).
     $l = Get-SpellCheckData $Result 'pad landing:'
-    if (-not (Test-Near (Get-RawProperty $l 'from') 2.5 0.002) -or -not (Test-Near (Get-RawProperty $l 'budget') 6.0 0.002) -or -not (Test-Near (Get-RawProperty $l 'after') 4.75 0.002)) { $p += 'fly pad: the Land button on the spell (half the 2.5 m drop) was not measured' }
+    if (-not (Test-Near (Get-RawProperty $l 'from') 2.5 0.002) -or -not (Test-Near (Get-RawProperty $l 'budget') 6.0 0.002) -or -not (Test-Near (Get-RawProperty $l 'landingSpent') 1.25 0.002) -or
+        -not (Test-Near (Get-RawProperty $l 'flightSpeed') 6.096 0.01)) { $p += 'fly pad: the Land button on the spell (half the 2.5 m drop at the spell''s speed) was not measured' }
     return $p
 }
 
@@ -3093,9 +3096,10 @@ function Get-FlyRealTimeProblems($Result, [bool] $Cotw, [string] $Owner) {
         -not ((Get-RawProperty $s 'movedBeforeCombat') -ge 1.0) -or (Get-RawProperty $s 'ordersEndedByRelease') -ne 1 -or (Get-RawProperty $s 'inCombat') -ne $true -or (Get-RawProperty $s 'turnBasedCombat') -ne $false -or
         $null -ne (Get-RawProperty $s 'ownedHeight') -or (Get-RawProperty $s 'grounded') -ne $true) { $p += 'fly realtime: the order ended and the landing at real-time combat start, the same spell instance going on, was not measured' }
     $r = Get-SpellCheckData $Result 'fly realtime refusal:'
-    if (([string] (Get-RawProperty $r 'click')).Contains('|TakeOff|') -or (Get-RawProperty $r 'grounded') -ne $true -or $null -ne (Get-RawProperty $r 'ownedHeight')) { $p += 'fly realtime: the refused command in real-time combat was not measured' }
+    if (([string] (Get-RawProperty $r 'click')).Contains('flying at') -or -not ([string] (Get-RawProperty $r 'click')).Contains('turn-based') -or (Get-RawProperty $r 'grounded') -ne $true -or $null -ne (Get-RawProperty $r 'ownedHeight')) { $p += 'fly realtime: the refused command in real-time combat was not measured' }
     $t = Get-SpellCheckData $Result 'fly realtime to turn-based:'
-    if (-not ([string] (Get-RawProperty $t 'click')).Contains('|TakeOff|') -or (Get-RawProperty $t 'onSpell') -ne $true -or (Get-RawProperty $t 'flyerTurn') -ne $true -or -not (Test-Near (Get-RawProperty $t 'spent') 0.5 0.02)) { $p += 'fly realtime: the takeoff on the spell after the switch to turn-based was not measured' }
+    if (-not ([string] (Get-RawProperty $t 'click')).Contains('flying at 0.5 m') -or (Get-RawProperty $t 'onSpell') -ne $true -or (Get-RawProperty $t 'flyerTurn') -ne $true -or (Get-RawProperty $t 'sameTurn') -ne $true -or
+        -not (Test-Near (Get-RawProperty $t 'airSpeed') 6.096 0.01) -or -not (Test-Near (Get-RawProperty $t 'spent') 0.5 0.02)) { $p += 'fly realtime: the takeoff on the spell after the switch to turn-based was not measured' }
     $b = Get-SpellCheckData $Result 'fly realtime from turn-based:'
     $be = Get-SpellEffect ([string] (Get-RawProperty $b 'effect'))
     if ((Get-RawProperty $b 'airborneBefore') -ne $true -or (Get-RawProperty $b 'grounded') -ne $true -or $null -ne (Get-RawProperty $b 'ownedHeight') -or (Get-RawProperty $b 'turnBasedCombat') -ne $false -or -not $be -or $be.buff -cne $buff) { $p += 'fly realtime: the landing on the switch back to real time, the spell going on, was not measured' }

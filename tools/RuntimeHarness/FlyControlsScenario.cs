@@ -276,7 +276,7 @@ namespace KingmakerFlight.RuntimeHarness
                 break;
             }
 
-            if (!target.HasValue || !((string)start["takeoffClick"] ?? "").Contains("|TakeOff|") || !ClimbedToStageAltitude(start) || product.FlyingOnSpell(a) != true)
+            if (!target.HasValue || !((string)start["takeoffClick"] ?? "").Contains("flying at") || !ClimbedToStageAltitude(start) || product.FlyingOnSpell(a) != true)
             {
                 start["error"] = target.HasValue ? "no spell flight at 3 m" : "no open 6 m route";
                 Check("fly realtime start: real-time combat starting during an aimed order on the spell ended the order and landed the flyer, the spell going on (the same effect)", false, record);
@@ -331,8 +331,10 @@ namespace KingmakerFlight.RuntimeHarness
             refusal["ownedHeight"] = product.OwnedAltitude(a);
             refusal["message"] = product.PlayerMessage;
             string said = ((string)refusal["click"] ?? "") + " " + ((string)refusal["shown"] ?? "") + " " + ((string)refusal["message"] ?? "");
+            // The click reports the command it was ("Name|TakeOff|cannot takeoff: ..."): refused when it did not fly
+            // (run 20261218T225814Z: refused correctly, the harness read the command's name as a takeoff).
             Check("fly realtime refusal: in real-time combat the Fly command takes no one off (the turn-based mode named), the flyer stays on the ground",
-                !((string)refusal["click"] ?? "").Contains("|TakeOff|") && (bool)refusal["grounded"] && (float?)refusal["ownedHeight"] == null && said.Contains("turn-based"), refusal);
+                !((string)refusal["click"] ?? "").Contains("flying at") && ((string)refusal["click"] ?? "").Contains("cannot") && (bool)refusal["grounded"] && (float?)refusal["ownedHeight"] == null && said.Contains("turn-based"), refusal);
 
             // 3. Switched to turn-based during the combat: on the flyer's turn the command takes off on the spell.
             var toTurns = new JObject();
@@ -356,15 +358,22 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(1f);
                 SetRemainingMetres(a, turn, 12f);
                 yield return Seconds(0.2f);
-                float before = turn.GetRemainingTime() * a.CurrentSpeedMps;
+                // The turn's movement time, read on the flyer's live turn just before the click, converted at the spell's
+                // speed after the takeoff (the takeoff is charged at the spell's speed, not the ground's: run 20261218T225814Z
+                // read the baseline at the ground speed and the rest at the spell's, -11.5 m).
+                TurnController live = CurrentTurn;
+                float secondsBefore = live.GetRemainingTime();
+                toTurns["groundSpeed"] = a.CurrentSpeedMps;
                 toTurns["click"] = product.ClickFlyCommand(a);
                 yield return Seconds(1.5f);
-                toTurns["spent"] = before - turn.GetRemainingTime() * a.CurrentSpeedMps;
+                toTurns["sameTurn"] = ReferenceEquals(CurrentTurn, live);
+                toTurns["airSpeed"] = a.CurrentSpeedMps;
+                toTurns["spent"] = (secondsBefore - live.GetRemainingTime()) * a.CurrentSpeedMps;
                 toTurns["onSpell"] = product.FlyingOnSpell(a);
             }
 
             Check("fly realtime to turn-based: the combat switched to turn-based; on the flyer's turn the Fly command takes off on the spell at 0.5 m for the takeoff's 0.5 m of movement",
-                TurnBasedReady() && (bool)toTurns["flyerTurn"] && ((string)toTurns["click"] ?? "").Contains("|TakeOff|") && toTurns["onSpell"]?.Type == JTokenType.Boolean && (bool)toTurns["onSpell"]
+                TurnBasedReady() && (bool)toTurns["flyerTurn"] && ((string)toTurns["click"] ?? "").Contains("flying at 0.5 m") && (bool?)toTurns["sameTurn"] == true && toTurns["onSpell"]?.Type == JTokenType.Boolean && (bool)toTurns["onSpell"]
                 && ReachedStep(a, PlayerTakeoffAltitude) && Math.Abs(((float?)toTurns["spent"] ?? -1f) - 0.5f) < 0.02f, toTurns);
 
             // 4. Switched back to real time: the existing fallback lands the flyer again; the spell goes on.

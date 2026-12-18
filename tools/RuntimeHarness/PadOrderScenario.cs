@@ -382,11 +382,12 @@ namespace KingmakerFlight.RuntimeHarness
                 order["rolls"] = product.PilotCheckCounts[0] - rolls;
                 order["sameTurn"] = ReferenceEquals(CurrentTurn, turn);
                 order["message"] = product.PlayerMessage;
+                order["receipt"] = product.LastSettlement;
                 Check("pad order " + kind + ": one displayed approval and matching native execution",
                     shown && (bool)order["forecast"] && marker && complete && (bool)order["sameTurn"] && Math.Abs(budget - 12f) < 0.002f
                     && Math.Abs((float)order["beforeConfirm"] - budget) < 0.002f
                     && (int)order["previewRolls"] == 0 && (int)order["previewMoves"] == 0 && Math.Abs(quote - expected) < 0.05f
-                    && Math.Abs(spend - quote) < (kind == "MoveOnly" ? 0.15f : 0.01f) && (int)order["orders"] == 1
+                    && Math.Abs(spend - quote) < (kind == "MoveOnly" ? (flySpellPrices ? 0.17f : 0.15f) : 0.01f) && (int)order["orders"] == 1
                     && commands == legs && legs == shownLegs && (vertical ? commands == 0 : commands > 0 && distance > 2f && path >= distance - 0.01f)
                     && error >= 0f && error < 0.15f
                     && (int)order["rolls"] == (vertical && pilot ? 1 : 0) && ReachedStep(a, target)
@@ -407,13 +408,21 @@ namespace KingmakerFlight.RuntimeHarness
             float beforeLanding = balance();
             float from = product.OwnedAltitude(a) ?? -1f;
             int ordersBeforeLanding = product.AimOrdersCommitted;
+            // The landing's cost in the turn's movement time at the flight's speed: on the spell the ground speed after the
+            // landing is the character's own, so the balance in metres at the current speed is no measure of it (run
+            // 20261218T225618Z: 2.375 m "left" was 4.75 m at the spell's speed). Waited for until the landing completes.
+            float flightSpeed = a.CurrentSpeedMps, secondsBeforeLanding = turn.GetRemainingTime();
             yield return VirtualPad.Press((int)RewiredActionType.Func02);
-            yield return Seconds(1f);
+            for (int i = 0; i < 30 && !LandedState(a); i++) yield return Seconds(0.1f);
+            yield return Seconds(0.5f);
+            float landingSpent = (secondsBeforeLanding - turn.GetRemainingTime()) * flightSpeed;
+            float landingPrice = flySpellPrices ? SpellDownPrice(0f, 2.5f, pilot) : 2.5f;
             Check("pad landing: explicit Land returned the flyer to ground without a destination order",
                 ReferenceEquals(turn, CurrentTurn) && from > 0f && LandedState(a) && product.AimOrdersCommitted == ordersBeforeLanding
                 && !product.AimActive && Math.Abs(from - 2.5f) < 0.002f && Math.Abs(beforeLanding - 6f) < 0.002f
-                && Math.Abs(balance() - (flySpellPrices ? 6f - SpellDownPrice(0f, 2.5f, pilot) : 3.5f)) < 0.002f && product.GamepadModeOpen,
-                new JObject { ["from"] = from, ["budget"] = beforeLanding, ["after"] = balance(), ["message"] = product.PlayerMessage });
+                && Math.Abs(landingSpent - landingPrice) < 0.002f && product.GamepadModeOpen,
+                new JObject { ["from"] = from, ["budget"] = beforeLanding, ["after"] = balance(), ["flightSpeed"] = flightSpeed, ["groundSpeed"] = a.CurrentSpeedMps,
+                    ["landingSpent"] = landingSpent, ["landingPrice"] = landingPrice, ["message"] = product.PlayerMessage });
             yield return VirtualPad.Press(PadBack);
             yield return Frames(6);
             Check("pad exit: native input returned", !product.GamepadModeOpen && !product.GamepadLayerHeld
