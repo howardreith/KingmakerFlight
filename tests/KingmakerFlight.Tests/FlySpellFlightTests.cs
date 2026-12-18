@@ -126,6 +126,37 @@ namespace KingmakerFlight.Tests
             Assert.Near(18.288f, travel.NormalMoveMetres.Value, "a flight on the spell sets its own");
         }
 
+        public static void AWingsFlightAfterASpellFlightReturnsToTheTurnsOwnThreshold()
+        {
+            // Codex R3-F1: a turn begun with Fly available (its threshold the spell's 18.288 m) and the Wings' own 9.144 m.
+            var travel = new TurnTravel("flyer", new object(), 18.288f, 9.144f);
+            travel.FlightBegan(18.288f, true);
+            travel.AddFlight(2f);
+            Assert.Near(18.288f, travel.NormalMoveMetres.Value, "on the spell, the spell's");
+            travel.FlightBegan(18.288f, false);
+            Assert.Near(9.144f, travel.NormalMoveMetres.Value, "then on the Wings, the turn's own");
+            travel.AddFlight(4f);
+            Assert.Near(6f, travel.AirborneMetres, "with the distance flown kept");
+            Assert.True(SustainRules.Classify(true, travel.AirborneMetres, travel.NormalMoveMetres, false) == SustainKind.Routine,
+                "6 m on the Wings at 30 ft is routine flight, where at the spell's 60 ft it would be slow");
+            var wingsOnly = new TurnTravel("w", new object(), 9.144f);
+            wingsOnly.FlightBegan(12.192f, false);
+            Assert.Near(9.144f, wingsOnly.NormalMoveMetres.Value, "a Wings-only turn keeps its start reading");
+        }
+
+        public static void AWingsTakeoffAboveTheMinimumRollsNothing()
+        {
+            // Codex R3-F2: the takeoff's climb check is the spell's; a Wings takeoff to 1.5 m costs its height and rolls nothing.
+            var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);
+            var rises = new List<float>();
+            var budget = new FakeBudget { ActingId = "w", Remaining = 6f, Speed = 9.144f };
+            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, Source = "BuffWingsDraconicRed#1",
+                PilotClimbGate = rise => { rises.Add(rise); return "refused"; } };
+            Assert.True(controls.ExecuteTo(new FakeBody("w"), 1.5f, context).Accepted, "the Wings take off to 1.5 m");
+            Assert.Equal(0, rises.Count, "with no climb check");
+            Assert.Near(1.5f, budget.Spent.Sum() * 9.144f, "charged its height");
+        }
+
         public static void AHigherSpellTakeoffMeetsThePilotsClimbRules()
         {
             // Codex R2-F3: the part above the minimum takeoff is a climb under the pilot; the minimum takeoff never rolls.

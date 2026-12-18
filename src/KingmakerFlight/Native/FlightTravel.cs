@@ -100,7 +100,7 @@ namespace KingmakerFlight.Native
                 }
             }
 
-            book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit));
+            book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit), () => FlyReadings.OwnNormalMoveMetres(unit));
             tracking[unit.UniqueId] = new Tracking { Turn = turn, LastTimeMoved = turn.TimeMoved, LastPosition = unit.Position, HeadingAnchor = unit.Position, LastAirborne = FlightApi.IsHeldAirborne(unit) };
         }
 
@@ -233,7 +233,7 @@ namespace KingmakerFlight.Native
                 Advance(unit, turn, travel, t);
             }
 
-            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit));
+            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit), () => FlyReadings.OwnNormalMoveMetres(unit));
         }
 
         /// <summary>The flyer's flight this turn, for the readout and tests: (airborne metres, normal move, has heading), or null.</summary>

@@ -5,6 +5,7 @@ using System.Linq;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.ActionBar;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
@@ -158,6 +159,92 @@ namespace KingmakerFlight.RuntimeHarness
             var takeoff = new JObject();
             r2["takeoff"] = takeoff;
             yield return GroundStartTakeoffs(a, forward, pilot, takeoff);
+
+            // Pilot on: a turn with both sources (Codex R3-F1, R3-F2).
+            if (pilot)
+            {
+                var mixed = new JObject();
+                r2["mixedSources"] = mixed;
+                yield return MixedSourceTurn(a, forward, mixed);
+            }
+        }
+
+        /// <summary>
+        /// Under the pilot, a turn begun airborne on the spell (Fly available, no Wings): the Fly command lands; the Wings
+        /// are granted and switched on (test setup); the Wings take off to 1.5 m (their price, metre for metre, and no climb
+        /// check: the takeoff's check is the spell's); then a 7 m level flight, between the Wings' half move and the
+        /// spell's, is judged at the turn's own (Wings) threshold: forecast routine flight, and the turn ends with no check.
+        /// Then the Wings land and are switched off, and the Fly command takes off again for the cells after it.
+        /// </summary>
+        private IEnumerator MixedSourceTurn(UnitEntityData a, Vector3 forward, JObject c)
+        {
+            TurnController turn = null;
+            yield return FlyerTurn(a, null, t => turn = t);
+            c["observed"] = false;
+            if (turn == null || turn.Unit != a) { c["why"] = "no acting turn"; yield break; }
+            Select(a);
+            yield return Seconds(0.3f);
+            float[] start = product.TravelOf(a);
+            c["turnStartNormalMove"] = start == null ? -1f : start[1];
+            c["startOnSpell"] = product.FlyingOnSpell(a);
+            SetRemainingSeconds(a, 3f);
+            c["land"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.5f);
+            ActivatableAbility wings = GrantWingsAbility(a, DiagnoseWings[0][2], "fly-mixed");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            yield return Seconds(1.5f);
+            c["sources"] = new JArray(product.ActiveSourceNames(a));
+            SetRemainingSeconds(a, 3f);
+            yield return Frames(3);
+            float ownSpeed = a.CurrentSpeedMps;
+            c["ownSpeed"] = ownSpeed;
+            JObject before = Movement(a);
+            int rolled = product.PilotCheckCounts[0], failed = product.PilotCheckCounts[1];
+            c["takeoff"] = product.TryTakeOff(a, 1.5f) ?? "ok";
+            yield return Seconds(1.5f);
+            c["takeoffSource"] = product.SourcedFlightOf(a);
+            c["takeoffSpentMetres"] = Spent(before, Movement(a)) * ownSpeed;
+            c["takeoffRolled"] = product.PilotCheckCounts[0] - rolled;
+            c["takeoffFailed"] = product.PilotCheckCounts[1] - failed;
+            c["height"] = product.OwnedAltitude(a);
+            float[] travel = product.TravelOf(a);
+            c["normalMoveAfterTakeoff"] = travel == null ? -1f : travel[1];
+            Vector3 far = Node(GroundOf(a) + forward * 7f);
+            yield return AimTo(a, far, 0f, c, "probe");
+            c["label"] = product.AimLabel;
+            yield return CommitAim(a, far, 0f, c);
+            for (float w = 0f; w < 8f && (product.AimDescentPending || w < 0.5f); w += 0.05f) yield return Seconds(0.05f);
+            yield return Seconds(0.5f);
+            travel = product.TravelOf(a);
+            c["airborneMetres"] = travel == null ? -1f : travel[0];
+            c["normalMove"] = travel == null ? -1f : travel[1];
+            c["sustain"] = product.SustainOf(a);
+            int[] checks = product.PilotCheckCounts;
+            yield return EndTurn(CurrentTurn);
+            yield return Seconds(1f);
+            c["sustainChecks"] = product.PilotCheckCounts[3] - checks[3];
+            c["stillAloft"] = product.OwnedAltitude(a).HasValue;
+            c["observed"] = true;
+            // Back to the spell alone: on the flyer's turn, land on the Wings and switch them off.
+            TurnController back = null;
+            yield return FlyerTurn(a, null, t => back = t);
+            Select(a);
+            SetRemainingSeconds(a, 3f);
+            Outcome(a, "land", c, "landWings");
+            yield return Seconds(1.5f);
+            if (wings != null) wings.IsOn = false;
+            yield return Seconds(1f);
+            // The cells after this one begin airborne on the spell.
+            c["backOnSpell"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            float wingsHalf = (float)c["normalMove"] / 2f;
+            Check("fly budget mixed sources: under the pilot, a Wings takeoff to 1.5 m in a turn begun on the spell costs its height and rolls nothing, and 7 m flown on the Wings is judged at the turn's own threshold (routine flight, no check at the turn's end), not the spell's",
+                (bool)c["startOnSpell"] && ((string)c["land"] ?? "").Contains("|Land|") && (string)c["takeoff"] == "ok" && ((string)c["takeoffSource"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal)
+                && Math.Abs((float)c["takeoffSpentMetres"] - 1.5f) < 0.03f && (int)c["takeoffRolled"] == 0 && (int)c["takeoffFailed"] == 0
+                && Math.Abs((float)c["normalMove"] - 3f * ownSpeed) < 0.05f && (float)c["normalMove"] < 3f * FlySpeed60 - 1f
+                && (float)c["airborneMetres"] > wingsHalf && (float)c["airborneMetres"] < 3f * FlySpeed60 / 2f
+                && (string)c["sustain"] == "Routine flight" && ((string)c["label"] ?? "").Contains("Routine flight") && (int)c["sustainChecks"] == 0 && (bool)c["stillAloft"]
+                && ((string)c["backOnSpell"] ?? "").Contains("|TakeOff|"), c);
         }
 
         private IEnumerator FullMove(UnitEntityData a, Vector3 home, Vector3 forward, JObject c)

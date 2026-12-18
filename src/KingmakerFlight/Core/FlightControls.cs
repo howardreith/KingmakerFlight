@@ -359,10 +359,11 @@ namespace KingmakerFlight.Core
             {
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
                 if (context.TakeoffRefusal != null) return Result(context.TakeoffRefusal);
-                // Above the minimum height the takeoff is also a climb: under the pilot it meets the climb's rules (its check,
-                // DC 20 for a vertical climb, and a failure's block), after the controller's own read-only check, before any
-                // charge (Codex R2-F3). The minimum takeoff itself never rolls.
-                Func<float, string> takeoffGate = target > TakeoffAltitude ? context.PilotClimbGate : null;
+                // Above the minimum height a takeoff on the Fly spell is also a climb: under the pilot it meets the climb's rules
+                // (its check, DC 20 for a vertical climb, and a failure's block), after the controller's own read-only check,
+                // before any charge (Codex R2-F3). The minimum takeoff never rolls, and a takeoff on Wings keeps its own rules
+                // (Codex R3-F2): the spell is the source exactly when its takeoff climb factor is set.
+                Func<float, string> takeoffGate = target > TakeoffAltitude && context.TakeoffClimbFactor > 0f ? context.PilotClimbGate : null;
                 string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffMetres(target, context), () =>
                 {
                     if (takeoffGate != null)

@@ -308,8 +308,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(2.5f);
             w["source"] = product.SourcedFlightOf(a);
             w["onSpell"] = product.FlyingOnSpell(a);
-            w["wingsLit"] = FlyUiState(WingsSlot(a, wings))["lit"];
-            w["flyLit"] = FlyUiState(FlyUiSlot(a))["lit"];
+            w["wingsState"] = FlyUiState(WingsSlot(a, wings));
+            w["flyState"] = FlyUiState(FlyUiSlot(a));
+            w["wingsLit"] = w["wingsState"]["lit"];
+            w["flyLit"] = w["flyState"]["lit"];
             Check("fly ui: with the Wings off and Fly on, the Wings action turns the Wings on and takes off on the Wings (never the spell); the Wings icon is lit and the Fly command is not",
                 ((string)hover["hint"] ?? "").Length > 0 && ((string)w["source"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal) && !(bool)w["onSpell"]
                 && (bool?)w["wingsLit"] == true && (bool?)w["flyLit"] == false, w);
@@ -324,8 +326,10 @@ namespace KingmakerFlight.RuntimeHarness
             w["refusedClick"] = UiClick(WingsSlot(a, wings));
             yield return Seconds(0.5f);
             w["stillOnSpell"] = product.FlyingOnSpell(a);
-            w["wingsLitOnSpell"] = FlyUiState(WingsSlot(a, wings))["lit"];
-            w["flyLitOnSpell"] = FlyUiState(FlyUiSlot(a))["lit"];
+            w["wingsStateOnSpell"] = FlyUiState(WingsSlot(a, wings));
+            w["flyStateOnSpell"] = FlyUiState(FlyUiSlot(a));
+            w["wingsLitOnSpell"] = w["wingsStateOnSpell"]["lit"];
+            w["flyLitOnSpell"] = w["flyStateOnSpell"]["lit"];
             Check("fly ui: on the spell with the Wings also on, the Wings action refuses that flight (no landing), its icon is not lit, and the Fly command is",
                 ((string)w["flyTakeoff"] ?? "").Contains("|TakeOff|") && ((string)hoverOnSpell["hint"] ?? "").Contains("Fly spell")
                 && ((string)w["refusedClick"]["wingsClick"] ?? "").Contains("Fly spell") && (bool)w["stillOnSpell"] && (bool?)w["wingsLitOnSpell"] == false && (bool?)w["flyLitOnSpell"] == true, w);

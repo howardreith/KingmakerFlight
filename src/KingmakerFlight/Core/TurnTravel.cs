@@ -73,11 +73,25 @@ namespace KingmakerFlight.Core
         private readonly HashSet<string> failed = new HashSet<string>(StringComparer.Ordinal);
 
         public TurnTravel(string unitId, object turnIdentity, float? normalMoveMetres)
+            : this(unitId, turnIdentity, normalMoveMetres, normalMoveMetres)
+        {
+        }
+
+        /// <summary>
+        /// A turn whose current threshold (<paramref name="normalMoveMetres"/>, at the speed a flight would use now) and the
+        /// unit's own baseline (<paramref name="ownNormalMoveMetres"/>, at its own speed, as before Sprint 13) are read at its
+        /// start; a flight other than on the Fly spell is judged at the baseline (Codex R3-F1).
+        /// </summary>
+        public TurnTravel(string unitId, object turnIdentity, float? normalMoveMetres, float? ownNormalMoveMetres)
         {
             UnitId = unitId;
             Turn = turnIdentity;
             NormalMoveMetres = normalMoveMetres.HasValue && normalMoveMetres.Value > 0f ? normalMoveMetres : null;
+            OwnNormalMoveMetres = ownNormalMoveMetres.HasValue && ownNormalMoveMetres.Value > 0f ? ownNormalMoveMetres : null;
         }
+
+        /// <summary>The unit's own normal move at the turn's start (its speed without the Fly spell): the Wings' threshold.</summary>
+        public float? OwnNormalMoveMetres { get; }
 
         public string UnitId { get; }
 
@@ -98,12 +112,20 @@ namespace KingmakerFlight.Core
         public void FlightBegan(float? normalMoveMetres) => FlightBegan(normalMoveMetres, true);
 
         /// <summary>
-        /// As <see cref="FlightBegan(float?)"/>, only for a flight on the Fly spell (<paramref name="onSpell"/>): a Wings flight
-        /// keeps the turn's own baseline, as before Sprint 13 (Codex R2-F2).
+        /// As <see cref="FlightBegan(float?)"/> for a flight on the Fly spell (<paramref name="onSpell"/>). Any other flight
+        /// (the Wings) is judged at the turn's own baseline, read at its start, as before Sprint 13: a speed change before its
+        /// takeoff does not move it (Codex R2-F2), and a Wings flight after a spell flight in the same turn returns to it (R3-F1).
         /// </summary>
         public void FlightBegan(float? normalMoveMetres, bool onSpell)
         {
-            if (onSpell && normalMoveMetres.HasValue && normalMoveMetres.Value > 0f) NormalMoveMetres = normalMoveMetres;
+            if (onSpell)
+            {
+                if (normalMoveMetres.HasValue && normalMoveMetres.Value > 0f) NormalMoveMetres = normalMoveMetres;
+            }
+            else if (OwnNormalMoveMetres.HasValue)
+            {
+                NormalMoveMetres = OwnNormalMoveMetres;
+            }
         }
 
         public float? HalfSpeedMetres => NormalMoveMetres / 2f;
@@ -193,11 +215,15 @@ namespace KingmakerFlight.Core
         private readonly Dictionary<string, TurnTravel> records = new Dictionary<string, TurnTravel>(StringComparer.Ordinal);
 
         /// <summary>The record for this unit and turn, made (with the threshold sampled now) when the turn is new.</summary>
-        public TurnTravel For(string unitId, object turnIdentity, Func<float?> normalMoveMetres)
+        public TurnTravel For(string unitId, object turnIdentity, Func<float?> normalMoveMetres) => For(unitId, turnIdentity, normalMoveMetres, null);
+
+        /// <summary>As above, with the unit's own baseline read beside it (null: the same reading).</summary>
+        public TurnTravel For(string unitId, object turnIdentity, Func<float?> normalMoveMetres, Func<float?> ownNormalMoveMetres)
         {
             if (unitId == null || turnIdentity == null) return null;
             if (records.TryGetValue(unitId, out TurnTravel existing) && ReferenceEquals(existing.Turn, turnIdentity)) return existing;
-            var made = new TurnTravel(unitId, turnIdentity, normalMoveMetres?.Invoke());
+            float? normal = normalMoveMetres?.Invoke();
+            var made = new TurnTravel(unitId, turnIdentity, normal, ownNormalMoveMetres == null ? normal : ownNormalMoveMetres());
             records[unitId] = made;
             return made;
         }
