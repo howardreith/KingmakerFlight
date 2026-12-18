@@ -2430,11 +2430,63 @@ function Get-FlyUnrequestedProblems($Record, [bool] $Cotw) {
     if (-not $Cotw) { $p += 'unrequested: the negative control runs on the Call of the Wild stack' }
     $effects = @(Get-SpellItems $Record 'effects' | ForEach-Object { [string] $_ })
     if ((Test-SpellField $Record 'request') -and $null -ne (Get-RawProperty $Record 'request')) { $p += 'unrequested: a lab request was made' }
-    if ((Get-RawProperty $Record 'admitted') -ne $false -or [string] (Get-RawProperty $Record 'existing') -cne 'Verified' -or [string] (Get-RawProperty $Record 'registration') -cne 'Off') { $p += 'unrequested: the boundary (not admitted; that mod''s Fly verified; Flight''s own off) was not observed' }
+    # Flight's own Fly: off before Sprint 14; from Sprint 14 (a record that carries the option) registered for saves but
+    # never listed beside the verified Fly, with the spell-flight option off.
+    $registration = [string] (Get-RawProperty $Record 'registration')
+    $ownOff = if (Test-SpellField $Record 'spellFlightOption') {
+        $registration -ceq 'RegisteredUnlisted' -and (Get-RawProperty $Record 'spellFlightOption') -eq $false -and (Get-RawProperty $Record 'offered') -eq $false
+    } else { $registration -ceq 'Off' }
+    if ((Get-RawProperty $Record 'admitted') -ne $false -or [string] (Get-RawProperty $Record 'existing') -cne 'Verified' -or -not $ownOff) { $p += 'unrequested: the boundary (not admitted; that mod''s Fly verified; Flight''s own off) was not observed' }
     if ($effects.Count -ne 1 -or ($effects[0] -split '\|')[0] -cne 'CallOfTheWild' -or ($effects[0] -split '\|')[1] -cne 'FlyBuff') { $p += 'unrequested: that mod''s cast effect was not observed' }
     if (-not (Test-SpellField $Record 'command') -or $null -ne (Get-RawProperty $Record 'command') -or $null -ne (Get-RawProperty $Record 'activeSource') -or (Get-RawProperty (Get-RawProperty $Record 'ascend') 'accepted') -ne $false -or
         -not (Get-RawProperty $Record 'direct') -or (Get-RawProperty $Record 'grounded') -ne $true) { $p += 'unrequested: no command, no source and refused takeoffs were not observed' }
     if (-not ([string] (Get-RawProperty (Get-RawProperty $Record 'wings') 'source')).StartsWith('BuffWings')) { $p += 'unrequested: the Wings flight was not observed' }
+    return $p
+}
+
+# Sprint 14, s14-fly-ordinary-open, read from its own record: no lab request of any kind; the defaults (option off, Flight's
+# own Fly registered for saves and not offered: RegisteredNotOffered alone, RegisteredUnlisted beside the verified Fly; not
+# admitted; no Fly of Flight's on the list); the option switched through the settings call, after which exactly one Fly is on
+# the Sorcerer/Wizard list at 3 (Flight's alone, that mod's with Call of the Wild) and both spellbooks offer it; the Wizard's
+# level-up offered and selected it from that list; one effect of the stack's own spell on the recipient, who stayed grounded;
+# the command showed its time left, took off at 0.5 m on the spell, landed and took off again; the option restored.
+function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
+    if ($null -eq $Record) { return @('ordinary: the scenario''s record is missing') }
+    $p = @()
+    $flightGuid = $script:SpellGuids[$false].ability; $guid = $script:SpellGuids[$Cotw].ability
+    if ($null -ne (Get-OptionalValue $Result @('flySpellRequest')) -or $null -ne (Get-OptionalValue $Result @('flySpellSuppress'))) { $p += 'ordinary: a lab spell request was made' }
+    $d = Get-RawProperty $Record 'defaults'
+    $atLoad = if ($Cotw) { 'RegisteredUnlisted' } else { 'RegisteredNotOffered' }
+    $w0 = Get-SpellArray $d 'wizard3'
+    if ($null -eq $d -or (Get-RawProperty $d 'option') -ne $false -or (Get-RawProperty $d 'admitted') -ne $false -or [string] (Get-RawProperty $d 'registration') -cne $atLoad -or
+        (Get-RawProperty $d 'offered') -ne $false -or (Get-RawProperty $d 'flightOwnRegistered') -ne $true -or $null -eq $w0 -or @($w0) -ccontains $flightGuid) {
+        $p += 'ordinary: the defaults (option off, not admitted, Flight''s own Fly registered and not offered) were not observed'
+    }
+    $c = Get-RawProperty $Record 'option'
+    $w1 = Get-SpellArray $c 'wizard3'
+    $registration = if ($Cotw) { 'RegisteredUnlisted' } else { 'Listed' }
+    if ($null -eq $c -or -not (Test-SpellField $c 'refusal') -or $null -ne (Get-RawProperty $c 'refusal') -or (Get-RawProperty $c 'option') -ne $true -or (Get-RawProperty $c 'admitted') -ne $true -or
+        [string] (Get-RawProperty $c 'registration') -cne $registration -or (Get-RawProperty $c 'offered') -ne (-not $Cotw) -or $null -eq $w1 -or @($w1).Count -ne 1 -or [string] @($w1)[0] -cne $guid -or
+        [string] (Get-RawProperty $c 'abilityGuid') -cne $guid -or (Get-RawProperty $c 'wizardListHasIt') -ne $true -or (Get-RawProperty $c 'sorcererListHasIt') -ne $true -or
+        -not ([string] (Get-RawProperty $c 'input')).Contains('not a physical click')) {
+        $p += 'ordinary: the option did not offer exactly the one expected Fly on both spellbooks'
+    }
+    if (-not $Cotw -and -not (@(Get-SpellItems $c 'lists' | ForEach-Object { [string] $_ }) -ccontains 'WizardSpellList')) { $p += 'ordinary: Flight''s own Fly is not on the Sorcerer/Wizard list' }
+    $learned = Get-RawProperty $Record 'learned'
+    if ($null -eq $learned -or (Get-RawProperty $learned 'offeredAtLevel3') -ne $true -or (Get-RawProperty $learned 'selected') -ne $true -or [string] (Get-RawProperty $learned 'list') -cne 'WizardSpellList') {
+        $p += 'ordinary: the level-up did not offer and select Fly from the list'
+    }
+    $effects = @(Get-SpellItems $Record 'effects' | ForEach-Object { [string] $_ })
+    $owner = if ($Cotw) { 'CallOfTheWild' } else { 'Flight' }
+    if ($effects.Count -ne 1 -or ($effects[0] -split '\|')[0] -cne $owner -or (Get-RawProperty $Record 'groundedAfterCast') -ne $true) { $p += 'ordinary: the cast''s one effect on a grounded recipient was not observed' }
+    $cmd = Get-RawProperty $Record 'command'
+    $up = Get-RawProperty $cmd 'airborne'; $upAgain = Get-RawProperty $cmd 'airborneAgain'
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    if ($null -eq $cmd -or -not ([string] (Get-RawProperty $cmd 'shown')).Contains(' left') -or -not (Test-Near $up 0.5 0.05) -or -not ([string] (Get-RawProperty $cmd 'source')).Contains($buff) -or
+        (Get-RawProperty $cmd 'landed') -ne $true -or -not (Test-Near $upAgain 0.5 0.05) -or (Get-RawProperty $cmd 'landedAgain') -ne $true) {
+        $p += 'ordinary: the command''s clock, takeoff, landing and second takeoff were not observed'
+    }
+    if (-not ([string] (Get-RawProperty $Record 'optionRestored')).StartsWith('restored to False')) { $p += 'ordinary: the option was not restored' }
     return $p
 }
 
@@ -2755,6 +2807,8 @@ function Get-SpellProblems([string] $Scenario, $Result) {
         's13-spell-inventory' {
             $reg = Get-SpellCheckData $Result 'fly inventory: registration not requested'
             if ([string] (Get-OptionalValue $reg @('registration')) -cne 'Off') { $problems += 'inventory: Flight''s own Fly was not off' }
+            # Sprint 14: the inventory leaves Flight's spell out by the lab's own request (a record from before has none).
+            if ((Test-SpellField $reg 'suppress') -and [string] (Get-RawProperty $reg 'suppress') -cne 'suppressed') { $problems += 'inventory: the lab''s request to leave Flight''s spell out was not accepted' }
             $wings = Get-SpellCheckData $Result 'fly inventory: the Wings identity set'
             if ((Get-RawProperty $wings 'declared') -ne 14 -or (Get-RawProperty $wings 'resolved') -ne 14 -or (Get-RawProperty $wings 'recognizedWithSet') -ne 14 -or (Get-RawProperty $wings 'ordinaryBuffRejected') -ne $true) {
                 $problems += 'inventory: the Wings identity set is not all 14, resolved and recognized, with the ordinary buff rejected'
@@ -2861,6 +2915,7 @@ function Get-SpellProblems([string] $Scenario, $Result) {
         's13-fly-budget-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $false) }
         's13-fly-budget-pilot-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $true) }
         's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
+        's14-fly-ordinary-open' { $problems += @(Get-FlyOrdinaryProblems $Result (Get-StageRecord $Result 'fly-ordinary') $cotw) }
         's13-fly-descent-open' { $problems += @(Get-FlyDescentProblems (Get-StageRecord $Result 'fly-descent') $cotw) }
         's13-fly-descent-turn-open' { $problems += @(Get-FlyDescentTurnProblems $Result (Get-StageRecord $Result 'fly-descent-turn') $cotw) }
         's13-fly-controls-open' { $problems += @(Get-FlyControlsProblems $Result $cotw $owner $false) }
@@ -4529,6 +4584,13 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly wrong icon: a press on the Wings action' = 1; 'fly wrong icon: a press on the Fly command halfway' = 1; 'fly wrong icon: a press on the Fly command during its own climb' = 1
     }
+    # Sprint 14: the Fly spell in ordinary play, with no lab request: the defaults, the player's option, one Fly, the cast, the command.
+    's14-fly-ordinary-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly ordinary: the defaults' = 1; 'fly ordinary: the option offers exactly one Fly' = 1; 'fly ordinary: the Wizard learns Fly' = 1
+        'fly ordinary: the recipient''s Fly command' = 1
+    }
     's13-fly-unrequested-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -4844,14 +4906,14 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
-            if ($Scenario -like 's13-*') { $problems += @(Get-SpellProblems $Scenario $Result) }
+            if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }
         }
         elseif ($Scenario -eq 's01a-deadline') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }

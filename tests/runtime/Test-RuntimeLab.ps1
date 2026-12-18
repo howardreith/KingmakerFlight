@@ -2755,6 +2755,69 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (@(Get-FlyWrongIconProblems $null).Count -gt 0) 'a missing record passed the verdict'
     }
 
+    Test-Case 'the Sprint 14 ordinary-play verdict reads the defaults, the option, the one Fly, the learning, the cast and the command, not only the labels' {
+        # Synthetic until the native record exists: the shape the harness writes (FlyOrdinaryScenario.cs), for each stack.
+        function Good([bool] $Cotw) {
+            $guid = if ($Cotw) { 'e70ed627e4ea48ceb44bb9c314d99994' } else { '5c121d81ab314118ae6ef78c45a4fd1a' }
+            $owner = if ($Cotw) { 'CallOfTheWild|FlyBuff' } else { 'Flight|KingmakerFlightFlyBuff' }
+            $record = [pscustomobject]@{
+                defaults = [pscustomobject]@{ request = $null; suppress = $null; option = $false; admitted = $false; registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'RegisteredNotOffered' })
+                    offered = $false; existing = $(if ($Cotw) { 'Verified' } else { 'Absent' }); flightOwnRegistered = $true; wizard3 = @($(if ($Cotw) { $guid })) }
+                option = [pscustomobject]@{ input = 'the mod manager option, set through its settings call (injected, not a physical click)'; refusal = $null; option = $true; admitted = $true
+                    registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'Listed' }); offered = (-not $Cotw); lists = @($(if (-not $Cotw) { 'WizardSpellList' })); wizard3 = @($guid)
+                    abilityGuid = $guid; wizardListHasIt = $true; sorcererListHasIt = $true }
+                learned = [pscustomobject]@{ offeredAtLevel3 = $true; selected = $true; list = 'WizardSpellList' }
+                effects = @("$owner|u3|5|295.1|True|False|True|True|1")
+                groundedAfterCast = $true
+                command = [pscustomobject]@{ shown = '6|Fly|Click to take off. Fly: 4:55 left.|True'; airborne = 0.5; source = $(if ($Cotw) { 'FlyBuff#1' } else { 'KingmakerFlightFlyBuff#1' })
+                    landed = $true; airborneAgain = 0.5; landedAgain = $true }
+                optionRestored = 'restored to False'
+            }
+            return [pscustomobject]@{ result = [pscustomobject]@{ flySpellRequest = $null }; record = $record }
+        }
+        foreach ($cotw in @($false, $true)) {
+            $g = Good $cotw
+            $ok = @(Get-FlyOrdinaryProblems $g.result $g.record $cotw)
+            Assert-That ($ok.Count -eq 0) "a good record (Call of the Wild $cotw) failed: $($ok -join '; ')"
+        }
+        $mutations = @(
+            @{ name = 'a lab request'; cotw = $false; edit = { param($g) $g.result.flySpellRequest = 'requested' } },
+            @{ name = 'the option on at load'; cotw = $false; edit = { param($g) $g.record.defaults.option = $true } },
+            @{ name = 'Flight''s Fly offered by default'; cotw = $false; edit = { param($g) $g.record.defaults.wizard3 = @('5c121d81ab314118ae6ef78c45a4fd1a') } },
+            @{ name = 'Flight''s own Fly not registered for saves'; cotw = $false; edit = { param($g) $g.record.defaults.flightOwnRegistered = $false } },
+            @{ name = 'the option refused'; cotw = $false; edit = { param($g) $g.record.option.refusal = 'land everyone first' } },
+            @{ name = 'two Flies with Call of the Wild'; cotw = $true; edit = { param($g) $g.record.option.wizard3 = @('e70ed627e4ea48ceb44bb9c314d99994', '5c121d81ab314118ae6ef78c45a4fd1a') } },
+            @{ name = 'Flight''s Fly offered beside the provider'; cotw = $true; edit = { param($g) $g.record.option.offered = $true } },
+            @{ name = 'the provider''s Fly on Flight alone'; cotw = $false; edit = { param($g) $g.record.option.wizard3 = @('e70ed627e4ea48ceb44bb9c314d99994') } },
+            @{ name = 'the Sorcerer''s list without it'; cotw = $false; edit = { param($g) $g.record.option.sorcererListHasIt = $false } },
+            @{ name = 'a physical-input claim'; cotw = $false; edit = { param($g) $g.record.option.input = 'clicked' } },
+            @{ name = 'a level-up that did not offer it'; cotw = $false; edit = { param($g) $g.record.learned.offeredAtLevel3 = $false } },
+            @{ name = 'the other stack''s effect'; cotw = $true; edit = { param($g) $g.record.effects = @('Flight|KingmakerFlightFlyBuff|u3|5|295.1|True|False|True|True|1') } },
+            @{ name = 'an automatic lift'; cotw = $false; edit = { param($g) $g.record.groundedAfterCast = $false } },
+            @{ name = 'a command without its clock'; cotw = $false; edit = { param($g) $g.record.command.shown = '6|Fly|Click to take off.|True' } },
+            @{ name = 'a takeoff on the Wings'; cotw = $false; edit = { param($g) $g.record.command.source = 'BuffWingsDraconicRed#1' } },
+            @{ name = 'no second takeoff'; cotw = $false; edit = { param($g) $g.record.command.airborneAgain = $null } },
+            @{ name = 'the option left on'; cotw = $false; edit = { param($g) $g.record.optionRestored = 'land everyone first' } }
+        )
+        foreach ($m in $mutations) {
+            $g = Good $m.cotw
+            & $m.edit $g
+            Assert-That (@(Get-FlyOrdinaryProblems $g.result $g.record $m.cotw).Count -gt 0) "$($m.name) passed the verdict"
+        }
+        Assert-That (@(Get-FlyOrdinaryProblems $null $null $false).Count -gt 0) 'a missing record passed the verdict'
+        # The Sprint 13 defaults control as Sprint 14 records it: Flight's own Fly registered for saves beside the verified
+        # Fly, the option off; the older records (registration Off, no option field) still pass.
+        $unrequested = [pscustomobject]@{ request = $null; admitted = $false; existing = 'Verified'; registration = 'RegisteredUnlisted'; spellFlightOption = $false; offered = $false
+            effects = @('CallOfTheWild|FlyBuff|u3|5|295.1|True|False|True|True|1'); command = $null; activeSource = $null; ascend = [pscustomobject]@{ accepted = $false }
+            direct = 'refused'; grounded = $true; wings = [pscustomobject]@{ source = 'BuffWingsDraconicRed#2' } }
+        $u = @(Get-FlyUnrequestedProblems $unrequested $true)
+        Assert-That ($u.Count -eq 0) "the Sprint 14 defaults control failed: $($u -join '; ')"
+        $unrequested.spellFlightOption = $true
+        Assert-That (@(Get-FlyUnrequestedProblems $unrequested $true).Count -gt 0) 'the defaults control passed with the option on'
+        $unrequested.spellFlightOption = $false; $unrequested.offered = $true
+        Assert-That (@(Get-FlyUnrequestedProblems $unrequested $true).Count -gt 0) 'the defaults control passed with Flight''s Fly offered beside the provider'
+    }
+
     Test-Case 'a run is credited to a mod stack only when that stack was observed loaded: an inactive, missing, mismatched or extra mod fails the verdict' {
         param($lab)
         $receipt = @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.1'; assembly = 'CallOfTheWild.dll'; assembly_sha256 = ('a' * 64) })

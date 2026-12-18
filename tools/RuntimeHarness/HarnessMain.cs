@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Harmony12;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -40,8 +41,11 @@ namespace KingmakerFlight.RuntimeHarness
             evidence = new Evidence(request.EvidenceDir);
             result = new JObject { ["runId"] = request.RunId, ["scenario"] = request.Scenario, ["requestPath"] = requestPath, ["status"] = "running" };
             harmony = HarmonyInstance.Create("howardreith.kingmaker.flight.runtimeharness");
-            // The inventory reads the library as the game and its mods built it: no request.
-            if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal) && request.Scenario != "s13-spell-inventory" && request.Scenario != "s13-fly-unrequested-open")
+            // The inventory reads the library as the game and its mods built it: no request, and (Sprint 14, when Flight's own
+            // Fly is otherwise always registered) the lab's request to leave Flight's spell out. The unrequested control and
+            // the Sprint 14 ordinary-play scenarios make no request at all: what they see is what a player's game holds.
+            if (request.Scenario == "s13-spell-inventory") result["flySpellSuppress"] = CallFlySpellApi("SuppressFlySpellForLab", "suppressed");
+            else if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
                 result["flySpellRequest"] = RequestFlySpell();
             modEntry.OnUpdate = OnUpdate;
             modEntry.Logger.Log("Harness run " + request.RunId + " armed.");
@@ -52,13 +56,18 @@ namespace KingmakerFlight.RuntimeHarness
         /// Sprint 13: asks Flight, before the blueprint library loads, to register its own Fly for this lab run (its saved
         /// option is left alone). "absent" when Flight is not loaded, "late" when the library had already loaded.
         /// </summary>
-        private static string RequestFlySpell()
+        private static string RequestFlySpell() => CallFlySpellApi("RequestFlySpellForLab", "requested");
+
+        // One of Flight's lab spell requests, before the library loads: the accepted word, "refused: why", or "absent".
+        private static string CallFlySpellApi(string method, string accepted)
         {
             Type api = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == "KingmakerFlight")
                 .Select(a => a.GetType("KingmakerFlight.Native.FlightApi")).FirstOrDefault(t => t != null);
             if (api == null) return "absent";
-            string refusal = (string)api.GetMethod("RequestFlySpellForLab").Invoke(null, null);
-            return refusal == null ? "requested" : "refused: " + refusal;
+            MethodInfo call = api.GetMethod(method);
+            if (call == null) return "absent: " + method;
+            string refusal = (string)call.Invoke(null, null);
+            return refusal == null ? accepted : "refused: " + refusal;
         }
 
         private static void OnUpdate(UnityModManager.ModEntry modEntry, float deltaTime)

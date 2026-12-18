@@ -41,10 +41,12 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator FlySpellInventory(UnitEntityData flyer)
         {
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
+            // Sprint 14: Flight's own Fly is registered whenever Flight is installed, so the inventory asks the lab to leave it
+            // out (accepted only before the library loads, in the isolated copy).
             Check("fly inventory: registration not requested, Flight's own Fly off and its GUIDs unheld",
-                result["flySpellRequest"] == null && product.FlySpellRegistration == "Off"
+                result["flySpellRequest"] == null && (string)result["flySpellSuppress"] == "suppressed" && product.FlySpellRegistration == "Off"
                 && ResourcesLibrary.TryGetBlueprint(FlightFlyAbilityGuid) == null && ResourcesLibrary.TryGetBlueprint(FlightFlyBuffGuid) == null,
-                new JObject { ["registration"] = product.FlySpellRegistration, ["status"] = product.FlySpellStatus, ["request"] = result["flySpellRequest"] });
+                new JObject { ["registration"] = product.FlySpellRegistration, ["status"] = product.FlySpellStatus, ["request"] = result["flySpellRequest"], ["suppress"] = result["flySpellSuppress"] });
 
             int scanned = 0;
             var unreadable = new JArray();

@@ -285,6 +285,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s14-fly-ordinary")
+            {
+                yield return FlyOrdinary(flyer);
+                yield break;
+            }
+
             if (scenario == "s13-fly-descent")
             {
                 yield return FlyDescentPlay(flyer);
