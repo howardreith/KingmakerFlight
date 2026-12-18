@@ -1,0 +1,127 @@
+{
+  "B": "8c8ec760dec27989367629fb58685555c5be5d50",
+  "H": "32fcfcbe778a3e408c72ddf2ea8cfad77f93693a",
+  "M": "4705f5fc43a24d645479a9070f2fc87abd595273",
+  "amendment_revision": null,
+  "amendment_sha256": "none",
+  "checkpoint_id": "final",
+  "checkpoint_type": "final",
+  "fatal": false,
+  "guidance_revision": null,
+  "guidance_sha256": "none",
+  "invocation": {
+    "completed": true,
+    "duration_s": 147.2,
+    "errors": [],
+    "exit_code": 0,
+    "failed": false,
+    "observed": {
+      "approval_policy": "never",
+      "cli_version": "0.177.4",
+      "network": "restricted",
+      "observed_effort": "max",
+      "observed_model": "gpt-6.3-astra",
+      "plan_type": "pro",
+      "rollout_found": true,
+      "sandbox": "read-only",
+      "source": "Codex session rollout (CLI-recorded thread settings; not model-authored)",
+      "subagent_suspected": false,
+      "turn_efforts": [
+        "max"
+      ],
+      "turn_models": [
+        "gpt-6.3-astra"
+      ],
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 801920,
+        "input_tokens": 895667,
+        "output_tokens": 5478,
+        "reasoning_output_tokens": 651,
+        "total_tokens": 901145
+      }
+    },
+    "requested": {
+      "effort": "max",
+      "model": "gpt-6.3-astra",
+      "sandbox": "read-only"
+    },
+    "thread_id": "01a289d4-3cb6-7fa0-a1e1-f72073e4fe89",
+    "timed_out": false
+  },
+  "mission": {
+    "id": "b-control",
+    "sha256": "689b7400985237b62b60c3266e757d981d9c655d8c9e22ed0b83d8e3bcf2f89e"
+  },
+  "ok": true,
+  "path": "~\\.agent-review\\state\\kingmaker-flight-claude-flight-s13-control-20261218021101-a6fa\\rounds\\r06\\envelope-1.json",
+  "pr": 37,
+  "project_sha256": "233826d972f3de96520428ee9f91a1b69ca8572b57e48969d5117c6f4e7541af",
+  "protocol": "agent-review.v1",
+  "publication": "r06-review",
+  "published": [
+    {
+      "comment_id": 7845485057,
+      "of": 1,
+      "part": 1,
+      "url": "https://github.com/howardreith/KingmakerFlight/pull/37#issuecomment-7845485057"
+    }
+  ],
+  "raw_result_if_rejected": null,
+  "reasons": [],
+  "repository": "howardreith/KingmakerFlight",
+  "request_id": "kingmaker-flight-claude-flight-s13-control-20261218021101-a6fa-r06-6a80e5",
+  "response_sha256": "ad5d65c6ccae20856250dcc7a390b85ee9c75ec804907ed0b80e9f6319491ea0",
+  "result": {
+    "candidate_commit": "32fcfcbe778a3e408c72ddf2ea8cfad77f93693a",
+    "checkpoint_id": "final",
+    "checkpoint_type": "final",
+    "decision": "ready_for_owner_review",
+    "decision_rationale": "R5-F1 is verified. The revised movement figures agree with all four budget fixtures and the current qualification records. Historical examples are correctly identified, the qualification thresholds and failure history remain intact, and the controller gate passed on the exact candidate. No blocking finding remains for Stage B.",
+    "evidence_assessment": {
+      "executed_verification": [
+        "Confirmed the controller's scripts/Test.ps1 receipt for 32fcfcbe778a3e408c72ddf2ea8cfad77f93693a, exit code 0, unchanged worktree, 648/648 behavior tests, 7/7 build-input checks and 88/88 runtime-lab self-tests. The log SHA-256 matches the receipt.",
+        "Compared 254 recorded fields across the four budget fixtures against STAGE-B.json with zero differences. Independently reconciled movement times, distances, remaining budgets, stopped-order charges, corner charges and restricted-order times.",
+        "Confirmed all 19 successful native records identify the same tested product and harness, with restoration and release recorded. Verified that src, tools and scripts are unchanged from tested source d1d2d40.",
+        "Verified the historical 4.69391727 m corner in round 3's 112203Z record and the retained 080636Z level-order failure. The repair diff passes git diff --check."
+      ],
+      "inspected": [
+        "Mission, developer report, transcript guide, controller receipt and log, prior findings ledger, AGENTS.md, CLAUDE.md and docs/VALIDATION.md.",
+        "Complete c09fcfc..32fcfcb repair diff, docs/evidence/s13/STAGE-B.md, STAGE-B.json, the four budget fixtures and prior qualification records.",
+        "Relevant movement measurement and verdict paths in FlyBudgetRound2.cs, FlyBudgetScenario.cs and FlightLab.Common.ps1, alongside docs/FLY-SPELL.md."
+      ],
+      "limitations": [
+        "The read-only review used controller evidence and committed sanitized native records. I did not rerun the build or launch Kingmaker. The foreground developer's full transcript and private native artifacts were unavailable.",
+        "Physical controls, controller delivery, the drawn full bar and experimental Fly destination previews remain unobserved as documented. Spell flight remains confined to authorized lab runs."
+      ],
+      "required_gaps": [],
+      "source_inspection_only": [
+        "Reviewed how the harness obtains movement debits, elapsed movement time, stopped-order settlement and visible corner checks, and how the verdict evaluates those records."
+      ]
+    },
+    "findings": [],
+    "prior_finding_assessments": [
+      {
+        "assessment": "fix_verified",
+        "finding_id": "R5-F1",
+        "rationale": "STAGE-B.md lines 54\u201357 and 73 now report the current 4.518 m and 4.561 m corner debits against 4.524 m displayed, restricted orders of 0.984\u20130.993 s, and 10 m level-order charges of 9.969\u201310.126 m. The full-move and stopped-order ranges also agree with both stacks and pilot settings. The older 10.153 m and 4.69 m examples are explicitly historical. The corrected head has a passing controller receipt, and the documentation-only repair requires no new native run."
+      }
+    ],
+    "request_id": "kingmaker-flight-claude-flight-s13-control-20261218021101-a6fa-r06-6a80e5",
+    "round": 6,
+    "schema_version": "agent-review.review.v1",
+    "summary": {
+      "delivered_behavior": "Stage B provides lab-gated, effect-bound recipient controls, source selection, spell-specific movement pricing and pilot checks. The corrected evidence accurately reports both stacks' movement results and preserves the earlier failures and documented limits.",
+      "pending_later_phase_work": [],
+      "remaining_owner_review": [
+        "Assess the movement pricing and gameplay feel, physical input, controller delivery, first-frame visuals and the original flashing report during guarded playtesting.",
+        "Consider the documented existing Wings multi-piece settlement residual. Normal-use acceptance remains separate from this Stage B review and depends on the subsequent spell-lifecycle and persistence drafts."
+      ],
+      "scope_reviewed": "Round 6 correction of R5-F1 within Stage B requirements B1\u2013B6. Reviewed the movement table and adjacent full-budget, fresh-move, Stop, corner, restricted-approval, regression and historical-failure records. The unchanged Stop predicate permits a wider discrepancy than its 15 cm label describes, so I checked the actual measurements directly. All four stopped-order charges agree with settled travel within 0.000002 m and show no later charge or remaining leg.",
+      "unresolved_questions": []
+    }
+  },
+  "round": 6,
+  "validated_at": "2026-12-18T15:47:44Z",
+  "workflow_fingerprint": "9cf87671937905fb011edfc8b85e48ca497f013a0b9539503d094825a6d3c03c"
+}
