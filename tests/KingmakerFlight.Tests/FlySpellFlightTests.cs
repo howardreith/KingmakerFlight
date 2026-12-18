@@ -222,6 +222,30 @@ namespace KingmakerFlight.Tests
             Assert.Equal(WingsClick.Land, WingsAction.Decide(state, out string _), "a flight on the Wings lands as before");
         }
 
+        public static void TheWingsActionGivesTheDescentsReasonFirst()
+        {
+            // Codex R1-F2 (stage C, round 4): during the spell's descent the Wings action's hint and click refuse with the descent's
+            // reason, before the other-source refusal, a pending transition or a landing; nothing is toggled or ordered.
+            const string descent = "the Fly spell has ended: the character is drifting down to the ground";
+            var state = new WingsClickState { FlightActive = true, PartyControllable = true, Airborne = true, SourceActive = true, ToggleOn = true,
+                OtherSourceFlight = "flying on the Fly spell; land with its own Fly command first", TransitionPending = true, PendingWhat = "landing", Descent = descent };
+            Assert.Equal(WingsClick.Refuse, WingsAction.Decide(state, out string refusal), "refused");
+            Assert.Equal(descent, refusal, "the descent's reason");
+            Assert.Equal("Wings: refused: " + descent + ".", WingsAction.Hint(state, new FlightQuote()), "the hint names it");
+            state.ToggleOn = false;
+            state.SourceActive = false;
+            state.Airborne = false;
+            Assert.Equal(WingsClick.Refuse, WingsAction.Decide(state, out string _), "no toggle or takeoff during the descent");
+            state.Descent = null;
+            state.TransitionPending = false;
+            Assert.Equal(WingsClick.ActivateThenTakeOff, WingsAction.Decide(state, out string _), "after the descent the Wings work as before");
+            state.Airborne = true;
+            state.SourceActive = true;
+            state.ToggleOn = true;
+            state.OtherSourceFlight = null;
+            Assert.Equal(WingsClick.Land, WingsAction.Decide(state, out string _), "and land a Wings flight as before");
+        }
+
         public static void AnUnaffordableLandingNamesItsWholeDropAndItsHalfCost()
         {
             // Codex R1-F7: from 3 m on the spell with less than 1.5 m left, the quote names the 3 m drop and the 1.5 m cost.

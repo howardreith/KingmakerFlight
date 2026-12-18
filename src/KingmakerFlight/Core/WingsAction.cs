@@ -31,6 +31,12 @@ namespace KingmakerFlight.Core
         /// </summary>
         public string OtherSourceFlight;
 
+        /// <summary>
+        /// The Fly spell's descent of this character (Sprint 13 stage C, Codex R1-F2): its refusal, which the Wings action gives
+        /// before any other (no toggle, no order, nothing spent). Null otherwise.
+        /// </summary>
+        public string Descent;
+
         /// <summary>Flight accepts new orders (the mod is enabled and its controls exist).</summary>
         public bool FlightActive;
 
@@ -96,6 +102,12 @@ namespace KingmakerFlight.Core
         {
             refusal = null;
             if (!state.FlightActive || !state.PartyControllable) return WingsClick.Native;
+            if (state.Descent != null)
+            {
+                refusal = state.Descent;
+                return WingsClick.Refuse;
+            }
+
             if (state.TransitionPending)
             {
                 refusal = "already " + (state.PendingWhat ?? "changing height") + "; wait for it to finish";
@@ -159,7 +171,7 @@ namespace KingmakerFlight.Core
                     return char.ToUpperInvariant(refusal[0]) + refusal.Substring(1) + ".";
                 case WingsClick.Refuse:
                     // Airborne on another source the Wings action neither lands nor takes off: it names itself (Codex R1-F4).
-                    return (state.Airborne && state.OtherSourceFlight != null ? "Wings: refused: " : "Take off: refused: ") + refusal + ".";
+                    return (state.Descent != null || (state.Airborne && state.OtherSourceFlight != null) ? "Wings: refused: " : "Take off: refused: ") + refusal + ".";
                 case WingsClick.Land:
                     return "Click to land from " + FlightPanelText.Height(quote.From) + ". " + FlightPanelText.Cost(quote);
                 default:
