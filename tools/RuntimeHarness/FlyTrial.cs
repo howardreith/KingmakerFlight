@@ -190,7 +190,7 @@ namespace KingmakerFlight.RuntimeHarness
                 trial["otherLanded"] = Snapshot(second, 0);
                 RequireSave("companion landed", otherLanding != null && otherLanding.Accepted && (bool)trial["otherLanded"]["ok"] && product.OwnedCount == 0, trial["otherLanded"]);
                 trial["unlit"] = product.FlyCommandShown(flyer);
-                RequireSave("command gone", trial["unlit"].Type == JTokenType.Null && product.FlyEffects(flyer).Length == 0, trial["unlit"]);
+                RequireSave("command gone", (string)trial["unlit"] == null && product.FlyEffects(flyer).Length == 0, trial["unlit"]);
             }
             else if (request.Scenario == "s13-air-return-read")
             {
