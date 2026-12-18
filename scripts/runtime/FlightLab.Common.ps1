@@ -3634,6 +3634,10 @@ $script:RequiredChecks = @{
         'save: cold grounded companion' = 1; 'save: command lit' = 1; 'save: height accepted and settled' = 1; 'save: under chandelier' = 1; 'save: resumed control' = 1
         'save: climbed' = 1; 'save: safe descent' = 1; 'save: independent party' = 1; 'save: companion landed' = 1; 'save: command gone' = 1; 'save: walk away' = 1
     }
+    's13-air-practice' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: cold grounded companion' = 1; 'save: stable before input' = 1; 'save: command lit' = 1; 'save: practice' = 1
+    }
     's13-air-retry-write' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
         'save: spell cast' = 1; 'save: sourced takeoff' = 1; 'save: descent save refused' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1

@@ -19,6 +19,7 @@ $script:SaveReaders = @{
     's13-learn-absent-write' = 's13-learn-write'
     's13-learn-return' = 's13-learn-absent-write'
     's13-air-read' = 's13-air-write'
+    's13-air-practice' = 's13-air-write'
     's13-air-absent-write' = 's13-air-write'
     's13-air-return-read' = 's13-air-absent-write'
 }
@@ -114,7 +115,7 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     if ($Writer) {
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
         if ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
-        if ($Summary.scenario -cin @('s12-party-read','s13-air-read')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
+        if ($Summary.scenario -cin @('s12-party-read','s13-air-read','s13-air-practice')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
     }
     $expected = @($InputName)
     if ($Summary.scenario -cin $script:SaveWriters -or $Summary.scenario -ceq 's12-slots') {

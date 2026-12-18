@@ -23,7 +23,7 @@ namespace KingmakerFlight.RuntimeHarness
         private UnitEntityData second;
         private bool Removal => request.Scenario == "s12-absent-write" || request.Scenario == "s13-air-absent-write";
         // The Fly trial's writer and reader are a pair trial: the companion on Wings, the Wizard the grounded third.
-        private bool PairTrial => request.Scenario.StartsWith("s12-party-", StringComparison.Ordinal) || request.Scenario == "s13-air-write" || request.Scenario == "s13-air-read";
+        private bool PairTrial => request.Scenario.StartsWith("s12-party-", StringComparison.Ordinal) || request.Scenario == "s13-air-write" || request.Scenario == "s13-air-read" || request.Scenario == "s13-air-practice";
         private bool OpenTrial => request.Scenario.StartsWith("s12-open-", StringComparison.Ordinal);
         private bool Cold => !string.IsNullOrEmpty(request.Writer);
 
@@ -102,6 +102,7 @@ namespace KingmakerFlight.RuntimeHarness
             trial["idle"] = Snapshot(flyer, first);
             RequireSave("stable before input", (bool)trial["idle"]["ok"] && Unchanged(initial, (JObject)trial["idle"]));
             if (request.Scenario == "s12-practice") yield return ColdPractice();
+            else if (request.Scenario == "s13-air-practice") yield return FlyPractice();
             else if (SaveBoundary.Slots) yield return CycleSlots(path);
             else
             {
@@ -462,6 +463,36 @@ namespace KingmakerFlight.RuntimeHarness
                 while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area) yield return null;
                 trial["practice"] = new JObject { ["bothLabels"] = clock.Pairs, ["frames"] = clock.Draws,
                     ["hardwareAssessed"] = false, ["beforeCleanup"] = Snapshot(flyer, product.OwnedAltitude(flyer) ?? 0f) };
+                RequireSave("practice", Game.Instance.CurrentlyLoadedArea == area && clock.Pairs > 0 &&
+                    Game.Instance.CurrentMode == GameModeType.Default && !Game.Instance.Player.IsInCombat &&
+                    !flyer.View.MovementAgent.IsReallyMoving && !product.AimCapturing && !product.GamepadModeOpen, trial["practice"]);
+            }
+            finally { UnityEngine.Object.Destroy(clock); }
+        }
+
+        /// <summary>
+        /// The owner's practice on a fresh air writer (Sprint 13): the main character resumed on the Fly spell at 2.5 m, the
+        /// Wings companion at 1.5 m; the command lit is witnessed, then five minutes of the owner's own play with the clock
+        /// drawn, and nothing is driven by the harness.
+        /// </summary>
+        private IEnumerator FlyPractice()
+        {
+            var area = Game.Instance.CurrentlyLoadedArea;
+            Select(flyer);
+            Focus(flyer);
+            yield return Seconds(1.5f);
+            trial["lit"] = product.FlyCommandShown(flyer);
+            trial["effect"] = new JArray(product.FlyEffects(flyer));
+            RequireSave("command lit", ((string)trial["lit"] ?? "").EndsWith("|True") && product.FlyingOnSpell(flyer), trial["lit"]);
+            var clock = UnityEngine.Object.FindObjectOfType<HarnessHost>().gameObject.AddComponent<PracticeClock>();
+            try
+            {
+                clock.Place = "Aisle / resumed on the Fly spell";
+                clock.Until = Time.realtimeSinceStartup + 300f;
+                while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area) yield return null;
+                trial["practice"] = new JObject { ["bothLabels"] = clock.Pairs, ["frames"] = clock.Draws,
+                    ["hardwareAssessed"] = false, ["beforeCleanup"] = Snapshot(flyer, product.OwnedAltitude(flyer) ?? 0f),
+                    ["effectAtEnd"] = new JArray(product.FlyEffects(flyer)) };
                 RequireSave("practice", Game.Instance.CurrentlyLoadedArea == area && clock.Pairs > 0 &&
                     Game.Instance.CurrentMode == GameModeType.Default && !Game.Instance.Player.IsInCombat &&
                     !flyer.View.MovementAgent.IsReallyMoving && !product.AimCapturing && !product.GamepadModeOpen, trial["practice"]);
