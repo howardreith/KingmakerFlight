@@ -2107,6 +2107,14 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-learn-absent-write.cotw' { param($r) $m = @($r.trial.afterWalk.party)[0]; $m.state.grounded = $false } 'an ungrounded post-walk member'
         Fails 's13-learn-absent-write.cotw' { param($r) $a = @($r.trial.afterWalk.party); $s0 = $a[0].state; $a[0].state = $a[1].state; $a[1].state = $s0 } 'post-walk member states substituted between characters'
         Fails 's13-learn-read.cotw' { param($r) @($r.trial.state.party)[2].state.stats = [pscustomobject]@{} } 'a reader member without its ability scores'
+        # The non-caster member of the Call of the Wild absent reader (empty bar, no effects): its identity, current HP and
+        # action inventories are still required, and identities are unique.
+        function Plain($r) { @($r.trial.state.party | Where-Object { @($_.bar).Count -eq 0 -and @($_.flyEffects).Count -eq 0 })[0] }
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).PSObject.Properties.Remove('unit') } 'a non-caster member without its identity'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).state.PSObject.Properties.Remove('hp') } 'a non-caster member without its current HP'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).state.PSObject.Properties.Remove('abilities') } 'a non-caster member without its abilities'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).state.PSObject.Properties.Remove('toggles') } 'a non-caster member without its toggles'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).unit = @($r.trial.state.party)[0].unit } 'a repeated member identity'
         Fails 's13-learn-read.solo' { param($r) $r.trial.loadGameException = $true } 'a load-failure claim on a clean load'
         Fails 's13-learn-read.solo' { param($r) foreach ($m in $r.trial.state.party) { $m.bar = @(); $m.flyEffects = @(); $m.books = @() } } 'four empty reader members'
         Fails 's13-learn-return.cotw' { param($r) $r.modStack.requestedMods = @() } 'a returning reader holding the other stack''s spell'

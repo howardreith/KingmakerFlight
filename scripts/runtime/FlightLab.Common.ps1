@@ -1641,16 +1641,22 @@ function Get-SpellBaselineProblems($State, [bool] $Cotw, [string] $Who = 'missin
     $party = Get-SpellArray $State 'party'
     if ($null -eq $party -or $party.Count -lt 4) { return @("${Who}: the party record is missing or smaller than four") }
     $problems = @()
+    # Every member identified, once.
+    $ids = @($party | ForEach-Object { [string] (Get-RawProperty $_ 'unit') })
+    if (@($ids | Where-Object { -not $_ }).Count -gt 0 -or @($ids | Sort-Object -Unique).Count -ne $ids.Count) { $problems += "${Who}: a party member's identity is missing or repeated" }
     foreach ($m in $party) {
         $bar = Get-SpellArray $m 'bar'; $effects = Get-SpellArray $m 'flyEffects'
         if ($null -eq $bar -or $null -eq $effects -or -not (Test-SpellField $m 'books') -or -not (Test-SpellField $m 'state')) { $problems += "${Who}: $($m.name) has an incomplete record"; continue }
         # The unrelated state a damaged load would show, present and meaningful, everyone on the ground.
         $st = $m.state; $stats = Get-RawProperty $st 'stats'
         $statValues = @('Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma' | ForEach-Object { Get-RawProperty $stats $_ } | Where-Object { ($_ -is [int] -or $_ -is [long]) -and $_ -gt 0 })
-        $level = Get-RawProperty $st 'level'; $maxHp = Get-RawProperty $st 'maxHp'
-        # (A level 0 member with 1 hit point is a real party member of the fast-start fixture.)
-        if (-not ($level -is [int] -or $level -is [long]) -or $level -lt 0 -or -not ($maxHp -is [int] -or $maxHp -is [long]) -or $maxHp -lt 1 -or $statValues.Count -ne 6 -or
-            $null -eq (Get-SpellArray $st 'features') -or $null -eq (Get-SpellArray $st 'equipment') -or (Get-RawProperty $st 'grounded') -ne $true) {
+        $level = Get-RawProperty $st 'level'; $maxHp = Get-RawProperty $st 'maxHp'; $hp = Get-RawProperty $st 'hp'
+        # (A level 0 member with 1 hit point is a real party member of the fast-start fixture; an empty bar is legitimate,
+        # but the ability and toggle inventories are always recorded.)
+        if (-not ($level -is [int] -or $level -is [long]) -or $level -lt 0 -or -not ($maxHp -is [int] -or $maxHp -is [long]) -or $maxHp -lt 1 -or
+            -not ($hp -is [int] -or $hp -is [long]) -or $hp -lt 1 -or $hp -gt $maxHp -or $statValues.Count -ne 6 -or
+            $null -eq (Get-SpellArray $st 'features') -or $null -eq (Get-SpellArray $st 'equipment') -or $null -eq (Get-SpellArray $st 'abilities') -or
+            $null -eq (Get-SpellArray $st 'toggles') -or (Get-RawProperty $st 'grounded') -ne $true) {
             $problems += "${Who}: $($m.name)'s character state is missing, meaningless or not on the ground"
         }
         foreach ($entry in $bar) {

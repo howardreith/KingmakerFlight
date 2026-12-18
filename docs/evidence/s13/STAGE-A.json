@@ -9,7 +9,7 @@
     7,
     87
   ],
-  "generated": "2026-12-18T05:30:19Z",
+  "generated": "2026-12-18T06:19:47Z",
   "stacks": {
     "Flight alone": {
       "inventory": {
@@ -425,7 +425,7 @@
             "errors": 2,
             "exceptions": 6
           },
-          "loadProblem": "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Player.PostLoad () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
+          "loadProblem": "Exception|engine line (PostLoad, NullReferenceException, guid)",
           "walk": null,
           "members": [],
           "archive": null
