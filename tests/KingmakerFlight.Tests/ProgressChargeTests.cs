@@ -52,6 +52,29 @@ namespace KingmakerFlight.Tests
             Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "within the extra: no residual");
         }
 
+        public static void AStoppingOverrunAtTheSpellsSpeedIsAbsorbedByTheExtraKeptBack()
+        {
+            // Sprint 13 stage D (native 20261218T225618Z, the gamepad's combined order on the Fly spell): 4.7726 m ahead and
+            // 1 m up at 60 ft (6.096 m/s), quoted 6.7726 m, spent 6.8609 m. The game's walk stops a frame late after the
+            // progress reached the end; at the spell's speed that frame is about 19 cm, more than a fixed 10 cm kept back,
+            // so 8.8 cm were never absorbed. The extra kept back covers the stopping frame at the order's own speed.
+            const float route = 4.7726f, spell = 6.096f;
+            foreach (float speed in new[] { spell, spell * 2f / 3f })
+            {
+                var charge = new ProgressCharge(route + 2f, route, speed);
+                for (int i = 1; i <= 50; i++)
+                {
+                    charge.ObserveWalk(route / 50f / speed, speed);
+                    charge.Charged(charge.DueAt(i / 50f, i / 50f));
+                }
+
+                charge.ObserveWalk(0.188f / speed, speed);
+                charge.Charged(charge.DueAt(1f, 1f, true));
+                Near(route + 2f, charge.WalkedMetres + charge.ChargedMetres, 0.0001f, "the displayed total at " + speed + " m/s");
+                Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "no residual at " + speed + " m/s");
+            }
+        }
+
         public static void ALateWalkTickOnAMultiPieceClimbUsesTheRemainingHoldback()
         {
             // The 40 ft spare case in 20261214T233727Z spent 9.6027 m on a 9.5927 m quote.
@@ -61,7 +84,8 @@ namespace KingmakerFlight.Tests
             float firstWalk = route * 0.975f + 0.04f;
             charge.ObserveWalk(firstWalk / speed, speed);
             charge.Charged(charge.DueAt(0.975f, 0.975f));
-            Near(0.86f, charge.ChargedMetres, 0.0001f, "retain 10 cm from the 96 cm still available");
+            // At 4.064 m/s the extra kept back is 0.05 s of travel, 20.32 cm (at least 10 cm), from the 96 cm still available.
+            Near(0.96f - 4.064f * ProgressCharge.HoldbackSeconds, charge.ChargedMetres, 0.0001f, "retain the stopping frame from the 96 cm still available");
             charge.ObserveWalk((7.1786f - firstWalk) / speed, speed);
             charge.Charged(charge.DueAt(1f, 1f, true));
             Near(route + 1f + bend, charge.WalkedMetres + charge.ChargedMetres + bend, 0.0001f, "spare movement stays with the actor");
