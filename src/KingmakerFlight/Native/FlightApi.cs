@@ -879,8 +879,12 @@ namespace KingmakerFlight.Native
                 ? ExecuteTo(unit, altitude, OwnedAltitude(unit)).Refusal
                 : Guarded(() =>
             {
+                // The height change at the flight source's own rates (the Wings: one metre per metre; the Fly spell: a climb
+                // twice its rise, a descent half its drop).
+                float rise = unit == null ? 0f : altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude);
+                FlightRates rates = RatesOf(unit);
                 string refusal = CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
-                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
+                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, rise > 0f ? rise * rates.AscentFactor : rise * rates.DescentShare,
                         () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
                 // Carried out or refused, as for the player's commands (Prepared).
                 if (unit != null) FlightAim.HeightInstructed(unit);

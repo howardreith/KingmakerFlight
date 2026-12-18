@@ -163,28 +163,35 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.2f);
             float before = turn.GetRemainingTime();
-            keys["up"] = product.TrySetAltitude(a, 4f) ?? "ok";
+            // The player's own climb and descent commands (the keys' command path, through the product's API).
+            CommandOutcome up = Outcome(a, "ascend", keys, "upCommand");
             // Under the pilot the first request may only preview its check; the second confirms it (the dice are forced).
-            if (pilot && (string)keys["up"] != "ok")
+            if (pilot && (up == null || !up.Accepted))
             {
                 yield return Seconds(0.3f);
-                keys["upConfirm"] = product.TrySetAltitude(a, 4f) ?? "ok";
+                up = Outcome(a, "ascend", keys, "upConfirm");
             }
 
+            keys["up"] = up != null && up.Accepted ? "ok" : up?.Refusal;
             yield return Seconds(1.2f);
             keys["upSpent"] = MovedMetres(turn, before, FlySpeed60);
             keys["roll"] = product.PilotLastCheck;
             before = turn.GetRemainingTime();
-            keys["down"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            CommandOutcome down = Outcome(a, "descend", keys, "downCommand");
+            keys["down"] = down != null && down.Accepted ? "ok" : down?.Refusal;
             yield return Seconds(1.2f);
             keys["downSpent"] = MovedMetres(turn, before, FlySpeed60);
             Check("fly budget height: on the flyer's turn 1 m up costs 2 m and 1 m down 0.5 m at 60 ft (" + mode + (pilot ? "; the steep climb's check rolled and shown" : "") + ")",
-                ((string)keys["up"] == "ok" || (string)keys["upConfirm"] == "ok") && (string)keys["down"] == "ok" && Math.Abs((float)keys["upSpent"] - 2f) < 0.02f && Math.Abs((float)keys["downSpent"] - 0.5f) < 0.02f
+                (string)keys["up"] == "ok" && (string)keys["down"] == "ok" && Math.Abs((float)keys["upSpent"] - 2f) < 0.02f && Math.Abs((float)keys["downSpent"] - 0.5f) < 0.02f
                 && (!pilot || ((string)keys["roll"] ?? "").Contains("Fly d20")), keys);
 
             Vector3 home = Node(GroundOf(a)), away = Node(GroundOf(a) + forward * 3f), hop = Node(GroundOf(a) + forward * 1f);
             var cases = new JArray();
             record["cases"] = cases;
+            // Medium load first (Strength lowered, test setup): armor cannot be taken off again in combat.
+            yield return LoadCase(a, record);
+            Check("fly budget load: with a medium or heavier load the airborne speed is 40 ft; with a light load again 60 ft",
+                (int?)record["load"]?["feetLoaded"] == 40 && (int?)record["load"]?["feetLight"] == 60, record["load"]);
             foreach (int f in new[] { 60, 40 })
             {
                 if (f == 40) yield return WearMediumArmour(a, record);
@@ -220,10 +227,6 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly budget fresh move: from a fresh 3 s budget (18.288 m at 60 ft, 12.192 m at 40 ft) a level 10 m order travels its route and leaves the rest of the budget (" + mode + ")",
                 fresh(60, 18.288f) && fresh(40, 12.192f), cases);
 
-            // Medium load: Strength lowered (test setup); armor removed first.
-            yield return LoadCase(a, record);
-            Check("fly budget load: with a medium or heavy load (and no armor) the airborne speed is 40 ft; Light again is 60 ft",
-                (int?)record["load"]?["feetLoaded"] == 40 && (int?)record["load"]?["feetLight"] == 60, record["load"]);
 
             // Landing through the command, then a second takeoff through it, on the same spell.
             var cycle = new JObject();
@@ -233,9 +236,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.2f);
             float from = product.OwnedAltitude(a) ?? 0f;
             before = turn.GetRemainingTime();
+            float airSpeed = a.CurrentSpeedMps;
+            cycle["airSpeed"] = airSpeed;
             cycle["landClick"] = product.ClickFlyCommand(a);
             yield return Seconds(2f);
-            cycle["landSpentMetres"] = MovedMetres(turn, before, FlySpeed60);
+            cycle["landSpentMetres"] = MovedMetres(turn, before, airSpeed);
             cycle["from"] = from;
             cycle["groundSpeedAfter"] = a.CurrentSpeedMps;
             string[] effectsAfter = product.FlyEffects(a);
@@ -320,14 +325,19 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var load = new JObject();
             record["load"] = load;
-            try { if (a.Body.Armor.HasItem) a.Body.Armor.RemoveItem(); }
-            catch (Exception) { }
-            ModifiableValue.Modifier weak = a.Stats.Strength.AddModifier(-(a.Stats.Strength.ModifiedValue - 1), null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
-            for (float w = 0f; w < 4f && a.Descriptor.Encumbrance == Encumbrance.Light; w += 0.2f) yield return Seconds(0.2f);
+            // Strength lowered a point at a time until the load is no longer light (the first heavier load reached is kept).
+            var weak = new List<ModifiableValue.Modifier>();
+            for (int i = 0; i < 18 && a.Descriptor.Encumbrance == Encumbrance.Light && a.Stats.Strength.ModifiedValue > 1; i++)
+            {
+                weak.Add(a.Stats.Strength.AddModifier(-1, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable));
+                for (float w = 0f; w < 1f && a.Descriptor.Encumbrance == Encumbrance.Light; w += 0.2f) yield return Seconds(0.2f);
+            }
+
+            load["strengthLowered"] = weak.Count;
             load["encumbrance"] = a.Descriptor.Encumbrance.ToString();
             load["feetLoaded"] = product.FlySpellSpeedFeet(a);
             load["speedLoaded"] = a.CurrentSpeedMps;
-            a.Stats.Strength.RemoveModifier(weak);
+            foreach (ModifiableValue.Modifier m in weak) a.Stats.Strength.RemoveModifier(m);
             for (float w = 0f; w < 4f && a.Descriptor.Encumbrance != Encumbrance.Light; w += 0.2f) yield return Seconds(0.2f);
             load["encumbranceAfter"] = a.Descriptor.Encumbrance.ToString();
             load["feetLight"] = product.FlySpellSpeedFeet(a);
