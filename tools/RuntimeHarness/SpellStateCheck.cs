@@ -54,8 +54,11 @@ namespace KingmakerFlight.RuntimeHarness
             return null;
         }
 
-        // What in a logged line bears on a load: a blueprint or GUID resolution, (de)serialization, or the game's load failure.
-        private static readonly string[] LoadKeywords = { "blueprint", "serializ", "LoadGameException", "PostLoad", "guid", "not found", "failed to load", "missing" };
+        // What in a logged line bears on a load: a blueprint or GUID resolution (a word, or a 32-digit GUID), (de)serialization,
+        // or the game's load failure. Engine lines about assets and rendering (a mesh "missing read/write flag", asset
+        // bundles, fog of war, lightmaps) do not, and are only recorded.
+        private static readonly string[] LoadKeywords = { "blueprint", "serializ", "LoadGameException", "PostLoad", "guid", "failed to load save" };
+        private static readonly System.Text.RegularExpressions.Regex Guid32 = new System.Text.RegularExpressions.Regex("(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])");
 
         /// <summary>
         /// Null when no logged warning, error, assert or exception ("Type|message | stack") bears on the load; otherwise the
@@ -66,7 +69,7 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (string line in lines ?? new string[0])
             {
                 if (string.IsNullOrEmpty(line)) continue;
-                if (LoadKeywords.Any(k => line.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)) return line.Length > 200 ? line.Substring(0, 200) : line;
+                if (LoadKeywords.Any(k => line.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0) || Guid32.IsMatch(line)) return line.Length > 200 ? line.Substring(0, 200) : line;
             }
 
             return null;

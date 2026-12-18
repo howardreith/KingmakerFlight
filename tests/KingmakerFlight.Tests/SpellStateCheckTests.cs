@@ -47,6 +47,14 @@ namespace KingmakerFlight.Tests
         {
             Assert.Null(SpellStateCheck.LoadProblem(new string[0]), "nothing logged");
             Assert.Null(SpellStateCheck.LoadProblem(new[] { "Warning|Shader unsupported on this platform | ", "Error|Audio device reset | " }), "unrelated lines");
+            // The engine lines recorded while the fast-start fixture loads (20261218T042505Z): rendering and asset noise.
+            Assert.Null(SpellStateCheck.LoadProblem(new[] {
+                @"Error|The AssetBundle 'StreamingAssets\Bundles\common_assets' can't be loaded because another AssetBundle with the same files is already loaded. | ",
+                "Warning|Offline Achievement System: Initialized | ",
+                "Error|FogOfWarStaticMaskHolder bounds is not completely placed inside in LocationMaskRenderer bounds [JamandisMansionThroneroom_Static] | ",
+                "Warning|Mesh used in Particle System Shape Module is not valid, possibly due to missing read/write flag | ",
+                "Warning|The loaded level has a different lightmaps mode than the current one. Current: Directional. Loaded: Non-Directional. Will use: Directional. | " }), "the engine lines of an ordinary load");
+            Assert.True(SpellStateCheck.LoadProblem(new[] { "Warning|Could not resolve " + Fly + " | " }) != null, "a warning naming only a 32-digit GUID");
             Assert.True(SpellStateCheck.LoadProblem(new[] { "Warning|Failed to find blueprint " + Fly + " | " }) != null, "a warning-only missing reference");
             Assert.True(SpellStateCheck.LoadProblem(new[] { "Warning|Unknown guid " + FlyBuff + " in save | " }) != null, "a warning naming a GUID");
             Assert.True(SpellStateCheck.LoadProblem(new[] { "Exception|LoadGameException: Player.PostLoad | " }) != null, "the game's load failure");
