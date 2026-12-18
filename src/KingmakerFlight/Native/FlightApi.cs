@@ -50,6 +50,7 @@ namespace KingmakerFlight.Native
             {
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
+                Controller.Changed += FlyDescent.OnControllerEvent;
                 Controller.Changed += EndOrdersOnRelease;
                 Controller.ReleaseStarting += EndOrdersOnRelease;
                 // A Fly flight in its descent keeps its source until the descent ends (FlyDescent, Sprint 13 stage C).

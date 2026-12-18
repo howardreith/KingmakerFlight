@@ -205,9 +205,10 @@ namespace KingmakerFlight.Native
         {
             // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
             // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
-            if (FlightPilot.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
-            // While the Fly spell's descent runs, the player's own move orders for that character are refused (stage C).
+            // While the Fly spell's descent runs, the player's own move orders for that character are refused, with the
+            // descent's reason before any other (stage C, Codex R1-F2).
             if (FlyDescent.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
+            if (FlightPilot.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
             catch (Exception) { }
             return true;
@@ -1498,6 +1499,8 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             if (!FlightInput.InOrdinaryPlay()) return "flight order cancelled: the game left ordinary play";
             if (state.Unit == null || state.Unit.Destroyed) return "flight order cancelled: the character is gone";
+            // The Fly spell's descent first, before the lost source it follows from (stage C, Codex R1-F2).
+            if (FlyDescent.Descending(state.Unit)) return "flight order cancelled: " + MagicalDescent.Refusal;
             if (!FlightApi.IsHeldAirborne(state.Unit)) return "flight order cancelled: the character is not airborne";
             if (SelectionKey() != state.Selection || !ReferenceEquals(Flyer(), state.Unit)) return "flight order cancelled: the selection changed";
             if (FlightInput.CurrentCombatMode() != state.Mode) return "flight order cancelled: the combat mode changed";

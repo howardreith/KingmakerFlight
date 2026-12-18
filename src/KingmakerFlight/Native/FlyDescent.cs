@@ -67,6 +67,16 @@ namespace KingmakerFlight.Native
         }
 
         private static readonly Dictionary<string, Descent> descents = new Dictionary<string, Descent>(StringComparer.Ordinal);
+
+        // The controller's own release announcement for each descending character (Codex R1-F6): its kind and detail.
+        private static readonly Dictionary<string, FlightEvent> releases = new Dictionary<string, FlightEvent>(StringComparer.Ordinal);
+
+        /// <summary>The controller's events: a release (or a pending one) of a descending character is kept for its outcome.</summary>
+        internal static void OnControllerEvent(FlightEvent e)
+        {
+            if (e == null || e.UnitId == null || !descents.ContainsKey(e.UnitId)) return;
+            if (e.Kind == "released" || e.Kind == "release-pending") releases[e.UnitId] = e;
+        }
         private static Listener listener;
 
         /// <summary>The last descent's record (tests and diagnostics): cause, start height, game seconds, frames, and how it ended.</summary>
@@ -208,12 +218,17 @@ namespace KingmakerFlight.Native
                 // Released by something else meanwhile (death, area change, unload, another writer): the descent is over.
                 if (FlightApi.Controller?.FlightSerial(d.UnitId) != d.Serial || d.Unit == null)
                 {
-                    // The flight has been let go: its outcome is what the release did. A placement still pending is waited
-                    // for; "landed" only once the character is on the ground and no longer held (Codex R1-F6).
-                    if (d.Unit != null && FlightApi.LandingPending(d.Unit) && d.PendingFrames++ < 600) continue;
-                    bool placed = d.Unit != null && !FlightApi.OwnedAltitude(d.Unit).HasValue && d.Unit.FlyHeight <= 0.001f && !FlightApi.LandingPending(d.Unit);
-                    Finish(d, d.Refused != null ? "stopped: " + d.Refused + "; released by the guarded release" + (placed ? ", on the ground" : ", placement not confirmed")
-                        : d.Bottom ? (placed ? "landed" : "released at the bottom, placement not confirmed") : "released by another cause");
+                    // The flight has been let go: its outcome is what the controller's release did, as it announced it. A
+                    // placement still pending is waited for; "landed" only for the free release of a lost source that
+                    // restored the carrier itself (no other writer, nothing left unchanged), with the character on the
+                    // ground and no longer held (Codex R1-F6).
+                    releases.TryGetValue(d.UnitId, out FlightEvent release);
+                    if (d.Unit != null && (FlightApi.LandingPending(d.Unit) || release?.Kind == "release-pending") && d.PendingFrames++ < 600) continue;
+                    bool restored = release != null && release.Kind == "released" && release.Detail == ReleaseReason.SourceLost.ToString();
+                    bool placed = restored && d.Unit != null && !FlightApi.OwnedAltitude(d.Unit).HasValue && d.Unit.FlyHeight <= 0.001f && !FlightApi.LandingPending(d.Unit);
+                    string detail = release == null ? "no release announced" : release.Kind + ": " + release.Detail;
+                    Finish(d, d.Refused != null ? "stopped: " + d.Refused + "; " + detail
+                        : d.Bottom ? (placed ? "landed" : "released at the bottom, not placed (" + detail + ")") : "released by another cause (" + detail + ")");
                     continue;
                 }
 
@@ -255,6 +270,7 @@ namespace KingmakerFlight.Native
         private static void Finish(Descent d, string how)
         {
             descents.Remove(d.UnitId);
+            releases.Remove(d.UnitId);
             // The game time the descent applied: the frames' game delta time. In turn-based combat the game's clock stands
             // still during a turn while its frames still pass game time (as a move does), so the clock alone would read 0.
             double clock = (Game.Instance?.TimeController?.GameTime.TotalSeconds ?? d.StartGameSeconds) - d.StartGameSeconds;
