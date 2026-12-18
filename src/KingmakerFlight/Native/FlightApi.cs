@@ -277,7 +277,7 @@ namespace KingmakerFlight.Native
         public static bool FlyEffectIsFlightSource(UnitEntityData unit)
         {
             var source = FlightSourceRegistry.ActiveSource(unit);
-            return source != null && FlySpell.SourceOf(source.Blueprint) != null;
+            return source != null && FlySpell.SourceOf(source) != null;
         }
 
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>

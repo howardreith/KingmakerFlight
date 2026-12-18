@@ -3013,6 +3013,18 @@ $script:RequiredChecks = @{
         'source play: toggling the Wings off during a sourced flight lands the flyer' = 1; 'source play: after the lost-source landing the flyer walks at least 1 m' = 1
         'source play: Dispel Magic on the airborne flyer removed the Mage Armor control' = 1; 'source play: the granted Wings feature added its activatable ability' = 1
     }
+    's13-spell-cast' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly cast setup: the stack''s Fly, Wizard and Sorcerer classes and a caster body resolved' = 1
+        'fly cast: a Wizard learns Fly through level-up' = 1; 'fly cast: the Wizard prepares Fly in a 3rd-level slot' = 1
+        'fly cast: a cancelled cast spends nothing and applies nothing' = 1
+        'fly cast: the Wizard''s cast spends one prepared slot and applies Fly for 5 minutes at caster level 5' = 1
+        'fly cast: the effect gives no flight in this stage and the target stays on the ground' = 1
+        'fly cast: a Sorcerer learns Fly through level-up' = 1
+        'fly cast: the Sorcerer''s self cast spends one 3rd-level use and applies Fly for 6 minutes at caster level 6' = 1
+        'fly cast: negative control: the buff added without a cast is not recognized' = 1
+        'fly cast: a real Dispel Magic removes the exact Fly instance' = 1
+    }
     's13-spell-survey' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly survey: requested before the library load' = 1; 'fly survey: registration' = 1; 'fly survey: library scanned' = 1

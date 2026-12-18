@@ -320,15 +320,27 @@ namespace KingmakerFlight.Native
             field.SetValue(target, value);
         }
 
-        /// <summary>The recognized spell whose buff this blueprint is, or null (Flight's own only as the exact registered object).</summary>
-        internal static SpellSource SourceOf(BlueprintBuff blueprint)
+        /// <summary>
+        /// The recognized spell this buff instance comes from, or null. The buff must be the recognized blueprint (Flight's
+        /// own only as the exact registered object) and must have been applied by that spell's own ability: Call of the Wild
+        /// applies the same FlyBuff from Mass Fly, Overland Flight and copies of Fly in other features, which are not this
+        /// spell and are not recognized; a buff added without a spell (no source ability) is not recognized either.
+        /// </summary>
+        internal static SpellSource SourceOf(Buff buff)
         {
+            BlueprintBuff blueprint = buff?.Blueprint;
+            SpellSource source = null;
             if (blueprint == null) return null;
-            if (Buff != null && ReferenceEquals(blueprint, Buff)) return SpellSources.FlightFly;
-            if (CallOfTheWildVerified && blueprint.AssetGuid == SpellSources.CallOfTheWildFly.BuffGuid
+            if (Buff != null && ReferenceEquals(blueprint, Buff)) source = SpellSources.FlightFly;
+            else if (CallOfTheWildVerified && blueprint.AssetGuid == SpellSources.CallOfTheWildFly.BuffGuid
                 && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(SpellSources.CallOfTheWildFly.BuffGuid), blueprint))
-                return SpellSources.CallOfTheWildFly;
-            return null;
+                source = SpellSources.CallOfTheWildFly;
+            if (source == null) return null;
+            BlueprintAbility spell;
+            try { spell = buff.Context?.SourceAbility; }
+            catch (Exception) { return null; }
+            return spell != null && spell.AssetGuid == source.AbilityGuid
+                && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.AbilityGuid), spell) ? source : null;
         }
 
         /// <summary>One live Fly effect on a unit: the exact buff instance and what the real cast gave it.</summary>
@@ -352,7 +364,7 @@ namespace KingmakerFlight.Native
             if (unit?.Descriptor?.Buffs == null) return found;
             foreach (Buff buff in unit.Descriptor.Buffs.Enumerable)
             {
-                SpellSource source = SourceOf(buff?.Blueprint);
+                SpellSource source = SourceOf(buff);
                 if (source == null) continue;
                 found.Add(new Effect
                 {
