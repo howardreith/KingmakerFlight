@@ -521,6 +521,24 @@ Rules: [FLY-SPELL.md](FLY-SPELL.md) (Flying on the spell). Results: [STAGE-B.md]
 | `s13-fly-play-open` | Out of combat:<br>• the recipient's bar shows the Fly command with its next order and time left; the caster's bar does not;<br>• a store of it keeps an empty slot and it still shows;<br>• with no Wings, the player's ascend takes off on the spell and climbs, the command is lit, and it lands with the spell going on;<br>• with Wings and Fly both on, the generic ascend takes the Wings, the Fly command refuses that flight, and after landing the command takes off on the spell;<br>• a second character's own Fly takes off on its own command at the same time, both at 60 ft;<br>• the airborne Sorcerer casts Fly on the Wizard (one use spent) and stays up;<br>• both land on their commands and move at the ground speed each had just before its takeoff |
 | `s13-fly-budget-open`, `s13-fly-budget-pilot-open` | Pilot off, then on (forced dice, the roll shown):<br>• the command takes off at 0.5 m; airborne the speed is 60 ft (6.096 m/s);<br>• on the flyer's turn, 1 m up costs 2 m and 1 m down 0.5 m (pilot on: the vertical climb's Fly check and its modifier shown);<br>• with a medium load 40 ft, light again 60 ft;<br>• a 3 m move with a 1 m climb approved with exactly its displayed total, charged that total within 15 cm, at 60 and 40 ft (medium armor);<br>• 10 cm short of that total, refused before the click with nothing spent;<br>• a fresh 3 s budget (18.288 m at 60 ft, 12.192 m at 40 ft): a level 10 m order travels and leaves the rest;<br>• the command lands for half the drop, the spell going on (same instance), and takes off again with no slot spent |
 
+| `s13-fly-unrequested-open` | Call of the Wild only, with no lab request: that mod's Fly verified and recognized when cast, Flight's own off, spell flight not admitted; no command, no source, the ascend and the direct takeoff refused; the Wings still fly |
+
+**Round 2 (Codex R1-F1..F11).** `s13-fly-play-open` also observes the command through the game's UI:
+- the slot the bar draws, the spell's own sprite, its light and drawn hover text;
+- UGUI press and release;
+- holds across an order, selection or effect change;
+- the drag refused, the unrelated shortcuts kept;
+- a one-free and a full bar;
+- the Wings icon beside the spell.
+
+The budget scenarios also measure, from a turn begun on the ground:
+- the takeoff at the spell's speed (exact, short, overload, explicit and generic, 1.5 m), and the threshold and the slow-flight check (pilot);
+- a hold across a turn, and a stale approval after a 60 to 40 ft change;
+- the whole move at 60 and 40 ft, and a stopped order;
+- under the pilot, a priced right-angle corner.
+
+**Verdicts.** `Get-FlyPlayProblems`, `Get-FlyBudgetProblems` and `Get-FlyUnrequestedProblems` read each scenario's own record for its stack. Their positive fixtures are Stage B's native records (`tests/runtime/fixtures/s13b`), and their negatives go through `Get-RunVerdict`.
+
 **Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, on both stacks.
 
 **Gate fixtures.** Stage B's cast records replace stage A's two cast fixtures (`tests/runtime/fixtures/s13`), sanitized by the same rule.
