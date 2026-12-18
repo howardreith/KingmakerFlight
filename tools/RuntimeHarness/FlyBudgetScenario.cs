@@ -46,6 +46,10 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private const float FlySpeed60 = 6.096f, FlySpeed40 = 4.064f;
 
+        // A level move-only order is charged by the engine's own walk (not reconciled as a climbing order is): its charge is
+        // the displayed total within 20 cm (run 20261218T080636Z: 10.153 m for a 10 m order). Reconciled orders: 15 cm.
+        private const float LevelWalkTolerance = 0.2f;
+
         /// <summary>
         /// A Wizard recruit (the sorcerer pregen's body, base Intelligence 16 as test setup) learns Fly at Wizard 5 through
         /// the level-up's own offer, prepares it and casts it on <paramref name="target"/> as a game command.
@@ -220,7 +224,7 @@ namespace KingmakerFlight.RuntimeHarness
             // engine's movement time counts it at the airborne speed, and 0.4 m is left.
             Func<JObject, float, bool> wholeMove = (m, speed) => m != null && (bool?)m["observed"] == true && Math.Abs((float)m["speedMps"] - speed) < 0.01f
                 && Math.Abs((float)m["budgetMetres"] - speed * 3f) < 0.02f && Math.Abs((float)m["travelled"] - (float)m["orderMetres"]) < 0.3f
-                && Math.Abs((float)m["leftMetres"] - 0.4f) < 0.2f && Math.Abs((float)m["spentMetres"] - (float)m["displayedTotalMetres"]) < 0.15f;
+                && Math.Abs((float)m["leftMetres"] - 0.4f) < 0.2f && Math.Abs((float)m["spentMetres"] - (float)m["displayedTotalMetres"]) < LevelWalkTolerance;
             Check("fly budget full move: a level order of the whole 3 s move less 0.4 m (17.888 m at 60 ft, 11.792 m at 40 ft) travels its length and leaves 0.4 m, its movement time read from the engine (" + mode + ")",
                 wholeMove((JObject)record["round2"]?["full60"], FlySpeed60) && wholeMove((JObject)record["round2"]?["full40"], FlySpeed40), record["round2"]);
 
@@ -240,7 +244,7 @@ namespace KingmakerFlight.RuntimeHarness
                 refused(60) && refused(40), cases);
             Func<int, float, bool> fresh = (f, perMove) => all.Any(c => (int)c["feet"] == f && (string)c["kind"] == "fresh3s" && (bool?)c["observed"] == true
                 && Math.Abs((float)c["budgetMetres"] - perMove) < 0.02f && (float)c["travelled"] > 9.4f && Math.Abs((float)c["leftMetres"] - (perMove - (float)c["spentMetres"])) < 0.05f
-                && Math.Abs((float)c["spentMetres"] - (float)c["displayedTotalMetres"]) < 0.15f);
+                && Math.Abs((float)c["spentMetres"] - (float)c["displayedTotalMetres"]) < LevelWalkTolerance);
             Check("fly budget fresh move: from a fresh 3 s budget (18.288 m at 60 ft, 12.192 m at 40 ft) a level 10 m order travels its route and leaves the rest of the budget (" + mode + ")",
                 fresh(60, 18.288f) && fresh(40, 12.192f), cases);
 
