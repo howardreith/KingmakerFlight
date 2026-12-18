@@ -1499,13 +1499,13 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             if (!FlightInput.InOrdinaryPlay()) return "flight order cancelled: the game left ordinary play";
             if (state.Unit == null || state.Unit.Destroyed) return "flight order cancelled: the character is gone";
-            // The Fly spell's descent first, before the lost source it follows from (stage C, Codex R1-F2).
-            if (FlyDescent.Descending(state.Unit)) return "flight order cancelled: " + MagicalDescent.Refusal;
             if (!FlightApi.IsHeldAirborne(state.Unit)) return "flight order cancelled: the character is not airborne";
             if (SelectionKey() != state.Selection || !ReferenceEquals(Flyer(), state.Unit)) return "flight order cancelled: the selection changed";
             if (FlightInput.CurrentCombatMode() != state.Mode) return "flight order cancelled: the combat mode changed";
             if (!ReferenceEquals(CurrentTurn(), state.Turn)) return "flight order cancelled: the turn changed";
-            if (FlightSourceRegistry.ActiveSource(state.Unit) == null) return "flight order cancelled: " + FlightController.SourceEndedDuring;
+            // During the Fly spell's descent the aim is not cancelled for the lost source it follows from: it stays, and its
+            // quote refuses it with the descent's reason, before any other (stage C, Codex R1-F2).
+            if (!FlyDescent.Descending(state.Unit) && FlightSourceRegistry.ActiveSource(state.Unit) == null) return "flight order cancelled: " + FlightController.SourceEndedDuring;
             return null;
         }
 
