@@ -1,0 +1,1366 @@
+{
+ "scenario": "s13-air-retry-write",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [],
+  "loadedMods": [
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "assemblySha256": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+  "active": true,
+  "pilot": false,
+  "destinations": false,
+  "override": false
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "data": {
+    "requestedMods": [],
+    "loadedMods": [
+     "KingmakerFlight",
+     "KingmakerFlightHarness"
+    ],
+    "stagedModsMatch": [],
+    "stackMatchesReceipt": true
+   }
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 492,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.008,
+    "y": 1.40839732,
+    "z": -2.402,
+    "view": [
+     20.008,
+     1.4084,
+     -2.402
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_01",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "not posed",
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: spell cast",
+   "passed": true,
+   "data": {
+    "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 21,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "Flight|KingmakerFlightFlyBuff|u6|5|299.085|True|False|True|True|-195275648"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0
+   }
+  },
+  {
+   "name": "save: sourced takeoff",
+   "passed": true,
+   "data": "Flight Tester|TakeOff|flying at 0.5 m."
+  },
+  {
+   "name": "save: descent save refused",
+   "passed": true,
+   "data": {
+    "shortened": true,
+    "heightAtRequest": 2.5,
+    "message": "Flight could not save here. Stop on clear ground and land before saving.",
+    "stillDescending": true,
+    "descent": {
+     "bound": "KingmakerFlightFlyBuff#1",
+     "boundEffect": null,
+     "heightBefore": 2.00364327,
+     "samples": [
+      [
+       818,
+       0.03807,
+       43242.013,
+       20.25,
+       10.75,
+       2.5,
+       2.5,
+       2.5,
+       1,
+       true,
+       false
+      ],
+      [
+       819,
+       0.04,
+       43242.053,
+       20.25,
+       10.75,
+       2.384,
+       2.384,
+       2.384,
+       1,
+       true,
+       false
+      ],
+      [
+       820,
+       0.01947,
+       43242.072,
+       20.25,
+       10.75,
+       2.262,
+       2.262,
+       2.262,
+       1,
+       true,
+       false
+      ],
+      [
+       821,
+       0.0273,
+       43242.099,
+       20.25,
+       10.75,
+       2.2027,
+       2.2027,
+       2.2027,
+       1,
+       true,
+       false
+      ],
+      [
+       822,
+       0.038,
+       43242.137,
+       20.25,
+       10.75,
+       2.1195,
+       2.1195,
+       2.1195,
+       1,
+       true,
+       false
+      ],
+      [
+       823,
+       0.01473,
+       43242.152,
+       20.25,
+       10.75,
+       2.0036,
+       2.0036,
+       2.0036,
+       1,
+       true,
+       false
+      ],
+      [
+       824,
+       0.02302,
+       43242.175,
+       20.25,
+       10.75,
+       1.9587,
+       1.9587,
+       1.9587,
+       1,
+       true,
+       false
+      ],
+      [
+       825,
+       0.0372,
+       43242.212,
+       20.25,
+       10.75,
+       1.8886,
+       1.8886,
+       1.8886,
+       1,
+       true,
+       false
+      ],
+      [
+       826,
+       0.03935,
+       43242.251,
+       20.25,
+       10.75,
+       1.7752,
+       1.7752,
+       1.7752,
+       1,
+       true,
+       false
+      ],
+      [
+       827,
+       0.03669,
+       43242.288,
+       20.25,
+       10.75,
+       1.6552,
+       1.6552,
+       1.6552,
+       1,
+       true,
+       false
+      ],
+      [
+       828,
+       0.03689,
+       43242.325,
+       20.25,
+       10.75,
+       1.5434,
+       1.5434,
+       1.5434,
+       1,
+       true,
+       false
+      ],
+      [
+       829,
+       0.03919,
+       43242.364,
+       20.25,
+       10.75,
+       1.4309,
+       1.4309,
+       1.4309,
+       1,
+       true,
+       false
+      ],
+      [
+       830,
+       0.03874,
+       43242.403,
+       20.25,
+       10.75,
+       1.3115,
+       1.3115,
+       1.3115,
+       1,
+       true,
+       false
+      ],
+      [
+       831,
+       0.0389,
+       43242.442,
+       20.25,
+       10.75,
+       1.1934,
+       1.1934,
+       1.1934,
+       1,
+       true,
+       false
+      ],
+      [
+       832,
+       0.03914,
+       43242.481,
+       20.25,
+       10.75,
+       1.0749,
+       1.0749,
+       1.0749,
+       1,
+       true,
+       false
+      ],
+      [
+       833,
+       0.03813,
+       43242.519,
+       20.25,
+       10.75,
+       0.9556,
+       0.9556,
+       0.9556,
+       1,
+       true,
+       false
+      ],
+      [
+       834,
+       0.03618,
+       43242.555,
+       20.25,
+       10.75,
+       0.8393,
+       0.8393,
+       0.8393,
+       1,
+       true,
+       false
+      ],
+      [
+       835,
+       0.04,
+       43242.595,
+       20.25,
+       10.75,
+       0.7291,
+       0.7291,
+       0.7291,
+       1,
+       true,
+       false
+      ],
+      [
+       836,
+       0.03868,
+       43242.634,
+       20.25,
+       10.75,
+       0.6071,
+       0.6071,
+       0.6071,
+       1,
+       true,
+       false
+      ],
+      [
+       837,
+       0.03837,
+       43242.672,
+       20.25,
+       10.75,
+       0.4892,
+       0.4892,
+       0.4892,
+       1,
+       true,
+       false
+      ],
+      [
+       838,
+       0.03855,
+       43242.711,
+       20.25,
+       10.75,
+       0.3723,
+       0.3723,
+       0.3723,
+       1,
+       true,
+       false
+      ],
+      [
+       839,
+       0.03894,
+       43242.75,
+       20.25,
+       10.75,
+       0.2548,
+       0.2548,
+       0.2548,
+       1,
+       true,
+       false
+      ],
+      [
+       840,
+       0.0385,
+       43242.789,
+       20.25,
+       10.75,
+       0.1361,
+       0.1361,
+       0.1361,
+       1,
+       true,
+       false
+      ],
+      [
+       841,
+       0.03974,
+       43242.829,
+       20.25,
+       10.75,
+       0.0187,
+       0.0187,
+       0.0187,
+       1,
+       true,
+       false
+      ],
+      [
+       842,
+       0.03905,
+       43242.868,
+       20.25,
+       10.75,
+       0.0,
+       -1.0,
+       0.0,
+       -1,
+       true,
+       false
+      ],
+      [
+       843,
+       0.04,
+       43242.908,
+       20.25,
+       10.75,
+       0.0,
+       -1.0,
+       0.0,
+       -1,
+       false,
+       false
+      ],
+      [
+       844,
+       0.01777,
+       43242.926,
+       20.25,
+       10.75,
+       0.0,
+       -1.0,
+       0.0,
+       -1,
+       false,
+       false
+      ],
+      [
+       845,
+       0.01406,
+       43242.94,
+       20.25,
+       10.75,
+       0.0,
+       -1.0,
+       0.0,
+       -1,
+       false,
+       false
+      ],
+      [
+       846,
+       0.02142,
+       43242.961,
+       20.25,
+       10.75,
+       0.0,
+       -1.0,
+       0.0,
+       -1,
+       false,
+       false
+      ]
+     ],
+     "derived": {
+      "samples": 29,
+      "samplesBeforeRemoval": 0,
+      "removalFrame": 818,
+      "releaseFrame": 842,
+      "from": 2.5,
+      "lastHeightBeforeRelease": 0.0187,
+      "supportAtRelease": 0.0,
+      "durationGameSeconds": 0.8548,
+      "expectedGameSeconds": 0.8202,
+      "metresPerSecond": 2.9248,
+      "frameQuantum": 0.04,
+      "frames": 24,
+      "maxStep": 0.122,
+      "maxDrift": 0.0,
+      "monotonic": true,
+      "pausedFrames": 0,
+      "pausedChange": 0.0,
+      "serialKept": true
+     },
+     "from": 1.95874071,
+     "reportedGameSeconds": 0.854,
+     "measuredGameSeconds": 0.8548,
+     "expectedGameSeconds": 0.6426315,
+     "monotonic": true,
+     "drift": 0.0,
+     "grounded": true,
+     "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.854|clock 0.855|frames 24|expected 0.820"
+    }
+   }
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 853,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 1.40839732,
+    "z": 10.75,
+    "view": [
+     20.25,
+     1.4084,
+     10.75
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "not posed",
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 916,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 1.40839732,
+    "z": 10.75,
+    "view": [
+     20.25,
+     1.4084,
+     10.75
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "not posed",
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "data": {
+    "file": "Manual_2_FLIGHT_S13_RETRY.zks",
+    "sha256": "9ee3fd9ded66202012ccb01632eeca10068617fcebad5a4715c2832cedca9ee5",
+    "bytes": 794963,
+    "problem": null,
+    "frame": 916
+   }
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "data": null
+  }
+ ],
+ "trial": {
+  "writer": "",
+  "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+  "inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+  "first": {
+   "unit": "u1",
+   "frame": 492,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "companion": {
+   "unit": "u3",
+   "frame": 492,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "countedHash": "493f6ca8afc014b121c53f73d2b183a688d2455841e384270a48513a355c5aba",
+  "idle": {
+   "unit": "u1",
+   "frame": 502,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "flyCast": {
+   "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+   "recruit-wizard": {
+    "blueprint": "StartGameSorcererPregenUnit",
+    "name": "Baron",
+    "gender": "Male",
+    "inParty": true,
+    "view": true,
+    "armour": null
+   },
+   "wizardLevels": [
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 1,
+     "classLevel": 1
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 2,
+     "classLevel": 2
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 3,
+     "classLevel": 3
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 4,
+     "classLevel": 4
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 5,
+     "classLevel": 5,
+     "listLevel": 3,
+     "list": "WizardSpellList",
+     "offeredAtLevel3": true,
+     "level3Choices": 21,
+     "selected": true
+    }
+   ],
+   "cast": {
+    "result": "Success",
+    "effects": [
+     "Flight|KingmakerFlightFlyBuff|u6|5|299.085|True|False|True|True|-195275648"
+    ],
+    "slotsLeft": 0
+   },
+   "wizardSlotsLeft": 0
+  },
+  "wizardAt": [
+   18.75,
+   1.4084,
+   9.75
+  ],
+  "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+  "climb": null,
+  "descentProbe": {
+   "shortened": true,
+   "heightAtRequest": 2.5,
+   "message": "Flight could not save here. Stop on clear ground and land before saving.",
+   "stillDescending": true,
+   "descent": {
+    "bound": "KingmakerFlightFlyBuff#1",
+    "boundEffect": null,
+    "heightBefore": 2.00364327,
+    "samples": [
+     [
+      818,
+      0.03807,
+      43242.013,
+      20.25,
+      10.75,
+      2.5,
+      2.5,
+      2.5,
+      1,
+      true,
+      false
+     ],
+     [
+      819,
+      0.04,
+      43242.053,
+      20.25,
+      10.75,
+      2.384,
+      2.384,
+      2.384,
+      1,
+      true,
+      false
+     ],
+     [
+      820,
+      0.01947,
+      43242.072,
+      20.25,
+      10.75,
+      2.262,
+      2.262,
+      2.262,
+      1,
+      true,
+      false
+     ],
+     [
+      821,
+      0.0273,
+      43242.099,
+      20.25,
+      10.75,
+      2.2027,
+      2.2027,
+      2.2027,
+      1,
+      true,
+      false
+     ],
+     [
+      822,
+      0.038,
+      43242.137,
+      20.25,
+      10.75,
+      2.1195,
+      2.1195,
+      2.1195,
+      1,
+      true,
+      false
+     ],
+     [
+      823,
+      0.01473,
+      43242.152,
+      20.25,
+      10.75,
+      2.0036,
+      2.0036,
+      2.0036,
+      1,
+      true,
+      false
+     ],
+     [
+      824,
+      0.02302,
+      43242.175,
+      20.25,
+      10.75,
+      1.9587,
+      1.9587,
+      1.9587,
+      1,
+      true,
+      false
+     ],
+     [
+      825,
+      0.0372,
+      43242.212,
+      20.25,
+      10.75,
+      1.8886,
+      1.8886,
+      1.8886,
+      1,
+      true,
+      false
+     ],
+     [
+      826,
+      0.03935,
+      43242.251,
+      20.25,
+      10.75,
+      1.7752,
+      1.7752,
+      1.7752,
+      1,
+      true,
+      false
+     ],
+     [
+      827,
+      0.03669,
+      43242.288,
+      20.25,
+      10.75,
+      1.6552,
+      1.6552,
+      1.6552,
+      1,
+      true,
+      false
+     ],
+     [
+      828,
+      0.03689,
+      43242.325,
+      20.25,
+      10.75,
+      1.5434,
+      1.5434,
+      1.5434,
+      1,
+      true,
+      false
+     ],
+     [
+      829,
+      0.03919,
+      43242.364,
+      20.25,
+      10.75,
+      1.4309,
+      1.4309,
+      1.4309,
+      1,
+      true,
+      false
+     ],
+     [
+      830,
+      0.03874,
+      43242.403,
+      20.25,
+      10.75,
+      1.3115,
+      1.3115,
+      1.3115,
+      1,
+      true,
+      false
+     ],
+     [
+      831,
+      0.0389,
+      43242.442,
+      20.25,
+      10.75,
+      1.1934,
+      1.1934,
+      1.1934,
+      1,
+      true,
+      false
+     ],
+     [
+      832,
+      0.03914,
+      43242.481,
+      20.25,
+      10.75,
+      1.0749,
+      1.0749,
+      1.0749,
+      1,
+      true,
+      false
+     ],
+     [
+      833,
+      0.03813,
+      43242.519,
+      20.25,
+      10.75,
+      0.9556,
+      0.9556,
+      0.9556,
+      1,
+      true,
+      false
+     ],
+     [
+      834,
+      0.03618,
+      43242.555,
+      20.25,
+      10.75,
+      0.8393,
+      0.8393,
+      0.8393,
+      1,
+      true,
+      false
+     ],
+     [
+      835,
+      0.04,
+      43242.595,
+      20.25,
+      10.75,
+      0.7291,
+      0.7291,
+      0.7291,
+      1,
+      true,
+      false
+     ],
+     [
+      836,
+      0.03868,
+      43242.634,
+      20.25,
+      10.75,
+      0.6071,
+      0.6071,
+      0.6071,
+      1,
+      true,
+      false
+     ],
+     [
+      837,
+      0.03837,
+      43242.672,
+      20.25,
+      10.75,
+      0.4892,
+      0.4892,
+      0.4892,
+      1,
+      true,
+      false
+     ],
+     [
+      838,
+      0.03855,
+      43242.711,
+      20.25,
+      10.75,
+      0.3723,
+      0.3723,
+      0.3723,
+      1,
+      true,
+      false
+     ],
+     [
+      839,
+      0.03894,
+      43242.75,
+      20.25,
+      10.75,
+      0.2548,
+      0.2548,
+      0.2548,
+      1,
+      true,
+      false
+     ],
+     [
+      840,
+      0.0385,
+      43242.789,
+      20.25,
+      10.75,
+      0.1361,
+      0.1361,
+      0.1361,
+      1,
+      true,
+      false
+     ],
+     [
+      841,
+      0.03974,
+      43242.829,
+      20.25,
+      10.75,
+      0.0187,
+      0.0187,
+      0.0187,
+      1,
+      true,
+      false
+     ],
+     [
+      842,
+      0.03905,
+      43242.868,
+      20.25,
+      10.75,
+      0.0,
+      -1.0,
+      0.0,
+      -1,
+      true,
+      false
+     ],
+     [
+      843,
+      0.04,
+      43242.908,
+      20.25,
+      10.75,
+      0.0,
+      -1.0,
+      0.0,
+      -1,
+      false,
+      false
+     ],
+     [
+      844,
+      0.01777,
+      43242.926,
+      20.25,
+      10.75,
+      0.0,
+      -1.0,
+      0.0,
+      -1,
+      false,
+      false
+     ],
+     [
+      845,
+      0.01406,
+      43242.94,
+      20.25,
+      10.75,
+      0.0,
+      -1.0,
+      0.0,
+      -1,
+      false,
+      false
+     ],
+     [
+      846,
+      0.02142,
+      43242.961,
+      20.25,
+      10.75,
+      0.0,
+      -1.0,
+      0.0,
+      -1,
+      false,
+      false
+     ]
+    ],
+    "derived": {
+     "samples": 29,
+     "samplesBeforeRemoval": 0,
+     "removalFrame": 818,
+     "releaseFrame": 842,
+     "from": 2.5,
+     "lastHeightBeforeRelease": 0.0187,
+     "supportAtRelease": 0.0,
+     "durationGameSeconds": 0.8548,
+     "expectedGameSeconds": 0.8202,
+     "metresPerSecond": 2.9248,
+     "frameQuantum": 0.04,
+     "frames": 24,
+     "maxStep": 0.122,
+     "maxDrift": 0.0,
+     "monotonic": true,
+     "pausedFrames": 0,
+     "pausedChange": 0.0,
+     "serialKept": true
+    },
+    "from": 1.95874071,
+    "reportedGameSeconds": 0.854,
+    "measuredGameSeconds": 0.8548,
+    "expectedGameSeconds": 0.6426315,
+    "monotonic": true,
+    "drift": 0.0,
+    "grounded": true,
+    "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.854|clock 0.855|frames 24|expected 0.820"
+   }
+  },
+  "before": {
+   "unit": "u1",
+   "frame": 853,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.40839732,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.4084,
+    10.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "other": {
+   "unit": "u3",
+   "frame": 853,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "after": {
+   "unit": "u1",
+   "frame": 916,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.40839732,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.4084,
+    10.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "frames": 8,
+  "settled": true,
+  "archive": {
+   "file": "Manual_2_FLIGHT_S13_RETRY.zks",
+   "sha256": "9ee3fd9ded66202012ccb01632eeca10068617fcebad5a4715c2832cedca9ee5",
+   "bytes": 794963,
+   "problem": null,
+   "frame": 916
+  },
+  "requests": 1,
+  "prepared": 1,
+  "denied": 0,
+  "loadErrors": []
+ },
+ "teardown": {
+  "grounded": true
+ },
+ "stages": []
+}

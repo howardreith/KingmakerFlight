@@ -160,7 +160,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 // Match the route walked by the removal reader, without
                 // granting Wings or ever flying this character.
-                Game.Instance.IsPaused = false;
+                TrialUnpause();
                 flyer.Position = AisleHome;
                 yield return Seconds(.8f);
                 RequireSave("never flown", product.ActiveFlightSource(flyer) == null && product.OwnedCount == 0);
@@ -189,7 +189,7 @@ namespace KingmakerFlight.RuntimeHarness
                 var control = Game.Instance.EntityCreator.RecruitNPC(npc, pregen);
                 control.GroupId = "<directly-controllable-unit>";
                 control.UpdateGroup();
-                Game.Instance.IsPaused = false;
+                TrialUnpause();
                 yield return Seconds(2f);
                 RequireSave("recruited control", Game.Instance.Player.Party.Contains(control) && control.View != null);
                 yield return WorldStart(second, AisleGoal + new Vector3(-.625f, 0, .375f), "companion");
@@ -311,7 +311,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator LoadedPlay(float first)
         {
-            Game.Instance.IsPaused = false;
+            TrialUnpause();
             Select(flyer);
             Focus(flyer);
             yield return Frames(10);
@@ -500,14 +500,104 @@ namespace KingmakerFlight.RuntimeHarness
             finally { UnityEngine.Object.Destroy(clock); }
         }
 
+        /// <summary>The save trials' unpause, recorded as the harness's own change so the teardown can put the pause back.</summary>
+        private void TrialUnpause()
+        {
+            if (Game.Instance.IsPaused) pauseChange.Record(true, false);
+            Game.Instance.IsPaused = false;
+        }
+
+        /// <summary>
+        /// The save trials' teardown (Codex R1-F5 of stage D). Each party member is its own best-effort step: it is read, and
+        /// released when the product owns its flight; a failed read or release is recorded on that member and never skips
+        /// the others. A release runs on game frames, so a paused game is unpaused for it as a recorded harness change. Each
+        /// member's grounding is then verified within a bounded wait and recorded. Only a pause the harness changed and that
+        /// still stands is undone, and the undo is read back. What the product does not own (another writer's flight, a pause
+        /// changed after the harness's) is left as it is, and the teardown is then not grounded.
+        /// </summary>
         private IEnumerator TrialCleanup(JObject record)
         {
-            if (product != null && Game.Instance.Player != null)
-                foreach (var u in Game.Instance.Player.Party.ToArray())
-                    if (product.OwnedAltitude(u).HasValue) product.Land(u);
-            yield return Frames(6);
-            record["grounded"] = flyer?.View != null && (bool)Snapshot(flyer, 0)["ok"] &&
-                (Removal ? NoFlight() : product != null && product.OwnedCount == 0 && product.PendingReleaseCount == 0);
+            var members = new System.Collections.Generic.List<UnitEntityData>();
+            var participants = new JArray();
+            record["participants"] = participants;
+            Attempt(record, "readParty", () => members.AddRange(Game.Instance.Player.Party.Where(u => u != null)));
+            record["pausedAtStart"] = PausedNow();
+            if (PausedNow() == true) Attempt(record, "unpauseForRelease", TrialUnpause);
+            var entries = new JObject[members.Count];
+            for (int i = 0; i < members.Count; i++)
+            {
+                UnitEntityData u = members[i];
+                var entry = new JObject();
+                entries[i] = entry;
+                participants.Add(entry);
+                Attempt(entry, "read", () =>
+                {
+                    entry["unit"] = u.UniqueId;
+                    entry["carrierBefore"] = u.FlyHeight;
+                    entry["ownedBefore"] = Removal ? null : product?.OwnedAltitude(u);
+                });
+                if (entry["ownedBefore"] != null && entry["ownedBefore"].Type != JTokenType.Null)
+                    Attempt(entry, "release", () => entry["released"] = product.Land(u));
+                else if (entry["carrierBefore"] != null && (float)entry["carrierBefore"] != 0f)
+                    entry["foreign"] = "airborne without a product flight: left as it is";
+            }
+
+            float waited = 0f;
+            while (true)
+            {
+                bool all = true;
+                for (int i = 0; i < members.Count; i++) all &= VerifyGrounded(members[i], entries[i]);
+                if (all || waited >= 5f) break;
+                waited += .25f;
+                yield return new WaitForSecondsRealtime(.25f);
+            }
+
+            record["waitedSeconds"] = waited;
+            bool pauseUndone = false;
+            Attempt(record, "restorePause", () =>
+            {
+                pauseUndone = HarnessUndo.Begin(pauseChange, () => Game.Instance.IsPaused, SetPaused);
+                record["pauseUndone"] = pauseUndone;
+            });
+            if (pauseUndone)
+            {
+                for (float w = 0f; w < 2f && PausedNow() != pauseChange.Before; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+            }
+
+            Attempt(record, "verifyPause", () =>
+            {
+                record["paused"] = Game.Instance.IsPaused;
+                string error = HarnessUndo.Verify(pauseChange, pauseUndone, () => Game.Instance.IsPaused, "pause");
+                if (pauseUndone) record["pauseRestoredToCaptured"] = error == null;
+                if (error != null) throw new InvalidOperationException(error);
+            });
+            bool flyerOk = false, recordsEmpty = false;
+            Attempt(record, "verifyFlyer", () => flyerOk = flyer?.View != null && (bool)Snapshot(flyer, 0)["ok"]);
+            Attempt(record, "verifyProduct", () => recordsEmpty = Removal ? NoFlight() : product != null && product.OwnedCount == 0 && product.PendingReleaseCount == 0);
+            record["grounded"] = members.Count > 0 && entries.All(e => (bool?)e["grounded"] == true) && flyerOk && recordsEmpty;
+        }
+
+        /// <summary>One member's grounding: no carrier height, no product flight, the view on the entity. Recorded on its entry.</summary>
+        private bool VerifyGrounded(UnitEntityData u, JObject entry)
+        {
+            try
+            {
+                float? owned = Removal ? null : product?.OwnedAltitude(u);
+                float delta = u.View != null ? (u.Position - u.View.transform.position).magnitude : float.PositiveInfinity;
+                bool grounded = u.View != null && u.FlyHeight == 0f && !owned.HasValue && delta <= .05f;
+                entry["carrier"] = u.FlyHeight;
+                entry["owned"] = owned;
+                entry["viewDelta"] = float.IsInfinity(delta) ? null : (float?)delta;
+                entry["grounded"] = grounded;
+                entry["verifiedFrame"] = Time.frameCount;
+                return grounded;
+            }
+            catch (Exception exception)
+            {
+                entry["verify"] = "failed: " + exception.Message;
+                entry["grounded"] = false;
+                return false;
+            }
         }
     }
 }

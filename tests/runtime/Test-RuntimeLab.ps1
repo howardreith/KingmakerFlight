@@ -2326,6 +2326,146 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-unrequested-open.cotw' { param($r) $r.modStack.requestedMods = @() } 'the negative control on Flight alone'
     }
 
+    Test-Case 'the Stage D verdicts read the cast, the actors, the passage, the descent, the probe, the transfer and the teardown, not only the labels' {
+        param($lab)
+        # The positive fixtures are Stage D's native records on its final build (tests/runtime/fixtures/s13d), sanitized as
+        # the Stage A fixtures are: the airborne writer and reader of each stack, the retry writer of each stack, the removal
+        # and the return (Call of the Wild) and the practice (Flight alone).
+        $dir = Join-Path $PSScriptRoot 'fixtures/s13d'
+        # Those records predate round 2's teardown record (Codex R1-F5): each is given the record that teardown writes when
+        # all of its own actors were read and verified on the ground with nothing to release. The requalified records carry
+        # their own and replace this when they are sanitized as fixtures.
+        function Teardown($Result) {
+            if ($null -ne $Result.teardown.PSObject.Properties['participants']) { return }
+            $members = @(foreach ($a in 'first', 'companion', 'third') {
+                $u = Get-OptionalValue $Result @('trial', $a, 'unit')
+                if ($u) { [pscustomobject]@{ unit = [string] $u; read = 'done'; carrierBefore = 0.0; ownedBefore = $null; grounded = $true; carrier = 0.0; owned = $null; viewDelta = 0.0; verifiedFrame = 1 } }
+            })
+            $Result.teardown = [pscustomobject]@{ participants = $members; readParty = 'done'; pausedAtStart = $false; waitedSeconds = 0.0; restorePause = 'done'; pauseUndone = $false
+                verifyPause = 'done'; paused = $false; verifyFlyer = 'done'; verifyProduct = 'done'; grounded = $true }
+        }
+        function Load([string] $Name) { $r = Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json; Teardown $r; return $r }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        function Verdict($Result) {
+            $Result | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation -Force
+            return Get-RunVerdict ([string] $Result.scenario) $Result ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        }
+        function Fails([string] $Name, [scriptblock] $Change, [string] $What) {
+            $r = Load $Name
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        # One field of an effect line replaced (owner|buff|caster|level|seconds|active|suppressed|spell|dispellable|instance).
+        function Effect([string] $Line, [int] $Field, [string] $Value) { $f = $Line -split '\|'; $f[$Field] = $Value; return $f -join '|' }
+        $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
+        Assert-That ($names.Count -eq 9) "expected Stage D's 9 native records, found $($names.Count)"
+        foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
+
+        # Missing, null and empty observations.
+        Fails 's13-air-read.solo' { param($r) $r.trial.PSObject.Properties.Remove('passage') } 'a reader without its passage'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.PSObject.Properties.Remove('descent') } 'a reader without its descent'
+        Fails 's13-air-read.solo' { param($r) $r.trial.descent = $null } 'a null descent'
+        Fails 's13-air-read.solo' { param($r) $r.trial.effectAfterLoad = $null } 'a null resumed effect'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.effectAfterLoad = @() } 'no resumed effect'
+        Fails 's13-air-read.solo' { param($r) $r.trial.passage.samples = @() } 'a passage without samples'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.passage.continuous = $false } 'a broken passage'
+        Fails 's13-air-read.solo' { param($r) $r.trial.lit = $null } 'no lit command'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.unlit = '6|Fly|Click to take off|False' } 'a command left after the spell'
+        Fails 's13-air-write.solo' { param($r) $r.trial.flyCast.cast.effects = @() } 'a cast without its effect'
+        Fails 's13-air-write.cotw' { param($r) $r.trial.flyCast.cast.slotsLeft = 1 } 'a cast that spent no slot'
+        Fails 's13-air-write.solo' { param($r) $r.trial.PSObject.Properties.Remove('third') } 'a writer without its Wizard'
+        Fails 's13-air-retry-write.solo' { param($r) $r.trial.PSObject.Properties.Remove('descentProbe') } 'a retry without its probe'
+        Fails 's13-air-retry-write.cotw' { param($r) $r.trial.descentProbe.descent.samples = $null } 'a probe descent without samples'
+        Fails 's13-air-practice.solo' { param($r) $r.trial.practice.PSObject.Properties.Remove('beforeCleanup') } 'a practice without its state before cleanup'
+        Fails 's13-air-practice.solo' { param($r) $r.trial.practice.hardwareAssessed = 'False' } 'a practice whose hardware flag is not a measured boolean'
+        Fails 's13-air-absent-write.cotw' { param($r) $r.trial.effectAfterLoad = $null } 'a removal without its effect read'
+        Fails 's13-air-return-read.cotw' { param($r) $r.trial.land = '' } 'a return without its landing'
+        # Stale: a changed expiry (a fresh duration, or a clock the command does not show).
+        Fails 's13-air-read.solo' { param($r) $r.trial.effectAfterLoad = @(Effect $r.trial.effectAfterLoad[0] 4 '300') } 'a fresh duration after the load'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.effectAfterLoad = @(Effect $r.trial.effectAfterLoad[0] 4 '250.5') } 'an expiry the command does not show'
+        Fails 's13-air-practice.solo' { param($r) $r.trial.effect = @(Effect $r.trial.effect[0] 4 '280') } 'a practice effect on another clock'
+        Fails 's13-air-return-read.cotw' { param($r) $r.trial.effectAfterLoad = @(Effect $r.trial.effectAfterLoad[0] 4 '299.9') } 'a fresh duration after the return'
+        Fails 's13-air-read.solo' { param($r) $r.trial.effectAfterLoad = @(Effect $r.trial.effectAfterLoad[0] 3 '6') } 'another caster level after the load'
+        # Wrong actors.
+        Fails 's13-air-read.solo' { param($r) $r.trial.effectAfterLoad = @(Effect $r.trial.effectAfterLoad[0] 2 $r.trial.first.unit) } 'a resumed effect cast by its recipient'
+        Fails 's13-air-write.cotw' { param($r) $r.trial.flyCast.cast.effects = @(Effect $r.trial.flyCast.cast.effects[0] 2 $r.trial.companion.unit) } 'a cast by the companion, not the Wizard'
+        Fails 's13-air-retry-write.solo' { param($r) $r.trial.flyCast.cast.effects = @(Effect $r.trial.flyCast.cast.effects[0] 2 $r.trial.first.unit) } 'a retry cast by its recipient'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.beforeTravel.unit = $r.trial.companion.unit } 'the companion''s snapshot as the height change'
+        Fails 's13-air-read.solo' { param($r) $r.trial.companionAfterDescent.unit = $r.trial.first.unit } 'the main character as the companion after the descent'
+        Fails 's13-air-read.solo' { param($r) $r.trial.otherLanded.unit = $r.trial.third.unit } 'the Wizard as the landed companion'
+        Fails 's13-air-write.solo' { param($r) $r.trial.third.unit = $r.trial.first.unit } 'the main character as the Wizard'
+        Fails 's13-air-write.cotw' { param($r) $r.trial.other.active = 'FlyBuff'; $r.trial.other.source = 'FlyBuff#1' } 'the companion saved on the spell, not its Wings'
+        Fails 's13-air-read.solo' { param($r) $r.trial.walk.unit = $r.trial.companion.unit } 'the companion''s walk'
+        # Wrong stack.
+        Fails 's13-air-read.cotw' { param($r) $r.modStack.requestedMods = @() } 'Call of the Wild''s effect on Flight alone'
+        Fails 's13-air-write.solo' { param($r) $r.modStack.requestedMods = @('CallOfTheWild') } 'Flight''s effect credited to Call of the Wild'
+        Fails 's13-air-absent-write.cotw' { param($r) $r.modStack.requestedMods = @() } 'the removal on Flight alone'
+        Fails 's13-air-return-read.cotw' { param($r) $r.modStack.requestedMods = @() } 'the return on Flight alone'
+        Fails 's13-air-read.solo' { param($r) $r.trial.first.active = 'BuffWingsDraconicRed'; $r.trial.first.source = 'BuffWingsDraconicRed#2' } 'a reader resumed on Wings'
+        # The descent and the probe.
+        Fails 's13-air-read.solo' { param($r) $r.trial.descent.boundEffect = 'KingmakerFlightFlyBuff#1' } 'a descent bound to another effect'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.descent.bound = 'FlyBuff#9' } 'a descent of another flight'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.descent.last = $r.trial.descent.last -replace '\|landed\|', '|released|' } 'a descent that did not land'
+        Fails 's13-air-read.solo' { param($r) $r.trial.descent.orderRefused = $false } 'an order accepted during the descent'
+        Fails 's13-air-retry-write.cotw' { param($r) $r.trial.descentProbe.stillDescending = $false } 'a probe after the descent'
+        Fails 's13-air-retry-write.solo' { param($r) $r.trial.descentProbe.heightAtRequest = $null } 'a probe without its height'
+        Fails 's13-air-retry-write.solo' { param($r) $r.trial.prepared = 2 } 'a prepared probe slot'
+        Fails 's13-air-retry-write.cotw' { param($r) $r.trial.requests = 2 } 'a counted probe request'
+        Fails 's13-air-read.solo' { param($r) $r.trial.requests = 1 } 'a reader that saved'
+        Fails 's13-air-write.cotw' { param($r) $r.trial.archive.problem = 'not settled' } 'an archive with a problem'
+        Fails 's13-air-write.solo' { param($r) $r.trial.settled = $false } 'an unsettled archive'
+        # The transfer, in the verdict.
+        Fails 's13-air-read.solo' { param($r) $r.trial.writer = '20261218T171140Z-s13-air-retry-write' } 'a reader of the retry writer''s save'
+        Fails 's13-air-return-read.cotw' { param($r) $r.trial.writer = '20261218T171358Z-s13-air-write' } 'a return read of the airborne save'
+        Fails 's13-air-retry-write.cotw' { param($r) $r.trial.writer = '20261218T171358Z-s13-air-write' } 'a writer that took another run''s save'
+        # The teardown (Codex R1-F5): each member read, released where owned, verified; the actors among them; the pause.
+        Fails 's13-air-read.solo' { param($r) $r.teardown.participants = @($r.teardown.participants | Where-Object { $_.unit -cne $r.trial.companion.unit }) } 'a teardown that did not verify the companion'
+        Fails 's13-air-read.cotw' { param($r) @($r.teardown.participants)[1].grounded = $false } 'a companion left airborne'
+        Fails 's13-air-write.solo' { param($r) $m = @($r.teardown.participants)[1]; $m.read = 'failed: boom'; $m | Add-Member -NotePropertyName error -NotePropertyValue 'read: boom; ' } 'a member whose read failed'
+        Fails 's13-air-write.cotw' { param($r) $m = @($r.teardown.participants)[0]; $m.ownedBefore = 2.5; $m | Add-Member -NotePropertyName release -NotePropertyValue 'failed: refused' } 'a flight whose release failed'
+        Fails 's13-air-practice.solo' { param($r) $m = @($r.teardown.participants)[0]; $m.ownedBefore = 2.5 } 'an owned flight with no release attempted'
+        Fails 's13-air-read.solo' { param($r) $r.teardown.participants = @($r.teardown.participants) + @(@($r.teardown.participants)[0]) } 'a member verified twice'
+        Fails 's13-air-retry-write.solo' { param($r) $r.teardown.verifyPause = 'failed: pause read back True after the undo; captured False' } 'a pause not restored'
+        Fails 's13-air-return-read.cotw' { param($r) $r.teardown.waitedSeconds = 9.0 } 'a grounding wait past its bound'
+        Fails 's13-air-absent-write.cotw' { param($r) $r.teardown.participants = @() } 'a teardown that verified no one'
+        Fails 's13-air-read.cotw' { param($r) $r.teardown.PSObject.Properties.Remove('verifyProduct') } 'a teardown without its product check'
+        # A mixed party: the main character's flight released, the companion's release failed but the Wizard still verified,
+        # then the companion on the ground after the wait. The failure fails the gate; without it, the record passes.
+        $mixed = Load 's13-air-read.solo'
+        $m = @($mixed.teardown.participants)
+        $m[0].ownedBefore = 0.5; $m[0].carrierBefore = 0.5; $m[0] | Add-Member -NotePropertyName release -NotePropertyValue 'done'; $m[0] | Add-Member -NotePropertyName released -NotePropertyValue $true
+        $m[1].ownedBefore = 1.5; $m[1].carrierBefore = 1.5; $m[1] | Add-Member -NotePropertyName release -NotePropertyValue 'done'
+        $mixed.teardown.waitedSeconds = 0.5
+        $v = Verdict $mixed
+        Assert-That ($v.passed) "a mixed-party teardown with each member released and verified failed: $($v.problems -join '; ')"
+        $m[1].release = 'failed: the product threw'
+        $v = Verdict $mixed
+        Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -like 'teardown: the flight of*' }).Count -eq 1 -and @($v.problems | Where-Object { $_ -like "teardown: '*' was not verified*" }).Count -eq 0) 'a failed release in a mixed party was not the only teardown problem'
+
+        # The transfer path: each reader's producer, each writer alone; the input is its writer's archive, and the reader's
+        # cold start holds the writer's saved snapshots of the same units.
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        foreach ($name in $names) { $r = Load $name; Assert-TransferPair ([string] $r.scenario) ([string] $r.trial.writer) $seed }
+        Assert-Throws { Assert-TransferPair 's13-air-return-read' '20261218T171358Z-s13-air-write' $seed } 'writer' 'a return read of the airborne writer'
+        Assert-Throws { Assert-TransferPair 's13-air-read' '20261218T171140Z-s13-air-retry-write' $seed } 'writer' 'a reader of the retry writer'
+        Assert-Throws { Assert-TransferPair 's13-air-practice' '20261218T171847Z-s13-air-absent-write' $seed } 'writer' 'a practice of the removal''s save'
+        Assert-Throws { Assert-TransferPair 's13-air-retry-write' '20261218T170954Z-s13-air-write' $seed } 'cannot take' 'a retry writer given an input'
+        foreach ($pair in @(@('s13-air-write.solo', 's13-air-read.solo'), @('s13-air-write.cotw', 's13-air-read.cotw'), @('s13-air-absent-write.cotw', 's13-air-return-read.cotw'))) {
+            $w = Load $pair[0]; $rd = Load $pair[1]
+            Assert-That ($w.trial.archive.sha256 -ceq $rd.trial.inputSha256) "$($pair[1]) did not read $($pair[0])'s archive"
+            Assert-ColdPosition $w.trial.before $rd.trial.first
+        }
+        $w = Load 's13-air-write.solo'; $rd = Load 's13-air-read.solo'
+        Assert-ColdPosition $w.trial.other $rd.trial.companion
+        Assert-ColdPosition $w.trial.third $rd.trial.third
+        Assert-Throws { Assert-ColdPosition $w.trial.before $rd.trial.companion } 'identity' 'the companion as the saved main character'
+        $rd.trial.first.x = [double] $rd.trial.first.x + 0.3
+        Assert-Throws { Assert-ColdPosition $w.trial.before $rd.trial.first } 'position' 'a reader started away from the saved position'
+    }
+
 
     Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {
         param($lab)

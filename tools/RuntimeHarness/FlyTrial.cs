@@ -92,7 +92,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             flyer.Commands.InterruptAll();
             LandIfHeld(flyer);
-            Game.Instance.IsPaused = false;
+            TrialUnpause();
             flyer.Position = AisleHome;
             Select(flyer);
             yield return Seconds(0.8f);
@@ -154,7 +154,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The cold reader's play for the Fly trials (in place of the Wings reader's play).</summary>
         private IEnumerator FlyLoadedPlay(float first)
         {
-            Game.Instance.IsPaused = false;
+            TrialUnpause();
             Select(flyer);
             Focus(flyer);
             yield return Frames(10);
