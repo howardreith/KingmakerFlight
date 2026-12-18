@@ -140,6 +140,8 @@ namespace KingmakerFlight.RuntimeHarness
                 second["selfCast"] = self.Result.ToString();
             }
 
+            // The recruit's bar is built when the UI first shows the character (TryToInitialize, as on selection).
+            sorcerer?.UISettings.TryToInitialize(sorcerer);
             float groundS = sorcerer?.CurrentSpeedMps ?? 0f;
             second["clickA"] = product.ClickFlyCommand(a);
             second["clickS"] = sorcerer == null ? null : product.ClickFlyCommand(sorcerer);
