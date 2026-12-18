@@ -104,13 +104,17 @@ namespace KingmakerFlight.Core
     /// </summary>
     public sealed class PanelView
     {
-        public PanelView(string unitId, float? altitude, float? planned, string quote)
+        public PanelView(string unitId, float? altitude, float? planned, string quote, string terms = null)
         {
             UnitId = unitId;
             Altitude = altitude;
             Planned = planned;
             Quote = quote ?? "";
+            Terms = terms;
         }
+
+        /// <summary>The order's terms when shown (speed, source, flight, turn: Sprint 13), or null when not read.</summary>
+        public string Terms { get; }
 
         public string UnitId { get; }
 
@@ -132,6 +136,7 @@ namespace KingmakerFlight.Core
             if (!Same(pressed.Altitude, released.Altitude)) return "the character's height changed";
             if (!Same(pressed.Planned, released.Planned)) return "the planned order changed";
             if (!string.Equals(pressed.Quote, released.Quote, StringComparison.Ordinal)) return "the cost shown changed";
+            if (!string.Equals(pressed.Terms, released.Terms, StringComparison.Ordinal)) return "the order's speed, source or turn changed";
             return null;
         }
 

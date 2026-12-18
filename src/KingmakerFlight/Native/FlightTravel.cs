@@ -100,7 +100,7 @@ namespace KingmakerFlight.Native
                 }
             }
 
-            book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit));
+            book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit), () => FlyReadings.OwnNormalMoveMetres(unit));
             tracking[unit.UniqueId] = new Tracking { Turn = turn, LastTimeMoved = turn.TimeMoved, LastPosition = unit.Position, HeadingAnchor = unit.Position, LastAirborne = FlightApi.IsHeldAirborne(unit) };
         }
 
@@ -171,8 +171,10 @@ namespace KingmakerFlight.Native
                 t.HeadingAnchor = position;
             }
 
-            // A landing or a takeoff: the flyer starts afresh (no incoming heading, no bend to continue).
+            // A landing or a takeoff: the flyer starts afresh (no incoming heading, no bend to continue). A takeoff also sets the
+            // turn's threshold at the new flight's speed (Codex R1-F2: a turn begun on the ground, flown on the Fly spell).
             if (airborne != t.LastAirborne) travel.ClearHeading();
+            if (airborne && !t.LastAirborne) travel.FlightBegan(FlyReadings.NormalMoveMetres(unit), FlightApi.FlyingOnSpell(unit));
             t.LastTimeMoved = moved;
             t.LastPosition = position;
             t.LastAirborne = airborne;
@@ -231,7 +233,7 @@ namespace KingmakerFlight.Native
                 Advance(unit, turn, travel, t);
             }
 
-            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit));
+            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit), () => FlyReadings.OwnNormalMoveMetres(unit));
         }
 
         /// <summary>The flyer's flight this turn, for the readout and tests: (airborne metres, normal move, has heading), or null.</summary>

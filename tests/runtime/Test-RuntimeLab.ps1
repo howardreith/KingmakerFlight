@@ -2051,14 +2051,16 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
         }
         $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
-        Assert-That ($names.Count -eq 14) "expected the 14 round 4 records, found $($names.Count)"
+        # Stage B changes the cast's flight-source check: its two cast records are Stage B's own native runs.
+        Assert-That ($names.Count -eq 14) "expected the 14 native records, found $($names.Count)"
         foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
 
         # The cast: acquisition, controls, recipient, expenditure, dispel, stack.
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: a Wizard learns').levels = $null } 'null level-up data'
         Fails 's13-spell-cast.solo' { param($r) @((CheckOf $r 'fly cast: a Wizard learns').levels)[-1].selected = $false } 'a level-up where Fly was not chosen'
         Fails 's13-spell-cast.cotw' { param($r) (CheckOf $r 'fly cast: a Sorcerer learns').PSObject.Properties.Remove('levels') } 'a Sorcerer level-up without its levels'
-        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the effect gives no flight').PSObject.Properties.Remove('activeSource') } 'a grounded control without its source measurement'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the effect is a flight source').PSObject.Properties.Remove('activeSource') } 'a grounded control without its source measurement'
+        Fails 's13-spell-cast.cotw' { param($r) (CheckOf $r 'fly cast: the effect is a flight source').activeSource = 'BuffWingsDraconicRed' } 'a grounded control naming another source'
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: negative control').recognized = $true } 'an injected buff recognized'
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the Wizard''s cast').recipient = 'bystander' } 'a different non-caster recipient'
         Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the Wizard''s cast').availableAfter = 1 } 'a Wizard cast that spent nothing'
@@ -2140,13 +2142,113 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') $script:SeedHash } 'Call of the Wild' 'another Call of the Wild build'
     }
 
+    Test-Case 'the Stage B verdicts read the command, the speeds, the prices, the terms and the boundary, not only the labels' {
+        param($lab)
+        # The positive fixtures are Stage B's native records of both stacks (tests/runtime/fixtures/s13b), sanitized as the
+        # Stage A fixtures are.
+        $dir = Join-Path $PSScriptRoot 'fixtures/s13b'
+        function Load([string] $Name) { Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        function Verdict($Result, [string] $Scenario = '') {
+            $Result | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation -Force
+            $name = if ($Scenario) { $Scenario } else { [string] $Result.scenario }
+            return Get-RunVerdict $name $Result ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        }
+        function StageOf($Result) { @($Result.stages | Where-Object { $_.label -like 'fly-*' })[0].record }
+        function Fails([string] $Name, [scriptblock] $Change, [string] $What, [string] $AsScenario = '') {
+            $r = Load $Name
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r $AsScenario
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
+        Assert-That ($names.Count -eq 7) "expected Stage B's 7 native records, found $($names.Count)"
+        foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
+
+        # Removed or empty measurements.
+        Fails 's13-fly-play-open.solo' { param($r) (StageOf $r).PSObject.Properties.Remove('ui') } 'a play record without its UI observations'
+        Fails 's13-fly-play-open.cotw' { param($r) (StageOf $r).ui.hover.hint = '' } 'an empty hover text'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).PSObject.Properties.Remove('round2') } 'a budget record without its round-2 cells'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.PSObject.Properties.Remove('corner') } 'a pilot record without its corner'
+        Fails 's13-fly-play-open.solo' { param($r) $r.stages = @() } 'a play result without its record'
+        # Mismatched actor or effect.
+        Fails 's13-fly-play-open.solo' { param($r) $s = (StageOf $r).second; $s.tokens = @($s.tokens[0], $s.tokens[0]) } 'two flyers on one effect'
+        Fails 's13-fly-play-open.cotw' { param($r) (StageOf $r).both.commandSource = 'BuffWingsDraconicRed#1' } 'the Fly command on the Wings'
+        Fails 's13-fly-play-open.solo' { param($r) (StageOf $r).wingsToolbar.source = 'KingmakerFlightFlyBuff#4' } 'the Wings action on the spell'
+        # Exchanged pilot-mode payloads.
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) $r.scenario = 's13-fly-budget-open' } 'the pilot run as the pilot-off run' 's13-fly-budget-open'
+        Fails 's13-fly-budget-open.cotw' { param($r) $r.scenario = 's13-fly-budget-pilot-open' } 'the pilot-off run as the pilot run' 's13-fly-budget-pilot-open'
+        # Wrong-stack spell identity.
+        Fails 's13-fly-play-open.cotw' { param($r) $r.modStack.requestedMods = @() } 'Call of the Wild''s record on Flight alone'
+        Fails 's13-fly-budget-open.solo' { param($r) $r.modStack.requestedMods = @('CallOfTheWild') } 'Flight alone''s record on Call of the Wild'
+        # Stale cycle state.
+        Fails 's13-fly-budget-open.solo' { param($r) $c = (StageOf $r).cycle; $c.effectsAfter = @(($c.effectsAfter[0] -split '\|')[0..8] -join '|' | ForEach-Object { $_ + '|12345' }) } 'a second takeoff on another effect instance'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).cycle.wizardSlotsLeft = 1 } 'a second takeoff that spent a fresh slot'
+        # Contradictory numerical results.
+        Fails 's13-fly-budget-open.cotw' { param($r) (StageOf $r).keys.upSpent = 1.0 } '1 m up charged 1 m on the spell'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).round2.takeoff.exactSpentSeconds = 0.164 } 'a takeoff charged at the ground speed'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.takeoff.flightNormalMove = 9.144 } 'a ground-start turn judged at the ground''s speed'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).round2.approval.stale.committed = 1 } 'a stale approval carried out'
+        Fails 's13-fly-budget-open.cotw' { param($r) (StageOf $r).round2.takeoff.overloadGrounded = $false } 'an overloaded takeoff'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.full60.travelled = 12.0 } 'a full move that stopped short'
+        # Round 3 (Codex R1-F9): actors, the engine's speeds, budgets, arrival, drawn rolls and fresh readings after the
+        # second takeoff, and the round-3 cells.
+        Fails 's13-fly-play-open.solo' { param($r) (StageOf $r).ui.actor = 'Somebody Else' } 'the UI cells read for another actor'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).load.PSObject.Properties.Remove('speedLoaded') } 'a load without the engine''s speed'
+        Fails 's13-fly-budget-open.cotw' { param($r) (StageOf $r).load.speedLoaded = 6.096 } 'a 40 ft load moving at 60 ft'
+        Fails 's13-fly-budget-open.solo' { param($r) $c = @((StageOf $r).cases | Where-Object { $_.kind -eq 'exact' -and $_.feet -eq 60 })[0]; $c.availableBeforeConfirmMetres = 4.5 } 'an exact order with more than its total available'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) $c = @((StageOf $r).cases | Where-Object { $_.kind -eq 'short' -and $_.feet -eq 40 })[0]; $c.availableBeforeConfirmMetres = $c.displayedTotalMetres } 'a short order with its whole total available'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) $c = @((StageOf $r).cases | Where-Object { $_.kind -eq 'exact' -and $_.feet -eq 40 })[0]; $c.atPoint = $false } 'an exact order that did not arrive'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.corner.readout = @() } 'a corner roll never drawn'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.takeoff.sustain.readout = @('something else') } 'a slow-flight roll never drawn'
+        Fails 's13-fly-budget-open.cotw' { param($r) $c = (StageOf $r).cycle; $c.effectsAgain = @(($c.effectsAgain[0] -split '\|')[0..8] -join '|' | ForEach-Object { $_ + '|12345' }) } 'a different effect after the second takeoff'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).cycle.wizardSlotsLeft = 1 } 'the caster''s uses changed after the second takeoff'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).keys.staleTerms.secondRolled = 1 } 'a climb key confirmation rolled on changed terms'
+        Fails 's13-fly-budget-open.cotw' { param($r) (StageOf $r).round2.approval.freshSpentSeconds = 0.4921 } 'a fresh order charged at the unrestricted speed'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.approval.restrictedTurnNormalMove = 18.288 } 'a restricted turn judged at the unrestricted speed'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).round2.takeoff.afterHigh.restrictedSpentSeconds = 0.08202 } 'a restricted takeoff charged at the unrestricted speed'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.takeoff.highRolled = 0 } 'a higher takeoff under the pilot without its check'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.takeoff.afterHigh.retryRolled = 1 } 'a failed climb retried in the same turn'
+        Fails 's13-fly-budget-open.cotw' { param($r) $m = (StageOf $r).round2.full60; $m.orderMetres = $m.budgetMetres - 0.4; $m.requestedMetres = $m.orderMetres; $m.travelled = $m.orderMetres } 'a shortened order presented as the full move'
+        Fails 's13-fly-play-open.cotw' { param($r) (StageOf $r).ui.holds.panel.staleAction = 'confirm' } 'a panel press carried out across a recast'
+        # Round 4 (Codex R1-F9 of round 3, R3-F1, R3-F2): the slot's own unit and drawn mark, the cast's effect through the
+        # cycle, and the Wings after the spell in one turn.
+        Fails 's13-fly-play-open.solo' { param($r) (StageOf $r).ui.slot.unit = 'Somebody Else' } 'the command drawn on another character''s slot'
+        Fails 's13-fly-play-open.cotw' { param($r) (StageOf $r).ui.takeoff.after.PSObject.Properties.Remove('activeMarkShown') } 'no drawn mark read in flight'
+        Fails 's13-fly-play-open.solo' { param($r) (StageOf $r).ui.takeoff.after.activeMarkShown = $false } 'the mark not drawn in flight'
+        Fails 's13-fly-play-open.cotw' { param($r) (StageOf $r).wingsToolbar.flyStateOnSpell.activeMarkShown = $false } 'the Fly command''s mark not drawn beside the Wings'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).cast.effects = @() } 'a cycle without the original cast'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) $c = (StageOf $r).cycle; $f = $c.effectsAgain[0] -split '\|'; $f[2] = '00000000-0000-0000-0000-000000000000'; $c.effectsAgain = @($f -join '|') } 'another caster''s effect after the second takeoff (same instance)'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.mixedSources.takeoffRolled = 1 } 'a Wings takeoff rolled for its climb'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.mixedSources.normalMove = 18.288 } 'the Wings judged at the spell''s threshold'
+        # Round 5 (Codex R1-F9 of round 4, R4-F2): the cast and the cycle's effects live, the cycle's clicks the recipient's,
+        # and the mixed-source turn begun on the spell.
+        function Field($Effect, [int] $Index, [string] $Value) { $f = $Effect -split '\|'; $f[$Index] = $Value; return ($f -join '|') }
+        Fails 's13-fly-budget-open.solo' { param($r) $c = (StageOf $r).cycle; $c.effectsAgain = @(Field $c.effectsAgain[0] 6 'True') } 'a suppressed effect after the second takeoff'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) $c = (StageOf $r).cycle; $c.effectsAgain = @(Field $c.effectsAgain[0] 4 '0') } 'no time left on the effect after the second takeoff'
+        Fails 's13-fly-budget-open.cotw' { param($r) $c = (StageOf $r).cast; $c.effects = @(Field $c.effects[0] 5 'False') } 'an inactive original cast'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) $s = StageOf $r; $s.cast.effects = @(Field $s.cast.effects[0] 2 ''); $c = $s.cycle
+            $c.effectsBefore = @(Field $c.effectsBefore[0] 2 ''); $c.effectsAfter = @(Field $c.effectsAfter[0] 2 ''); $c.effectsAgain = @(Field $c.effectsAgain[0] 2 '') } 'an empty caster, matching throughout'
+        Fails 's13-fly-budget-open.cotw' { param($r) $c = (StageOf $r).cycle; $c.againClick = 'Somebody Else|TakeOff|flying at 0.5 m.' } 'a second takeoff clicked for another actor'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).cycle.landClick = 'Somebody Else|Land|landed.' } 'a landing clicked for another actor'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.mixedSources.turnStartNormalMove = 9.144 } 'a mixed-source turn not begun at the spell''s threshold'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.mixedSources.freshTurn = $false } 'a mixed-source cell in a reused turn'
+        # The boundary.
+        Fails 's13-fly-unrequested-open.cotw' { param($r) (StageOf $r).admitted = $true } 'spell flight admitted without a request'
+        Fails 's13-fly-unrequested-open.cotw' { param($r) (StageOf $r).command = '3|Fly|Click to take off|False' } 'a command drawn without a request'
+        Fails 's13-fly-unrequested-open.cotw' { param($r) $r.modStack.requestedMods = @() } 'the negative control on Flight alone'
+    }
+
+
     Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {
         param($lab)
         foreach ($name in @('FLIGHT_FIXTURE_NO_MODS_SEED.master.zks', 'a.zks', 'Fixture-2.desktop_1.zks')) { Assert-FixtureName $name }
         foreach ($name in @('', '.zks', '..\other.zks', 'sub\other.zks', 'sub/other.zks', 'C:\other.zks', '\\server\share\other.zks', '.hidden.zks', 'other.zks ', 'other.txt', 'other.zks.bak', 'other.ZKS')) {
             Assert-Throws { Assert-FixtureName $name } 'not a path' "the fixture name '$name'"
         }
-        foreach ($scenario in @('s13-spell-inventory', 's13-spell-cast', 's13-spell-survey', 's08-aim-steady-open', 's07-budget-open', 's05-aim-open', 's04-gamepad-open', 's01a-elevation', 's01b-controls')) {
+        foreach ($scenario in @('s13-fly-play-open', 's13-fly-budget-open', 's13-fly-budget-pilot-open', 's13-spell-inventory', 's13-spell-cast', 's13-spell-survey', 's08-aim-steady-open', 's07-budget-open', 's05-aim-open', 's04-gamepad-open', 's01a-elevation', 's01b-controls')) {
             Assert-That (Test-GateScenario $scenario) "the gate does not run $scenario"
         }
         foreach ($scenario in @('s00-make-fixture', 'S08-AIM-STEADY-OPEN', 's08-aim-steady', 's99-unknown', '')) {

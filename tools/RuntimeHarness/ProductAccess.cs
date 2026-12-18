@@ -122,6 +122,42 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool FlyEffectIsFlightSource(UnitEntityData unit) => (bool)Call("FlyEffectIsFlightSource", unit);
 
+        public string FlyCommandShown(UnitEntityData unit) => (string)Call("FlyCommandShown", unit);
+
+        public string ClickFlyCommand(UnitEntityData unit) => (string)Call("ClickFlyCommand", unit);
+
+        public string StoreFlyCommandForTest(UnitEntityData unit, int index) => (string)Call("StoreFlyCommandForTest", unit, index);
+
+        public int FlyCommandStoresRefused => (int)Static("FlyCommandStoresRefused");
+
+        public string FlyCommandLastClick => (string)Static("FlyCommandLastClick");
+
+        public int AimLegCount => (int)Static("AimLegCount");
+
+        public int FlyCommandDropsRefused => (int)Static("FlyCommandDropsRefused");
+
+        public int FlyCommandPlace(UnitEntityData unit, out bool overlay)
+        {
+            var args = new object[] { unit, false };
+            int place = (int)api.GetMethod("FlyCommandPlace").Invoke(null, args);
+            overlay = (bool)args[1];
+            return place;
+        }
+
+        public int PanelStaleTermConfirmations => (int)Static("PanelStaleTermConfirmations");
+
+        public bool FlySpellFlightAdmitted => (bool)Static("FlySpellFlightAdmitted");
+
+        public string OrderTermsOf(UnitEntityData unit) => (string)Call("OrderTermsOf", unit);
+
+        public float FlightSpeedOf(UnitEntityData unit) => (float)Call("FlightSpeedOf", unit);
+
+        public bool FlyingOnSpell(UnitEntityData unit) => (bool)Call("FlyingOnSpell", unit);
+
+        public int? FlySpellSpeedFeet(UnitEntityData unit) => (int?)Call("FlySpellSpeedFeet", unit);
+
+        public string FlyCheckModifier(UnitEntityData unit) => (string)Call("FlyCheckModifier", unit);
+
         public string[] FlightSourceToggles() => (string[])api.GetMethod("FlightSourceToggles").Invoke(null, null);
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);

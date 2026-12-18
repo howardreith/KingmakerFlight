@@ -195,6 +195,51 @@ namespace KingmakerFlight.Core
 
         /// <summary>Whether the pilot applies to a flight on this source.</summary>
         public bool PilotApplies => Status != ProfileStatus.Unqualified;
+
+        /// <summary>How the source prices height (Wings: 0.1.2's one metre per metre; the Fly spell: see <see cref="FlightRates"/>).</summary>
+        public FlightRates Rates { get; private set; } = FlightRates.Wings;
+
+        /// <summary>
+        /// The source's own fly speed in feet when it states one (the Fly spell: 60, or 40 in medium or heavy armor or with a
+        /// medium or heavy load); null when the character's effective movement rate is used (the Wings).
+        /// </summary>
+        public int? FlySpeedFeet { get; private set; }
+
+        /// <summary>How the source bonus is named in the itemized modifier ("source" unless the source says otherwise).</summary>
+        public string SourceBonusLabel { get; private set; } = "source";
+
+        /// <summary>The spell this profile belongs to (null for the Wings).</summary>
+        public SpellSource Spell { get; private set; }
+
+        /// <summary>
+        /// The Fly spell's profile for one live effect (Sprint 13): magical, Good, no automatic hover, half-speed ascent and
+        /// double-speed descent, the effect's own fly speed, and a Fly bonus of half the caster's effective level rounded
+        /// down (PF1 Fly: "+1/2 caster level"), counted once. The caster level is the real cast's, read from the effect.
+        /// </summary>
+        public static ManeuverProfile ForSpell(SpellSource spell, int casterLevel, int flySpeedFeet)
+        {
+            int bonus = Math.Max(0, casterLevel) / 2;
+            var profile = new ManeuverProfile(spell.BuffName, spell.BuffGuid, ProfileStatus.Qualified,
+                "The Fly spell (Sprint 13): played natively on Flight alone (Flight's own Fly) and with Call of the Wild 1.14.4c-2.1 (its Fly).",
+                Propulsion.Magical, ManeuverabilityCategory.Good, automaticHover: false, sourceBonus: bonus,
+                speedSource: "The spell: 60 ft, or 40 ft in medium or heavy armor or with a medium or heavy load (once).",
+                loadRestrictions: "Medium or heavy armor or load: 40 ft; an overload refuses the takeoff.",
+                duration: "1 minute per effective caster level of the real cast; landing does not end it.",
+                lossBehaviour: "Expiry or a successful dispel: the flight's end (a controlled descent is Stage C).",
+                unsupported: "Collision (DC 25) and wind are not implemented; falling is not simulated.",
+                adaptations: new[]
+                {
+                    "Pricing with the pilot off: H + 2V up, H + V/2 down; with it on: max(H, V) + V up, max(H, V/2) down (provisional CRPG pricing).",
+                    "No automatic hover, no Wings dodge AC and no blanket ground-effect immunity.",
+                })
+            {
+                Rates = FlightRates.FlySpell,
+                FlySpeedFeet = flySpeedFeet,
+                SourceBonusLabel = "Fly CL " + Math.Max(0, casterLevel) + " (half)",
+                Spell = spell,
+            };
+            return profile;
+        }
     }
 
     /// <summary>
@@ -355,7 +400,7 @@ namespace KingmakerFlight.Core
             if (profile != null && profile.Status != ProfileStatus.Unqualified)
             {
                 parts.Add(new FlyModifierPart(profile.Maneuverability.ToString().ToLowerInvariant(), FlyRules.Modifier(profile.Maneuverability)));
-                if (profile.SourceBonus != 0) parts.Add(new FlyModifierPart("source", profile.SourceBonus));
+                if (profile.SourceBonus != 0) parts.Add(new FlyModifierPart(profile.SourceBonusLabel, profile.SourceBonus));
             }
 
             if (inputs.ArmorCheckPenalty.HasValue && inputs.ArmorCheckPenalty.Value > 0) missing.Add("armor check penalty (read as positive)");

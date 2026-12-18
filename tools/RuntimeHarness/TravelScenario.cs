@@ -205,6 +205,36 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("travel next turn: the flyer's next turn starts with no travel and no heading, hovering would need DC 15, and its first order (at a right angle to the last turn's movement) has no bend at the start",
                     (bool)nextTurn["found"] && fresh["metres"] != null && (float)fresh["metres"] < 0.001f && (float)fresh["hasHeading"] == 0f && (string)fresh["sustain"] == "Hover"
                         && previewed(first) && P(first, 6) == 0f && P(first, 3) == 0f && (int)first["bendCharges"] == 0, nextTurn);
+
+                // Sprint 13 (Codex R2-F2): a Wings flight landed and taken off again after a speed change in the same turn
+                // keeps the turn's threshold, its forecast and the distance flown (only a flight on the Fly spell sets its
+                // own). Test setup: the character's speed raised from 30 to 40 ft (the Wings make it immune to difficult
+                // terrain), restored after and by the cleanup.
+                var wingsAgain = new JObject();
+                nextTurn["wingsRetakeoff"] = wingsAgain;
+                SetRemainingMetres(a, next, 12f);
+                yield return Seconds(0.2f);
+                JObject kept = Travelled(a, "beforeSpeedChange");
+                wingsAgain["before"] = kept;
+                wingsAgain["speedBefore"] = a.ModifiedSpeedMps;
+                int speedWas = a.Stats.Speed.BaseValue;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("travelSpeed", () => a.Stats.Speed.BaseValue = speedWas));
+                a.Stats.Speed.BaseValue = speedWas + 10;
+                wingsAgain["speedChanged"] = a.ModifiedSpeedMps;
+                Outcome(a, "land", wingsAgain, "land");
+                yield return Seconds(2f);
+                Outcome(a, "ascend", wingsAgain, "takeoff");
+                yield return Seconds(1.2f);
+                wingsAgain["source"] = product.ActiveFlightSource(a);
+                JObject again = Travelled(a, "afterRetakeoff");
+                wingsAgain["after"] = again;
+                a.Stats.Speed.BaseValue = speedWas;
+                wingsAgain["speedRestored"] = a.ModifiedSpeedMps;
+                Check("travel wings retakeoff: a Wings flight landed and taken off again after a speed change in the same turn keeps the turn's threshold, forecast and distance flown",
+                    (bool?)wingsAgain["land"]?["accepted"] == true && (bool?)wingsAgain["takeoff"]?["accepted"] == true && ((string)wingsAgain["source"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal)
+                        && (float)wingsAgain["speedChanged"] > (float)wingsAgain["speedBefore"] + 0.5f && kept["normalMove"] != null && again["normalMove"] != null
+                        && Math.Abs((float)again["normalMove"] - (float)kept["normalMove"]) < 0.001f && (float)again["metres"] >= (float)kept["metres"] - 0.001f
+                        && (string)again["sustain"] == (string)kept["sustain"], wingsAgain);
             }
             else
             {

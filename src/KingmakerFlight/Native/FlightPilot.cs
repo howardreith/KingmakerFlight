@@ -50,6 +50,9 @@ namespace KingmakerFlight.Native
             public float Rise;
             public float Until;
 
+            // The order's terms at the preview (speed, source, flight, turn: Codex R1-F3 of Sprint 13 stage B).
+            public string Terms;
+
             // The risk the preview showed: a confirmation is only for that risk (owner review of S07).
             public int Modifier;
             public int Dc;
@@ -214,7 +217,7 @@ namespace KingmakerFlight.Native
         internal static string ClimbGate(UnitEntityData unit, float from, float rise)
         {
             LastWasPreview = false;
-            ManeuverCost cost = ManeuverCost.Of(0f, from, from + rise, new List<RouteBend>());
+            ManeuverCost cost = ManeuverCost.Of(0f, from, from + rise, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
             if (cost.CheckDc == null) return null;
             PilotCheckContext context = CheckContext(unit);
             string refusal = AimPlan.PilotCheckRefusal(cost, context);
@@ -224,8 +227,10 @@ namespace KingmakerFlight.Native
             if (KeyDepth > 0)
             {
                 PendingConfirmation pending = confirmation;
+                string terms = FlightApi.OrderTerms(unit);
                 bool same = pending != null && pending.UnitId == unit.UniqueId && pending.Flight == flight && ReferenceEquals(pending.Turn, turn)
-                    && Mathf.Abs(pending.From - from) < 0.001f && Mathf.Abs(pending.Rise - rise) < 0.001f && Time.realtimeSinceStartup <= pending.Until;
+                    && Mathf.Abs(pending.From - from) < 0.001f && Mathf.Abs(pending.Rise - rise) < 0.001f && Time.realtimeSinceStartup <= pending.Until
+                    && string.Equals(pending.Terms, terms, StringComparison.Ordinal);
                 // A confirmation is for the risk its preview showed: a lower modifier or a higher DC needs a new preview.
                 bool worse = same && (context.Modifier.Total < pending.Modifier || cost.CheckDc.Value > pending.Dc);
                 if (!same || worse)
@@ -234,7 +239,7 @@ namespace KingmakerFlight.Native
                     confirmation = new PendingConfirmation
                     {
                         UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Rise = rise, Until = Time.realtimeSinceStartup + ConfirmSeconds,
-                        Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
+                        Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value, Terms = terms,
                     };
                     LastWasPreview = true;
                     float chance = FlyRules.Chance(context.Modifier.Total, cost.CheckDc.Value);
@@ -535,7 +540,7 @@ namespace KingmakerFlight.Native
             object turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             long flight = FlightApi.FlightSerialOf(unit);
             ShownPanelRisk shown = panelShown;
-            ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>());
+            ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             int? shownModifier = modifier.Available ? modifier.Total : (int?)null;
             if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn) && Mathf.Abs(shown.From - from) < 0.001f
@@ -613,7 +618,7 @@ namespace KingmakerFlight.Native
         internal static string ClimbNote(UnitEntityData unit, float? from, float target)
         {
             if (!from.HasValue || target <= from.Value || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return null;
-            ManeuverCost cost = ManeuverCost.Of(0f, from.Value, target, new List<RouteBend>());
+            ManeuverCost cost = ManeuverCost.Of(0f, from.Value, target, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
             if (cost.CheckDc == null) return null;
             PilotCheckContext context = CheckContext(unit);
             string refusal = AimPlan.PilotCheckRefusal(cost, context);

@@ -80,6 +80,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             try { WingsActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
+            try { FlyActionBar.CancelAll(); }
+            catch (Exception exception) { Main.Log("Fly command could not cancel: " + exception.Message); }
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             TurnLifecycle.ResetRecord();
@@ -281,7 +283,78 @@ namespace KingmakerFlight.Native
                 + e.TimeLeft.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + e.Active + "|" + e.Suppressed + "|"
                 + e.FromSpell + "|" + e.Dispellable + "|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.Buff)).ToArray();
 
-        /// <summary>Whether the unit's active flight source is a Fly effect: never in Sprint 13 stage A (a Fly effect is not a source yet).</summary>
+        /// <summary>
+        /// The recipient's Fly command as the game's own bar asks for it (UnitUISettings.GetSlot at the command's slot):
+        /// "index|title|hint|lit", or null when the bar shows no Fly command for the unit (Sprint 13, tests).
+        /// </summary>
+        public static string FlyCommandShown(UnitEntityData unit)
+        {
+            int index = FlyActionBar.IndexFor(unit);
+            if (index < 0) return null;
+            var slot = unit.UISettings.GetSlot(index, unit) as FlyCommandSlot;
+            return slot == null ? null : index + "|" + slot.GetTitle() + "|" + slot.GetDescription() + "|" + slot.IsActive();
+        }
+
+        /// <summary>Clicks the unit's Fly command through the slot's own click (no pointer gesture); returns the outcome line, or null when none is shown.</summary>
+        public static string ClickFlyCommand(UnitEntityData unit)
+        {
+            int index = FlyActionBar.IndexFor(unit);
+            var slot = index < 0 ? null : unit.UISettings.GetSlot(index, unit) as FlyCommandSlot;
+            if (slot == null) return null;
+            slot.OnClick();
+            return FlyActionBar.LastClick;
+        }
+
+        /// <summary>Tries to store the unit's Fly command in a bar slot, as a drag would; returns what the slot holds afterwards (the type name).</summary>
+        public static string StoreFlyCommandForTest(UnitEntityData unit, int index)
+        {
+            FlyCommandSlot slot = FlyActionBar.CommandFor(unit);
+            if (slot == null) return null;
+            unit.UISettings.SetSlot(slot, index);
+            return unit.UISettings.Slots[index]?.GetType().Name;
+        }
+
+        public static int FlyCommandStoresRefused => FlyActionBar.StoresRefused;
+
+        /// <summary>The aimed order legs still pending (tests).</summary>
+        public static int AimLegCount => FlightAim.LegCount;
+
+        /// <summary>The Fly command's last click, as "name|decision|text" (tests; however it was dispatched).</summary>
+        public static string FlyCommandLastClick => FlyActionBar.LastClick;
+
+        /// <summary>Drops refused onto the command drawn over a full bar's last slot (Codex R1-F5).</summary>
+        public static int FlyCommandDropsRefused => FlyActionBar.DropsRefused;
+
+        /// <summary>The place the command shows in and whether it is drawn over a full bar's last slot (-1: none).</summary>
+        public static int FlyCommandPlace(UnitEntityData unit, out bool overlay) => FlyActionBar.IndexFor(unit, out overlay);
+
+        /// <summary>Panel confirmations refused because the plan's terms changed since it was shown (Codex R1-F3).</summary>
+        public static int PanelStaleTermConfirmations => FlightPanel.StaleTermConfirmations;
+
+        /// <summary>Whether spell flight is admitted in this process (Codex R1-F6: an accepted lab request).</summary>
+        public static bool FlySpellFlightAdmitted => FlySpell.FlightAdmitted;
+
+        /// <summary>The terms an order would be shown on now (speed, source, flight, turn: Codex R1-F3).</summary>
+        public static string OrderTermsOf(UnitEntityData unit) => OrderTerms(unit);
+
+        /// <summary>The speed a flight's movement is charged at now (Codex R1-F1).</summary>
+        public static float FlightSpeedOf(UnitEntityData unit) => FlightSpeedMps(unit);
+
+        /// <summary>Whether the flight's bound source is a Fly spell effect (Sprint 13).</summary>
+        public static bool FlyingOnSpell(UnitEntityData unit)
+        {
+            string token = SourcedFlightOf(unit);
+            return token != null && FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token)) != null;
+        }
+
+        /// <summary>The Fly profile's check modifier as composed now (itemized), or null when the unit has no Fly profile.</summary>
+        public static string FlyCheckModifier(UnitEntityData unit)
+        {
+            ManeuverProfile profile = ProfileOf(unit);
+            return profile?.Spell == null ? null : FlyModifier.Compose(FlyReadings.Read(unit), profile).Describe();
+        }
+
+        /// <summary>Whether the unit's active flight source is a Fly effect (Sprint 13 stage B: the effect is a flight source).</summary>
         public static bool FlyEffectIsFlightSource(UnitEntityData unit)
         {
             var source = FlightSourceRegistry.ActiveSource(unit);
@@ -635,8 +708,9 @@ namespace KingmakerFlight.Native
         /// source instance it took off on.
         /// </summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
-            // Under the pilot a takeoff follows its rules (no takeoff after a five-foot step): the command path.
-            unit != null && PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+            // Under the pilot a takeoff follows its rules (no takeoff after a five-foot step): the command path. So does a
+            // takeoff on the Fly spell (its overload refusal, its takeoff and climb prices; Codex R1-F1).
+            unit != null && (PilotAppliesTo(unit, FlightInput.CurrentCombatMode()) || Active && FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null)
                 ? ExecuteTo(unit, altitude, null).Refusal
                 : Guarded(() =>
             {
@@ -830,9 +904,16 @@ namespace KingmakerFlight.Native
                 ? ExecuteTo(unit, altitude, OwnedAltitude(unit)).Refusal
                 : Guarded(() =>
             {
-                string refusal = CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
-                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
-                        () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
+                // Availability and the unit first (Codex R1-F8), then the height change at the flight source's own rates (the
+                // Wings: one metre per metre; the Fly spell: a climb twice its rise, a descent half its drop).
+                string refusal = CheckSourcesThen() ?? (!Active || Controller == null ? "flight is disabled" : unit == null ? "no unit" : null);
+                if (refusal == null)
+                {
+                    float rise = altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude);
+                    FlightRates rates = RatesOf(unit);
+                    refusal = CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, rise > 0f ? rise * rates.AscentFactor : rise * rates.DescentShare,
+                        () => Controller.TrySetAltitude(Find(unit), altitude), out float _);
+                }
                 // Carried out or refused, as for the player's commands (Prepared).
                 if (unit != null) FlightAim.HeightInstructed(unit);
                 return refusal;
@@ -1061,7 +1142,14 @@ namespace KingmakerFlight.Native
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
                 Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
-                AscentFactor = PilotAppliesTo(unit, mode) ? 2f : 1f,
+                // The pilot's half-speed ascent, otherwise the source's own climb rate (the Fly spell: 2; the Wings: 1, as 0.1.2);
+                // a descent at the source's share (the Fly spell: half).
+                AscentFactor = PilotAppliesTo(unit, mode) ? 2f : RatesOf(unit).AscentFactor,
+                DescentFactor = RatesOf(unit).DescentShare,
+                // The Fly spell cannot lift an overloaded character (only a grounded unit's takeoff is refused with it).
+                TakeoffRefusal = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)) : null,
+                // On the spell a takeoff above the minimum height also climbs at the spell's rate (Codex R1-F1).
+                TakeoffClimbFactor = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? RatesOf(unit).AscentFactor : 0f,
                 // After a five-foot step (or in its mode) no movement but a landing (owner review of candidate 2).
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
@@ -1171,8 +1259,83 @@ namespace KingmakerFlight.Native
             if (unit == null) return null;
             string token = Controls?.SourceOf(unit.UniqueId);
             Kingmaker.UnitLogic.Buffs.Buff buff = token != null ? FlightSourceRegistry.BuffFor(token) : FlightSourceRegistry.ActiveSource(unit);
+            // A Fly spell effect has its own profile, built from the live effect: the caster's level and the flyer's load.
+            SpellSource spell = FlySpell.SourceOf(buff);
+            if (spell != null) return ManeuverProfile.ForSpell(spell, buff.Context?.Params?.CasterLevel ?? 0, FlyLoad.SpeedFeet(unit));
             return ManeuverProfiles.ForBuffGuid(buff?.Blueprint?.AssetGuid);
         }
+
+        /// <summary>The flight source's height rates (the Wings': 0.1.2's; the Fly spell's: half-speed up, double-speed down).</summary>
+        internal static FlightRates RatesOf(UnitEntityData unit) => ProfileOf(unit)?.Rates ?? FlightRates.Wings;
+
+        /// <summary>
+        /// The Fly spell's speed while Flight holds the unit airborne on a Fly effect (Sprint 13), in metres per second, or
+        /// null: 60 ft per move, or 40 ft in medium or heavy armor or with a medium or heavy load. On the ground, and on
+        /// any other source, the unit's own speed stands.
+        /// </summary>
+        internal static float? FlySpellSpeed(UnitEntityData unit)
+        {
+            if (unit == null || !Active || Controls == null) return null;
+            string token = Controls.SourceOf(unit.UniqueId);
+            if (token == null || FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token)) == null || !(Controller?.OwnedAltitude(unit.UniqueId)).HasValue) return null;
+            return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit));
+        }
+
+        /// <summary>
+        /// The speed a flight's movement is measured at in turn-based combat (Codex R1-F1, R2-F1): the engine's own effective
+        /// speed. Airborne on the Fly spell that is the unit's modified speed: the spell's 60 or 40 ft as its base (the base
+        /// speed postfix) times the unit's own restrictions (staggered, slowed, entangled, difficult terrain...). On the
+        /// ground with the spell as the source a takeoff would use now (the explicit command's effect, or the generic choice),
+        /// the spell's base times the same restrictions, so the takeoff is charged at the speed it flies. Otherwise the unit's
+        /// own current speed (the Wings, exactly as before).
+        /// </summary>
+        internal static float FlightSpeedMps(UnitEntityData unit)
+        {
+            if (unit == null) return 0f;
+            if (FlySpellSpeed(unit).HasValue) return unit.ModifiedSpeedMps;
+            if (Active && Controller != null && !Controller.OwnedAltitude(unit.UniqueId).HasValue && FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null)
+            {
+                float baseGround = unit.BaseSpeedMps;
+                float restrictions = baseGround > 0f ? unit.ModifiedSpeedMps / baseGround : 1f;
+                return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit)) * restrictions;
+            }
+
+            return unit.CurrentSpeedMps;
+        }
+
+        /// <summary>
+        /// The terms an order is shown and approved on (Codex R1-F3): the flight speed it is priced at, the exact source a
+        /// takeoff would use or the flight is bound to, the flight itself (its serial; "ground" before a takeoff) and the turn
+        /// (its serial in turn-based combat; "-" otherwise). An approval given on other terms is not carried out.
+        /// </summary>
+        internal static string OrderTerms(UnitEntityData unit)
+        {
+            if (unit == null) return null;
+            try
+            {
+                // Airborne: the source the flight is bound to; on the ground: the one a takeoff would use now.
+                long? flight = Controller?.FlightSerial(unit.UniqueId);
+                Kingmaker.UnitLogic.Buffs.Buff source = flight.HasValue ? FlightSourceRegistry.BuffFor(SourcedFlightOf(unit)) : FlightSourceRegistry.ActiveSource(unit);
+                TurnBased.Controllers.TurnController turn = Kingmaker.Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                return FlightSpeedMps(unit).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|" + (source == null ? "none" : source.Blueprint?.name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(source).ToString(System.Globalization.CultureInfo.InvariantCulture)) + "|"
+                    + (flight.HasValue ? flight.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "ground") + "|"
+                    + (turn != null && turn.Unit == unit ? TurnLifecycle.SerialOf(turn).ToString(System.Globalization.CultureInfo.InvariantCulture) : "-");
+            }
+            catch (Exception)
+            {
+                return "unreadable";
+            }
+        }
+
+        /// <summary>The source the unit's flight is bound to, for the player: "the Fly spell", "the Wings", or null on the ground.</summary>
+        internal static string BoundSourceLabel(UnitEntityData unit)
+        {
+            if (unit == null || !IsHeldAirborne(unit)) return null;
+            return FlyingOnSpell(unit) ? "the Fly spell" : "the Wings";
+        }
+
+        /// <summary>The airborne Fly speed in feet now, or null (tests: see <see cref="FlySpellSpeed"/>).</summary>
+        public static int? FlySpellSpeedFeet(UnitEntityData unit) => FlySpellSpeed(unit).HasValue ? FlyLoad.SpeedFeet(unit) : (int?)null;
 
         /// <summary>The profile's buff name and status ("BuffWingsDraconicRed Qualified"), or null (diagnostics and tests).</summary>
         public static string ManeuverProfileName(UnitEntityData unit)
@@ -1395,6 +1558,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Flight aim could not reset at the area unload: " + exception.Message); }
             try { WingsActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Wings action could not cancel at the area unload: " + exception.Message); }
+            try { FlyActionBar.CancelAll(); }
+            catch (Exception exception) { Main.Log("Fly command could not cancel at the area unload: " + exception.Message); }
             try { GamepadFlightInput.Close("The area is unloading", finishRelease: true); }
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close at the area unload: " + exception.Message); }
             try { FlightPanel.Hide(); }
@@ -1498,6 +1663,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
                 try { WingsActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
+                try { FlyActionBar.Tick(); }
+                catch (Exception exception) { Main.Log("Fly command failed: " + exception.Message); }
                 try { FlightAim.Poll(pageHandled); }
                 catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
             }
