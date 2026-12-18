@@ -3060,6 +3060,8 @@ function Get-FlyControlsProblems($Result, [bool] $Cotw, [string] $Owner, [bool] 
             $ok = [string] (Get-RawProperty $r 'name') -ceq $names[$i] -and [string] (Get-RawProperty $r 'sequence') -ceq $kinds[$i] -and (Get-RawProperty $r 'pilot') -eq $Pilot -and
                 (Test-Near (Get-RawProperty $r 'quote') $want[$i] 0.25) -and (Test-Near (Get-RawProperty $r 'quote') ([double] (Get-RawProperty $r 'expected')) 0.05) -and
                 (Test-Near (Get-RawProperty $r 'previewSpend') 0.0 0.002) -and (Get-RawProperty $r 'previewRolls') -eq 0 -and (Get-RawProperty $r 'moves') -eq 0
+            # A row with a horizontal leg is aimed exactly 4 m level from where the flyer stands, and its route is that 4 m.
+            if ($i -in 0, 1, 4) { $ok = $ok -and (Test-Near (Get-RawProperty $r 'pointDistance') 4.0 0.2) -and (Test-Near (Get-RawProperty $r 'routeMetres') 4.0 0.2) }
             if ($carried) { $ok = $ok -and (Get-RawProperty $r 'committed') -eq 1 -and (Test-Near (Get-RawProperty $r 'spent') ([double] (Get-RawProperty $r 'quote')) 0.01) -and (Test-Near (Get-RawProperty $r 'end') 0.5 0.01) }
             else { $ok = $ok -and (Get-RawProperty $r 'committed') -eq 0 -and (Test-Near (Get-RawProperty $r 'spent') 0.0 0.002) -and (Get-RawProperty $r 'previewCleared') -eq $true }
             if (-not $ok) { $p += "fly controls: the price row '$($names[$i])' at the spell's rates ($($want[$i]) m) was not measured" }

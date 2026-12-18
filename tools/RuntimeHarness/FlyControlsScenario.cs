@@ -108,25 +108,39 @@ namespace KingmakerFlight.RuntimeHarness
 
             IEnumerator Row(string name, float from, int wheel, int page, float forward, bool carry)
             {
+                // The pointer off the ground and any preview cleared before the row is set up: a hover over the ground
+                // stays drawn whatever Escape does (run 20261218T225013Z: the level row's preview survived its cancel).
+                sample.Ctrl = false; sample.Wheel = 0; sample.Page = 0;
+                sample.Ui = true; sample.Ground = null;
+                yield return ClearPreview(sample);
                 yield return FlyerTurnNow(a, t => turn = t);
                 yield return CombatPosition(a, turn, home, from);
-                sample.Ctrl = false; sample.Wheel = 0; sample.Page = 0;
-                sample.Escape = true;
-                yield return Frames(4);
+                // The flyer settled where it now stands before any point is chosen from it (the native handover before the
+                // first row can leave a move finishing: that run's level row was aimed 7.6 m from where the flyer stood).
+                for (int i = 0; i < 40 && a.View.MovementAgent.IsReallyMoving; i++) yield return Seconds(0.05f);
+                yield return Frames(3);
                 float start = product.OwnedAltitude(a) ?? -1f;
                 float budget = available();
                 int committed = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0], moves = MoveOrderCounter.Count;
+                Vector3 origin = GroundOf(a), point = origin;
                 if (forward > 0f)
                 {
+                    // Exactly `forward` metres level from the flyer's own position, on clear ground: the first heading whose
+                    // node is the point itself (within 0.2 m), starting with the scenario's open course.
+                    foreach (Vector3 heading in Directions(dir))
+                    {
+                        Vector3 candidate = Node(origin + heading * forward);
+                        if ((candidate - (origin + heading * forward)).To2D().magnitude > 0.2f) continue;
+                        point = candidate;
+                        break;
+                    }
+
                     sample.Ui = false;
-                    sample.Ground = Node(home + dir * forward);
+                    sample.Ground = point;
                     sample.X += 20f;
-                    yield return Seconds(0.8f);
-                }
-                else
-                {
-                    sample.Ui = true;
-                    sample.Ground = null;
+                    // The route for this point, not a previous one: wait for the preview's own ground to be this point.
+                    for (int i = 0; i < 60 && !(product.AimRouteMetres.HasValue && SameDestination(product.AimGround, new[] { point.x, point.y, point.z })); i++) yield return null;
+                    yield return Seconds(0.5f);
                 }
 
                 for (int i = 0; i < Math.Abs(wheel); i++)
@@ -149,7 +163,8 @@ namespace KingmakerFlight.RuntimeHarness
                 float expected = rise >= 0f ? SpellUpPrice(h, rise, pilot) : SpellDownPrice(h, -rise, pilot);
                 var row = new JObject
                 {
-                    ["name"] = name, ["pilot"] = pilot, ["from"] = start, ["target"] = product.AimTarget, ["sequence"] = product.AimSequenceName,
+                    ["name"] = name, ["pilot"] = pilot, ["from"] = start, ["origin"] = new JArray(origin.x, origin.y, origin.z), ["point"] = new JArray(point.x, point.y, point.z),
+                    ["pointDistance"] = (point - origin).To2D().magnitude, ["target"] = product.AimTarget, ["sequence"] = product.AimSequenceName,
                     ["routeMetres"] = forward > 0f ? product.AimRouteMetres : 0f, ["quote"] = product.AimCostMetres, ["expected"] = expected,
                     ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["available"] = budget, ["previewSpend"] = budget - available(),
                     ["previewRolls"] = product.PilotCheckCounts[0] - rolls,
@@ -166,10 +181,9 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 else
                 {
-                    sample.Escape = sample.EscapeHeld = true;
-                    yield return Frames(4);
-                    sample.EscapeHeld = false;
-                    yield return Frames(3);
+                    // The cancel: the pointer off the ground (onto the bar), then Escape, waited for until the preview is gone.
+                    sample.Ctrl = false; sample.Ui = true; sample.Ground = null;
+                    yield return ClearPreview(sample);
                     row["spent"] = budget - available();
                     row["previewCleared"] = !product.AimActive;
                 }
@@ -198,7 +212,7 @@ namespace KingmakerFlight.RuntimeHarness
                 bool carried = i == 3;
                 bool ok = (bool)row["allowed"] && (string)row["sequence"] == kinds[i]
                     && Math.Abs(((float?)row["target"] ?? -9f) - (float)row["from"] - rises[i]) < 0.01f
-                    && Math.Abs(quote - (float)row["expected"]) < 0.05f && (route < 0f || i == 2 || i == 3 || Math.Abs(route - 4f) < 0.2f)
+                    && Math.Abs(quote - (float)row["expected"]) < 0.05f && (i == 2 || i == 3 || (Math.Abs(route - 4f) < 0.2f && Math.Abs((float)row["pointDistance"] - 4f) < 0.2f))
                     && Math.Abs(quote - table[i]) < 0.25f && Math.Abs((float)row["previewSpend"]) < 0.002f && (int)row["previewRolls"] == 0
                     && (carried
                         ? (int)row["committed"] == 1 && (int)row["moves"] == 0 && Math.Abs((float)row["spent"] - quote) < 0.01f && Math.Abs(((float?)row["end"] ?? -1f) - 0.5f) < 0.01f
@@ -208,6 +222,18 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             Check("fly price table: on the spell (pilot " + (pilot ? "on" : "off") + ") level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (" + string.Join(", ", table.Select(x => x.ToString("0"))) + " for 4 m routes), nothing spent or rolled on a cancelled preview, the straight descent carried out for exactly its quote", all, rows);
+        }
+
+        /// <summary>Escape (held for a few frames) until the preview is gone, at most about a second.</summary>
+        private IEnumerator ClearPreview(DestinationSample sample)
+        {
+            for (int attempt = 0; attempt < 4 && product.AimActive; attempt++)
+            {
+                sample.Escape = sample.EscapeHeld = true;
+                yield return Frames(4);
+                sample.EscapeHeld = false;
+                for (int i = 0; i < 12 && product.AimActive; i++) yield return null;
+            }
         }
 
         /// <summary>The existing grounded fallback for real-time combat, on the spell (see the class summary).</summary>
