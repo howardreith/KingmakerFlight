@@ -466,6 +466,36 @@ namespace KingmakerFlight.Native
                 && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.AbilityGuid), spell) ? source : null;
         }
 
+        /// <summary>
+        /// The facts of the valid-cast decision (FlySpellRules.CastRefusal) for this exact buff instance, all from the instance
+        /// itself and its own context: the same reading for a new takeoff's source selection and for a cold resume.
+        /// </summary>
+        internal static FlyCastFacts CastFacts(Buff buff)
+        {
+            UnitEntityData caster = null;
+            int level = 0;
+            try
+            {
+                caster = buff?.Context?.MaybeCaster;
+                level = buff?.Context?.Params?.CasterLevel ?? 0;
+            }
+            catch (Exception)
+            {
+                // An unreadable context is no cast: the facts stay unresolved and the effect is refused.
+            }
+
+            return new FlyCastFacts
+            {
+                Recognized = SourceOf(buff) != null,
+                CasterLevel = level,
+                CasterResolved = caster != null && caster.IsInGame,
+                Active = buff != null && buff.Active,
+                Suppressed = buff == null || buff.IsSuppressed,
+                Remaining = buff?.TimeLeft ?? TimeSpan.Zero,
+                Admitted = FlightAdmitted,
+            };
+        }
+
         /// <summary>One live Fly effect on a unit: the exact buff instance and what the real cast gave it.</summary>
         internal sealed class Effect
         {

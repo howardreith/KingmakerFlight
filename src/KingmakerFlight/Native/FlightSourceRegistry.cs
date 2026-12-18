@@ -281,9 +281,12 @@ namespace KingmakerFlight.Native
             List<Buff> found = WingsSources(unit);
             try
             {
-                // Fly effects only where spell flight is admitted (Codex R1-F6: an authorized lab run until it is complete).
+                // Fly effects only where spell flight is admitted (Codex R1-F6: an authorized lab run until it is complete), and
+                // only an effect the valid-cast decision accepts, the same one a cold resume applies (stage D round 3): its own
+                // cast's positive caster level and resolving caster, active, unsuppressed and unexpired. The load is the
+                // takeoff's own refusal (an airborne flyer that becomes overloaded keeps its flight and its landing).
                 foreach (FlySpell.Effect effect in FlySpell.FlightAdmitted ? FlySpell.EffectsOn(unit) : Enumerable.Empty<FlySpell.Effect>())
-                    if (effect.Active && !effect.Suppressed) found.Add(effect.Buff);
+                    if (FlySpellRules.CastRefusal(FlySpell.CastFacts(effect.Buff)) == null) found.Add(effect.Buff);
             }
             catch (Exception exception)
             {
