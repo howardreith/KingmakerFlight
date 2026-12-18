@@ -41,15 +41,15 @@
    "data": {
     "outcome": "refused",
     "errors": [
-     "Error|The AssetBundle 'StreamingAssets\\Bundles\\common_assets' can't be loaded because another AssetBundle with the same files is already loaded. | ",
-     "Error|The AssetBundle 'StreamingAssets\\Bundles\\equipment_bundle' can't be loaded because another AssetBundle with the same files is already loaded. | ",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Player.PostLoad () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nKingmaker.EntitySystem.Persistence.SaveManager+<LoadRoutine>d__50.MoveNext () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nKingmaker.EntitySystem.Persistence.LoadingProcess.TickLoading () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nKingmaker.EntitySystem.Persistence.LoadingProcess.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nRethrow as LoadGameException\nKingmaker.EntitySystem.Persistence.LoadingProcess.Update () (at <07fa1e4d861841b39",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Warning|The loaded level has a different lightmaps mode than the current one. Current: Directional. Loaded: Non-Directional. Will use: Directional. | "
+     "Error|engine line",
+     "Error|engine line",
+     "Exception|engine line (LoadGameException, PostLoad, NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Warning|engine line"
     ]
    }
   },
@@ -74,15 +74,15 @@
     ],
     "loadGameException": true,
     "errors": [
-     "Error|The AssetBundle 'StreamingAssets\\Bundles\\common_assets' can't be loaded because another AssetBundle with the same files is already loaded. | ",
-     "Error|The AssetBundle 'StreamingAssets\\Bundles\\equipment_bundle' can't be loaded because another AssetBundle with the same files is already loaded. | ",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Player.PostLoad () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nKingmaker.EntitySystem.Persistence.SaveManager+<LoadRoutine>d__50.MoveNext () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nKingmaker.EntitySystem.Persistence.LoadingProcess.TickLoading () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nKingmaker.EntitySystem.Persistence.LoadingProcess.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\nRethrow as LoadGameException\nKingmaker.EntitySystem.Persistence.LoadingProcess.Update () (at <07fa1e4d861841b39",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Exception|NullReferenceException: Object reference not set to an instance of an object | Kingmaker.Visual.WeatherSystem.WeatherSystemBehaviour.Update () (at <07fa1e4d861841b39b8dfaa17d3b26f7>:0)\n",
-     "Warning|The loaded level has a different lightmaps mode than the current one. Current: Directional. Loaded: Non-Directional. Will use: Directional. | "
+     "Error|engine line",
+     "Error|engine line",
+     "Exception|engine line (LoadGameException, PostLoad, NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Warning|engine line"
     ]
    }
   }
@@ -108,12 +108,12 @@
   "loadErrors": [
    "Error|engine line",
    "Error|engine line",
-   "Exception|engine line (LoadGameException, PostLoad, NullReferenceException)",
-   "Exception|engine line (NullReferenceException)",
-   "Exception|engine line (NullReferenceException)",
-   "Exception|engine line (NullReferenceException)",
-   "Exception|engine line (NullReferenceException)",
-   "Exception|engine line (NullReferenceException)",
+   "Exception|engine line (LoadGameException, PostLoad, guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
    "Warning|engine line"
   ],
   "loadLogCounts": {
@@ -121,7 +121,7 @@
    "errors": 2,
    "exceptions": 6
   },
-  "loadProblem": "Exception|engine line (LoadGameException, PostLoad, NullReferenceException)",
+  "loadProblem": "Exception|engine line (LoadGameException, PostLoad, guid, NullReferenceException)",
   "loadGameException": true,
   "unresolvedFlightReferences": true,
   "inputAfterSha256": "a52fea246733e2062ff865a7cdbdd667167e470e932dbf92f2ba56b75fad6074",
