@@ -205,7 +205,24 @@ namespace KingmakerFlight.RuntimeHarness
                 var move = new JObject { ["feet"] = f, ["kind"] = "fresh3s" };
                 cases.Add(move);
                 yield return FreshMove(a, home, forward, move);
+                // Round 2 (Codex R1-F1, F2, F3, F11): at 60 ft the approval, full move, stop, corner and ground-start takeoffs;
+                // at 40 ft the full move.
+                if (f == 60) yield return FlyBudgetAt60(a, home, forward, right, pilot, record);
+                else
+                {
+                    var full40 = new JObject { ["feet"] = 40 };
+                    ((JObject)record["round2"])["full40"] = full40;
+                    yield return FullMove(a, home, forward, full40);
+                }
             }
+
+            // The full move at each speed (Codex R1-F11): an order 0.4 m short of the whole 3 s budget travels its length, the
+            // engine's movement time counts it at the airborne speed, and 0.4 m is left.
+            Func<JObject, float, bool> wholeMove = (m, speed) => m != null && (bool?)m["observed"] == true && Math.Abs((float)m["speedMps"] - speed) < 0.01f
+                && Math.Abs((float)m["budgetMetres"] - speed * 3f) < 0.02f && Math.Abs((float)m["travelled"] - (float)m["orderMetres"]) < 0.3f
+                && Math.Abs((float)m["leftMetres"] - 0.4f) < 0.2f && Math.Abs((float)m["spentMetres"] - (float)m["displayedTotalMetres"]) < 0.15f;
+            Check("fly budget full move: a level order of the whole 3 s move less 0.4 m (17.888 m at 60 ft, 11.792 m at 40 ft) travels its length and leaves 0.4 m, its movement time read from the engine (" + mode + ")",
+                wholeMove((JObject)record["round2"]?["full60"], FlySpeed60) && wholeMove((JObject)record["round2"]?["full40"], FlySpeed40), record["round2"]);
 
             List<JObject> all = cases.OfType<JObject>().ToList();
             // Its displayed total at the spell's rates: route + 2 × rise with the pilot off, route + rise (max(H, V) + V, H > V) on.
@@ -260,13 +277,18 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.2f);
             before = turn.GetRemainingTime();
             float groundSpeed = a.CurrentSpeedMps;
+            float flightSpeed = product.FlightSpeedOf(a);
+            cycle["groundSpeed"] = groundSpeed;
+            cycle["flightSpeed"] = flightSpeed;
             cycle["againClick"] = product.ClickFlyCommand(a);
             yield return Seconds(1.5f);
-            cycle["againSpentMetres"] = (before - turn.GetRemainingTime()) * groundSpeed;
+            cycle["againSpentSeconds"] = before - turn.GetRemainingTime();
+            cycle["againSpentMetres"] = (before - turn.GetRemainingTime()) * flightSpeed;
             cycle["wizardSlotsLeft"] = record["wizardSlotsLeft"];
-            Check("fly budget again: the command takes off again on the same spell for the 0.5 m takeoff at the ground speed, no slot spent and no new effect",
+            Check("fly budget again: the command takes off again on the same spell for the 0.5 m takeoff charged at the spell's 40 ft (not the ground speed), no slot spent and no new effect",
                 ((string)cycle["againClick"] ?? "").Contains("|TakeOff|") && product.FlyingOnSpell(a) && ReachedStep(a, PlayerTakeoffAltitude)
-                && Math.Abs((float)cycle["againSpentMetres"] - 0.5f) < 0.03f && product.FlyEffects(a).Length == 1 && (int?)record["wizardSlotsLeft"] == 0, cycle);
+                && Math.Abs((float)cycle["againSpentMetres"] - 0.5f) < 0.03f && Math.Abs(flightSpeed - FlySpeed40) < 0.01f && groundSpeed < flightSpeed - 0.5f
+                && product.FlyEffects(a).Length == 1 && (int?)record["wizardSlotsLeft"] == 0, cycle);
         }
 
         /// <summary>Puts a new item of a medium armor blueprint on the flyer (removed again by the equipment cleanup).</summary>

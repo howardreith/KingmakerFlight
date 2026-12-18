@@ -130,6 +130,28 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int FlyCommandStoresRefused => (int)Static("FlyCommandStoresRefused");
 
+        public string FlyCommandLastClick => (string)Static("FlyCommandLastClick");
+
+        public int AimLegCount => (int)Static("AimLegCount");
+
+        public int FlyCommandDropsRefused => (int)Static("FlyCommandDropsRefused");
+
+        public int FlyCommandPlace(UnitEntityData unit, out bool overlay)
+        {
+            var args = new object[] { unit, false };
+            int place = (int)api.GetMethod("FlyCommandPlace").Invoke(null, args);
+            overlay = (bool)args[1];
+            return place;
+        }
+
+        public int PanelStaleTermConfirmations => (int)Static("PanelStaleTermConfirmations");
+
+        public bool FlySpellFlightAdmitted => (bool)Static("FlySpellFlightAdmitted");
+
+        public string OrderTermsOf(UnitEntityData unit) => (string)Call("OrderTermsOf", unit);
+
+        public float FlightSpeedOf(UnitEntityData unit) => (float)Call("FlightSpeedOf", unit);
+
         public bool FlyingOnSpell(UnitEntityData unit) => (bool)Call("FlyingOnSpell", unit);
 
         public int? FlySpellSpeedFeet(UnitEntityData unit) => (int?)Call("FlySpellSpeedFeet", unit);

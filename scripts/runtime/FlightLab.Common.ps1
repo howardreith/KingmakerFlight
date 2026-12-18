@@ -3353,18 +3353,28 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly play: the recipient''s bar shows the Fly command' = 1; 'fly play: the command is never stored' = 1; 'fly play: with no Wings the player''s ascend' = 1
         'fly play: with Wings and Fly both on' = 1; 'fly play: a second character''s own Fly' = 1; 'fly play: the airborne Sorcerer casts Fly' = 1; 'fly play: both land on their commands' = 1
+        'fly ui: the game''s bar draws' = 1; 'fly ui: an injected press' = 1; 'fly ui: a hold whose order' = 1; 'fly ui: the command cannot be dragged' = 1
+        'fly ui: with one free slot' = 1; 'fly ui: with the Wings off and Fly on' = 1; 'fly ui: on the spell with the Wings also on' = 1
+    }
+    's13-fly-unrequested-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly unrequested: no lab request' = 1; 'fly unrequested: the ordinary spell' = 1; 'fly unrequested: the Wings still' = 1
     }
     's13-fly-budget-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly budget setup' = 1; 'fly budget speed' = 1; 'fly budget turn' = 1; 'fly budget height' = 1; 'fly budget exact' = 1; 'fly budget short' = 1
         'fly budget fresh move' = 1; 'fly budget load' = 1; 'fly budget landing' = 1; 'fly budget again' = 1
+        'fly budget approval' = 1; 'fly budget stop' = 1; 'fly budget takeoff' = 1; 'fly budget threshold' = 1; 'fly budget hold' = 1; 'fly budget full move' = 1
     }
     's13-fly-budget-pilot-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly budget setup' = 1; 'fly budget speed' = 1; 'fly budget turn' = 1; 'fly budget height' = 1; 'fly budget exact' = 1; 'fly budget short' = 1
         'fly budget fresh move' = 1; 'fly budget load' = 1; 'fly budget landing' = 1; 'fly budget again' = 1
+        'fly budget approval' = 1; 'fly budget stop' = 1; 'fly budget takeoff' = 1; 'fly budget threshold' = 1; 'fly budget hold' = 1; 'fly budget full move' = 1
+        'fly budget corner' = 1; 'fly budget sustain' = 1
     }
     's13-spell-cast' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

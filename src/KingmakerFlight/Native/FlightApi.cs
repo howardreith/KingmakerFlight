@@ -316,6 +316,30 @@ namespace KingmakerFlight.Native
 
         public static int FlyCommandStoresRefused => FlyActionBar.StoresRefused;
 
+        /// <summary>The aimed order legs still pending (tests).</summary>
+        public static int AimLegCount => FlightAim.LegCount;
+
+        /// <summary>The Fly command's last click, as "name|decision|text" (tests; however it was dispatched).</summary>
+        public static string FlyCommandLastClick => FlyActionBar.LastClick;
+
+        /// <summary>Drops refused onto the command drawn over a full bar's last slot (Codex R1-F5).</summary>
+        public static int FlyCommandDropsRefused => FlyActionBar.DropsRefused;
+
+        /// <summary>The place the command shows in and whether it is drawn over a full bar's last slot (-1: none).</summary>
+        public static int FlyCommandPlace(UnitEntityData unit, out bool overlay) => FlyActionBar.IndexFor(unit, out overlay);
+
+        /// <summary>Panel confirmations refused because the plan's terms changed since it was shown (Codex R1-F3).</summary>
+        public static int PanelStaleTermConfirmations => FlightPanel.StaleTermConfirmations;
+
+        /// <summary>Whether spell flight is admitted in this process (Codex R1-F6: an accepted lab request).</summary>
+        public static bool FlySpellFlightAdmitted => FlySpell.FlightAdmitted;
+
+        /// <summary>The terms an order would be shown on now (speed, source, flight, turn: Codex R1-F3).</summary>
+        public static string OrderTermsOf(UnitEntityData unit) => OrderTerms(unit);
+
+        /// <summary>The speed a flight's movement is charged at now (Codex R1-F1).</summary>
+        public static float FlightSpeedOf(UnitEntityData unit) => FlightSpeedMps(unit);
+
         /// <summary>Whether the flight's bound source is a Fly spell effect (Sprint 13).</summary>
         public static bool FlyingOnSpell(UnitEntityData unit)
         {

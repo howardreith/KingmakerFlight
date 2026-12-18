@@ -70,6 +70,10 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly play: the command is never stored in the character's slots (the game's store of it keeps an empty slot) and still shows",
                 (string)bar["storedAs"] == "MechanicActionBarSlotEmpty" && (int)bar["storesRefused"] == 1 && product.FlyCommandShown(a) != null, bar);
 
+            // 1b. The same command through the game's UI (Codex R1-F5, R1-F10).
+            UnitEntityData other = Game.Instance.Player.Party.FirstOrDefault(u => u != a && u != wizard);
+            yield return FlyCommandUi(a, wizard, other, record);
+
             // 2. The player's ascend command (no Wings): takeoff on the spell, a climb, the lit command, and its landing.
             var generic = new JObject();
             record["generic"] = generic;
@@ -113,6 +117,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && ((string)both["commandTakeoff"] ?? "").Contains("|TakeOff|") && (bool)both["onSpell"], both);
             product.ClickFlyCommand(a);
             yield return Seconds(1.5f);
+            // 3b. The Wings toolbar beside the spell, through the game's UI (Codex R1-F4).
+            yield return WingsToolbarBesideFly(a, wings, record);
             if (wings != null) wings.IsOn = false;
             yield return Seconds(1f);
 
