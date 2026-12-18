@@ -156,7 +156,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && runs.Length == 1 && apply != null && ReferenceEquals(apply.Buff, buff) && !apply.Permanent && !apply.UseDurationSeconds
                 && apply.IsFromSpell && !apply.IsNotDispelable && !apply.ToCaster && apply.DurationValue != null && apply.DurationValue.Rate == DurationRate.Minutes
                 && apply.DurationValue.BonusValue != null && apply.DurationValue.BonusValue.ValueType == ContextValueType.Rank
-                && !buff.IsClassFeature && buff.Stacking == StackingType.Replace && fromSpellFlag && (buff.ComponentsArray ?? new BlueprintComponent[0]).Length == 0;
+                && !buff.IsClassFeature && buff.Stacking == StackingType.Replace && buff.FxOnStart != null && buff.FxOnRemove != null && fromSpellFlag && (buff.ComponentsArray ?? new BlueprintComponent[0]).Length == 0;
             return new JObject
             {
                 ["matches"] = matches,
@@ -165,7 +165,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["school"] = school.Length == 1 ? school[0].School.ToString() : null,
                 ["list"] = lists.Length == 1 ? lists[0].SpellList?.name + "@" + lists[0].SpellLevel : null,
                 ["durationRate"] = apply?.DurationValue?.Rate.ToString(), ["fromSpell"] = apply?.IsFromSpell, ["dispellable"] = apply != null && !apply.IsNotDispelable,
-                ["buffStacking"] = buff.Stacking.ToString(), ["buffFromSpellFlag"] = fromSpellFlag, ["buffComponents"] = (buff.ComponentsArray ?? new BlueprintComponent[0]).Length,
+                ["buffStacking"] = buff.Stacking.ToString(), ["buffFxLinks"] = buff.FxOnStart != null && buff.FxOnRemove != null, ["buffFromSpellFlag"] = fromSpellFlag, ["buffComponents"] = (buff.ComponentsArray ?? new BlueprintComponent[0]).Length,
                 ["metamagic"] = ability.AvailableMetamagic.ToString(),
             };
         }

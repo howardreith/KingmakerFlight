@@ -217,6 +217,10 @@ namespace KingmakerFlight.Native
             buff.IsClassFeature = false;
             buff.Stacking = StackingType.Replace;
             buff.Frequency = DurationRate.Rounds;
+            // Empty links, as the installed game's buffs without effects carry: the buff's view code loads them unguarded
+            // (a null link threw when a save holding the buff was loaded, run 20261218T021334Z).
+            buff.FxOnStart = new Kingmaker.ResourceLinks.PrefabLink();
+            buff.FxOnRemove = new Kingmaker.ResourceLinks.PrefabLink();
             SetField(typeof(BlueprintBuff), buff, "m_Flags", Enum.ToObject(typeof(BlueprintBuff).GetNestedType("Flags", BindingFlags.NonPublic), 1)); // IsFromSpell
             Describe(buff, icon);
             buff.ComponentsArray = new BlueprintComponent[0];

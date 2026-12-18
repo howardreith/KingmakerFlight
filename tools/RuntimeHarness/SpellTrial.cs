@@ -116,8 +116,9 @@ namespace KingmakerFlight.RuntimeHarness
                         && !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive
                         && Game.Instance.CurrentMode == GameModeType.Default;
                     if (loaded) break;
+                    // Only the game's own load failure ends the wait early; other logged errors are recorded and waited past.
                     int errors;
-                    lock (loadErrors) errors = loadErrors.Count;
+                    lock (loadErrors) errors = loadErrors.Count(e => e.Contains("LoadGameException"));
                     if (errors > 0 && errorAt < 0) errorAt = Time.realtimeSinceStartup;
                     if (errorAt >= 0 && Time.realtimeSinceStartup - errorAt > 30f) break;
                 }
