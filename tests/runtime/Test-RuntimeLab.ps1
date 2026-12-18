@@ -2142,6 +2142,142 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') $script:SeedHash } 'Call of the Wild' 'another Call of the Wild build'
     }
 
+    Test-Case 'the Stage C verdicts read each descent''s frame samples, its cause, the dispel rules, the casters and the settlement, not only the labels' {
+        param($lab)
+        # The positive fixtures are Stage C's native records of both stacks (tests/runtime/fixtures/s13c), sanitized as the
+        # Stage A and B fixtures are (unit ids become u1, u2..., consistently within a record).
+        $dir = Join-Path $PSScriptRoot 'fixtures/s13c'
+        function Load([string] $Name) { Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        function Verdict($Result) {
+            $Result | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation -Force
+            return Get-RunVerdict ([string] $Result.scenario) $Result ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        }
+        function StageOf($Result) { @($Result.stages | Where-Object { $_.label -like 'fly-descent*' })[0].record }
+        function Fails([string] $Name, [scriptblock] $Change, [string] $What) {
+            $r = Load $Name
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        function Field($Effect, [int] $Index, [string] $Value) { $f = $Effect -split '\|'; $f[$Index] = $Value; return ($f -join '|') }
+        function Removal($Descent) { $rows = @($Descent.samples); for ($i = 0; $i -lt $rows.Count; $i++) { if ($rows[$i][9] -eq $true) { return $i } }; return -1 }
+        $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
+        Assert-That ($names.Count -eq 4) "expected Stage C's 4 native records, found $($names.Count)"
+        foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
+
+        # The samples themselves.
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).expiry.samples = @() } 'a descent with no samples'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).low.PSObject.Properties.Remove('samples') } 'a descent with its samples removed'
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).dispel; $k = Removal $d; $d.samples = @($d.samples | Select-Object -Skip $k) } 'a descent not observed before its removal'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).expiry.derived.PSObject.Properties.Remove('maxDrift') } 'a descent without its drift'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).wings.derived.maxDrift = -0.1 } 'a negative drift'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).expiry; $k = Removal $d; $d.samples[$k + 3][3] = [double] $d.samples[$k + 3][3] + 0.3 } 'a sideways move in the samples'
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).low; $rows = @($d.samples); $k = Removal $d
+            for ($i = $k + 1; $i -lt $rows.Count; $i++) { if ([double] $rows[$i][6] -lt 0) { $rows[$i - 1][6] = 0.5; break } } } 'a stop at 0.5 m and a drop'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).expiry; $rows = @($d.samples)
+            for ($i = 1; $i -lt $rows.Count; $i++) { if ($rows[$i][10] -eq $true -and $rows[$i - 1][10] -eq $true) { $rows[$i][3] = [double] $rows[$i][3] + 0.2; break } } } 'a move while paused'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).dispelDescent; $k = Removal $d; foreach ($row in @($d.samples | Select-Object -Skip ($k + 1))) { $row[1] = [double] $row[1] * 2 } } 'twice the game time in the samples'
+        # Actors, effects and reports.
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).expiry.boundEffect = 'KingmakerFlightFlyBuff#1' } 'a descent bound to an unrelated effect'
+        Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.cast.effects = @(Field $s.cast.effects[0] 2 'u99') } 'the Fly cast by another caster'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $s = StageOf $r; $s.cast.effects = @(Field $s.cast.effects[0] 2 'u99') } 'a mismatched first-turn cast'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.PSObject.Properties.Remove('probe') } 'a paid order without its probe'
+        Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.expiry.last = $s.dispel.last } 'a stale descent report'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).expiry.orderDuringDescent.accepted = $true } 'an accepted command with a refusal flag'
+        Fails 's13-fly-descent-open.cotw' { param($r) $r.modStack.requestedMods = @() } 'Call of the Wild''s record on Flight alone'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $r.modStack.requestedMods = @('CallOfTheWild') } 'Flight alone''s record on Call of the Wild'
+        # The dispel rules.
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).dispel; $d.attempts = @($d.attempts[1]) } 'no failed dispel'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).dispel.attempts[0].boundRule = $null } 'a missing dispel rule'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).dispel.attempts[0].boundRule.buff = 'BuffWingsDraconicRed#1' } 'an unrelated buff in the dispel rule'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).dispel.attempts[1].boundRule.initiator = 'u99' } 'a dispel by another caster'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).dispel.attempts[0].boundRule.success = $true } 'contradictory dispel results'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; foreach ($rule in @($o.rules)) { $rule.target = 'u99' } } 'a turn dispel on another target'
+        # Casters and settlement.
+        Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).secondCaster; $c.secondCaster = $c.firstCaster } 'a second caster who is the first'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).secondCaster.descendedAfter = $true } 'a replacement that descended'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $o.afterLanding.settlements = [int] $o.afterLanding.settlements + 1 } 'a second settlement'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; $o.afterLanding.remainingSeconds = [double] $o.afterLanding.remainingSeconds - 0.5 } 'a debit after the settlement'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.afterLanding.standard = $false } 'the standard action lost through the descent'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).order.movedAfterLoss = 0.24 } 'a move after the dispel'
+        # Round 3 (Codex R1-F9, R1-F11 of stage C): the release, frame continuity, the cells' presence and fields, the cast
+        # instance and the recipient, the probe and the settlement arithmetic, the controller's landing.
+        function Release($Descent) { $rows = @($Descent.samples); $k = Removal $Descent; for ($i = $k + 1; $i -lt $rows.Count; $i++) { if ([double] $rows[$i][6] -lt 0) { return $i } }; return -1 }
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).expiry; $d.samples[(Release $d)][7] = -9.0 } 'no support found at the release'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).low; $d.samples[(Release $d)][5] = 0.4 } 'a nonzero carrier at the release'
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).dispel; $k = Removal $d; $d.samples[$k + 2][0] = [long] $d.samples[$k + 2][0] + 5 } 'skipped frames'
+        Fails 's13-fly-descent-open.solo' { param($r) $o = Load 's13-fly-descent-open.cotw'; (StageOf $r).low = (StageOf $o).low } 'the low cell substituted from the other stack'
+        Fails 's13-fly-descent-open.cotw' { param($r) $e = (StageOf $r).expiry; $e.effectBefore = Field $e.effectBefore 9 '12345' } 'a mismatched cast instance'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).flyerName = 'Somebody Else' } 'a mismatched actor'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('controls') } 'a missing controls record'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).PSObject.Properties.Remove('helpless') } 'a missing helpless record'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('interrupted') } 'a missing interruption record'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).PSObject.Properties.Remove('aim') } 'a missing aim record'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).controls.PSObject.Properties.Remove('movedAfterRemoval') } 'a missing displacement'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).controls.movedAfterClick = -0.1 } 'a negative displacement'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).order.probe = [pscustomobject]@{} } 'an empty probe'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $o.atSettlement.lastSettlement = ([string] $o.atSettlement.lastSettlement) -replace 'walked=[0-9.]+', 'walked=9.9999'
+            $o.afterLanding.lastSettlement = $o.atSettlement.lastSettlement } 'inconsistent settlement amounts'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).wings.landingConfirmed = $false } 'a landing the controller did not confirm'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).dispelDescent.pendingReleases = 1 } 'a release still pending'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).interrupted.admitted = $false } 'an interruption without its admission'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.committed = 1 } 'an aim carried out during the descent'
+        # Round 4 (Codex R1-F9 of stage C): each drop is driven by the preceding sample's delta; the final partial step by
+        # the last owned sample's; the harness's time summary agrees with the samples when it states that rule.
+        function LastOwned($Descent) { return (Release $Descent) - 1 }
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).expiry; $k = Removal $d; $d.samples[$k + 10][1] = [double] $d.samples[$k + 10][1] * 2 } 'one frame''s delta not matching its drop'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).dispel; $d.samples[(LastOwned $d)][1] = 0.001 } 'a final partial step longer than its own frame''s drop'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $d = (StageOf $r).expiry; $d.derived.durationGameSeconds = [double] $d.derived.durationGameSeconds + 0.04 } 'a time summary that disagrees with its samples'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).dispelDescent; $d.derived.appliedSeconds = [double] $d.derived.appliedSeconds - 0.04 } 'an applied-time summary that disagrees with its samples'
+        # (Codex R1-F11 of stage C) The support at the release within the ground-contact tolerance, and its summary.
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).low; $d.samples[(Release $d)][7] = 0.12; $d.derived.supportAtRelease = 0.12 } 'a positive release clearance'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).wings.derived.supportAtRelease = 0.03 } 'a support summary that disagrees with its samples'
+        # The aim's click and refusal evidence.
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.commit.PSObject.Properties.Remove('confirmFrame') } 'a missing aim confirmation'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.commit.refused = 0 } 'an aim click not refused'
+        Fails 's13-fly-descent-open.solo' { param($r) $a = (StageOf $r).aimSpellOnly; $a.commit.lastOrder = ([string] $a.commit.lastOrder) -replace 'the Fly spell has ended: the character is drifting down to the ground', 'no flight source'
+            $a.lastOrder = $a.commit.lastOrder } 'a spell-only aim refused for a missing source, not the descent'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.label = '4.0 m' } 'a spell-only aim preview without the refusal'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aimSpellOnly.commit.moveOrders = 1 } 'a spell-only aim that dispatched a move'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.settlementsAdded = 1 } 'a spell-only aim that spent movement'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aimSpellOnly.activeSourceDuring = 'BuffWingsDraconicRed#3' } 'a spell-only aim with the Wings active'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('aimSpellOnly') } 'a missing spell-only aim record'
+        # The cells bound to their actor, stack and effect.
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).controls; $c.effect = Field $c.effect 1 'FlyBuff' } 'controls on the other stack''s spell'
+        Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).aim; $c.effect = Field $c.effect 1 'KingmakerFlightFlyBuff' } 'an aim on the other stack''s spell'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).controls; $c.effect = Field $c.effect 2 'u99' } 'controls on another caster''s effect'
+        Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).controls; $c.last = ([string] $c.last) -replace '^[^|]*', 'Somebody Else' } 'controls reported for another recipient'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).interrupted; $c.takeoff = ([string] $c.takeoff) -replace '^[^|]*', 'Somebody Else' } 'an interruption taken off by another character'
+        Fails 's13-fly-descent-open.cotw' { param($r) $o = Load 's13-fly-descent-open.solo'; (StageOf $r).aim = (StageOf $o).aim } 'the aim cell substituted from the other stack'
+        # The recast's identities.
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).recast.PSObject.Properties.Remove('tokenBefore') } 'an absent old recast identity'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).recast.effectBefore = '' } 'a recast with no old effect'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).recast; $c.effectBefore = @($c.effects)[0] } 'a recast that kept its effect instance'
+        # The paid order's approved terms, the click, the resolved rule and the receipt's components.
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).order.probe.allowed = $false } 'a contradictory paid probe'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $o.probe.costMetres = [double] $o.quoted + 2 } 'a probe priced otherwise than the quote'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; $o.commit.lastOrder = ([string] $o.commit.lastOrder) -replace '^[^|]*', 'Somebody Else' } 'a paid order by another actor'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.commit.PSObject.Properties.Remove('confirmFrame') } 'a paid order without its click'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) foreach ($rule in @((StageOf $r).order.rules)) { $rule.resolved = $false } } 'an unresolved turn dispel rule'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $rc = [string] $o.atSettlement.lastSettlement; $plain = [Globalization.CultureInfo]::InvariantCulture
+            $w = [double] [regex]::Match($rc, 'walked=([0-9.]+)').Groups[1].Value; $c = [double] [regex]::Match($rc, ' charged=([0-9.]+)').Groups[1].Value
+            $rc = ($rc -replace 'walked=[0-9.]+', ('walked=' + ($w + 0.5).ToString('0.0000', $plain))) -replace ' charged=[0-9.]+', (' charged=' + ($c - 0.5).ToString('0.0000', $plain))
+            $o.atSettlement.lastSettlement = $rc; $o.afterLanding.lastSettlement = $rc } 'the right total with wrong components'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; $rc = ([string] $o.atSettlement.lastSettlement) -replace ' route=[0-9.]+', ' route=9.0000'
+            $o.atSettlement.lastSettlement = $rc; $o.afterLanding.lastSettlement = $rc } 'a receipt over another route'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.heightBeforeOrder = 2.5 } 'a climb that does not match the height reached'
+        # (Codex R2-F1 of stage C) The interruption on the product's exact marked carrier, and the harness's own pauses.
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).interrupted.admission.carrierBits = '0x40555554' } 'an unmarked carrier at the interruption'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).interrupted.admission.paused = $true } 'an interruption while paused'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).interrupted.admission.refusal = 'not owned by the product' } 'an interruption with an admission refusal'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).interrupted; $c.last = ([string] $c.last) -replace 'ForeignWriter', 'Other' } 'an interruption released by another cause than the foreign writer'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).expiry.descentPauseUndo = 'kept for teardown: pause read back True after the undo; captured False' } 'a pause whose undo did not read back'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.aimPausePausedBefore = $true } 'an aim pause the harness did not make'
+    }
+
     Test-Case 'the Stage B verdicts read the command, the speeds, the prices, the terms and the boundary, not only the labels' {
         param($lab)
         # The positive fixtures are Stage B's native records of both stacks (tests/runtime/fixtures/s13b), sanitized as the
