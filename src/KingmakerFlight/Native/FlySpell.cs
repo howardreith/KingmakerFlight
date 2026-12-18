@@ -146,16 +146,19 @@ namespace KingmakerFlight.Native
             if (harmony == null) return true;
             foreach (KeyValuePair<MethodInfo, MethodInfo> hook in new[] { new KeyValuePair<MethodInfo, MethodInfo>(loadDictionary, libraryPostfix), new KeyValuePair<MethodInfo, MethodInfo>(loadPack, packPostfix) })
             {
-                try { if (hook.Key != null) harmony.Unpatch(hook.Key, hook.Value); }
+                try { if (Owned(hook.Key)) harmony.Unpatch(hook.Key, hook.Value); }
                 catch (Exception exception) { Main.Log("Fly spell: a hook could not be removed: " + exception.Message); }
             }
 
             return !Owned(loadDictionary) && !Owned(loadPack);
         }
 
+        // Asked only for a method that has patches: the loader's Harmony asked about a method never patched throws
+        // (native run 20261218T033052Z).
         private static bool Owned(MethodInfo method)
         {
-            Patches info = method == null ? null : harmony.GetPatchInfo(method);
+            if (method == null || harmony == null || !harmony.GetPatchedMethods().Contains(method)) return false;
+            Patches info = harmony.GetPatchInfo(method);
             return info != null && info.Postfixes.Any(p => p.owner == harmony.Id);
         }
 
@@ -167,7 +170,7 @@ namespace KingmakerFlight.Native
             try { Resolve(__instance); }
             catch (Exception exception) { Status = "failed: " + exception.GetType().Name + ": " + exception.Message; }
             // One pass: the hook goes as soon as it has run.
-            try { harmony.Unpatch(loadDictionary, libraryPostfix); }
+            try { if (Owned(loadDictionary)) harmony.Unpatch(loadDictionary, libraryPostfix); }
             catch (Exception exception) { Main.Log("Fly spell: the library hook could not be removed: " + exception.Message); }
             Main.Log("Fly spell: " + Status);
         }

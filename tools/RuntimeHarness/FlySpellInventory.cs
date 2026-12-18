@@ -181,7 +181,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var load = typeof(LibraryScriptableObject).GetMethod("LoadDictionary", Type.EmptyTypes);
             var pack = typeof(LocalizationManager).GetMethod("LoadPack", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-            bool Owned(System.Reflection.MethodInfo m) => m != null && (harmony.GetPatchInfo(m)?.Postfixes.Any(p => p.owner == "KingmakerFlight") ?? false);
+            bool Owned(System.Reflection.MethodInfo m) => m != null && harmony.GetPatchedMethods().Contains(m) && (harmony.GetPatchInfo(m)?.Postfixes.Any(p => p.owner == "KingmakerFlight") ?? false);
             return ((Owned(load) ? "library " : "") + (Owned(pack) ? "localization" : "")).Trim();
         }
     }
