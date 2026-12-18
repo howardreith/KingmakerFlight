@@ -190,7 +190,7 @@ namespace KingmakerFlight.Native
                     || !body.Support.HasValue || body.NativeWriterActive
                     || buff == null || !FlightSourceRegistry.IsActive(unit, f.Source) || body.CheckLanding() != null)
                     throw new InvalidOperationException("Flight ownership or landing uncertain.");
-                if (buff.TimeLeft <= TimeSpan.Zero) throw new InvalidOperationException("Wings expired.");
+                if (buff.TimeLeft <= TimeSpan.Zero) throw new InvalidOperationException("The flight's source has run out.");
                 var position = unit.Position;
                 var capture = new FlightCapture(f, position.x, position.y, position.z, body.NativeHeight);
                 var row = Support(unit, body.Support.Value, f.Requested, position);

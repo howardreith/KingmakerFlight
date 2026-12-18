@@ -3613,6 +3613,27 @@ $script:RequiredChecks = @{
         'source play: toggling the Wings off during a sourced flight lands the flyer' = 1; 'source play: after the lost-source landing the flyer walks at least 1 m' = 1
         'source play: Dispel Magic on the airborne flyer removed the Mage Armor control' = 1; 'source play: the granted Wings feature added its activatable ability' = 1
     }
+    's13-air-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell cast' = 1; 'save: sourced takeoff' = 1; 'save: grounded companion' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: independent party' = 1
+    }
+    's13-air-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: cold grounded companion' = 1; 'save: command lit' = 1; 'save: height accepted and settled' = 1; 'save: under chandelier' = 1; 'save: resumed control' = 1
+        'save: climbed' = 1; 'save: safe descent' = 1; 'save: independent party' = 1; 'save: companion landed' = 1; 'save: command gone' = 1; 'save: walk away' = 1
+    }
+    's13-air-retry-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell cast' = 1; 'save: sourced takeoff' = 1; 'save: descent save refused' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
+    }
+    's13-air-absent-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: walk away' = 1
+    }
+    's13-air-return-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell flight after return' = 1; 'save: walk away' = 1
+    }
     's13-learn-write' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spell setup' = 1; 'save: casters joined' = 1
         'save: learned through level-up' = 1; 'save: prepared twice' = 1; 'save: on the action bars' = 1; 'save: cast and active' = 1; 'save: learned state recorded' = 1

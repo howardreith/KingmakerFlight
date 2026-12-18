@@ -90,7 +90,7 @@ namespace KingmakerFlight.RuntimeHarness
         public IEnumerator Run()
         {
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal))
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return PersistenceTrial();
                 yield break;
@@ -757,7 +757,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             result["teardown"] = record;
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal))
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return TrialCleanup(record);
                 yield break;

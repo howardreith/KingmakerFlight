@@ -25,7 +25,7 @@ namespace KingmakerFlight.RuntimeHarness
         internal static SaveInfo Actual;
         internal static bool Writer => new[] { "s12-indoor-write", "s12-absent-write", "s12-open-write",
             "s12-party-write", "s12-ground-write", "s12-slots", "s12-quick-write", "s12-exit-write", "s12-late-write",
-            "s13-learn-write", "s13-learn-absent-write" }.Contains(run.Scenario);
+            "s13-learn-write", "s13-learn-absent-write", "s13-air-write", "s13-air-absent-write", "s13-air-retry-write" }.Contains(run.Scenario);
 
         internal static void Install(HarmonyInstance harmony, HarnessRequest request)
         {
@@ -68,12 +68,16 @@ namespace KingmakerFlight.RuntimeHarness
         internal static string LoadedHash { get; private set; }
         internal static bool Slots => run.Scenario == "s12-slots";
         internal static bool Quick => run.Scenario == "s12-quick-write";
+        // One save asked for during the Fly spell's descent, refused by Flight before any slot (a probe, as Quick's).
+        internal static bool Retry => run.Scenario == "s13-air-retry-write";
         internal static bool Automatic => run.Scenario == "s12-exit-write";
         // Two refused writes, then one successful new slot.
         internal static bool Late => run.Scenario == "s12-late-write";
         internal static int Maximum => Slots || Late ? 3 : Writer ? 1 : 0;
         internal static string ManualName => Slots ? "FLIGHT_S12_PAIR" : Late ? "FLIGHT_S12_LATE" : run.Scenario == "s12-absent-write" ? "FLIGHT_S12_RETURN"
-            : run.Scenario == "s13-learn-write" ? "FLIGHT_S13" : run.Scenario == "s13-learn-absent-write" ? "FLIGHT_S13_RETURN" : "FLIGHT_S12";
+            : run.Scenario == "s13-learn-write" ? "FLIGHT_S13" : run.Scenario == "s13-learn-absent-write" ? "FLIGHT_S13_RETURN"
+            : run.Scenario == "s13-air-write" ? "FLIGHT_S13_AIR" : run.Scenario == "s13-air-absent-write" ? "FLIGHT_S13_AIR_RETURN"
+            : run.Scenario == "s13-air-retry-write" ? "FLIGHT_S13_RETRY" : "FLIGHT_S12";
         private static SaveInfo.SaveType Operation => Automatic ? SaveInfo.SaveType.Auto : Quick ? SaveInfo.SaveType.Quick : SaveInfo.SaveType.Manual;
         private static string Pattern => Quick ? @"\AQuick_[0-9]+\.zks\z" : Automatic ? @"\AAuto_[0-9]+\.zks\z" :
             @"\AManual_[0-9]+_" + ManualName + @"\.zks\z";
@@ -114,8 +118,8 @@ namespace KingmakerFlight.RuntimeHarness
         internal static void Probe(SaveInfo save)
         {
             Verify();
-            if (!Quick || armed || Requests != 0 || Probes != 0 || save == null || save.IsActuallySaved ||
-                save.Type != SaveInfo.SaveType.Manual || save.Name != "FLIGHT_S12_MOTION" || !Game.Instance.SaveManager.IsSaveAllowed())
+            if (!(Quick || Retry) || armed || Requests != 0 || Probes != 0 || save == null || save.IsActuallySaved ||
+                save.Type != SaveInfo.SaveType.Manual || save.Name != (Retry ? "FLIGHT_S13_DESCENT" : "FLIGHT_S12_MOTION") || !Game.Instance.SaveManager.IsSaveAllowed())
                 throw new InvalidOperationException("Unexpected travel probe.");
             moving = save;
         }
@@ -168,7 +172,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ExitProbes++;
                 return true;
             }
-            if (Quick && moving != null && ReferenceEquals(moving, saveInfo) && !armed)
+            if ((Quick || Retry) && moving != null && ReferenceEquals(moving, saveInfo) && !armed)
             {
                 Verify();
                 moving = null;
