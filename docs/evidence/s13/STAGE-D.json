@@ -1,29 +1,29 @@
 {
   "stage": "D",
-  "tested": "7c73717db64c34a969fc854fc06be7b64ce3c484",
-  "product_dll": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-  "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+  "tested": "b1e52f8ad996257a2b28d59a7e2ae26c3a722d3e",
+  "product_dll": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+  "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
   "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
   "offline": [
-    651,
+    652,
     7,
     88
   ],
-  "generated": "2026-12-18T14:37:28Z",
+  "generated": "2026-12-18T17:31:39Z",
   "stacks": {
     "Flight alone": {
       "airRead": {
-        "run": "20261218T142527Z-s13-air-read",
+        "run": "20261218T171049Z-s13-air-read",
         "scenario": "s13-air-read",
         "stack": "Flight alone",
-        "commit": "7c73717",
-        "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "17/17",
         "passed": true,
         "restored": true,
         "released": true,
-        "writer": "20261218T142435Z-s13-air-write",
+        "writer": "20261218T170954Z-s13-air-write",
         "first": {
           "height": 2.50000024,
           "source": "KingmakerFlightFlyBuff"
@@ -36,53 +36,53 @@
             "owner": "Flight",
             "buff": "KingmakerFlightFlyBuff",
             "casterLevel": 5,
-            "secondsLeft": 294.947,
+            "secondsLeft": 294.998,
             "active": true,
             "suppressed": false
           }
         ],
         "command": "Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:54 left.|True",
         "passage": {
-          "peak": 0.018491745,
-          "corrected": 4.32133675e-07,
-          "offset": 0.398925781,
+          "peak": 0.0179048777,
+          "corrected": 4.917383e-07,
+          "offset": 0.398210526,
           "nearLight": 8,
           "continuous": true
         },
         "descent": {
           "shortened": true,
           "from": 4.0,
-          "measuredGameSeconds": 1.3400000000037835,
+          "measuredGameSeconds": 1.3202,
           "expectedGameSeconds": 1.312336,
           "monotonic": true,
           "drift": 0.0,
           "grounded": true,
-          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.342|clock 1.340|frames 50|expected 1.312",
-          "samples": 87
+          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.337|clock 1.318|frames 48|expected 1.312",
+          "samples": 96
         },
         "clip": {
           "file": "clips/s13-demo-resume-and-descent.gif",
-          "frames": 57,
-          "bytes": 2248691,
+          "frames": 58,
+          "bytes": 2289381,
           "failure": null
         },
         "companionLanded": true
       },
       "airWrite": {
-        "run": "20261218T142435Z-s13-air-write",
+        "run": "20261218T170954Z-s13-air-write",
         "scenario": "s13-air-write",
         "stack": "Flight alone",
-        "commit": "7c73717",
-        "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "13/13",
         "passed": true,
         "restored": true,
         "released": true,
         "clip": {
           "file": "clips/s13-demo-cast-and-takeoff.gif",
-          "frames": 62,
-          "bytes": 2135787,
+          "frames": 61,
+          "bytes": 2106338,
           "failure": null
         },
         "wizardAt": [
@@ -93,12 +93,12 @@
         "takeoff": "Flight Tester|TakeOff|flying at 0.5 m."
       },
       "retry": {
-        "run": "20261218T142617Z-s13-air-retry-write",
+        "run": "20261218T171140Z-s13-air-retry-write",
         "scenario": "s13-air-retry-write",
         "stack": "Flight alone",
-        "commit": "7c73717",
-        "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "12/12",
         "passed": true,
         "restored": true,
@@ -107,36 +107,36 @@
         "message": "Flight could not save here. Stop on clear ground and land before saving.",
         "stillDescending": true,
         "descent": {
-          "from": 2.40312958,
-          "measuredGameSeconds": 0.7989999999990687,
-          "expectedGameSeconds": 0.7884283,
+          "from": 1.95874071,
+          "measuredGameSeconds": 0.8548,
+          "expectedGameSeconds": 0.6426315,
           "monotonic": true,
           "drift": 0.0,
           "grounded": true,
-          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.837|clock 0.839|frames 23|expected 0.820",
-          "samples": 23
+          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.854|clock 0.855|frames 24|expected 0.820",
+          "samples": 29
         }
       },
       "regressions": [
         {
-          "run": "20261218T142709Z-s12-indoor-write",
+          "run": "20261218T171234Z-s12-indoor-write",
           "scenario": "s12-indoor-write",
           "stack": "Flight alone",
-          "commit": "7c73717",
-          "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-          "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
           "checks": "10/10",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T142750Z-s12-indoor-read",
+          "run": "20261218T171316Z-s12-indoor-read",
           "scenario": "s12-indoor-read",
           "stack": "Flight alone",
-          "commit": "7c73717",
-          "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-          "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
           "checks": "13/13",
           "passed": true,
           "restored": true,
@@ -146,17 +146,17 @@
     },
     "Call of the Wild 1.14.4c-2.1": {
       "airRead": {
-        "run": "20261218T142945Z-s13-air-read",
+        "run": "20261218T171511Z-s13-air-read",
         "scenario": "s13-air-read",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "7c73717",
-        "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "17/17",
         "passed": true,
         "restored": true,
         "released": true,
-        "writer": "20261218T142831Z-s13-air-write",
+        "writer": "20261218T171358Z-s13-air-write",
         "first": {
           "height": 2.50000024,
           "source": "FlyBuff"
@@ -169,53 +169,53 @@
             "owner": "CallOfTheWild",
             "buff": "FlyBuff",
             "casterLevel": 5,
-            "secondsLeft": 294.929,
+            "secondsLeft": 294.979,
             "active": true,
             "suppressed": false
           }
         ],
         "command": "Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:53 left.|True",
         "passage": {
-          "peak": 0.0195986032,
-          "corrected": 3.7252903e-07,
-          "offset": 0.399272919,
-          "nearLight": 9,
+          "peak": 0.00757825375,
+          "corrected": 3.57627869e-07,
+          "offset": 0.395916,
+          "nearLight": 7,
           "continuous": true
         },
         "descent": {
           "shortened": true,
           "from": 4.0,
-          "measuredGameSeconds": 1.2960000000020955,
+          "measuredGameSeconds": 1.3198,
           "expectedGameSeconds": 1.312336,
           "monotonic": true,
           "drift": 0.0,
           "grounded": true,
-          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.319|clock 1.296|frames 48|expected 1.312",
-          "samples": 87
+          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.324|clock 1.318|frames 50|expected 1.312",
+          "samples": 99
         },
         "clip": {
           "file": "clips/s13-demo-resume-and-descent.gif",
-          "frames": 57,
-          "bytes": 2272708,
+          "frames": 58,
+          "bytes": 2311670,
           "failure": null
         },
         "companionLanded": true
       },
       "airWrite": {
-        "run": "20261218T142831Z-s13-air-write",
+        "run": "20261218T171358Z-s13-air-write",
         "scenario": "s13-air-write",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "7c73717",
-        "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "13/13",
         "passed": true,
         "restored": true,
         "released": true,
         "clip": {
           "file": "clips/s13-demo-cast-and-takeoff.gif",
-          "frames": 61,
-          "bytes": 2122004,
+          "frames": 62,
+          "bytes": 2152476,
           "failure": null
         },
         "wizardAt": [
@@ -226,12 +226,12 @@
         "takeoff": "Flight Tester|TakeOff|flying at 0.5 m."
       },
       "retry": {
-        "run": "20261218T143057Z-s13-air-retry-write",
+        "run": "20261218T171622Z-s13-air-retry-write",
         "scenario": "s13-air-retry-write",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "7c73717",
-        "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "12/12",
         "passed": true,
         "restored": true,
@@ -240,35 +240,35 @@
         "message": "Flight could not save here. Stop on clear ground and land before saving.",
         "stillDescending": true,
         "descent": {
-          "from": 2.38302374,
-          "measuredGameSeconds": 0.8100000000049477,
-          "expectedGameSeconds": 0.7818319,
+          "from": 1.93138921,
+          "measuredGameSeconds": 0.8392,
+          "expectedGameSeconds": 0.6336579,
           "monotonic": true,
           "drift": 0.0,
           "grounded": true,
-          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.851|clock 0.850|frames 23|expected 0.820",
-          "samples": 23
+          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.842|clock 0.841|frames 24|expected 0.820",
+          "samples": 29
         }
       },
       "absentWrite": {
-        "run": "20261218T143324Z-s13-air-absent-write",
+        "run": "20261218T171847Z-s13-air-absent-write",
         "scenario": "s13-air-absent-write",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "7c73717",
+        "commit": "b1e52f8",
         "product": null,
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "11/11",
         "passed": true,
         "restored": true,
         "released": true
       },
       "returnRead": {
-        "run": "20261218T143424Z-s13-air-return-read",
+        "run": "20261218T171946Z-s13-air-return-read",
         "scenario": "s13-air-return-read",
         "stack": "Call of the Wild 1.14.4c-2.1",
-        "commit": "7c73717",
-        "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-        "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+        "commit": "b1e52f8",
+        "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+        "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
         "checks": "8/8",
         "passed": true,
         "restored": true,
@@ -278,7 +278,7 @@
             "owner": "CallOfTheWild",
             "buff": "FlyBuff",
             "casterLevel": 5,
-            "secondsLeft": 292.269,
+            "secondsLeft": 292.339,
             "active": true,
             "suppressed": false
           }
@@ -287,24 +287,24 @@
       },
       "regressions": [
         {
-          "run": "20261218T143523Z-s12-indoor-write",
+          "run": "20261218T172047Z-s12-indoor-write",
           "scenario": "s12-indoor-write",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "7c73717",
-          "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-          "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
           "checks": "10/10",
           "passed": true,
           "restored": true,
           "released": true
         },
         {
-          "run": "20261218T143625Z-s12-indoor-read",
+          "run": "20261218T172148Z-s12-indoor-read",
           "scenario": "s12-indoor-read",
           "stack": "Call of the Wild 1.14.4c-2.1",
-          "commit": "7c73717",
-          "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
-          "harness": "9492972d5468e7ed77c66b08fd74110d7b45ef1359f2de72005cb0b636bb63dc",
+          "commit": "b1e52f8",
+          "product": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+          "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
           "checks": "13/13",
           "passed": true,
           "restored": true,
