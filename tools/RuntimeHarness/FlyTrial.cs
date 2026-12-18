@@ -68,6 +68,11 @@ namespace KingmakerFlight.RuntimeHarness
             demoFilm = null;
         }
 
+        private static IEnumerator NoTrigger()
+        {
+            yield break;
+        }
+
         private bool FlyTrial => request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal);
 
         private bool RetryTrial => request.Scenario == "s13-air-retry-write";
@@ -137,7 +142,8 @@ namespace KingmakerFlight.RuntimeHarness
             probe["stillDescending"] = product.FlyDescending(flyer);
             var descent = new JObject();
             probe["descent"] = descent;
-            yield return WatchDescent(flyer, descent, false);
+            // The descent is already running (the spell ended before the save was asked for).
+            yield return WatchDescent(flyer, descent, false, NoTrigger());
             SaveBoundary.Verify();
             RequireSave("descent save refused", SaveBoundary.Probes == 1 && SaveBoundary.Prepared == 0 && SaveBoundary.Requests == 0
                 && ((string)probe["message"] ?? "").Contains("land before saving") && (bool)probe["stillDescending"]
@@ -186,14 +192,14 @@ namespace KingmakerFlight.RuntimeHarness
                 var descent = new JObject();
                 trial["descent"] = descent;
                 DemoCaption.Text = "the spell ends: drifting down at 60 ft per round, orders refused";
-                descent["shortened"] = ShortenEffect(FlyBuffOn(flyer), 1f);
-                yield return WatchDescent(flyer, descent, true);
+                descent["shortened"] = false;
+                yield return WatchDescent(flyer, descent, true, Shorten(flyer, descent, 1f));
                 DemoCaption.Text = "safely on the ground; the Wings companion is still flying";
                 yield return Seconds(2f);
                 StopDemoClip("s13-demo-resume-and-descent");
                 var companion = Snapshot(second, 1.5f);
                 trial["companionAfterDescent"] = companion;
-                RequireSave("safe descent", DescentHeld(descent, "Expired", true), descent);
+                RequireSave("safe descent", TraceHeld(descent, "Expired"), descent);
                 RequireSave("independent party", (bool)companion["ok"] && Unchanged((JObject)trial["companion"], companion), companion);
                 Select(second);
                 var otherLanding = Outcome(second, "land", trial, "otherLanding");
