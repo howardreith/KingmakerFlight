@@ -63,10 +63,10 @@
         "dialog": null
        },
        {
-        "t": 4.1,
-        "area": null,
-        "mode": "None",
-        "loading": true,
+        "t": 4.0,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
         "loadingScreen": true,
         "mainView": true,
         "paused": false,
@@ -180,9 +180,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.722789,
-      "modelBoundsMaxY": 2.72173762,
-      "modelLowestAboveSurface": -0.129852951
+      "modelBoundsMinY": 0.715944052,
+      "modelBoundsMaxY": 2.73367429,
+      "modelLowestAboveSurface": -0.136697888
      },
      "ally": {
       "unit": "Baron",
@@ -211,9 +211,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.6664319,
-      "modelBoundsMaxY": 2.64565516,
-      "modelLowestAboveSurface": -0.167451382
+      "modelBoundsMinY": 0.687451839,
+      "modelBoundsMaxY": 2.642011,
+      "modelLowestAboveSurface": -0.146431446
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -579,7 +579,7 @@
     "oneFreeOverlay": false,
     "full": 139,
     "fullOverlay": true,
-    "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:56 left.|False",
+    "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:55 left.|False",
     "click": "Flight Tester|TakeOff|flying at 0.5 m.",
     "onSpell": true,
     "land": "Flight Tester|Land|landed.",
@@ -697,7 +697,7 @@
      "lit": false,
      "activeMarkShown": false,
      "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-     "activeMarkSprite": "AnimSequence_29",
+     "activeMarkSprite": "AnimSequence_28",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -754,7 +754,7 @@
      "lit": false,
      "activeMarkShown": false,
      "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-     "activeMarkSprite": "AnimSequence_29",
+     "activeMarkSprite": "AnimSequence_28",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -806,7 +806,7 @@
      "lit": true,
      "activeMarkShown": true,
      "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-     "activeMarkSprite": "AnimSequence_8",
+     "activeMarkSprite": "AnimSequence_9",
      "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
      "backgroundShown": true,
      "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -854,7 +854,7 @@
     "heightBefore": 0.5,
     "heightAfter": 0.5,
     "wizardEffects": [
-     "Flight|KingmakerFlightFlyBuff|u3|6|359.16|True|False|True|True|1973827968"
+     "Flight|KingmakerFlightFlyBuff|u3|6|359.118|True|False|True|True|-1687332864"
     ]
    }
   },
@@ -903,9 +903,9 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.71613,
-   "modelBoundsMaxY": 2.73201919,
-   "modelLowestAboveSurface": -0.136511922
+   "modelBoundsMinY": 0.7138337,
+   "modelBoundsMaxY": 2.72157764,
+   "modelLowestAboveSurface": -0.13880825
   },
   "restoreScreenEdgeScrolling": "done",
   "landFlyPlay": "done",
@@ -976,36 +976,36 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.71613,
-   "modelBoundsMaxY": 2.73201919,
-   "modelLowestAboveSurface": -0.136511922
+   "modelBoundsMinY": 0.7138337,
+   "modelBoundsMaxY": 2.72157764,
+   "modelLowestAboveSurface": -0.13880825
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "13:20:29.476 takeoff u1 altitude=0.5",
-   "13:20:30.764 released u1 altitude=0 (Landed)",
-   "13:20:32.414 takeoff u1 altitude=0.5",
-   "13:20:34.177 released u1 altitude=0 (Landed)",
-   "13:20:40.481 takeoff u1 altitude=0.5",
-   "13:20:41.724 released u1 altitude=0 (Landed)",
-   "13:20:43.502 takeoff u1 altitude=0.5",
-   "13:20:44.752 released u1 altitude=0 (Landed)",
-   "13:20:46.288 takeoff u1 altitude=0.5",
-   "13:20:47.514 altitude u1 altitude=1.5",
-   "13:20:48.761 released u1 altitude=0 (Landed)",
-   "13:20:51.806 takeoff u1 altitude=0.5",
-   "13:20:53.593 released u1 altitude=0 (Landed)",
-   "13:20:55.137 takeoff u1 altitude=0.5",
-   "13:20:56.366 released u1 altitude=0 (Landed)",
-   "13:20:59.906 takeoff u1 altitude=0.5",
-   "13:21:02.819 released u1 altitude=0 (Landed)",
-   "13:21:04.328 takeoff u1 altitude=0.5",
-   "13:21:06.360 released u1 altitude=0 (Landed)",
-   "13:21:14.597 takeoff u1 altitude=0.5",
-   "13:21:14.597 takeoff u3 altitude=0.5",
-   "13:21:20.695 released u1 altitude=0 (Landed)",
-   "13:21:20.695 released u3 altitude=0 (Landed)"
+   "15:11:41.300 takeoff u1 altitude=0.5",
+   "15:11:42.590 released u1 altitude=0 (Landed)",
+   "15:11:44.238 takeoff u1 altitude=0.5",
+   "15:11:45.947 released u1 altitude=0 (Landed)",
+   "15:11:52.203 takeoff u1 altitude=0.5",
+   "15:11:53.407 released u1 altitude=0 (Landed)",
+   "15:11:55.171 takeoff u1 altitude=0.5",
+   "15:11:56.376 released u1 altitude=0 (Landed)",
+   "15:11:57.893 takeoff u1 altitude=0.5",
+   "15:11:59.119 altitude u1 altitude=1.5",
+   "15:12:00.368 released u1 altitude=0 (Landed)",
+   "15:12:03.412 takeoff u1 altitude=0.5",
+   "15:12:05.197 released u1 altitude=0 (Landed)",
+   "15:12:06.720 takeoff u1 altitude=0.5",
+   "15:12:07.926 released u1 altitude=0 (Landed)",
+   "15:12:11.469 takeoff u1 altitude=0.5",
+   "15:12:14.376 released u1 altitude=0 (Landed)",
+   "15:12:15.891 takeoff u1 altitude=0.5",
+   "15:12:17.963 released u1 altitude=0 (Landed)",
+   "15:12:25.993 takeoff u1 altitude=0.5",
+   "15:12:25.993 takeoff u3 altitude=0.5",
+   "15:12:31.601 released u1 altitude=0 (Landed)",
+   "15:12:31.601 released u3 altitude=0 (Landed)"
   ]
  },
  "stages": [
@@ -1030,10 +1030,10 @@
         "dialog": null
        },
        {
-        "t": 4.1,
-        "area": null,
-        "mode": "None",
-        "loading": true,
+        "t": 4.0,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
         "loadingScreen": true,
         "mainView": true,
         "paused": false,
@@ -1147,9 +1147,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.722789,
-      "modelBoundsMaxY": 2.72173762,
-      "modelLowestAboveSurface": -0.129852951
+      "modelBoundsMinY": 0.715944052,
+      "modelBoundsMaxY": 2.73367429,
+      "modelLowestAboveSurface": -0.136697888
      },
      "ally": {
       "unit": "Baron",
@@ -1178,9 +1178,9 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.6664319,
-      "modelBoundsMaxY": 2.64565516,
-      "modelLowestAboveSurface": -0.167451382
+      "modelBoundsMinY": 0.687451839,
+      "modelBoundsMaxY": 2.642011,
+      "modelLowestAboveSurface": -0.146431446
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
@@ -1247,7 +1247,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "Flight|KingmakerFlightFlyBuff|u4|5|299.203|True|False|True|True|325820032"
+      "Flight|KingmakerFlightFlyBuff|u4|5|299.116|True|False|True|True|676236800"
      ],
      "slotsLeft": 0
     },
@@ -1409,7 +1409,7 @@
       "oneFreeOverlay": false,
       "full": 139,
       "fullOverlay": true,
-      "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:56 left.|False",
+      "shown": "139|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:55 left.|False",
       "click": "Flight Tester|TakeOff|flying at 0.5 m.",
       "onSpell": true,
       "land": "Flight Tester|Land|landed.",
@@ -1518,7 +1518,7 @@
       "lit": false,
       "activeMarkShown": false,
       "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-      "activeMarkSprite": "AnimSequence_29",
+      "activeMarkSprite": "AnimSequence_28",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -1570,7 +1570,7 @@
       "lit": true,
       "activeMarkShown": true,
       "activeMarkColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
-      "activeMarkSprite": "AnimSequence_8",
+      "activeMarkSprite": "AnimSequence_9",
       "iconColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
       "backgroundShown": true,
       "decorationColor": "RGBA(1.000, 1.000, 1.000, 1.000)",
@@ -1610,7 +1610,7 @@
      "heightBefore": 0.5,
      "heightAfter": 0.5,
      "wizardEffects": [
-      "Flight|KingmakerFlightFlyBuff|u3|6|359.16|True|False|True|True|1973827968"
+      "Flight|KingmakerFlightFlyBuff|u3|6|359.118|True|False|True|True|-1687332864"
      ]
     },
     "landed": {
