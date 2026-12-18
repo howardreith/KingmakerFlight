@@ -3575,7 +3575,7 @@ $script:RequiredChecks = @{
     's13-fly-descent-turn-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
-        'fly descent turn setup' = 1; 'fly descent turn:' = 1; 'fly descent turn after' = 1
+        'fly descent turn setup' = 1; 'fly descent turn dispel:' = 1; 'fly descent turn dispel descent' = 1; 'fly descent turn expiry' = 1; 'fly descent turn after' = 1
     }
     's13-fly-play-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
