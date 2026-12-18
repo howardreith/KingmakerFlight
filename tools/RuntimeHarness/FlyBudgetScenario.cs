@@ -251,6 +251,11 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly budget landing: the command lands the flyer from its height for half the drop, the spell goes on (same instance, clock not reset), and the ground speed is the character's own again",
                 product.OwnedAltitude(a) == null && ((string)cycle["landClick"] ?? "").Contains("|Land|") && Math.Abs((float)cycle["landSpentMetres"] - from * 0.5f) < 0.03f && sameEffect
                 && Math.Abs(a.CurrentSpeedMps - FlySpeed60) > 0.5f, cycle);
+            // The flyer's own turn again (the landing may have ended the previous one).
+            TurnController again = null;
+            yield return FlyerTurn(a, null, t => again = t);
+            if (again != null) turn = again;
+            cycle["againOnFlyersTurn"] = again != null && again.Unit == a && ReferenceEquals(again, CurrentTurn);
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.2f);
             before = turn.GetRemainingTime();
@@ -320,27 +325,24 @@ namespace KingmakerFlight.RuntimeHarness
             c["speedMps"] = speed;
         }
 
-        /// <summary>Strength lowered until the character's own load is medium or heavier (test setup), then restored.</summary>
+        /// <summary>
+        /// The character's own load set to Medium for a moment (test setup: the game computes it from equipped weight and
+        /// Strength on its own events), the airborne speed read, then the load put back as it was.
+        /// </summary>
         private IEnumerator LoadCase(UnitEntityData a, JObject record)
         {
-            var load = new JObject();
+            var load = new JObject { ["label"] = "test setup: the character's load set to Medium" };
             record["load"] = load;
-            // Strength lowered a point at a time until the load is no longer light (the first heavier load reached is kept).
-            var weak = new List<ModifiableValue.Modifier>();
-            for (int i = 0; i < 18 && a.Descriptor.Encumbrance == Encumbrance.Light && a.Stats.Strength.ModifiedValue > 1; i++)
-            {
-                weak.Add(a.Stats.Strength.AddModifier(-1, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable));
-                for (float w = 0f; w < 1f && a.Descriptor.Encumbrance == Encumbrance.Light; w += 0.2f) yield return Seconds(0.2f);
-            }
-
-            load["strengthLowered"] = weak.Count;
-            load["encumbrance"] = a.Descriptor.Encumbrance.ToString();
+            Encumbrance was = a.Descriptor.Encumbrance;
+            load["encumbranceBefore"] = was.ToString();
+            load["feetBefore"] = product.FlySpellSpeedFeet(a);
+            a.Descriptor.Encumbrance = Encumbrance.Medium;
             load["feetLoaded"] = product.FlySpellSpeedFeet(a);
             load["speedLoaded"] = a.CurrentSpeedMps;
-            foreach (ModifiableValue.Modifier m in weak) a.Stats.Strength.RemoveModifier(m);
-            for (float w = 0f; w < 4f && a.Descriptor.Encumbrance != Encumbrance.Light; w += 0.2f) yield return Seconds(0.2f);
+            a.Descriptor.Encumbrance = was;
             load["encumbranceAfter"] = a.Descriptor.Encumbrance.ToString();
             load["feetLight"] = product.FlySpellSpeedFeet(a);
+            yield return Frames(2);
         }
     }
 }
