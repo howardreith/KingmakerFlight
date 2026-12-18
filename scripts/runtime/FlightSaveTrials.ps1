@@ -1,6 +1,8 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write')
+$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write')
+# Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
+$script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-write')
 $script:SaveReaders = @{
     's12-practice' = 's12-indoor-write'
     's12-quick-read' = 's12-quick-write'
@@ -12,6 +14,10 @@ $script:SaveReaders = @{
     's12-open-read' = 's12-open-write'
     's12-ground-read' = 's12-ground-write'
     's12-party-read' = 's12-party-write'
+    's13-learn-read' = 's13-learn-write'
+    's13-learn-absent' = 's13-learn-write'
+    's13-learn-absent-write' = 's13-learn-write'
+    's13-learn-return' = 's13-learn-absent-write'
 }
 $script:SaveTrials = @($script:SaveWriters + @($script:SaveReaders.Keys) | Sort-Object -Unique)
 
@@ -43,6 +49,8 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
     if ($Scenario -ceq 's12-exit-write') { $pattern = '\AAuto_[0-9]+\.zks\z' }
     if ($Scenario -ceq 's12-slots') { $pattern = '\AManual_[0-9]+_FLIGHT_S12_PAIR\.zks\z' }
     if ($Scenario -ceq 's12-late-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S12_LATE\.zks\z' }
+    if ($Scenario -ceq 's13-learn-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13\.zks\z' }
+    if ($Scenario -ceq 's13-learn-absent-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_RETURN\.zks\z' }
     if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
     $path = Join-Path $Root $file
     Assert-WritableDestination $Root $path 'Save artifact'
@@ -92,7 +100,7 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     if ($Result.trial.inputSha256 -ne $hash -or $Result.trial.countedHash -notmatch '^[a-f0-9]{64}$' -or (Get-Sha256 $initial) -ne $Result.trial.countedHash) { throw 'Save input changed.' }
     if ($Writer) {
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
-        Assert-ColdPosition $Summary.saved $Result.trial.first
+        if ($Summary.scenario -cnotlike 's13-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
         if ($Summary.scenario -eq 's12-party-read') { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
     }
     $expected = @($InputName)

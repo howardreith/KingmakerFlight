@@ -3013,6 +3013,26 @@ $script:RequiredChecks = @{
         'source play: toggling the Wings off during a sourced flight lands the flyer' = 1; 'source play: after the lost-source landing the flyer walks at least 1 m' = 1
         'source play: Dispel Magic on the airborne flyer removed the Mage Armor control' = 1; 'source play: the granted Wings feature added its activatable ability' = 1
     }
+    's13-learn-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spell setup' = 1; 'save: casters joined' = 1
+        'save: learned through level-up' = 1; 'save: prepared twice' = 1; 'save: cast and active' = 1; 'save: learned state recorded' = 1
+        'save: settled archive' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's13-learn-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's13-learn-absent' = [ordered]@{
+        'save: product absent' = 1; 'save: roster and process' = 1; 'save: immutable input' = 1; 'save: absent load outcome as expected for this stack' = 1
+    }
+    's13-learn-absent-write' = [ordered]@{
+        'save: product absent' = 1; 'save: roster and process' = 1; 'save: immutable input' = 1; 'save: absent load outcome as expected for this stack' = 1
+        'save: walk away' = 1; 'save: settled archive' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's13-learn-return' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
     's13-spell-cast' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly cast setup: the stack''s Fly, Wizard and Sorcerer classes and a caster body resolved' = 1
@@ -3203,12 +3223,12 @@ function Get-ModStackProblems($Stack, $StagedMods, [string] $Scenario = "") {
     $problems = @()
     $staged = @($StagedMods | Where-Object { $null -ne $_ })
     $expected = @(@('KingmakerFlight', 'KingmakerFlightHarness') + @($staged | ForEach-Object { [string] (Get-OptionalValue $_ @('id')) }))
-    if ($Scenario -ceq 's12-absent-write') { $expected = @($expected | Where-Object { $_ -cne 'KingmakerFlight' }) }
+    if ($Scenario -cin $script:FlightAbsentTrials) { $expected = @($expected | Where-Object { $_ -cne 'KingmakerFlight' }) }
     $loaded = @(Get-OptionalValue $Stack @('loadedMods') | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_ })
     $missing = @($expected | Where-Object { $loaded -cnotcontains $_ })
     $extra = @($loaded | Where-Object { $expected -cnotcontains $_ })
     if ($missing.Count -gt 0 -or $extra.Count -gt 0 -or $loaded.Count -ne $expected.Count) {
-        $description = if ($Scenario -ceq 's12-absent-write') { 'the harness and the staged mods' } else { 'Flight, its harness and the staged mods' }
+        $description = if ($Scenario -cin $script:FlightAbsentTrials) { 'the harness and the staged mods' } else { 'Flight, its harness and the staged mods' }
         $problems += "the loaded mods [$($loaded -join ', ')] are not exactly $description [$($expected -join ', ')]"
     }
     $observed = @(Get-OptionalValue $Stack @('stagedModsMatch') | Where-Object { $null -ne $_ })
@@ -3232,7 +3252,7 @@ function Get-ModStackProblems($Stack, $StagedMods, [string] $Scenario = "") {
 function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null, [object[]] $StagedMods = $null) {
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
-    if ($Result -and $Scenario -ceq 's12-absent-write') {
+    if ($Result -and $Scenario -cin $script:FlightAbsentTrials) {
         if ((Get-OptionalValue $Result @('product','absent')) -ne $true -or (Get-OptionalValue $Result @('product','assemblySha256'))) { $problems += 'removal was not proved' }
     }
     elseif ($Result -and $ExpectedDllSha256) {
