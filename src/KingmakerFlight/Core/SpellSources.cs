@@ -70,20 +70,13 @@ namespace KingmakerFlight.Core
         public const string WizardSpellList = "ba0401fdeb4062f40a7aa95b6f07fe89";
 
         /// <summary>
-        /// The lists Flight's Fly joins, all at level 3, mirroring how the installed game lists a Sorcerer/Wizard
-        /// transmutation (Bull's Strength): the Wizard list, the Transmutation specialist list, and the five Thassilonian
-        /// lists that do not oppose transmutation. These lists are prebuilt data; nothing evaluates their filters at runtime.
-        /// No other class list is touched.
+        /// The one list Flight's Fly joins, at level 3: the shared Sorcerer/Wizard list (the enrolled boundary). No other list
+        /// is touched, so the transmutation specialist's and the Thassilonian lists, which the game builds as data of their
+        /// own, do not offer it (a documented limitation).
         /// </summary>
         public static readonly IReadOnlyList<KeyValuePair<string, string>> FlightFlyLists = new ReadOnlyCollection<KeyValuePair<string, string>>(new[]
         {
             new KeyValuePair<string, string>("WizardSpellList", WizardSpellList),
-            new KeyValuePair<string, string>("WizardTransmutationSpellList", "becbcfeca9624b6469319209c2a6b7f1"),
-            new KeyValuePair<string, string>("ThassilonianAbjurationSpellList", "280dd5167ccafe449a33fbe93c7a875e"),
-            new KeyValuePair<string, string>("ThassilonianConjurationSpellList", "5b154578f228c174bac546b6c29886ce"),
-            new KeyValuePair<string, string>("ThassilonianEvocationSpellList", "17c0bfe5b7c8ac3449da655cdcaed4e7"),
-            new KeyValuePair<string, string>("ThassilonianNecromancySpellList", "5c08349132cb6b04181797f58ccf38ae"),
-            new KeyValuePair<string, string>("ThassilonianTransmutationSpellList", "f3a8f76b1d030a64084355ba3eea369a"),
         });
 
         /// <summary>The spellbooks whose spell list is the Sorcerer/Wizard list in the installed game (Sprint 13 inventory).</summary>
@@ -110,20 +103,113 @@ namespace KingmakerFlight.Core
 
         /// <summary>A GUID is already taken by another object: nothing of Flight's Fly is registered or listed.</summary>
         Refused,
+
+        /// <summary>
+        /// A Fly that could not be verified is already present (Call of the Wild's with another graph, or another listed
+        /// Fly): Flight's own is not registered, so no second Fly appears beside it, and the other is not recognized.
+        /// </summary>
+        Withheld,
+
+        /// <summary>The Sorcerer/Wizard list is missing or has no level 3: nothing is registered or listed.</summary>
+        ListUnavailable,
+    }
+
+    /// <summary>What the library holds besides Flight's own Fly when it loads.</summary>
+    public enum ExistingFly
+    {
+        /// <summary>No other Fly is present.</summary>
+        Absent,
+
+        /// <summary>Call of the Wild's Fly, verified by identity and graph (<see cref="FlyGraph.Problem"/>).</summary>
+        Verified,
+
+        /// <summary>A Fly is present that is not verified: it is neither recognized nor joined by a second one.</summary>
+        Incompatible,
+    }
+
+    /// <summary>The behaviour-critical facts of an existing Fly spell as the library holds it (read by the native layer).</summary>
+    public struct FlyGraphFacts
+    {
+        /// <summary>The ability is exactly the game's ability type, with the expected name and GUID.</summary>
+        public bool AbilityIdentity;
+
+        /// <summary>The buff is exactly the game's buff type, with the expected name and GUID.</summary>
+        public bool BuffIdentity;
+
+        public bool IsSpell;
+        public bool TouchRange;
+        public bool TargetsSelf;
+        public bool TargetsFriends;
+        public bool TargetsEnemies;
+        public bool TargetsPoint;
+        public bool Transmutation;
+
+        /// <summary>The level of the ability's own list component for the Sorcerer/Wizard list (null: none).</summary>
+        public int? ListComponentLevel;
+
+        /// <summary>The ability is on the Sorcerer/Wizard list at its level.</summary>
+        public bool Listed;
+
+        /// <summary>How many effect components run actions, and how many actions they run together.</summary>
+        public int RunActions;
+        public int Actions;
+
+        /// <summary>The single action applies exactly the expected buff.</summary>
+        public bool AppliesTheBuff;
+
+        public bool ToCaster;
+        public bool Permanent;
+        public bool FixedSeconds;
+        public bool FromSpell;
+        public bool NotDispelable;
+
+        /// <summary>The duration's rate ("Minutes" for Fly).</summary>
+        public string DurationRate;
+
+        /// <summary>The duration's value is the cast's rank (caster level), with no fixed dice: it scales with the caster.</summary>
+        public bool DurationScalesWithCasterLevel;
+
+        /// <summary>The buff carries Call of the Wild's own AddFlying (from that mod's assembly).</summary>
+        public bool BuffFlies;
+    }
+
+    /// <summary>Whether an existing Fly behaves as PF1 Fly where Flight depends on it (Sprint 13 R1-F4: fail closed).</summary>
+    public static class FlyGraph
+    {
+        /// <summary>Null when the facts are those of a harmless-touch level <paramref name="level"/> Fly; otherwise the first problem.</summary>
+        public static string Problem(FlyGraphFacts f, int level)
+        {
+            if (!f.AbilityIdentity) return "the ability is not the expected one";
+            if (!f.BuffIdentity) return "the buff is not the expected one";
+            if (!f.IsSpell) return "the ability is not a spell";
+            if (!f.TouchRange || !f.TargetsFriends || !f.TargetsSelf || f.TargetsEnemies || f.TargetsPoint) return "the ability is not a harmless touch on self or an ally";
+            if (!f.Transmutation) return "not a transmutation";
+            if (f.ListComponentLevel != level) return "not a level " + level + " Sorcerer/Wizard spell";
+            if (!f.Listed) return "not on the Sorcerer/Wizard list at level " + level;
+            if (f.RunActions != 1 || f.Actions != 1 || !f.AppliesTheBuff) return "its effect is not one application of its buff";
+            if (f.ToCaster) return "its buff goes to the caster, not the target";
+            if (f.Permanent || f.FixedSeconds || f.DurationRate != "Minutes" || !f.DurationScalesWithCasterLevel) return "its duration is not minutes per caster level";
+            if (!f.FromSpell || f.NotDispelable) return "its buff is not a dispellable spell effect";
+            if (!f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
+            return null;
+        }
     }
 
     /// <summary>The Fly spell's rules that do not need the game (Sprint 13).</summary>
     public static class FlySpellRules
     {
         /// <summary>
-        /// Flight's own Fly registration: off unless the option asks for it; refused when either project-owned GUID already
-        /// resolves to some other object; otherwise registered, and listed only when no genuine Fly is present.
+        /// Flight's own Fly registration: off unless a lab run asks for it; refused when either project-owned GUID already
+        /// resolves to some other object or the Sorcerer/Wizard list cannot take it; withheld beside a Fly that could not be
+        /// verified; registered but unlisted beside a verified one; otherwise registered and listed.
         /// </summary>
-        public static FlySpellRegistration Plan(bool requested, bool guidTaken, bool genuineFlyPresent)
+        public static FlySpellRegistration Plan(bool requested, bool guidTaken, ExistingFly existing, bool listAvailable)
         {
             if (!requested) return FlySpellRegistration.Off;
             if (guidTaken) return FlySpellRegistration.Refused;
-            return genuineFlyPresent ? FlySpellRegistration.RegisteredUnlisted : FlySpellRegistration.Listed;
+            if (existing == ExistingFly.Incompatible) return FlySpellRegistration.Withheld;
+            if (existing == ExistingFly.Verified) return FlySpellRegistration.RegisteredUnlisted;
+            return listAvailable ? FlySpellRegistration.Listed : FlySpellRegistration.ListUnavailable;
         }
 
         /// <summary>PF1 Fly lasts 1 minute per caster level (an effective caster level below 1 counts as 1).</summary>

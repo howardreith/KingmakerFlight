@@ -97,6 +97,18 @@ namespace KingmakerFlight.RuntimeHarness
             }
             trial["archiveReferences"] = references;
             trial["flightGuidsResolve"] = ResourcesLibrary.TryGetBlueprint(FlightFlyAbilityGuid) != null && ResourcesLibrary.TryGetBlueprint(FlightFlyBuffGuid) != null;
+            // Every 32-digit GUID in the party and player data that resolves to no blueprint in this process (the observed
+            // cause a refused load is bound to).
+            var unresolved = new List<string>();
+            foreach (string member in new[] { "party.json", "player.json" })
+            {
+                if (!original.TryGetValue(member, out byte[] bytes)) continue;
+                foreach (string guid in System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(bytes), "\"([0-9a-f]{32})\"")
+                    .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct())
+                    if (ResourcesLibrary.TryGetBlueprint(guid) == null && !unresolved.Contains(guid)) unresolved.Add(guid);
+            }
+
+            trial["unresolvedGuids"] = new JArray(unresolved.OrderBy(g => g, StringComparer.Ordinal));
             SaveInfo save = Game.Instance.SaveManager.LoadZipSave(path);
             if (save == null) throw new InvalidDataException();
             Application.logMessageReceivedThreaded += LoadLog;
@@ -143,13 +155,30 @@ namespace KingmakerFlight.RuntimeHarness
                 evidence.Shot("load-refused");
                 // Only the absent runs may end without a loaded game, and only by a recorded refusal.
                 RequireSave("load outcome", request.Scenario == "s13-learn-absent" && errorsSeen.Length > 0, new JObject { ["outcome"] = trial["outcome"], ["errors"] = trial["loadErrors"] });
-                trial["countedHash"] = Evidence.Sha256(path);
+                // The input after the attempt: byte-identical, or changed by the load counter alone.
+                byte[] afterBytes = File.ReadAllBytes(path);
+                string afterHash = Evidence.Sha256(path);
+                bool unchanged = afterHash == (string)trial["inputSha256"] || ScenarioChecks.CountedOnce(original, ScenarioChecks.ReadTrial(afterBytes));
+                trial["inputAfterSha256"] = afterHash;
+                trial["countedHash"] = afterHash;
                 trial["requests"] = SaveBoundary.Requests;
                 trial["prepared"] = SaveBoundary.Prepared;
                 trial["denied"] = SaveBoundary.Denied;
-                RequireSave("absent load outcome as expected for this stack", !WithCallOfTheWild && (bool)trial["unresolvedFlightReferences"]
-                    && (bool)trial["loadGameException"] && SaveBoundary.Requests == 0 && SaveBoundary.Denied == 0,
-                    new JObject { ["outcome"] = trial["outcome"], ["references"] = references, ["loadGameException"] = trial["loadGameException"], ["errors"] = trial["loadErrors"] });
+                var facts = new SpellStateCheck.RefusalFacts
+                {
+                    ArchiveUnchanged = unchanged,
+                    FlightReferences = references.Properties().Sum(m => (int)m.Value[0] + (int)m.Value[1]),
+                    Unresolved = unresolved.ToArray(),
+                    Expected = new[] { FlightFlyAbilityGuid, FlightFlyBuffGuid },
+                    LoadGameException = (bool)trial["loadGameException"],
+                    Loaded = false,
+                    Writes = SaveBoundary.Requests + SaveBoundary.Prepared + SaveBoundary.Denied,
+                };
+                string problem = SpellStateCheck.RefusalProblem(facts);
+                trial["refusalProblem"] = problem;
+                RequireSave("absent load outcome as expected for this stack", !WithCallOfTheWild && problem == null,
+                    new JObject { ["outcome"] = trial["outcome"], ["problem"] = problem, ["archiveUnchanged"] = unchanged, ["references"] = references,
+                        ["unresolved"] = trial["unresolvedGuids"], ["loadGameException"] = trial["loadGameException"], ["errors"] = trial["loadErrors"] });
                 yield break;
             }
 
@@ -174,11 +203,13 @@ namespace KingmakerFlight.RuntimeHarness
                 // writer's state after its walk.
                 JObject producer = JObject.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(request.EvidenceDir), request.Writer, "runtime-result.json")));
                 JObject saved = (JObject)(producer["trial"]?["afterWalk"] ?? producer["trial"]?["state"]);
-                string difference = SpellDifference(saved, (JObject)trial["state"]);
+                string difference = SpellStateCheck.Difference(Members(saved), Members((JObject)trial["state"]));
                 trial["difference"] = difference;
                 if (SpellRemoval)
-                    RequireSave("absent load outcome as expected for this stack", WithCallOfTheWild && difference == null, new JObject { ["outcome"] = "loaded", ["difference"] = difference });
-                else RequireSave("spells, slots, bars and effects as saved", difference == null, new JObject { ["difference"] = difference });
+                    RequireSave("absent load outcome as expected for this stack", WithCallOfTheWild && difference == null && unresolved.Count == 0 && errorsSeen.Length == 0,
+                        new JObject { ["outcome"] = "loaded", ["difference"] = difference, ["unresolved"] = trial["unresolvedGuids"], ["warnings"] = trial["loadErrors"] });
+                else RequireSave("spells, slots, bars and effects as saved", difference == null && unresolved.Count == 0 && errorsSeen.Length == 0,
+                    new JObject { ["difference"] = difference, ["unresolved"] = trial["unresolvedGuids"], ["warnings"] = trial["loadErrors"] });
                 yield return WalkAway();
                 RequireSave("walk away", (bool)trial["walk"]["ok"], trial["walk"]);
                 trial["afterWalk"] = SpellState();
@@ -262,71 +293,86 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.Shot("learned-grounded");
         }
 
-        /// <summary>Everything about the party a lost spell reference would touch, as plain values (Flight present or not).</summary>
+        /// <summary>
+        /// Everything about the party a lost spell reference would touch, by identity (Flight present or not): each spellbook's
+        /// known spells by GUID per level, its prepared slots and spontaneous uses; the action bar's entries with whether
+        /// each is usable from its spellbook; the Fly effects; and the unrelated state a damaged load would show.
+        /// </summary>
         private JObject SpellState()
         {
             var units = new JArray();
             foreach (UnitEntityData u in Game.Instance.Player.Party)
             {
-                var books = new JArray(u.Descriptor.Spellbooks.Select(b => new JObject
+                var books = new JArray(u.Descriptor.Spellbooks.OrderBy(sb => sb.Blueprint.AssetGuid, StringComparer.Ordinal).Select(sb => new JObject
                 {
-                    ["book"] = b.Blueprint.name, ["casterLevel"] = b.CasterLevel,
-                    ["known"] = new JArray(Enumerable.Range(0, 10).Select(l => b.GetKnownSpells(l).Count())),
-                    ["fly"] = b.GetKnownSpells(3).Count(a => IsFly(a?.Blueprint)),
-                    ["memorized3"] = new JArray(b.GetMemorizedSpellSlots(3).Select(s => (s.Spell?.Blueprint?.name ?? "empty") + (s.Available ? "" : " (used)"))),
-                    ["spontaneous3"] = b.Blueprint.Spontaneous ? b.GetSpontaneousSlots(3) : -1,
+                    ["book"] = sb.Blueprint.AssetGuid, ["casterLevel"] = sb.CasterLevel,
+                    ["known"] = new JArray(Enumerable.Range(0, 10).Select(l => new JArray(sb.GetKnownSpells(l).Select(k => k?.Blueprint?.AssetGuid ?? "null").OrderBy(g => g, StringComparer.Ordinal)))),
+                    ["prepared"] = new JArray(Enumerable.Range(1, 9).Select(l => new JArray(sb.GetMemorizedSpellSlots(l).Select(slot => (slot.Spell?.Blueprint?.AssetGuid ?? "empty") + (slot.Available ? "" : "|used"))))),
+                    ["spontaneous"] = sb.Blueprint.Spontaneous ? new JArray(Enumerable.Range(1, 9).Select(l => sb.GetSpontaneousSlots(l))) : null,
                 }));
                 var bar = new JArray();
                 MechanicActionBarSlot[] slots = u.UISettings?.Slots ?? new MechanicActionBarSlot[0];
                 for (int i = 0; i < slots.Length; i++)
                 {
-                    MechanicActionBarSlot s = slots[i];
-                    if (s == null || s is MechanicActionBarSlotEmpty) continue;
-                    string spell = (s as MechanicActionBarSlotMemorizedSpell)?.Spell?.Blueprint?.name ?? (s as MechanicActionBarSlotSpontaneusSpell)?.Spell?.Blueprint?.name;
-                    bar.Add(i + "|" + s.GetType().Name + "|" + (spell ?? ""));
+                    MechanicActionBarSlot slot = slots[i];
+                    if (slot == null || slot is MechanicActionBarSlotEmpty) continue;
+                    string spell = "-";
+                    bool usable;
+                    if (slot is MechanicActionBarSlotMemorizedSpell memorized)
+                    {
+                        spell = memorized.Spell?.Blueprint?.AssetGuid ?? "null";
+                        // Usable: its slot is one of its spellbook's own prepared slots (not a stale copy).
+                        usable = memorized.SpellSlot != null && memorized.Spell?.Spellbook != null
+                            && memorized.Spell.Spellbook.GetMemorizedSpellSlots(memorized.SpellSlot.SpellLevel).Any(x => ReferenceEquals(x, memorized.SpellSlot));
+                    }
+                    else if (slot is MechanicActionBarSlotSpontaneusSpell spontaneous)
+                    {
+                        spell = spontaneous.Spell?.Blueprint?.AssetGuid ?? "null";
+                        usable = spontaneous.Spell?.Spellbook != null && spontaneous.Spell.Spellbook.IsKnown(spontaneous.Spell.Blueprint);
+                    }
+                    else usable = !slot.IsBad();
+                    bar.Add(i + "|" + slot.GetType().Name + "|" + spell + "|" + (usable ? "usable" : "unusable"));
                 }
 
-                var fly = u.Descriptor.Buffs.Enumerable.Where(b => b.Blueprint.AssetGuid == FlightFlyBuffGuid || b.Blueprint.AssetGuid == CotwFlyBuffGuid)
-                    .Select(b => b.Blueprint.name + "|" + b.Context?.MaybeCaster?.UniqueId + "|" + b.Context?.Params?.CasterLevel + "|" + Math.Round(b.TimeLeft.TotalSeconds, 1)).ToArray();
+                var fly = u.Descriptor.Buffs.Enumerable.Where(bf => bf.Blueprint.AssetGuid == FlightFlyBuffGuid || bf.Blueprint.AssetGuid == CotwFlyBuffGuid)
+                    .Select(bf => bf.Blueprint.AssetGuid + "|" + bf.Context?.MaybeCaster?.UniqueId + "|" + bf.Context?.Params?.CasterLevel + "|"
+                        + Math.Round(bf.TimeLeft.TotalSeconds, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                var stats = new JObject();
+                foreach (Kingmaker.EntitySystem.Stats.StatType stat in new[] { Kingmaker.EntitySystem.Stats.StatType.Strength, Kingmaker.EntitySystem.Stats.StatType.Dexterity,
+                    Kingmaker.EntitySystem.Stats.StatType.Constitution, Kingmaker.EntitySystem.Stats.StatType.Intelligence, Kingmaker.EntitySystem.Stats.StatType.Wisdom,
+                    Kingmaker.EntitySystem.Stats.StatType.Charisma })
+                    stats[stat.ToString()] = u.Stats.GetStat(stat).ModifiedValue;
+                var body = u.Body;
                 units.Add(new JObject
                 {
-                    ["unit"] = u.UniqueId, ["name"] = u.CharacterName, ["level"] = u.Descriptor.Progression.CharacterLevel, ["hp"] = u.HPLeft,
-                    ["flyHeight"] = u.FlyHeight, ["books"] = books, ["bar"] = bar, ["flyEffects"] = new JArray(fly), ["buffs"] = u.Descriptor.Buffs.Enumerable.Count(),
-                    ["features"] = u.Descriptor.Progression.Features.Enumerable.Count(),
+                    ["unit"] = u.UniqueId, ["name"] = u.CharacterName,
+                    ["books"] = books, ["bar"] = bar, ["flyEffects"] = new JArray(fly),
+                    ["state"] = new JObject
+                    {
+                        ["level"] = u.Descriptor.Progression.CharacterLevel, ["hp"] = u.HPLeft, ["maxHp"] = u.MaxHP, ["stats"] = stats,
+                        ["features"] = new JArray(u.Descriptor.Progression.Features.Enumerable.Select(f => f.Blueprint.AssetGuid).OrderBy(g => g, StringComparer.Ordinal)),
+                        ["abilities"] = new JArray(u.Descriptor.Abilities.Enumerable.Select(f => f.Blueprint.AssetGuid).OrderBy(g => g, StringComparer.Ordinal)),
+                        ["toggles"] = new JArray(u.Descriptor.ActivatableAbilities.Enumerable.Select(f => f.Blueprint.AssetGuid + (f.IsOn ? "|on" : "")).OrderBy(g => g, StringComparer.Ordinal)),
+                        ["equipment"] = new JArray(new[] { body.Armor.MaybeItem, body.PrimaryHand.MaybeItem, body.SecondaryHand.MaybeItem }.Select(it => it?.Blueprint?.AssetGuid ?? "-")),
+                        ["grounded"] = u.FlyHeight == 0f,
+                    },
                 });
             }
 
             return new JObject { ["party"] = units, ["gameTime"] = Game.Instance.TimeController.GameTime.TotalSeconds, ["area"] = Game.Instance.CurrentlyLoadedArea?.name };
         }
 
-        /// <summary>
-        /// Null when every party member has the same spellbooks (known counts, Fly, 3rd-level slots and uses), the same action
-        /// bar entries and the same Fly effects (same spell, caster and caster level, with no more time left than when saved
-        /// and at most 30 s less); otherwise the first difference.
-        /// </summary>
-        private static string SpellDifference(JObject saved, JObject now)
+        /// <summary>The party record as the comparison reads it: each member's parts in canonical (unindented) JSON.</summary>
+        private static Dictionary<string, SpellStateCheck.Member> Members(JObject record)
         {
-            if (saved == null || now == null) return "no record";
-            var before = ((JArray)saved["party"]).ToDictionary(u => (string)u["unit"]);
-            var after = ((JArray)now["party"]).ToDictionary(u => (string)u["unit"]);
-            if (!before.Keys.OrderBy(k => k).SequenceEqual(after.Keys.OrderBy(k => k))) return "party differs";
-            foreach (var pair in before)
-            {
-                JToken a = after[pair.Key], b = pair.Value;
-                string who = (string)b["name"];
-                if (!JToken.DeepEquals(b["books"], a["books"])) return who + ": spellbooks differ: " + a["books"].ToString(Newtonsoft.Json.Formatting.None);
-                if (!JToken.DeepEquals(b["bar"], a["bar"])) return who + ": action bar differs: " + a["bar"].ToString(Newtonsoft.Json.Formatting.None);
-                string[] e0 = ((JArray)b["flyEffects"]).Select(t => (string)t).ToArray(), e1 = ((JArray)a["flyEffects"]).Select(t => (string)t).ToArray();
-                if (e0.Length != e1.Length) return who + ": Fly effects differ";
-                for (int i = 0; i < e0.Length; i++)
+            var members = new Dictionary<string, SpellStateCheck.Member>(StringComparer.Ordinal);
+            foreach (JObject u in (record?["party"] as JArray ?? new JArray()).OfType<JObject>())
+                members[(string)u["unit"]] = new SpellStateCheck.Member
                 {
-                    string[] x = e0[i].Split('|'), y = e1[i].Split('|');
-                    double left0 = double.Parse(x[3], System.Globalization.CultureInfo.InvariantCulture), left1 = double.Parse(y[3], System.Globalization.CultureInfo.InvariantCulture);
-                    if (x[0] != y[0] || x[1] != y[1] || x[2] != y[2] || left1 > left0 + 0.5 || left1 < left0 - 30) return who + ": Fly effect differs: " + e1[i] + " vs " + e0[i];
-                }
-            }
-
-            return null;
+                    Name = (string)u["name"], Books = u["books"]?.ToString(Newtonsoft.Json.Formatting.None), Bar = u["bar"]?.ToString(Newtonsoft.Json.Formatting.None),
+                    State = u["state"]?.ToString(Newtonsoft.Json.Formatting.None), FlyEffects = (u["flyEffects"] as JArray ?? new JArray()).Select(e => (string)e).ToArray(),
+                };
+            return members;
         }
 
         private static bool BarHasFly(UnitEntityData u) => (u.UISettings.Slots ?? new MechanicActionBarSlot[0]).Any(s =>

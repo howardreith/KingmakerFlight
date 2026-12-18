@@ -19,13 +19,6 @@ namespace KingmakerFlight.Native
         /// <summary>Experimental destination previews for one airborne mouse/keyboard flyer.</summary>
         public bool DestinationControls;
 
-        /// <summary>
-        /// Flight's own Fly spell (Sprint 13, experimental): registered on the Sorcerer/Wizard lists when the blueprint library
-        /// loads (so a change applies at the next game start). Off by default: a save in which a character learned, prepared,
-        /// placed or carries Flight's own Fly needs Flight to load. Call of the Wild's own Fly is recognized without it.
-        /// </summary>
-        public bool FlySpell;
-
         public override void Save(UnityModManager.ModEntry modEntry) => Save(this, modEntry);
     }
 }

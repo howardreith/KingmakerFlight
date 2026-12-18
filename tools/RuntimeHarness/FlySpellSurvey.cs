@@ -31,11 +31,7 @@ namespace KingmakerFlight.RuntimeHarness
         internal const string CotwFlyBuffGuid = "bc91b41bb7ff4e7b886dc96c171dd5fb";
         internal const string WizardListGuid = "ba0401fdeb4062f40a7aa95b6f07fe89";
 
-        private static readonly string[] FlightFlyListNames =
-        {
-            "WizardSpellList", "WizardTransmutationSpellList", "ThassilonianAbjurationSpellList", "ThassilonianConjurationSpellList",
-            "ThassilonianEvocationSpellList", "ThassilonianNecromancySpellList", "ThassilonianTransmutationSpellList",
-        };
+        private static readonly string[] FlightFlyListNames = { "WizardSpellList" };
 
         private static readonly string[] VanillaWizardBooks = { "WizardSpellbook", "SorcererSpellbook", "SageSpellbook", "EmpyrealSpellbook", "EldritchScoundrelSpellbook" };
 
@@ -48,7 +44,7 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator FlySpellSurvey(UnitEntityData flyer)
         {
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
-            Check("fly survey: requested before the library load", (string)result["flySpellRequest"] == "requested", new JObject { ["request"] = result["flySpellRequest"] });
+            Check("fly survey: requested before the library load", (string)result["flySpellRequest"] == "requested", new JObject { ["request"] = result["flySpellRequest"], ["existing"] = product.ExistingFly });
 
             string registration = product.FlySpellRegistration;
             bool cotwVerified = product.CallOfTheWildFlyVerified;
@@ -134,6 +130,7 @@ namespace KingmakerFlight.RuntimeHarness
             string[] report = product.FlightSourcesReport() ?? new string[0];
             Check("fly survey: Wings sources unchanged", wingsReady && report.Length == 14 && report.All(l => l.EndsWith("|ok")),
                 new JObject { ["ready"] = wingsReady, ["status"] = product.FlightSourcesStatus, ["recognized"] = report.Count(l => l.EndsWith("|ok")) });
+            yield return SpellHooksThroughUnload(true);
         }
 
         /// <summary>Flight's own Fly as the library holds it, against the shape it must have (a Bull's Strength-like spell).</summary>

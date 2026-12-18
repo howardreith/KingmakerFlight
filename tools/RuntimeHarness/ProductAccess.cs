@@ -110,6 +110,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string FlySpellAbilityGuid => (string)Static("FlySpellAbilityGuid");
 
+        public string FlySpellHooks => (string)Static("FlySpellHooks");
+
+        public bool FlySpellTextPresent => (bool)Static("FlySpellTextPresent");
+
+        public string ExistingFly => (string)Static("ExistingFly");
+
         public string[] FlyEffects(UnitEntityData unit) => (string[])Call("FlyEffects", unit);
 
         public bool FlyEffectIsFlightSource(UnitEntityData unit) => (bool)Call("FlyEffectIsFlightSource", unit);

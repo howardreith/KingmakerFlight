@@ -2029,13 +2029,62 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That ((Get-StagedCount $lab) -eq 0) 'a file standing for the lab folder staged something'
     }
 
+    Test-Case 'the Sprint 13 verdicts read the measurements, the stack and the fixture, not only the labels' {
+        param($lab)
+        function Check([string] $Name, $Data) { [pscustomobject]@{ name = $Name; passed = $true; data = $Data } }
+        function Stack([bool] $Cotw) { [pscustomobject]@{ requestedMods = $(if ($Cotw) { @('CallOfTheWild') } else { @() }) } }
+        function Effect([string] $Owner, [string] $Caster, [string] $Level, [string] $Seconds) { "$Owner|FlyBuff|$Caster|$Level|$Seconds|True|False|True|True|1" }
+        function New-Cast([bool] $Cotw, [string] $Caster = 'wizard', [string] $Recipient = 'main') {
+            $owner = if ($Cotw) { 'CallOfTheWild' } else { 'Flight' }
+            [pscustomobject]@{ modStack = Stack $Cotw; checks = @(
+                (Check 'fly cast: the Wizard''s cast spends one prepared slot and applies Fly for 5 minutes at caster level 5' ([pscustomobject]@{ effects = @(Effect $owner 'wizard' '5' '299.1'); caster = $Caster; recipient = $Recipient })),
+                (Check 'fly cast: the Sorcerer''s self cast spends one 3rd-level use and applies Fly for 6 minutes at caster level 6' ([pscustomobject]@{ effects = @(Effect $owner 'sorc' '6' '359.0'); caster = 'sorc'; recipient = 'sorc' })),
+                (Check 'fly cast: a real Dispel Magic removes the exact Fly instance' ([pscustomobject]@{ rules = @([pscustomobject]@{ success = $true; exact = $true }) }))) }
+        }
+        foreach ($cotw in @($false, $true)) { Assert-That (@(Get-SpellProblems 's13-spell-cast' (New-Cast $cotw)).Count -eq 0) "a valid cast record failed (Call of the Wild: $cotw): $(Get-SpellProblems 's13-spell-cast' (New-Cast $cotw))" }
+        Assert-That (@(Get-SpellProblems 's13-spell-cast' (New-Cast $false 'someone-else')).Count -gt 0) 'a wrong caster passed'
+        Assert-That (@(Get-SpellProblems 's13-spell-cast' (New-Cast $false 'wizard' 'wizard')).Count -gt 0) 'the caster as recipient passed'
+        $other = New-Cast $true; $other.modStack = [pscustomobject]@{ requestedMods = @('OtherMod') }
+        Assert-That (@(Get-SpellProblems 's13-spell-cast' $other).Count -gt 0) 'an unsupported stack passed'
+        $wrongOwner = New-Cast $true; $wrongOwner.modStack = Stack $false
+        Assert-That (@(Get-SpellProblems 's13-spell-cast' $wrongOwner).Count -gt 0) 'Call of the Wild''s effect on the Flight-alone stack passed'
+        $empty = New-Cast $false; $empty.checks[0].data = [pscustomobject]@{}
+        Assert-That (@(Get-SpellProblems 's13-spell-cast' $empty).Count -gt 0) 'a passing label with an empty measurement passed'
+
+        function New-Trial([bool] $Cotw, [string] $Outcome, $Walk, $Difference, $Problem, $After) {
+            $trial = [pscustomobject]@{ outcome = $Outcome; walk = [pscustomobject]@{ ok = $Walk }; difference = $Difference; refusalProblem = $Problem; inputAfterSha256 = $After; unresolvedGuids = @() }
+            [pscustomobject]@{ modStack = Stack $Cotw; checks = @(); trial = $trial }
+        }
+        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'refused' $null $null $null ('a' * 64))).Count -eq 0) 'the clean Flight-alone refusal failed'
+        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'refused' $null $null $null $null)).Count -gt 0) 'a refusal without its archive proof passed'
+        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'refused' $null $null 'the input archive changed' ('a' * 64))).Count -gt 0) 'an unclean refusal passed'
+        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'loaded' $true $null $null $null)).Count -gt 0) 'a Flight-alone absent load passed as loaded'
+        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $true 'loaded' $true $null $null $null)).Count -eq 0) 'the Call of the Wild absent load failed'
+        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $true 'loaded' $false $null $null $null)).Count -gt 0) 'an absent load without its walk passed'
+        Assert-That (@(Get-SpellProblems 's13-learn-read' (New-Trial $true 'loaded' $true 'Wizard: spellbooks differ' $null $null)).Count -gt 0) 'a changed party passed'
+        Assert-That (@(Get-SpellProblems 's13-learn-return' (New-Trial $true 'refused' $true $null $null $null)).Count -gt 0) 'a refused return passed'
+
+        $survey = [pscustomobject]@{ modStack = Stack $false; checks = @(
+            (Check 'fly survey: registration' ([pscustomobject]@{ registration = 'Listed'; callOfTheWildVerified = $false })),
+            (Check 'fly survey: lists' ([pscustomobject]@{ lists = @('WizardSpellList@3') })),
+            (Check 'fly survey: Flight''s spell hooks and text, and none of its spell hooks after the unload' ([pscustomobject]@{ before = 'localization'; after = '' }))) }
+        Assert-That (@(Get-SpellProblems 's13-spell-survey' $survey).Count -eq 0) "a valid survey failed: $(Get-SpellProblems 's13-spell-survey' $survey)"
+        $survey.checks[1].data.lists = @('WizardSpellList@3', 'ThassilonianAbjurationSpellList@3')
+        Assert-That (@(Get-SpellProblems 's13-spell-survey' $survey).Count -gt 0) 'a second list passed'
+
+        $fixture = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        Assert-SpellRun 's13-spell-cast' $fixture @() @()
+        Assert-Throws { Assert-SpellRun 's13-spell-cast' 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks' @() @() } 'fast-start' 'another fixture'
+        Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') } 'Call of the Wild' 'another Call of the Wild build'
+    }
+
     Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {
         param($lab)
         foreach ($name in @('FLIGHT_FIXTURE_NO_MODS_SEED.master.zks', 'a.zks', 'Fixture-2.desktop_1.zks')) { Assert-FixtureName $name }
         foreach ($name in @('', '.zks', '..\other.zks', 'sub\other.zks', 'sub/other.zks', 'C:\other.zks', '\\server\share\other.zks', '.hidden.zks', 'other.zks ', 'other.txt', 'other.zks.bak', 'other.ZKS')) {
             Assert-Throws { Assert-FixtureName $name } 'not a path' "the fixture name '$name'"
         }
-        foreach ($scenario in @('s13-spell-cast', 's13-spell-survey', 's08-aim-steady-open', 's07-budget-open', 's05-aim-open', 's04-gamepad-open', 's01a-elevation', 's01b-controls')) {
+        foreach ($scenario in @('s13-spell-inventory', 's13-spell-cast', 's13-spell-survey', 's08-aim-steady-open', 's07-budget-open', 's05-aim-open', 's04-gamepad-open', 's01a-elevation', 's01b-controls')) {
             Assert-That (Test-GateScenario $scenario) "the gate does not run $scenario"
         }
         foreach ($scenario in @('s00-make-fixture', 'S08-AIM-STEADY-OPEN', 's08-aim-steady', 's99-unknown', '')) {

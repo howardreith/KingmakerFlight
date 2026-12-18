@@ -132,19 +132,7 @@ namespace KingmakerFlight
             bool pilot = UnityEngine.GUILayout.Toggle(FlightApi.PilotEnabled, " " + PilotOptionLabel);
             if (pilot != FlightApi.PilotEnabled) SetPilotOption(pilot);
             if (pilotOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + pilotOptionRefusal + ".");
-
-            bool fly = UnityEngine.GUILayout.Toggle(Settings.FlySpell, " " + FlySpellOptionLabel);
-            if (fly != Settings.FlySpell)
-            {
-                Settings.FlySpell = fly;
-                SaveSettings();
-            }
-
-            UnityEngine.GUILayout.Label("    " + FlySpell.Status + ".");
         }
-
-        internal const string FlySpellOptionLabel = "Flight's own Fly spell (experimental, applies at the next game start). "
-            + "A save in which a character learned, prepared or carries it needs Flight to load.";
 
         internal static void SetDestinationControls(bool enabled)
         {
@@ -223,9 +211,11 @@ namespace KingmakerFlight
                     Log((wingsRemoved ? "Wings action " : "Unload refused: Wings action ") + WingsActionBar.Status + ".");
                     bool aimRemoved = FlightAim.Remove() & DestinationBindings.Remove();
                     Log((aimRemoved ? "Flight aim " : "Unload refused: Flight aim ") + FlightAim.Status + ".");
+                    bool spellRemoved = FlySpell.Remove();
+                    Log((spellRemoved ? "Fly spell hooks removed." : "Unload refused: a Fly spell hook remains."));
                     bool turnsRemoved = TurnLifecycle.Remove();
                     Log((turnsRemoved ? "Turn lifecycle " : "Unload refused: turn lifecycle ") + TurnLifecycle.Status + ".");
-                    return removed && floorsRemoved && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved;
+                    return removed && floorsRemoved && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved && spellRemoved;
                 });
             return done;
         }

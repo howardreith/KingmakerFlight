@@ -42,6 +42,12 @@ function Assert-SaveRoster($Mods, [string[]] $Requested) {
         $roster[0].settings_sha256 -ne '24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8')) { throw 'Unverified Call of the Wild build or settings.' }
 }
 
+# Sprint 13 qualifies only the verified fast-start fixture and the pinned Call of the Wild build (or no third-party mod).
+function Assert-SpellRun([string] $Scenario, [string] $Fixture, $Mods, [string[]] $Requested) {
+    if ($Fixture -cne 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks') { throw 'Sprint 13 scenarios need the verified fast-start fixture.' }
+    Assert-SaveRoster $Mods $Requested
+}
+
 function Assert-TrialArchive($Root, $Archive, $Scenario) {
     $file = [string]$Archive.file
     $pattern = if ($Scenario -ceq 's12-absent-write') { '\AManual_[0-9]+_FLIGHT_S12_RETURN\.zks\z' } else { '\AManual_[0-9]+_FLIGHT_S12\.zks\z' }

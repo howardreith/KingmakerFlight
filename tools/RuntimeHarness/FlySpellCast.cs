@@ -134,6 +134,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["result"] = cast.Result.ToString(), ["finished"] = cast.IsFinished, ["availableAfter"] = wizardBook.GetAvailableForCastSpellCount(known),
                 ["effects"] = new JArray(effects), ["actionType"] = fly.ActionType.ToString(), ["range"] = fly.Range.ToString(), ["injected"] = "UnitUseAbility command",
+                ["caster"] = wizard.UniqueId, ["recipient"] = flyer.UniqueId,
             });
             Check("fly cast: the effect gives no flight in this stage and the target stays on the ground",
                 !product.FlyEffectIsFlightSource(flyer) && product.ActiveFlightSource(flyer) == null && flyer.FlyHeight == heightBefore && flyer.FlyHeight == 0f,
@@ -170,7 +171,8 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly cast: the Sorcerer's self cast spends one 3rd-level use and applies Fly for 6 minutes at caster level 6",
                 selfCast.Result == UnitCommand.ResultType.Success && sorcererBook.GetSpontaneousSlots(3) == usesBefore - 1
                 && selfFields != null && selfFields[2] == sorcerer.UniqueId && selfFields[3] == "6" && selfLeft > 340 && selfLeft <= 360,
-                new JObject { ["result"] = selfCast.Result.ToString(), ["usesAfter"] = sorcererBook.GetSpontaneousSlots(3), ["effects"] = new JArray(selfEffects) });
+                new JObject { ["result"] = selfCast.Result.ToString(), ["usesAfter"] = sorcererBook.GetSpontaneousSlots(3), ["effects"] = new JArray(selfEffects),
+                    ["caster"] = sorcerer.UniqueId, ["recipient"] = sorcerer.UniqueId });
 
             // 5. A real Dispel Magic removes the exact instance.
             var dispels = new DispelLog { HeightNow = () => flyer.FlyHeight };

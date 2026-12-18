@@ -253,14 +253,19 @@ namespace KingmakerFlight.Native
             : FlySpell.Ability != null ? SpellSources.FlightFly.AbilityGuid : null;
 
         /// <summary>
-        /// For the native lab only, before the blueprint library loads: registers Flight's own Fly as if its option were on,
-        /// without changing the saved option. Returns false when the library has already loaded (too late to apply).
+        /// For the native lab only, before the blueprint library loads: registers Flight's own Fly for this run. Accepted only
+        /// in a process the lab launched in its isolated copy (FlySpell.RequestFromLab); returns null when accepted, else why not.
         /// </summary>
-        public static bool RequestFlySpellForLab()
-        {
-            FlySpell.LabRequested = true;
-            return Kingmaker.Blueprints.ResourcesLibrary.LibraryObject == null;
-        }
+        public static string RequestFlySpellForLab() => FlySpell.RequestFromLab();
+
+        /// <summary>Flight's Fly spell hooks installed now: "library", "localization", both or "" (tests).</summary>
+        public static string FlySpellHooks => FlySpell.HooksInstalled;
+
+        /// <summary>Whether the current text pack holds Flight's Fly text (tests: untouched unless Flight's own Fly is registered).</summary>
+        public static bool FlySpellTextPresent => Kingmaker.Localization.LocalizationManager.CurrentPack?.Strings?.ContainsKey("KingmakerFlight.Fly.Name") ?? false;
+
+        /// <summary>The existing Fly verdict: Absent, Verified or Incompatible, and why not verified.</summary>
+        public static string ExistingFly => FlySpell.Existing + (FlySpell.ExistingProblem == null ? "" : ": " + FlySpell.ExistingProblem);
 
         /// <summary>
         /// The recognized Fly effects on the unit, one line each:

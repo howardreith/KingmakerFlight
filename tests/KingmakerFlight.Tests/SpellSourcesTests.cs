@@ -30,27 +30,68 @@ namespace KingmakerFlight.Tests
                 "Flight's blueprint names cannot collide with Call of the Wild's FlyAbility/FlyBuff (or their localization keys)");
         }
 
-        public static void FlightsFlyJoinsOnlyTheSorcererWizardFamilyOfLists()
+        public static void FlightsFlyJoinsOnlyTheSorcererWizardList()
         {
             var lists = SpellSources.FlightFlyLists;
-            Assert.Equal(7, lists.Count, "Wizard, Transmutation specialist and five Thassilonian lists");
-            Assert.Equal(SpellSources.WizardSpellList, lists[0].Value, "the Sorcerer/Wizard list first");
-            Assert.Equal(7, lists.Select(l => l.Value).Distinct().Count(), "distinct lists");
-            Assert.True(lists.All(l => l.Key.StartsWith("Wizard") || l.Key.StartsWith("Thassilonian")), "no cleric, druid, magus, alchemist or other class list");
-            Assert.True(lists.All(l => !l.Key.Contains("Enchantment") && !l.Key.Contains("Illusion")), "not the Thassilonian lists that oppose transmutation");
+            Assert.Equal(1, lists.Count, "the shared Sorcerer/Wizard list alone (the enrolled boundary)");
+            Assert.Equal(SpellSources.WizardSpellList, lists[0].Value, "the Sorcerer/Wizard list");
             Assert.Equal(5, SpellSources.WizardListSpellbooks.Count, "the spellbooks that inherit the list");
         }
 
-        public static void RegistrationIsOffUnlessAskedAndNeverDuplicatesAGenuineFly()
+        public static void RegistrationIsForLabRunsAndNeverDuplicatesOrJoinsAnUnverifiedFly()
         {
-            Assert.Equal(FlySpellRegistration.Off, FlySpellRules.Plan(false, false, false), "the option is off by default");
-            Assert.Equal(FlySpellRegistration.Off, FlySpellRules.Plan(false, true, true), "off wins");
-            Assert.Equal(FlySpellRegistration.Listed, FlySpellRules.Plan(true, false, false), "Flight alone: registered and listed");
-            Assert.Equal(FlySpellRegistration.RegisteredUnlisted, FlySpellRules.Plan(true, false, true),
-                "with Call of the Wild's Fly: resolvable for saves but not a second Fly on the lists");
-            Assert.Equal(FlySpellRegistration.Refused, FlySpellRules.Plan(true, true, false), "a taken GUID refuses only this integration");
-            Assert.Equal(FlySpellRegistration.Refused, FlySpellRules.Plan(true, true, true), "a taken GUID refuses even beside a genuine Fly");
+            Assert.Equal(FlySpellRegistration.Off, FlySpellRules.Plan(false, false, ExistingFly.Absent, true), "no lab request: nothing");
+            Assert.Equal(FlySpellRegistration.Off, FlySpellRules.Plan(false, true, ExistingFly.Incompatible, false), "no request wins over everything");
+            Assert.Equal(FlySpellRegistration.Listed, FlySpellRules.Plan(true, false, ExistingFly.Absent, true), "Flight alone: registered and listed");
+            Assert.Equal(FlySpellRegistration.RegisteredUnlisted, FlySpellRules.Plan(true, false, ExistingFly.Verified, true),
+                "beside Call of the Wild's verified Fly: resolvable but never a second Fly on the list");
+            Assert.Equal(FlySpellRegistration.Withheld, FlySpellRules.Plan(true, false, ExistingFly.Incompatible, true),
+                "beside a Fly that could not be verified: nothing of Flight's, and the other is not recognized");
+            Assert.Equal(FlySpellRegistration.Refused, FlySpellRules.Plan(true, true, ExistingFly.Absent, true), "a taken GUID refuses this integration");
+            Assert.Equal(FlySpellRegistration.ListUnavailable, FlySpellRules.Plan(true, false, ExistingFly.Absent, false), "no list to join: refused, never reported listed");
         }
+
+        internal static FlyGraphFacts GenuineFly() => new FlyGraphFacts
+        {
+            AbilityIdentity = true, BuffIdentity = true, IsSpell = true, TouchRange = true, TargetsSelf = true, TargetsFriends = true,
+            Transmutation = true, ListComponentLevel = 3, Listed = true, RunActions = 1, Actions = 1, AppliesTheBuff = true,
+            FromSpell = true, DurationRate = "Minutes", DurationScalesWithCasterLevel = true, BuffFlies = true,
+        };
+
+        public static void AnExistingFlyIsVerifiedOnlyWithItsWholeBehaviour()
+        {
+            Assert.Null(FlyGraph.Problem(GenuineFly(), 3), "Call of the Wild's Fly as built");
+            var cases = new List<KeyValuePair<string, Func<FlyGraphFacts, FlyGraphFacts>>>
+            {
+                Case("another ability under the GUID", f => { f.AbilityIdentity = false; return f; }),
+                Case("another buff under the GUID", f => { f.BuffIdentity = false; return f; }),
+                Case("not a spell", f => { f.IsSpell = false; return f; }),
+                Case("a ranged, not touch, spell", f => { f.TouchRange = false; return f; }),
+                Case("cannot target an ally", f => { f.TargetsFriends = false; return f; }),
+                Case("can target an enemy", f => { f.TargetsEnemies = true; return f; }),
+                Case("a point target", f => { f.TargetsPoint = true; return f; }),
+                Case("another school", f => { f.Transmutation = false; return f; }),
+                Case("missing its list component", f => { f.ListComponentLevel = null; return f; }),
+                Case("listed at level 4", f => { f.ListComponentLevel = 4; return f; }),
+                Case("not on the list", f => { f.Listed = false; return f; }),
+                Case("a second action", f => { f.Actions = 2; return f; }),
+                Case("no run-action component", f => { f.RunActions = 0; f.Actions = 0; f.AppliesTheBuff = false; return f; }),
+                Case("applies another buff", f => { f.AppliesTheBuff = false; return f; }),
+                Case("applies to the caster only", f => { f.ToCaster = true; return f; }),
+                Case("a permanent buff", f => { f.Permanent = true; return f; }),
+                Case("a fixed duration in seconds", f => { f.FixedSeconds = true; return f; }),
+                Case("rounds instead of minutes", f => { f.DurationRate = "Rounds"; return f; }),
+                Case("fixed minutes, not per caster level", f => { f.DurationScalesWithCasterLevel = false; return f; }),
+                Case("not from a spell", f => { f.FromSpell = false; return f; }),
+                Case("not dispellable", f => { f.NotDispelable = true; return f; }),
+                Case("a buff that does not fly", f => { f.BuffFlies = false; return f; }),
+            };
+            foreach (var c in cases)
+                Assert.True(FlyGraph.Problem(c.Value(GenuineFly()), 3) != null, c.Key + " must not be verified");
+        }
+
+        private static KeyValuePair<string, Func<FlyGraphFacts, FlyGraphFacts>> Case(string name, Func<FlyGraphFacts, FlyGraphFacts> change) =>
+            new KeyValuePair<string, Func<FlyGraphFacts, FlyGraphFacts>>(name, change);
 
         public static void TheSpellLastsOneMinutePerCasterLevel()
         {

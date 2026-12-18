@@ -40,7 +40,9 @@ namespace KingmakerFlight.RuntimeHarness
             evidence = new Evidence(request.EvidenceDir);
             result = new JObject { ["runId"] = request.RunId, ["scenario"] = request.Scenario, ["requestPath"] = requestPath, ["status"] = "running" };
             harmony = HarmonyInstance.Create("howardreith.kingmaker.flight.runtimeharness");
-            if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal)) result["flySpellRequest"] = RequestFlySpell();
+            // The inventory reads the library as the game and its mods built it: no request.
+            if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal) && request.Scenario != "s13-spell-inventory")
+                result["flySpellRequest"] = RequestFlySpell();
             modEntry.OnUpdate = OnUpdate;
             modEntry.Logger.Log("Harness run " + request.RunId + " armed.");
             return true;
@@ -55,7 +57,8 @@ namespace KingmakerFlight.RuntimeHarness
             Type api = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == "KingmakerFlight")
                 .Select(a => a.GetType("KingmakerFlight.Native.FlightApi")).FirstOrDefault(t => t != null);
             if (api == null) return "absent";
-            return (bool)api.GetMethod("RequestFlySpellForLab").Invoke(null, null) ? "requested" : "late";
+            string refusal = (string)api.GetMethod("RequestFlySpellForLab").Invoke(null, null);
+            return refusal == null ? "requested" : "refused: " + refusal;
         }
 
         private static void OnUpdate(UnityModManager.ModEntry modEntry, float deltaTime)
