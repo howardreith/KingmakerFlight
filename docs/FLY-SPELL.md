@@ -189,3 +189,13 @@ Each end is resolved once. Voluntary landing, the pilot's failures, death, incap
 **Recasts and other casters.** A recast, or a second caster's Fly, replaces the effect through the game's own stacking. The flight on the old effect takes the existing free release (no descent, no transfer), and the new effect is then available to the recipient's Fly command.
 
 **Wings beside the spell.** A flight on the spell whose effect runs out descends on the spell, even with Wings on; it is never moved onto the Wings. The Wings stay on and can take off afterwards.
+
+## Saves of a spell flyer (Stage D)
+
+A flight on the Fly spell is saved and resumed through the Sprint 12 save contract, with no format change:
+- **What a save records:** the flight's exact effect by its reference in the save's own graph, with its blueprint, its end time (the time left), the recipient, the floor and the airspace, beside the flight's height, as for Wings.
+- **On resume:** the saved reference must resolve to an effect of the same blueprint with exactly the saved end time and time left, and it must still be the verified spell's own: the stack's recognized Fly buff, applied by that spell's ability, with a positive caster level. Spell flight must also be admitted (an authorized lab run). The flight then resumes on that same effect: never extended, recreated or guessed. Otherwise the resume is refused through the Sprint 12 path, and the save's own grounded projection leaves the character on the ground. (These refusals are source checks on the Sprint 12 resume; the native trials exercise the successful resume.)
+- **Unchanged:** the grounded projection of every save, the rejection of a late write, the hold during an unload and the save's single final check.
+- **During a descent** (the spell ended in flight, Stage C) a save is refused before any slot is prepared: "Flight could not save here. Stop on clear ground and land before saving." Once the character is on the ground, the next save succeeds.
+
+**Without Flight.** A save made while a character flies on Call of the Wild's Fly loads without Flight installed: the character stands on the ground with that mod's Fly still on it as an ordinary buff, walks, and saves. With Flight restored, that save loads with the same effect still running, and the spell's own command takes off again.
