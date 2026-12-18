@@ -96,6 +96,15 @@ namespace KingmakerFlight.RuntimeHarness
             UnitEntityData wizard = null;
             if (!RetryTrial) StartDemoClip("a Wizard learns and prepares Fly and casts it on a companion without Wings");
             yield return CastFlyWithWizard(flyer, cast, w => wizard = w);
+            // The Wizard stands aside (test setup), clear of the aisle the reader crosses under the chandelier and of the walk
+            // back to its start: beside the aisle and behind the start.
+            if (wizard != null)
+            {
+                wizard.Commands.InterruptAll();
+                wizard.Position = AisleHome + new Vector3(-1.5f, 0, -1f);
+                trial["wizardAt"] = NativeProbe.V(wizard.Position);
+            }
+
             flyer.Position = AisleHome;
             Select(flyer);
             Focus(flyer);
