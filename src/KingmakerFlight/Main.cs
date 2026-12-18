@@ -48,6 +48,7 @@ namespace KingmakerFlight
             Log("Flight aim: " + FlightAim.Status + ".");
             TurnLifecycle.Install(modEntry.Info.Id);
             Log("Turn lifecycle: " + TurnLifecycle.Status + ".");
+            FlySpell.Install(modEntry.Info.Id);
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
             modEntry.OnGUI = OnGUI;
@@ -210,9 +211,11 @@ namespace KingmakerFlight
                     Log((wingsRemoved ? "Wings action " : "Unload refused: Wings action ") + WingsActionBar.Status + ".");
                     bool aimRemoved = FlightAim.Remove() & DestinationBindings.Remove();
                     Log((aimRemoved ? "Flight aim " : "Unload refused: Flight aim ") + FlightAim.Status + ".");
+                    bool spellRemoved = FlySpell.Remove();
+                    Log((spellRemoved ? "Fly spell hooks removed." : "Unload refused: a Fly spell hook remains."));
                     bool turnsRemoved = TurnLifecycle.Remove();
                     Log((turnsRemoved ? "Turn lifecycle " : "Unload refused: turn lifecycle ") + TurnLifecycle.Status + ".");
-                    return removed && floorsRemoved && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved;
+                    return removed && floorsRemoved && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved && spellRemoved;
                 });
             return done;
         }

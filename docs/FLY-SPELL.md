@@ -1,0 +1,99 @@
+# The Fly spell (Sprint 13)
+
+The goal is a character without Wings flying because a caster gave them *Fly*. This page records the rules Flight implements and where they come from, how the spell reaches a character, and what removing Flight does to a save that holds it. Sprint 13 is built in four dependent drafts:
+
+- **A:** learn, prepare and cast.
+- **B:** recipient controls and pricing.
+- **C:** safe end of flight.
+- **D:** saves and qualification.
+
+The **Stage** column below says which draft delivers each rule.
+
+Sources:
+- [PF1 Fly, Core Rulebook p. 284](https://aonprd.com/SpellDisplay.aspx?ItemName=Fly)
+- [PF1 Fly skill, p. 96](https://aonprd.com/Skills.aspx?ItemName=Fly)
+- [Paizo Core Rulebook FAQ on flight](https://paizo.com/paizo/faq/v5748nruor1fm)
+
+## Rules and adaptations
+
+| Rule | Tabletop (PF1) | Kingmaker Flight | Stage |
+|---|---|---|---|
+| Spell | Transmutation, sorcerer/wizard 3 | An ordinary, non-mythic level 3 transmutation on the Sorcerer/Wizard list. With Call of the Wild 1.14.4c, its own verified Fly is the spell. Flight's own minimal Fly exists only in the native lab (see below) | A |
+| Who can learn it | Classes with the list | The spellbooks that use the Sorcerer/Wizard list. Installed game: Wizard, Sorcerer, Sage, Empyreal, Eldritch Scoundrel. Call of the Wild adds Arcanist (both books) and Crossblooded. Flight's Fly joins the shared Sorcerer/Wizard list only. The Transmutation specialist and Thassilonian lists are data of their own, and Flight leaves them untouched | A |
+| Casting | 1 standard action; V, S, F (a wing feather) | One standard action through the game's own spell system: its range, targeting, arcane spell failure, interruption and slot spending. There is no material focus, as with the game's other harmless spells | A |
+| Target | Creature touched | Harmless touch: self or an ally, never an enemy or a point | A |
+| Saving throw, spell resistance | Will negates (harmless); SR yes (harmless) | Shown as "Will negates (harmless)". Like Bull's Strength in the installed game, an ally gets no save prompt and the spell ignores spell resistance | A |
+| Duration | 1 min/level, no concentration | 1 minute per effective caster level of the real cast. No concentration. Attacking and casting stay possible. The game's Extend metamagic can double the duration; that was not exercised natively | A |
+| Dispel | Dispellable | The game's Dispel Magic can remove it: the effect is a spell buff, and its caster level sets the DC | A |
+| What casting does | Grants the ability to fly | Permission only: the target stays on the floor until the player takes off with it. Landing never dismisses it, refreshes its clock or spends another slot | A (no takeoff until B) |
+| Speed | 60 ft; 40 ft in medium/heavy armor or with a medium/heavy load | 60 or 40 ft per move while airborne on the spell. The reduction applies once. Excess load refuses flight. Ground speed is unchanged | B |
+| Maneuverability | Good | Magical, Good (+4); half-speed ascent; double-speed voluntary descent. No automatic hover, no Wings dodge AC and no blanket ground immunity | B |
+| Fly check | Dex, armor and load penalty, size, Good +4, half the **caster's** level | Each part counted once: CL 5 on a Medium target with Dex +2 and no penalty gives +8, CL 6 gives +9. No Mobility, character level or duration substitutes | B |
+| Ending | Expiry or dispel: descend 60 ft per round for 1d6 rounds | A controlled descent over verified support within the current 9 m envelope, which is inside even the minimum 18.288 m allowance. It costs no player movement | C |
+
+## How the spell is found
+
+**The inventory comes first, with Flight's own Fly off** (`s13-spell-inventory`). The scenario reads the whole library as the game and any staged mod built it, with nothing of Flight's registered. It finds flight-granting abilities by what their effects do, not by their names: an action that applies a buff carrying AddFlying (from any assembly), a Wings identity, or the Airborne feature. The Wings identities are the product's 14 declared Wings buffs: all 14 must resolve and be recognized, and Bull's Strength's buff must not be (the detector's controls). For each one it records every list and level it is on, and the assemblies of the buff's components. It also records:
+- the spellbooks that use the Sorcerer/Wizard list;
+- flight-like names;
+- the debug jumps FlyTest and FlyTrampleTest, excluded;
+- any unreadable blueprint.
+
+Results:
+- **Flight alone:** no listed spell grants flight.
+- **Call of the Wild:** the only one at Sorcerer/Wizard level 3 is that mod's `FlyAbility`.
+
+**An existing Fly is absent, verified or incompatible** (`ExistingFly`). The decision is made when the library loads, after every mod's own content.
+
+Call of the Wild's Fly is verified only when its identity and its behaviour-critical graph match (`FlyGraph.Problem`, with offline negative cases):
+- `FlyAbility` `e70ed627…` is an ordinary level 3 transmutation on the Sorcerer/Wizard list.
+- It is a harmless touch on self or an ally, cast as one standard action (not swift, move, free or full-round).
+- Its single action applies `FlyBuff` `bc91b41b…` to the target, not the caster, for minutes per caster level. The duration's rank must be the caster level as is: no rank config for it, or one based on the caster level with no progression, minimum or maximum. Call of the Wild's has one, `CasterLevel`, `AsIs`.
+- That buff is a dispellable spell effect carrying Call of the Wild's own `AddFlying`.
+
+Any other listed Fly, or Call of the Wild's with another graph, is incompatible. It is not recognized, and Flight adds no second Fly beside it. Flight changes none of that mod's assets.
+
+**Flight's own Fly is for the native lab only.** It is `KingmakerFlightFlyAbility` `5c121d81…` with `KingmakerFlightFlyBuff` `eae06c42…`, both project-owned GUIDs, and there is no player option for it. It is registered only when a run the lab launched in its isolated copy asks before the library loads: the launcher's request argument and the copy's own company identity must both be present. Its shape follows the installed game's Bull's Strength: a spell component, one list component, and one action applying a buff that lasts minutes per rank and is dispellable. The buff has no components of its own, is marked as coming from a spell, replaces itself on recast, and carries empty effect links. The registration plan (`FlySpellRules.Plan`):
+
+| Lab request | Existing Fly | Result |
+|---|---|---|
+| none (every ordinary session) | any | Nothing registered, no text added, no spell hook kept |
+| yes | absent | Registered and listed on the Sorcerer/Wizard list at level 3 |
+| yes | verified | Registered but not listed: no second Fly |
+| yes | incompatible | Withheld: nothing registered |
+| yes | (a project GUID taken, or no level 3 on the list) | Refused, with the reason logged |
+
+**Hooks.** The library hook removes itself after its single pass. The localization hook is installed only when Flight's own Fly is registered. Unloading Flight removes both; both are measured natively after the loader's unload.
+
+**An effect counts as Fly only if the spell itself made it.** The buff must be the recognized blueprint, and the buff's own context must name that spell's ability as its source.
+
+The following are not Fly and are not recognized:
+- Call of the Wild applies the same `FlyBuff` from Mass Fly, Overland Flight and copies of Fly in other features (skald spell kenning, shaman wishes, spell recollection, twinned eidolon). Those are out of scope.
+- A buff added with no spell. The native run checks this as a negative control.
+
+**In Stage A a Fly effect is not a flight source**, so no takeoff can start from it. The Wings sources and their validators (`FlightSources`, `FlightSourceRegistry`) are unchanged. Stage B gives magic its own recognition path into flight. It must generalize what the Wings code assumes:
+- The source list and graph check.
+- The no-source log text.
+- The single fixed profile (Average, ground speed, metre-for-metre descent, no per-instance bonus).
+- The toggle-based action bar command.
+
+## Removing Flight (the early missing-mod experiment)
+
+Kingmaker's save loader resolves every blueprint GUID in the party data. An unknown GUID throws. Without the `saves-support` launch argument, nothing skips the failing element, and the load fails. A learned, prepared, placed or active Fly is stored as references to the spell's ability and buff GUIDs in the spellbook, its slots, the action bar and the buff with its cast context.
+
+The trials record every party member by identity and compare it with the producer's own record:
+- each spellbook's known spells by GUID per level, prepared slots and spontaneous uses;
+- each action bar entry, and whether it is still usable from its spellbook;
+- the Fly effects: spell, caster, caster level and time left;
+- level, hit points, ability scores, features, abilities, toggles, equipment and whether the character is on the ground.
+
+Each trial also lists every GUID in the archive's party and player data that resolves to no blueprint in that process.
+
+What was observed natively (runs in [the Stage A evidence](evidence/s13/STAGE-A.md)), with everyone on the ground:
+
+| Stack | The save holds | Flight removed | Flight returned |
+|---|---|---|---|
+| Flight alone, Flight's own Fly (lab) | References to Flight's ability and buff in the party data | **The save does not load.** Exactly Flight's two GUIDs are unresolved, and nothing else is. The game's load ends in a `LoadGameException` with no control. The input archive is unchanged and nothing is written | **Recovery:** the same save, never rewritten, loads with every member as saved when Flight returns in the configuration that wrote it: a lab run of the same build with Flight's Fly registered. The fast-start fixture, never written by any trial, is the pre-learning recovery save |
+| Call of the Wild, its own Fly | Only Call of the Wild's GUIDs, none of Flight's | Loads with every member as saved and nothing unresolved; walks; saves a new slot | That new save loads as saved with Flight back |
+
+So, while Flight's own Fly is learned or held anywhere in a save, that save needs Flight, with the same lab registration, to load. That is a blocker for ordinary use of Flight's own Fly, and why it stays confined to the lab. Flight never strips a learned choice and never edits a save. With Call of the Wild, Flight adds no saved reference of its own. The later stages must keep it that way: the recipient's command and any resume data must survive Flight's absence.

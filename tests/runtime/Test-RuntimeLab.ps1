@@ -2029,13 +2029,124 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That ((Get-StagedCount $lab) -eq 0) 'a file standing for the lab folder staged something'
     }
 
+    Test-Case 'the Sprint 13 verdicts read the measurements, the stack and the fixture, not only the labels' {
+        param($lab)
+        # The positive fixtures are the round 4 native records of both stacks (tests/runtime/fixtures/s13), sanitized:
+        # only what the verdict reads, unit ids mapped, no paths, engine log lines reduced to their type and load words.
+        $dir = Join-Path $PSScriptRoot 'fixtures/s13'
+        function Load([string] $Name) { Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        # The normal verdict path with the record's own labels (all passing) and the run's isolation record added.
+        function Verdict($Result) {
+            $Result | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation -Force
+            return Get-RunVerdict ([string] $Result.scenario) $Result ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        }
+        function CheckOf($Result, [string] $Prefix) { @($Result.checks | Where-Object { ([string] $_.name).StartsWith($Prefix) })[0].data }
+        function Fails([string] $Name, [scriptblock] $Change, [string] $What) {
+            $r = Load $Name
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
+        Assert-That ($names.Count -eq 14) "expected the 14 round 4 records, found $($names.Count)"
+        foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
+
+        # The cast: acquisition, controls, recipient, expenditure, dispel, stack.
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: a Wizard learns').levels = $null } 'null level-up data'
+        Fails 's13-spell-cast.solo' { param($r) @((CheckOf $r 'fly cast: a Wizard learns').levels)[-1].selected = $false } 'a level-up where Fly was not chosen'
+        Fails 's13-spell-cast.cotw' { param($r) (CheckOf $r 'fly cast: a Sorcerer learns').PSObject.Properties.Remove('levels') } 'a Sorcerer level-up without its levels'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the effect gives no flight').PSObject.Properties.Remove('activeSource') } 'a grounded control without its source measurement'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: negative control').recognized = $true } 'an injected buff recognized'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the Wizard''s cast').recipient = 'bystander' } 'a different non-caster recipient'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: the Wizard''s cast').availableAfter = 1 } 'a Wizard cast that spent nothing'
+        Fails 's13-spell-cast.cotw' { param($r) (CheckOf $r 'fly cast: the Sorcerer''s self cast').usesAfter = (CheckOf $r 'fly cast: the Sorcerer''s self cast').usesBefore } 'a Sorcerer cast that spent nothing'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: a cancelled cast').PSObject.Properties.Remove('effects') } 'a cancelled cast with no effect measurement'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: a real Dispel Magic').grounded = $false } 'a dispel that left the target airborne'
+        Fails 's13-spell-cast.solo' { param($r) (CheckOf $r 'fly cast: a real Dispel Magic').PSObject.Properties.Remove('grounded') } 'a dispel without its grounded result'
+        Fails 's13-spell-cast.cotw' { param($r) (CheckOf $r 'fly cast: a real Dispel Magic').failedRolls = 7 } 'a dispel whose failed rolls contradict its rules'
+        Fails 's13-spell-cast.cotw' { param($r) $r.modStack.requestedMods = @() } 'Call of the Wild''s effect on the Flight-alone stack'
+
+        # The inventory and the survey: identities, graph, lists, spellbooks, jumps, hooks.
+        Fails 's13-spell-inventory.cotw' { param($r) (CheckOf $r 'fly inventory: the spells that grant flight').PSObject.Properties.Remove('granting') } 'an inventory without its graph'
+        Fails 's13-spell-inventory.cotw' { param($r) (CheckOf $r 'fly inventory: the Wings identity set').resolved = 0 } 'an empty Wings identity set'
+        Fails 's13-spell-inventory.cotw' { param($r) (CheckOf $r 'fly inventory: the product''s verdict').facts = 'action Swift; standard False; duration rank is the caster level True' } 'a swift existing Fly'
+        Fails 's13-spell-inventory.solo' { param($r) (CheckOf $r 'fly inventory: spellbooks').PSObject.Properties.Remove('spellbooks') } 'an inventory without its spellbooks'
+        Fails 's13-spell-inventory.cotw' { param($r) (CheckOf $r 'fly inventory: spellbooks').spellbooks = @('WizardSpellbook') } 'an inventory missing spellbooks'
+        Fails 's13-spell-inventory.cotw' { param($r) (CheckOf $r 'fly inventory: spellbooks').spellbooks = $script:VanillaWizardBooks } 'a Call of the Wild inventory reduced to the vanilla spellbooks'
+        Fails 's13-spell-survey.cotw' { param($r) (CheckOf $r 'fly survey: wizard-list spellbooks').spellbooks = $script:VanillaWizardBooks } 'a Call of the Wild survey reduced to the vanilla spellbooks'
+        Fails 's13-spell-inventory.solo' { param($r) (CheckOf $r 'fly inventory: spellbooks').spellbooks = $script:CotwWizardBooks } 'Call of the Wild''s spellbooks on Flight alone'
+        Fails 's13-spell-inventory.solo' { param($r) (CheckOf $r 'fly inventory: the debug jumps').PSObject.Properties.Remove('jumps') } 'an inventory without its debug-jump observations'
+        Fails 's13-spell-inventory.solo' { param($r) @((CheckOf $r 'fly inventory: the debug jumps').jumps)[0].listed = $true } 'a listed debug jump'
+        Fails 's13-spell-inventory.solo' { param($r) (CheckOf $r 'fly inventory: Flight''s spell hooks').PSObject.Properties.Remove('after') } 'an inventory without its hook-after measurement'
+        Fails 's13-spell-survey.solo' { param($r) $g0 = CheckOf $r 'fly survey: graph'; foreach ($p in @($g0.PSObject.Properties.Name)) { if ($p -ne 'matches') { $g0.PSObject.Properties.Remove($p) } } } 'a graph reduced to its verdict'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: Flight''s spell hooks').PSObject.Properties.Remove('after') } 'a survey without its hook-after measurement'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: one object per Flight GUID').PSObject.Properties.Remove('ability') } 'a survey without its GUID identity observation'
+        Fails 's13-spell-survey.cotw' { param($r) (CheckOf $r 'fly survey: one object per Flight GUID').buff = @('KingmakerFlightFlyBuff|x', 'KingmakerFlightFlyBuff|y') } 'two objects for one Flight GUID'
+        Fails 's13-spell-survey.cotw' { param($r) (CheckOf $r 'fly survey: genuine Fly').PSObject.Properties.Remove('wizardLevel3') } 'a survey without its level 3 Fly observation'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: lists').lists = @('WizardSpellList@3', 'ThassilonianAbjurationSpellList@3') } 'a second list'
+
+        # The missing-mod chain: baselines, diagnostics, comparisons, the absent writer's walked party, the refusal.
+        Fails 's13-learn-write.solo' { param($r) @($r.checks | Where-Object { $_.name -like 'save: learned through level-up*' })[0].data = $null } 'a writer with null level-up data'
+        Fails 's13-learn-write.solo' { param($r) $r.trial.state.party = @($r.trial.state.party | Select-Object -First 3) } 'a writer without one of its casters'
+        Fails 's13-learn-write.cotw' { param($r) $w = @($r.trial.state.party | Where-Object { @($_.bar) -match 'MemorizedSpell' })[0]; $w.bar = @($w.bar | ForEach-Object { $_ -replace 'uses 1\|engine available', 'uses 0|engine unavailable:none' }) } 'a Wizard shortcut the engine offers no use'
+        foreach ($sc in @('s13-learn-write.solo', 's13-learn-read.cotw', 's13-learn-absent.solo')) {
+            Fails $sc { param($r) $r.trial.loadErrors = @() } "$sc with empty load lines for nonzero counts"
+            Fails $sc { param($r) $r.trial.loadLogCounts.warnings = [int] $r.trial.loadLogCounts.warnings + 1 } "$sc with counts that contradict its lines"
+            Fails $sc { param($r) $r.trial.PSObject.Properties.Remove('loadLogCounts') } "$sc without its load counts"
+            Fails $sc { param($r) $r.trial.loadErrors = @($r.trial.loadErrors | ForEach-Object { $_ -replace '\A[A-Za-z]+\|', '' }) } "$sc with untyped load lines"
+        }
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.loadErrors = @($r.trial.loadErrors | ForEach-Object { $_ -replace 'LoadGameException', 'Other' }) } 'a refusal whose retained lines contradict its exception claim'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.loadProblem = 'Exception|something else' } 'a refusal whose load problem is not a retained line'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.loadProblem = @($r.trial.loadErrors)[0] } 'a refusal naming an unrelated retained line as its problem'
+        Fails 's13-learn-read.cotw' { param($r) $r.trial.loadErrors = @($r.trial.loadErrors) + @('Warning|Failed to find blueprint for an entry'); $r.trial.loadLogCounts.warnings = [int] $r.trial.loadLogCounts.warnings + 1 } 'a reader with a missing-blueprint warning and no load problem'
+        Fails 's13-learn-read.solo' { param($r) $r.trial.loadErrors = @($r.trial.loadErrors | ForEach-Object { ($_ -split '\|', 2)[0] + '|' }) } 'diagnostic lines reduced to their type prefixes'
+        Fails 's13-learn-absent-write.cotw' { param($r) $m = @($r.trial.afterWalk.party)[1]; $m.state.hp = [int] $m.state.hp - 1 } 'a post-walk member whose unrelated state changed'
+        Fails 's13-learn-absent-write.cotw' { param($r) $m = @($r.trial.afterWalk.party)[0]; $m.state.grounded = $false } 'an ungrounded post-walk member'
+        Fails 's13-learn-absent-write.cotw' { param($r) $a = @($r.trial.afterWalk.party); $s0 = $a[0].state; $a[0].state = $a[1].state; $a[1].state = $s0 } 'post-walk member states substituted between characters'
+        Fails 's13-learn-read.cotw' { param($r) @($r.trial.state.party)[2].state.stats = [pscustomobject]@{} } 'a reader member without its ability scores'
+        # The non-caster member of the Call of the Wild absent reader (empty bar, no effects): its identity, current HP and
+        # action inventories are still required, and identities are unique.
+        function Plain($r) { @($r.trial.state.party | Where-Object { @($_.bar).Count -eq 0 -and @($_.flyEffects).Count -eq 0 })[0] }
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).PSObject.Properties.Remove('unit') } 'a non-caster member without its identity'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).state.PSObject.Properties.Remove('hp') } 'a non-caster member without its current HP'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).state.PSObject.Properties.Remove('abilities') } 'a non-caster member without its abilities'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).state.PSObject.Properties.Remove('toggles') } 'a non-caster member without its toggles'
+        Fails 's13-learn-absent.cotw' { param($r) (Plain $r).unit = @($r.trial.state.party)[0].unit } 'a repeated member identity'
+        Fails 's13-learn-read.solo' { param($r) $r.trial.loadGameException = $true } 'a load-failure claim on a clean load'
+        Fails 's13-learn-read.solo' { param($r) foreach ($m in $r.trial.state.party) { $m.bar = @(); $m.flyEffects = @(); $m.books = @() } } 'four empty reader members'
+        Fails 's13-learn-return.cotw' { param($r) $r.modStack.requestedMods = @() } 'a returning reader holding the other stack''s spell'
+        Fails 's13-learn-read.cotw' { param($r) $r.trial.PSObject.Properties.Remove('difference') } 'a reader without its comparison'
+        Fails 's13-learn-absent.cotw' { param($r) $r.trial.walk.ok = $false } 'an absent load without its walk'
+        Fails 's13-learn-absent-write.cotw' { param($r) $r.trial.PSObject.Properties.Remove('afterWalk') } 'an absent writer without its party after the walk'
+        Fails 's13-learn-absent-write.cotw' { param($r) $r.trial.afterWalk.party = @($r.trial.afterWalk.party | Select-Object -First 3) } 'an absent writer whose walked party lost a member'
+        Fails 's13-learn-absent-write.cotw' { param($r) $w = @($r.trial.afterWalk.party | Where-Object { @($_.bar) -match 'MemorizedSpell' })[0]; $w.bar = @($w.bar | ForEach-Object { $_ -replace 'slot 3:0:available', 'slot 3:1:spent' }) } 'an absent writer whose walked Wizard shortcut holds the spent copy'
+        Fails 's13-learn-absent-write.cotw' { param($r) $m = @($r.trial.afterWalk.party)[0]; Assert-That (@($m.bar).Count -ge 2) 'the main character has ordinary shortcuts'; $m.bar = @($m.bar | Select-Object -Skip 1) } 'an absent writer whose walked party lost an ordinary shortcut (the baseline still holds)'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.PSObject.Properties.Remove('archiveUnchanged') } 'a refusal without its archive comparison'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.archiveUnchanged = $false } 'a refusal whose archive comparison is false'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.countedHash = ('c' * 64) } 'a refusal with a conflicting final hash'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.archiveComparison = 'byte-identical' } 'a byte-identical claim with differing hashes'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.unresolvedGuids = @($r.trial.unresolvedGuids) + @('c' * 32) } 'a refusal with another missing blueprint'
+        Fails 's13-learn-absent.solo' { param($r) $r.trial.prepared = 1 } 'a refusal with a save prepared'
+        Fails 's13-learn-absent.solo' { param($r) $r.modStack.requestedMods = @('CallOfTheWild') } 'a refused load on the Call of the Wild stack'
+
+        # The fixture: its approved name and its own bytes, for every Sprint 13 scenario.
+        $fixture = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        Assert-SpellRun 's13-spell-cast' $fixture @() @() $script:SeedHash
+        Assert-Throws { Assert-SpellRun 's13-spell-cast' 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks' @() @() $script:SeedHash } 'fast-start' 'another fixture'
+        Assert-Throws { Assert-SpellRun 's13-spell-inventory' $fixture @() @() ('0' * 64) } 'own bytes' 'other bytes under the approved name'
+        Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') $script:SeedHash } 'Call of the Wild' 'another Call of the Wild build'
+    }
+
     Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {
         param($lab)
         foreach ($name in @('FLIGHT_FIXTURE_NO_MODS_SEED.master.zks', 'a.zks', 'Fixture-2.desktop_1.zks')) { Assert-FixtureName $name }
         foreach ($name in @('', '.zks', '..\other.zks', 'sub\other.zks', 'sub/other.zks', 'C:\other.zks', '\\server\share\other.zks', '.hidden.zks', 'other.zks ', 'other.txt', 'other.zks.bak', 'other.ZKS')) {
             Assert-Throws { Assert-FixtureName $name } 'not a path' "the fixture name '$name'"
         }
-        foreach ($scenario in @('s08-aim-steady-open', 's07-budget-open', 's05-aim-open', 's04-gamepad-open', 's01a-elevation', 's01b-controls')) {
+        foreach ($scenario in @('s13-spell-inventory', 's13-spell-cast', 's13-spell-survey', 's08-aim-steady-open', 's07-budget-open', 's05-aim-open', 's04-gamepad-open', 's01a-elevation', 's01b-controls')) {
             Assert-That (Test-GateScenario $scenario) "the gate does not run $scenario"
         }
         foreach ($scenario in @('s00-make-fixture', 'S08-AIM-STEADY-OPEN', 's08-aim-steady', 's99-unknown', '')) {

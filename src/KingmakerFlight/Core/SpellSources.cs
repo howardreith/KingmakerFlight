@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>Who owns a magical flight spell's blueprints.</summary>
+    public enum SpellOwner
+    {
+        /// <summary>Flight's own minimal Fly, registered under project-owned GUIDs (<see cref="SpellSources.FlightFly"/>).</summary>
+        Flight,
+
+        /// <summary>Call of the Wild 1.14.4c's Fly (its FlyAbility and FlyBuff), recognized by identity and verified graph.</summary>
+        CallOfTheWild,
+    }
+
+    /// <summary>
+    /// One magical flight spell (Sprint 13): the spell ability, the timed buff its cast applies, and its level on the
+    /// Sorcerer/Wizard list. Unlike a Wings source it has no toggle: the spell's buff, applied by a real cast, is what
+    /// authorizes flight, and the flight is bound to that exact buff instance.
+    /// </summary>
+    public sealed class SpellSource
+    {
+        public SpellSource(SpellOwner owner, string abilityName, string abilityGuid, string buffName, string buffGuid, int level)
+        {
+            Owner = owner;
+            AbilityName = abilityName;
+            AbilityGuid = abilityGuid;
+            BuffName = buffName;
+            BuffGuid = buffGuid;
+            Level = level;
+        }
+
+        public SpellOwner Owner { get; }
+        public string AbilityName { get; }
+        public string AbilityGuid { get; }
+        public string BuffName { get; }
+        public string BuffGuid { get; }
+
+        /// <summary>The spell's level on the Sorcerer/Wizard list.</summary>
+        public int Level { get; }
+    }
+
+    /// <summary>
+    /// The magical flight spells Flight recognizes, kept apart from the Wings sources (<see cref="FlightSources"/>, whose
+    /// validators are unchanged). The installed game has no Fly spell (Sprint 03 survey). Call of the Wild 1.14.4c adds a
+    /// genuine one; Flight carries its own minimal Fly for the stack without it. Both are PF1 Fly (Core Rulebook p. 284): an
+    /// ordinary level 3 transmutation, harmless touch, 1 minute per caster level, dispellable, no concentration.
+    /// </summary>
+    public static class SpellSources
+    {
+        /// <summary>Flight's own Fly: project-owned GUIDs, never reused for anything else.</summary>
+        public static readonly SpellSource FlightFly = new SpellSource(SpellOwner.Flight,
+            "KingmakerFlightFlyAbility", "5c121d81ab314118ae6ef78c45a4fd1a",
+            "KingmakerFlightFlyBuff", "eae06c421c3247f0ac74878c44dd27ef", 3);
+
+        /// <summary>Call of the Wild 1.14.4c's Fly (names and GUIDs from the mod's own blueprint registry).</summary>
+        public static readonly SpellSource CallOfTheWildFly = new SpellSource(SpellOwner.CallOfTheWild,
+            "FlyAbility", "e70ed627e4ea48ceb44bb9c314d99994",
+            "FlyBuff", "bc91b41bb7ff4e7b886dc96c171dd5fb", 3);
+
+        public static readonly IReadOnlyList<SpellSource> All = new ReadOnlyCollection<SpellSource>(new[] { FlightFly, CallOfTheWildFly });
+
+        public static SpellSource ByBuffGuid(string guid) => All.FirstOrDefault(s => string.Equals(s.BuffGuid, guid, StringComparison.Ordinal));
+
+        public static SpellSource ByAbilityGuid(string guid) => All.FirstOrDefault(s => string.Equals(s.AbilityGuid, guid, StringComparison.Ordinal));
+
+        /// <summary>The Sorcerer/Wizard spell list (the game has no separate Sorcerer list).</summary>
+        public const string WizardSpellList = "ba0401fdeb4062f40a7aa95b6f07fe89";
+
+        /// <summary>
+        /// The one list Flight's Fly joins, at level 3: the shared Sorcerer/Wizard list (the enrolled boundary). No other list
+        /// is touched, so the transmutation specialist's and the Thassilonian lists, which the game builds as data of their
+        /// own, do not offer it (a documented limitation).
+        /// </summary>
+        public static readonly IReadOnlyList<KeyValuePair<string, string>> FlightFlyLists = new ReadOnlyCollection<KeyValuePair<string, string>>(new[]
+        {
+            new KeyValuePair<string, string>("WizardSpellList", WizardSpellList),
+        });
+
+        /// <summary>The spellbooks whose spell list is the Sorcerer/Wizard list in the installed game (Sprint 13 inventory).</summary>
+        public static readonly IReadOnlyList<string> WizardListSpellbooks = new ReadOnlyCollection<string>(new[]
+        {
+            "WizardSpellbook", "SorcererSpellbook", "SageSpellbook", "EmpyrealSpellbook", "EldritchScoundrelSpellbook",
+        });
+    }
+
+    /// <summary>What Flight does with its own Fly when the blueprint library loads.</summary>
+    public enum FlySpellRegistration
+    {
+        /// <summary>The option is off: nothing is registered or listed.</summary>
+        Off,
+
+        /// <summary>The blueprints are registered and the spell joins the Sorcerer/Wizard lists.</summary>
+        Listed,
+
+        /// <summary>
+        /// A genuine Fly (Call of the Wild's) is already on the lists: Flight's blueprints are registered (so a reference an
+        /// earlier save holds still resolves) but not listed, so a caster never sees two Flies.
+        /// </summary>
+        RegisteredUnlisted,
+
+        /// <summary>A GUID is already taken by another object: nothing of Flight's Fly is registered or listed.</summary>
+        Refused,
+
+        /// <summary>
+        /// A Fly that could not be verified is already present (Call of the Wild's with another graph, or another listed
+        /// Fly): Flight's own is not registered, so no second Fly appears beside it, and the other is not recognized.
+        /// </summary>
+        Withheld,
+
+        /// <summary>The Sorcerer/Wizard list is missing or has no level 3: nothing is registered or listed.</summary>
+        ListUnavailable,
+    }
+
+    /// <summary>What the library holds besides Flight's own Fly when it loads.</summary>
+    public enum ExistingFly
+    {
+        /// <summary>No other Fly is present.</summary>
+        Absent,
+
+        /// <summary>Call of the Wild's Fly, verified by identity and graph (<see cref="FlyGraph.Problem"/>).</summary>
+        Verified,
+
+        /// <summary>A Fly is present that is not verified: it is neither recognized nor joined by a second one.</summary>
+        Incompatible,
+    }
+
+    /// <summary>The behaviour-critical facts of an existing Fly spell as the library holds it (read by the native layer).</summary>
+    public struct FlyGraphFacts
+    {
+        /// <summary>The ability is exactly the game's ability type, with the expected name and GUID.</summary>
+        public bool AbilityIdentity;
+
+        /// <summary>The buff is exactly the game's buff type, with the expected name and GUID.</summary>
+        public bool BuffIdentity;
+
+        public bool IsSpell;
+
+        /// <summary>Cast as one standard action (not swift, move, free or full-round).</summary>
+        public bool StandardAction;
+
+        public bool TouchRange;
+        public bool TargetsSelf;
+        public bool TargetsFriends;
+        public bool TargetsEnemies;
+        public bool TargetsPoint;
+        public bool Transmutation;
+
+        /// <summary>The level of the ability's own list component for the Sorcerer/Wizard list (null: none).</summary>
+        public int? ListComponentLevel;
+
+        /// <summary>The ability is on the Sorcerer/Wizard list at its level.</summary>
+        public bool Listed;
+
+        /// <summary>How many effect components run actions, and how many actions they run together.</summary>
+        public int RunActions;
+        public int Actions;
+
+        /// <summary>The single action applies exactly the expected buff.</summary>
+        public bool AppliesTheBuff;
+
+        public bool ToCaster;
+        public bool Permanent;
+        public bool FixedSeconds;
+        public bool FromSpell;
+        public bool NotDispelable;
+
+        /// <summary>The duration's rate ("Minutes" for Fly).</summary>
+        public string DurationRate;
+
+        /// <summary>The duration's value is the cast's rank, with no fixed dice.</summary>
+        public bool DurationScalesWithCasterLevel;
+
+        /// <summary>
+        /// That rank is the caster level as is: no rank config for it on the ability (the cast's ranks start at its caster
+        /// level), or one whose base value is the caster level with no progression, minimum or maximum.
+        /// </summary>
+        public bool DurationRankIsCasterLevel;
+
+        /// <summary>The buff carries Call of the Wild's own AddFlying (from that mod's assembly).</summary>
+        public bool BuffFlies;
+
+        /// <summary>The ability's rank configs as read (diagnostics: "type:base:progression:min:max").</summary>
+        public string[] RankConfigs;
+    }
+
+    /// <summary>Whether an existing Fly behaves as PF1 Fly where Flight depends on it (Sprint 13 R1-F4: fail closed).</summary>
+    public static class FlyGraph
+    {
+        /// <summary>Null when the facts are those of a harmless-touch level <paramref name="level"/> Fly; otherwise the first problem.</summary>
+        public static string Problem(FlyGraphFacts f, int level)
+        {
+            if (!f.AbilityIdentity) return "the ability is not the expected one";
+            if (!f.BuffIdentity) return "the buff is not the expected one";
+            if (!f.IsSpell) return "the ability is not a spell";
+            if (!f.StandardAction) return "the spell is not cast as one standard action";
+            if (!f.TouchRange || !f.TargetsFriends || !f.TargetsSelf || f.TargetsEnemies || f.TargetsPoint) return "the ability is not a harmless touch on self or an ally";
+            if (!f.Transmutation) return "not a transmutation";
+            if (f.ListComponentLevel != level) return "not a level " + level + " Sorcerer/Wizard spell";
+            if (!f.Listed) return "not on the Sorcerer/Wizard list at level " + level;
+            if (f.RunActions != 1 || f.Actions != 1 || !f.AppliesTheBuff) return "its effect is not one application of its buff";
+            if (f.ToCaster) return "its buff goes to the caster, not the target";
+            if (f.Permanent || f.FixedSeconds || f.DurationRate != "Minutes" || !f.DurationScalesWithCasterLevel || !f.DurationRankIsCasterLevel)
+                return "its duration is not minutes per caster level";
+            if (!f.FromSpell || f.NotDispelable) return "its buff is not a dispellable spell effect";
+            if (!f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
+            return null;
+        }
+    }
+
+    /// <summary>The Fly spell's rules that do not need the game (Sprint 13).</summary>
+    public static class FlySpellRules
+    {
+        /// <summary>
+        /// Flight's own Fly registration: off unless a lab run asks for it; refused when either project-owned GUID already
+        /// resolves to some other object or the Sorcerer/Wizard list cannot take it; withheld beside a Fly that could not be
+        /// verified; registered but unlisted beside a verified one; otherwise registered and listed.
+        /// </summary>
+        public static FlySpellRegistration Plan(bool requested, bool guidTaken, ExistingFly existing, bool listAvailable)
+        {
+            if (!requested) return FlySpellRegistration.Off;
+            if (guidTaken) return FlySpellRegistration.Refused;
+            if (existing == ExistingFly.Incompatible) return FlySpellRegistration.Withheld;
+            if (existing == ExistingFly.Verified) return FlySpellRegistration.RegisteredUnlisted;
+            return listAvailable ? FlySpellRegistration.Listed : FlySpellRegistration.ListUnavailable;
+        }
+
+        /// <summary>PF1 Fly lasts 1 minute per caster level (an effective caster level below 1 counts as 1).</summary>
+        public static TimeSpan Duration(int casterLevel) => TimeSpan.FromMinutes(Math.Max(1, casterLevel));
+
+        /// <summary>
+        /// Whether a live effect's remaining lifetime is consistent with a fresh cast at this caster level: no longer than the
+        /// full duration (with the Extend metamagic, twice it), and positive. Used to check a real cast, not to grant one.
+        /// </summary>
+        public static bool LifetimeFits(TimeSpan remaining, int casterLevel, bool extended)
+        {
+            TimeSpan full = TimeSpan.FromTicks(Duration(casterLevel).Ticks * (extended ? 2 : 1));
+            return remaining > TimeSpan.Zero && remaining <= full;
+        }
+    }
+}

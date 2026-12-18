@@ -1,0 +1,502 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Harmony12;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes.Spells;
+using Kingmaker.ElementsSystem;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Stats;
+using Kingmaker.Enums;
+using Kingmaker.Localization;
+using Kingmaker.Localization.Shared;
+using Kingmaker.RuleSystem;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Buffs;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
+using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.Visual.Animation.Kingmaker.Actions;
+using KingmakerFlight.Core;
+using UnityEngine;
+
+namespace KingmakerFlight.Native
+{
+    /// <summary>
+    /// The magical flight spell (Sprint 13). When the blueprint library loads (after every mod's own content, so Call of the
+    /// Wild's is already there):
+    /// <list type="bullet">
+    /// <item>An existing Fly is absent, verified or incompatible (<see cref="ExistingFly"/>). Call of the Wild 1.14.4c's Fly
+    /// is verified only by identity and its behaviour-critical graph (<see cref="FlyGraph.Problem"/>): a harmless touch level
+    /// 3 Sorcerer/Wizard transmutation whose one action applies its FlyBuff to the target for minutes per caster level from a
+    /// dispellable spell, the buff carrying Call of the Wild's own AddFlying. Any other listed Fly, or that one with another
+    /// graph, is incompatible: not recognized, and Flight adds no second Fly beside it.</item>
+    /// <item>Flight's own minimal Fly is registered only in a lab run that asks for it (<see cref="RequestFromLab"/>): a save
+    /// that learns or carries it needs Flight, with the same lab registration, to load (the Stage A missing-mod finding), so
+    /// it is never offered to ordinary play. It is shaped like the installed game's harmless-touch transmutations (Bull's
+    /// Strength): one standard action through the game's spell system, a timed spell buff of 1 minute per effective caster
+    /// level, dispellable. It joins the Sorcerer/Wizard list alone, and only when no other Fly is present.</item>
+    /// </list>
+    /// The library hook removes itself after its one pass; the localization hook is installed only when Flight's own Fly is
+    /// registered, so an ordinary session keeps no spell hook and its text pack is untouched. Unloading Flight removes both;
+    /// blueprints already registered in a lab run stay in the library, so references to them keep resolving there.
+    /// </summary>
+    internal static class FlySpell
+    {
+        private static readonly MethodInfo libraryPostfix = typeof(FlySpell).GetMethod(nameof(LibraryLoaded), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo packPostfix = typeof(FlySpell).GetMethod(nameof(PackLoaded), BindingFlags.NonPublic | BindingFlags.Static);
+        private static HarmonyInstance harmony;
+        private static MethodInfo loadDictionary, loadPack;
+        private static bool attempted;
+
+        /// <summary>Set only by an accepted lab request (<see cref="RequestFromLab"/>) before the library loads.</summary>
+        internal static bool LabRequested { get; private set; }
+
+        /// <summary>The isolated test copy's own company identity (the native lab's profile isolation), and its request argument.</summary>
+        private const string LabCompany = "KMFlightTest";
+        private const string LabRequestArgument = "-kmfRequest=";
+
+        /// <summary>
+        /// The native lab's request to register Flight's own Fly for one run. Accepted only in a process the lab launched in
+        /// its isolated copy: the launcher's request argument on the command line and the copy's own company identity. Returns
+        /// why it was refused, or null when accepted.
+        /// </summary>
+        internal static string RequestFromLab()
+        {
+            bool argument = Environment.GetCommandLineArgs().Any(a => a.StartsWith(LabRequestArgument, StringComparison.Ordinal));
+            if (!argument || Application.companyName != LabCompany) return "not a native lab run of the isolated copy";
+            if (attempted || ResourcesLibrary.LibraryObject != null) return "too late: the blueprint library has already loaded";
+            LabRequested = true;
+            return null;
+        }
+
+        public static string Status { get; private set; } = "not resolved yet: the blueprint library is not loaded";
+
+        /// <summary>What happened to Flight's own Fly at library load.</summary>
+        public static FlySpellRegistration Registration { get; private set; } = FlySpellRegistration.Off;
+
+        /// <summary>What else the library held: no other Fly, Call of the Wild's verified, or an incompatible one.</summary>
+        public static ExistingFly Existing { get; private set; } = ExistingFly.Absent;
+
+        /// <summary>Flight's own Fly ability and buff when registered (the exact objects it put in the library).</summary>
+        internal static BlueprintAbility Ability { get; private set; }
+
+        internal static BlueprintBuff Buff { get; private set; }
+
+        /// <summary>Whether Call of the Wild's Fly passed identity and graph verification at library load.</summary>
+        public static bool CallOfTheWildVerified => Existing == ExistingFly.Verified;
+
+        /// <summary>Why an existing Fly is not recognized (null when verified or absent).</summary>
+        public static string ExistingProblem { get; private set; }
+
+        /// <summary>The existing Fly's timing and duration-rank facts as read (diagnostics; null when there is none).</summary>
+        public static string ExistingFacts { get; private set; }
+
+        /// <summary>The lists Flight's Fly joined at level 3 (names), and the lists it could not join with the reason.</summary>
+        public static string[] Listed { get; private set; } = new string[0];
+
+        public static string[] Unlisted { get; private set; } = new string[0];
+
+        private static readonly Dictionary<string, string> strings = new Dictionary<string, string>
+        {
+            { NameKey, "Fly" },
+            { DescriptionKey, "The touched creature gains the ability to fly. It stays on the ground until it chooses to take off, "
+                + "then hovers, climbs, travels and lands at will while the magic lasts: 60 feet per move, or 40 feet in medium or heavy "
+                + "armor or with a medium or heavy load, with good maneuverability. Climbing is slow and descending is quick. Landing "
+                + "does not end the spell. When the spell ends or is dispelled, the creature drifts safely down to the ground." },
+            { SavingThrowKey, "Will negates (harmless)" },
+        };
+
+        private const string NameKey = "KingmakerFlight.Fly.Name";
+        private const string DescriptionKey = "KingmakerFlight.Fly.Description";
+        private const string SavingThrowKey = "KingmakerFlight.Fly.SavingThrow";
+
+        /// <summary>Bull's Strength: the installed game's harmless-touch transmutation whose duration text Flight's Fly shares.</summary>
+        private const string TemplateGuid = "4c3d08935262b6544ae97599b3a9556d";
+
+        /// <summary>The angel wings toggle, whose icon Flight's Fly uses (a normal game icon).</summary>
+        private const string IconGuid = "13143852b74718144ac4267b949615f0";
+
+        internal static void Install(string harmonyId)
+        {
+            try
+            {
+                harmony = harmony ?? HarmonyInstance.Create(harmonyId);
+                loadDictionary = typeof(LibraryScriptableObject).GetMethod("LoadDictionary", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
+                loadPack = typeof(LocalizationManager).GetMethod("LoadPack", BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(Locale) }, null);
+                if (loadDictionary == null || loadPack == null)
+                {
+                    Status = "not installed: the library's LoadDictionary or the localization pack loader was not found";
+                    return;
+                }
+
+                if (ResourcesLibrary.LibraryObject != null) Resolve(ResourcesLibrary.LibraryObject);
+                // After every other mod's own library content (Call of the Wild builds its Fly in the same postfix slot).
+                else harmony.Patch(loadDictionary, null, new HarmonyMethod(libraryPostfix) { prioritiy = Priority.Last }, null);
+            }
+            catch (Exception exception)
+            {
+                Status = "installation failed: " + exception.GetType().Name + ": " + exception.Message;
+            }
+        }
+
+        /// <summary>Removes the spell's hooks (unload). True when none of them remains; registered blueprints stay.</summary>
+        internal static bool Remove()
+        {
+            if (harmony == null) return true;
+            foreach (KeyValuePair<MethodInfo, MethodInfo> hook in new[] { new KeyValuePair<MethodInfo, MethodInfo>(loadDictionary, libraryPostfix), new KeyValuePair<MethodInfo, MethodInfo>(loadPack, packPostfix) })
+            {
+                try { if (Owned(hook.Key)) harmony.Unpatch(hook.Key, hook.Value); }
+                catch (Exception exception) { Main.Log("Fly spell: a hook could not be removed: " + exception.Message); }
+            }
+
+            return !Owned(loadDictionary) && !Owned(loadPack);
+        }
+
+        // Asked only for a method that has patches: the loader's Harmony asked about a method never patched throws
+        // (native run 20261218T033052Z).
+        private static bool Owned(MethodInfo method)
+        {
+            if (method == null || harmony == null || !harmony.GetPatchedMethods().Contains(method)) return false;
+            Patches info = harmony.GetPatchInfo(method);
+            return info != null && info.Postfixes.Any(p => p.owner == harmony.Id);
+        }
+
+        /// <summary>Whether a spell hook of Flight's is installed now (tests): "library", "localization", both or none.</summary>
+        internal static string HooksInstalled => (harmony == null ? "" : (Owned(loadDictionary) ? "library " : "") + (Owned(loadPack) ? "localization" : "")).Trim();
+
+        private static void LibraryLoaded(LibraryScriptableObject __instance)
+        {
+            try { Resolve(__instance); }
+            catch (Exception exception) { Status = "failed: " + exception.GetType().Name + ": " + exception.Message; }
+            // One pass: the hook goes as soon as it has run.
+            try { if (Owned(loadDictionary)) harmony.Unpatch(loadDictionary, libraryPostfix); }
+            catch (Exception exception) { Main.Log("Fly spell: the library hook could not be removed: " + exception.Message); }
+            Main.Log("Fly spell: " + Status);
+        }
+
+        private static void PackLoaded(LocalizationPack __result) => AddStrings(__result);
+
+        private static void AddStrings(LocalizationPack pack)
+        {
+            if (pack?.Strings == null) return;
+            foreach (KeyValuePair<string, string> s in strings)
+                if (!pack.Strings.ContainsKey(s.Key)) pack.Strings[s.Key] = s.Value;
+        }
+
+        private static void Resolve(LibraryScriptableObject library)
+        {
+            if (attempted || library.BlueprintsByAssetId == null) return;
+            attempted = true;
+            Existing = ExistingFlyOf(library, out string problem);
+            ExistingProblem = problem;
+            var list = library.BlueprintsByAssetId.TryGetValue(SpellSources.WizardSpellList, out BlueprintScriptableObject l) ? l as BlueprintSpellList : null;
+            int level = SpellSources.FlightFly.Level;
+            bool listAvailable = list != null && list.name == "WizardSpellList" && list.SpellsByLevel != null && list.SpellsByLevel.Length > level
+                && list.SpellsByLevel[level] != null && list.SpellsByLevel[level].SpellLevel == level && list.SpellsByLevel[level].Spells != null;
+            bool taken = library.BlueprintsByAssetId.ContainsKey(SpellSources.FlightFly.AbilityGuid)
+                || library.BlueprintsByAssetId.ContainsKey(SpellSources.FlightFly.BuffGuid);
+            Registration = FlySpellRules.Plan(LabRequested, taken, Existing, listAvailable);
+            if (Registration == FlySpellRegistration.Listed || Registration == FlySpellRegistration.RegisteredUnlisted)
+            {
+                Register(library);
+                // The spell's text, only now that Flight's own Fly exists: in the current pack and in any pack loaded later.
+                AddStrings(LocalizationManager.CurrentPack);
+                harmony.Patch(loadPack, null, new HarmonyMethod(packPostfix), null);
+                if (Registration == FlySpellRegistration.Listed) List(list);
+            }
+
+            string existing = Existing == ExistingFly.Absent ? "no other Fly" : Existing == ExistingFly.Verified ? "Call of the Wild's Fly verified" : "an incompatible Fly is present (" + ExistingProblem + ")";
+            string own;
+            switch (Registration)
+            {
+                case FlySpellRegistration.Off: own = "Flight's own Fly not registered (lab runs only)"; break;
+                case FlySpellRegistration.Refused: own = "Flight's own Fly refused: a project GUID is already taken by another blueprint"; break;
+                case FlySpellRegistration.Withheld: own = "Flight's own Fly withheld beside the incompatible Fly"; break;
+                case FlySpellRegistration.ListUnavailable: own = "Flight's own Fly refused: the Sorcerer/Wizard list has no level " + level; break;
+                case FlySpellRegistration.RegisteredUnlisted: own = "Flight's own Fly registered, not listed (a verified Fly is listed)"; break;
+                default: own = "Flight's own Fly registered on the Sorcerer/Wizard list at level " + level; break;
+            }
+
+            Status = existing + "; " + own;
+        }
+
+        // The other Fly the library holds, if any: Call of the Wild's (verified or not), or any other ability on the
+        // Sorcerer/Wizard list named Fly (never Flight's own, which is not registered yet).
+        private static ExistingFly ExistingFlyOf(LibraryScriptableObject library, out string problem)
+        {
+            problem = null;
+            SpellSource s = SpellSources.CallOfTheWildFly;
+            library.BlueprintsByAssetId.TryGetValue(s.AbilityGuid, out BlueprintScriptableObject a);
+            library.BlueprintsByAssetId.TryGetValue(s.BuffGuid, out BlueprintScriptableObject b);
+            var list = library.BlueprintsByAssetId.TryGetValue(SpellSources.WizardSpellList, out BlueprintScriptableObject l) ? l as BlueprintSpellList : null;
+            var others = (list?.SpellsByLevel ?? new SpellLevelList[0]).Where(r => r?.Spells != null).SelectMany(r => r.Spells)
+                .Where(x => x != null && !ReferenceEquals(x, a) && IsNamedFly(x)).Select(x => x.name).Distinct().ToList();
+            if (a == null && b == null)
+            {
+                if (others.Count == 0) return ExistingFly.Absent;
+                problem = "another Fly is listed: " + string.Join(", ", others.ToArray());
+                return ExistingFly.Incompatible;
+            }
+
+            FlyGraphFacts facts = Facts(a as BlueprintAbility, b as BlueprintBuff, list, s);
+            var ability = a as BlueprintAbility;
+            ExistingFacts = "action " + ability?.ActionType + (ability != null && ability.IsFullRoundAction ? " full-round" : "") + "; standard " + facts.StandardAction
+                + "; duration rank is the caster level " + facts.DurationRankIsCasterLevel + "; rank configs [" + string.Join(", ", facts.RankConfigs ?? new string[0]) + "]";
+            problem = FlyGraph.Problem(facts, s.Level);
+            if (problem == null && others.Count > 0) problem = "another Fly is listed beside it: " + string.Join(", ", others.ToArray());
+            return problem == null ? ExistingFly.Verified : ExistingFly.Incompatible;
+        }
+
+        private static bool IsNamedFly(BlueprintAbility ability)
+        {
+            string name = ability.name ?? "";
+            string shown;
+            try { shown = ability.Name; }
+            catch (Exception) { shown = null; }
+            return name == "Fly" || name == "FlyAbility" || string.Equals(shown, "Fly", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The ability's rank configs for one rank type: the cast's ranks start at its caster level (AbilityExecutionContext),
+        // and a config for that rank replaces it; only none, or one that is the caster level as is, keeps it the caster level.
+        private static bool RankIsCasterLevel(BlueprintComponent[] parts, AbilityRankType rank)
+        {
+            var configs = parts.OfType<Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig>().Where(c => Equals(Field(c, "m_Type"), rank)).ToList();
+            if (configs.Count == 0) return true;
+            if (configs.Count != 1) return false;
+            object c0 = configs[0];
+            return Field(c0, "m_BaseValueType")?.ToString() == "CasterLevel" && Field(c0, "m_Progression")?.ToString() == "AsIs"
+                && Equals(Field(c0, "m_UseMin"), false) && Equals(Field(c0, "m_UseMax"), false);
+        }
+
+        private static object Field(object target, string name) =>
+            target?.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.GetValue(target);
+
+        // Each rank config on the ability, as "type:base:progression:min:max" (the survey's record of the duration rank).
+        private static string[] RankConfigs(BlueprintComponent[] parts) =>
+            parts.OfType<Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig>().Select(c => Field(c, "m_Type") + ":" + Field(c, "m_BaseValueType") + ":" + Field(c, "m_Progression")
+                + ":" + (Equals(Field(c, "m_UseMin"), true) ? Field(c, "m_Min") : "-") + ":" + (Equals(Field(c, "m_UseMax"), true) ? Field(c, "m_Max") : "-")).ToArray();
+
+        /// <summary>The facts <see cref="FlyGraph.Problem"/> decides on, read from the library's objects.</summary>
+        internal static FlyGraphFacts Facts(BlueprintAbility ability, BlueprintBuff buff, BlueprintSpellList list, SpellSource expected)
+        {
+            var f = new FlyGraphFacts
+            {
+                AbilityIdentity = ability != null && ability.GetType() == typeof(BlueprintAbility) && ability.name == expected.AbilityName && ability.AssetGuid == expected.AbilityGuid,
+                BuffIdentity = buff != null && buff.GetType() == typeof(BlueprintBuff) && buff.name == expected.BuffName && buff.AssetGuid == expected.BuffGuid,
+            };
+            if (ability == null || buff == null) return f;
+            f.IsSpell = ability.Type == AbilityType.Spell;
+            f.StandardAction = ability.ActionType == UnitCommand.CommandType.Standard && !ability.IsFullRoundAction;
+            f.TouchRange = ability.Range == AbilityRange.Touch;
+            f.TargetsSelf = ability.CanTargetSelf;
+            f.TargetsFriends = ability.CanTargetFriends;
+            f.TargetsEnemies = ability.CanTargetEnemies;
+            f.TargetsPoint = ability.CanTargetPoint;
+            BlueprintComponent[] parts = ability.ComponentsArray ?? new BlueprintComponent[0];
+            f.Transmutation = parts.OfType<SpellComponent>().Any(c => c.School == SpellSchool.Transmutation);
+            f.ListComponentLevel = parts.OfType<SpellListComponent>().Where(c => c.SpellList?.AssetGuid == SpellSources.WizardSpellList).Select(c => (int?)c.SpellLevel).FirstOrDefault();
+            f.Listed = list?.SpellsByLevel != null && list.SpellsByLevel.Length > expected.Level && list.SpellsByLevel[expected.Level]?.Spells != null
+                && list.SpellsByLevel[expected.Level].Spells.Contains(ability);
+            AbilityEffectRunAction[] runs = parts.OfType<AbilityEffectRunAction>().ToArray();
+            GameAction[] actions = runs.SelectMany(r => r.Actions?.Actions ?? new GameAction[0]).ToArray();
+            f.RunActions = runs.Length;
+            f.Actions = actions.Length;
+            var apply = actions.Length == 1 ? actions[0] as ContextActionApplyBuff : null;
+            f.AppliesTheBuff = apply != null && ReferenceEquals(apply.Buff, buff);
+            if (apply != null)
+            {
+                f.ToCaster = apply.ToCaster;
+                f.Permanent = apply.Permanent;
+                f.FixedSeconds = apply.UseDurationSeconds;
+                f.FromSpell = apply.IsFromSpell;
+                f.NotDispelable = apply.IsNotDispelable;
+                f.DurationRate = apply.DurationValue?.Rate.ToString();
+                ContextDurationValue d = apply.DurationValue;
+                f.DurationScalesWithCasterLevel = d != null && d.BonusValue != null && d.BonusValue.ValueType == ContextValueType.Rank
+                    && (d.DiceType == DiceType.Zero || d.DiceCountValue == null || (d.DiceCountValue.IsValueSimple && d.DiceCountValue.Value == 0));
+                f.DurationRankIsCasterLevel = d?.BonusValue != null && RankIsCasterLevel(parts, d.BonusValue.ValueRank);
+            }
+
+            f.RankConfigs = RankConfigs(parts);
+            f.BuffFlies = (buff.ComponentsArray ?? new BlueprintComponent[0]).Any(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying" && c.GetType().Assembly.GetName().Name == "CallOfTheWild");
+            return f;
+        }
+
+        private static void Register(LibraryScriptableObject library)
+        {
+            SpellSource s = SpellSources.FlightFly;
+            library.BlueprintsByAssetId.TryGetValue(TemplateGuid, out BlueprintScriptableObject t);
+            library.BlueprintsByAssetId.TryGetValue(IconGuid, out BlueprintScriptableObject i);
+            var template = t as BlueprintAbility;
+            Sprite icon = (i as Kingmaker.Blueprints.Facts.BlueprintUnitFact)?.Icon;
+
+            var buff = ScriptableObject.CreateInstance<BlueprintBuff>();
+            buff.name = s.BuffName;
+            buff.AssetGuid = s.BuffGuid;
+            buff.IsClassFeature = false;
+            buff.Stacking = StackingType.Replace;
+            buff.Frequency = DurationRate.Rounds;
+            // Empty links, as the installed game's buffs without effects carry: the buff's view code loads them unguarded
+            // (a null link threw when a save holding the buff was loaded, run 20261218T021334Z).
+            buff.FxOnStart = new Kingmaker.ResourceLinks.PrefabLink();
+            buff.FxOnRemove = new Kingmaker.ResourceLinks.PrefabLink();
+            SetField(typeof(BlueprintBuff), buff, "m_Flags", Enum.ToObject(typeof(BlueprintBuff).GetNestedType("Flags", BindingFlags.NonPublic), 1)); // IsFromSpell
+            Describe(buff, icon);
+            buff.ComponentsArray = new BlueprintComponent[0];
+
+            var apply = ScriptableObject.CreateInstance<ContextActionApplyBuff>();
+            apply.name = "$ContextActionApplyBuff$" + s.AbilityGuid;
+            apply.Buff = buff;
+            apply.Permanent = false;
+            apply.UseDurationSeconds = false;
+            apply.IsFromSpell = true;
+            apply.IsNotDispelable = false;
+            apply.ToCaster = false;
+            apply.AsChild = false;
+            apply.DurationValue = new ContextDurationValue
+            {
+                Rate = DurationRate.Minutes,
+                DiceType = DiceType.Zero,
+                DiceCountValue = new ContextValue { ValueType = ContextValueType.Simple, Value = 0 },
+                BonusValue = new ContextValue { ValueType = ContextValueType.Rank, ValueRank = AbilityRankType.Default },
+            };
+
+            var run = ScriptableObject.CreateInstance<AbilityEffectRunAction>();
+            run.name = "$AbilityEffectRunAction$" + s.AbilityGuid;
+            run.SavingThrowType = SavingThrowType.Unknown;
+            run.Actions = new ActionList { Actions = new GameAction[] { apply } };
+            var school = ScriptableObject.CreateInstance<SpellComponent>();
+            school.name = "$SpellComponent$" + s.AbilityGuid;
+            school.School = SpellSchool.Transmutation;
+            var listed = ScriptableObject.CreateInstance<SpellListComponent>();
+            listed.name = "$SpellListComponent$" + s.AbilityGuid;
+            listed.SpellList = library.BlueprintsByAssetId.TryGetValue(SpellSources.WizardSpellList, out BlueprintScriptableObject w) ? w as BlueprintSpellList : null;
+            listed.SpellLevel = s.Level;
+
+            var ability = ScriptableObject.CreateInstance<BlueprintAbility>();
+            ability.name = s.AbilityName;
+            ability.AssetGuid = s.AbilityGuid;
+            ability.Type = AbilityType.Spell;
+            ability.Range = AbilityRange.Touch;
+            ability.CanTargetSelf = true;
+            ability.CanTargetFriends = true;
+            ability.CanTargetEnemies = false;
+            ability.CanTargetPoint = false;
+            ability.SpellResistance = false;
+            ability.Animation = UnitAnimationActionCastSpell.CastAnimationStyle.Touch;
+            ability.ActionType = UnitCommand.CommandType.Standard;
+            ability.AvailableMetamagic = template != null ? template.AvailableMetamagic : 0;
+            ability.LocalizedDuration = template?.LocalizedDuration ?? new LocalizedString();
+            ability.LocalizedSavingThrow = Localized(SavingThrowKey);
+            Describe(ability, icon);
+            ability.ComponentsArray = listed.SpellList == null
+                ? new BlueprintComponent[] { school, run }
+                : new BlueprintComponent[] { school, listed, run };
+
+            library.BlueprintsByAssetId[s.BuffGuid] = buff;
+            library.GetAllBlueprints().Add(buff);
+            library.BlueprintsByAssetId[s.AbilityGuid] = ability;
+            library.GetAllBlueprints().Add(ability);
+            Buff = buff;
+            Ability = ability;
+        }
+
+        private static void List(BlueprintSpellList list)
+        {
+            SpellLevelList row = list.SpellsByLevel[SpellSources.FlightFly.Level];
+            if (!row.Spells.Contains(Ability)) row.Spells.Add(Ability);
+            // Rebuilt from Spells on next read.
+            typeof(SpellLevelList).GetField("m_SpellsFiltered", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(row, null);
+            Listed = new[] { list.name };
+            Unlisted = new string[0];
+        }
+
+        private static void Describe(Kingmaker.Blueprints.Facts.BlueprintUnitFact fact, Sprite icon)
+        {
+            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_DisplayName", Localized(NameKey));
+            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Description", Localized(DescriptionKey));
+            if (icon != null) SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Icon", icon);
+        }
+
+        private static LocalizedString Localized(string key)
+        {
+            var text = new LocalizedString();
+            SetField(typeof(LocalizedString), text, "m_Key", key);
+            return text;
+        }
+
+        private static void SetField(Type type, object target, string name, object value)
+        {
+            FieldInfo field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                ?? throw new MissingFieldException(type.Name, name);
+            field.SetValue(target, value);
+        }
+
+        /// <summary>
+        /// The recognized spell this buff instance comes from, or null. The buff must be the recognized blueprint (Flight's
+        /// own only as the exact registered object) and must have been applied by that spell's own ability: Call of the Wild
+        /// applies the same FlyBuff from Mass Fly, Overland Flight and copies of Fly in other features, which are not this
+        /// spell and are not recognized; a buff added without a spell (no source ability) is not recognized either.
+        /// </summary>
+        internal static SpellSource SourceOf(Buff buff)
+        {
+            BlueprintBuff blueprint = buff?.Blueprint;
+            SpellSource source = null;
+            if (blueprint == null) return null;
+            if (Buff != null && ReferenceEquals(blueprint, Buff)) source = SpellSources.FlightFly;
+            else if (CallOfTheWildVerified && blueprint.AssetGuid == SpellSources.CallOfTheWildFly.BuffGuid
+                && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(SpellSources.CallOfTheWildFly.BuffGuid), blueprint))
+                source = SpellSources.CallOfTheWildFly;
+            if (source == null) return null;
+            BlueprintAbility spell;
+            try { spell = buff.Context?.SourceAbility; }
+            catch (Exception) { return null; }
+            return spell != null && spell.AssetGuid == source.AbilityGuid
+                && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.AbilityGuid), spell) ? source : null;
+        }
+
+        /// <summary>One live Fly effect on a unit: the exact buff instance and what the real cast gave it.</summary>
+        internal sealed class Effect
+        {
+            public Buff Buff;
+            public SpellSource Source;
+            public UnitEntityData Caster;
+            public int CasterLevel;
+            public TimeSpan TimeLeft;
+            public bool Active;
+            public bool Suppressed;
+            public bool FromSpell;
+            public bool Dispellable;
+        }
+
+        /// <summary>Every recognized Fly effect on the unit (active or not), in the buff collection's order.</summary>
+        internal static List<Effect> EffectsOn(UnitEntityData unit)
+        {
+            var found = new List<Effect>();
+            if (unit?.Descriptor?.Buffs == null) return found;
+            foreach (Buff buff in unit.Descriptor.Buffs.Enumerable)
+            {
+                SpellSource source = SourceOf(buff);
+                if (source == null) continue;
+                found.Add(new Effect
+                {
+                    Buff = buff,
+                    Source = source,
+                    Caster = buff.Context?.MaybeCaster,
+                    CasterLevel = buff.Context?.Params?.CasterLevel ?? 0,
+                    TimeLeft = buff.TimeLeft,
+                    Active = buff.Active,
+                    Suppressed = buff.IsSuppressed,
+                    FromSpell = buff.IsFromSpell,
+                    Dispellable = !buff.IsNotDispelable,
+                });
+            }
+
+            return found;
+        }
+    }
+}
