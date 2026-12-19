@@ -86,6 +86,12 @@ namespace KingmakerFlight.Core
         public bool Charged;
 
         public float CostMetres;
+
+        /// <summary>
+        /// The Fly spell's descent refusal the press showed (Sprint 13 stage C, Codex R1-F2), or null. The descent moves the
+        /// character down between the press and its release; that change alone is not a change of what the click does.
+        /// </summary>
+        public string Descent;
     }
 
     /// <summary>
@@ -149,9 +155,16 @@ namespace KingmakerFlight.Core
         /// </summary>
         public static bool PressHolds(WingsPress pressed, WingsPress now) =>
             pressed.Decision == now.Decision && pressed.Allowed == now.Allowed
-            && pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value)
+            // The same descent shown at the press and at the release (Codex R1-F2): its own steps down between the two do not
+            // change what the click does (it refuses with the descent's reason); every other term still has to match, and a
+            // press across the descent's end, or onto another one, is compared in full.
+            && (SameDescent(pressed, now) || pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value))
             && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f
             && string.Equals(pressed.Terms, now.Terms, System.StringComparison.Ordinal);
+
+        private static bool SameDescent(WingsPress pressed, WingsPress now) =>
+            pressed.Descent != null && string.Equals(pressed.Descent, now.Descent, System.StringComparison.Ordinal)
+            && pressed.From.HasValue && now.From.HasValue && now.From.Value <= pressed.From.Value;
 
         /// <summary>The icon's light: on exactly when Flight holds the character airborne.</summary>
         public static bool Lit(bool flightActive, bool airborne) => flightActive && airborne;

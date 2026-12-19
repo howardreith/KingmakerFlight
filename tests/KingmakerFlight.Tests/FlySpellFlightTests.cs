@@ -222,6 +222,34 @@ namespace KingmakerFlight.Tests
             Assert.Equal(WingsClick.Land, WingsAction.Decide(state, out string _), "a flight on the Wings lands as before");
         }
 
+        public static void APressAcrossADescentStepStillGivesTheDescentsReason()
+        {
+            // Codex R1-F2 (stage C, round 5): an unpaused press and release during the same descent span its steps down; the
+            // press still stands, so the click refuses with the descent's reason, on the Wings action (Refuse) and on the Fly
+            // command (Busy). A press across the descent's end, a different descent, a climb, another flight or turn, or a
+            // press that did not show the descent is compared in full as before.
+            const string descent = "the Fly spell has ended: the character is drifting down to the ground";
+            foreach (WingsClick decision in new[] { WingsClick.Refuse, WingsClick.Busy })
+            {
+                var press = new WingsPress { Decision = decision, From = 4.0f, Terms = "6.096|FlyBuff#1|3|-", Descent = descent };
+                var later = new WingsPress { Decision = decision, From = 3.85f, Terms = "6.096|FlyBuff#1|3|-", Descent = descent };
+                Assert.True(WingsAction.PressHolds(press, later), decision + ": a descent step between press and release");
+                var ended = new WingsPress { Decision = WingsClick.ActivateThenTakeOff, Terms = "6.096|FlyBuff#1|ground|-" };
+                Assert.True(!WingsAction.PressHolds(press, ended), decision + ": a press across the descent's end is refused as before");
+                var landed = new WingsPress { Decision = decision, Terms = "6.096|FlyBuff#1|3|-", Descent = descent };
+                Assert.True(!WingsAction.PressHolds(press, landed), decision + ": on the ground at the release");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 4.2f, Terms = press.Terms, Descent = descent }), decision + ": higher at the release");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 3.85f, Terms = "6.096|FlyBuff#1|4|-", Descent = descent }), decision + ": another flight");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 3.85f, Terms = "6.096|FlyBuff#1|3|7", Descent = descent }), decision + ": another turn");
+                var plain = new WingsPress { Decision = decision, From = 4.0f, Terms = press.Terms };
+                Assert.True(!WingsAction.PressHolds(plain, later), decision + ": a press that did not show the descent");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 3.85f, Terms = press.Terms }), decision + ": a release that no longer shows it");
+            }
+            // An ordinary held press keeps its exact height binding.
+            var land = new WingsPress { Decision = WingsClick.Land, From = 4f, Allowed = true, Terms = "6.096|BuffWingsDraconicRed#2|5|-" };
+            Assert.True(!WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 3.9f, Allowed = true, Terms = land.Terms }), "a landing press across a height change");
+        }
+
         public static void TheWingsActionGivesTheDescentsReasonFirst()
         {
             // Codex R1-F2 (stage C, round 4): during the spell's descent the Wings action's hint and click refuse with the descent's
