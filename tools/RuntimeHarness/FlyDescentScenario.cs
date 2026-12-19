@@ -688,7 +688,7 @@ namespace KingmakerFlight.RuntimeHarness
             across["descendingAtPress"] = product.FlyDescending(a);
             across["heightAtPress"] = product.OwnedAltitude(a);
             int refusalsBefore = product.WingsHeldChangeRefusals;
-            string clickBefore = product.WingsLastClick;
+            int clicksBefore = product.WingsClicksHandled;
             PointerEventData press = SlotDown(slot);
             across["pressHandled"] = press != null;
             for (float w = 0f; w < 6f && (product.FlyDescending(a) || product.OwnedAltitude(a) != null); w += 0.05f) yield return Seconds(0.05f);
@@ -698,7 +698,7 @@ namespace KingmakerFlight.RuntimeHarness
             across["released"] = press != null && SlotRelease(slot, press);
             yield return Frames(5);
             across["click"] = product.WingsLastClick;
-            across["clickChanged"] = product.WingsLastClick != clickBefore;
+            across["clicksAdded"] = product.WingsClicksHandled - clicksBefore;
             across["heldRefusals"] = product.WingsHeldChangeRefusals - refusalsBefore;
             yield return Seconds(1f);
             across["groundedAfter"] = product.OwnedAltitude(a) == null;
@@ -711,9 +711,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             Func<JObject, string, bool> refusedOnDescent = (r, key) => r != null && (bool?)r["slot"] == true && (bool?)r["pressHandled"] == true && (bool?)r["released"] == true
                 && (bool?)r["descendingAtPress"] == true && (bool?)r["descendingAtRelease"] == true && (float?)r["step"] >= 0.05f && (int?)r["heldRefusals"] == 0
-                && ((string)r[key] ?? "").Contains("drifting down") && (bool?)r["clickChanged"] == true && (bool?)r["toggleBefore"] == true && (bool?)r["toggleAfter"] == true;
+                && ((string)r[key] ?? "").Contains("drifting down") && (int?)r["clicksAdded"] == 1 && (bool?)r["toggleBefore"] == true && (bool?)r["toggleAfter"] == true;
             bool acrossHeld = (bool?)across["slot"] == true && (bool?)across["pressHandled"] == true && (bool?)across["descendingAtPress"] == true && (bool?)across["descendingAtRelease"] == false
-                && across["heightAtRelease"].Type == JTokenType.Null && (int?)across["heldRefusals"] == 1 && ((string)across["click"] ?? "").Contains("|HeldActionChanged|") && (bool?)across["groundedAfter"] == true;
+                && across["heightAtRelease"].Type == JTokenType.Null && (int?)across["heldRefusals"] == 1 && (int?)across["clicksAdded"] == 1 && ((string)across["click"] ?? "").Contains("|HeldActionChanged|") && (bool?)across["groundedAfter"] == true;
             Check("fly descent unpaused press: during an unpaused descent a press and release on the Wings slot and on the Fly command's slot, a measured descent step apart, give the descent's reason (the toggle unchanged, nothing dispatched or spent); a press held across the descent's end is refused as changed",
                 (bool)c["onSpell"] && (bool)c["shortened"] && (bool)c["descending"] && !(bool)c["paused"] && refusedOnDescent(wingsPress, "click") && refusedOnDescent(flyPress, "click")
                 && acrossHeld && (int)c["committed"] == 0 && (int)c["settlementsAdded"] == 0 && (float)c["moved"] < 0.05f && ((string)c["last"] ?? "").Contains("|landed|"), c);
@@ -730,7 +730,7 @@ namespace KingmakerFlight.RuntimeHarness
             float? h0 = product.OwnedAltitude(a);
             r["heightAtPress"] = h0;
             int refusalsBefore = product.WingsHeldChangeRefusals;
-            string clickBefore = key == "wings" ? product.WingsLastClick : product.FlyCommandLastClick;
+            int clicksBefore = key == "wings" ? product.WingsClicksHandled : product.FlyCommandClicksHandled;
             PointerEventData press = SlotDown(slot);
             r["pressHandled"] = press != null;
             float? h1 = h0;
@@ -747,7 +747,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(3);
             string click = key == "wings" ? product.WingsLastClick : product.FlyCommandLastClick;
             r["click"] = click;
-            r["clickChanged"] = click != clickBefore;
+            r["clicksAdded"] = (key == "wings" ? product.WingsClicksHandled : product.FlyCommandClicksHandled) - clicksBefore;
             r["heldRefusals"] = product.WingsHeldChangeRefusals - refusalsBefore;
             r["toggleAfter"] = wings != null && wings.IsOn;
             done(r);
@@ -839,7 +839,9 @@ namespace KingmakerFlight.RuntimeHarness
                 Unhover(slot);
                 wa["hover"] = hover;
                 wa["clickBefore"] = product.WingsLastClick;
+                int wingsClicksBefore = product.WingsClicksHandled;
                 wa["click"] = slot != null ? UiClick(slot) : null;
+                wa["clicksAdded"] = product.WingsClicksHandled - wingsClicksBefore;
                 yield return Frames(5);
                 wa["toggleAfter"] = wings != null && wings.IsOn;
                 wa["height"] = product.OwnedAltitude(a);
@@ -878,7 +880,7 @@ namespace KingmakerFlight.RuntimeHarness
                 JObject wa = (JObject)c["wingsAction"];
                 Check("fly descent wings action: during the spell's descent with the Wings available, the Wings action's hint and its click through the bar slot give the descent's reason first: no toggle, order, move or charge",
                     wa != null && (bool)wa["slot"] && (string)wa["hint"] == "Wings: refused: the Fly spell has ended: the character is drifting down to the ground."
-                    && ((string)wa["click"]?["wingsClick"] ?? "").Contains("drifting down") && (string)wa["click"]?["wingsClick"] != (string)wa["clickBefore"]
+                    && ((string)wa["click"]?["wingsClick"] ?? "").Contains("drifting down") && (int?)wa["clicksAdded"] == 1
                     && (bool)wa["toggleBefore"] && (bool)wa["toggleAfter"] && (bool)wa["descending"] && wa["height"] != null && c["heightAtPause"] != null
                     && Math.Abs((float)wa["height"] - (float)c["heightAtPause"]) < 0.001f && held, c);
                 yield break;

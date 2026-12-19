@@ -2300,7 +2300,8 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         $wa = Get-RawProperty $aim 'wingsAction'
         $waClick = [string] (Get-RawProperty (Get-RawProperty $wa 'click') 'wingsClick')
         if ($null -eq $wa -or (Get-RawProperty $wa 'slot') -ne $true -or [string] (Get-RawProperty $wa 'hint') -cne 'Wings: refused: the Fly spell has ended: the character is drifting down to the ground.' -or
-            -not $waClick.StartsWith("$name|") -or -not $waClick.Contains('drifting down') -or $waClick -ceq [string] (Get-RawProperty $wa 'clickBefore') -or
+            -not $waClick.StartsWith("$name|") -or -not $waClick.Contains('drifting down') -or
+            $(if (Test-SpellField $wa 'clicksAdded') { (Get-RawProperty $wa 'clicksAdded') -ne 1 } else { $waClick -ceq [string] (Get-RawProperty $wa 'clickBefore') }) -or
             (Get-RawProperty $wa 'toggleBefore') -ne $true -or (Get-RawProperty $wa 'toggleAfter') -ne $true -or (Get-RawProperty $wa 'descending') -ne $true -or
             -not (Test-DescentNumber (Get-RawProperty $wa 'height')) -or -not (Test-Near (Get-RawProperty $wa 'height') ([double] (Get-RawProperty $aim 'heightAtPause')) 0.001)) {
             $p += 'descent: the Wings action during the descent (its hint and its slot click giving the descent''s reason; the toggle unchanged; nothing moved) was not measured'
@@ -2317,7 +2318,7 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
             (Get-RawProperty $r 'descendingAtPress') -eq $true -and (Get-RawProperty $r 'descendingAtRelease') -eq $true -and (Test-DescentNumber (Get-RawProperty $r 'step')) -and
             [double] (Get-RawProperty $r 'step') -ge 0.05 -and (Test-DescentNumber (Get-RawProperty $r 'heightAtPress')) -and (Test-DescentNumber (Get-RawProperty $r 'heightAtRelease')) -and
             [math]::Abs([double] (Get-RawProperty $r 'heightAtPress') - [double] (Get-RawProperty $r 'heightAtRelease') - [double] (Get-RawProperty $r 'step')) -lt 0.001 -and
-            (Get-RawProperty $r 'heldRefusals') -eq 0 -and (Get-RawProperty $r 'clickChanged') -eq $true -and ([string] (Get-RawProperty $r 'click')).StartsWith("$name|") -and
+            (Get-RawProperty $r 'heldRefusals') -eq 0 -and (Get-RawProperty $r 'clicksAdded') -eq 1 -and ([string] (Get-RawProperty $r 'click')).StartsWith("$name|") -and
             ([string] (Get-RawProperty $r 'click')).Contains('drifting down') -and (Get-RawProperty $r 'toggleBefore') -eq $true -and (Get-RawProperty $r 'toggleAfter') -eq $true
     }
     $across = Get-RawProperty $tp 'acrossEnd'
@@ -2325,7 +2326,7 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     if ($null -eq $tp -or (Get-RawProperty $tp 'paused') -ne $false -or (Get-RawProperty $tp 'descending') -ne $true -or -not (& $pressOk (Get-RawProperty $tp 'wings')) -or -not (& $pressOk (Get-RawProperty $tp 'fly')) -or
         $null -eq $across -or (Get-RawProperty $across 'slot') -ne $true -or (Get-RawProperty $across 'pressHandled') -ne $true -or (Get-RawProperty $across 'descendingAtPress') -ne $true -or
         (Get-RawProperty $across 'descendingAtRelease') -ne $false -or -not (Test-SpellField $across 'heightAtRelease') -or $null -ne (Get-RawProperty $across 'heightAtRelease') -or
-        (Get-RawProperty $across 'heldRefusals') -ne 1 -or -not ([string] (Get-RawProperty $across 'click')).Contains('|HeldActionChanged|') -or (Get-RawProperty $across 'groundedAfter') -ne $true -or
+        (Get-RawProperty $across 'heldRefusals') -ne 1 -or (Get-RawProperty $across 'clicksAdded') -ne 1 -or -not ([string] (Get-RawProperty $across 'click')).Contains('|HeldActionChanged|') -or (Get-RawProperty $across 'groundedAfter') -ne $true -or
         (Get-RawProperty $tp 'committed') -ne 0 -or (Get-RawProperty $tp 'settlementsAdded') -ne 0 -or -not (Test-DescentNumber $tpMoved) -or $tpMoved -lt 0 -or $tpMoved -ge 0.05 -or
         (Get-RawProperty $tp 'toggleAfter') -ne $true -or -not ([string] (Get-RawProperty $tp 'last')).Contains('|landed|')) {
         $p += 'descent: unpaused presses during the descent (Wings and Fly command, a measured step apart, refused with the descent''s reason; a press across the end refused as changed) were not measured'

@@ -2155,12 +2155,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             if ([string] $Result.scenario -cne 's13-fly-descent-open' -or $null -ne $s.PSObject.Properties['toolbarPress']) { return $Result }
             $n = [string] $s.flyerName
             $press = { param($click) [pscustomobject]@{ slot = $true; toggleBefore = $true; descendingAtPress = $true; heightAtPress = 6.2; pressHandled = $true; heightAtRelease = 6.1
-                step = 0.1; descendingAtRelease = $true; released = $true; click = $click; clickChanged = $true; heldRefusals = 0; toggleAfter = $true } }
+                step = 0.1; descendingAtRelease = $true; released = $true; click = $click; clicksAdded = 1; heldRefusals = 0; toggleAfter = $true } }
             $s | Add-Member -NotePropertyName toolbarPress -NotePropertyValue ([pscustomobject]@{ constructed = $true; onSpell = $true; shortened = $true; descending = $true; paused = $false
                 wings = (& $press "$n|Refuse|$n`: cannot land: the Fly spell has ended: the character is drifting down to the ground.")
                 fly = (& $press "$n|Busy|the Fly spell has ended: the character is drifting down to the ground")
                 acrossEnd = [pscustomobject]@{ slot = $true; descendingAtPress = $true; heightAtPress = 1.0; pressHandled = $true; descendingAtRelease = $false; heightAtRelease = $null; released = $true
-                    click = "$n|HeldActionChanged|$n`: what the Wings button would do changed while it was held; nothing was done. Click it again."; clickChanged = $true; heldRefusals = 1; groundedAfter = $true }
+                    click = "$n|HeldActionChanged|$n`: what the Wings button would do changed while it was held; nothing was done. Click it again."; clicksAdded = 1; heldRefusals = 1; groundedAfter = $true }
                 committed = 0; settlementsAdded = 0; moved = 0.0; toggleAfter = $true; last = "$n|Expired|from 7.00|landed|game seconds 2.297|frames 58|expected 2.297" }) -Force
             $s.descentRound = 6
             $Result.checks = @($Result.checks) + @([pscustomobject]@{ name = 'fly descent unpaused press: constructed for the round-5 record'; passed = $true })
@@ -2340,6 +2340,10 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.solo' { param($r) $x = (StageOf $r).toolbarPress.acrossEnd; $x.heldRefusals = 0; $x.click = 'Flight Tester|TakeOff|flying at 0.5 m.' } 'a press across the descent''s end that took off'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.toggleAfter = $false } 'a Wings toggle changed by the presses'
         Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).toolbarPress.settlementsAdded = 1 } 'presses that spent movement'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.fly.clicksAdded = 0 } 'a Fly command press that handled no click'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).toolbarPress.wings.clicksAdded = 2 } 'a Wings press that handled two clicks'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.acrossEnd.clicksAdded = 0 } 'a press across the end that handled no click'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.wingsAction | Add-Member -NotePropertyName clicksAdded -NotePropertyValue 0 -Force } 'a paused Wings-action click counted as none'
     }
 
     Test-Case 'the Stage B verdicts read the command, the speeds, the prices, the terms and the boundary, not only the labels' {
