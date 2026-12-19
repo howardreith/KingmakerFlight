@@ -3163,8 +3163,10 @@ function Get-FlyControlsProblems($Result, [bool] $Cotw, [string] $Owner, [bool] 
             $ok = [string] (Get-RawProperty $r 'name') -ceq $names[$i] -and [string] (Get-RawProperty $r 'sequence') -ceq $kinds[$i] -and (Get-RawProperty $r 'pilot') -eq $Pilot -and
                 (Test-Near (Get-RawProperty $r 'quote') $want[$i] 0.25) -and (Test-Near (Get-RawProperty $r 'quote') ([double] (Get-RawProperty $r 'expected')) 0.05) -and
                 (Test-Near (Get-RawProperty $r 'previewSpend') 0.0 0.002) -and (Get-RawProperty $r 'previewRolls') -eq 0 -and (Get-RawProperty $r 'moves') -eq 0
-            # A row with a horizontal leg is aimed exactly 4 m level from where the flyer stands, and its route is that 4 m.
-            if ($i -in 0, 1, 4) { $ok = $ok -and (Test-Near (Get-RawProperty $r 'pointDistance') 4.0 0.2) -and (Test-Near (Get-RawProperty $r 'routeMetres') 4.0 0.2) }
+            # A row with a horizontal leg is aimed exactly 4 m level from where the flyer stands, along a straight route (its
+            # length within 1 cm of the point's distance).
+            if ($i -in 0, 1, 4) { $ok = $ok -and (Test-Near (Get-RawProperty $r 'pointDistance') 4.0 0.2) -and (Test-Near (Get-RawProperty $r 'routeMetres') 4.0 0.2) -and
+                (Test-Near (Get-RawProperty $r 'routeMetres') ([double] (Get-RawProperty $r 'pointDistance')) 0.01) }
             # The table excludes bend fees: no sharp turn, bend or turning check in the row's own label, aimed along the heading.
             $label = [string] (Get-RawProperty $r 'label')
             $ok = $ok -and -not $label.Contains('sharp') -and -not $label.Contains('bend') -and -not $label.Contains([string][char]0x00B0) -and (Get-RawProperty $r 'offHeadingDegrees') -is [ValueType] -and [double] (Get-RawProperty $r 'offHeadingDegrees') -lt 5

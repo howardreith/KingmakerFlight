@@ -124,53 +124,73 @@ namespace KingmakerFlight.RuntimeHarness
                 int committed = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0], moves = MoveOrderCounter.Count;
                 Vector3 origin = GroundOf(a), point = origin;
                 float[] incoming = forward > 0f ? product.TravelHeadingOf(a) : null;
+                var courseChecks = new JArray();
+                bool fellBack = false;
+                string blockedReason = null;
                 if (forward > 0f)
                 {
-                    // Exactly `forward` metres level from the flyer's own position, on clear ground, and along the flyer's
-                    // incoming heading this turn when it has one: the mission's table excludes bend fees, and with the pilot
-                    // on a point off that heading adds a sharp-turn fee and a check (run 20261218T232353Z: 92 degrees off,
-                    // +1.524 m on each horizontal row). With no incoming heading any course is a fresh start: the first
-                    // heading whose node is the point itself (within 0.2 m), starting with the scenario's open course.
-                    bool found = false;
+                    // Exactly `forward` metres level from the flyer's own position, on clear ground, along the flyer's incoming
+                    // heading this turn when it has one: the mission's table excludes bend fees, and with the pilot on a point
+                    // off that heading adds a sharp-turn fee and a check (run 20261218T232353Z: 92 degrees off). A point is
+                    // usable only if its previewed route is straight: the route within 1 cm of the point's distance and no bend
+                    // or sharp turn in the label (run 20261219T014947Z: the point lay on the heading, the pathfinder went round
+                    // something, 4.096 m with a 26 degree bend). With no incoming heading any course is a fresh start.
+                    bool straight = false;
                     IEnumerable<Vector3> courses = incoming != null ? new[] { new Vector3(incoming[0], 0f, incoming[1]).normalized } : Directions(dir);
-                    foreach (Vector3 heading in courses)
+                    for (int pass = 0; pass < 2 && !straight; pass++)
                     {
-                        Vector3 candidate = Node(origin + heading * forward);
-                        if ((candidate - (origin + heading * forward)).To2D().magnitude > 0.2f) continue;
-                        point = candidate;
-                        found = true;
-                        break;
-                    }
+                        if (pass == 1)
+                        {
+                            // The incoming heading's point was blocked or its route bent: a fresh turn of the flyer's has no
+                            // incoming heading (test setup), then the first clear, straight course from the same home point.
+                            fellBack = true;
+                            sample.Ui = true; sample.Ground = null;
+                            yield return ClearPreview(sample);
+                            yield return EndTurn(turn);
+                            yield return FlyerTurnNow(a, t => turn = t);
+                            yield return CombatPosition(a, turn, home, from);
+                            for (int i = 0; i < 40 && a.View.MovementAgent.IsReallyMoving; i++) yield return Seconds(0.05f);
+                            yield return Frames(3);
+                            start = product.OwnedAltitude(a) ?? -1f;
+                            budget = available();
+                            committed = product.AimOrdersCommitted; rolls = product.PilotCheckCounts[0]; moves = MoveOrderCounter.Count;
+                            origin = GroundOf(a);
+                            incoming = product.TravelHeadingOf(a);
+                            courses = Directions(dir);
+                        }
 
-                    if (!found && incoming != null)
-                    {
-                        // The incoming heading is blocked here: a fresh turn of the flyer's has none (test setup), then any
-                        // clear course from the same home point.
-                        yield return EndTurn(turn);
-                        yield return FlyerTurnNow(a, t => turn = t);
-                        yield return CombatPosition(a, turn, home, from);
-                        for (int i = 0; i < 40 && a.View.MovementAgent.IsReallyMoving; i++) yield return Seconds(0.05f);
-                        yield return Frames(3);
-                        start = product.OwnedAltitude(a) ?? -1f;
-                        budget = available();
-                        committed = product.AimOrdersCommitted; rolls = product.PilotCheckCounts[0]; moves = MoveOrderCounter.Count;
-                        origin = GroundOf(a);
-                        incoming = product.TravelHeadingOf(a);
-                        foreach (Vector3 heading in Directions(dir))
+                        foreach (Vector3 heading in courses)
                         {
                             Vector3 candidate = Node(origin + heading * forward);
-                            if ((candidate - (origin + heading * forward)).To2D().magnitude > 0.2f) continue;
+                            var check = new JObject { ["pass"] = pass, ["heading"] = new JArray(heading.x, heading.z) };
+                            courseChecks.Add(check);
+                            if ((candidate - (origin + heading * forward)).To2D().magnitude > 0.2f)
+                            {
+                                check["result"] = "no clear node at the point";
+                                continue;
+                            }
+
                             point = candidate;
-                            break;
+                            sample.Ui = false;
+                            sample.Ground = point;
+                            sample.X += 20f;
+                            // The route for this point, not a previous one: wait for the preview's own ground to be this point.
+                            for (int i = 0; i < 60 && !(product.AimRouteMetres.HasValue && SameDestination(product.AimGround, new[] { point.x, point.y, point.z })); i++) yield return null;
+                            yield return Seconds(0.5f);
+                            float distance = (point - origin).To2D().magnitude;
+                            float routed = product.AimRouteMetres ?? -1f;
+                            string shown = product.AimLabel ?? "";
+                            bool bent = shown.Contains("sharp") || shown.Contains("bend") || shown.Contains("°");
+                            check["pointDistance"] = distance;
+                            check["routeMetres"] = routed;
+                            check["label"] = shown;
+                            straight = Math.Abs(routed - distance) <= 0.01f && !bent;
+                            check["result"] = straight ? "straight" : bent ? "the route bends" : "the route is longer than the point's distance";
+                            if (straight) break;
+                            blockedReason = (string)check["result"];
+                            if (pass == 0 && incoming != null) break;
                         }
                     }
-
-                    sample.Ui = false;
-                    sample.Ground = point;
-                    sample.X += 20f;
-                    // The route for this point, not a previous one: wait for the preview's own ground to be this point.
-                    for (int i = 0; i < 60 && !(product.AimRouteMetres.HasValue && SameDestination(product.AimGround, new[] { point.x, point.y, point.z })); i++) yield return null;
-                    yield return Seconds(0.5f);
                 }
 
                 for (int i = 0; i < Math.Abs(wheel); i++)
@@ -196,6 +216,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["name"] = name, ["pilot"] = pilot, ["from"] = start, ["origin"] = new JArray(origin.x, origin.y, origin.z), ["point"] = new JArray(point.x, point.y, point.z),
                     ["pointDistance"] = (point - origin).To2D().magnitude,
                     ["incomingHeading"] = incoming == null ? null : new JArray(incoming[0], incoming[1]),
+                    ["courseChecks"] = courseChecks, ["fellBack"] = fellBack, ["blockedReason"] = blockedReason,
                     ["offHeadingDegrees"] = incoming == null || forward <= 0f ? 0f : Vector3.Angle(new Vector3(incoming[0], 0f, incoming[1]), (point - origin).To2D().magnitude > 0.01f ? new Vector3(point.x - origin.x, 0f, point.z - origin.z) : Vector3.forward), ["target"] = product.AimTarget, ["sequence"] = product.AimSequenceName,
                     ["routeMetres"] = forward > 0f ? product.AimRouteMetres : 0f, ["quote"] = product.AimCostMetres, ["expected"] = expected,
                     ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["available"] = budget, ["previewSpend"] = budget - available(),
@@ -244,7 +265,8 @@ namespace KingmakerFlight.RuntimeHarness
                 bool carried = i == 3;
                 string label = (string)row["label"] ?? "";
                 // No bend fee of any kind for these rows (the mission's table excludes them): no sharp turn, bend or turning check.
-                bool bendFree = !label.Contains("sharp") && !label.Contains("bend") && !label.Contains("°") && (float)row["offHeadingDegrees"] < 5f;
+                bool bendFree = !label.Contains("sharp") && !label.Contains("bend") && !label.Contains("°") && (float)row["offHeadingDegrees"] < 5f
+                    && (i == 2 || i == 3 || Math.Abs(route - (float)row["pointDistance"]) <= 0.01f);
                 row["bendFree"] = bendFree;
                 bool ok = bendFree && (bool)row["allowed"] && (string)row["sequence"] == kinds[i]
                     && Math.Abs(((float?)row["target"] ?? -9f) - (float)row["from"] - rises[i]) < 0.01f
