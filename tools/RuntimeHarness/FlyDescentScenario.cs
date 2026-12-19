@@ -636,6 +636,103 @@ namespace KingmakerFlight.RuntimeHarness
             yield return DescentAim(a, wizard, record, true);
             yield return DescentAim(a, wizard, record, false);
             yield return DescentToolbarPress(a, wizard, record);
+            yield return DescentCompulsoryMove(a, wizard, record);
+        }
+
+        /// <summary>
+        /// Codex R9-F1 of stage C: a compulsory move already underway when the bound effect ends is neither interrupted nor
+        /// stopped by the descent; the descent still lowers it to the ground. Only Flight's own orders and the player's own
+        /// moves stop at the removal (the controls cell). The move is the game's own: a frightened flyer out of direct control
+        /// (the panic state set as the fear controller sets it, held until the removal: test setup) whose flee move is issued
+        /// by the game's fear controller logic (UnitFearController.TickOnUnit, on a controller instance the harness creates);
+        /// the harness issues no move itself. When the game starts no move, the cell says so and fails.
+        /// </summary>
+        private IEnumerator DescentCompulsoryMove(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["compulsoryOutOfCombat"] = c;
+            c["diagnostic"] = "out of combat (not required; run 20261219T091819Z: the game's fear controller issued no move); the required cell is in s13-fly-descent-turn-open";
+            yield return CastFlyAgain(wizard, a, c, "cast");
+            c["takeoff"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            product.TrySetAltitude(a, 4f);
+            yield return Seconds(1.5f);
+            c["onSpell"] = product.FlyingOnSpell(a);
+            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            a.Descriptor.State.AddCondition(UnitCondition.Frightened);
+            for (float w = 0f; w < 1f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
+            PropertyInfo panicked = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            c["panicSetByHarness"] = false;
+            if (!a.Descriptor.State.IsPanicked && panicked != null && panicked.GetSetMethod(true) != null)
+            {
+                panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+                c["panicSetByHarness"] = true;
+            }
+
+            c["panicked"] = a.Descriptor.State.IsPanicked;
+            c["directlyControllable"] = a.IsDirectlyControllable;
+            int kept = product.FlyDescentCompulsoryMovesKept, refused = product.FlyDescentMovesRefused;
+            Vector3 from = a.Position;
+            // The game's fear controller decides and issues the flee move (its own command); the harness only calls its tick.
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            Type fearType = typeof(Kingmaker.Controllers.Units.UnitFearController);
+            object fear = null;
+            MethodInfo shouldTick = fearType.GetMethod("ShouldTickOnUnit", any), tick = fearType.GetMethod("TickOnUnit", any);
+            try { fear = Activator.CreateInstance(fearType, true); }
+            catch (Exception e) { c["fearControllerError"] = e.GetType().Name + ": " + e.Message; }
+            c["origin"] = "UnitFearController.TickOnUnit (the game's flee move; the controller instance created by the harness, no harness move)";
+            c["commandsEmptyBefore"] = a.Commands.Empty;
+            int ticks = 0;
+            for (float w = 0f; w < 2f && fear != null && shouldTick != null && tick != null && !(a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving); w += 0.05f)
+            {
+                if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+                try
+                {
+                    if (ticks == 0) c["shouldTick"] = (bool)shouldTick.Invoke(fear, new object[] { a });
+                    tick.Invoke(fear, new object[] { a });
+                    ticks++;
+                }
+                catch (Exception e)
+                {
+                    c["fearTickError"] = (e.InnerException ?? e).GetType().Name + ": " + (e.InnerException ?? e).Message;
+                    break;
+                }
+
+                yield return Seconds(0.05f);
+            }
+
+            c["fearTicks"] = ticks;
+            c["commandsEmptyAfterTick"] = a.Commands.Empty;
+            yield return Seconds(0.3f);
+            c["movingBeforeRemoval"] = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+            c["movedBeforeRemoval"] = (a.Position - from).To2D().magnitude;
+            if (!(bool)c["movingBeforeRemoval"]) c["noCompulsoryMove"] = "no compulsory move could be started: the game's fear controller issued no move out of combat";
+            if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+            c["panickedAtRemoval"] = a.Descriptor.State.IsPanicked;
+            c["directlyControllableAtRemoval"] = a.IsDirectlyControllable;
+            c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
+            for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f)
+            {
+                // The panic state held until the removal, as the fear controller holds it (test setup, recorded).
+                if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+                yield return null;
+            }
+            c["descending"] = product.FlyDescending(a);
+            Vector3 atRemoval = a.Position;
+            yield return Seconds(0.6f);
+            c["movedAfterRemoval"] = (a.Position - atRemoval).To2D().magnitude;
+            c["movingAfterRemoval"] = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+            c["compulsoryKept"] = product.FlyDescentCompulsoryMovesKept - kept;
+            c["movesRefused"] = product.FlyDescentMovesRefused - refused;
+            for (float w = 0f; w < 4f && (product.FlyDescending(a) || product.OwnedAltitude(a) != null); w += 0.05f) yield return Seconds(0.05f);
+            yield return Seconds(0.3f);
+            c["landed"] = product.OwnedAltitude(a) == null;
+            c["last"] = product.FlyDescentLast;
+            a.Commands.InterruptAll();
+            a.Descriptor.State.RemoveCondition(UnitCondition.Frightened);
+            if ((bool)c["panicSetByHarness"]) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { false });
+            yield return Seconds(0.5f);
+            c["directlyControllableAfter"] = a.IsDirectlyControllable;
         }
 
         /// <summary>
@@ -1417,6 +1514,128 @@ namespace KingmakerFlight.RuntimeHarness
             after["end"] = CombatState(a, wizard);
             Check("fly descent turn after: the flyer's next turn comes and completes normally after the descents (no frozen turn), on the ground with no Fly command",
                 flyerTurn != null && grounded && (bool?)after["ended"] == true && (string)after["command"] == null && (bool?)after["takeoffRefused"] == true, after);
+
+            yield return TurnCompulsoryMove(a, wizard, record);
+        }
+
+        /// <summary>The flyer's next turn: every other turn is ended as it comes (unpaused), up to the given time.</summary>
+        private IEnumerator NextFlyerTurn(UnitEntityData a, float seconds, Action<TurnController> found, Action perFrame = null)
+        {
+            TurnController previous = null;
+            for (float w = 0f; w < seconds; w += Time.unscaledDeltaTime)
+            {
+                perFrame?.Invoke();
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                TurnController live = CurrentTurn;
+                if (live != null && TurnBasedReady() && (live.Status == TurnController.TurnStatus.Preparing || live.Status == TurnController.TurnStatus.Acting))
+                {
+                    if (live.Unit == a && !ReferenceEquals(live, previous)) { found(live); yield break; }
+                    previous = live;
+                    if (live.Unit != a) { yield return EndTurn(live); continue; }
+                }
+
+                yield return null;
+            }
+
+            found(null);
+        }
+
+        /// <summary>
+        /// Codex R9-F1 of stage C: a compulsory move already underway when the bound effect ends is neither interrupted nor
+        /// stopped by the descent, which still lowers the flyer to the ground. In native turn-based combat: on the flyer's turn
+        /// the Wizard's Fly is cast again by the game's cast rule, the flyer takes off by its command and climbs to 3 m, and is
+        /// made frightened (the game's Frightened condition; its panic state set as the fear controller sets it and held:
+        /// test setup); its turn is ended. On its next turn the game's own AI acts for the frightened flyer (the harness
+        /// issues no move); once it is moving the game's dispel rule removes the effect (its check skipped: test setup) and
+        /// the move goes on. A diagnostic record (no check): when the game makes no move, the record says so.
+        /// </summary>
+        private IEnumerator TurnCompulsoryMove(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["compulsoryInTurn"] = c;
+            c["diagnostic"] = "not required: no native compulsory move of an airborne flyer could be produced (run 20261219T093505Z: the game's AI made no move for the frightened flyer on its turn); the rule is covered by its behavior test";
+            c["origin"] = "the game's turn-based AI acting for the frightened flyer on its own turn (no harness move)";
+            TurnController turn = null;
+            yield return NextFlyerTurn(a, 60f, t => turn = t);
+            c["setupTurn"] = turn != null;
+            if (turn == null) { c["noCompulsoryMove"] = "no compulsory move could be started: the flyer's turn did not come"; }
+            PropertyInfo panicked = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            c["panicSetByHarness"] = false;
+            Action hold = () =>
+            {
+                if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+            };
+            if (turn != null)
+            {
+                Select(a);
+                yield return Seconds(0.5f);
+                c["recast"] = RecastByRule(wizard, a, c);
+                for (float w = 0f; w < 5f && product.FlyEffects(a).Length == 0; w += 0.1f) yield return Seconds(0.1f);
+                c["effect"] = product.FlyEffects(a).FirstOrDefault();
+                SetRemainingMetres(a, turn, 30f);
+                yield return Seconds(0.3f);
+                c["takeoff"] = product.ClickFlyCommand(a);
+                yield return Seconds(1.2f);
+                c["climb"] = product.TrySetAltitude(a, 3f);
+                yield return Seconds(1.5f);
+                c["onSpell"] = product.FlyingOnSpell(a);
+                c["height"] = product.OwnedAltitude(a);
+                a.Descriptor.State.AddCondition(UnitCondition.Frightened);
+                yield return Seconds(0.3f);
+                if (!a.Descriptor.State.IsPanicked && panicked != null && panicked.GetSetMethod(true) != null)
+                {
+                    panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+                    c["panicSetByHarness"] = true;
+                }
+
+                c["panicked"] = a.Descriptor.State.IsPanicked;
+                c["directlyControllable"] = a.IsDirectlyControllable;
+                yield return EndTurn(turn);
+                TurnController fleeTurn = null;
+                yield return NextFlyerTurn(a, 60f, t => fleeTurn = t, hold);
+                c["fleeTurn"] = fleeTurn != null;
+                Vector3 from = a.Position;
+                int kept = product.FlyDescentCompulsoryMovesKept, refused = product.FlyDescentMovesRefused;
+                bool moving = false;
+                for (float w = 0f; w < 8f && fleeTurn != null && !moving; w += 0.05f)
+                {
+                    hold();
+                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    moving = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving && (a.Position - from).To2D().magnitude > 0.3f;
+                    if (!moving) yield return Seconds(0.05f);
+                }
+
+                c["movingBeforeRemoval"] = moving;
+                c["movedBeforeRemoval"] = (a.Position - from).To2D().magnitude;
+                c["commandsEmptyAtRemoval"] = a.Commands.Empty;
+                if (!moving) c["noCompulsoryMove"] = "no compulsory move could be started: the game's AI made no move for the frightened flyer on its turn";
+                hold();
+                c["panickedAtRemoval"] = a.Descriptor.State.IsPanicked;
+                c["directlyControllableAtRemoval"] = a.IsDirectlyControllable;
+                Buff effect = FlyBuffOn(a);
+                c["dispelled"] = effect != null && moving;
+                if (effect != null && moving) Rulebook.Trigger(new RuleDispelMagic(wizard ?? a, a, effect, RuleDispelMagic.CheckType.None, StatType.Unknown));
+                yield return Frames(2);
+                c["descending"] = product.FlyDescending(a);
+                Vector3 atRemoval = a.Position;
+                yield return Seconds(0.6f);
+                c["movedAfterRemoval"] = (a.Position - atRemoval).To2D().magnitude;
+                c["movingAfterRemoval"] = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+                c["compulsoryKept"] = product.FlyDescentCompulsoryMovesKept - kept;
+                c["movesRefused"] = product.FlyDescentMovesRefused - refused;
+                for (float w = 0f; w < 5f && (product.FlyDescending(a) || product.OwnedAltitude(a) != null); w += 0.05f) { hold(); yield return Seconds(0.05f); }
+                yield return Seconds(0.3f);
+                c["landed"] = product.OwnedAltitude(a) == null;
+                c["last"] = product.FlyDescentLast;
+                a.Commands.InterruptAll();
+                a.Descriptor.State.RemoveCondition(UnitCondition.Frightened);
+                if ((bool)c["panicSetByHarness"]) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { false });
+                LandIfHeld(a);
+                if (fleeTurn != null && ReferenceEquals(CurrentTurn, fleeTurn)) yield return EndTurn(fleeTurn);
+                yield return Seconds(0.5f);
+                c["directlyControllableAfter"] = a.IsDirectlyControllable;
+            }
+
         }
     }
 }

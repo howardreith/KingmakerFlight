@@ -235,7 +235,11 @@ namespace KingmakerFlight.RuntimeHarness
             c["speedStat"] = a.Stats.Speed.ModifiedValue;
             // An unexpected speed (not the case's own feet) is explained by what the flyer carries then.
             if (Math.Abs(speed / 0.1016f - (int)c["feet"]) >= 0.5f)
+            {
                 c["buffsAtUnexpectedSpeed"] = new JArray(a.Buffs.Enumerable.Select(bf => (object)(bf.Blueprint?.name ?? "?")).ToArray());
+                // The weather named first when it is the cause (it should have been cleared at the open area's setup).
+                c["environmentalBuffsAtUnexpectedSpeed"] = EnvironmentalBuffs(a);
+            }
             if (!ReferenceEquals(turn, CurrentTurn) || turn.Unit != a)
             {
                 c["why"] = "the flyer's acting turn changed before confirmation";

@@ -130,6 +130,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int FlyDescentReleasedHelpless => (int)Static("FlyDescentReleasedHelpless");
 
+        public int FlyDescentCompulsoryMovesKept => (int)Static("FlyDescentCompulsoryMovesKept");
+
         public bool FlyDescending(UnitEntityData unit) => (bool)Call("FlyDescending", unit);
 
         public int[] FlyEndsSeen => (int[])Static("FlyEndsSeen");

@@ -351,6 +351,9 @@ namespace KingmakerFlight.Native
 
         public static bool FlyDescending(UnitEntityData unit) => FlyDescent.Descending(unit);
 
+        /// <summary>Descents begun beside a compulsory move that was left running (Sprint 13 stage C, Codex R9-F1; tests).</summary>
+        public static int FlyDescentCompulsoryMovesKept => FlyDescent.CompulsoryMovesKept;
+
         /// <summary>Removals of a flight's own Fly effect seen: [expired, dispelled, other].</summary>
         public static int[] FlyEndsSeen => new[] { FlyDescent.Expiries, FlyDescent.Dispels, FlyDescent.OtherEnds };
 
