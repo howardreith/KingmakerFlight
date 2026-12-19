@@ -82,7 +82,7 @@ No failed or aborted run on this build; every earlier failure is kept on its sta
 | `KingmakerFlight/Info.json` | `e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7` | 307 |
 | `KingmakerFlight/KingmakerFlight.dll` | `d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495` | 524800 |
 
-The owner's practice worktree is a clean checkout of `3f0d7c0` whose build is byte-identical (DLL `d6bcf61a…`, harness `0378c57d…`). Its practice writers are separate from the qualification writers and are listed on STAGE-D.md; their saves stay private. The candidate's handoff (private) carries the guarded ten-minute procedure: the isolated test copy only, a fresh profile, the practice writer's save, the Fly command, a level flight, a height change, the spell's end and its descent, a save refused during the descent, and the restore.
+The owner's practice runs from a practice checkout at the tested commit `4713e6f`, which produced its practice writers (Flight alone `20261219T045803Z`, Call of the Wild `20261219T045858Z`): the save-trial transfer rules refuse a writer from any other commit, even one with byte-identical DLL and harness such as the candidate's documentation head `3f0d7c0`. The exact-commit procedure, the guarded commands, the rollback, the difference from the retry probe and the demonstration checklist (including the dispel clip not yet recorded) are on [PRACTICE.md](PRACTICE.md); the saves and clips stay private.
 
 ## Failures kept
 
