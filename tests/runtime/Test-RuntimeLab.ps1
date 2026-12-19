@@ -2148,22 +2148,22 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # Stage A and B fixtures are (unit ids become u1, u2..., consistently within a record).
         $dir = Join-Path $PSScriptRoot 'fixtures/s13c'
         # The fixtures are round 6's native records (with the unpaused toolbar presses).
-        # Round 10 (Codex R9-F1 of stage C) added the compulsory-move cell, which the round-6 native records predate: until the
-        # round-10 native records replace these fixtures, each open-scenario record is given the cell's record and check as
-        # the round-10 harness writes them for a passing run (marked 'constructed'); nothing else in it changes.
+        # Round 10 (Codex R9-F1 of stage C) added the compulsory-move cell to the turn-based scenario, which the round-6 native
+        # records predate: until the round-10 native records replace these fixtures, each turn-scenario record is given the
+        # cell's record and check as the round-10 harness writes them for a passing run (marked 'constructed'); nothing else
+        # in it changes.
         function Round10($Result) {
             $s = @($Result.stages | Where-Object { $_.label -like 'fly-descent*' })[0].record
-            if ([string] $Result.scenario -cne 's13-fly-descent-open' -or $null -ne $s.PSObject.Properties['compulsory']) { return $Result }
+            if ([string] $Result.scenario -cne 's13-fly-descent-turn-open' -or $null -ne $s.PSObject.Properties['compulsory']) { return $Result }
             $n = [string] $s.flyerName
-            $e = ([string] $s.toolbarPress.effect) -split '\|'; $e[9] = '1357924680'
-            $s | Add-Member -NotePropertyName compulsory -NotePropertyValue ([pscustomobject]@{ constructed = $true; takeoff = "$n|TakeOff|flying at 0.5 m."; onSpell = $true
-                effect = ($e -join '|'); panicSetByHarness = $true; panicked = $true; directlyControllable = $false
-                origin = 'UnitFearController.TickOnUnit (the game''s flee move; the controller instance created by the harness, no harness move)'; shouldTick = $true; fearTicks = 3
-                commandsEmptyBefore = $true; commandsEmptyAfterTick = $false; panickedAtRemoval = $true; directlyControllableAtRemoval = $false
-                movingBeforeRemoval = $true; shortened = $true; descending = $true
-                movedBeforeRemoval = 1.1; movedAfterRemoval = 1.6; movingAfterRemoval = $true; compulsoryKept = 1; movesRefused = 0; landed = $true
-                last = "$n|Expired|from 4.00|landed|game seconds 1.320|frames 34|expected 1.312"; directlyControllableAfter = $true }) -Force
-            $Result.checks = @($Result.checks) + @([pscustomobject]@{ name = 'fly descent compulsory move: constructed for the round-6 record'; passed = $true })
+            $e = ([string] @($s.cast.effects)[0]) -split '\|'; $e[9] = '1357924680'
+            $s | Add-Member -NotePropertyName compulsory -NotePropertyValue ([pscustomobject]@{ constructed = $true
+                origin = 'the game''s turn-based AI acting for the frightened flyer on its own turn (no harness move)'; setupTurn = $true; recast = 'cast by rule'
+                effect = ($e -join '|'); takeoff = "$n|TakeOff|flying at 0.5 m."; onSpell = $true; height = 3.0; panicSetByHarness = $true; panicked = $true; directlyControllable = $false
+                fleeTurn = $true; movingBeforeRemoval = $true; movedBeforeRemoval = 0.9; commandsEmptyAtRemoval = $false; panickedAtRemoval = $true; directlyControllableAtRemoval = $false
+                dispelled = $true; descending = $true; movedAfterRemoval = 1.4; movingAfterRemoval = $true; compulsoryKept = 1; movesRefused = 0; landed = $true
+                last = "$n|Dispelled|from 3.00|landed|game seconds 0.990|frames 25|expected 0.984"; directlyControllableAfter = $true }) -Force
+            $Result.checks = @($Result.checks) + @([pscustomobject]@{ name = 'fly descent turn compulsory move: constructed for the round-6 record'; passed = $true })
             return $Result
         }
         function Load([string] $Name) { Round10 (Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json) }
@@ -2380,13 +2380,15 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).dispel; $k = [int] $d.derived.samplesBeforeRemoval; $row = @($d.samples)[$k + 5]; $row[5] = [double] $row[5] + 0.3 } 'a divergent native carrier sample'
         Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).wings; $k = [int] $d.derived.samplesBeforeRemoval; $row = @($d.samples)[$k + 3]; $row[7] = -9.0 } 'a missing support observation during the owned descent'
         Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).expiry; foreach ($row in @($d.samples)) { if ([double] $row[6] -ge 0) { $row[7] = 3.0 } } } 'a turn expiry whose measured height stays at its start'
-        # (Codex R9-F1 of stage C) A compulsory move goes on.
-        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('compulsory') } 'a missing compulsory-move record'
-        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.movedAfterRemoval = 0.02; $c.movingAfterRemoval = $false } 'a compulsory move stopped at the removal'
-        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).compulsory.compulsoryKept = 0 } 'a compulsory move the product did not keep'
-        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.panickedAtRemoval = $false; $c.directlyControllableAtRemoval = $true } 'a move under the player''s direct control taken for a compulsory one'
-        Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).compulsory; $c | Add-Member -NotePropertyName noCompulsoryMove -NotePropertyValue 'no compulsory move could be started: the game''s fear controller issued no move out of combat' -Force } 'a cell that reported no compulsory move'
-        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).compulsory.origin = 'harness UnitMoveTo' } 'a compulsory move issued by the harness'
+        # (Codex R9-F1 of stage C) A compulsory move goes on (the turn scenario; the open scenario keeps only a diagnostic).
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('compulsory') } 'a missing compulsory-move record'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.movedAfterRemoval = 0.02; $c.movingAfterRemoval = $false } 'a compulsory move stopped at the removal'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).compulsory.compulsoryKept = 0 } 'a compulsory move the product did not keep'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.panickedAtRemoval = $false; $c.directlyControllableAtRemoval = $true } 'a move under the player''s direct control taken for a compulsory one'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $c = (StageOf $r).compulsory; $c | Add-Member -NotePropertyName noCompulsoryMove -NotePropertyValue 'no compulsory move could be started: the game''s AI made no move for the frightened flyer on its turn' -Force } 'a cell that reported no compulsory move'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).compulsory.origin = 'harness UnitMoveTo' } 'a compulsory move issued by the harness'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).compulsory.dispelled = $false } 'a compulsory move with no removal'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.last = ([string] $c.last) -replace '\|Dispelled\|', '|Expired|' } 'a compulsory move''s descent of another cause'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 'abc' } 'a toolbar effect with a malformed instance'
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.toolbarPress.last = $s.wings.last } 'another descent''s landing report on the toolbar cell'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.last = ([string] $t.last) -replace '^[^|]*', 'Somebody Else' } 'the toolbar landing reported for another character'
