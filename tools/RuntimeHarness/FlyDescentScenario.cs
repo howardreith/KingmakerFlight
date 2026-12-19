@@ -708,15 +708,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             c["onSpell"] = product.FlyingOnSpell(a);
             c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
-            a.Descriptor.State.AddCondition(UnitCondition.Frightened);
+            ClaimCondition(a, UnitCondition.Frightened, "fearOutOfCombat", c);
             for (float w = 0f; w < 1f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
             PropertyInfo panicked = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            c["panicSetByHarness"] = false;
-            if (!a.Descriptor.State.IsPanicked && panicked != null && panicked.GetSetMethod(true) != null)
-            {
-                panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
-                c["panicSetByHarness"] = true;
-            }
+            c["panicSetByHarness"] = ClaimPanic(a, "panicOutOfCombat", c);
 
             c["panicked"] = a.Descriptor.State.IsPanicked;
             c["directlyControllable"] = a.IsDirectlyControllable;
@@ -777,9 +772,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.3f);
             c["landed"] = product.OwnedAltitude(a) == null;
             c["last"] = product.FlyDescentLast;
-            a.Commands.InterruptAll();
-            a.Descriptor.State.RemoveCondition(UnitCondition.Frightened);
-            if ((bool)c["panicSetByHarness"]) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { false });
+            // The diagnostic's own changes undone through their claims (a failed undo stays for teardown); the game's own
+            // commands are left alone (the harness issued none).
+            Retire("panicOutOfCombat", c);
+            Retire("fearOutOfCombat", c);
             yield return Seconds(0.5f);
             c["directlyControllableAfter"] = a.IsDirectlyControllable;
         }
@@ -1210,6 +1206,23 @@ namespace KingmakerFlight.RuntimeHarness
         /// Test setup: adds <paramref name="condition"/> to the unit only if it does not already have it (whatever it had
         /// is never touched), with a cleanup claim that removes exactly the one the harness added. False: not claimed.
         /// </summary>
+        /// <summary>
+        /// The panic state set as the game's fear controller sets it (test setup), as a claim: a state already present is
+        /// recorded and left alone; one the harness set is undone through its cleanup (a failed undo stays for teardown).
+        /// </summary>
+        private bool ClaimPanic(UnitEntityData unit, string key, JObject into)
+        {
+            bool had = unit.Descriptor.State.IsPanicked;
+            into[key + "PresentBefore"] = had;
+            MethodInfo set = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetSetMethod(true);
+            if (had || set == null) return false;
+            set.Invoke(unit.Descriptor.State, new object[] { true });
+            var claim = new KeyValuePair<string, Action>(key, () => set.Invoke(unit.Descriptor.State, new object[] { false }));
+            scenarioCleanups.Add(claim);
+            claims[key] = claim;
+            return true;
+        }
+
         private bool ClaimCondition(UnitEntityData unit, UnitCondition condition, string key, JObject into)
         {
             bool had = unit.Descriptor.State.HasCondition(condition);
@@ -1638,13 +1651,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(1.5f);
                 c["onSpell"] = product.FlyingOnSpell(a);
                 c["height"] = product.OwnedAltitude(a);
-                a.Descriptor.State.AddCondition(UnitCondition.Frightened);
+                ClaimCondition(a, UnitCondition.Frightened, "fearInTurn", c);
                 yield return Seconds(0.3f);
-                if (!a.Descriptor.State.IsPanicked && panicked != null && panicked.GetSetMethod(true) != null)
-                {
-                    panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
-                    c["panicSetByHarness"] = true;
-                }
+                c["panicSetByHarness"] = ClaimPanic(a, "panicInTurn", c);
 
                 c["panicked"] = a.Descriptor.State.IsPanicked;
                 c["directlyControllable"] = a.IsDirectlyControllable;
@@ -1685,9 +1694,10 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(0.3f);
                 c["landed"] = product.OwnedAltitude(a) == null;
                 c["last"] = product.FlyDescentLast;
-                a.Commands.InterruptAll();
-                a.Descriptor.State.RemoveCondition(UnitCondition.Frightened);
-                if ((bool)c["panicSetByHarness"]) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { false });
+                // The diagnostic's own changes undone through their claims (a failed undo stays for teardown); the game's own
+                // commands are left alone (the harness issued none).
+                Retire("panicInTurn", c);
+                Retire("fearInTurn", c);
                 LandIfHeld(a);
                 if (fleeTurn != null && ReferenceEquals(CurrentTurn, fleeTurn)) yield return EndTurn(fleeTurn);
                 yield return Seconds(0.5f);
