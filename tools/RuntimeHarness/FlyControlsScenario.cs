@@ -490,6 +490,22 @@ namespace KingmakerFlight.RuntimeHarness
 
             walk.Row["from"] = NativeProbe.V(walkFrom);
             walk.Row["destination"] = dest.HasValue ? NativeProbe.V(dest.Value) : null;
+            // Run 20261219T081338Z: the move issued right after the switch back to real time never started (no order, no travel,
+            // the command never finished). Before the walk: the game running (a combat's automatic pause is resumed, as a player
+            // resumes it; recorded) and the flyer able to move (bounded wait), nothing pending; then the ordinary native move.
+            walk.Row["pausedBeforeWalk"] = Game.Instance.IsPaused;
+            if (Game.Instance.IsPaused)
+            {
+                Game.Instance.IsPaused = false;
+                walk.Row["resumed"] = "the game was paused after the switch to real time; resumed for the walk (as a player resumes it)";
+            }
+
+            a.Commands.InterruptAll();
+            float ready = 0f;
+            for (; ready < 3f && (Game.Instance.IsPaused || !a.Descriptor.State.CanMove || a.View.MovementAgent.IsReallyMoving); ready += 0.1f) yield return Seconds(0.1f);
+            walk.Row["readyAfterSeconds"] = ready;
+            walk.Row["canMove"] = a.Descriptor.State.CanMove;
+            walk.Row["pausedAtWalk"] = Game.Instance.IsPaused;
             if (dest.HasValue) yield return ObserveTrip(a, dest.Value, walkFrom.y, 0f, walk);
             walk.Row["walked"] = (a.Position - walkFrom).To2D().magnitude;
             walk.Row["inCombat"] = Game.Instance.Player.IsInCombat;
@@ -523,9 +539,31 @@ namespace KingmakerFlight.RuntimeHarness
                 u.IsInGame = false;
             }
 
+            // The research load leaves the game paused (CeilingResearch.LoadForResearch ends paused), and a cast queued in a
+            // paused game never runs (run 20261219T081228Z: cast result None, no effect, the slot unspent). As the air trials
+            // do before their cast in this room (FlyTrial.FlyPrepareWriter): nothing pending, running, the recipient at the
+            // aisle's start, selected.
+            a.Commands.InterruptAll();
+            LandIfHeld(a);
+            record["pausedAfterLoad"] = Game.Instance.IsPaused;
+            Game.Instance.IsPaused = false;
+            a.Position = AisleHome;
+            Select(a);
+            yield return Seconds(0.8f);
             Unarmour(a, record);
             yield return FlySpellSetup(a, record);
             if (flySpellBuff == null) yield break;
+            // The Wizard stands aside (test setup), clear of the aisle the crossing flies and of the walk back, as in the air
+            // trials: beside the aisle and behind the start.
+            string casterId = (string)record["caster"];
+            UnitEntityData wizard = Game.Instance.Player.Party.FirstOrDefault(u => u.UniqueId == casterId);
+            if (wizard != null)
+            {
+                wizard.Commands.InterruptAll();
+                wizard.Position = AisleHome + new Vector3(-1.5f, 0, -1f);
+                record["wizardAt"] = NativeProbe.V(wizard.Position);
+            }
+
             StartDestinationInput();
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
