@@ -91,8 +91,19 @@ namespace KingmakerFlight.RuntimeHarness
         private void RecordFlyState(string archiveKey, string liveKey, byte[] archive)
         {
             trial["stateRule"] = SavedFlightState.Rule;
+            trial["dRound"] = 4;
             trial[archiveKey] = SavedFlightState.Read(archive, flyer.UniqueId, FlyBuffGuid, FlyAbilityGuid, flyer.UniqueId, second?.UniqueId);
-            if (liveKey != null) trial[liveKey] = SavedFlightState.Live(flyer, FlyBuffGuid, FlyAbilityGuid);
+            if (liveKey == null) return;
+            trial[liveKey] = SavedFlightState.Live(flyer, FlyBuffGuid, FlyAbilityGuid);
+            // Right after the load: what the save left untouched (Codex R1-F3 of stage D, round 4), against the writer's record.
+            trial["unrelatedAtLoad"] = UnrelatedState();
+        }
+
+        /// <summary>The roles' unrelated state now: the recipient, the Wings companion and the grounded Wizard (the third member).</summary>
+        private JObject UnrelatedState()
+        {
+            UnitEntityData third = Game.Instance.Player.Party.FirstOrDefault(u => u != flyer && u != second && u.View != null);
+            return SavedFlightState.Unrelated(FlyAbilityGuid, Tuple.Create("recipient", flyer), Tuple.Create("companion", second), Tuple.Create("wizard", third));
         }
 
         private IEnumerator FlyPrepareWriter()

@@ -321,6 +321,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s13-fly-crossing")
+            {
+                yield return FlyCrossing(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s13-fly-realtime")
             {
                 yield return WithSourceWatch(FlyRealTime(flyer), flyer, ally, () => flySpellBuff);

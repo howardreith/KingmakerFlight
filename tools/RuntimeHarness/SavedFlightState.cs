@@ -8,6 +8,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Buffs;
+using Kingmaker.UI.UnitSettings;
 using Newtonsoft.Json.Linq;
 
 namespace KingmakerFlight.RuntimeHarness
@@ -141,6 +142,66 @@ namespace KingmakerFlight.RuntimeHarness
             live["effects"] = effects;
             live["spellbook"] = Spellbook(caster, abilityGuid);
             return live;
+        }
+
+        /// <summary>
+        /// Stage D round 4 (Codex R1-F3): the state a save must leave untouched, per role (the recipient, the Wings companion, the
+        /// grounded Wizard), read live: the roles present in the party; for each spellbook, every known spell other than Fly
+        /// ("book|level|ability"), every prepared slot other than Fly ("book|level|ability|available") and the spontaneous uses
+        /// left per level ("book|level|uses"); every stored, non-empty shortcut of the unit's bar ("index|type|identity|ok or
+        /// bad"); and the flight actions on that bar (the Fly command and Wings toggles) with their count. A writer records it
+        /// just before the save and its cold reader right after loading that very archive, so the two compare through it.
+        /// </summary>
+        internal static JObject Unrelated(string flyAbilityGuid, params Tuple<string, UnitEntityData>[] members)
+        {
+            var party = new JArray();
+            var spells = new JObject();
+            var toolbar = new JObject();
+            var flight = new JObject();
+            foreach (Tuple<string, UnitEntityData> m in members)
+            {
+                UnitEntityData unit = m.Item2;
+                if (unit == null || !Game.Instance.Player.Party.Contains(unit)) continue;
+                party.Add(m.Item1);
+                var known = new JArray();
+                foreach (Spellbook book in unit.Descriptor.Spellbooks)
+                {
+                    string name = book.Blueprint?.name ?? "-";
+                    for (int level = 0; level <= 9; level++)
+                    {
+                        foreach (AbilityData k in book.GetKnownSpells(level))
+                            if (k.Blueprint?.AssetGuid != flyAbilityGuid) known.Add(name + "|" + level + "|" + k.Blueprint?.AssetGuid);
+                        foreach (SpellSlot s in book.GetMemorizedSpells(level))
+                            if (s.Spell != null && s.Spell.Blueprint?.AssetGuid != flyAbilityGuid)
+                                known.Add(name + "|" + level + "|" + s.Spell.Blueprint?.AssetGuid + "|" + (s.Available ? "available" : "spent"));
+                        if (book.Blueprint != null && book.Blueprint.Spontaneous) known.Add(name + "|" + level + "|uses " + book.GetSpontaneousSlots(level));
+                    }
+                }
+
+                spells[m.Item1] = known;
+                var bar = new JArray();
+                var actions = new JArray();
+                MechanicActionBarSlot[] slots = unit.UISettings.Slots ?? new MechanicActionBarSlot[0];
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    MechanicActionBarSlot s = slots[i];
+                    if (s == null || s is MechanicActionBarSlotEmpty) continue;
+                    string id = (s as MechanicActionBarSlotAbility)?.Ability?.Blueprint?.AssetGuid
+                        ?? (s as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint?.AssetGuid
+                        ?? (s as MechanicActionBarSlotItem)?.Item?.Blueprint?.AssetGuid
+                        ?? (s as MechanicActionBarSlotMemorizedSpell)?.SpellSlot?.Spell?.Blueprint?.AssetGuid
+                        ?? (s as MechanicActionBarSlotSpontaneusSpell)?.Spell?.Blueprint?.AssetGuid ?? "-";
+                    string type = s.GetType().Name;
+                    bar.Add(i + "|" + type + "|" + id + "|" + (s.IsBad() ? "bad" : "ok"));
+                    bool wings = s is MechanicActionBarSlotActivableAbility a && (a.ActivatableAbility?.Blueprint?.name ?? "").IndexOf("Wings", StringComparison.Ordinal) >= 0;
+                    if (type == "FlyCommandSlot" || wings) actions.Add(i + "|" + type + "|" + id);
+                }
+
+                toolbar[m.Item1] = bar;
+                flight[m.Item1] = new JObject { ["actions"] = actions, ["count"] = actions.Count };
+            }
+
+            return new JObject { ["party"] = party, ["spells"] = spells, ["toolbar"] = toolbar, ["flightActions"] = flight };
         }
 
         /// <summary>A caster's Fly spellbook live: Fly known (level 3), its Fly slots and how many are still available.</summary>

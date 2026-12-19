@@ -235,7 +235,12 @@ namespace KingmakerFlight.RuntimeHarness
             SaveInfo slot = SaveBoundary.Automatic || SaveBoundary.Quick ? null :
                 ordinal > 0 && !LateTrial ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
             // A Fly writer: the live facts the archive must hold (Codex R1-F3 of stage D), read just before the request.
-            if (FlyTrial) trial["liveAtSave"] = SavedFlightState.Live(flyer, FlyBuffGuid, FlyAbilityGuid);
+            if (FlyTrial)
+            {
+                trial["liveAtSave"] = SavedFlightState.Live(flyer, FlyBuffGuid, FlyAbilityGuid);
+                // What the save must leave untouched, just before the request (Codex R1-F3 of stage D, round 4).
+                trial["unrelatedAtSave"] = UnrelatedState();
+            }
             SaveBoundary.Arm(slot);
             trial["requestFrame"] = Time.frameCount;
             evidence.WriteJson("trial-request" + suffix + ".json", trial);
@@ -536,15 +541,22 @@ namespace KingmakerFlight.RuntimeHarness
                 var entry = new JObject();
                 entries[i] = entry;
                 participants.Add(entry);
+                // The member's identity, then an optional diagnostic read, then the guarded release decided on its own (Codex R1-F5
+                // of stage D, round 4): a failed diagnostic read never suppresses the release; ownership is read again for it.
+                entry["unit"] = u?.UniqueId;
                 Attempt(entry, "read", () =>
                 {
-                    entry["unit"] = u.UniqueId;
                     entry["carrierBefore"] = u.FlyHeight;
                     entry["ownedBefore"] = Removal ? null : product?.OwnedAltitude(u);
                 });
-                if (entry["ownedBefore"] != null && entry["ownedBefore"].Type != JTokenType.Null)
+                float? ownedNow = null;
+                bool ownedKnown = false;
+                if (!Removal && product != null)
+                    Attempt(entry, "ownedRead", () => { ownedNow = product.OwnedAltitude(u); ownedKnown = true; entry["ownedAtRelease"] = ownedNow; });
+                if (ownedNow.HasValue || (!ownedKnown && !Removal && product != null))
+                    // Owned, or ownership unreadable: the product's own guarded landing (it never writes a carrier it does not own).
                     Attempt(entry, "release", () => entry["released"] = product.Land(u));
-                else if (entry["carrierBefore"] != null && (float)entry["carrierBefore"] != 0f)
+                else if (entry["carrierBefore"] != null && entry["carrierBefore"].Type != JTokenType.Null && (float)entry["carrierBefore"] != 0f)
                     entry["foreign"] = "airborne without a product flight: left as it is";
             }
 
@@ -583,17 +595,30 @@ namespace KingmakerFlight.RuntimeHarness
             record["grounded"] = members.Count > 0 && entries.All(e => (bool?)e["grounded"] == true) && flyerOk && recordsEmpty;
         }
 
-        /// <summary>One member's grounding: no carrier height, no product flight, the view on the entity. Recorded on its entry.</summary>
+        /// <summary>
+        /// One member's grounding: no carrier height, no product flight, the view on the entity, and both on a verified support
+        /// beneath it (Codex R1-F5 of stage D, round 4: a view and entity that agree above their support are not grounded).
+        /// Recorded on its entry.
+        /// </summary>
         private bool VerifyGrounded(UnitEntityData u, JObject entry)
         {
             try
             {
                 float? owned = Removal ? null : product?.OwnedAltitude(u);
                 float delta = u.View != null ? (u.Position - u.View.transform.position).magnitude : float.PositiveInfinity;
-                bool grounded = u.View != null && u.FlyHeight == 0f && !owned.HasValue && delta <= .05f;
+                Vector3 p = u.Position;
+                bool floor = Beneath(p, p.y, out var hit);
+                float? above = floor ? (float?)(p.y - hit.point.y) : null;
+                float? viewAbove = floor && u.View != null ? (float?)(u.View.transform.position.y - hit.point.y) : null;
+                bool supported = above.HasValue && Mathf.Abs(above.Value) <= .05f && viewAbove.HasValue && Mathf.Abs(viewAbove.Value) <= .05f;
+                bool grounded = u.View != null && u.FlyHeight == 0f && !owned.HasValue && delta <= .05f && supported;
                 entry["carrier"] = u.FlyHeight;
                 entry["owned"] = owned;
                 entry["viewDelta"] = float.IsInfinity(delta) ? null : (float?)delta;
+                entry["support"] = floor ? (float?)hit.point.y : null;
+                entry["aboveSupport"] = above;
+                entry["viewAboveSupport"] = viewAbove;
+                entry["supported"] = supported;
                 entry["grounded"] = grounded;
                 entry["verifiedFrame"] = Time.frameCount;
                 return grounded;

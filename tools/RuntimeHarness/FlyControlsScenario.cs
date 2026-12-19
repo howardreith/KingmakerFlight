@@ -452,6 +452,67 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly realtime from turn-based: switching the combat back to real time lands the spell flyer, the spell going on",
                 airborne && (bool)back["inCombat"] && !(bool)back["turnBasedCombat"] && (bool)back["grounded"] && (float?)back["ownedHeight"] == null
                 && ((string)back["effect"] ?? "").Split('|').ElementAtOrDefault(1) == flySpellBuff, back);
+
+            // 5. Grounded by the fallback, the flyer walks (Codex R1-F7 of stage D, round 4): a native move to a clear point about
+            // 3 m away, measured along the ground in the same real-time combat (on the support all the way, no flight).
+            var walk = new Trip();
+            record["walkAfter"] = walk.Row;
+            Vector3 walkFrom = GroundOf(a);
+            Vector3? dest = null;
+            foreach (Vector3 direction in Directions(AwayFromCamera(a)))
+            {
+                Vector3 candidate = Node(walkFrom + direction * 3f);
+                if ((candidate - (walkFrom + direction * 3f)).To2D().magnitude > 0.4f) continue;
+                dest = candidate;
+                break;
+            }
+
+            walk.Row["from"] = NativeProbe.V(walkFrom);
+            walk.Row["destination"] = dest.HasValue ? NativeProbe.V(dest.Value) : null;
+            if (dest.HasValue) yield return ObserveTrip(a, dest.Value, walkFrom.y, 0f, walk);
+            walk.Row["walked"] = (a.Position - walkFrom).To2D().magnitude;
+            walk.Row["inCombat"] = Game.Instance.Player.IsInCombat;
+            walk.Row["turnBasedCombat"] = TurnBasedReady();
+            walk.Row["grounded"] = LandedUnit(a);
+            walk.Row["ownedHeight"] = product.OwnedAltitude(a);
+            Check("fly realtime walk: after the fallback has grounded the flyer, it walks a measured route of about 3 m on the ground in the same real-time combat",
+                dest.HasValue && walk.Passed && (float)walk.Row["walked"] >= 2.5f && (bool)walk.Row["inCombat"] && !(bool)walk.Row["turnBasedCombat"]
+                && (bool)walk.Row["grounded"] && walk.Row["ownedHeight"].Type == JTokenType.Null, walk.Row);
+        }
+
+        /// <summary>
+        /// Stage D round 4 (Codex R1-F7): the qualified high passage on the Fly spell over real terrain: in the throne room
+        /// (TR2), the Wizard's Fly on the wingless main character, then the existing chandelier crossing (r01-throne-crossing,
+        /// until now on Wings): the 5.5 m crossing under the chandelier refused before any dispatch, debit or roll, the
+        /// descent, the legal low crossing under the light both ways, the rise, the landing and a measured walk. The artificial
+        /// roof of the gamepad cell stays a separate control.
+        /// </summary>
+        private IEnumerator FlyCrossing(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "fly-crossing", ["record"] = record });
+            var site = CeilingPoints.All.Single(p => p.Id == "TR2");
+            var data = new JObject();
+            record["site"] = data;
+            yield return VisitPoint(site, data);
+            if (!(bool)data["loaded"]) { Check("passage: loaded", false, data); yield break; }
+            foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
+            {
+                clearedBystanders.Add(u);
+                u.IsInGame = false;
+            }
+
+            Unarmour(a, record);
+            yield return FlySpellSetup(a, record);
+            if (flySpellBuff == null) yield break;
+            StartDestinationInput();
+            var input = new DestinationSample { Ui = true };
+            AimInjector.Destination = input;
+            Check("passage: loaded", !product.PilotEnabled && product.DestinationControls && !product.OwnedAltitude(a).HasValue,
+                new JObject { ["site"] = "TR2", ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count,
+                    ["source"] = "the Fly spell (" + flySpellBuff + ")" });
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("land after the spell crossing", () => LandIfHeld(a)));
+            yield return WithSourceWatch(CrossWithKeys(a, input, Passage.Throne), a, b, () => flySpellBuff);
         }
     }
 }
