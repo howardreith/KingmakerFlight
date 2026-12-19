@@ -70,7 +70,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 460,
+    "frame": 453,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.25,
     "y": 1.40839732,
@@ -110,15 +110,15 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 519,
+    "frame": 512,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
-    "x": 20.248745,
+    "x": 20.2484,
     "y": 1.40839744,
-    "z": 8.75748348,
+    "z": 8.759639,
     "view": [
-     20.2487,
+     20.2484,
      1.4084,
-     8.7575
+     8.7596
     ],
     "carrier": 0.0,
     "support": 1.40839732,
@@ -140,15 +140,15 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 580,
+    "frame": 562,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
-    "x": 20.248745,
+    "x": 20.2484,
     "y": 1.40839744,
-    "z": 8.75748348,
+    "z": 8.759639,
     "view": [
-     20.2487,
+     20.2484,
      1.4084,
-     8.7575
+     8.7596
     ],
     "carrier": 0.0,
     "support": 1.40839732,
@@ -170,10 +170,10 @@
    "passed": true,
    "data": {
     "file": "Manual_2_FLIGHT_S13_AIR_RETURN.zks",
-    "sha256": "1fea855bbe071434544388cc80babbbae29b178edc5b834cdc7d8a626d28959b",
-    "bytes": 823168,
+    "sha256": "5dad5de1d60d1dcab31c3c67975daa4b1f27aa1c148c12605769c09b17378aa1",
+    "bytes": 809710,
     "problem": null,
-    "frame": 580
+    "frame": 562
    }
   },
   {
@@ -188,12 +188,12 @@
   }
  ],
  "trial": {
-  "writer": "20261218T200751Z-s13-air-write",
-  "harness": "1b4d430f79256264ed622261771edaa9becb844bdc92158f3055881ce1db980a",
-  "inputSha256": "daba5a53ba8e1a3c7c32703bbf820c65e31be1e8b8340ca4d1eb1807c8167574",
+  "writer": "20261219T044552Z-s13-air-write",
+  "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+  "inputSha256": "5cc335bd172df8039b4ce464823b08c43ffccc293bf48cd8c5ea681519ca2858",
   "first": {
    "unit": "u1",
-   "frame": 460,
+   "frame": 453,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 1.40839732,
@@ -219,7 +219,7 @@
   },
   "companion": {
    "unit": "u3",
-   "frame": 460,
+   "frame": 453,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 1.410604,
@@ -243,10 +243,10 @@
    "hint": null,
    "ok": true
   },
-  "countedHash": "13e0e40383f9cb9434872371437bf46b5769297afe3d5c2275ce38b297672bec",
+  "countedHash": "1f119096c521573370614c7dc980bf9b9cd832cc8a694ec045da21da8b7ff77d",
   "idle": {
    "unit": "u1",
-   "frame": 470,
+   "frame": 463,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 1.40839732,
@@ -270,18 +270,90 @@
    "hint": null,
    "ok": true
   },
+  "stateRule": "archive-v1",
+  "inputState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:41.0590000",
+   "units": [
+    {
+     "unit": "u1",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     },
+     "previous": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     }
+    },
+    {
+     "unit": "u3",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:36.7110000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "loadedAt": {
+   "gameTime": "12:00:42.0720000",
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:36.7110000",
+     "secondsLeft": 294.639,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
   "effectAfterLoad": [],
   "walk": {
    "unit": "u1",
-   "frame": 513,
+   "frame": 506,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.248745,
+   "x": 20.2484,
    "y": 1.40839744,
-   "z": 8.75748348,
+   "z": 8.759639,
    "view": [
-    20.2487,
+    20.2484,
     1.4084,
-    8.7575
+    8.7596
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -301,21 +373,21 @@
     1.4084,
     8.75
    ],
-   "distance": 1.99251688,
-   "endError": 0.007587992,
+   "distance": 1.99036181,
+   "endError": 0.009770724,
    "finished": true
   },
   "before": {
    "unit": "u1",
-   "frame": 519,
+   "frame": 512,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.248745,
+   "x": 20.2484,
    "y": 1.40839744,
-   "z": 8.75748348,
+   "z": 8.759639,
    "view": [
-    20.2487,
+    20.2484,
     1.4084,
-    8.7575
+    8.7596
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -333,7 +405,7 @@
   },
   "other": {
    "unit": "u3",
-   "frame": 519,
+   "frame": 512,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 1.410604,
@@ -357,17 +429,36 @@
    "hint": null,
    "ok": true
   },
+  "liveAtSave": {
+   "gameTime": "12:00:43.9250000",
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:36.7110000",
+     "secondsLeft": 292.786,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
   "after": {
    "unit": "u1",
-   "frame": 580,
+   "frame": 562,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.248745,
+   "x": 20.2484,
    "y": 1.40839744,
-   "z": 8.75748348,
+   "z": 8.759639,
    "view": [
-    20.2487,
+    20.2484,
     1.4084,
-    8.7575
+    8.7596
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -383,14 +474,66 @@
    "hint": null,
    "ok": true
   },
-  "frames": 6,
+  "frames": 7,
   "settled": true,
   "archive": {
    "file": "Manual_2_FLIGHT_S13_AIR_RETURN.zks",
-   "sha256": "1fea855bbe071434544388cc80babbbae29b178edc5b834cdc7d8a626d28959b",
-   "bytes": 823168,
+   "sha256": "5dad5de1d60d1dcab31c3c67975daa4b1f27aa1c148c12605769c09b17378aa1",
+   "bytes": 809710,
    "problem": null,
-   "frame": 580
+   "frame": 562
+  },
+  "savedState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:43.9250000",
+   "units": [
+    {
+     "unit": "u1",
+     "found": true,
+     "flyHeight": 0.0,
+     "position": {
+      "x": 20.2484,
+      "y": 1.40839744,
+      "z": 8.759639
+     },
+     "previous": {
+      "x": 20.2484,
+      "y": 1.40839744,
+      "z": 8.759639
+     }
+    },
+    {
+     "unit": "u3",
+     "found": true,
+     "flyHeight": 0.0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:36.7110000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
   },
   "requests": 1,
   "prepared": 1,
@@ -408,7 +551,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 585
+    "verifiedFrame": 567
    },
    {
     "unit": "u3",
@@ -419,7 +562,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 585
+    "verifiedFrame": 567
    },
    {
     "unit": "u8",
@@ -430,7 +573,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 585
+    "verifiedFrame": 567
    }
   ],
   "readParty": "done",

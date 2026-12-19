@@ -11,7 +11,7 @@
   "stackMatchesReceipt": true
  },
  "product": {
-  "assemblySha256": "ef28ca7657caba09f972578d04714105bae5f7b36161b1023d14e041dc894a3c",
+  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
   "active": true,
   "pilot": false,
   "destinations": false,
@@ -41,7 +41,7 @@
    "passed": true,
    "data": {
     "unit": "u9",
-    "frame": 471,
+    "frame": 451,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 18.75,
     "y": 1.4084,
@@ -78,7 +78,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 471,
+    "frame": 451,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.25,
     "y": 3.90839767,
@@ -105,7 +105,7 @@
      0,
      0
     ],
-    "pose": "posed frames=30; enabled=True; appliedFrame=470; weight=1.000; fold=0.000; travel=0.000; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "pose": "posed frames=30; enabled=True; appliedFrame=450; weight=1.000; fold=0.000; travel=0.000; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
     "hint": null,
     "ok": true
    }
@@ -124,12 +124,12 @@
    "name": "save: practice",
    "passed": true,
    "data": {
-    "bothLabels": 16564,
-    "frames": 16564,
+    "bothLabels": 16236,
+    "frames": 16236,
     "hardwareAssessed": false,
     "beforeCleanup": {
      "unit": "u1",
-     "frame": 8805,
+     "frame": 8621,
      "area": "0a89ba823d7eab045949d98cf22dcd2c",
      "x": 20.25,
      "y": 1.40839732,
@@ -175,12 +175,12 @@
   }
  ],
  "trial": {
-  "writer": "20261218T201323Z-s13-air-write",
-  "harness": "1b4d430f79256264ed622261771edaa9becb844bdc92158f3055881ce1db980a",
-  "inputSha256": "e9d8d3aae74ead6cb84b416dc7dd3367ed4b8ac4e7af72f118276b68beee57b5",
+  "writer": "20261219T045125Z-s13-air-write",
+  "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+  "inputSha256": "eb1ea2700bc4e6d91207f7f2e516a6143008ea8a602bb03a03e7929a662de9db",
   "first": {
    "unit": "u1",
-   "frame": 471,
+   "frame": 451,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 3.90839767,
@@ -207,13 +207,13 @@
     0,
     0
    ],
-   "pose": "posed frames=30; enabled=True; appliedFrame=470; weight=1.000; fold=0.000; travel=0.000; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=30; enabled=True; appliedFrame=450; weight=1.000; fold=0.000; travel=0.000; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": null,
    "ok": true
   },
   "companion": {
    "unit": "u3",
-   "frame": 471,
+   "frame": 451,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 2.910604,
@@ -240,13 +240,13 @@
     0,
     0
    ],
-   "pose": "posed frames=30; enabled=True; appliedFrame=470; weight=1.000; fold=0.000; travel=0.000; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=30; enabled=True; appliedFrame=450; weight=1.000; fold=0.000; travel=0.000; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 1.5 m. Free out of combat.",
    "ok": true
   },
   "third": {
    "unit": "u9",
-   "frame": 471,
+   "frame": 451,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 18.75,
    "y": 1.4084,
@@ -277,10 +277,10 @@
    "hint": null,
    "ok": true
   },
-  "countedHash": "3c428958a7bc544b70d6f6704ffb03107eb10409188f4d1fe5c904053793e01b",
+  "countedHash": "7341d714df94e95be01e80100cb1954f188c7dfff305c53da5171b59269b02b3",
   "idle": {
    "unit": "u1",
-   "frame": 481,
+   "frame": 461,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 3.90839767,
@@ -307,21 +307,93 @@
     0,
     0
    ],
-   "pose": "posed frames=40; enabled=True; appliedFrame=480; weight=1.000; fold=0.000; travel=0.000; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=40; enabled=True; appliedFrame=460; weight=1.000; fold=0.000; travel=0.000; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": null,
    "ok": true
   },
+  "stateRule": "archive-v1",
+  "inputState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:40.9820000",
+   "units": [
+    {
+     "unit": "u1",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     },
+     "previous": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     }
+    },
+    {
+     "unit": "u3",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "caster": "u9",
+     "casterLevel": 5,
+     "endTime": "12:05:36.6960000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "u9",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "loadedAt": {
+   "gameTime": "12:00:42.0590000",
+   "effects": [
+    {
+     "caster": "u9",
+     "casterLevel": 5,
+     "endTime": "12:05:36.6960000",
+     "secondsLeft": 294.637,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "u9",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
   "lit": "3|Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:53 left.|True",
   "effect": [
-   "Flight|KingmakerFlightFlyBuff|u9|5|293.083|True|False|True|True|924286976"
+   "Flight|KingmakerFlightFlyBuff|u9|5|293.083|True|False|True|True|-1420227968"
   ],
   "practice": {
-   "bothLabels": 16564,
-   "frames": 16564,
+   "bothLabels": 16236,
+   "frames": 16236,
    "hardwareAssessed": false,
    "beforeCleanup": {
     "unit": "u1",
-    "frame": 8805,
+    "frame": 8621,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.25,
     "y": 1.40839732,
@@ -370,7 +442,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 8805
+    "verifiedFrame": 8621
    },
    {
     "unit": "u3",
@@ -383,7 +455,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 8805
+    "verifiedFrame": 8621
    },
    {
     "unit": "u9",
@@ -394,7 +466,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 8805
+    "verifiedFrame": 8621
    }
   ],
   "readParty": "done",

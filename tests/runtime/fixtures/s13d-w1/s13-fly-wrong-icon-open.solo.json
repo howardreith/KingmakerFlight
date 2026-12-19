@@ -1,0 +1,2210 @@
+{
+ "scenario": "s13-fly-wrong-icon-open",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [],
+  "loadedMods": [
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "active": true,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "data": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.1,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 10.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.720968366,
+      "modelBoundsMaxY": 2.72479248,
+      "modelLowestAboveSurface": -0.131673574
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.705023944,
+      "modelBoundsMaxY": 2.66318965,
+      "modelLowestAboveSurface": -0.128859341
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "name": "fly wrong icon: a press on the Wings action halfway through a climb on the Fly spell is refused and holds nothing: the climb arrives at the uninterrupted order's height with its own arrival message, and the click leaves the flight on the spell",
+   "passed": true,
+   "data": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 21,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "Flight|KingmakerFlightFlyBuff|u3|5|299.042|True|False|True|True|-1627173504"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "slot": {
+     "placedByGame": false,
+     "placedByHarnessAt": 4
+    },
+    "sources": [
+     "BuffWingsDraconicRed",
+     "KingmakerFlightFlyBuff"
+    ],
+    "climbHeading": [
+     0.383,
+     -0.924
+    ],
+    "climbClearance": 1.0,
+    "unitsNear": [
+     "Baron|1.5",
+     "Baron|1.53"
+    ],
+    "spellUninterrupted": {
+     "source": "spell",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00002,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.614994,
+       0.852642059,
+       -5.777355
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00002,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1344,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.449175,
+     "alongAtHalf": 4.148105,
+     "pressed": false,
+     "heightAtPress": 2.449175,
+     "heightAtArrival": 4.4970293,
+     "alongAtArrival": 7.993939,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": null,
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.4970293,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "wings",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00114,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6864529,
+       0.398285031,
+       1.61613655
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=3 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00114,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1540,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.395112,
+     "alongAtHalf": 4.034575,
+     "pressed": true,
+     "heightAtPress": 2.395112,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.9762516,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": "Flight Tester|Refuse|Flight Tester: cannot land: flying on the Fly spell; land with its own Fly command first.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsUninterrupted": {
+     "source": "wings",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000091,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61541557,
+       0.8524914,
+       -5.797876
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=5 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000091,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1735,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.45926285,
+     "alongAtHalf": 4.04048967,
+     "pressed": false,
+     "heightAtPress": 2.45926285,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.99146271,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringWingsClimb": {
+     "source": "wings",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.001458,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6878805,
+       0.398174226,
+       1.59796715
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=7 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.001458,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1962,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.44599247,
+     "alongAtHalf": 4.013799,
+     "pressed": true,
+     "heightAtPress": 2.44599247,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.982885,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Refuse|Fly: flying on another source; land with that source's own command first.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000209,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61905956,
+       0.852348566,
+       -5.81012535
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=9 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000209,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 2186,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.48982072,
+     "alongAtHalf": 4.22356462,
+     "pressed": true,
+     "heightAtPress": 2.48982072,
+     "heightAtArrival": 2.48982072,
+     "alongAtArrival": 7.94905424,
+     "lastOrder": "Flight Tester|Diagonal|arrived while a press on the Wings action held the height; the height reached stands (2.5 m).",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": null,
+     "sourceAfter": null,
+     "groundedAfter": true
+    }
+   }
+  },
+  {
+   "name": "fly wrong icon: a press on the Fly command halfway through a Wings climb is refused and holds nothing: the climb arrives at the uninterrupted order's height with its own arrival message, and the click leaves the flight on the Wings",
+   "passed": true,
+   "data": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 21,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "Flight|KingmakerFlightFlyBuff|u3|5|299.042|True|False|True|True|-1627173504"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "slot": {
+     "placedByGame": false,
+     "placedByHarnessAt": 4
+    },
+    "sources": [
+     "BuffWingsDraconicRed",
+     "KingmakerFlightFlyBuff"
+    ],
+    "climbHeading": [
+     0.383,
+     -0.924
+    ],
+    "climbClearance": 1.0,
+    "unitsNear": [
+     "Baron|1.5",
+     "Baron|1.53"
+    ],
+    "spellUninterrupted": {
+     "source": "spell",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00002,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.614994,
+       0.852642059,
+       -5.777355
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00002,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1344,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.449175,
+     "alongAtHalf": 4.148105,
+     "pressed": false,
+     "heightAtPress": 2.449175,
+     "heightAtArrival": 4.4970293,
+     "alongAtArrival": 7.993939,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": null,
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.4970293,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "wings",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00114,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6864529,
+       0.398285031,
+       1.61613655
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=3 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00114,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1540,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.395112,
+     "alongAtHalf": 4.034575,
+     "pressed": true,
+     "heightAtPress": 2.395112,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.9762516,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": "Flight Tester|Refuse|Flight Tester: cannot land: flying on the Fly spell; land with its own Fly command first.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsUninterrupted": {
+     "source": "wings",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000091,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61541557,
+       0.8524914,
+       -5.797876
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=5 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000091,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1735,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.45926285,
+     "alongAtHalf": 4.04048967,
+     "pressed": false,
+     "heightAtPress": 2.45926285,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.99146271,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringWingsClimb": {
+     "source": "wings",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.001458,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6878805,
+       0.398174226,
+       1.59796715
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=7 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.001458,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1962,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.44599247,
+     "alongAtHalf": 4.013799,
+     "pressed": true,
+     "heightAtPress": 2.44599247,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.982885,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Refuse|Fly: flying on another source; land with that source's own command first.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000209,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61905956,
+       0.852348566,
+       -5.81012535
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=9 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000209,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 2186,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.48982072,
+     "alongAtHalf": 4.22356462,
+     "pressed": true,
+     "heightAtPress": 2.48982072,
+     "heightAtArrival": 2.48982072,
+     "alongAtArrival": 7.94905424,
+     "lastOrder": "Flight Tester|Diagonal|arrived while a press on the Wings action held the height; the height reached stands (2.5 m).",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": null,
+     "sourceAfter": null,
+     "groundedAfter": true
+    }
+   }
+  },
+  {
+   "name": "fly wrong icon: a press on the Fly command during its own climb still holds the height through the arrival, and its click lands the flight",
+   "passed": true,
+   "data": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 21,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "Flight|KingmakerFlightFlyBuff|u3|5|299.042|True|False|True|True|-1627173504"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "slot": {
+     "placedByGame": false,
+     "placedByHarnessAt": 4
+    },
+    "sources": [
+     "BuffWingsDraconicRed",
+     "KingmakerFlightFlyBuff"
+    ],
+    "climbHeading": [
+     0.383,
+     -0.924
+    ],
+    "climbClearance": 1.0,
+    "unitsNear": [
+     "Baron|1.5",
+     "Baron|1.53"
+    ],
+    "spellUninterrupted": {
+     "source": "spell",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00002,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.614994,
+       0.852642059,
+       -5.777355
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00002,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1344,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.449175,
+     "alongAtHalf": 4.148105,
+     "pressed": false,
+     "heightAtPress": 2.449175,
+     "heightAtArrival": 4.4970293,
+     "alongAtArrival": 7.993939,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": null,
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.4970293,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "wings",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00114,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6864529,
+       0.398285031,
+       1.61613655
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=3 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00114,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1540,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.395112,
+     "alongAtHalf": 4.034575,
+     "pressed": true,
+     "heightAtPress": 2.395112,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.9762516,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": "Flight Tester|Refuse|Flight Tester: cannot land: flying on the Fly spell; land with its own Fly command first.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsUninterrupted": {
+     "source": "wings",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000091,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61541557,
+       0.8524914,
+       -5.797876
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=5 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000091,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1735,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.45926285,
+     "alongAtHalf": 4.04048967,
+     "pressed": false,
+     "heightAtPress": 2.45926285,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.99146271,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringWingsClimb": {
+     "source": "wings",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.001458,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6878805,
+       0.398174226,
+       1.59796715
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=7 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.001458,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1962,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.44599247,
+     "alongAtHalf": 4.013799,
+     "pressed": true,
+     "heightAtPress": 2.44599247,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.982885,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Refuse|Fly: flying on another source; land with that source's own command first.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000209,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61905956,
+       0.852348566,
+       -5.81012535
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=9 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000209,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 2186,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.48982072,
+     "alongAtHalf": 4.22356462,
+     "pressed": true,
+     "heightAtPress": 2.48982072,
+     "heightAtArrival": 2.48982072,
+     "alongAtArrival": 7.94905424,
+     "lastOrder": "Flight Tester|Diagonal|arrived while a press on the Wings action held the height; the height reached stands (2.5 m).",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": null,
+     "sourceAfter": null,
+     "groundedAfter": true
+    }
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -7.6456,
+    0.3997,
+    -5.7657
+   ],
+   "view": [
+    -7.6456,
+    0.3997,
+    -5.7657
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.399686933,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -7.6456,
+    0.3997,
+    -5.7657
+   ],
+   "modelBoundsMinY": 0.254104257,
+   "modelBoundsMaxY": 2.26902771,
+   "modelLowestAboveSurface": -0.145582676
+  },
+  "restoreScreenEdgeScrolling": "done",
+  "landFlyWrongIcon": "done",
+  "restorePilotEquipment": "done",
+  "landBody-wizard": "done",
+  "removeWingsfly-wrong-icon": "done",
+  "stopAimInjector": "done",
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 0,
+   "partyHitPointsRestored": 0
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [
+   "Akiros Insmort",
+   "Jhod Kavken",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Kressle"
+  ],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": false,
+  "unloadAttempted": false,
+  "productActivationUndone": false,
+  "productActive": true,
+  "restoreProductActivation": "done",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "paused": false,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -7.6456,
+    0.3997,
+    -5.7657
+   ],
+   "view": [
+    -7.6456,
+    0.3997,
+    -5.7657
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.399686933,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -7.6456,
+    0.3997,
+    -5.7657
+   ],
+   "modelBoundsMinY": 0.254104257,
+   "modelBoundsMaxY": 2.26902771,
+   "modelLowestAboveSurface": -0.145582676
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": [
+   "05:25:14.637 altitude u1 altitude=1.716",
+   "05:25:14.720 altitude u1 altitude=1.8",
+   "05:25:14.761 altitude u1 altitude=1.884",
+   "05:25:14.805 altitude u1 altitude=1.969",
+   "05:25:14.846 altitude u1 altitude=2.054",
+   "05:25:14.888 altitude u1 altitude=2.139",
+   "05:25:14.931 altitude u1 altitude=2.224",
+   "05:25:14.971 altitude u1 altitude=2.31",
+   "05:25:15.013 altitude u1 altitude=2.395",
+   "05:25:15.102 altitude u1 altitude=2.517",
+   "05:25:15.142 altitude u1 altitude=2.639",
+   "05:25:15.182 altitude u1 altitude=2.758",
+   "05:25:15.222 altitude u1 altitude=2.878",
+   "05:25:15.262 altitude u1 altitude=3",
+   "05:25:15.303 altitude u1 altitude=3.122",
+   "05:25:15.343 altitude u1 altitude=3.244",
+   "05:25:15.383 altitude u1 altitude=3.366",
+   "05:25:15.425 altitude u1 altitude=3.488",
+   "05:25:15.466 altitude u1 altitude=3.609",
+   "05:25:15.508 altitude u1 altitude=3.731",
+   "05:25:15.549 altitude u1 altitude=3.853",
+   "05:25:15.591 altitude u1 altitude=3.975",
+   "05:25:15.632 altitude u1 altitude=4.097",
+   "05:25:15.674 altitude u1 altitude=4.211",
+   "05:25:15.716 altitude u1 altitude=4.307",
+   "05:25:15.758 altitude u1 altitude=4.385",
+   "05:25:15.799 altitude u1 altitude=4.446",
+   "05:25:15.841 altitude u1 altitude=4.5",
+   "05:25:17.717 released u1 altitude=0 (Landed)",
+   "05:25:19.660 takeoff u1 altitude=0.5",
+   "05:25:22.423 altitude u1 altitude=0.518",
+   "05:25:22.465 altitude u1 altitude=0.548",
+   "05:25:22.506 altitude u1 altitude=0.584",
+   "05:25:22.548 altitude u1 altitude=0.622",
+   "05:25:22.589 altitude u1 altitude=0.663",
+   "05:25:22.631 altitude u1 altitude=0.703",
+   "05:25:22.671 altitude u1 altitude=0.745",
+   "05:25:22.713 altitude u1 altitude=0.804",
+   "05:25:22.753 altitude u1 altitude=0.863",
+   "05:25:22.795 altitude u1 altitude=0.922",
+   "05:25:22.837 altitude u1 altitude=0.982",
+   "05:25:22.879 altitude u1 altitude=1.041",
+   "05:25:22.919 altitude u1 altitude=1.1",
+   "05:25:22.961 altitude u1 altitude=1.16",
+   "05:25:23.003 altitude u1 altitude=1.219",
+   "05:25:23.043 altitude u1 altitude=1.278",
+   "05:25:23.085 altitude u1 altitude=1.33",
+   "05:25:23.126 altitude u1 altitude=1.363",
+   "05:25:23.208 altitude u1 altitude=1.424",
+   "05:25:23.252 altitude u1 altitude=1.484",
+   "05:25:23.292 altitude u1 altitude=1.545",
+   "05:25:23.333 altitude u1 altitude=1.606",
+   "05:25:23.373 altitude u1 altitude=1.667",
+   "05:25:23.415 altitude u1 altitude=1.728",
+   "05:25:23.457 altitude u1 altitude=1.789",
+   "05:25:23.498 altitude u1 altitude=1.85",
+   "05:25:23.539 altitude u1 altitude=1.911",
+   "05:25:23.581 altitude u1 altitude=1.972",
+   "05:25:23.623 altitude u1 altitude=2.033",
+   "05:25:23.665 altitude u1 altitude=2.094",
+   "05:25:23.707 altitude u1 altitude=2.154",
+   "05:25:23.747 altitude u1 altitude=2.215",
+   "05:25:23.790 altitude u1 altitude=2.276",
+   "05:25:23.833 altitude u1 altitude=2.337",
+   "05:25:23.875 altitude u1 altitude=2.398",
+   "05:25:23.917 altitude u1 altitude=2.459",
+   "05:25:23.959 altitude u1 altitude=2.52",
+   "05:25:24.001 altitude u1 altitude=2.581",
+   "05:25:24.042 altitude u1 altitude=2.642",
+   "05:25:24.084 altitude u1 altitude=2.703",
+   "05:25:24.125 altitude u1 altitude=2.764",
+   "05:25:24.167 altitude u1 altitude=2.825",
+   "05:25:24.209 altitude u1 altitude=2.886",
+   "05:25:24.251 altitude u1 altitude=2.947",
+   "05:25:24.291 altitude u1 altitude=3.008",
+   "05:25:24.334 altitude u1 altitude=3.069",
+   "05:25:24.376 altitude u1 altitude=3.13",
+   "05:25:24.417 altitude u1 altitude=3.191",
+   "05:25:24.459 altitude u1 altitude=3.252",
+   "05:25:24.501 altitude u1 altitude=3.313",
+   "05:25:24.541 altitude u1 altitude=3.374",
+   "05:25:24.583 altitude u1 altitude=3.433",
+   "05:25:24.624 altitude u1 altitude=3.494",
+   "05:25:24.666 altitude u1 altitude=3.555",
+   "05:25:24.708 altitude u1 altitude=3.616",
+   "05:25:24.748 altitude u1 altitude=3.677",
+   "05:25:24.790 altitude u1 altitude=3.737",
+   "05:25:24.830 altitude u1 altitude=3.798",
+   "05:25:24.872 altitude u1 altitude=3.859",
+   "05:25:24.914 altitude u1 altitude=3.92",
+   "05:25:24.955 altitude u1 altitude=3.981",
+   "05:25:24.995 altitude u1 altitude=4.042",
+   "05:25:25.037 altitude u1 altitude=4.103",
+   "05:25:25.079 altitude u1 altitude=4.164",
+   "05:25:25.120 altitude u1 altitude=4.225",
+   "05:25:25.161 altitude u1 altitude=4.286",
+   "05:25:25.202 altitude u1 altitude=4.347",
+   "05:25:25.242 altitude u1 altitude=4.407",
+   "05:25:25.283 altitude u1 altitude=4.461",
+   "05:25:25.324 altitude u1 altitude=4.5",
+   "05:25:27.181 released u1 altitude=0 (Landed)",
+   "05:25:29.102 takeoff u1 altitude=0.5",
+   "05:25:31.831 altitude u1 altitude=0.525",
+   "05:25:31.872 altitude u1 altitude=0.558",
+   "05:25:31.911 altitude u1 altitude=0.596",
+   "05:25:31.951 altitude u1 altitude=0.636",
+   "05:25:31.992 altitude u1 altitude=0.677",
+   "05:25:32.056 altitude u1 altitude=0.718",
+   "05:25:32.095 altitude u1 altitude=0.778",
+   "05:25:32.135 altitude u1 altitude=0.836",
+   "05:25:32.175 altitude u1 altitude=0.896",
+   "05:25:32.215 altitude u1 altitude=0.955",
+   "05:25:32.255 altitude u1 altitude=1.015",
+   "05:25:32.295 altitude u1 altitude=1.075",
+   "05:25:32.336 altitude u1 altitude=1.134",
+   "05:25:32.378 altitude u1 altitude=1.195",
+   "05:25:32.420 altitude u1 altitude=1.255",
+   "05:25:32.461 altitude u1 altitude=1.315",
+   "05:25:32.502 altitude u1 altitude=1.375",
+   "05:25:32.545 altitude u1 altitude=1.435",
+   "05:25:32.586 altitude u1 altitude=1.495",
+   "05:25:32.628 altitude u1 altitude=1.556",
+   "05:25:32.668 altitude u1 altitude=1.616",
+   "05:25:32.710 altitude u1 altitude=1.675",
+   "05:25:32.752 altitude u1 altitude=1.715",
+   "05:25:32.835 altitude u1 altitude=1.776",
+   "05:25:32.876 altitude u1 altitude=1.837",
+   "05:25:32.917 altitude u1 altitude=1.898",
+   "05:25:32.958 altitude u1 altitude=1.958",
+   "05:25:33.000 altitude u1 altitude=2.019",
+   "05:25:33.040 altitude u1 altitude=2.08",
+   "05:25:33.081 altitude u1 altitude=2.141",
+   "05:25:33.122 altitude u1 altitude=2.202",
+   "05:25:33.163 altitude u1 altitude=2.263",
+   "05:25:33.205 altitude u1 altitude=2.324",
+   "05:25:33.246 altitude u1 altitude=2.385",
+   "05:25:33.287 altitude u1 altitude=2.446",
+   "05:25:33.369 altitude u1 altitude=2.507",
+   "05:25:33.409 altitude u1 altitude=2.567",
+   "05:25:33.450 altitude u1 altitude=2.627",
+   "05:25:33.490 altitude u1 altitude=2.688",
+   "05:25:33.530 altitude u1 altitude=2.749",
+   "05:25:33.570 altitude u1 altitude=2.81",
+   "05:25:33.611 altitude u1 altitude=2.871",
+   "05:25:33.651 altitude u1 altitude=2.932",
+   "05:25:33.692 altitude u1 altitude=2.992",
+   "05:25:33.735 altitude u1 altitude=3.053",
+   "05:25:33.776 altitude u1 altitude=3.114",
+   "05:25:33.817 altitude u1 altitude=3.175",
+   "05:25:33.860 altitude u1 altitude=3.235",
+   "05:25:33.901 altitude u1 altitude=3.296",
+   "05:25:33.944 altitude u1 altitude=3.357",
+   "05:25:33.985 altitude u1 altitude=3.418",
+   "05:25:34.027 altitude u1 altitude=3.479",
+   "05:25:34.069 altitude u1 altitude=3.54",
+   "05:25:34.111 altitude u1 altitude=3.601",
+   "05:25:34.153 altitude u1 altitude=3.662",
+   "05:25:34.196 altitude u1 altitude=3.723",
+   "05:25:34.237 altitude u1 altitude=3.784",
+   "05:25:34.279 altitude u1 altitude=3.845",
+   "05:25:34.320 altitude u1 altitude=3.906",
+   "05:25:34.364 altitude u1 altitude=3.967",
+   "05:25:34.405 altitude u1 altitude=4.028",
+   "05:25:34.449 altitude u1 altitude=4.089",
+   "05:25:34.490 altitude u1 altitude=4.15",
+   "05:25:34.533 altitude u1 altitude=4.211",
+   "05:25:34.574 altitude u1 altitude=4.272",
+   "05:25:34.613 altitude u1 altitude=4.332",
+   "05:25:34.655 altitude u1 altitude=4.393",
+   "05:25:34.696 altitude u1 altitude=4.451",
+   "05:25:34.738 altitude u1 altitude=4.5",
+   "05:25:36.595 released u1 altitude=0 (Landed)",
+   "05:25:38.451 takeoff u1 altitude=0.5",
+   "05:25:40.953 altitude u1 altitude=0.503",
+   "05:25:40.994 altitude u1 altitude=0.534",
+   "05:25:41.036 altitude u1 altitude=0.58",
+   "05:25:41.077 altitude u1 altitude=0.638",
+   "05:25:41.121 altitude u1 altitude=0.706",
+   "05:25:41.163 altitude u1 altitude=0.781",
+   "05:25:41.205 altitude u1 altitude=0.857",
+   "05:25:41.247 altitude u1 altitude=0.935",
+   "05:25:41.290 altitude u1 altitude=1.012",
+   "05:25:41.334 altitude u1 altitude=1.083",
+   "05:25:41.376 altitude u1 altitude=1.173",
+   "05:25:41.420 altitude u1 altitude=1.246",
+   "05:25:41.464 altitude u1 altitude=1.304",
+   "05:25:41.506 altitude u1 altitude=1.344",
+   "05:25:41.592 altitude u1 altitude=1.425",
+   "05:25:41.634 altitude u1 altitude=1.508",
+   "05:25:41.678 altitude u1 altitude=1.592",
+   "05:25:41.718 altitude u1 altitude=1.677",
+   "05:25:41.761 altitude u1 altitude=1.762",
+   "05:25:41.805 altitude u1 altitude=1.847",
+   "05:25:41.844 altitude u1 altitude=1.932",
+   "05:25:41.888 altitude u1 altitude=2.017",
+   "05:25:41.924 altitude u1 altitude=2.139",
+   "05:25:41.968 altitude u1 altitude=2.248",
+   "05:25:42.008 altitude u1 altitude=2.37",
+   "05:25:42.049 altitude u1 altitude=2.49",
+   "05:25:43.185 released u1 altitude=0 (Landed)"
+  ]
+ },
+ "stages": [
+  {
+   "label": "open-area",
+   "openArea": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.1,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 10.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.720968366,
+      "modelBoundsMaxY": 2.72479248,
+      "modelLowestAboveSurface": -0.131673574
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.705023944,
+      "modelBoundsMaxY": 2.66318965,
+      "modelLowestAboveSurface": -0.128859341
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "label": "fly-wrong-icon",
+   "record": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 21,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "Flight|KingmakerFlightFlyBuff|u3|5|299.042|True|False|True|True|-1627173504"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "slot": {
+     "placedByGame": false,
+     "placedByHarnessAt": 4
+    },
+    "sources": [
+     "BuffWingsDraconicRed",
+     "KingmakerFlightFlyBuff"
+    ],
+    "climbHeading": [
+     0.383,
+     -0.924
+    ],
+    "climbClearance": 1.0,
+    "unitsNear": [
+     "Baron|1.5",
+     "Baron|1.53"
+    ],
+    "spellUninterrupted": {
+     "source": "spell",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00002,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.614994,
+       0.852642059,
+       -5.777355
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00002,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1344,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.449175,
+     "alongAtHalf": 4.148105,
+     "pressed": false,
+     "heightAtPress": 2.449175,
+     "heightAtArrival": 4.4970293,
+     "alongAtArrival": 7.993939,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": null,
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.4970293,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "wings",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.00114,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6864529,
+       0.398285031,
+       1.61613655
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=3 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.00114,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1540,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.395112,
+     "alongAtHalf": 4.034575,
+     "pressed": true,
+     "heightAtPress": 2.395112,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.9762516,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "wingsClick": "Flight Tester|Refuse|Flight Tester: cannot land: flying on the Fly spell; land with its own Fly command first.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "KingmakerFlightFlyBuff#1",
+     "landed": "Flight Tester|Land|landed.",
+     "groundedAfter": true
+    },
+    "wingsUninterrupted": {
+     "source": "wings",
+     "pressOn": null,
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000091,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61541557,
+       0.8524914,
+       -5.797876
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=5 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000091,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1735,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.45926285,
+     "alongAtHalf": 4.04048967,
+     "pressed": false,
+     "heightAtPress": 2.45926285,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.99146271,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": false,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringWingsClimb": {
+     "source": "wings",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "flightSource": "BuffWingsDraconicRed#2",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.001458,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.6878805,
+       0.398174226,
+       1.59796715
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=7 discarded=0 | ABPath end node is another node (listed last: another), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.001458,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 1962,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.44599247,
+     "alongAtHalf": 4.013799,
+     "pressed": true,
+     "heightAtPress": 2.44599247,
+     "heightAtArrival": 4.5,
+     "alongAtArrival": 7.982885,
+     "lastOrder": "Flight Tester|Diagonal|arrived at 4.5 m.",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Refuse|Fly: flying on another source; land with that source's own command first.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": 4.5,
+     "sourceAfter": "BuffWingsDraconicRed#2",
+     "land": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 4.5,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "land ok"
+     },
+     "groundedAfter": true
+    },
+    "flyPressedDuringSpellClimb": {
+     "source": "spell",
+     "pressOn": "fly",
+     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "flightSource": "KingmakerFlightFlyBuff#1",
+     "heightStart": 0.5,
+     "preview": {
+      "active": true,
+      "target": 4.5,
+      "routeMetres": 8.000209,
+      "sequence": "Diagonal",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "4.5 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -7.61905956,
+       0.852348566,
+       -5.81012535
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=9 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "routeMetres": 8.000209,
+     "forecast": 4.5,
+     "capturedAtClick": true,
+     "commit": {
+      "committed": 1,
+      "refused": 0,
+      "lastOrder": "Flight Tester|Diagonal|climbing to 4.5 m on the way.",
+      "capturedAtClick": true,
+      "confirmFrame": 2186,
+      "pointerHeldOnClickFrames": true,
+      "ordersBefore": 0,
+      "moveOrders": 0
+     },
+     "moveOrders": 0,
+     "heightAtHalf": 2.48982072,
+     "alongAtHalf": 4.22356462,
+     "pressed": true,
+     "heightAtPress": 2.48982072,
+     "heightAtArrival": 2.48982072,
+     "alongAtArrival": 7.94905424,
+     "lastOrder": "Flight Tester|Diagonal|arrived while a press on the Wings action held the height; the height reached stands (2.5 m).",
+     "superseded": 0,
+     "supersededBy": null,
+     "released": true,
+     "flyClick": "Flight Tester|Land|landed.",
+     "wingsClick": "Flight Tester|TakeOff|Flight Tester: flying at 0.5 m.",
+     "heldChangeRefusals": 0,
+     "heightAfter": null,
+     "sourceAfter": null,
+     "groundedAfter": true
+    }
+   }
+  }
+ ]
+}

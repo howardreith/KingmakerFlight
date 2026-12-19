@@ -26,7 +26,7 @@
   "stackMatchesReceipt": true
  },
  "product": {
-  "assemblySha256": "ef28ca7657caba09f972578d04714105bae5f7b36161b1023d14e041dc894a3c",
+  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
   "active": true,
   "pilot": false,
   "destinations": false,
@@ -71,15 +71,15 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 454,
+    "frame": 458,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
-    "x": 20.248745,
+    "x": 20.2484,
     "y": 1.40839744,
-    "z": 8.75748348,
+    "z": 8.759639,
     "view": [
-     20.2487,
+     20.2484,
      1.4084,
-     8.7575
+     8.7596
     ],
     "carrier": 0.0,
     "support": 1.40839732,
@@ -112,24 +112,24 @@
    "name": "save: spell flight after return",
    "passed": true,
    "data": {
-    "writer": "20261218T200907Z-s13-air-absent-write",
-    "pid": 37040,
-    "startUtc": "2026-12-18T20:10:18.7250650Z",
-    "harness": "1b4d430f79256264ed622261771edaa9becb844bdc92158f3055881ce1db980a",
-    "firstFrame": 371,
-    "inputSha256": "1fea855bbe071434544388cc80babbbae29b178edc5b834cdc7d8a626d28959b",
-    "loadFrame": 371,
+    "writer": "20261219T044708Z-s13-air-absent-write",
+    "pid": 46700,
+    "startUtc": "2026-12-19T04:48:20.0747365Z",
+    "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+    "firstFrame": 377,
+    "inputSha256": "5dad5de1d60d1dcab31c3c67975daa4b1f27aa1c148c12605769c09b17378aa1",
+    "loadFrame": 377,
     "first": {
      "unit": "u1",
-     "frame": 454,
+     "frame": 458,
      "area": "0a89ba823d7eab045949d98cf22dcd2c",
-     "x": 20.248745,
+     "x": 20.2484,
      "y": 1.40839744,
-     "z": 8.75748348,
+     "z": 8.759639,
      "view": [
-      20.2487,
+      20.2484,
       1.4084,
-      8.7575
+      8.7596
      ],
      "carrier": 0.0,
      "support": 1.40839732,
@@ -154,7 +154,7 @@
     },
     "companion": {
      "unit": "u3",
-     "frame": 454,
+     "frame": 458,
      "area": "0a89ba823d7eab045949d98cf22dcd2c",
      "x": 19.625,
      "y": 1.410604,
@@ -185,18 +185,18 @@
      "hint": "Click to take off to 0.5 m. Free out of combat.",
      "ok": true
     },
-    "countedHash": "ea3ed6ce68bca1a1680e0577acf53b10158c8336d3bd20fde16305e0fe6ef558",
+    "countedHash": "8b7009895a37253e0cfb845f4e0f33e2e68909cdd1070b9f6edf9eb144d0a85d",
     "idle": {
      "unit": "u1",
-     "frame": 464,
+     "frame": 468,
      "area": "0a89ba823d7eab045949d98cf22dcd2c",
-     "x": 20.248745,
+     "x": 20.2484,
      "y": 1.40839744,
-     "z": 8.75748348,
+     "z": 8.759639,
      "view": [
-      20.2487,
+      20.2484,
       1.4084,
-      8.7575
+      8.7596
      ],
      "carrier": 0.0,
      "support": 1.40839732,
@@ -219,8 +219,80 @@
      "hint": null,
      "ok": true
     },
+    "stateRule": "archive-v1",
+    "inputState": {
+     "rule": "archive-v1",
+     "gameTime": "12:00:43.9250000",
+     "units": [
+      {
+       "unit": "u1",
+       "found": true,
+       "flyHeight": 0.0,
+       "position": {
+        "x": 20.2484,
+        "y": 1.40839744,
+        "z": 8.759639
+       },
+       "previous": {
+        "x": 20.2484,
+        "y": 1.40839744,
+        "z": 8.759639
+       }
+      },
+      {
+       "unit": "u3",
+       "found": true,
+       "flyHeight": 0.0,
+       "position": {
+        "x": 19.625,
+        "y": 1.410604,
+        "z": 17.625
+       },
+       "previous": {
+        "x": 19.625,
+        "y": 1.410604,
+        "z": 17.625
+       }
+      }
+     ],
+     "effects": [
+      {
+       "caster": "u8",
+       "casterLevel": 5,
+       "endTime": "12:05:36.7110000",
+       "active": true,
+       "suppressed": false,
+       "fromSpell": true
+      }
+     ],
+     "spellbook": {
+      "owner": "u8",
+      "known": 1,
+      "slots": 1,
+      "available": 0
+     }
+    },
+    "loadedAt": {
+     "gameTime": "12:00:44.9760000",
+     "effects": [
+      {
+       "caster": "u8",
+       "casterLevel": 5,
+       "endTime": "12:05:36.7110000",
+       "secondsLeft": 291.735,
+       "active": true,
+       "suppressed": false
+      }
+     ],
+     "spellbook": {
+      "owner": "u8",
+      "known": 1,
+      "slots": 1,
+      "available": 0
+     }
+    },
     "effectAfterLoad": [
-     "CallOfTheWild|FlyBuff|u8|5|291.401|True|False|True|True|2114075008"
+     "CallOfTheWild|FlyBuff|u8|5|291.35|True|False|True|True|-955781248"
     ],
     "shown": "6|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:51 left.|False",
     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
@@ -244,20 +316,20 @@
   }
  ],
  "trial": {
-  "writer": "20261218T200907Z-s13-air-absent-write",
-  "harness": "1b4d430f79256264ed622261771edaa9becb844bdc92158f3055881ce1db980a",
-  "inputSha256": "1fea855bbe071434544388cc80babbbae29b178edc5b834cdc7d8a626d28959b",
+  "writer": "20261219T044708Z-s13-air-absent-write",
+  "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+  "inputSha256": "5dad5de1d60d1dcab31c3c67975daa4b1f27aa1c148c12605769c09b17378aa1",
   "first": {
    "unit": "u1",
-   "frame": 454,
+   "frame": 458,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.248745,
+   "x": 20.2484,
    "y": 1.40839744,
-   "z": 8.75748348,
+   "z": 8.759639,
    "view": [
-    20.2487,
+    20.2484,
     1.4084,
-    8.7575
+    8.7596
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -282,7 +354,7 @@
   },
   "companion": {
    "unit": "u3",
-   "frame": 454,
+   "frame": 458,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 1.410604,
@@ -313,18 +385,18 @@
    "hint": "Click to take off to 0.5 m. Free out of combat.",
    "ok": true
   },
-  "countedHash": "ea3ed6ce68bca1a1680e0577acf53b10158c8336d3bd20fde16305e0fe6ef558",
+  "countedHash": "8b7009895a37253e0cfb845f4e0f33e2e68909cdd1070b9f6edf9eb144d0a85d",
   "idle": {
    "unit": "u1",
-   "frame": 464,
+   "frame": 468,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.248745,
+   "x": 20.2484,
    "y": 1.40839744,
-   "z": 8.75748348,
+   "z": 8.759639,
    "view": [
-    20.2487,
+    20.2484,
     1.4084,
-    8.7575
+    8.7596
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -347,23 +419,95 @@
    "hint": null,
    "ok": true
   },
+  "stateRule": "archive-v1",
+  "inputState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:43.9250000",
+   "units": [
+    {
+     "unit": "u1",
+     "found": true,
+     "flyHeight": 0.0,
+     "position": {
+      "x": 20.2484,
+      "y": 1.40839744,
+      "z": 8.759639
+     },
+     "previous": {
+      "x": 20.2484,
+      "y": 1.40839744,
+      "z": 8.759639
+     }
+    },
+    {
+     "unit": "u3",
+     "found": true,
+     "flyHeight": 0.0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:36.7110000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "loadedAt": {
+   "gameTime": "12:00:44.9760000",
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:36.7110000",
+     "secondsLeft": 291.735,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
   "effectAfterLoad": [
-   "CallOfTheWild|FlyBuff|u8|5|291.401|True|False|True|True|2114075008"
+   "CallOfTheWild|FlyBuff|u8|5|291.35|True|False|True|True|-955781248"
   ],
   "shown": "6|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:51 left.|False",
   "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
   "land": "Flight Tester|Land|landed.",
   "walk": {
    "unit": "u1",
-   "frame": 585,
+   "frame": 586,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.2549839,
+   "x": 20.2582645,
    "y": 1.40839744,
-   "z": 10.7253094,
+   "z": 10.7087536,
    "view": [
-    20.255,
+    20.2583,
     1.4084,
-    10.7253
+    10.7088
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -390,8 +534,8 @@
     1.4084,
     10.75
    ],
-   "distance": 1.96783578,
-   "endError": 0.0251886174,
+   "distance": 1.94913971,
+   "endError": 0.04206625,
    "finished": true
   },
   "requests": 0,
@@ -410,7 +554,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 591
+    "verifiedFrame": 592
    },
    {
     "unit": "u3",
@@ -421,7 +565,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 591
+    "verifiedFrame": 592
    },
    {
     "unit": "u8",
@@ -432,7 +576,7 @@
     "owned": null,
     "viewDelta": 0.0,
     "grounded": true,
-    "verifiedFrame": 591
+    "verifiedFrame": 592
    }
   ],
   "readParty": "done",
