@@ -2624,20 +2624,31 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-air-retry-write.cotw' { param($r) $s = @($r.trial.descentProbe.descent.samples); $s[6][5] = [double] $s[3][5] + 0.5 } 'a carrier that rose in the trace'
         Fails 's13-air-read.solo' { param($r) $s = @($r.trial.descent.samples); $s[-1][6] = 1.0; $s[-1][8] = 2 } 'a flight owned again after its release'
         Fails 's13-air-read.cotw' { param($r) $r.trial.descent.derived.maxStepError = 0.02 } 'a trace off the 3.048 m/s steps'
-        # Round 4's own records (R1-F3, the refusal-time probe, R1-F5): given the fields the round-4 harness writes, each real
-        # record passes; each requirement then bites through the normal verdict with every label kept.
+        # Round 4's own records (R1-F3, the refusal-time probe, R1-F5): given the fields the round-4 harness writes (by its own
+        # names: trial.dRound, unrelatedAtSave / unrelatedAtLoad per role, descentProbe requests/prepared, each teardown
+        # member's support, aboveSupport, viewAboveSupport, supported, ownedRead), each real record passes; each requirement
+        # then bites through the normal verdict with every label kept.
+        function Unrelated([string[]] $Roles) {
+            $spells = [pscustomobject]@{}; $bar = [pscustomobject]@{}; $fa = [pscustomobject]@{}
+            foreach ($role in $Roles) {
+                $spells | Add-Member -NotePropertyName $role -NotePropertyValue @('WizardSpellbook|1|magic-missile', 'WizardSpellbook|1|shield|available')
+                $bar | Add-Member -NotePropertyName $role -NotePropertyValue @('0|MechanicActionBarSlotItem|potion|ok', '3|FlyCommandSlot|fly|ok')
+                $fa | Add-Member -NotePropertyName $role -NotePropertyValue ([pscustomobject]@{ actions = @('3|FlyCommandSlot|fly'); count = 1 })
+            }
+            return [pscustomobject]@{ party = $Roles; spells = $spells; toolbar = $bar; flightActions = $fa }
+        }
         function Round4($Result) {
             $t = $Result.trial
             $t | Add-Member -NotePropertyName dRound -NotePropertyValue 4 -Force
-            $party = @(foreach ($a in 'first', 'companion', 'third') { if ($t.PSObject.Properties[$a] -and $t.$a.unit) { [string] $t.$a.unit } })
-            if ($party.Count -eq 0) { $party = @('u1') }
-            function Side { $spells = [pscustomobject]@{}; $bar = [pscustomobject]@{}
-                foreach ($u in $party) { $spells | Add-Member -NotePropertyName $u -NotePropertyValue @('MagicMissile', 'Shield'); $bar | Add-Member -NotePropertyName $u -NotePropertyValue @('attack', 'spell:MagicMissile', 'flight:command') }
-                [pscustomobject]@{ party = $party; spells = $spells; toolbar = $bar } }
-            $t | Add-Member -NotePropertyName unrelatedState -NotePropertyValue ([pscustomobject]@{ rule = 'unrelated-v1'; archive = (Side); live = (Side) }) -Force
+            $roles = @('recipient') + @(if ($t.PSObject.Properties['companion']) { 'companion' }) + @(if ($t.PSObject.Properties['third']) { 'wizard' })
+            if ($Result.scenario -cin @('s13-air-write', 's13-air-retry-write', 's13-air-absent-write')) { $t | Add-Member -NotePropertyName unrelatedAtSave -NotePropertyValue (Unrelated $roles) -Force }
+            if ($Result.scenario -cin @('s13-air-read', 's13-air-practice', 's13-air-return-read', 's13-air-absent-write')) { $t | Add-Member -NotePropertyName unrelatedAtLoad -NotePropertyValue (Unrelated $roles) -Force }
             if ($t.PSObject.Properties['descentProbe']) { $t.descentProbe | Add-Member -NotePropertyName requests -NotePropertyValue 0 -Force; $t.descentProbe | Add-Member -NotePropertyName prepared -NotePropertyValue 0 -Force }
-            $Result.teardown | Add-Member -NotePropertyName dRound -NotePropertyValue 4 -Force
-            foreach ($m in @($Result.teardown.participants)) { $m | Add-Member -NotePropertyName support -NotePropertyValue 0.0 -Force; $m | Add-Member -NotePropertyName onSupport -NotePropertyValue $true -Force }
+            foreach ($m in @($Result.teardown.participants)) {
+                $m | Add-Member -NotePropertyName support -NotePropertyValue 1.408 -Force; $m | Add-Member -NotePropertyName aboveSupport -NotePropertyValue 0.0 -Force
+                $m | Add-Member -NotePropertyName viewAboveSupport -NotePropertyValue 0.0 -Force; $m | Add-Member -NotePropertyName supported -NotePropertyValue $true -Force
+                $m | Add-Member -NotePropertyName ownedRead -NotePropertyValue 'done' -Force; $m | Add-Member -NotePropertyName ownedAtRelease -NotePropertyValue $null -Force
+            }
             return $Result
         }
         foreach ($name in $names) { $v = Verdict (Round4 (Load $name)); Assert-That ($v.passed) "the round-4 form of $name failed: $($v.problems -join '; ')" }
@@ -2650,18 +2661,31 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
         Round4Fails 's13-air-read.solo' { param($r) $r.trial.dRound = 5 } 'an altered round marker'
         Round4Fails 's13-air-write.cotw' { param($r) $r.trial.dRound = '4' } 'a round marker that is not a number'
-        Round4Fails 's13-air-read.cotw' { param($r) $r.trial.PSObject.Properties.Remove('unrelatedState') } 'a round-4 record without the unrelated state'
-        Round4Fails 's13-air-return-read.cotw' { param($r) $r.trial.unrelatedState.live.spells.($r.trial.first.unit) = @('MagicMissile') } 'an unrelated spell lost through the chain'
-        Round4Fails 's13-air-absent-write.cotw' { param($r) $r.trial.unrelatedState.archive.toolbar.($r.trial.first.unit) = @('attack', 'flight:command') } 'a toolbar shortcut lost through the removal'
-        Round4Fails 's13-air-write.solo' { param($r) $r.trial.unrelatedState.archive.party = @($r.trial.first.unit, $r.trial.companion.unit); $r.trial.unrelatedState.live.party = @($r.trial.first.unit, $r.trial.companion.unit) } 'a party without the Wizard'
-        Round4Fails 's13-air-practice.solo' { param($r) $u = $r.trial.first.unit; $r.trial.unrelatedState.archive.toolbar.$u = @('attack', 'flight:command', 'flight:command'); $r.trial.unrelatedState.live.toolbar.$u = @('attack', 'flight:command', 'flight:command') } 'a duplicated flight action'
+        Round4Fails 's13-air-read.cotw' { param($r) $r.trial.PSObject.Properties.Remove('unrelatedAtLoad') } 'a round-4 reader without its unrelated state'
+        Round4Fails 's13-air-write.solo' { param($r) $r.trial.PSObject.Properties.Remove('unrelatedAtSave') } 'a round-4 writer without its unrelated state'
+        Round4Fails 's13-air-absent-write.cotw' { param($r) $r.trial.PSObject.Properties.Remove('unrelatedAtSave') } 'a removal without its state at the save'
+        Round4Fails 's13-air-write.solo' { param($r) $r.trial.unrelatedAtSave.party = @('recipient', 'companion') } 'a party without the Wizard'
+        Round4Fails 's13-air-practice.solo' { param($r) $r.trial.unrelatedAtLoad.flightActions.recipient = [pscustomobject]@{ actions = @('3|FlyCommandSlot|fly', '5|FlyCommandSlot|fly'); count = 2 } } 'a duplicated flight action'
+        Round4Fails 's13-air-return-read.cotw' { param($r) $r.trial.unrelatedAtLoad.flightActions.recipient.count = 3 } 'a flight-action count that does not match its actions'
         Round4Fails 's13-air-retry-write.solo' { param($r) $r.trial.descentProbe.prepared = 1 } 'a prepared probe slot at the refusal'
         Round4Fails 's13-air-retry-write.cotw' { param($r) $r.trial.descentProbe.PSObject.Properties.Remove('requests') } 'a probe without its request count'
-        Round4Fails 's13-air-read.solo' { param($r) @($r.teardown.participants)[1].onSupport = $false } 'a companion not measured on its support'
-        Round4Fails 's13-air-write.cotw' { param($r) @($r.teardown.participants)[1].support = 1.5 } 'a companion whose entity is 1.5 m above its support'
-        Round4Fails 's13-air-read.cotw' { param($r) $m = @($r.teardown.participants)[0]; $m.read = 'failed: boom'; $m | Add-Member -NotePropertyName release -NotePropertyValue 'skipped' -Force; $m | Add-Member -NotePropertyName error -NotePropertyValue 'read: boom; ' -Force } 'a failed diagnostic read that skipped the release'
-        Round4Fails 's13-air-write.solo' { param($r) $m = @($r.teardown.participants)[1]; $m | Add-Member -NotePropertyName foreign -NotePropertyValue $true -Force; $m | Add-Member -NotePropertyName release -NotePropertyValue 'done' -Force } 'a foreign flight released'
-        Round4Fails 's13-air-write.cotw' { param($r) $r.teardown.dRound = 3 } 'an altered teardown marker'
+        Round4Fails 's13-air-read.solo' { param($r) @($r.teardown.participants)[1].supported = $false } 'a companion not verified on its support'
+        Round4Fails 's13-air-write.cotw' { param($r) @($r.teardown.participants)[1].aboveSupport = 1.5; @($r.teardown.participants)[1].viewAboveSupport = 1.5 } 'a companion whose view and entity agree 1.5 m above its support'
+        Round4Fails 's13-air-read.cotw' { param($r) $m = @($r.teardown.participants)[0]; $m.ownedRead = 'failed: boom'; $m.read = 'failed: boom'; $m | Add-Member -NotePropertyName error -NotePropertyValue 'read: boom; ' -Force } 'a failed diagnostic read that suppressed the release attempt'
+        Round4Fails 's13-air-write.solo' { param($r) $m = @($r.teardown.participants)[1]; $m | Add-Member -NotePropertyName foreign -NotePropertyValue 'airborne without a product flight: left as it is' -Force; $m | Add-Member -NotePropertyName release -NotePropertyValue 'done' -Force } 'a foreign flight released'
+        # Across the transfer: the reader's unrelated state against its writer's (Assert-UnrelatedTransfer in the save path).
+        $roles = @('recipient', 'companion', 'wizard')
+        Assert-UnrelatedTransfer 's13-air-read' (Unrelated $roles) (Unrelated $roles)
+        $lost = Unrelated $roles; $lost.spells.companion = @('WizardSpellbook|1|magic-missile')
+        Assert-Throws { Assert-UnrelatedTransfer 's13-air-read' (Unrelated $roles) $lost } 'spells changed' 'an unrelated spell lost through the save'
+        $bad = Unrelated $roles; $bad.toolbar.wizard = @('0|MechanicActionBarSlotItem|potion|bad', '3|FlyCommandSlot|fly|ok')
+        Assert-Throws { Assert-UnrelatedTransfer 's13-air-return-read' (Unrelated $roles) $bad } 'shortcuts changed' 'a shortcut no longer usable after the return'
+        $gone = Unrelated $roles; $gone.party = @('recipient', 'companion')
+        Assert-Throws { Assert-UnrelatedTransfer 's13-air-practice' (Unrelated $roles) $gone } 'party roles' 'a member missing after the load'
+        $flyGone = Unrelated $roles; $flyGone.toolbar.recipient = @('0|MechanicActionBarSlotItem|potion|ok'); $flyGone.flightActions.recipient = [pscustomobject]@{ actions = @(); count = 0 }
+        Assert-UnrelatedTransfer 's13-air-absent-write' (Unrelated $roles) $flyGone
+        Assert-Throws { Assert-UnrelatedTransfer 's13-air-read' (Unrelated $roles) $flyGone } 'flight actions' 'an ordinary reader that lost its Fly command'
+        Assert-Throws { Assert-UnrelatedTransfer 's13-air-read' $null (Unrelated $roles) } 'missing' 'a reader whose writer recorded no unrelated state'
         $saved = $script:RequireDRound4
         try {
             $script:RequireDRound4 = $true
@@ -2699,7 +2723,16 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # and s13-fly-realtime-open on each stack (tests/runtime/fixtures/s13d-controls), sanitized as the Stage A fixtures are.
         # (Set aside until those records exist: add them with sanitize_fixtures.py and insert this block after the Stage D one.)
         $dir = Join-Path $PSScriptRoot 'fixtures/s13d-controls'
-        function Load([string] $Name) { return Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        # The round-3 real-time records predate round 4's walk after the fallback (Codex R1-F7 of stage D): each is given that
+        # check's label (marked constructed; its data is read only from records carrying round 4's marker). Remove this when
+        # the fixtures are refreshed from round-4 runs.
+        function Load([string] $Name) {
+            $r = Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json
+            if ([string] $r.scenario -ceq 's13-fly-realtime-open' -and @($r.checks | Where-Object { ([string] $_.name).StartsWith('fly realtime walk:') }).Count -eq 0) {
+                $r.checks = @($r.checks) + @([pscustomobject]@{ name = 'fly realtime walk: constructed for the round-3 record'; passed = $true; data = [pscustomobject]@{ constructed = $true } })
+            }
+            return $r
+        }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
         function Verdict($Result) {
@@ -2774,6 +2807,10 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $setup = CheckData $Result 'fly controls setup:'
             $setup | Add-Member -NotePropertyName dRound -NotePropertyValue 4 -Force
             $instance = ($setup.effects[0] -split '\|')[9]
+            if ([string] $Result.scenario -ceq 's13-fly-realtime-open') {
+                $walk = @($Result.checks | Where-Object { ([string] $_.name).StartsWith('fly realtime walk:') })[0]
+                $walk.data = [pscustomobject]@{ walked = 3.0; inCombat = $true; turnBasedCombat = $false; grounded = $true; ownedHeight = $null }
+            }
             foreach ($c in @($Result.checks)) {
                 $n = [string] $c.name
                 if (-not ($n.StartsWith('destination ') -or $n.StartsWith('fly price table:') -or $n.StartsWith('pad order') -or $n.StartsWith('pad landing:') -or $n.StartsWith('fly realtime'))) { continue }
@@ -2794,6 +2831,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Round4CFails 's13-fly-pad-open.solo' { param($r) $d = CheckData $r 'pad order Diagonal:'; $d.PSObject.Properties.Remove('unit') } 'a gamepad order without its actor'
         Round4CFails 's13-fly-realtime-open.cotw' { param($r) $d = CheckData $r 'fly realtime refusal:'; $d.unit = 'u9' } 'a real-time refusal for another character'
         Round4CFails 's13-fly-controls-open.cotw' { param($r) (CheckData $r 'fly controls setup:').dRound = 3 } 'an altered controls marker'
+        Round4CFails 's13-fly-realtime-open.solo' { param($r) (CheckData $r 'fly realtime walk:').walked = 0.4 } 'no walk after the real-time fallback'
+        Round4CFails 's13-fly-realtime-open.cotw' { param($r) (CheckData $r 'fly realtime walk:').turnBasedCombat = $true } 'a walk measured after the combat turned turn-based'
 
     }
 

@@ -2776,9 +2776,10 @@ function Get-TrialTeardownProblems($Result) {
 
 # ---- Stage D round 4 (Codex D round 3: R1-F3, R1-F4, R1-F5, R2-F1): verdict rules ------------------------------------
 # The transition to the round-4 harness records. Round 4's harness writes 'dRound: 4' on the air trials' record
-# (trial.dRound), on their teardown (teardown.dRound) and on the Fly controls' setup check (data.dRound), together with the
-# fields only it records (trial.unrelatedState, descentProbe.requests/prepared, each teardown member's support and
-# onSupport, each control cell's unit and effectInstance). A record carrying the marker must carry them all. While the gate's
+# (trial.dRound, which also governs their teardown) and on the Fly controls' setup check (data.dRound), together with the
+# fields only it records (trial.unrelatedAtSave / unrelatedAtLoad, descentProbe.requests/prepared, each teardown member's
+# support, aboveSupport, viewAboveSupport and supported, each control cell's unit and effectInstance). A record carrying the
+# marker must carry them all. While the gate's
 # fixtures are the round-3 records, a record without the marker is judged by the round-3 rules; the commit that refreshes the
 # fixtures from round-4 runs sets this switch to $true, after which a record of these scenarios without the marker fails (the
 # Stage D self-test asserts the switch is on as soon as every s13d fixture carries the marker, so the transition cannot be
@@ -2853,40 +2854,42 @@ function Get-AirTraceProblems($Descent, $Serial, [string] $What) {
     return $p
 }
 
-# Round 4 (R1-F3): the unrelated state the removal chain must keep, read by the harness both from the archive and live (a
-# writer: its own archive and the live party at the save; a reader: its input archive and the live party after the load):
-# unrelatedState = { rule: 'unrelated-v1', archive: { party: [unit ids], spells: { unit: [spell ids] }, toolbar: { unit:
-# [action ids] } }, live: { the same } }. The archive and the live reading must be equal, the party must hold the trial's
-# recorded actors, and no unit's toolbar may hold an action twice (no duplicated flight action).
-function Get-AirUnrelatedProblems($t) {
-    $u = Get-RawProperty $t 'unrelatedState'
-    if ($null -eq $u -or [string] (Get-RawProperty $u 'rule') -cne 'unrelated-v1') { return @('air unrelated state: the round-4 record of the unrelated spells, toolbar actions and party (unrelated-v1) is missing') }
+# Round 4 (R1-F3): the unrelated state the save must leave untouched, recorded by the harness per role ('recipient',
+# 'companion', 'wizard'): { party: [roles], spells: { role: ['book|level|ability', 'book|level|ability|available|spent',
+# 'book|level|uses N'] }, toolbar: { role: ['index|type|identity|ok|bad'] }, flightActions: { role: { actions:
+# ['index|type|identity'], count } } }. A writer records it just before its save request ('unrelatedAtSave'), a cold reader
+# right after loading that archive ('unrelatedAtLoad'); the removal records both. Within a record: present, the trial's
+# roles in the party, each role's flight actions counted and never held twice. Across the transfer, the reader's load
+# against its writer's save (Assert-UnrelatedTransfer in FlightSaveTrials.ps1).
+function Get-UnrelatedShapeProblems($u, [string] $Key, $t) {
+    if ($null -eq $u) { return @("air unrelated state: $Key (the unrelated spells, shortcuts and flight actions per role) is missing") }
     $p = @()
-    function Canon($Side, [string] $Field) {
-        $o = Get-RawProperty $Side $Field
-        if ($null -eq $o) { return $null }
-        $lines = @(foreach ($prop in $o.PSObject.Properties) { $prop.Name + '=' + ((@(Get-SpellItems $o $prop.Name | ForEach-Object { [string] $_ }) | Sort-Object) -join ',') })
-        return (($lines | Sort-Object) -join ';')
+    $party = @(Get-SpellItems $u 'party' | ForEach-Object { [string] $_ })
+    # The trial's recorded actors by role: the recipient, the Wings companion and the grounded Wizard where the record has them.
+    foreach ($pair in @(@('first', 'recipient'), @('companion', 'companion'), @('third', 'wizard'))) {
+        if (($pair[0] -ceq 'first' -or $null -ne (Get-RawProperty $t $pair[0])) -and $party -cnotcontains $pair[1]) { $p += "air unrelated state: $Key does not hold the $($pair[1])" }
     }
-    $archive = Get-RawProperty $u 'archive'; $live = Get-RawProperty $u 'live'
-    $aParty = @(Get-SpellItems $archive 'party' | ForEach-Object { [string] $_ } | Sort-Object); $lParty = @(Get-SpellItems $live 'party' | ForEach-Object { [string] $_ } | Sort-Object)
-    if ($null -eq $archive -or $null -eq $live -or $aParty.Count -eq 0 -or ($aParty -join ',') -cne ($lParty -join ',')) { $p += 'air unrelated state: the party is not the same in the archive and live' }
-    foreach ($actor in 'first', 'companion', 'third') {
-        $unit = [string] (Get-OptionalValue $t @($actor, 'unit'))
-        if ($unit -and $aParty -cnotcontains $unit) { $p += "air unrelated state: the trial's $actor is not in the recorded party" }
+    foreach ($field in 'spells', 'toolbar', 'flightActions') {
+        $o = Get-RawProperty $u $field
+        foreach ($role in $party) { if ($null -eq $o -or $null -eq $o.PSObject.Properties[$role]) { $p += "air unrelated state: $Key has no $field for '$role'"; break } }
     }
-    foreach ($field in 'spells', 'toolbar') {
-        $a = Canon $archive $field; $l = Canon $live $field
-        if ($null -eq $a -or $null -eq $l -or $a -cne $l) { $p += "air unrelated state: the $field are not the same in the archive and live" }
-    }
-    foreach ($side in @($archive, $live)) {
-        $bar = Get-RawProperty $side 'toolbar'
-        if ($null -eq $bar) { continue }
-        foreach ($prop in $bar.PSObject.Properties) {
-            $items = @(Get-SpellItems $bar $prop.Name | ForEach-Object { [string] $_ })
-            if (@($items | Sort-Object -Unique).Count -ne $items.Count) { $p += "air unrelated state: $($prop.Name)'s toolbar holds an action twice"; break }
+    $fa = Get-RawProperty $u 'flightActions'
+    foreach ($role in $party) {
+        $entry = Get-RawProperty $fa $role
+        $actions = @(Get-SpellItems $entry 'actions' | ForEach-Object { [string] $_ })
+        $count = Get-RawProperty $entry 'count'
+        $kinds = @($actions | ForEach-Object { ($_ -split '\|', 2)[1] })
+        if (-not ($count -is [int] -or $count -is [long]) -or $count -ne $actions.Count -or @($kinds | Sort-Object -Unique).Count -ne $kinds.Count) {
+            $p += "air unrelated state: '$role' holds a flight action twice or its count is wrong in $Key"
         }
     }
+    return $p
+}
+
+function Get-AirUnrelatedProblems([string] $Scenario, $t) {
+    $p = @()
+    if ($Scenario -cin @('s13-air-write', 's13-air-retry-write', 's13-air-absent-write')) { $p += @(Get-UnrelatedShapeProblems (Get-RawProperty $t 'unrelatedAtSave') 'unrelatedAtSave' $t) }
+    if ($Scenario -cin @('s13-air-read', 's13-air-practice', 's13-air-return-read', 's13-air-absent-write')) { $p += @(Get-UnrelatedShapeProblems (Get-RawProperty $t 'unrelatedAtLoad') 'unrelatedAtLoad' $t) }
     return $p
 }
 
@@ -2896,7 +2899,7 @@ function Get-AirRound4Problems([string] $Scenario, $Result, [bool] $Cotw) {
     $state = Get-DRoundState $t 'air trial'
     $p = @(if ($state.problem) { $state.problem })
     if (-not $state.apply) { return $p }
-    $p += @(Get-AirUnrelatedProblems $t)
+    $p += @(Get-AirUnrelatedProblems $Scenario $t)
     if ($Scenario -ceq 's13-air-retry-write') {
         $probe = Get-RawProperty $t 'descentProbe'
         foreach ($n in 'requests', 'prepared') {
@@ -2907,26 +2910,33 @@ function Get-AirRound4Problems([string] $Scenario, $Result, [bool] $Cotw) {
     return $p
 }
 
-# Round 4 (R1-F5): a teardown member's measured support. Each member carries the height of its entity above its support
-# ('support', within 1 cm below to 5 cm above) and 'onSupport' true; a member grounded on the record but off its support or
-# with a carrier is contradictory; a failed diagnostic read still records its release attempt (never 'skipped'); a foreign
-# member's flight is left alone.
+# Round 4 (R1-F5): a teardown member's verified support, as the round-4 harness records it on every member: 'support' (the
+# floor's height), 'aboveSupport' and 'viewAboveSupport' (the entity and its view above it, each within 1 cm below to 5 cm
+# above) and 'supported' true; a member grounded on the record but unsupported or with a carrier is contradictory; a member
+# owned at the release, or whose ownership could not be read, records its guarded release attempt (a failed diagnostic
+# read never suppresses it); a 'foreign' member (airborne without a product flight) is left as it is. Applies to an air
+# trial carrying round 4's marker (trial.dRound).
 function Get-TeardownRound4Problems($Result) {
-    $td = Get-OptionalValue $Result @('teardown')
-    $state = Get-DRoundState $td 'teardown'
+    $state = Get-DRoundState (Get-OptionalValue $Result @('trial')) 'teardown'
     $p = @(if ($state.problem) { $state.problem })
     if (-not $state.apply) { return $p }
+    $td = Get-OptionalValue $Result @('teardown')
     foreach ($m in @(Get-SpellItems $td 'participants')) {
         $unit = [string] (Get-RawProperty $m 'unit')
-        $support = Get-RawProperty $m 'support'; $carrier = Get-RawProperty $m 'carrier'
-        $measured = ($support -is [double] -or $support -is [decimal] -or $support -is [int] -or $support -is [long]) -and [double] $support -ge -0.01 -and [double] $support -le 0.05
-        if (-not $measured -or (Get-RawProperty $m 'onSupport') -ne $true) { $p += "teardown: '$unit' was not measured on its support" }
-        if ((Get-RawProperty $m 'grounded') -eq $true -and ((Get-RawProperty $m 'onSupport') -ne $true -or -not ($carrier -is [ValueType]) -or [Math]::Abs([double] $carrier) -gt 0.001)) { $p += "teardown: '$unit' is recorded grounded but off its support or with a carrier" }
-        $foreign = (Get-RawProperty $m 'foreign') -eq $true
-        if ($foreign -and [string] (Get-RawProperty $m 'release') -ceq 'done') { $p += "teardown: the foreign flight of '$unit' was released" }
-        if (-not $foreign -and [string] (Get-RawProperty $m 'read') -cne 'done') {
-            $release = [string] (Get-RawProperty $m 'release')
-            if (-not $release -or $release -ceq 'skipped') { $p += "teardown: the failed read of '$unit' skipped its release attempt" }
+        $ok = $true
+        foreach ($n in 'aboveSupport', 'viewAboveSupport') {
+            $v = Get-RawProperty $m $n
+            if (-not ($v -is [double] -or $v -is [decimal] -or $v -is [int] -or $v -is [long]) -or [double] $v -lt -0.01 -or [double] $v -gt 0.05) { $ok = $false }
+        }
+        if (-not $ok -or -not ((Get-RawProperty $m 'support') -is [ValueType]) -or (Get-RawProperty $m 'supported') -ne $true) { $p += "teardown: '$unit' was not verified on its support (entity and view within 1 cm below to 5 cm above)" }
+        $carrier = Get-RawProperty $m 'carrier'
+        if ((Get-RawProperty $m 'grounded') -eq $true -and ((Get-RawProperty $m 'supported') -ne $true -or -not ($carrier -is [ValueType]) -or [Math]::Abs([double] $carrier) -gt 0.001)) { $p += "teardown: '$unit' is recorded grounded but unsupported or with a carrier" }
+        $foreign = [string] (Get-RawProperty $m 'foreign')
+        $release = [string] (Get-RawProperty $m 'release')
+        if ($foreign -and $release) { $p += "teardown: the foreign flight of '$unit' was not left as it is" }
+        $ownedKnown = [string] (Get-RawProperty $m 'ownedRead') -ceq 'done'
+        if (-not $foreign -and ((-not $ownedKnown) -or $null -ne (Get-RawProperty $m 'ownedAtRelease')) -and (-not $release -or $release -ceq 'skipped')) {
+            $p += "teardown: '$unit' (owned at the release, or its ownership unread) has no guarded release attempt"
         }
     }
     return $p
@@ -3131,6 +3141,7 @@ function Get-SpellProblems([string] $Scenario, $Result) {
         's13-fly-controls-pilot-open' { $problems += @(Get-FlyControlsProblems $Result $cotw $owner $true) }
         's13-fly-pad-open' { $problems += @(Get-FlyPadProblems $Result $cotw $owner) }
         's13-fly-realtime-open' { $problems += @(Get-FlyRealTimeProblems $Result $cotw $owner) }
+        's13-fly-crossing' { $problems += @(Get-FlyControlsSetupProblems $Result $cotw $owner) }
         's13-air-*' { $problems += @(Get-AirTrialProblems $Scenario $Result $cotw $owner) }
         's13-learn-*' {
             $trial = Get-OptionalValue $Result @('trial')
@@ -3503,6 +3514,14 @@ function Get-FlyRealTimeProblems($Result, [bool] $Cotw, [string] $Owner) {
     $se = if ($setupEffects.Count -eq 1) { Get-SpellEffect $setupEffects[0] } else { $null }
     if (-not $se -or -not $before -or -not $be -or $before.instance -cne $se.instance -or $be.instance -cne $se.instance) { $p += 'fly realtime: the spell''s instance is not the setup cast''s throughout' }
     $p += @(Get-FlyControlsRound4Problems $Result @('fly realtime start:', 'fly realtime refusal:', 'fly realtime to turn-based:', 'fly realtime from turn-based:'))
+    # Round 4 (Codex R1-F7 of stage D): after the fallback, a measured walk of about 3 m on the ground in the same real-time
+    # combat (required from records carrying round 4's marker; the round-3 records predate the cell).
+    if ((Get-DRoundMarker (Get-SpellCheckData $Result 'fly controls setup:')) -eq 4) {
+        $w = Get-SpellCheckData $Result 'fly realtime walk:'
+        $walked = Get-RawProperty $w 'walked'
+        if (-not ($walked -is [ValueType]) -or [double] $walked -lt 2.5 -or (Get-RawProperty $w 'inCombat') -ne $true -or (Get-RawProperty $w 'turnBasedCombat') -ne $false -or
+            (Get-RawProperty $w 'grounded') -ne $true -or $null -ne (Get-RawProperty $w 'ownedHeight')) { $p += 'fly realtime: the measured walk after the fallback (about 3 m on the ground in the same real-time combat) was not measured' }
+    }
     return $p
 }
 
@@ -4853,6 +4872,16 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly controls setup:' = 1; 'fly realtime start:' = 1; 'fly realtime refusal:' = 1; 'fly realtime to turn-based:' = 1; 'fly realtime from turn-based:' = 1
+        'fly realtime walk:' = 1
+    }
+    # Stage D round 4 (Codex R1-F7): the qualified high passage over real terrain (the throne room's chandelier crossing,
+    # TR2) on the Fly spell: the r01-throne-crossing cells, after the Wizard's cast.
+    's13-fly-crossing' = [ordered]@{
+        'product loaded and enabled' = 1; 'product carrier write hook ready' = 1; 'fixture is inside the isolated profile' = 1
+        'flight source:' = 1; 'fly controls setup:' = 1
+        'passage: loaded' = 1; 'passage: hover' = 1; 'passage: climb' = 1; 'passage: land' = 1; 'passage: walk' = 1
+        'passage: out refusal' = 1; 'passage: out descend' = 1; 'passage: out arrival' = 1; 'passage: out height' = 1; 'passage: out rise' = 1
+        'passage: back refusal' = 1; 'passage: back descend' = 1; 'passage: back arrival' = 1; 'passage: back height' = 1; 'passage: back rise' = 1
     }
     's13-spell-cast' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

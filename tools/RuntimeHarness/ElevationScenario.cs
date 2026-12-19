@@ -1809,6 +1809,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private void Check(string name, bool passed, JToken data)
         {
+            StampControlCell(name, data);
             var check = new JObject { ["name"] = name, ["passed"] = passed, ["data"] = data };
             checks.Add(check);
             evidence.Event("check", check);

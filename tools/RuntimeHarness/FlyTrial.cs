@@ -172,6 +172,10 @@ namespace KingmakerFlight.RuntimeHarness
             // The descent is already running (the spell ended before the save was asked for).
             yield return WatchDescent(flyer, descent, false, NoTrigger());
             SaveBoundary.Verify();
+            // The refused save's own counts (Codex R1-F4 of stage D, round 4): no request and no slot prepared for it.
+            probe["probes"] = SaveBoundary.Probes;
+            probe["requests"] = SaveBoundary.Requests;
+            probe["prepared"] = SaveBoundary.Prepared;
             RequireSave("descent save refused", SaveBoundary.Probes == 1 && SaveBoundary.Prepared == 0 && SaveBoundary.Requests == 0
                 && ((string)probe["message"] ?? "").Contains("land before saving") && (bool)probe["stillDescending"]
                 && (bool?)descent["grounded"] == true && ((string)descent["last"] ?? "").Contains("|Expired|"), probe);

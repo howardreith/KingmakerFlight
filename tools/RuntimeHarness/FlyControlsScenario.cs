@@ -60,6 +60,23 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WithSourceWatch(CombatGlide(a, b, pilot, destinations: true, flySpell: true), a, b, () => flySpellBuff);
         }
 
+        // The Fly controls' recipient and the setup cast's effect instance, stamped on each control cell's record (Codex R2-F1
+        // of stage D, round 4); null outside those scenarios.
+        private string controlsRecipient, controlsInstance;
+
+        private static readonly string[] ControlCellPrefixes = { "destination ", "fly price table:", "pad order", "pad landing:", "fly realtime" };
+
+        /// <summary>A control cell's record carries the recipient and the setup cast's instance it was measured on.</summary>
+        private void StampControlCell(string name, JToken data)
+        {
+            if (controlsRecipient == null || !ControlCellPrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal))) return;
+            foreach (JObject cell in data is JArray rows ? rows.OfType<JObject>() : data is JObject one ? new[] { one } : new JObject[0])
+            {
+                cell["unit"] = controlsRecipient;
+                cell["effectInstance"] = controlsInstance;
+            }
+        }
+
         private IEnumerator FlyPad(UnitEntityData a, UnitEntityData b)
         {
             var record = new JObject();
@@ -85,6 +102,10 @@ namespace KingmakerFlight.RuntimeHarness
             record["effects"] = new JArray(effects);
             record["grantedWings"] = wingsGrants.Count;
             record["groundedAfterCast"] = LandedState(a);
+            // Round 4 (Codex R2-F1 of stage D): from here every control cell names its actor and the bound effect instance.
+            record["dRound"] = 4;
+            controlsRecipient = a.UniqueId;
+            controlsInstance = effect != null && effect.Length >= 10 ? effect[9] : null;
             bool ok = wizard != null && effect != null && effect.Length >= 10 && effect[2] == wizard.UniqueId && effect[3] == "5"
                 && wingsGrants.Count == 0 && LandedState(a);
             Check("fly controls setup: a Wizard's Fly on the wingless main character at caster level 5 (one effect, its caster the Wizard), the recipient still on the ground", ok, record);

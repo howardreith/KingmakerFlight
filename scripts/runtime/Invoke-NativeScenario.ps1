@@ -118,6 +118,7 @@ try {
             $summary.saved = $transfer.observation
             $summary.other = $transfer.other
             $summary.third = $transfer.third
+            $summary.unrelated = $transfer.unrelated
             $summary.producerStart = $transfer.process
             $summary.transfer_sha256 = Copy-FixtureVerified $transfer.path (Join-Path $profile "Saved Games\$saveName") $transfer.sha256
         }
