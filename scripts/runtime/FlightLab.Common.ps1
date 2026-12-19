@@ -2004,6 +2004,18 @@ function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string]
         $dx = [double] $rows[$i][3] - $x0; $dz = [double] $rows[$i][4] - $z0
         $drift = [Math]::Max($drift, [Math]::Sqrt($dx * $dx + $dz * $dz))
     }
+    # The character's own height follows the flight (Codex R9-F3 of stage C): on every owned sample, from before the removal
+    # to the last owned one, the native carrier (column 5) and the measured height above the support (column 7, present: a
+    # missing support reads negative) agree with the owned height (column 6) within 1 cm (the native records agree within
+    # 0.0001 m and 0.0004 m): a stalled character or a frozen carrier cannot qualify on the requested trajectory alone.
+    for ($i = 0; $i -le $lastOwned; $i++) {
+        $own = [double] $rows[$i][6]
+        if ($own -lt 0) { continue }
+        if ([double] $rows[$i][7] -lt -0.01) { return @("descent: the $What lost its support observation before the release") }
+        if ([Math]::Abs([double] $rows[$i][5] - $own) -gt 0.01 -or [Math]::Abs([double] $rows[$i][7] - $own) -gt 0.01) {
+            return @("descent: the $What's native carrier or measured height did not follow the owned descent")
+        }
+    }
     $from = [double] $rows[$removal][6]
     $lastHeight = [double] $rows[$lastOwned][6]
     $finalDelta = if ($rows[$lastOwned][10] -eq $true) { 0.0 } else { [double] $rows[$lastOwned][1] }
@@ -2412,6 +2424,50 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         (Get-RawProperty $tp 'committed') -ne 0 -or (Get-RawProperty $tp 'settlementsAdded') -ne 0 -or -not (Test-DescentNumber $tpMoved) -or $tpMoved -lt 0 -or $tpMoved -ge 0.05 -or
         (Get-RawProperty $tp 'toggleAfter') -ne $true -or -not ([string] (Get-RawProperty $tp 'last')).Contains('|landed|')) {
         $p += 'descent: unpaused presses during the descent (Wings and Fly command, a measured step apart, refused with the descent''s reason; a press across the end refused as changed) were not measured'
+    }
+    # Complete source tokens on every real-time flight observation (Codex R9-F2 of stage C): the stack's Fly blueprint, '#',
+    # a positive integer; compared with their own kind only (never with effect instances or flight serials).
+    $tokenPattern = '^' + $buff + '#[1-9][0-9]*$'
+    $tokens = @(
+        foreach ($k in 'expiry', 'low', 'dispel', 'wings') { [pscustomobject]@{ where = "$k.bound"; value = Get-RawProperty (Get-RawProperty $Record $k) 'bound' } }
+        [pscustomobject]@{ where = 'wings.tokenBefore'; value = Get-RawProperty (Get-RawProperty $Record 'wings') 'tokenBefore' }
+        foreach ($k in 'tokenBefore', 'tokenAgain') { [pscustomobject]@{ where = "recast.$k"; value = Get-RawProperty (Get-RawProperty $Record 'recast') $k } }
+        foreach ($k in 'tokenBefore', 'tokenAfterTakeoff') { [pscustomobject]@{ where = "secondCaster.$k"; value = Get-RawProperty (Get-RawProperty $Record 'secondCaster') $k } }
+        foreach ($at in @(Get-SpellItems (Get-RawProperty $Record 'dispel') 'attempts')) { [pscustomobject]@{ where = 'dispel attempt boundBefore'; value = Get-RawProperty $at 'boundBefore' } }
+    )
+    foreach ($t in $tokens) { if ([string] $t.value -cnotmatch $tokenPattern) { $p += "descent: the source token $($t.where) is not complete (the stack's Fly, '#', a positive integer)" } }
+    # The dispel trace and both attempts (Codex R9-F2): the failed attempt leaves the same flight at its measured height, not
+    # descending, then the successful one starts the traced descent from that height, on the same flight and effect.
+    $dispelCell = Get-RawProperty $Record 'dispel'
+    $att = @(Get-SpellItems $dispelCell 'attempts')
+    $dBound = [string] (Get-RawProperty $dispelCell 'bound'); $dEffect = [string] (Get-RawProperty $dispelCell 'boundEffect')
+    $removalHeight = Get-RawProperty (Get-RawProperty $dispelCell 'derived') 'removalHeight'
+    if ($att.Count -ne 2 -or [string] (Get-RawProperty $att[0] 'boundBefore') -cne $dBound -or [string] (Get-RawProperty $att[0] 'boundAfter') -cne $dBound -or
+        [string] (Get-RawProperty $att[1] 'boundBefore') -cne $dBound -or [string] (Get-RawProperty $att[0] 'effectBefore') -cne $dEffect -or [string] (Get-RawProperty $att[1] 'effectBefore') -cne $dEffect -or
+        (Get-RawProperty $att[0] 'success') -ne $false -or (Get-RawProperty $att[0] 'descendingAfter') -ne $false -or (Get-RawProperty $att[0] 'heldAfterFailure') -ne $true -or
+        -not (Test-DescentNumber (Get-RawProperty $att[0] 'heightBefore')) -or -not (Test-DescentNumber (Get-RawProperty $att[0] 'heightAfter')) -or
+        -not (Test-Near (Get-RawProperty $att[0] 'heightAfter') ([double] (Get-RawProperty $att[0] 'heightBefore')) 0.01) -or
+        (Get-RawProperty $att[1] 'success') -ne $true -or (Get-RawProperty $att[1] 'descendingAfter') -ne $true -or -not (Test-DescentNumber (Get-RawProperty $att[1] 'heightBefore')) -or
+        -not (Test-Near (Get-RawProperty $att[1] 'heightBefore') ([double] (Get-RawProperty $att[0] 'heightAfter')) 0.01) -or
+        -not (Test-DescentNumber $removalHeight) -or -not (Test-Near $removalHeight ([double] (Get-RawProperty $att[1] 'heightBefore')) 0.05)) {
+        $p += 'descent: the dispel trace does not reconcile with its two attempts (the failed one holding the same flight at its measured height, the successful one starting the traced descent there)'
+    }
+    # The release reports are the recipient's (Codex R9-F2).
+    foreach ($k in 'secondCaster', 'helpless') {
+        if (-not (Test-RecipientClick (Get-RawProperty (Get-RawProperty $Record $k) 'last') $name)) { $p += "descent: the $k release report is not the recipient's" }
+    }
+    # A compulsory move goes on (Codex R9-F1 of stage C): the flyer out of direct control (frightened or panicked), moving when
+    # the spell ended, still moving afterwards, recorded as kept by the product, nothing refused, then landed.
+    $cm = Get-RawProperty $Record 'compulsory'
+    $cmAfter = Get-RawProperty $cm 'movedAfterRemoval'
+    $cmEffect = [string] (Get-RawProperty $cm 'effect')
+    if ($null -eq $cm -or (Get-RawProperty $cm 'onSpell') -ne $true -or (Get-RawProperty $cm 'shortened') -ne $true -or (Get-RawProperty $cm 'descending') -ne $true -or
+        -not ((Get-RawProperty $cm 'panicked') -eq $true -or (Get-RawProperty $cm 'directlyControllable') -eq $false) -or (Get-RawProperty $cm 'movingBeforeRemoval') -ne $true -or
+        -not (Test-DescentNumber $cmAfter) -or $cmAfter -le 0.3 -or (Get-RawProperty $cm 'compulsoryKept') -ne 1 -or (Get-RawProperty $cm 'movesRefused') -ne 0 -or
+        (Get-RawProperty $cm 'landed') -ne $true -or -not (Test-RecipientClick (Get-RawProperty $cm 'last') $name) -or -not ([string] (Get-RawProperty $cm 'last')).Contains('|landed|') -or
+        -not (Test-EffectIdentity $cmEffect) -or (Get-EffectBlueprint $cmEffect) -cne $buff -or (Get-EffectCaster $cmEffect) -cne $wizard -or
+        -not (Test-RecipientClick (Get-RawProperty $cm 'takeoff') $name)) {
+        $p += 'descent: a compulsory move underway at the spell''s end (left running by the descent, which still lands the flyer) was not measured'
     }
     return $p
 }
@@ -4161,7 +4217,7 @@ $script:RequiredChecks = @{
         # distinct requirements, so neither check can stand in for the other.
         'fly descent second caster' = 1; 'fly descent wings:' = 1
         'fly descent controls' = 1; 'fly descent helpless' = 1; 'fly descent interrupted' = 1; 'fly descent aim:' = 1; 'fly descent spell-only aim' = 1; 'fly descent wings action:' = 1
-        'fly descent unpaused press:' = 1
+        'fly descent unpaused press:' = 1; 'fly descent compulsory move:' = 1
     }
     's13-fly-descent-turn-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

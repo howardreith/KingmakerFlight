@@ -2148,7 +2148,22 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # Stage A and B fixtures are (unit ids become u1, u2..., consistently within a record).
         $dir = Join-Path $PSScriptRoot 'fixtures/s13c'
         # The fixtures are round 6's native records (with the unpaused toolbar presses).
-        function Load([string] $Name) { return Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        # Round 10 (Codex R9-F1 of stage C) added the compulsory-move cell, which the round-6 native records predate: until the
+        # round-10 native records replace these fixtures, each open-scenario record is given the cell's record and check as
+        # the round-10 harness writes them for a passing run (marked 'constructed'); nothing else in it changes.
+        function Round10($Result) {
+            $s = @($Result.stages | Where-Object { $_.label -like 'fly-descent*' })[0].record
+            if ([string] $Result.scenario -cne 's13-fly-descent-open' -or $null -ne $s.PSObject.Properties['compulsory']) { return $Result }
+            $n = [string] $s.flyerName
+            $e = ([string] $s.toolbarPress.effect) -split '\|'; $e[9] = '1357924680'
+            $s | Add-Member -NotePropertyName compulsory -NotePropertyValue ([pscustomobject]@{ constructed = $true; takeoff = "$n|TakeOff|flying at 0.5 m."; onSpell = $true
+                effect = ($e -join '|'); panicSetByHarness = $true; panicked = $true; directlyControllable = $false; movingBeforeRemoval = $true; shortened = $true; descending = $true
+                movedBeforeRemoval = 1.1; movedAfterRemoval = 1.6; movingAfterRemoval = $true; compulsoryKept = 1; movesRefused = 0; landed = $true
+                last = "$n|Expired|from 4.00|landed|game seconds 1.320|frames 34|expected 1.312"; directlyControllableAfter = $true }) -Force
+            $Result.checks = @($Result.checks) + @([pscustomobject]@{ name = 'fly descent compulsory move: constructed for the round-6 record'; passed = $true })
+            return $Result
+        }
+        function Load([string] $Name) { Round10 (Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json) }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
         function Verdict($Result) {
@@ -2344,6 +2359,29 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.dispel.boundEffect) -split '#')[1] } 'the toolbar cell on the dispel''s effect instance (Call of the Wild)'
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.helpless.effectBefore) -split '#')[1] } 'the toolbar cell on the helpless cell''s effect instance (Call of the Wild)'
         Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.dispel.boundEffect) -split '#')[1] } 'the toolbar cell on the dispel''s effect instance'
+        # (Codex R9-F2 of stage C) Real-time source tokens, the dispel's two attempts, the release reports' recipient.
+        foreach ($name in 's13-fly-descent-open.solo', 's13-fly-descent-open.cotw') {
+            Fails $name { param($r) $s = StageOf $r; $s.dispel.bound = $s.low.bound } "the low cell's token substituted into the dispel trace ($name)"
+            Fails $name { param($r) $d = (StageOf $r).dispel; $d.bound = ([string] $d.bound -split '#')[0] + '#' } "an empty dispel token counter ($name)"
+            Fails $name { param($r) $w = (StageOf $r).wings; $w.tokenBefore = ([string] $w.tokenBefore -split '#')[0] + '#x' } "a malformed Wings token ($name)"
+            Fails $name { param($r) (StageOf $r).dispel.attempts[0].PSObject.Properties.Remove('heightAfter') } "a failed dispel without its measured height ($name)"
+            Fails $name { param($r) $a = (StageOf $r).dispel.attempts[0]; $a.heightAfter = [double] $a.heightAfter - 1.5 } "a failed dispel whose flyer changed height ($name)"
+            Fails $name { param($r) (StageOf $r).dispel.attempts[0].descendingAfter = $true } "a failed dispel that started a descent ($name)"
+            Fails $name { param($r) $c = (StageOf $r).secondCaster; $c.last = ([string] $c.last) -replace '^[^|]*', 'Somebody Else' } "the replacement's release reported for another character ($name)"
+            Fails $name { param($r) $c = (StageOf $r).helpless; $c.last = ([string] $c.last) -replace '^[^|]*', 'Somebody Else' } "the helpless release reported for another character ($name)"
+        }
+        # (Codex R9-F3 of stage C) The character's own height and the native carrier follow the owned descent.
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).low; foreach ($row in @($d.samples)) { if ([double] $row[6] -ge 0) { $row[7] = 0.5 } } } 'a low trace whose measured height stays at 0.5 m until the release'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).expiry; $k = [int] $d.derived.samplesBeforeRemoval
+            foreach ($row in @($d.samples | Select-Object -Skip $k)) { if ([double] $row[6] -ge 0) { $row[5] = 9.0 } } } 'a frozen native carrier during the descent'
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).dispel; $k = [int] $d.derived.samplesBeforeRemoval; $row = @($d.samples)[$k + 5]; $row[5] = [double] $row[5] + 0.3 } 'a divergent native carrier sample'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).wings; $k = [int] $d.derived.samplesBeforeRemoval; $row = @($d.samples)[$k + 3]; $row[7] = -9.0 } 'a missing support observation during the owned descent'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).expiry; foreach ($row in @($d.samples)) { if ([double] $row[6] -ge 0) { $row[7] = 3.0 } } } 'a turn expiry whose measured height stays at its start'
+        # (Codex R9-F1 of stage C) A compulsory move goes on.
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('compulsory') } 'a missing compulsory-move record'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.movedAfterRemoval = 0.02; $c.movingAfterRemoval = $false } 'a compulsory move stopped at the removal'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).compulsory.compulsoryKept = 0 } 'a compulsory move the product did not keep'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.panicked = $false; $c.directlyControllable = $true } 'a move under the player''s direct control taken for a compulsory one'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 'abc' } 'a toolbar effect with a malformed instance'
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.toolbarPress.last = $s.wings.last } 'another descent''s landing report on the toolbar cell'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.last = ([string] $t.last) -replace '^[^|]*', 'Somebody Else' } 'the toolbar landing reported for another character'

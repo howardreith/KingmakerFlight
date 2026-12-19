@@ -636,6 +636,67 @@ namespace KingmakerFlight.RuntimeHarness
             yield return DescentAim(a, wizard, record, true);
             yield return DescentAim(a, wizard, record, false);
             yield return DescentToolbarPress(a, wizard, record);
+            yield return DescentCompulsoryMove(a, wizard, record);
+        }
+
+        /// <summary>
+        /// Codex R9-F1 of stage C: a compulsory move already underway when the bound effect ends (a frightened flyer out of
+        /// direct control, its fleeing move run as the game's fear controller runs it: test setup) is neither interrupted nor
+        /// stopped by the descent; the descent still lowers it to the ground. Only Flight's own orders and the player's own
+        /// moves stop at the removal (the controls cell).
+        /// </summary>
+        private IEnumerator DescentCompulsoryMove(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["compulsory"] = c;
+            yield return CastFlyAgain(wizard, a, c, "cast");
+            c["takeoff"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            product.TrySetAltitude(a, 4f);
+            yield return Seconds(1.5f);
+            c["onSpell"] = product.FlyingOnSpell(a);
+            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            a.Descriptor.State.AddCondition(UnitCondition.Frightened);
+            for (float w = 0f; w < 1f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
+            PropertyInfo panicked = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            c["panicSetByHarness"] = false;
+            if (!a.Descriptor.State.IsPanicked && panicked != null && panicked.GetSetMethod(true) != null)
+            {
+                panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+                c["panicSetByHarness"] = true;
+            }
+
+            c["panicked"] = a.Descriptor.State.IsPanicked;
+            c["directlyControllable"] = a.IsDirectlyControllable;
+            int kept = product.FlyDescentCompulsoryMovesKept, refused = product.FlyDescentMovesRefused;
+            Vector3 from = a.Position;
+            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + a.View.transform.forward * 9f), 0.3f));
+            for (float w = 0f; w < 1.5f && !(a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving); w += 0.05f) yield return Seconds(0.05f);
+            yield return Seconds(0.3f);
+            c["movingBeforeRemoval"] = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+            c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
+            for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
+            c["descending"] = product.FlyDescending(a);
+            Vector3 atRemoval = a.Position;
+            c["movedBeforeRemoval"] = (atRemoval - from).To2D().magnitude;
+            yield return Seconds(0.6f);
+            c["movedAfterRemoval"] = (a.Position - atRemoval).To2D().magnitude;
+            c["movingAfterRemoval"] = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+            c["compulsoryKept"] = product.FlyDescentCompulsoryMovesKept - kept;
+            c["movesRefused"] = product.FlyDescentMovesRefused - refused;
+            for (float w = 0f; w < 4f && (product.FlyDescending(a) || product.OwnedAltitude(a) != null); w += 0.05f) yield return Seconds(0.05f);
+            yield return Seconds(0.3f);
+            c["landed"] = product.OwnedAltitude(a) == null;
+            c["last"] = product.FlyDescentLast;
+            a.Commands.InterruptAll();
+            a.Descriptor.State.RemoveCondition(UnitCondition.Frightened);
+            if ((bool)c["panicSetByHarness"]) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { false });
+            yield return Seconds(0.5f);
+            c["directlyControllableAfter"] = a.IsDirectlyControllable;
+            Check("fly descent compulsory move: a compulsory move underway when the spell ends (a frightened flyer out of direct control) is neither interrupted nor stopped by the descent, which still lowers it to the ground",
+                (bool)c["onSpell"] && (bool)c["shortened"] && (bool)c["descending"] && ((bool)c["panicked"] || !(bool)c["directlyControllable"]) && (bool)c["movingBeforeRemoval"]
+                && (float)c["movedAfterRemoval"] > 0.3f && (int)c["compulsoryKept"] == 1 && (int)c["movesRefused"] == 0 && (bool)c["landed"]
+                && ((string)c["last"] ?? "").Contains("|landed|"), c);
         }
 
         /// <summary>
