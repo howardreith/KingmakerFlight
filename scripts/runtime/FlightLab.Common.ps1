@@ -2914,13 +2914,20 @@ function Get-AirRound4Problems([string] $Scenario, $Result, [bool] $Cotw) {
 # floor's height), 'aboveSupport' and 'viewAboveSupport' (the entity and its view above it, each within 1 cm below to 5 cm
 # above) and 'supported' true; a member grounded on the record but unsupported or with a carrier is contradictory; a member
 # owned at the release, or whose ownership could not be read, records its guarded release attempt (a failed diagnostic
-# read never suppresses it); a 'foreign' member (airborne without a product flight) is left as it is. Applies to an air
-# trial carrying round 4's marker (trial.dRound).
+# read never suppresses it); a 'foreign' member (airborne without a product flight) is left as it is. A run with Flight
+# absent has no product owner: no product read, release or foreign flight, every member grounded on its measured support.
+# Applies to an air trial carrying round 4's marker (trial.dRound).
+# The air trials that run with Flight absent by design (no product, so no ownership and no guarded release).
+$script:ProductAbsentScenarios = @('s13-air-absent-write')
+
 function Get-TeardownRound4Problems($Result) {
     $state = Get-DRoundState (Get-OptionalValue $Result @('trial')) 'teardown'
     $p = @(if ($state.problem) { $state.problem })
     if (-not $state.apply) { return $p }
     $td = Get-OptionalValue $Result @('teardown')
+    # A run with Flight absent (the product records itself absent) has no product owner; only the removal runs that way.
+    $absent = (Get-OptionalValue $Result @('product', 'absent')) -eq $true
+    if ($absent -and [string] $Result.scenario -cnotin $script:ProductAbsentScenarios) { $p += "teardown: the product is absent in $($Result.scenario), which needs Flight" }
     foreach ($m in @(Get-SpellItems $td 'participants')) {
         $unit = [string] (Get-RawProperty $m 'unit')
         $ok = $true
@@ -2933,6 +2940,15 @@ function Get-TeardownRound4Problems($Result) {
         if ((Get-RawProperty $m 'grounded') -eq $true -and ((Get-RawProperty $m 'supported') -ne $true -or -not ($carrier -is [ValueType]) -or [Math]::Abs([double] $carrier) -gt 0.001)) { $p += "teardown: '$unit' is recorded grounded but unsupported or with a carrier" }
         $foreign = [string] (Get-RawProperty $m 'foreign')
         $release = [string] (Get-RawProperty $m 'release')
+        if ($absent) {
+            # With Flight absent there is no product, so no ownership to read and nothing to release: every member grounded on
+            # its measured support with no product read, release or foreign write recorded.
+            if ($release -or $null -ne $m.PSObject.Properties['released'] -or $null -ne $m.PSObject.Properties['ownedRead'] -or $null -ne $m.PSObject.Properties['ownedAtRelease'] -or
+                $null -ne (Get-RawProperty $m 'ownedBefore') -or $null -ne (Get-RawProperty $m 'owned') -or $foreign -or (Get-RawProperty $m 'grounded') -ne $true) {
+                $p += "teardown: '$unit' in a run without Flight records a product read, a release or a foreign flight, or is not grounded"
+            }
+            continue
+        }
         if ($foreign -and $release) { $p += "teardown: the foreign flight of '$unit' was not left as it is" }
         $ownedKnown = [string] (Get-RawProperty $m 'ownedRead') -ceq 'done'
         if (-not $foreign -and ((-not $ownedKnown) -or $null -ne (Get-RawProperty $m 'ownedAtRelease')) -and (-not $release -or $release -ceq 'skipped')) {

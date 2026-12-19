@@ -2644,10 +2644,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             if ($Result.scenario -cin @('s13-air-write', 's13-air-retry-write', 's13-air-absent-write')) { $t | Add-Member -NotePropertyName unrelatedAtSave -NotePropertyValue (Unrelated $roles) -Force }
             if ($Result.scenario -cin @('s13-air-read', 's13-air-practice', 's13-air-return-read', 's13-air-absent-write')) { $t | Add-Member -NotePropertyName unrelatedAtLoad -NotePropertyValue (Unrelated $roles) -Force }
             if ($t.PSObject.Properties['descentProbe']) { $t.descentProbe | Add-Member -NotePropertyName requests -NotePropertyValue 0 -Force; $t.descentProbe | Add-Member -NotePropertyName prepared -NotePropertyValue 0 -Force }
+            # The removal runs with Flight absent: no product, so its members carry no ownership read (as the harness records it).
+            $absent = (Get-OptionalValue $Result @('product', 'absent')) -eq $true
             foreach ($m in @($Result.teardown.participants)) {
                 $m | Add-Member -NotePropertyName support -NotePropertyValue 1.408 -Force; $m | Add-Member -NotePropertyName aboveSupport -NotePropertyValue 0.0 -Force
                 $m | Add-Member -NotePropertyName viewAboveSupport -NotePropertyValue 0.0 -Force; $m | Add-Member -NotePropertyName supported -NotePropertyValue $true -Force
-                $m | Add-Member -NotePropertyName ownedRead -NotePropertyValue 'done' -Force; $m | Add-Member -NotePropertyName ownedAtRelease -NotePropertyValue $null -Force
+                if (-not $absent) { $m | Add-Member -NotePropertyName ownedRead -NotePropertyValue 'done' -Force; $m | Add-Member -NotePropertyName ownedAtRelease -NotePropertyValue $null -Force }
             }
             return $Result
         }
@@ -2673,6 +2675,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Round4Fails 's13-air-write.cotw' { param($r) @($r.teardown.participants)[1].aboveSupport = 1.5; @($r.teardown.participants)[1].viewAboveSupport = 1.5 } 'a companion whose view and entity agree 1.5 m above its support'
         Round4Fails 's13-air-read.cotw' { param($r) $m = @($r.teardown.participants)[0]; $m.ownedRead = 'failed: boom'; $m.read = 'failed: boom'; $m | Add-Member -NotePropertyName error -NotePropertyValue 'read: boom; ' -Force } 'a failed diagnostic read that suppressed the release attempt'
         Round4Fails 's13-air-write.solo' { param($r) $m = @($r.teardown.participants)[1]; $m | Add-Member -NotePropertyName foreign -NotePropertyValue 'airborne without a product flight: left as it is' -Force; $m | Add-Member -NotePropertyName release -NotePropertyValue 'done' -Force } 'a foreign flight released'
+        # A run with Flight absent (product absent by design): no product read, release or foreign write, every member grounded.
+        Round4Fails 's13-air-absent-write.cotw' { param($r) @($r.teardown.participants)[0] | Add-Member -NotePropertyName release -NotePropertyValue 'done' -Force } 'a run without Flight that claims a release'
+        Round4Fails 's13-air-absent-write.cotw' { param($r) @($r.teardown.participants)[1] | Add-Member -NotePropertyName ownedRead -NotePropertyValue 'done' -Force } 'a run without Flight that read a product ownership'
+        Round4Fails 's13-air-absent-write.cotw' { param($r) @($r.teardown.participants)[2] | Add-Member -NotePropertyName foreign -NotePropertyValue 'airborne without a product flight: left as it is' -Force } 'a run without Flight with a foreign flight'
+        Round4Fails 's13-air-absent-write.cotw' { param($r) @($r.teardown.participants)[0].supported = $false } 'a run without Flight with a member off its support'
+        Round4Fails 's13-air-read.solo' { param($r) $r.product = [pscustomobject]@{ absent = $true } } 'a run that needs Flight recording the product absent'
         # Across the transfer: the reader's unrelated state against its writer's (Assert-UnrelatedTransfer in the save path).
         $roles = @('recipient', 'companion', 'wizard')
         Assert-UnrelatedTransfer 's13-air-read' (Unrelated $roles) (Unrelated $roles)
