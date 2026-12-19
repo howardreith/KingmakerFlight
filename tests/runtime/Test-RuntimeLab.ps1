@@ -2147,7 +2147,26 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # The positive fixtures are Stage C's native records of both stacks (tests/runtime/fixtures/s13c), sanitized as the
         # Stage A and B fixtures are (unit ids become u1, u2..., consistently within a record).
         $dir = Join-Path $PSScriptRoot 'fixtures/s13c'
-        function Load([string] $Name) { Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        # Round 6 (Codex R1-F2 of stage C, round 5) added the unpaused toolbar presses, which the round-5 native records predate:
+        # until the round-6 native records replace these fixtures, each open-scenario record is given the cell's record and
+        # check as the round-6 harness writes them for a passing run (marked 'constructed'); nothing else in it changes.
+        function Round6($Result) {
+            $s = @($Result.stages | Where-Object { $_.label -like 'fly-descent*' })[0].record
+            if ([string] $Result.scenario -cne 's13-fly-descent-open' -or $null -ne $s.PSObject.Properties['toolbarPress']) { return $Result }
+            $n = [string] $s.flyerName
+            $press = { param($click) [pscustomobject]@{ slot = $true; toggleBefore = $true; descendingAtPress = $true; heightAtPress = 6.2; pressHandled = $true; heightAtRelease = 6.1
+                step = 0.1; descendingAtRelease = $true; released = $true; click = $click; clickChanged = $true; heldRefusals = 0; toggleAfter = $true } }
+            $s | Add-Member -NotePropertyName toolbarPress -NotePropertyValue ([pscustomobject]@{ constructed = $true; onSpell = $true; shortened = $true; descending = $true; paused = $false
+                wings = (& $press "$n|Refuse|$n`: cannot land: the Fly spell has ended: the character is drifting down to the ground.")
+                fly = (& $press "$n|Busy|the Fly spell has ended: the character is drifting down to the ground")
+                acrossEnd = [pscustomobject]@{ slot = $true; descendingAtPress = $true; heightAtPress = 1.0; pressHandled = $true; descendingAtRelease = $false; heightAtRelease = $null; released = $true
+                    click = "$n|HeldActionChanged|$n`: what the Wings button would do changed while it was held; nothing was done. Click it again."; clickChanged = $true; heldRefusals = 1; groundedAfter = $true }
+                committed = 0; settlementsAdded = 0; moved = 0.0; toggleAfter = $true; last = "$n|Expired|from 7.00|landed|game seconds 2.297|frames 58|expected 2.297" }) -Force
+            $s.descentRound = 6
+            $Result.checks = @($Result.checks) + @([pscustomobject]@{ name = 'fly descent unpaused press: constructed for the round-5 record'; passed = $true })
+            return $Result
+        }
+        function Load([string] $Name) { Round6 (Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json) }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
         function Verdict($Result) {
@@ -2286,29 +2305,41 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.probe.allowed = $true } 'an allowed aim probe'
         Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $o.beforeOrder.settlements = 0; $o.beforeRemoval.settlements = 1; $o.atSettlement.settlements = 2; $o.afterLanding.settlements = 2 } 'settlement counts 0, 1, 2, 2'
         Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).order.beforeRemoval.PSObject.Properties.Remove('settlements') } 'a missing settlement count'
-        # Round-5 records (descentRound = 5): each trace's flight serial at its start and the Wings action during the descent.
-        function Round5($Result) {
-            $s = StageOf $Result
-            $s | Add-Member -NotePropertyName descentRound -NotePropertyValue 5 -Force
-            foreach ($k in 'expiry', 'low', 'dispel', 'wings') {
-                $serial = @($s.$k.samples | Where-Object { [long] $_[8] -ge 0 })[0][8]
-                $s.$k | Add-Member -NotePropertyName serialAtStart -NotePropertyValue ([long] $serial) -Force
-            }
-            $click = [pscustomobject]@{ pressHandled = $true; released = $true; flyClick = $null; wingsClick = "$($s.flyerName)|Refuse|the Fly spell has ended: the character is drifting down to the ground" }
-            $s.aim | Add-Member -NotePropertyName wingsAction -NotePropertyValue ([pscustomobject]@{ slot = $true; toggleBefore = $true; toggleAfter = $true
-                hint = 'Wings: refused: the Fly spell has ended: the character is drifting down to the ground.'; hover = [pscustomobject]@{ handled = $true; hint = $null; drawn = $null }
-                clickBefore = $null; click = $click; height = [double] $s.aim.heightAtPause; descending = $true; onSpell = $true }) -Force
-        }
-        foreach ($name in 's13-fly-descent-open.solo', 's13-fly-descent-open.cotw') {
-            $r = Load $name; Round5 $r; $v = Verdict $r
-            Assert-That ($v.passed) "a round-5 form of $name failed the verdict: $($v.problems -join '; ')"
-        }
-        Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $s | Add-Member -NotePropertyName descentRound -NotePropertyValue 5 -Force; foreach ($k in 'expiry', 'low', 'dispel', 'wings') { $s.$k.PSObject.Properties.Remove('serialAtStart') }; $s.aim.PSObject.Properties.Remove('wingsAction') } 'a round-5 record without its serials or Wings action'
-        Fails 's13-fly-descent-open.cotw' { param($r) Round5 $r; (StageOf $r).wings.serialAtStart = [long] (StageOf $r).wings.serialAtStart + 1 } 'a trace of another flight than its cell began with'
-        Fails 's13-fly-descent-open.solo' { param($r) Round5 $r; (StageOf $r).aim.wingsAction.click.wingsClick = 'Flight Tester|Land|landed.' } 'a Wings click that landed during the descent'
-        Fails 's13-fly-descent-open.cotw' { param($r) Round5 $r; (StageOf $r).aim.wingsAction.hint = 'Wings: refused: flying on the Fly spell; land with its own Fly command first.' } 'a Wings hint without the descent''s reason'
-        Fails 's13-fly-descent-open.solo' { param($r) Round5 $r; (StageOf $r).aim.wingsAction.toggleAfter = $false } 'a Wings toggle changed during the descent'
-        Fails 's13-fly-descent-open.cotw' { param($r) Round5 $r; (StageOf $r).aim.wingsAction.height = [double] (StageOf $r).aim.heightAtPause - 0.5 } 'a height change during the paused Wings click'
+        # (Codex R5-F1 of stage C) The two Wings checks are separate requirements, and the round's evidence is required on every
+        # record: no marker selects a weaker path.
+        $r = Load 's13-fly-descent-open.solo'
+        $r.checks = @($r.checks | Where-Object { -not ([string] $_.name).StartsWith('fly descent wings:') })
+        $v = Verdict $r
+        Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -ceq 'required check missing: fly descent wings:' }).Count -eq 1) 'the Wings-expiry check omitted while the Wings-action check remains passed the verdict'
+        $r = Load 's13-fly-descent-open.cotw'
+        $r.checks = @($r.checks | Where-Object { -not ([string] $_.name).StartsWith('fly descent wings action:') })
+        $v = Verdict $r
+        Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -ceq 'required check missing: fly descent wings action:' }).Count -eq 1) 'the Wings-action check omitted while the Wings-expiry check remains passed the verdict'
+        Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $s.PSObject.Properties.Remove('descentRound'); foreach ($k in 'expiry', 'low', 'dispel', 'wings') { $s.$k.PSObject.Properties.Remove('serialAtStart') }; $s.aim.PSObject.Properties.Remove('wingsAction') } 'a record without its round, serials or Wings action'
+        Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.descentRound = 4; $s.aim.PSObject.Properties.Remove('wingsAction') } 'an earlier round without its Wings action'
+        Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $s.descentRound = 4 } 'an altered round'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).dispel.PSObject.Properties.Remove('serialAtStart') } 'a cell without its serial at start'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).wings.serialAtStart = [long] (StageOf $r).wings.serialAtStart + 1 } 'a trace of another flight than its cell began with'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.wingsAction.click.wingsClick = 'Flight Tester|Land|landed.' } 'a Wings click that landed during the descent'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.wingsAction.hint = 'Wings: refused: flying on the Fly spell; land with its own Fly command first.' } 'a Wings hint without the descent''s reason'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.wingsAction.toggleAfter = $false } 'a Wings toggle changed during the descent'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.wingsAction.height = [double] (StageOf $r).aim.heightAtPause - 0.5 } 'a height change during the paused Wings click'
+        # (Codex R1-F11 of stage C, round 5) The flight's serial on the owned descent itself, and the replacement effects.
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).expiry; $k = [int] $d.derived.samplesBeforeRemoval
+            foreach ($row in @($d.samples | Select-Object -Skip $k)) { if ([double] $row[6] -ge 0) { $row[8] = -1 } } } 'the no-flight sentinel throughout the owned descent, the serials valid before the removal'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).low; $k = [int] $d.derived.samplesBeforeRemoval; $row = @($d.samples)[$k + 2]; $row[8] = [long] $row[8] + 7 } 'another serial within the owned descent'
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).dispel; $last = @($d.samples)[-1]; $last[8] = 3 } 'a serial after the release'
+        Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.secondCaster.effectBefore = $s.recast.effectBefore } 'the earlier same-caster effect substituted before the replacement'
+        Fails 's13-fly-descent-open.solo' { param($r) $w = (StageOf $r).wings; $w.effect = Field $w.effect 2 ((StageOf $r).secondCaster.firstCaster) } 'a contradictory Wings effect caster'
+        # (Codex R1-F2 of stage C, round 5) Unpaused presses across descent steps on both toolbar actions.
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('toolbarPress') } 'a missing toolbar press record'
+        Fails 's13-fly-descent-open.solo' { param($r) $w = (StageOf $r).toolbarPress.wings; $w.step = 0.01; $w.heightAtRelease = [double] $w.heightAtPress - 0.01 } 'a press and release without a measured descent step'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.wings.heldRefusals = 1 } 'a Wings press refused as changed during the descent'
+        Fails 's13-fly-descent-open.solo' { param($r) $f = (StageOf $r).toolbarPress.fly; $f.click = ([string] $f.click) -replace 'the Fly spell has ended: the character is drifting down to the ground', 'what the Fly button would do changed while it was held' } 'a Fly command press without the descent''s reason'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.paused = $true } 'presses made while paused'
+        Fails 's13-fly-descent-open.solo' { param($r) $x = (StageOf $r).toolbarPress.acrossEnd; $x.heldRefusals = 0; $x.click = 'Flight Tester|TakeOff|flying at 0.5 m.' } 'a press across the descent''s end that took off'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.toggleAfter = $false } 'a Wings toggle changed by the presses'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).toolbarPress.settlementsAdded = 1 } 'presses that spent movement'
     }
 
     Test-Case 'the Stage B verdicts read the command, the speeds, the prices, the terms and the boundary, not only the labels' {
