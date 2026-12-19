@@ -26,12 +26,13 @@ namespace KingmakerFlight.Core
     public static class MagicalDescent
     {
         /// <summary>
-        /// Whether the descent's start stops the character's current move (Sprint 13 stage C, Codex R9-F1): only movement Flight
-        /// may cancel, an order of its own still being carried out or the player's own move (a character under the player's
-        /// direct control). A compulsory move (frightened, panicked, confused, any other command the player did not give)
-        /// goes on; the descent only changes the height.
+        /// Whether the descent's start stops the character's current move (Sprint 13 stage C, Codex R9-F1, R10): only a move
+        /// Flight may cancel, by the ownership of the move running now: Flight's own leg command, or the player's own move (a
+        /// character under the player's direct control, no AI command running). A compulsory move (frightened, panicked,
+        /// confused, any other command the player did not give), including one that superseded a Flight leg, goes on; the
+        /// descent only changes the height. The old leg's cleanup and single settlement do not depend on this.
         /// </summary>
-        public static bool StopsMoveAtRemoval(bool flightOrderUnderway, bool playerDirected) => flightOrderUnderway || playerDirected;
+        public static bool StopsMoveAtRemoval(bool currentMoveIsFlightsLeg, bool currentMoveIsPlayersOwn) => currentMoveIsFlightsLeg || currentMoveIsPlayersOwn;
 
         /// <summary>60 ft per round of 6 s, in metres per second.</summary>
         public const float MetresPerSecond = 60f * 0.3048f / 6f;
