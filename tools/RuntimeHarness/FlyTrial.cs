@@ -103,7 +103,8 @@ namespace KingmakerFlight.RuntimeHarness
         private JObject UnrelatedState()
         {
             UnitEntityData third = Game.Instance.Player.Party.FirstOrDefault(u => u != flyer && u != second && u.View != null);
-            return SavedFlightState.Unrelated(FlyAbilityGuid, Tuple.Create("recipient", flyer), Tuple.Create("companion", second), Tuple.Create("wizard", third));
+            return SavedFlightState.Unrelated(FlyAbilityGuid, DiagnoseWings.Select(w => w[2]).ToArray(),
+                Tuple.Create("recipient", flyer), Tuple.Create("companion", second), Tuple.Create("wizard", third));
         }
 
         private IEnumerator FlyPrepareWriter()

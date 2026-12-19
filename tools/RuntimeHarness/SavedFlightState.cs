@@ -152,7 +152,16 @@ namespace KingmakerFlight.RuntimeHarness
         /// bad"); and the flight actions on that bar (the Fly command and Wings toggles) with their count. A writer records it
         /// just before the save and its cold reader right after loading that very archive, so the two compare through it.
         /// </summary>
-        internal static JObject Unrelated(string flyAbilityGuid, params Tuple<string, UnitEntityData>[] members)
+        internal static JObject Unrelated(string flyAbilityGuid, params Tuple<string, UnitEntityData>[] members) =>
+            Unrelated(flyAbilityGuid, new string[0], members);
+
+        /// <summary>
+        /// The same, with the Wings abilities a toggle is recognized by (their blueprint ids). The bar is read slot by slot through
+        /// the game's own lookup (<c>UnitUISettings.GetSlot(index, unit)</c>, the call the bar itself makes), so the Fly command the
+        /// product supplies there is seen beside the stored shortcuts (run 20261219T081038Z read only the stored array and
+        /// counted no flight action). Each role also records the Wings abilities it holds, and whether each is on.
+        /// </summary>
+        internal static JObject Unrelated(string flyAbilityGuid, string[] wingsAbilities, params Tuple<string, UnitEntityData>[] members)
         {
             var party = new JArray();
             var spells = new JObject();
@@ -181,10 +190,12 @@ namespace KingmakerFlight.RuntimeHarness
                 spells[m.Item1] = known;
                 var bar = new JArray();
                 var actions = new JArray();
-                MechanicActionBarSlot[] slots = unit.UISettings.Slots ?? new MechanicActionBarSlot[0];
-                for (int i = 0; i < slots.Length; i++)
+                int count = Math.Max(60, unit.UISettings.Slots?.Length ?? 0);
+                for (int i = 0; i < count; i++)
                 {
-                    MechanicActionBarSlot s = slots[i];
+                    MechanicActionBarSlot s;
+                    try { s = unit.UISettings.GetSlot(i, unit); }
+                    catch (Exception) { continue; }
                     if (s == null || s is MechanicActionBarSlotEmpty) continue;
                     string id = (s as MechanicActionBarSlotAbility)?.Ability?.Blueprint?.AssetGuid
                         ?? (s as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint?.AssetGuid
@@ -192,13 +203,20 @@ namespace KingmakerFlight.RuntimeHarness
                         ?? (s as MechanicActionBarSlotMemorizedSpell)?.SpellSlot?.Spell?.Blueprint?.AssetGuid
                         ?? (s as MechanicActionBarSlotSpontaneusSpell)?.Spell?.Blueprint?.AssetGuid ?? "-";
                     string type = s.GetType().Name;
+                    bool command = type == "FlyCommandSlot";
+                    if (command) id = "Fly command: " + s.GetTitle();
                     bar.Add(i + "|" + type + "|" + id + "|" + (s.IsBad() ? "bad" : "ok"));
-                    bool wings = s is MechanicActionBarSlotActivableAbility a && (a.ActivatableAbility?.Blueprint?.name ?? "").IndexOf("Wings", StringComparison.Ordinal) >= 0;
-                    if (type == "FlyCommandSlot" || wings) actions.Add(i + "|" + type + "|" + id);
+                    string ability = (s as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint?.AssetGuid;
+                    bool wings = ability != null && wingsAbilities.Contains(ability);
+                    if (command || wings) actions.Add(i + "|" + (command ? "Fly command" : "Wings toggle") + "|" + id);
                 }
 
+                var held = new JArray();
+                foreach (var act in unit.Descriptor.ActivatableAbilities.Enumerable)
+                    if (act.Blueprint != null && wingsAbilities.Contains(act.Blueprint.AssetGuid))
+                        held.Add(act.Blueprint.AssetGuid + "|" + act.Blueprint.name + "|" + (act.IsOn ? "on" : "off"));
                 toolbar[m.Item1] = bar;
-                flight[m.Item1] = new JObject { ["actions"] = actions, ["count"] = actions.Count };
+                flight[m.Item1] = new JObject { ["actions"] = actions, ["count"] = actions.Count, ["wingsHeld"] = held };
             }
 
             return new JObject { ["party"] = party, ["spells"] = spells, ["toolbar"] = toolbar, ["flightActions"] = flight };
