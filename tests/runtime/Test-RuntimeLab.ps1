@@ -2322,6 +2322,26 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.solo' { param($r) $x = (StageOf $r).toolbarPress.acrossEnd; $x.heldRefusals = 0; $x.click = 'Flight Tester|TakeOff|flying at 0.5 m.' } 'a press across the descent''s end that took off'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.toggleAfter = $false } 'a Wings toggle changed by the presses'
         Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).toolbarPress.settlementsAdded = 1 } 'presses that spent movement'
+        # (Codex R6-F1 of stage C) The toolbar cell's own cast, recipient, decisions, clicks and releases.
+        Fails 's13-fly-descent-open.solo' { param($r) $o = Load 's13-fly-descent-open.cotw'; (StageOf $r).toolbarPress = (StageOf $o).toolbarPress } 'the toolbar cell from the other stack'
+        Fails 's13-fly-descent-open.cotw' { param($r) $o = Load 's13-fly-descent-open.solo'; (StageOf $r).toolbarPress = (StageOf $o).toolbarPress } 'the toolbar cell from the other stack (the reverse)'
+        Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.fly = $t.wings } 'the Wings gesture substituted for the Fly gesture'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.PSObject.Properties.Remove('effect') } 'a toolbar cell without its cast''s effect'
+        Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 2 'u99' } 'a toolbar cell on another caster''s effect'
+        Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.toolbarPress.effect = $s.aimSpellOnly.effect } 'a toolbar cell on an earlier cell''s effect'
+        Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.takeoff = ([string] $t.takeoff) -replace '^[^|]*', 'Somebody Else' } 'a toolbar cell taken off by another character'
+        Fails 's13-fly-descent-open.cotw' { param($r) $x = (StageOf $r).toolbarPress.acrossEnd; $x.click = ([string] $x.click) -replace '^[^|]*', 'Somebody Else' } 'an across-end click by another character'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).toolbarPress.acrossEnd.released = $false } 'an across-end press never released'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.fly.released = $false } 'a Fly press never released'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.wingsAction.PSObject.Properties.Remove('clicksAdded') } 'the paused Wings click without its handled-click count'
+        # (Codex R1-F11 of stage C, round 6) The turn traces' flight identities.
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).dispelDescent; $k = [int] $d.derived.samplesBeforeRemoval
+            foreach ($row in @($d.samples | Select-Object -Skip $k)) { if ([double] $row[6] -ge 0) { $row[8] = -1 } } } 'the sentinel throughout the turn dispel''s owned interval, valid before the removal'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $d = (StageOf $r).expiry; $k = [int] $d.derived.samplesBeforeRemoval
+            foreach ($row in @($d.samples | Select-Object -Skip $k)) { if ([double] $row[6] -ge 0) { $row[8] = 9 } } } 'a different constant serial after the turn expiry''s removal'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).expiry; $last = @($d.samples)[-1]; $last[8] = 2 } 'a serial after the turn expiry''s release'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $s = StageOf $r; $s.dispelDescent.bound = $s.expiry.bound } 'the turn dispel trace carrying the subsequent flight''s source token'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $s = StageOf $r; $s.order.bound = $s.expiry.bound } 'a paid order on the subsequent flight''s source token'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.fly.clicksAdded = 0 } 'a Fly command press that handled no click'
         Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).toolbarPress.wings.clicksAdded = 2 } 'a Wings press that handled two clicks'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.acrossEnd.clicksAdded = 0 } 'a press across the end that handled no click'
