@@ -441,6 +441,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int WingsClicksHandled => (int)api.GetProperty("WingsClicksHandled").GetValue(null, null);
 
+        /// <summary>Clicks the Fly command handled (its own counter, read from the product's type: a fresh click is counted even when its text repeats).</summary>
+        public int FlyCommandClicksHandled =>
+            (int)api.Assembly.GetType("KingmakerFlight.Native.FlyActionBar", true).GetProperty("ClicksHandled", BindingFlags.Public | BindingFlags.Static).GetValue(null, null);
+
         public string WingsLastClick => (string)api.GetProperty("WingsLastClick").GetValue(null, null);
 
         public int WingsHeldSelectionRefusals => (int)api.GetProperty("WingsHeldSelectionRefusals").GetValue(null, null);
