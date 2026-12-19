@@ -2095,11 +2095,30 @@ function Get-OwnedTraceSerial($Cell) {
     return [long] $preDistinct[0]
 }
 
-# The flight serial a source token names (BuffName#serial), or null.
-function Get-TokenSerial([string] $Token) {
-    $m = [regex]::Match($Token, '^[^#|]+#(\d+)$')
-    if (-not $m.Success) { return $null }
-    return [long] $m.Groups[1].Value
+# Every effect identity a record observed (Codex R6-F1 of stage C, round 7): each effect string's token (blueprint#instance)
+# and each recorded effect token (the boundEffect form) anywhere in the record, skipping the named property.
+function Get-RecordEffectTokens($Node, [string] $Skip) {
+    $out = New-Object System.Collections.Generic.List[string]
+    $walk = $null
+    $walk = {
+        param($n)
+        if ($null -eq $n) { return }
+        if ($n -is [string]) {
+            if ($n -match '^[^|]+\|[^|]+\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|-?\d+$') { $out.Add((Get-EffectToken $n)) }
+            elseif ($n -match '^[A-Za-z]+FlyBuff#-?\d{4,}$') { $out.Add($n) }
+            return
+        }
+        if ($n -is [System.Collections.IList]) { foreach ($i in $n) { & $walk $i }; return }
+        if ($n -is [pscustomobject]) { foreach ($prop in $n.PSObject.Properties) { if ($prop.Name -cne $Skip) { & $walk $prop.Value } } }
+    }
+    & $walk $Node
+    return $out.ToArray()
+}
+
+# A well-formed effect identity: ten fields, the instance an integer.
+function Test-EffectIdentity([string] $Effect) {
+    $f = $Effect -split '\|'
+    return $f.Count -ge 10 -and $f[1] -and $f[2] -and $f[9] -match '^-?\d+$'
 }
 
 function Get-FlyDescentProblems($Record, [bool] $Cotw) {
@@ -2358,9 +2377,21 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # cell's), the recipient's takeoff; the Wings gesture refuses with the Wings text and the Fly gesture is the Fly command's
     # own decision (Busy, 'Fly:'), pressed later (lower) in the same descent.
     $tpEffect = [string] (Get-RawProperty $tp 'effect')
-    $earlier = @(foreach ($k in 'aim', 'aimSpellOnly', 'controls', 'interrupted') { Get-EffectToken ([string] (Get-RawProperty (Get-RawProperty $Record $k) 'effect')) })
     $tw = Get-RawProperty $tp 'wings'; $tf = Get-RawProperty $tp 'fly'
-    if ($null -eq $tp -or [string] (Get-RawProperty $tp 'cast') -cne 'Success' -or (Get-EffectBlueprint $tpEffect) -cne $buff -or (Get-EffectCaster $tpEffect) -cne $wizard -or
+    # Fresh: not any effect the record observed elsewhere (the top and low expiries, the dispel, the recast and its replaced
+    # instance, the second caster's, the Wings cell's, the helpless cell's, the controls, the interruption, the aims).
+    $earlier = @(Get-RecordEffectTokens $Record 'toolbarPress')
+    # Its landing report is its own descent's: the recipient, an expiry, from the height its first press was made at (within
+    # a step), landed, and no other cell's report.
+    $tpLast = [string] (Get-RawProperty $tp 'last')
+    $tpFrom = [regex]::Match($tpLast, '^[^|]+\|Expired\|from ([0-9.]+)\|landed\|')
+    $otherLasts = @(foreach ($prop in $Record.PSObject.Properties) { if ($prop.Name -cne 'toolbarPress') { [string] (Get-RawProperty $prop.Value 'last') } })
+    if (-not (Test-RecipientClick $tpLast $name) -or -not $tpFrom.Success -or -not (Test-DescentNumber (Get-RawProperty $tw 'heightAtPress')) -or
+        [double] $tpFrom.Groups[1].Value -lt [double] (Get-RawProperty $tw 'heightAtPress') - 0.01 -or [double] $tpFrom.Groups[1].Value -gt [double] (Get-RawProperty $tw 'heightAtPress') + 0.5 -or
+        $otherLasts -ccontains $tpLast) {
+        $p += 'descent: the toolbar cell''s landing report is not its own descent''s (the recipient, an expiry from the height its presses began at, landed)'
+    }
+    if ($null -eq $tp -or -not (Test-EffectIdentity $tpEffect) -or [string] (Get-RawProperty $tp 'cast') -cne 'Success' -or (Get-EffectBlueprint $tpEffect) -cne $buff -or (Get-EffectCaster $tpEffect) -cne $wizard -or
         ($tpEffect -split '\|')[5] -cne 'True' -or ($tpEffect -split '\|')[6] -cne 'False' -or -not (Get-EffectToken $tpEffect) -or $earlier -ccontains (Get-EffectToken $tpEffect) -or
         (Get-RawProperty $tp 'onSpell') -ne $true -or (Get-RawProperty $tp 'shortened') -ne $true -or
         -not (Test-RecipientClick (Get-RawProperty $tp 'takeoff') $name) -or -not ([string] (Get-RawProperty $tp 'takeoff')).Contains('|TakeOff|') -or
@@ -2476,8 +2507,8 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     $orderToken = [string] (Get-RawProperty $order 'bound')
     $dispelToken = [string] (Get-RawProperty $dispel 'bound'); $expiryToken = [string] (Get-RawProperty $expiry 'bound')
     if ($null -ne $dispelSerial -and $null -ne $expirySerial -and (
-        -not $orderToken.StartsWith($buff + '#') -or $orderToken -cne $dispelToken -or (Get-TokenSerial $dispelToken) -ne $dispelSerial -or
-        -not $expiryToken.StartsWith($buff + '#') -or (Get-TokenSerial $expiryToken) -ne $expirySerial -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
+        -not $orderToken.StartsWith($buff + '#') -or $orderToken -cne $dispelToken -or
+        -not $expiryToken.StartsWith($buff + '#') -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
         [string] (Get-RawProperty $expiry 'boundEffect') -ceq [string] (Get-RawProperty $dispel 'boundEffect'))) {
         $p += 'descent turn: the paid order, its dispelled flight and the subsequent flight do not reconcile (one source token per flight, the recast another flight on another effect)'
     }
