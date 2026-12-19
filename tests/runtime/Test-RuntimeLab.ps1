@@ -2147,26 +2147,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # The positive fixtures are Stage C's native records of both stacks (tests/runtime/fixtures/s13c), sanitized as the
         # Stage A and B fixtures are (unit ids become u1, u2..., consistently within a record).
         $dir = Join-Path $PSScriptRoot 'fixtures/s13c'
-        # Round 6 (Codex R1-F2 of stage C, round 5) added the unpaused toolbar presses, which the round-5 native records predate:
-        # until the round-6 native records replace these fixtures, each open-scenario record is given the cell's record and
-        # check as the round-6 harness writes them for a passing run (marked 'constructed'); nothing else in it changes.
-        function Round6($Result) {
-            $s = @($Result.stages | Where-Object { $_.label -like 'fly-descent*' })[0].record
-            if ([string] $Result.scenario -cne 's13-fly-descent-open' -or $null -ne $s.PSObject.Properties['toolbarPress']) { return $Result }
-            $n = [string] $s.flyerName
-            $press = { param($click) [pscustomobject]@{ slot = $true; toggleBefore = $true; descendingAtPress = $true; heightAtPress = 6.2; pressHandled = $true; heightAtRelease = 6.1
-                step = 0.1; descendingAtRelease = $true; released = $true; click = $click; clicksAdded = 1; heldRefusals = 0; toggleAfter = $true } }
-            $s | Add-Member -NotePropertyName toolbarPress -NotePropertyValue ([pscustomobject]@{ constructed = $true; onSpell = $true; shortened = $true; descending = $true; paused = $false
-                wings = (& $press "$n|Refuse|$n`: cannot land: the Fly spell has ended: the character is drifting down to the ground.")
-                fly = (& $press "$n|Busy|the Fly spell has ended: the character is drifting down to the ground")
-                acrossEnd = [pscustomobject]@{ slot = $true; descendingAtPress = $true; heightAtPress = 1.0; pressHandled = $true; descendingAtRelease = $false; heightAtRelease = $null; released = $true
-                    click = "$n|HeldActionChanged|$n`: what the Wings button would do changed while it was held; nothing was done. Click it again."; clicksAdded = 1; heldRefusals = 1; groundedAfter = $true }
-                committed = 0; settlementsAdded = 0; moved = 0.0; toggleAfter = $true; last = "$n|Expired|from 7.00|landed|game seconds 2.297|frames 58|expected 2.297" }) -Force
-            $s.descentRound = 6
-            $Result.checks = @($Result.checks) + @([pscustomobject]@{ name = 'fly descent unpaused press: constructed for the round-5 record'; passed = $true })
-            return $Result
-        }
-        function Load([string] $Name) { Round6 (Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json) }
+        # The fixtures are round 6's native records (with the unpaused toolbar presses).
+        function Load([string] $Name) { return Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
         function Verdict($Result) {
