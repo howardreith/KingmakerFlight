@@ -4009,7 +4009,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly descent setup' = 1; 'fly descent expiry' = 1; 'fly descent walk' = 1; 'fly descent low' = 1; 'fly descent dispel' = 1; 'fly descent recast' = 1
         'fly descent second caster' = 1; 'fly descent wings' = 1
-        'fly descent controls' = 1; 'fly descent helpless' = 1; 'fly descent interrupted' = 1; 'fly descent aim' = 1; 'fly descent spell-only aim' = 1
+        'fly descent controls' = 1; 'fly descent helpless' = 1; 'fly descent interrupted' = 1; 'fly descent aim' = 1; 'fly descent spell-only aim' = 1; 'fly descent wings action' = 1
     }
     's13-fly-descent-turn-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

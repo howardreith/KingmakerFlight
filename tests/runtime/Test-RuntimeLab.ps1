@@ -2303,7 +2303,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $r = Load $name; Round5 $r; $v = Verdict $r
             Assert-That ($v.passed) "a round-5 form of $name failed the verdict: $($v.problems -join '; ')"
         }
-        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r) | Add-Member -NotePropertyName descentRound -NotePropertyValue 5 -Force } 'a round-5 record without its serials or Wings action'
+        Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $s | Add-Member -NotePropertyName descentRound -NotePropertyValue 5 -Force; foreach ($k in 'expiry', 'low', 'dispel', 'wings') { $s.$k.PSObject.Properties.Remove('serialAtStart') }; $s.aim.PSObject.Properties.Remove('wingsAction') } 'a round-5 record without its serials or Wings action'
         Fails 's13-fly-descent-open.cotw' { param($r) Round5 $r; (StageOf $r).wings.serialAtStart = [long] (StageOf $r).wings.serialAtStart + 1 } 'a trace of another flight than its cell began with'
         Fails 's13-fly-descent-open.solo' { param($r) Round5 $r; (StageOf $r).aim.wingsAction.click.wingsClick = 'Flight Tester|Land|landed.' } 'a Wings click that landed during the descent'
         Fails 's13-fly-descent-open.cotw' { param($r) Round5 $r; (StageOf $r).aim.wingsAction.hint = 'Wings: refused: flying on the Fly spell; land with its own Fly command first.' } 'a Wings hint without the descent''s reason'
