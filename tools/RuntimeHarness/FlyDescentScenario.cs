@@ -29,6 +29,7 @@ using Newtonsoft.Json.Linq;
 using Kingmaker.Utility;
 using TurnBased.Controllers;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -490,9 +491,9 @@ namespace KingmakerFlight.RuntimeHarness
             Unarmour(a, record);
             record["flyerId"] = a.UniqueId;
             record["flyerName"] = a.CharacterName;
-            // Round 5 of stage C: the traces carry their flight's serial and the Wings-on aim cell its Wings action (the
-            // verdict requires both when this marker is present).
-            record["descentRound"] = 5;
+            // The record's round (stage C round 6): the traces carry their flight's serial, the Wings-on aim cell its Wings
+            // action and the toolbar press cell its unpaused presses; the verdict requires them unconditionally.
+            record["descentRound"] = 6;
             UnitEntityData wizard = null;
             yield return CastFlyWithWizard(a, record, w => wizard = w, 4);
             record["wizardId"] = wizard?.UniqueId;
@@ -634,6 +635,122 @@ namespace KingmakerFlight.RuntimeHarness
             yield return InterruptedDescent(a, wizard, record);
             yield return DescentAim(a, wizard, record, true);
             yield return DescentAim(a, wizard, record, false);
+            yield return DescentToolbarPress(a, wizard, record);
+        }
+
+        /// <summary>
+        /// Codex R1-F2 of stage C, round 5: during an unpaused descent (the Wings available), a pointer press on the Wings slot
+        /// and its release separated by at least one measured descent step, then the same on the Fly command's slot (the
+        /// slots' real pointer handlers, injected UI events): each gives the descent's reason, the toggle is unchanged, nothing
+        /// is dispatched or spent. A press held across the descent's end keeps the ordinary protection (refused as changed,
+        /// no takeoff).
+        /// </summary>
+        private IEnumerator DescentToolbarPress(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["toolbarPress"] = c;
+            ActivatableAbility wings = GrantWingsAbility(a, DiagnoseWings[0][2], "fly-descent-press");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            c["wingsSlot"] = wings != null ? EnsureWingsSlot(a, wings) : null;
+            yield return Seconds(1.5f);
+            yield return CastFlyAgain(wizard, a, c, "cast");
+            c["takeoff"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            product.TrySetAltitude(a, 7f);
+            yield return Seconds(3f);
+            c["onSpell"] = product.FlyingOnSpell(a);
+            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            Select(a);
+            yield return Seconds(0.5f);
+            c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
+            for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
+            c["descending"] = product.FlyDescending(a);
+            c["paused"] = Game.Instance.IsPaused;
+            Vector3 start = a.Position;
+            int committed = product.AimOrdersCommitted, settlements = product.Settlements;
+            ActionBarSlot wingsSlot = WingsSlot(a, wings);
+            if (wingsSlot == null && wings != null)
+            {
+                EnsureWingsSlot(a, wings);
+                Select(a);
+                for (int f = 0; f < 30 && wingsSlot == null; f++) { yield return null; wingsSlot = WingsSlot(a, wings); }
+            }
+
+            ActionBarSlot flySlot = FlyUiSlot(a);
+            JObject wingsPress = null, flyPress = null;
+            yield return DescentPress(a, wingsSlot, wings, c, "wings", r => wingsPress = r);
+            yield return DescentPress(a, flySlot, wings, c, "fly", r => flyPress = r);
+            // Held across the descent's end: pressed while descending, released after landing.
+            var across = new JObject();
+            c["acrossEnd"] = across;
+            ActionBarSlot slot = WingsSlot(a, wings) ?? wingsSlot;
+            across["slot"] = slot != null;
+            across["descendingAtPress"] = product.FlyDescending(a);
+            across["heightAtPress"] = product.OwnedAltitude(a);
+            int refusalsBefore = product.WingsHeldChangeRefusals;
+            string clickBefore = product.WingsLastClick;
+            PointerEventData press = SlotDown(slot);
+            across["pressHandled"] = press != null;
+            for (float w = 0f; w < 6f && (product.FlyDescending(a) || product.OwnedAltitude(a) != null); w += 0.05f) yield return Seconds(0.05f);
+            yield return Seconds(0.3f);
+            across["descendingAtRelease"] = product.FlyDescending(a);
+            across["heightAtRelease"] = product.OwnedAltitude(a);
+            across["released"] = press != null && SlotRelease(slot, press);
+            yield return Frames(5);
+            across["click"] = product.WingsLastClick;
+            across["clickChanged"] = product.WingsLastClick != clickBefore;
+            across["heldRefusals"] = product.WingsHeldChangeRefusals - refusalsBefore;
+            yield return Seconds(1f);
+            across["groundedAfter"] = product.OwnedAltitude(a) == null;
+            c["committed"] = product.AimOrdersCommitted - committed;
+            c["settlementsAdded"] = product.Settlements - settlements;
+            c["moved"] = (a.Position - start).To2D().magnitude;
+            c["toggleAfter"] = wings != null && wings.IsOn;
+            c["last"] = product.FlyDescentLast;
+            if (wings != null) wings.IsOn = false;
+            yield return Seconds(1f);
+            Func<JObject, string, bool> refusedOnDescent = (r, key) => r != null && (bool?)r["slot"] == true && (bool?)r["pressHandled"] == true && (bool?)r["released"] == true
+                && (bool?)r["descendingAtPress"] == true && (bool?)r["descendingAtRelease"] == true && (float?)r["step"] >= 0.05f && (int?)r["heldRefusals"] == 0
+                && ((string)r[key] ?? "").Contains("drifting down") && (bool?)r["clickChanged"] == true && (bool?)r["toggleBefore"] == true && (bool?)r["toggleAfter"] == true;
+            bool acrossHeld = (bool?)across["slot"] == true && (bool?)across["pressHandled"] == true && (bool?)across["descendingAtPress"] == true && (bool?)across["descendingAtRelease"] == false
+                && across["heightAtRelease"].Type == JTokenType.Null && (int?)across["heldRefusals"] == 1 && ((string)across["click"] ?? "").Contains("|HeldActionChanged|") && (bool?)across["groundedAfter"] == true;
+            Check("fly descent unpaused press: during an unpaused descent a press and release on the Wings slot and on the Fly command's slot, a measured descent step apart, give the descent's reason (the toggle unchanged, nothing dispatched or spent); a press held across the descent's end is refused as changed",
+                (bool)c["onSpell"] && (bool)c["shortened"] && (bool)c["descending"] && !(bool)c["paused"] && refusedOnDescent(wingsPress, "click") && refusedOnDescent(flyPress, "click")
+                && acrossHeld && (int)c["committed"] == 0 && (int)c["settlementsAdded"] == 0 && (float)c["moved"] < 0.05f && ((string)c["last"] ?? "").Contains("|landed|"), c);
+        }
+
+        /// <summary>One press and release on a slot during an unpaused descent, at least one measured descent step apart.</summary>
+        private IEnumerator DescentPress(UnitEntityData a, ActionBarSlot slot, ActivatableAbility wings, JObject c, string key, Action<JObject> done)
+        {
+            var r = new JObject();
+            c[key] = r;
+            r["slot"] = slot != null;
+            r["toggleBefore"] = wings != null && wings.IsOn;
+            r["descendingAtPress"] = product.FlyDescending(a);
+            float? h0 = product.OwnedAltitude(a);
+            r["heightAtPress"] = h0;
+            int refusalsBefore = product.WingsHeldChangeRefusals;
+            string clickBefore = key == "wings" ? product.WingsLastClick : product.FlyCommandLastClick;
+            PointerEventData press = SlotDown(slot);
+            r["pressHandled"] = press != null;
+            float? h1 = h0;
+            for (int f = 0; f < 60 && h0.HasValue && h1.HasValue && h0.Value - h1.Value < 0.05f; f++)
+            {
+                yield return null;
+                h1 = product.OwnedAltitude(a);
+            }
+
+            r["heightAtRelease"] = h1;
+            r["step"] = h0.HasValue && h1.HasValue ? h0.Value - h1.Value : (float?)null;
+            r["descendingAtRelease"] = product.FlyDescending(a);
+            r["released"] = press != null && SlotRelease(slot, press);
+            yield return Frames(3);
+            string click = key == "wings" ? product.WingsLastClick : product.FlyCommandLastClick;
+            r["click"] = click;
+            r["clickChanged"] = click != clickBefore;
+            r["heldRefusals"] = product.WingsHeldChangeRefusals - refusalsBefore;
+            r["toggleAfter"] = wings != null && wings.IsOn;
+            done(r);
         }
 
         /// <summary>What the game draws for the unit's activatable abilities now (a diagnostic when its Wings slot is not found).</summary>

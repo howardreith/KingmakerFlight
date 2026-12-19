@@ -195,7 +195,8 @@ namespace KingmakerFlight.Native
         private static WingsPress SnapshotOnWings(UnitEntityData unit, ActivatableAbility ability)
         {
             WingsClickState state = State(unit, ability, diagnose: false);
-            var shown = new WingsPress { Decision = WingsAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(unit), Terms = FlightApi.OrderTerms(unit) };
+            var shown = new WingsPress { Decision = WingsAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(unit), Terms = FlightApi.OrderTerms(unit),
+                Descent = state.Descent };
             if (shown.Decision != WingsClick.TakeOff && shown.Decision != WingsClick.ActivateThenTakeOff && shown.Decision != WingsClick.Land) return shown;
             float? target = state.Airborne ? (float?)null : Main.TakeoffAltitude;
             FlightQuote quote = shown.Decision == WingsClick.ActivateThenTakeOff ? FlightApi.QuoteAssumingSource(unit, target) : FlightApi.Quote(unit, target);
