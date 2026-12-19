@@ -2588,6 +2588,90 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $v = Verdict $mixed
         Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -like 'teardown: the flight of*' }).Count -eq 1 -and @($v.problems | Where-Object { $_ -like "teardown: '*' was not verified*" }).Count -eq 0) 'a failed release in a mixed party was not the only teardown problem'
 
+        # ---- Stage D round 4 (Codex D round 3: R1-F3, R1-F4, R1-F5) ----
+        # The transition: as soon as every s13d fixture carries round 4's marker, the switch requiring it must be on.
+        $marked = @($names | Where-Object { (Get-DRoundMarker (Load $_).trial) -eq 4 }).Count
+        if ($marked -eq $names.Count) { Assert-That $script:RequireDRound4 'the s13d fixtures are round 4''s but $script:RequireDRound4 is still off' }
+        if ($script:RequireDRound4) { Assert-That ($marked -eq $names.Count) 'the round-4 switch is on but an s13d fixture lacks the marker' }
+        # R1-F4: the archive rule is required (no marker-selected skip), on both sides of the absent writer.
+        ArchiveFails 's13-air-read.solo' { param($r) $r.trial.PSObject.Properties.Remove('stateRule') } 'a reader whose archive marker was deleted'
+        ArchiveFails 's13-air-write.cotw' { param($r) $r.trial.stateRule = 'archive-v0' } 'a writer whose archive marker was altered'
+        ArchiveFails 's13-air-absent-write.cotw' { param($r) $r.trial.PSObject.Properties.Remove('stateRule') } 'an absent writer without its archive marker'
+        Fails 's13-air-absent-write.cotw' { param($r) $r.trial.PSObject.Properties.Remove('inputState') } 'an absent writer without its input archive'
+        Fails 's13-air-absent-write.cotw' { param($r) $r.trial.savedState | Add-Member -NotePropertyName error -NotePropertyValue 'InvalidDataException: boom' -Force } 'an absent writer whose own save is unreadable'
+        Fails 's13-air-absent-write.cotw' { param($r) @($r.trial.inputState.units)[0].position.x = [double] @($r.trial.inputState.units)[0].position.x + 0.4 } 'an absent writer whose input holds the main character elsewhere'
+        Fails 's13-air-absent-write.cotw' { param($r) @($r.trial.savedState.units)[1].flyHeight = 1.5 } 'an absent writer that saved the companion aloft'
+        Fails 's13-air-absent-write.cotw' { param($r) @($r.trial.savedState.effects)[0].endTime = '12:09:00' ; @($r.trial.liveAtSave.effects)[0].endTime = '12:09:00' } 'an absent writer whose save changed the effect''s end'
+        Fails 's13-air-absent-write.cotw' { param($r) $r.trial.savedState.spellbook.available = 1; $r.trial.liveAtSave.spellbook.available = 1 } 'an absent writer whose save gave a slot back'
+        Fails 's13-air-absent-write.cotw' { param($r) @($r.trial.inputState.effects)[0].caster = $r.trial.first.unit; @($r.trial.loadedAt.effects)[0].caster = $r.trial.first.unit } 'an absent writer whose input cast is by its recipient'
+        # R1-F4: the archived cast bound to the recorded Wizard (another caster agreeing live is still not the Wizard).
+        ArchiveFails 's13-air-read.solo' { param($r) @($r.trial.inputState.effects)[0].caster = 'u99'; @($r.trial.loadedAt.effects)[0].caster = 'u99'; $r.trial.inputState.spellbook.owner = 'u99'; $r.trial.loadedAt.spellbook.owner = 'u99' } 'a saved cast from someone other than the recorded Wizard'
+        # R1-F4: the source token and the flight serial are separate identities.
+        Fails 's13-air-read.solo' { param($r) $r.trial.descent.bound = 'KingmakerFlightFlyBuff#3' } 'a descent token that is not the resumed flight''s'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.first.source = 'FlyBuff#'; $r.trial.beforeTravel.source = 'FlyBuff#'; $r.trial.descent.bound = 'FlyBuff#' } 'a token with an empty counter'
+        Fails 's13-air-read.solo' { param($r) $r.trial.beforeTravel.source = 'KingmakerFlightFlyBuff#7' } 'a height change on another token'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.descent.serialAtStart = 9 } 'a descent whose serial at start is another flight''s'
+        $renumbered = Load 's13-air-read.solo'
+        foreach ($x in @($renumbered.trial.first, $renumbered.trial.beforeTravel)) { $x.source = 'KingmakerFlightFlyBuff#41' }
+        $renumbered.trial.descent.bound = 'KingmakerFlightFlyBuff#41'
+        $v = Verdict $renumbered
+        Assert-That ($v.passed) "an independently numbered source token (#41) with its own serial failed: $($v.problems -join '; ')"
+        # R1-F4: the trace contents.
+        Fails 's13-air-read.solo' { param($r) $r.trial.descent.samples = @() } 'an empty descent trace'
+        Fails 's13-air-read.cotw' { param($r) $s = @($r.trial.descent.samples); $s[40][8] = 7 } 'an owned sample of another flight in the trace'
+        Fails 's13-air-read.solo' { param($r) $s = @($r.trial.descent.samples); foreach ($x in $s) { if ([double] $x[6] -ge 0 -and $x[9]) { $x[8] = -1 } } } 'the sentinel throughout the owned descent with valid samples before the removal'
+        Fails 's13-air-retry-write.solo' { param($r) $s = @($r.trial.descentProbe.descent.samples); $s[5][0] = [long] $s[5][0] + 3 } 'a trace that skips frames'
+        Fails 's13-air-retry-write.cotw' { param($r) $s = @($r.trial.descentProbe.descent.samples); $s[6][5] = [double] $s[3][5] + 0.5 } 'a carrier that rose in the trace'
+        Fails 's13-air-read.solo' { param($r) $s = @($r.trial.descent.samples); $s[-1][6] = 1.0; $s[-1][8] = 2 } 'a flight owned again after its release'
+        Fails 's13-air-read.cotw' { param($r) $r.trial.descent.derived.maxStepError = 0.02 } 'a trace off the 3.048 m/s steps'
+        # Round 4's own records (R1-F3, the refusal-time probe, R1-F5): given the fields the round-4 harness writes, each real
+        # record passes; each requirement then bites through the normal verdict with every label kept.
+        function Round4($Result) {
+            $t = $Result.trial
+            $t | Add-Member -NotePropertyName dRound -NotePropertyValue 4 -Force
+            $party = @(foreach ($a in 'first', 'companion', 'third') { if ($t.PSObject.Properties[$a] -and $t.$a.unit) { [string] $t.$a.unit } })
+            if ($party.Count -eq 0) { $party = @('u1') }
+            function Side { $spells = [pscustomobject]@{}; $bar = [pscustomobject]@{}
+                foreach ($u in $party) { $spells | Add-Member -NotePropertyName $u -NotePropertyValue @('MagicMissile', 'Shield'); $bar | Add-Member -NotePropertyName $u -NotePropertyValue @('attack', 'spell:MagicMissile', 'flight:command') }
+                [pscustomobject]@{ party = $party; spells = $spells; toolbar = $bar } }
+            $t | Add-Member -NotePropertyName unrelatedState -NotePropertyValue ([pscustomobject]@{ rule = 'unrelated-v1'; archive = (Side); live = (Side) }) -Force
+            if ($t.PSObject.Properties['descentProbe']) { $t.descentProbe | Add-Member -NotePropertyName requests -NotePropertyValue 0 -Force; $t.descentProbe | Add-Member -NotePropertyName prepared -NotePropertyValue 0 -Force }
+            $Result.teardown | Add-Member -NotePropertyName dRound -NotePropertyValue 4 -Force
+            foreach ($m in @($Result.teardown.participants)) { $m | Add-Member -NotePropertyName support -NotePropertyValue 0.0 -Force; $m | Add-Member -NotePropertyName onSupport -NotePropertyValue $true -Force }
+            return $Result
+        }
+        foreach ($name in $names) { $v = Verdict (Round4 (Load $name)); Assert-That ($v.passed) "the round-4 form of $name failed: $($v.problems -join '; ')" }
+        function Round4Fails([string] $Name, [scriptblock] $Change, [string] $What) {
+            $r = Round4 (Load $Name)
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        Round4Fails 's13-air-read.solo' { param($r) $r.trial.dRound = 5 } 'an altered round marker'
+        Round4Fails 's13-air-write.cotw' { param($r) $r.trial.dRound = '4' } 'a round marker that is not a number'
+        Round4Fails 's13-air-read.cotw' { param($r) $r.trial.PSObject.Properties.Remove('unrelatedState') } 'a round-4 record without the unrelated state'
+        Round4Fails 's13-air-return-read.cotw' { param($r) $r.trial.unrelatedState.live.spells.($r.trial.first.unit) = @('MagicMissile') } 'an unrelated spell lost through the chain'
+        Round4Fails 's13-air-absent-write.cotw' { param($r) $r.trial.unrelatedState.archive.toolbar.($r.trial.first.unit) = @('attack', 'flight:command') } 'a toolbar shortcut lost through the removal'
+        Round4Fails 's13-air-write.solo' { param($r) $r.trial.unrelatedState.archive.party = @($r.trial.first.unit, $r.trial.companion.unit); $r.trial.unrelatedState.live.party = @($r.trial.first.unit, $r.trial.companion.unit) } 'a party without the Wizard'
+        Round4Fails 's13-air-practice.solo' { param($r) $u = $r.trial.first.unit; $r.trial.unrelatedState.archive.toolbar.$u = @('attack', 'flight:command', 'flight:command'); $r.trial.unrelatedState.live.toolbar.$u = @('attack', 'flight:command', 'flight:command') } 'a duplicated flight action'
+        Round4Fails 's13-air-retry-write.solo' { param($r) $r.trial.descentProbe.prepared = 1 } 'a prepared probe slot at the refusal'
+        Round4Fails 's13-air-retry-write.cotw' { param($r) $r.trial.descentProbe.PSObject.Properties.Remove('requests') } 'a probe without its request count'
+        Round4Fails 's13-air-read.solo' { param($r) @($r.teardown.participants)[1].onSupport = $false } 'a companion not measured on its support'
+        Round4Fails 's13-air-write.cotw' { param($r) @($r.teardown.participants)[1].support = 1.5 } 'a companion whose entity is 1.5 m above its support'
+        Round4Fails 's13-air-read.cotw' { param($r) $m = @($r.teardown.participants)[0]; $m.read = 'failed: boom'; $m | Add-Member -NotePropertyName release -NotePropertyValue 'skipped' -Force; $m | Add-Member -NotePropertyName error -NotePropertyValue 'read: boom; ' -Force } 'a failed diagnostic read that skipped the release'
+        Round4Fails 's13-air-write.solo' { param($r) $m = @($r.teardown.participants)[1]; $m | Add-Member -NotePropertyName foreign -NotePropertyValue $true -Force; $m | Add-Member -NotePropertyName release -NotePropertyValue 'done' -Force } 'a foreign flight released'
+        Round4Fails 's13-air-write.cotw' { param($r) $r.teardown.dRound = 3 } 'an altered teardown marker'
+        $saved = $script:RequireDRound4
+        try {
+            $script:RequireDRound4 = $true
+            $v = Verdict (Load 's13-air-read.solo')
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -like '*round-4 record marker*' }).Count -gt 0) 'with the switch on, a record without the round-4 marker passed'
+            $v = Verdict (Round4 (Load 's13-air-read.solo'))
+            Assert-That ($v.passed) "with the switch on, a round-4 record failed: $($v.problems -join '; ')"
+        }
+        finally { $script:RequireDRound4 = $saved }
+
         # The transfer path: each reader's producer, each writer alone; the input is its writer's archive, and the reader's
         # cold start holds the writer's saved snapshots of the same units.
         $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
@@ -2671,6 +2755,46 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-realtime-open.cotw' { param($r) (CheckData $r 'fly realtime refusal:').click = 'Flight Tester|TakeOff|flying at 0.5 m.' } 'a takeoff in real-time combat'
         Fails 's13-fly-realtime-open.solo' { param($r) (CheckData $r 'fly realtime to turn-based:').spent = 0.0 } 'a free takeoff on the flyer''s turn'
         Fails 's13-fly-realtime-open.cotw' { param($r) (CheckData $r 'fly realtime from turn-based:').grounded = $false } 'no landing on the switch to real time'
+        # ---- Stage D round 4 (Codex R2-F1): actors, instances and execution records ----
+        Fails 's13-fly-controls-open.solo' { param($r) $d = CheckData $r 'destination combined:'; $d.committed = 0 } 'a combined order with no commit'
+        Fails 's13-fly-controls-open.cotw' { param($r) $d = CheckData $r 'destination combined:'; $d.settled = 2 } 'a combined order settled twice'
+        Fails 's13-fly-controls-pilot-open.solo' { param($r) $d = CheckData $r 'destination first wheel:'; $d.receipt = $null } 'a first wheel without its receipt'
+        Fails 's13-fly-controls-open.solo' { param($r) $d = CheckData $r 'destination combined:'; $d.receipt = $d.receipt -replace 'outcome=reconciled', 'outcome=residual: the walk ran over' } 'a combined order that did not reconcile'
+        Fails 's13-fly-controls-open.cotw' { param($r) $d = CheckData $r 'destination level:'; $d.moves = 0 } 'a level click that dispatched no move'
+        Fails 's13-fly-pad-open.solo' { param($r) $d = CheckData $r 'pad order Diagonal:'; $d.receipt = $null } 'a gamepad combined order without its receipt'
+        Fails 's13-fly-pad-open.cotw' { param($r) $d = CheckData $r 'pad order MoveOnly:'; $d.commands = 2 } 'a gamepad level order dispatched twice'
+        Fails 's13-fly-pad-open.solo' { param($r) $d = CheckData $r 'pad order Diagonal:'; $d.settlements = 2 } 'a gamepad combined order settled twice'
+        Fails 's13-fly-pad-open.cotw' { param($r) $d = CheckData $r 'pad order MoveOnly:'; $d.message = 'Flight Tester: the order was stopped.' } 'a gamepad order whose arrival was an interruption'
+        Fails 's13-fly-realtime-open.solo' { param($r) $d = CheckData $r 'fly realtime start:'; $d.effectBefore = Effect $d.effectBefore 9 '123'; $d.effectAfter = Effect $d.effectAfter 9 '123' } 'a real-time order on another spell instance'
+        Fails 's13-fly-controls-open.solo' { param($r) $r.flightSource.airborneSamples.foreign = 1 } 'a foreign flight in the source watch'
+        Fails 's13-fly-pad-open.cotw' { param($r) @($r.flightSource.takeoffs)[0].activeIsBoundInstance = $false } 'a takeoff on another instance'
+        Fails 's13-fly-realtime-open.cotw' { param($r) @($r.flightSource.takeoffs)[0].otherFlyerActiveSource = 'FlyBuff' } 'a takeoff while another flyer held the spell'
+        # Round 4's own records: each control cell carries the recipient and the setup effect's instance.
+        function Round4C($Result) {
+            $setup = CheckData $Result 'fly controls setup:'
+            $setup | Add-Member -NotePropertyName dRound -NotePropertyValue 4 -Force
+            $instance = ($setup.effects[0] -split '\|')[9]
+            foreach ($c in @($Result.checks)) {
+                $n = [string] $c.name
+                if (-not ($n.StartsWith('destination ') -or $n.StartsWith('fly price table:') -or $n.StartsWith('pad order') -or $n.StartsWith('pad landing:') -or $n.StartsWith('fly realtime'))) { continue }
+                foreach ($cell in @($c.data)) { if ($cell -is [pscustomobject]) { $cell | Add-Member -NotePropertyName unit -NotePropertyValue $setup.recipient -Force; $cell | Add-Member -NotePropertyName effectInstance -NotePropertyValue $instance -Force } }
+            }
+            return $Result
+        }
+        foreach ($name in $names) { $r = Round4C (Load $name); $v = Verdict $r; Assert-That ($v.passed) "the round-4 form of $name failed: $($v.problems -join '; ')" }
+        function Round4CFails([string] $Name, [scriptblock] $Change, [string] $What) {
+            $r = Round4C (Load $Name)
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        Round4CFails 's13-fly-controls-open.solo' { param($r) $d = CheckData $r 'destination level:'; $d.unit = (CheckData $r 'fly controls setup:').caster } 'a level click by the Wizard, not the recipient'
+        Round4CFails 's13-fly-controls-pilot-open.cotw' { param($r) $d = CheckData $r 'destination combined:'; $d.effectInstance = '42' } 'a combined order bound to another instance'
+        Round4CFails 's13-fly-pad-open.solo' { param($r) $d = CheckData $r 'pad order Diagonal:'; $d.PSObject.Properties.Remove('unit') } 'a gamepad order without its actor'
+        Round4CFails 's13-fly-realtime-open.cotw' { param($r) $d = CheckData $r 'fly realtime refusal:'; $d.unit = 'u9' } 'a real-time refusal for another character'
+        Round4CFails 's13-fly-controls-open.cotw' { param($r) (CheckData $r 'fly controls setup:').dRound = 3 } 'an altered controls marker'
+
     }
 
 
@@ -2772,7 +2896,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $r | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation -Force
             $v = Get-RunVerdict ([string] $r.scenario) $r ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
             Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')"
-            $ok = @(Get-FlyWrongIconProblems (Get-StageRecord $r 'fly-wrong-icon'))
+            $ok = @(Get-FlyWrongIconProblems (Get-StageRecord $r 'fly-wrong-icon') ($name -clike '*.cotw'))
             Assert-That ($ok.Count -eq 0) "the native record $name failed the wrong-icon verdict: $($ok -join '; ')"
         }
         function Good { Get-StageRecord (Load 's13-fly-wrong-icon-open.solo') 'fly-wrong-icon' }
@@ -2785,7 +2909,13 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             @{ name = 'no uninterrupted climb'; edit = { param($r) $r.spellUninterrupted.heightAtArrival = $null } },
             @{ name = 'a press never made'; edit = { param($r) $r.wingsPressedDuringSpellClimb.pressed = $false } },
             @{ name = 'a right press that did not hold'; edit = { param($r) $r.flyPressedDuringSpellClimb.heightAtArrival = 4.5 } },
-            @{ name = 'a right press that did not land'; edit = { param($r) $r.flyPressedDuringSpellClimb.flyClick = 'Flight Tester|Refuse|x'; $r.flyPressedDuringSpellClimb.heightAfter = 2.5 } }
+            @{ name = 'a right press that did not land'; edit = { param($r) $r.flyPressedDuringSpellClimb.flyClick = 'Flight Tester|Refuse|x'; $r.flyPressedDuringSpellClimb.heightAfter = 2.5 } },
+            # Round 4 (Codex R2-F1 of stage D): each climb's own commit, source token and arrival, never superseded.
+            @{ name = 'an uninterrupted climb whose last order was an interruption'; edit = { param($r) $r.spellUninterrupted.lastOrder = 'Flight Tester|Diagonal|the order was stopped; the rest of the flight was not made (the height reached stands).' } },
+            @{ name = 'a superseded climb'; edit = { param($r) $r.wingsUninterrupted.superseded = 1 } },
+            @{ name = 'a climb with no commit'; edit = { param($r) $r.wingsPressedDuringSpellClimb.commit.committed = 0 } },
+            @{ name = 'a climb on a malformed source token'; edit = { param($r) $r.spellUninterrupted.flightSource = 'KingmakerFlightFlyBuff#'; $r.spellUninterrupted.sourceAfter = 'KingmakerFlightFlyBuff#' } },
+            @{ name = 'the other stack''s cast'; edit = { param($r) $r.cast.effects = @(($r.cast.effects[0] -replace '\AFlight\|KingmakerFlightFlyBuff', 'CallOfTheWild|FlyBuff')) } }
         )
         foreach ($m in $mutations) {
             $r = Good
@@ -2793,6 +2923,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             Assert-That (@(Get-FlyWrongIconProblems $r).Count -gt 0) "$($m.name) passed the verdict"
         }
         Assert-That (@(Get-FlyWrongIconProblems $null).Count -gt 0) 'a missing record passed the verdict'
+        Assert-That (@(Get-FlyWrongIconProblems (Good) $true).Count -gt 0) 'Flight alone''s record judged as Call of the Wild''s passed the verdict'
+        Assert-That (@(Get-FlyWrongIconProblems (Get-StageRecord (Load 's13-fly-wrong-icon-open.cotw') 'fly-wrong-icon') $false).Count -gt 0) 'Call of the Wild''s record judged as Flight alone''s passed the verdict'
     }
 
     Test-Case 'a run is credited to a mod stack only when that stack was observed loaded: an inactive, missing, mismatched or extra mod fails the verdict' {
