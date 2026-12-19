@@ -474,10 +474,13 @@ namespace KingmakerFlight.Native
         {
             UnitEntityData caster = null;
             int level = 0;
+            string ability = null, recipient = null;
             try
             {
                 caster = buff?.Context?.MaybeCaster;
                 level = buff?.Context?.Params?.CasterLevel ?? 0;
+                ability = buff?.Context?.SourceAbility?.AssetGuid;
+                recipient = buff?.Owner?.Unit?.UniqueId;
             }
             catch (Exception)
             {
@@ -493,6 +496,9 @@ namespace KingmakerFlight.Native
                 Suppressed = buff == null || buff.IsSuppressed,
                 Remaining = buff?.TimeLeft ?? TimeSpan.Zero,
                 Admitted = FlightAdmitted,
+                Ability = ability,
+                Caster = caster?.UniqueId,
+                Recipient = recipient,
             };
         }
 

@@ -145,6 +145,9 @@ namespace KingmakerFlight.Core
 
         /// <summary>Spell flight is admitted in this game.</summary>
         public bool Admitted;
+
+        /// <summary>The ability that cast the effect, its caster's and its recipient's unique ids (null when unreadable).</summary>
+        public string Ability, Caster, Recipient;
     }
 
     /// <summary>The behaviour-critical facts of an existing Fly spell as the library holds it (read by the native layer).</summary>
@@ -294,6 +297,28 @@ namespace KingmakerFlight.Core
         /// air; the save's grounded projection leaves it on the ground). Null when the resume may proceed.
         /// </summary>
         public static string ResumeRefusal(FlyCastFacts cast, bool overloaded) => CastRefusal(cast) ?? LoadRefusal(overloaded);
+
+        public const string SavedCastMissing = "the save holds no cast for this spell flight";
+        public const string SavedCastChanged = "the loaded effect is not the cast the flight was saved with";
+
+        /// <summary>
+        /// The saved cast against the loaded one (Stage D round 4, Codex R1-F1): a flight on a spell is saved with the ability that
+        /// cast it, its caster, its recipient and the cast's effective caster level, and resumes only on an effect whose own
+        /// context has exactly those (a different caster, ability or recipient, or a changed positive level, is not the saved
+        /// cast). A spell row without its cast is refused. Null when they agree.
+        /// </summary>
+        public static string SavedCastRefusal(FlightSnapshot saved, FlyCastFacts loaded)
+        {
+            if (saved == null || !saved.HasCast) return SavedCastMissing;
+            if (saved.SpellAbility != loaded.Ability || saved.SpellCaster != loaded.Caster || saved.SpellRecipient != loaded.Recipient
+                || saved.SpellCasterLevel != loaded.CasterLevel)
+                return SavedCastChanged;
+            return null;
+        }
+
+        /// <summary>A cold resume on the spell, against the cast it was saved with: valid cast, the same cast, then the load.</summary>
+        public static string ResumeRefusal(FlightSnapshot saved, FlyCastFacts cast, bool overloaded) =>
+            CastRefusal(cast) ?? SavedCastRefusal(saved, cast) ?? LoadRefusal(overloaded);
 
         /// <summary>
         /// Whether a live effect's remaining lifetime is consistent with a fresh cast at this caster level: no longer than the

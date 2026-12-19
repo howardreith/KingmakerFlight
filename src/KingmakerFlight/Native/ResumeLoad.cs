@@ -71,11 +71,13 @@ namespace KingmakerFlight.Native
             // The one valid-cast decision, the same as a new takeoff's source selection (stage D round 3; Codex R1-F1 and R1-F2):
             // the cast's own context as the save's graph restored it with the effect (a positive caster level, a caster that
             // resolves to a unit in this game), active, unexpired, admitted (Codex R1-F6 of Stage B), and the recipient not
-            // overloaded. No level is derived from the duration or the character's current statistics, and nothing is stored
-            // beside the effect (no format change). Any refusal leaves the save's grounded projection: on the ground.
-            if (SpellSources.ByBuffGuid(r.Source) != null)
+            // overloaded; then the cast the flight was saved with (Stage D round 4, Codex R1-F1): the same ability, caster,
+            // recipient and effective caster level as the loaded effect's own context (a spell row without its cast is refused).
+            // No level is derived from the duration or the character's current statistics. Any refusal leaves the save's
+            // grounded projection: on the ground, with no altitude write; other rows resume on their own.
+            if (SpellSources.ByBuffGuid(r.Source) != null || r.HasCast)
             {
-                string invalid = FlySpellRules.ResumeRefusal(FlySpell.CastFacts(buff), FlyLoad.Overloaded(unit));
+                string invalid = FlySpellRules.ResumeRefusal(r, FlySpell.CastFacts(buff), FlyLoad.Overloaded(unit));
                 if (invalid != null) throw new InvalidOperationException(invalid);
             }
             var body = new UnitFlightBody(unit);
