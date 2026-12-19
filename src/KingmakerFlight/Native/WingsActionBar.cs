@@ -476,6 +476,7 @@ namespace KingmakerFlight.Native
                 SourceActive = FlightSourceRegistry.ActiveSource(unit) != null,
                 ToggleOn = ability != null && ability.IsOn,
                 OtherSourceFlight = FlightApi.FlyingOnSpell(unit) ? OnFlySpell : null,
+                Descent = FlyDescent.Descending(unit) ? MagicalDescent.Refusal : null,
             };
             if (ability != null && !ability.IsOn && !ability.IsAvailable)
                 state.ToggleUnavailable = !ability.IsAvailableByResources ? "it has no uses left" : "its requirements are not met";

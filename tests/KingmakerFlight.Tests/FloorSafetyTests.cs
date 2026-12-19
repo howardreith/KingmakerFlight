@@ -54,14 +54,17 @@ namespace KingmakerFlight.Tests
             // floor stays a refusal at every height, and only the floor's own clearance within 0.15 m is contact.
             foreach (string risk in new[] { FloorSafety.Missing, FloorSafety.Rebase, FloorSafety.Unknown, FloorSafety.Blocked })
             foreach (float target in new[] { 0.151f, 0.15f, 0.10f, 0.01f })
+            foreach (bool landingBlocked in new[] { false, true })
             {
                 var c = new FlightController(new AltitudeLimits(.5f, 9));
                 var b = new Body();
                 Assert.Null(c.TryTakeOff(b, .5f), "takeoff at 0.5 m");
                 Assert.Null(c.TryDescendTo(b, .22f), "the descent's write to 0.22 m");
                 b.Risk = risk;
+                // Codex R1-F6 round 4: a general obstruction (the height and the landing clearance both blocked) is no contact.
+                b.LandingRisk = landingBlocked ? FloorSafety.Blocked : null;
                 string result = c.TryDescendTo(b, target);
-                bool contact = risk == FloorSafety.Blocked && target <= FlightController.DescentContactMetres;
+                bool contact = risk == FloorSafety.Blocked && target <= FlightController.DescentContactMetres && !landingBlocked;
                 Assert.Equal(contact ? FlightController.DescentContact : risk, result, risk + " at " + target);
                 Assert.Near(.22f, b.NativeHeight, "nothing written by the refused step (" + risk + " at " + target + ")");
                 Assert.True(c.IsAirborne("flyer"), "still owned until the release decides (" + risk + " at " + target + ")");

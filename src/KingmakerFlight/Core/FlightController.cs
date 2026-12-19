@@ -713,8 +713,12 @@ namespace KingmakerFlight.Core
             if (!Verify(record)) return "the unit's flight was released";
             string floorRefusal = (record.Body as IFloorClearance)?.CheckHeight(altitude);
             // A magical descent's write within a few centimetres of the support that the floor's clearance refuses has reached
-            // the ground; higher up (a missing or unsafe floor) it is a refusal like any other (Codex R1-F6).
-            if (floorRefusal != null) return descent && altitude <= DescentContactMetres && floorRefusal == FloorSafety.Blocked ? DescentContact : floorRefusal;
+            // the ground only when the landing there is itself verified (the support under the character, nothing in the way of
+            // its placement); a general obstruction, or a missing or unsafe floor at any height, is a refusal like any other
+            // (Codex R1-F6).
+            if (floorRefusal != null)
+                return descent && altitude <= DescentContactMetres && floorRefusal == FloorSafety.Blocked && (record.Body as IFloorClearance)?.CheckLanding() == null
+                    ? DescentContact : floorRefusal;
             // Re-checked at the write boundary: a hook in the carrier read may have ended the source without calling Flight
             // (Codex round 16).
             if (SourceGone(record))
