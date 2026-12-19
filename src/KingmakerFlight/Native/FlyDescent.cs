@@ -95,6 +95,9 @@ namespace KingmakerFlight.Native
         /// <summary>Spell flights released because their character lost all its actions (Codex R1-F5).</summary>
         public static int ReleasedHelpless { get; private set; }
 
+        /// <summary>Descents begun while a compulsory move (not Flight's, not the player's) went on, left running (Codex R9-F1).</summary>
+        public static int CompulsoryMovesKept { get; private set; }
+
         internal static void Subscribe()
         {
             if (listener != null) return;
@@ -192,17 +195,23 @@ namespace KingmakerFlight.Native
                 UnitId = unit.UniqueId, Unit = unit, Token = token, Serial = serial.Value, Cause = cause, From = height.Value,
                 StartGameSeconds = Game.Instance.TimeController.GameTime.TotalSeconds, StartFrame = UnityEngine.Time.frameCount,
             };
-            // The order ends now; whatever it earned is settled once by its own accounting. The move stops at the removal
-            // (its command and the agent's pending step), so the descent starts straight down from here (Codex R1-F1).
+            // The order ends now; whatever it earned is settled once by its own accounting. A move Flight may cancel (its own
+            // order, or the player's own move) stops at the removal (its command and the agent's pending step), so the descent
+            // starts straight down from here (Codex R1-F1); a compulsory move goes on (Codex R9-F1).
+            bool stops = MagicalDescent.StopsMoveAtRemoval(FlightAim.OrderUnderway(unit.UniqueId), FlightPilot.PlayerDirected(unit));
             FlightAim.EndFor(unit.UniqueId, "the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "ended"));
-            try
+            if (!stops) CompulsoryMovesKept++;
+            else
             {
-                unit.Commands.InterruptMove();
-                unit.View?.MovementAgent?.Stop();
-            }
-            catch (Exception exception)
-            {
-                Main.Log("Fly descent: the move could not be stopped: " + exception.Message);
+                try
+                {
+                    unit.Commands.InterruptMove();
+                    unit.View?.MovementAgent?.Stop();
+                }
+                catch (Exception exception)
+                {
+                    Main.Log("Fly descent: the move could not be stopped: " + exception.Message);
+                }
             }
             FlightInput.ShowMessage(unit.CharacterName + ": the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "has ended") + "; drifting down to the ground.");
             Last = unit.CharacterName + "|" + cause + "|from " + height.Value.ToString("0.00") + "|descending";

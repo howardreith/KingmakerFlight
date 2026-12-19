@@ -250,6 +250,16 @@ namespace KingmakerFlight.Tests
             Assert.True(!WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 3.9f, Allowed = true, Terms = land.Terms }), "a landing press across a height change");
         }
 
+        public static void TheDescentStopsOnlyAMoveFlightMayCancel()
+        {
+            // Codex R9-F1 (stage C, round 9): at the spell's removal Flight's own order or the player's own move stops; a
+            // compulsory move (frightened, panicked, confused, another command the player did not give) goes on.
+            Assert.True(MagicalDescent.StopsMoveAtRemoval(true, true), "Flight's order of a directly controlled character");
+            Assert.True(MagicalDescent.StopsMoveAtRemoval(true, false), "Flight's order, even when the character is no longer directly controlled");
+            Assert.True(MagicalDescent.StopsMoveAtRemoval(false, true), "the player's own move");
+            Assert.True(!MagicalDescent.StopsMoveAtRemoval(false, false), "a compulsory move goes on");
+        }
+
         public static void TheWingsActionGivesTheDescentsReasonFirst()
         {
             // Codex R1-F2 (stage C, round 4): during the spell's descent the Wings action's hint and click refuse with the descent's
