@@ -2340,6 +2340,49 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.toolbarPress.effect = $s.recast.effectBefore } 'the toolbar cell on the recast''s replaced effect (the same Wizard)'
         Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.helpless.effectBefore) -split '#')[1] } 'the toolbar cell on the helpless cell''s effect instance'
         Fails 's13-fly-descent-open.cotw' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 '' } 'a toolbar effect with an empty instance'
+        # Effect instances are hash codes and may be negative: a fresh negative instance passes; '-' and '--5' are malformed.
+        foreach ($name in 's13-fly-descent-open.solo', 's13-fly-descent-open.cotw') {
+            $r = Load $name; $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 '-424242'; $v = Verdict $r
+            Assert-That ($v.passed) "$name with a fresh negative toolbar effect instance failed the verdict: $($v.problems -join '; ')"
+        }
+        Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 '-' } 'a toolbar effect instance of a bare sign'
+        Fails 's13-fly-descent-open.cotw' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 '--5' } 'a toolbar effect instance with two signs'
+        # (Round 10) Effect serials: each cell maps the tokens it observed to run-unique serials; identity is by serial when both
+        # observations carry one. Constructed serial-bearing forms of the records: one serial per distinct token across cells.
+        function Serials($Result) {
+            $s = StageOf $Result; $s.descentRound = 10
+            $next = 0; $of = @{}
+            foreach ($prop in @($s.PSObject.Properties)) {
+                if ($prop.Value -isnot [pscustomobject]) { continue }
+                $map = [pscustomobject]@{}
+                foreach ($tok in @(Get-RecordEffectTokens $prop.Value '' | Select-Object -Unique)) {
+                    if (-not $of.ContainsKey($tok)) { $next++; $of[$tok] = $next }
+                    $map | Add-Member -NotePropertyName $tok -NotePropertyValue ([long] $of[$tok])
+                }
+                $prop.Value | Add-Member -NotePropertyName effectSerials -NotePropertyValue $map -Force
+            }
+            return $of
+        }
+        function SetSerial($Cell, [string] $Token, [long] $Serial) {
+            if ($null -eq $Cell.PSObject.Properties['effectSerials']) { $Cell | Add-Member -NotePropertyName effectSerials -NotePropertyValue ([pscustomobject]@{}) }
+            $Cell.effectSerials | Add-Member -NotePropertyName $Token -NotePropertyValue $Serial -Force
+        }
+        foreach ($name in 's13-fly-descent-open.solo', 's13-fly-descent-open.cotw') {
+            $r = Load $name; $null = Serials $r; $v = Verdict $r
+            Assert-That ($v.passed) "a serial-bearing form of $name failed the verdict: $($v.problems -join '; ')"
+            # A recycled hash with a distinct serial: the toolbar cast's instance equals the helpless cell's earlier one.
+            $r = Load $name; $null = Serials $r; $s = StageOf $r; $t = $s.toolbarPress
+            $old = Get-EffectToken ([string] $t.effect)
+            $t.effect = Field $t.effect 9 (([string] $s.helpless.effectBefore) -split '#')[1]
+            $t.effectSerials.PSObject.Properties.Remove($old); SetSerial $t (Get-EffectToken ([string] $t.effect)) 9001
+            $v = Verdict $r
+            Assert-That ($v.passed) "a recycled toolbar hash with its own serial ($name) failed the verdict: $($v.problems -join '; ')"
+        }
+        Fails 's13-fly-descent-open.solo' { param($r) $of = Serials $r; $s = StageOf $r; $t = $s.toolbarPress
+            $old = Get-EffectToken ([string] $t.effect); $t.effect = Field $t.effect 9 '-424242'; $t.effectSerials.PSObject.Properties.Remove($old)
+            SetSerial $t (Get-EffectToken ([string] $t.effect)) $of[(Get-EffectToken ([string] $s.aimSpellOnly.effect))] } 'a toolbar effect whose serial is an earlier cell''s although its hash differs'
+        Fails 's13-fly-descent-open.cotw' { param($r) $null = Serials $r; $s = StageOf $r
+            SetSerial $s.secondCaster (Get-EffectToken ([string] $s.secondCaster.effectBefore)) 9002 } 'a replaced effect whose serial is not the recast''s new effect although its hash matches'
         # (Codex R6-F1 of stage C, round 8) Call of the Wild's recorded effect tokens (FlyBuff#instance) are observations too.
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.dispel.boundEffect) -split '#')[1] } 'the toolbar cell on the dispel''s effect instance (Call of the Wild)'
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.helpless.effectBefore) -split '#')[1] } 'the toolbar cell on the helpless cell''s effect instance (Call of the Wild)'

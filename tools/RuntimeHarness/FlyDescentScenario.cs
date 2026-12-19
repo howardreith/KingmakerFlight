@@ -65,7 +65,48 @@ namespace KingmakerFlight.RuntimeHarness
         /// An effect instance's identity: blueprint name and instance hash, the form of the product's effect lines (their
         /// last field) and of its order terms. (The product's flight tokens are its own counters: recorded beside it.)
         /// </summary>
-        private static string TokenOf(Buff buff) => buff == null ? null : buff.Blueprint.name + "#" + RuntimeHelpers.GetHashCode(buff);
+        private static string TokenOf(Buff buff)
+        {
+            if (buff == null) return null;
+            string token = buff.Blueprint.name + "#" + RuntimeHelpers.GetHashCode(buff);
+            NoteEffect(buff, token);
+            return token;
+        }
+
+        // Effect serials (Codex review, stage C round 10): an instance hash can be reused by a later buff object once an earlier
+        // one is gone, so each distinct buff object observed in the run gets a serial (1, 2, ...) the first time any cell sees
+        // it, from a registry keyed by object identity (never reused). Each cell's record maps the tokens it observed to their
+        // serials ('effectSerials'), beside the unchanged hash fields.
+        private static readonly ConditionalWeakTable<Buff, object> effectSerialOf = new ConditionalWeakTable<Buff, object>();
+        private static long lastEffectSerial;
+        private static JObject effectCell;
+
+        /// <summary>The record that the effects observed from now on belong to (a descent cell, or the scenario's own record).</summary>
+        private static void EffectCell(JObject cell) => effectCell = cell;
+
+        private static void NoteEffect(Buff buff, string token)
+        {
+            if (buff == null || token == null) return;
+            long serial = (long)effectSerialOf.GetValue(buff, _ => (object)(++lastEffectSerial));
+            if (effectCell == null) return;
+            if (!(effectCell["effectSerials"] is JObject map)) effectCell["effectSerials"] = map = new JObject();
+            map[token] = serial;
+        }
+
+        /// <summary>The product's effect lines for the unit, each one's buff object noted in the current cell (by its instance).</summary>
+        private string[] ObservedFlyEffects(UnitEntityData unit)
+        {
+            string[] lines = product.FlyEffects(unit) ?? new string[0];
+            foreach (string line in lines)
+            {
+                string[] f = (line ?? "").Split('|');
+                if (f.Length < 10) continue;
+                Buff match = unit?.Descriptor?.Buffs?.Enumerable?.FirstOrDefault(x => x.Blueprint.name == f[1] && RuntimeHelpers.GetHashCode(x).ToString(System.Globalization.CultureInfo.InvariantCulture) == f[9]);
+                if (match != null) NoteEffect(match, f[1] + "#" + f[9]);
+            }
+
+            return lines;
+        }
 
         /// <summary>Test setup: the effect's remaining time set to <paramref name="seconds"/> of game time; the game's own tick ends it.</summary>
         private static bool ShortenEffect(Buff buff, float seconds)
@@ -483,7 +524,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator FlyDescentPlay(UnitEntityData a)
         {
-            var record = new JObject();
+            var record = new JObject { ["descentRound"] = 10 };
+            EffectCell(record);
             stages.Add(new JObject { ["label"] = "fly-descent", ["record"] = record });
             scenarioCleanups.Add(new KeyValuePair<string, Action>("landFlyDescent", () => LandIfHeld(a)));
             record["diceInstalled"] = ForcedDice.Install(harmony);
@@ -493,7 +535,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["flyerName"] = a.CharacterName;
             // The record's round (stage C round 6): the traces carry their flight's serial, the Wings-on aim cell its Wings
             // action and the toolbar press cell its unpaused presses; the verdict requires them unconditionally.
-            record["descentRound"] = 6;
+            record["descentRound"] = 10;
             UnitEntityData wizard = null;
             yield return CastFlyWithWizard(a, record, w => wizard = w, 4);
             record["wizardId"] = wizard?.UniqueId;
@@ -514,8 +556,9 @@ namespace KingmakerFlight.RuntimeHarness
             // 1. Natural expiry from the top, sampled every frame from before the removal; paused for a second midway.
             var expiry = new JObject();
             record["expiry"] = expiry;
+            EffectCell(expiry);
             int[] endsBefore = product.FlyEndsSeen;
-            expiry["effectBefore"] = product.FlyEffects(a).FirstOrDefault();
+            expiry["effectBefore"] = ObservedFlyEffects(a).FirstOrDefault();
             expiry["shortened"] = false;
             yield return WatchDescent(a, expiry, true, Shorten(a, expiry, 1f), true);
             expiry["endsSeen"] = new JArray(product.FlyEndsSeen.Zip(endsBefore, (x, y) => x - y));
@@ -528,10 +571,11 @@ namespace KingmakerFlight.RuntimeHarness
             // 2. The same from 0.5 m, the lowest flight height.
             var low = new JObject();
             record["low"] = low;
+            EffectCell(low);
             yield return CastFlyAgain(wizard, a, low, "cast");
             low["takeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
-            low["effect"] = product.FlyEffects(a).FirstOrDefault();
+            low["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             low["shortened"] = false;
             yield return WatchDescent(a, low, false, Shorten(a, low, 1f));
             Check("fly descent low: from 0.5 m the spell's expiry drifts the flyer down the same way, continuously to the ground (no stop at 0.5 m, no drop)",
@@ -540,6 +584,7 @@ namespace KingmakerFlight.RuntimeHarness
             // 3. Dispel: the rule observed from before its dispatch; forced dice (test setup): the first fails, the second succeeds.
             var dispel = new JObject();
             record["dispel"] = dispel;
+            EffectCell(dispel);
             yield return CastFlyAgain(wizard, a, dispel, "recast");
             dispel["takeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
@@ -555,6 +600,7 @@ namespace KingmakerFlight.RuntimeHarness
             // 4. A recast while airborne.
             var recast = new JObject();
             record["recast"] = recast;
+            EffectCell(recast);
             yield return CastFlyAgain(wizard, a, recast, "first");
             recast["takeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
@@ -562,23 +608,24 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             string tokenBefore = product.SourcedFlightOf(a);
             recast["tokenBefore"] = tokenBefore;
-            recast["effectBefore"] = product.FlyEffects(a).FirstOrDefault();
+            recast["effectBefore"] = ObservedFlyEffects(a).FirstOrDefault();
             yield return CastFlyAgain(wizard, a, recast, "recastAirborne");
             yield return Seconds(1.5f);
             recast["last"] = product.FlyDescentLast;
             recast["groundedAfterRecast"] = product.OwnedAltitude(a) == null;
-            recast["effects"] = new JArray(product.FlyEffects(a));
+            recast["effects"] = new JArray(ObservedFlyEffects(a));
             recast["takeoffAgain"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
             recast["tokenAgain"] = product.SourcedFlightOf(a);
             Check("fly descent recast: a recast while airborne replaces the effect; the flight on the old one takes the existing free release (no descent), and the new effect takes off again",
                 (string)recast["recastAirborne"] == "Success" && ((string)recast["last"] ?? "").Contains("|Other|") && ((string)recast["last"] ?? "").Contains("released (no descent)")
-                && (bool)recast["groundedAfterRecast"] && product.FlyEffects(a).Length == 1 && ((string)recast["takeoffAgain"] ?? "").Contains("|TakeOff|")
+                && (bool)recast["groundedAfterRecast"] && ObservedFlyEffects(a).Length == 1 && ((string)recast["takeoffAgain"] ?? "").Contains("|TakeOff|")
                 && (string)recast["tokenAgain"] != tokenBefore && product.FlyingOnSpell(a), recast);
 
             // 5. A second caster's Fly on the flyer airborne on the first caster's effect.
             var second = new JObject();
             record["secondCaster"] = second;
+            EffectCell(second);
             product.TrySetAltitude(a, 3f);
             yield return Seconds(1.5f);
             UnitEntityData wizard2 = null;
@@ -586,7 +633,7 @@ namespace KingmakerFlight.RuntimeHarness
             second["firstCaster"] = wizard?.UniqueId;
             second["secondCaster"] = wizard2?.UniqueId;
             second["tokenBefore"] = product.SourcedFlightOf(a);
-            second["effectBefore"] = product.FlyEffects(a).FirstOrDefault();
+            second["effectBefore"] = ObservedFlyEffects(a).FirstOrDefault();
             second["heightBefore"] = product.OwnedAltitude(a);
             if (wizard2 != null) yield return CastFlyAgain(wizard2, a, second, "cast");
             yield return Seconds(1.5f);
@@ -594,11 +641,11 @@ namespace KingmakerFlight.RuntimeHarness
             second["descendedAfter"] = product.FlyDescending(a);
             second["groundedAfter"] = product.OwnedAltitude(a) == null;
             second["sourceAfter"] = product.SourcedFlightOf(a);
-            second["effectsAfter"] = new JArray(product.FlyEffects(a));
+            second["effectsAfter"] = new JArray(ObservedFlyEffects(a));
             second["takeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
             second["tokenAfterTakeoff"] = product.SourcedFlightOf(a);
-            second["effectAfterTakeoff"] = product.FlyEffects(a).FirstOrDefault();
+            second["effectAfterTakeoff"] = ObservedFlyEffects(a).FirstOrDefault();
             Check("fly descent second caster: another caster's Fly on the flyer replaces its effect; the flight on the old one takes the free release (no descent, no transfer), and the Fly command takes off again on the second caster's effect",
                 wizard2 != null && wizard != null && wizard2.UniqueId != wizard.UniqueId && (string)second["cast"] == "Success"
                 && CasterOfEffect((string)second["effectBefore"]) == wizard.UniqueId && ((string)second["last"] ?? "").Contains("|Other|") && ((string)second["last"] ?? "").Contains("released (no descent)")
@@ -609,13 +656,14 @@ namespace KingmakerFlight.RuntimeHarness
             // 6. Wings on as well: the Fly flight's end descends on the spell and never moves onto the Wings.
             var wingsCase = new JObject();
             record["wings"] = wingsCase;
+            EffectCell(wingsCase);
             ActivatableAbility wings = GrantWingsAbility(a, DiagnoseWings[0][2], "fly-descent");
             if (wings != null && !wings.IsOn) wings.IsOn = true;
             yield return Seconds(1.5f);
             product.TrySetAltitude(a, 3f);
             yield return Seconds(1.2f);
             wingsCase["tokenBefore"] = product.SourcedFlightOf(a);
-            wingsCase["effect"] = product.FlyEffects(a).FirstOrDefault();
+            wingsCase["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             wingsCase["shortened"] = false;
             yield return WatchDescent(a, wingsCase, false, Shorten(a, wingsCase, 1f));
             wingsCase["wingsStillOn"] = wings != null && wings.IsOn;
@@ -651,6 +699,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var c = new JObject();
             record["compulsoryOutOfCombat"] = c;
+            EffectCell(c);
             c["diagnostic"] = "out of combat (not required; run 20261219T091819Z: the game's fear controller issued no move); the required cell is in s13-fly-descent-turn-open";
             yield return CastFlyAgain(wizard, a, c, "cast");
             c["takeoff"] = product.ClickFlyCommand(a);
@@ -658,7 +707,7 @@ namespace KingmakerFlight.RuntimeHarness
             product.TrySetAltitude(a, 4f);
             yield return Seconds(1.5f);
             c["onSpell"] = product.FlyingOnSpell(a);
-            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             a.Descriptor.State.AddCondition(UnitCondition.Frightened);
             for (float w = 0f; w < 1f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
             PropertyInfo panicked = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
@@ -746,6 +795,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var c = new JObject();
             record["toolbarPress"] = c;
+            EffectCell(c);
             ActivatableAbility wings = GrantWingsAbility(a, DiagnoseWings[0][2], "fly-descent-press");
             if (wings != null && !wings.IsOn) wings.IsOn = true;
             c["wingsSlot"] = wings != null ? EnsureWingsSlot(a, wings) : null;
@@ -756,7 +806,7 @@ namespace KingmakerFlight.RuntimeHarness
             product.TrySetAltitude(a, 7f);
             yield return Seconds(3f);
             c["onSpell"] = product.FlyingOnSpell(a);
-            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             Select(a);
             yield return Seconds(0.5f);
             c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
@@ -874,6 +924,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var c = new JObject();
             record[withWings ? "aim" : "aimSpellOnly"] = c;
+            EffectCell(c);
             StartInjector();
             ActivatableAbility wings = withWings ? GrantWingsAbility(a, DiagnoseWings[0][2], "fly-descent-aim") : null;
             if (wings != null && !wings.IsOn) wings.IsOn = true;
@@ -885,7 +936,7 @@ namespace KingmakerFlight.RuntimeHarness
             product.TrySetAltitude(a, 4f);
             yield return Seconds(1.5f);
             c["onSpell"] = product.FlyingOnSpell(a);
-            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             c["wingsOn"] = wings != null && wings.IsOn;
             c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
             for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
@@ -1000,12 +1051,13 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var c = new JObject();
             record["controls"] = c;
+            EffectCell(c);
             yield return CastFlyAgain(wizard, a, c, "cast");
             c["takeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
             product.TrySetAltitude(a, 4f);
             yield return Seconds(1.5f);
-            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             Vector3 forward = a.View.transform.forward, right = a.View.transform.right;
             a.Commands.Run(new UnitMoveTo(a.Position + forward * 6f, 0.3f));
             yield return Seconds(0.4f);
@@ -1046,6 +1098,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var c = new JObject();
             record["helpless"] = c;
+            EffectCell(c);
             yield return CastFlyAgain(wizard, a, c, "cast");
             c["takeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
@@ -1097,12 +1150,13 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var c = new JObject();
             record["interrupted"] = c;
+            EffectCell(c);
             yield return CastFlyAgain(wizard, a, c, "cast");
             c["takeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
             product.TrySetAltitude(a, 4f);
             yield return Seconds(1.5f);
-            c["effect"] = product.FlyEffects(a).FirstOrDefault();
+            c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
             for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
             yield return Seconds(0.3f);
@@ -1307,7 +1361,8 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The effect expires while a paid aimed order flies, in native turn-based combat on the flyer's own turn.</summary>
         private IEnumerator FlyDescentTurn(UnitEntityData a)
         {
-            var record = new JObject();
+            var record = new JObject { ["descentRound"] = 10 };
+            EffectCell(record);
             stages.Add(new JObject { ["label"] = "fly-descent-turn", ["record"] = record });
             EnsureMoveOrderCounter();
             scenarioCleanups.Add(new KeyValuePair<string, Action>("landFlyDescentTurn", () => LandIfHeld(a)));
@@ -1365,6 +1420,7 @@ namespace KingmakerFlight.RuntimeHarness
             // after the landing; the flyer's orders are refused, and it drifts straight down on that turn.
             var order = new JObject();
             record["order"] = order;
+            EffectCell(order);
             SetRemainingMetres(a, turn, 30f);
             yield return Seconds(0.2f);
             Vector3 far = Node(GroundOf(a) + forward * 8f);
@@ -1442,14 +1498,15 @@ namespace KingmakerFlight.RuntimeHarness
             // the game's clock moves between turns, and the flyer drifts down.
             var expiry = new JObject();
             record["expiry"] = expiry;
+            EffectCell(expiry);
             expiry["before"] = CombatState(a, wizard);
             expiry["recast"] = RecastByRule(wizard, a, expiry);
-            for (float w = 0f; w < 5f && product.FlyEffects(a).Length == 0; w += 0.1f) yield return Seconds(0.1f);
+            for (float w = 0f; w < 5f && ObservedFlyEffects(a).Length == 0; w += 0.1f) yield return Seconds(0.1f);
             TurnController again = CurrentTurn;
             expiry["flyerTurn"] = again?.Unit == a;
-            expiry["effects"] = new JArray(product.FlyEffects(a));
+            expiry["effects"] = new JArray(ObservedFlyEffects(a));
             DescentSampler expirySampler = null;
-            if (again?.Unit == a && product.FlyEffects(a).Length == 1)
+            if (again?.Unit == a && ObservedFlyEffects(a).Length == 1)
             {
                 Select(a);
                 SetRemainingMetres(a, again, 30f);
@@ -1553,6 +1610,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var c = new JObject();
             record["compulsoryInTurn"] = c;
+            EffectCell(c);
             c["diagnostic"] = "not required: no native compulsory move of an airborne flyer could be produced (run 20261219T093505Z: the game's AI made no move for the frightened flyer on its turn); the rule is covered by its behavior test";
             c["origin"] = "the game's turn-based AI acting for the frightened flyer on its own turn (no harness move)";
             TurnController turn = null;
@@ -1570,8 +1628,8 @@ namespace KingmakerFlight.RuntimeHarness
                 Select(a);
                 yield return Seconds(0.5f);
                 c["recast"] = RecastByRule(wizard, a, c);
-                for (float w = 0f; w < 5f && product.FlyEffects(a).Length == 0; w += 0.1f) yield return Seconds(0.1f);
-                c["effect"] = product.FlyEffects(a).FirstOrDefault();
+                for (float w = 0f; w < 5f && ObservedFlyEffects(a).Length == 0; w += 0.1f) yield return Seconds(0.1f);
+                c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
                 SetRemainingMetres(a, turn, 30f);
                 yield return Seconds(0.3f);
                 c["takeoff"] = product.ClickFlyCommand(a);

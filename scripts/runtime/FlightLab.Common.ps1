@@ -2151,6 +2151,32 @@ function Get-CompulsoryMoveProblems($Cm, [string] $Origin, [string] $Cause, [str
     return @()
 }
 
+# Effect serials (round 10): an instance hash can be reused by a later buff object, so the harness records, per cell, the
+# run-unique serial of each buff object it observed ('effectSerials': token -> serial). Two observations are the same effect
+# by serial when both carry one, otherwise by their hash token (records without serials).
+function Get-EffectSerial($Cell, [string] $Token) {
+    $map = Get-RawProperty $Cell 'effectSerials'
+    if ($null -eq $map -or -not $Token -or $null -eq $map.PSObject.Properties[$Token]) { return $null }
+    return [long] $map.PSObject.Properties[$Token].Value
+}
+
+function Test-SameEffect($CellA, [string] $TokenA, $CellB, [string] $TokenB) {
+    $a = Get-EffectSerial $CellA $TokenA; $b = Get-EffectSerial $CellB $TokenB
+    if ($null -ne $a -and $null -ne $b) { return $a -eq $b }
+    return [bool] $TokenA -and $TokenA -ceq $TokenB
+}
+
+# Every effect serial a record's cells (and the record itself) observed, skipping the named cell.
+function Get-RecordEffectSerials($Record, [string] $Skip) {
+    $out = New-Object System.Collections.Generic.List[long]
+    $holders = @($Record) + @(foreach ($prop in $Record.PSObject.Properties) { if ($prop.Name -cne $Skip -and $prop.Value -is [pscustomobject]) { $prop.Value } })
+    foreach ($h in $holders) {
+        $map = Get-RawProperty $h 'effectSerials'
+        if ($null -ne $map) { foreach ($e in $map.PSObject.Properties) { $out.Add([long] $e.Value) } }
+    }
+    return $out.ToArray()
+}
+
 # A well-formed effect identity: ten fields, the instance an integer.
 function Test-EffectIdentity([string] $Effect) {
     $f = $Effect -split '\|'
@@ -2230,7 +2256,7 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     $oldEffect = [string] (Get-RawProperty $recast 'effectBefore')
     $newEffects = @(Get-SpellItems $recast 'effects' | ForEach-Object { [string] $_ })
     if (-not ([string] (Get-RawProperty $recast 'tokenBefore')).StartsWith($buff + '#') -or (Get-EffectBlueprint $oldEffect) -cne $buff -or (Get-EffectCaster $oldEffect) -cne $wizard -or
-        $newEffects.Count -ne 1 -or ($newEffects[0] -split '\|')[1] -cne $buff -or (Get-EffectCaster $newEffects[0]) -cne $wizard -or (Get-EffectToken $newEffects[0]) -ceq (Get-EffectToken $oldEffect) -or
+        $newEffects.Count -ne 1 -or ($newEffects[0] -split '\|')[1] -cne $buff -or (Get-EffectCaster $newEffects[0]) -cne $wizard -or (Test-SameEffect $recast (Get-EffectToken $newEffects[0]) $recast (Get-EffectToken $oldEffect)) -or
         -not (Test-RecipientClick (Get-RawProperty $recast 'takeoff') $name) -or -not $recastLast.StartsWith("$name|")) {
         $p += 'descent: the recast''s identities (the old flight and effect, a new instance of this stack''s spell by the Wizard, the recipient) were not recorded'
     }
@@ -2263,8 +2289,8 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # instance (the Wizard's), never the recast's earlier one; the effect it then flies on is that caster's own instance.
     $recastNew = if ($newEffects.Count -eq 1) { Get-EffectToken $newEffects[0] } else { '' }
     $secondBefore = [string] (Get-RawProperty $second 'effectBefore')
-    if (-not $recastNew -or (Get-EffectToken $secondBefore) -cne $recastNew -or (Get-EffectToken $secondBefore) -ceq (Get-EffectToken $oldEffect) -or (Get-EffectCaster $secondBefore) -cne $wizard -or
-        $after.Count -ne 1 -or (Get-EffectToken $after[0]) -ceq $recastNew) {
+    if (-not $recastNew -or -not (Test-SameEffect $second (Get-EffectToken $secondBefore) $recast $recastNew) -or (Test-SameEffect $second (Get-EffectToken $secondBefore) $recast (Get-EffectToken $oldEffect)) -or (Get-EffectCaster $secondBefore) -cne $wizard -or
+        $after.Count -ne 1 -or (Test-SameEffect $second (Get-EffectToken $after[0]) $recast $recastNew)) {
         $p += 'descent: the second caster''s replacement does not reconcile with the recast (the recast''s new instance replaced, by another caster''s own instance)'
     }
     # The Wings beside the spell.
@@ -2277,7 +2303,7 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # caster's takeoff (the same source token and effect instance), not another cell's.
     $wingsEffect = Get-EffectToken ([string] (Get-RawProperty $wings 'effect'))
     if ([string] (Get-RawProperty $wings 'bound') -cne [string] (Get-RawProperty $wings 'tokenBefore') -or [string] (Get-RawProperty $wings 'tokenBefore') -cne $secondAfter -or
-        -not $wingsEffect -or [string] (Get-RawProperty $wings 'boundEffect') -cne $wingsEffect -or $wingsEffect -cne (Get-EffectToken ([string] (Get-RawProperty $second 'effectAfterTakeoff')))) {
+        -not $wingsEffect -or [string] (Get-RawProperty $wings 'boundEffect') -cne $wingsEffect -or -not (Test-SameEffect $wings $wingsEffect $second (Get-EffectToken ([string] (Get-RawProperty $second 'effectAfterTakeoff'))))) {
         $p += 'descent: the Wings cell''s trace is not its own flight (the second caster''s takeoff, on that effect)'
     }
     $wingsEffectText = [string] (Get-RawProperty $wings 'effect')
@@ -2419,6 +2445,8 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # Fresh: not any effect the record observed elsewhere (the top and low expiries, the dispel, the recast and its replaced
     # instance, the second caster's, the Wings cell's, the helpless cell's, the controls, the interruption, the aims).
     $earlier = @(Get-RecordEffectTokens $Record 'toolbarPress')
+    $tpSerial = Get-EffectSerial $tp (Get-EffectToken ([string] (Get-RawProperty $tp 'effect')))
+    $tpStale = if ($null -ne $tpSerial) { @(Get-RecordEffectSerials $Record 'toolbarPress') -contains $tpSerial } else { $earlier -ccontains (Get-EffectToken ([string] (Get-RawProperty $tp 'effect'))) }
     # Its landing report is its own descent's: the recipient, an expiry, from the height its first press was made at (within
     # a step), landed, and no other cell's report.
     $tpLast = [string] (Get-RawProperty $tp 'last')
@@ -2430,7 +2458,7 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         $p += 'descent: the toolbar cell''s landing report is not its own descent''s (the recipient, an expiry from the height its presses began at, landed)'
     }
     if ($null -eq $tp -or -not (Test-EffectIdentity $tpEffect) -or [string] (Get-RawProperty $tp 'cast') -cne 'Success' -or (Get-EffectBlueprint $tpEffect) -cne $buff -or (Get-EffectCaster $tpEffect) -cne $wizard -or
-        ($tpEffect -split '\|')[5] -cne 'True' -or ($tpEffect -split '\|')[6] -cne 'False' -or -not (Get-EffectToken $tpEffect) -or $earlier -ccontains (Get-EffectToken $tpEffect) -or
+        ($tpEffect -split '\|')[5] -cne 'True' -or ($tpEffect -split '\|')[6] -cne 'False' -or -not (Get-EffectToken $tpEffect) -or $tpStale -or
         (Get-RawProperty $tp 'onSpell') -ne $true -or (Get-RawProperty $tp 'shortened') -ne $true -or
         -not (Test-RecipientClick (Get-RawProperty $tp 'takeoff') $name) -or -not ([string] (Get-RawProperty $tp 'takeoff')).Contains('|TakeOff|') -or
         -not (Test-DescentNumber (Get-RawProperty $tf 'heightAtPress')) -or -not (Test-DescentNumber (Get-RawProperty $tw 'heightAtRelease')) -or
