@@ -284,6 +284,7 @@ namespace KingmakerFlight.Native
             List<BlueprintAbility> wizardRow = Row(wizard, level);
             var wizardSet = new HashSet<BlueprintAbility>(wizardRow ?? new List<BlueprintAbility>());
             var wizardTransmutations = new HashSet<BlueprintAbility>(wizardSet.Where(IsTransmutation));
+            Dictionary<BlueprintSpellList, List<string>> users = ListUsers(library);
             IEnumerable<BlueprintSpellList> all = library.GetAllBlueprints().OfType<BlueprintSpellList>();
             foreach (BlueprintSpellList list in all)
             {
@@ -302,11 +303,41 @@ namespace KingmakerFlight.Native
                     LevelWizardTransmutations = spells.Count(wizardTransmutations.Contains),
                     WizardTransmutations = wizardTransmutations.Count,
                     HoldsFly = spells.Any(IsNamedFly),
+                    UsedBy = users.TryGetValue(list, out List<string> by) ? by.Distinct().ToArray() : new string[0],
                 }, list));
             }
 
             if (wizard == null) found.Add(new KeyValuePair<FlyListFacts, BlueprintSpellList>(new FlyListFacts { Name = "WizardSpellList", Guid = SpellSources.WizardSpellList, SharedWizardList = true }, null));
             return found;
+        }
+
+        // What casts from each list: a spellbook's own list (class and archetype spellbooks alike, an archetype's replacement
+        // being a spellbook of its own), and a special list a class feature adds to a spellbook (the game's AddSpecialSpellList
+        // and AddSpecialSpellListForArchetype components, read by type name and field type, so nothing is assumed of their
+        // field names).
+        private static Dictionary<BlueprintSpellList, List<string>> ListUsers(LibraryScriptableObject library)
+        {
+            var users = new Dictionary<BlueprintSpellList, List<string>>();
+            void Add(BlueprintSpellList list, string user)
+            {
+                if (list == null) return;
+                if (!users.TryGetValue(list, out List<string> found)) users[list] = found = new List<string>();
+                found.Add(user);
+            }
+
+            foreach (BlueprintScriptableObject blueprint in library.GetAllBlueprints())
+            {
+                if (blueprint is BlueprintSpellbook book) Add(book.SpellList, book.name);
+                foreach (BlueprintComponent component in blueprint?.ComponentsArray ?? new BlueprintComponent[0])
+                {
+                    string type = component?.GetType().Name;
+                    if (type != "AddSpecialSpellList" && type != "AddSpecialSpellListForArchetype") continue;
+                    foreach (FieldInfo field in component.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                        if (typeof(BlueprintSpellList).IsAssignableFrom(field.FieldType)) Add(field.GetValue(component) as BlueprintSpellList, blueprint.name + " (special list)");
+                }
+            }
+
+            return users;
         }
 
         private static bool IsTransmutation(BlueprintAbility spell) =>

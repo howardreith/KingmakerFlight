@@ -68,7 +68,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && ((string)flyOnWings["sourceAfter"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal), record);
             Check("fly wrong icon: a press on the Fly command during its own climb still holds the height through the arrival, and its click lands the flight",
                 (bool)rightIcon["pressed"] && Math.Abs(Get(rightIcon, "heightAtArrival") - Get(rightIcon, "heightAtPress")) < 0.1f && spellEnd - Get(rightIcon, "heightAtPress") > 0.5f
-                && ((string)rightIcon["lastOrder"] ?? "").Contains("held the height") && ((string)rightIcon["flyClick"] ?? "").Contains("|Land|")
+                && ((string)rightIcon["lastOrder"] ?? "").Contains("a press on the Fly command held the height") && ((string)rightIcon["flyClick"] ?? "").Contains("|Land|")
                 && rightIcon["heightAfter"].Type == JTokenType.Null, record);
             if (wings != null) wings.IsOn = false;
             yield return Seconds(1f);

@@ -1548,6 +1548,9 @@ namespace KingmakerFlight.Native
             /// </summary>
             public bool GlideHeld;
 
+            /// <summary>The action whose press holds the height ("the Wings action", "the Fly command"), named on arrival.</summary>
+            public string GlideHolder;
+
             /// <summary>Where the flyer stood when it was first seen unable to move (a block), or null: shifts during the block are excluded.</summary>
             public Vector3? BlockedAt;
 
@@ -2241,11 +2244,13 @@ namespace KingmakerFlight.Native
         /// <summary>
         /// Holds the height of the unit's combined order where it is, for a landing press on its own source, so that its
         /// release can match the press; returns that order (the press's binding), or null when there is none to hold.
+        /// <paramref name="holder"/> names the pressed action, which the arrival reports if it comes while held.
         /// </summary>
-        internal static object HoldGlide(UnitEntityData unit)
+        internal static object HoldGlide(UnitEntityData unit, string holder)
         {
             if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return null;
             SetGlideHold(unit, true);
+            pending.GlideHolder = holder;
             return pending;
         }
 
@@ -2282,6 +2287,7 @@ namespace KingmakerFlight.Native
             }
 
             pending.GlideHeld = hold;
+            if (!hold) pending.GlideHolder = null;
         }
 
         /// <summary>Combined orders whose height following was ended by a newer height command, since load.</summary>
@@ -2674,13 +2680,14 @@ namespace KingmakerFlight.Native
             }
             if (glide != null && pending.GlideHeld)
             {
-                // Arrived while a Wings press holds the height: nothing is credited or made up (review of S08-B on DESKTOP: the
-                // arrival once wrote the whole remaining climb past the hold). The order ends at the height held; the press's
-                // own click then decides.
+                // Arrived while a landing press holds the height: nothing is credited or made up (review of S08-B on DESKTOP:
+                // the arrival once wrote the whole remaining climb past the hold). The order ends at the height held; the
+                // press's own click then decides. The message names the action actually pressed (the Wings action or the Fly
+                // command; native W1 cell of Sprint 13 named the Wings for a Fly command press).
                 ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position);
                 // The walk's last ticks are the order's; no extra is charged for height not made.
                 if (pending.Charge != null) ObserveGlideWalk(pending, true);
-                Report(pending.Unit, pending.Sequence, "arrived while a press on the Wings action held the height; the height reached stands ("
+                Report(pending.Unit, pending.Sequence, "arrived while a press on " + (pending.GlideHolder ?? "a flight action") + " held the height; the height reached stands ("
                     + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m).");
                 return false;
             }

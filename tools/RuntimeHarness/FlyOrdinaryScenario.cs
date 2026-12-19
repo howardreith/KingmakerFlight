@@ -66,6 +66,8 @@ namespace KingmakerFlight.RuntimeHarness
             choice["offered"] = product.FlySpellOffered;
             choice["lists"] = new JArray(product.FlySpellListed);
             choice["offerLists"] = new JArray(product.FlySpellOfferLists);
+            string[] owners = product.FlySpellListOwners;
+            choice["listOwners"] = new JArray(owners);
             choice["skipped"] = new JArray(product.FlySpellUnlisted);
             choice["status"] = product.FlySpellStatus;
             string[] flies = WizardLevel3Flies();
@@ -78,7 +80,9 @@ namespace KingmakerFlight.RuntimeHarness
                 refusal == null && product.SpellFlightOption && product.FlySpellFlightAdmitted
                 && product.FlySpellRegistration == (WithCallOfTheWild ? "RegisteredUnlisted" : "Listed") && product.FlySpellOffered == !WithCallOfTheWild
                 && flies.Length == 1 && flies[0] == expectedGuid && product.FlySpellAbilityGuid == expectedGuid
-                && (bool)choice["wizardListHasIt"] && (bool)choice["sorcererListHasIt"], choice);
+                && (bool)choice["wizardListHasIt"] && (bool)choice["sorcererListHasIt"]
+                // Each list it joins names what casts from it (a spellbook, or a feature's special list).
+                && owners.Length == product.FlySpellOfferLists.Length && owners.All(o => o.Length > o.IndexOf(": ", StringComparison.Ordinal) + 2), choice);
 
             Unarmour(a, record);
             UnitEntityData wizard = null;

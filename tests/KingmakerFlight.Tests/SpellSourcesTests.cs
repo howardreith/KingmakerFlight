@@ -82,8 +82,25 @@ namespace KingmakerFlight.Tests
         }
 
         // A list drawn from the Sorcerer/Wizard list with the given count of its 8 level 3 transmutations.
-        private static FlyListFacts Drawn(string name, int spells, int onWizard, int transmutations, bool fly = false) =>
-            new FlyListFacts { Name = name, HasLevel = true, LevelSpells = spells, LevelOnWizardList = onWizard, LevelWizardTransmutations = transmutations, WizardTransmutations = 8, HoldsFly = fly };
+        private static FlyListFacts Drawn(string name, int spells, int onWizard, int transmutations, bool fly = false, params string[] usedBy) =>
+            new FlyListFacts { Name = name, HasLevel = true, LevelSpells = spells, LevelOnWizardList = onWizard, LevelWizardTransmutations = transmutations, WizardTransmutations = 8, HoldsFly = fly,
+                UsedBy = usedBy.Length == 0 ? new[] { name.Replace("SpellList", "Spellbook") } : usedBy };
+
+        public static void FlightsFlyJoinsOnlyListsASpellbookCastsFrom()
+        {
+            // Fix 2 (native run 20261219T065800Z): an item's list drawn from the Sorcerer/Wizard list joined by its spells alone.
+            var item = Drawn("ArmagsBladeSpellList", 6, 6, 6); item.UsedBy = new string[0];
+            var special = Drawn("WizardTransmutationSpellList", 8, 8, 8, false, "TransmutationSchoolBaseFeature (special list)");
+            var magus = Drawn("MagusSpellList", 6, 6, 5, false, "MagusSpellbook", "EldritchArcherSpellbook");
+            FlyResolution r = FlySpellRules.Resolve(Facts(option: true, lists: new[] { WizardList(), item, special, magus }));
+            Assert.Equal("WizardSpellList,WizardTransmutationSpellList,MagusSpellList", string.Join(",", r.Lists), "the lists a spellbook casts from");
+            Assert.Equal("ArmagsBladeSpellList: no spellbook uses this list", string.Join("|", r.Skipped), "the item's list skipped with its reason");
+            Assert.Equal("WizardTransmutationSpellList: TransmutationSchoolBaseFeature (special list)", r.Owners[1], "a special list names its feature");
+            Assert.Equal("MagusSpellList: MagusSpellbook, EldritchArcherSpellbook", r.Owners[2], "a spellbook list names every spellbook");
+            Assert.Equal(r.Lists.Length, r.Owners.Length, "an owner line per joined list");
+            var bare = WizardList(); bare.UsedBy = new string[0];
+            Assert.True(FlySpellRules.ListRefusal(bare) == null, "the shared list needs no recorded user");
+        }
 
         public static void FlightsFlyJoinsTheWizardListAndTheListsDrawnFromItThatAcceptItsTransmutations()
         {
@@ -101,6 +118,7 @@ namespace KingmakerFlight.Tests
             Assert.Equal("WizardSpellList,WizardTransmutationSpellList,ThassilonianTransmutationSpellList", string.Join(",", r.Lists),
                 "the shared list, the specialist's and a Thassilonian list that accepts transmutations");
             Assert.Equal(6, r.Skipped.Length, "every other candidate skipped with a reason");
+            Assert.Equal(3, r.Owners.Length, "an owner line per joined list");
             string skipped = string.Join("|", r.Skipped);
             Assert.Contains("already holds a Fly", skipped, "never a second Fly on a list");
             Assert.Contains("MagusSpellList: not drawn from the Sorcerer/Wizard list at level 3 (6 of its 9", skipped, "a list with spells of its own");

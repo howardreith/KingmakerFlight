@@ -281,6 +281,9 @@ namespace KingmakerFlight.Native
         /// <summary>The lists Flight's own Fly joins when offered, and the candidates it does not join ("name: reason").</summary>
         public static string[] FlySpellOfferLists => (string[])FlySpell.Resolution.Lists.Clone();
 
+        /// <summary>Who uses each list Flight's own Fly joins ("list: spellbook, feature (special list)").</summary>
+        public static string[] FlySpellListOwners => (string[])FlySpell.Resolution.Owners.Clone();
+
         /// <summary>
         /// Why a flight option cannot be changed now: anyone airborne or still being released, or a flight order or takeoff
         /// under way. Null when it can.

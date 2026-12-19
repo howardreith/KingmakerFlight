@@ -2731,7 +2731,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
                 wingsPressedDuringSpellClimb = Cell 2.5 2.5 4.49 4.49 'Flight Tester|Diagonal|arrived at 4.5 m' 'Flight Tester|Refuse|cannot land: flying on the Fly spell' 'wingsClick' 'KingmakerFlightFlyBuff#1'
                 wingsUninterrupted = Cell 2.5 $null 4.5 $null 'Flight Tester|Diagonal|arrived at 4.5 m' $null 'flyClick' 'BuffWingsDraconicRed#3'
                 flyPressedDuringWingsClimb = Cell 2.5 2.52 4.5 4.5 'Flight Tester|Diagonal|arrived at 4.5 m' 'Flight Tester|Refuse|Fly: flying on another source' 'flyClick' 'BuffWingsDraconicRed#3'
-                flyPressedDuringSpellClimb = Cell 2.5 2.5 2.5 $null 'Flight Tester|Diagonal|arrived while a press on the Wings action held the height; the height reached stands (2.5 m).' 'Flight Tester|Land|landing' 'flyClick' $null
+                flyPressedDuringSpellClimb = Cell 2.5 2.5 2.5 $null 'Flight Tester|Diagonal|arrived while a press on the Fly command held the height; the height reached stands (2.5 m).' 'Flight Tester|Land|landing' 'flyClick' $null
             }
         }
         $ok = @(Get-FlyWrongIconProblems (Good))
@@ -2745,6 +2745,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             @{ name = 'no uninterrupted climb'; edit = { param($r) $r.spellUninterrupted.heightAtArrival = $null } },
             @{ name = 'a press never made'; edit = { param($r) $r.wingsPressedDuringSpellClimb.pressed = $false } },
             @{ name = 'a right press that did not hold'; edit = { param($r) $r.flyPressedDuringSpellClimb.heightAtArrival = 4.5 } },
+            @{ name = 'a Fly command press reported as the Wings action''s'; edit = { param($r) $r.flyPressedDuringSpellClimb.lastOrder = 'Flight Tester|Diagonal|arrived while a press on the Wings action held the height; the height reached stands (2.5 m).' } },
             @{ name = 'a right press that did not land'; edit = { param($r) $r.flyPressedDuringSpellClimb.flyClick = 'Flight Tester|Refuse|x'; $r.flyPressedDuringSpellClimb.heightAfter = 2.5 } }
         )
         foreach ($m in $mutations) {
@@ -2765,7 +2766,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
                     offered = $false; existing = $(if ($Cotw) { 'Verified' } else { 'Absent' }); flightOwnRegistered = $true; wizard3 = @($(if ($Cotw) { $guid })) }
                 option = [pscustomobject]@{ input = 'the mod manager option, set through its settings call (injected, not a physical click)'; refusal = $null; option = $true; admitted = $true
                     registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'Listed' }); offered = (-not $Cotw); lists = @($(if (-not $Cotw) { 'WizardSpellList' })); wizard3 = @($guid)
-                    abilityGuid = $guid; wizardListHasIt = $true; sorcererListHasIt = $true }
+                    abilityGuid = $guid; wizardListHasIt = $true; sorcererListHasIt = $true
+                    offerLists = @($(if (-not $Cotw) { 'WizardSpellList'; 'WizardTransmutationSpellList' })); listOwners = @($(if (-not $Cotw) { 'WizardSpellList: WizardSpellbook, SorcererSpellbook'; 'WizardTransmutationSpellList: TransmutationSchoolBaseFeature (special list)' })) }
                 learned = [pscustomobject]@{ offeredAtLevel3 = $true; selected = $true; list = 'WizardSpellList' }
                 effects = @("$owner|u3|5|295.1|True|False|True|True|1")
                 groundedAfterCast = $true
@@ -2797,7 +2799,9 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             @{ name = 'a command without its clock'; cotw = $false; edit = { param($g) $g.record.command.shown = '6|Fly|Click to take off.|True' } },
             @{ name = 'a takeoff on the Wings'; cotw = $false; edit = { param($g) $g.record.command.source = 'BuffWingsDraconicRed#1' } },
             @{ name = 'no second takeoff'; cotw = $false; edit = { param($g) $g.record.command.airborneAgain = $null } },
-            @{ name = 'the option left on'; cotw = $false; edit = { param($g) $g.record.optionRestored = 'land everyone first' } }
+            @{ name = 'the option left on'; cotw = $false; edit = { param($g) $g.record.optionRestored = 'land everyone first' } },
+            @{ name = 'a joined list naming no spellbook'; cotw = $false; edit = { param($g) $g.record.option.listOwners = @('WizardSpellList: WizardSpellbook, SorcererSpellbook', 'WizardTransmutationSpellList: ') } },
+            @{ name = 'a joined list without its owner line'; cotw = $false; edit = { param($g) $g.record.option.listOwners = @('WizardSpellList: WizardSpellbook') } }
         )
         foreach ($m in $mutations) {
             $g = Good $m.cotw

@@ -149,6 +149,13 @@ namespace KingmakerFlight.Core
 
         /// <summary>A Fly (by name) is already on its level 3 row.</summary>
         public bool HoldsFly;
+
+        /// <summary>
+        /// What in the game data uses this list for casting: a class or archetype spellbook's own list ("WizardSpellbook"), or
+        /// a special list a class feature adds to a spellbook ("TransmutationSchoolBaseFeature (special list)"). Empty for a
+        /// list no spellbook uses (an item's or a scripted ability's).
+        /// </summary>
+        public string[] UsedBy = new string[0];
     }
 
     /// <summary>What the library and the options held when it loaded, for Flight's own Fly.</summary>
@@ -188,6 +195,9 @@ namespace KingmakerFlight.Core
 
         /// <summary>The candidate lists it does not join, as "name: reason".</summary>
         public string[] Skipped = new string[0];
+
+        /// <summary>Who uses each list it joins, as "name: spellbook, spellbook (special list)" (the same order as <see cref="Lists"/>).</summary>
+        public string[] Owners = new string[0];
 
         public string Reason;
     }
@@ -320,8 +330,9 @@ namespace KingmakerFlight.Core
         /// anything of Flight's spell.</item>
         /// <item>Offering, so a caster can learn it: only when no other Fly is present (a verified provider's Fly is the spell
         /// and Flight's is never listed beside it) and the player's option is on or a lab run asked for it; on the shared
-        /// Sorcerer/Wizard list and on any list drawn from it that accepts its transmutations (a transmutation specialist's
-        /// list, a Thassilonian list whose school does not oppose transmutation), never on a list that already holds a Fly.</item>
+        /// Sorcerer/Wizard list and on any list a class or archetype spellbook uses that is drawn from it and accepts its
+        /// transmutations (a transmutation specialist's list, a Thassilonian list whose school does not oppose transmutation),
+        /// never on a list that already holds a Fly or that no spellbook uses.</item>
         /// <item>Flight on the spell is <see cref="Admitted"/>, decided separately.</item>
         /// </list>
         /// </summary>
@@ -358,20 +369,27 @@ namespace KingmakerFlight.Core
             }
 
             var lists = new List<string>();
+            var owners = new List<string>();
             var skipped = new List<string>();
             foreach (FlyListFacts l in f.Lists ?? new List<FlyListFacts>())
             {
                 string why = ListRefusal(l);
-                if (why == null) lists.Add(l.Name);
+                if (why == null)
+                {
+                    lists.Add(l.Name);
+                    owners.Add(l.Name + ": " + string.Join(", ", l.UsedBy ?? new string[0]));
+                }
                 else skipped.Add(l.Name + ": " + why);
             }
 
             r.Lists = lists.ToArray();
+            r.Owners = owners.ToArray();
             r.Skipped = skipped.ToArray();
             if (!(f.Lists ?? new List<FlyListFacts>()).Any(l => l.SharedWizardList && ListRefusal(l) == null))
             {
                 r.Registration = FlySpellRegistration.ListUnavailable;
                 r.Lists = new string[0];
+                r.Owners = new string[0];
                 r.Reason = "the Sorcerer/Wizard list has no level 3 to offer it on";
                 return r;
             }
@@ -396,6 +414,9 @@ namespace KingmakerFlight.Core
             if (!l.HasLevel) return "no level 3";
             if (l.HoldsFly) return "already holds a Fly";
             if (l.SharedWizardList) return null;
+            // Only a list some class or archetype spellbook casts from, directly or as a feature's special list (native run
+            // 20261219T065800Z joined an item's list, ArmagsBladeSpellList, by its spells alone).
+            if (l.UsedBy == null || l.UsedBy.Length == 0) return "no spellbook uses this list";
             // A list drawn from the Sorcerer/Wizard list: every level 3 spell on it is that list's own.
             if (l.LevelSpells <= 0 || l.LevelOnWizardList != l.LevelSpells)
                 return "not drawn from the Sorcerer/Wizard list at level 3 (" + l.LevelOnWizardList + " of its " + l.LevelSpells + " spells are on it)";

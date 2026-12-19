@@ -2472,6 +2472,14 @@ function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
         $p += 'ordinary: the option did not offer exactly the one expected Fly on both spellbooks'
     }
     if (-not $Cotw -and -not (@(Get-SpellItems $c 'lists' | ForEach-Object { [string] $_ }) -ccontains 'WizardSpellList')) { $p += 'ordinary: Flight''s own Fly is not on the Sorcerer/Wizard list' }
+    # From fix 2: each list it joins names what casts from it (a spellbook, or a class feature's special list).
+    if (Test-SpellField $c 'listOwners') {
+        $owners = @(Get-SpellItems $c 'listOwners' | ForEach-Object { [string] $_ }); $offer = @(Get-SpellItems $c 'offerLists' | ForEach-Object { [string] $_ })
+        if ($owners.Count -ne $offer.Count -or @($owners | Where-Object { $_ -notmatch '\A[^:]+: \S' }).Count -gt 0 -or
+            @($offer | Where-Object { $name = $_; -not @($owners | Where-Object { $_.StartsWith("${name}: ") }) }).Count -gt 0) {
+            $p += 'ordinary: a list Flight''s Fly joins does not name the spellbook that casts from it'
+        }
+    }
     $learned = Get-RawProperty $Record 'learned'
     if ($null -eq $learned -or (Get-RawProperty $learned 'offeredAtLevel3') -ne $true -or (Get-RawProperty $learned 'selected') -ne $true -or [string] (Get-RawProperty $learned 'list') -cne 'WizardSpellList') {
         $p += 'ordinary: the level-up did not offer and select Fly from the list'
@@ -2515,7 +2523,7 @@ function Get-FlyWrongIconProblems($Record) {
     $right = Get-RawProperty $Record 'flyPressedDuringSpellClimb'
     $rPress = Num $right 'heightAtPress'; $rArrive = Num $right 'heightAtArrival'
     if ((Get-RawProperty $right 'pressed') -ne $true -or $null -eq $rPress -or $null -eq $rArrive -or [Math]::Abs($rArrive - $rPress) -ge 0.1 -or
-        -not ([string] (Get-RawProperty $right 'lastOrder')).Contains('held the height') -or -not ([string] (Get-RawProperty $right 'flyClick')).Contains('|Land|') -or
+        -not ([string] (Get-RawProperty $right 'lastOrder')).Contains('a press on the Fly command held the height') -or -not ([string] (Get-RawProperty $right 'flyClick')).Contains('|Land|') -or
         $null -ne (Get-RawProperty $right 'heightAfter')) {
         $p += 'wrong icon: the right icon''s press did not hold the height through the arrival and land'
     }
