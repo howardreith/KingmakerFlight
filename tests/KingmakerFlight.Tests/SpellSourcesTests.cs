@@ -81,18 +81,32 @@ namespace KingmakerFlight.Tests
             Assert.True(inventory.Registration == FlySpellRegistration.Off && !inventory.Registered && !inventory.Offered, "the lab inventory reads the library without it");
         }
 
-        public static void FlightsFlyJoinsTheWizardListAndOnlyItsTransmutationSubsets()
+        // A list drawn from the Sorcerer/Wizard list with the given count of its 8 level 3 transmutations.
+        private static FlyListFacts Drawn(string name, int spells, int onWizard, int transmutations, bool fly = false) =>
+            new FlyListFacts { Name = name, HasLevel = true, LevelSpells = spells, LevelOnWizardList = onWizard, LevelWizardTransmutations = transmutations, WizardTransmutations = 8, HoldsFly = fly };
+
+        public static void FlightsFlyJoinsTheWizardListAndTheListsDrawnFromItThatAcceptItsTransmutations()
         {
-            var specialist = new FlyListFacts { Name = "TransmutationSpecialistList", HasLevel = true, LevelSpells = 4, LevelAllOnWizardList = true, LevelAllTransmutation = true };
-            var mixed = new FlyListFacts { Name = "ThassilonianEnvyList", HasLevel = true, LevelSpells = 6, LevelAllOnWizardList = true, LevelAllTransmutation = false };
-            var foreign = new FlyListFacts { Name = "MagusSpellList", HasLevel = true, LevelSpells = 5, LevelAllOnWizardList = false, LevelAllTransmutation = true };
-            var domain = new FlyListFacts { Name = "TravelDomainSpellList", HasLevel = true, LevelSpells = 1, LevelAllOnWizardList = true, LevelAllTransmutation = true, HoldsFly = true };
-            var empty = new FlyListFacts { Name = "EmptyList", HasLevel = true, LevelSpells = 0, LevelAllOnWizardList = true, LevelAllTransmutation = true };
-            FlyResolution r = FlySpellRules.Resolve(Facts(option: true, lists: new[] { WizardList(), specialist, mixed, foreign, domain, empty }));
-            Assert.Equal("WizardSpellList,TransmutationSpecialistList", string.Join(",", r.Lists), "the shared list and a transmutation subset");
-            Assert.Equal(4, r.Skipped.Length, "every other candidate skipped with a reason");
-            Assert.Contains("already holds a Fly", string.Join("|", r.Skipped), "never a second Fly on a list");
-            Assert.Contains("not a transmutation subset", string.Join("|", r.Skipped), "the reason is recorded");
+            // Sprint 14 (native run 20261219T064326Z): the transmutation specialist's list holds only transmutations; a
+            // Thassilonian list holds every school its own does not oppose, so it also takes the other schools' spells.
+            var specialist = Drawn("WizardTransmutationSpellList", 8, 8, 8);
+            var thassilonian = Drawn("ThassilonianTransmutationSpellList", 30, 30, 8);
+            var opposed = Drawn("ThassilonianEnchantmentSpellList", 22, 22, 0);
+            var abjurer = Drawn("WizardAbjurationSpellList", 5, 5, 0);
+            var foreign = Drawn("MagusSpellList", 9, 6, 6);
+            var domain = Drawn("AirDomainSpellList", 1, 1, 1);
+            var travel = Drawn("TravelDomainSpellList", 1, 1, 1, fly: true);
+            var empty = Drawn("EmptyList", 0, 0, 0);
+            FlyResolution r = FlySpellRules.Resolve(Facts(option: true, lists: new[] { WizardList(), specialist, thassilonian, opposed, abjurer, foreign, domain, travel, empty }));
+            Assert.Equal("WizardSpellList,WizardTransmutationSpellList,ThassilonianTransmutationSpellList", string.Join(",", r.Lists),
+                "the shared list, the specialist's and a Thassilonian list that accepts transmutations");
+            Assert.Equal(6, r.Skipped.Length, "every other candidate skipped with a reason");
+            string skipped = string.Join("|", r.Skipped);
+            Assert.Contains("already holds a Fly", skipped, "never a second Fly on a list");
+            Assert.Contains("MagusSpellList: not drawn from the Sorcerer/Wizard list at level 3 (6 of its 9", skipped, "a list with spells of its own");
+            Assert.Contains("ThassilonianEnchantmentSpellList: does not accept the Sorcerer/Wizard transmutations (0 of 8)", skipped, "a school that opposes transmutation");
+            Assert.Contains("AirDomainSpellList: does not accept the Sorcerer/Wizard transmutations (1 of 8)", skipped, "one shared spell is not enough");
+            Assert.True(FlySpellRules.ListRefusal(Drawn("HalfList", 4, 4, 4)) == null && FlySpellRules.ListRefusal(Drawn("BelowHalf", 3, 3, 3)) != null, "half accepts, below half does not");
             var wizardWithFly = WizardList(); wizardWithFly.HoldsFly = true;
             Assert.Equal(FlySpellRegistration.ListUnavailable, FlySpellRules.Resolve(Facts(option: true, lists: wizardWithFly)).Registration,
                 "an unrecognized Fly already on the shared list: never a second one");

@@ -283,6 +283,7 @@ namespace KingmakerFlight.Native
             var wizard = library.BlueprintsByAssetId.TryGetValue(SpellSources.WizardSpellList, out BlueprintScriptableObject w) ? w as BlueprintSpellList : null;
             List<BlueprintAbility> wizardRow = Row(wizard, level);
             var wizardSet = new HashSet<BlueprintAbility>(wizardRow ?? new List<BlueprintAbility>());
+            var wizardTransmutations = new HashSet<BlueprintAbility>(wizardSet.Where(IsTransmutation));
             IEnumerable<BlueprintSpellList> all = library.GetAllBlueprints().OfType<BlueprintSpellList>();
             foreach (BlueprintSpellList list in all)
             {
@@ -297,8 +298,9 @@ namespace KingmakerFlight.Native
                     SharedWizardList = shared,
                     HasLevel = row != null,
                     LevelSpells = spells.Count,
-                    LevelAllOnWizardList = spells.All(wizardSet.Contains),
-                    LevelAllTransmutation = spells.All(x => (x.ComponentsArray ?? new BlueprintComponent[0]).OfType<SpellComponent>().Any(c => c.School == SpellSchool.Transmutation)),
+                    LevelOnWizardList = spells.Count(wizardSet.Contains),
+                    LevelWizardTransmutations = spells.Count(wizardTransmutations.Contains),
+                    WizardTransmutations = wizardTransmutations.Count,
                     HoldsFly = spells.Any(IsNamedFly),
                 }, list));
             }
@@ -306,6 +308,9 @@ namespace KingmakerFlight.Native
             if (wizard == null) found.Add(new KeyValuePair<FlyListFacts, BlueprintSpellList>(new FlyListFacts { Name = "WizardSpellList", Guid = SpellSources.WizardSpellList, SharedWizardList = true }, null));
             return found;
         }
+
+        private static bool IsTransmutation(BlueprintAbility spell) =>
+            spell != null && (spell.ComponentsArray ?? new BlueprintComponent[0]).OfType<SpellComponent>().Any(c => c.School == SpellSchool.Transmutation);
 
         // A list's spells at one level, or null when it has no such row.
         private static List<BlueprintAbility> Row(BlueprintSpellList list, int level)

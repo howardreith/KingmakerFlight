@@ -138,11 +138,14 @@ namespace KingmakerFlight.Core
         /// <summary>The spells on its level 3 row.</summary>
         public int LevelSpells;
 
-        /// <summary>Every spell on its level 3 row is also on the Sorcerer/Wizard list at level 3.</summary>
-        public bool LevelAllOnWizardList;
+        /// <summary>How many spells on its level 3 row are also on the Sorcerer/Wizard list at level 3.</summary>
+        public int LevelOnWizardList;
 
-        /// <summary>Every spell on its level 3 row is a transmutation.</summary>
-        public bool LevelAllTransmutation;
+        /// <summary>How many of the Sorcerer/Wizard list's level 3 transmutations are on its level 3 row.</summary>
+        public int LevelWizardTransmutations;
+
+        /// <summary>How many transmutations the Sorcerer/Wizard list has at level 3.</summary>
+        public int WizardTransmutations;
 
         /// <summary>A Fly (by name) is already on its level 3 row.</summary>
         public bool HoldsFly;
@@ -317,8 +320,8 @@ namespace KingmakerFlight.Core
         /// anything of Flight's spell.</item>
         /// <item>Offering, so a caster can learn it: only when no other Fly is present (a verified provider's Fly is the spell
         /// and Flight's is never listed beside it) and the player's option is on or a lab run asked for it; on the shared
-        /// Sorcerer/Wizard list and on any list that is a transmutation subset of it at level 3 (a school specialist's list),
-        /// never on a list that already holds a Fly.</item>
+        /// Sorcerer/Wizard list and on any list drawn from it that accepts its transmutations (a transmutation specialist's
+        /// list, a Thassilonian list whose school does not oppose transmutation), never on a list that already holds a Fly.</item>
         /// <item>Flight on the spell is <see cref="Admitted"/>, decided separately.</item>
         /// </list>
         /// </summary>
@@ -393,7 +396,12 @@ namespace KingmakerFlight.Core
             if (!l.HasLevel) return "no level 3";
             if (l.HoldsFly) return "already holds a Fly";
             if (l.SharedWizardList) return null;
-            if (l.LevelSpells <= 0 || !l.LevelAllOnWizardList || !l.LevelAllTransmutation) return "not a transmutation subset of the Sorcerer/Wizard list";
+            // A list drawn from the Sorcerer/Wizard list: every level 3 spell on it is that list's own.
+            if (l.LevelSpells <= 0 || l.LevelOnWizardList != l.LevelSpells)
+                return "not drawn from the Sorcerer/Wizard list at level 3 (" + l.LevelOnWizardList + " of its " + l.LevelSpells + " spells are on it)";
+            // That accepts its transmutations: at least half of them (a single shared spell, as on a domain list, is not enough).
+            if (l.WizardTransmutations <= 0 || 2 * l.LevelWizardTransmutations < l.WizardTransmutations)
+                return "does not accept the Sorcerer/Wizard transmutations (" + l.LevelWizardTransmutations + " of " + l.WizardTransmutations + ")";
             return null;
         }
 

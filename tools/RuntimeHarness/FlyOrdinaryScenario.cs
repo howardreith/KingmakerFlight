@@ -48,14 +48,17 @@ namespace KingmakerFlight.RuntimeHarness
             defaults["flightOwnRegistered"] = flightOwnRegistered;
             string expectedAtLoad = WithCallOfTheWild ? "RegisteredUnlisted" : "RegisteredNotOffered";
             Check("fly ordinary: the defaults: no lab request, the option off, Flight's own Fly registered for saves but not offered, spell flight not admitted",
-                result["flySpellRequest"] == null && result["flySpellSuppress"] == null && !optionAtLoad && !product.FlySpellFlightAdmitted
+                (string)result["flySpellRequest"] == null && (string)result["flySpellSuppress"] == null && !optionAtLoad && !product.FlySpellFlightAdmitted
                 && product.FlySpellRegistration == expectedAtLoad && !product.FlySpellOffered && flightOwnRegistered
                 && !WizardLevel3Flies().Contains(FlightFlyAbilityGuid), defaults);
 
             // The player's choice: the experimental option, through the mod manager's own settings call.
             var choice = new JObject { ["input"] = "the mod manager option, set through its settings call (injected, not a physical click)" };
             record["option"] = choice;
-            choice["refusal"] = product.SetSpellFlightOption(true);
+            // The refusal is compared as the product returned it: a null string stored in a JObject is a JValue of type String
+            // holding null, not a JTokenType.Null token (native runs 20261219T064326Z and 064442Z failed this check on that).
+            string refusal = product.SetSpellFlightOption(true);
+            choice["refusal"] = refusal;
             yield return Seconds(0.5f);
             choice["option"] = product.SpellFlightOption;
             choice["admitted"] = product.FlySpellFlightAdmitted;
@@ -72,7 +75,7 @@ namespace KingmakerFlight.RuntimeHarness
             choice["wizardListHasIt"] = SpellbookListHas("WizardSpellbook", product.FlySpellAbilityGuid);
             string expectedGuid = WithCallOfTheWild ? CotwFlyAbilityGuid : FlightFlyAbilityGuid;
             Check("fly ordinary: the option offers exactly one Fly: Flight's own alone, that mod's verified Fly with Call of the Wild",
-                choice["refusal"].Type == JTokenType.Null && product.SpellFlightOption && product.FlySpellFlightAdmitted
+                refusal == null && product.SpellFlightOption && product.FlySpellFlightAdmitted
                 && product.FlySpellRegistration == (WithCallOfTheWild ? "RegisteredUnlisted" : "Listed") && product.FlySpellOffered == !WithCallOfTheWild
                 && flies.Length == 1 && flies[0] == expectedGuid && product.FlySpellAbilityGuid == expectedGuid
                 && (bool)choice["wizardListHasIt"] && (bool)choice["sorcererListHasIt"], choice);
