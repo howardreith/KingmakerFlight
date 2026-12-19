@@ -2095,23 +2095,27 @@ function Get-OwnedTraceSerial($Cell) {
     return [long] $preDistinct[0]
 }
 
-# Every effect identity a record observed (Codex R6-F1 of stage C, round 7): each effect string's token (blueprint#instance)
-# and each recorded effect token (the boundEffect form) anywhere in the record, skipping the named property.
+# Every effect identity a record observed (Codex R6-F1 of stage C, rounds 7-8): each full effect string's token
+# (blueprint#instance), and each recorded effect token (either supported Fly blueprint, KingmakerFlightFlyBuff or FlyBuff,
+# then '#' and an integer instance) held by an effect observation: a property whose name names an effect (boundEffect,
+# effectBefore, effectAfter, effectAgain, effects, ...) or a rule's buff. Source tokens (bound, boundBefore, boundAfter,
+# tokenBefore, tokenAgain, tokenAfterTakeoff, the sources) are flight counters, not effect hashes, and are not collected. The
+# named property is skipped.
 function Get-RecordEffectTokens($Node, [string] $Skip) {
     $out = New-Object System.Collections.Generic.List[string]
     $walk = $null
     $walk = {
-        param($n)
+        param($n, [string] $prop)
         if ($null -eq $n) { return }
         if ($n -is [string]) {
             if ($n -match '^[^|]+\|[^|]+\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|-?\d+$') { $out.Add((Get-EffectToken $n)) }
-            elseif ($n -match '^[A-Za-z]+FlyBuff#-?\d{4,}$') { $out.Add($n) }
+            elseif (($prop -match '(?i)effect' -or $prop -ceq 'buff') -and $prop -notmatch '(?i)token|source' -and $n -match '^(KingmakerFlightFlyBuff|FlyBuff)#-?\d+$') { $out.Add($n) }
             return
         }
-        if ($n -is [System.Collections.IList]) { foreach ($i in $n) { & $walk $i }; return }
-        if ($n -is [pscustomobject]) { foreach ($prop in $n.PSObject.Properties) { if ($prop.Name -cne $Skip) { & $walk $prop.Value } } }
+        if ($n -is [System.Collections.IList]) { foreach ($i in $n) { & $walk $i $prop }; return }
+        if ($n -is [pscustomobject]) { foreach ($p in $n.PSObject.Properties) { if ($p.Name -cne $Skip) { & $walk $p.Value $p.Name } } }
     }
-    & $walk $Node
+    & $walk $Node ''
     return $out.ToArray()
 }
 
@@ -2507,8 +2511,8 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     $orderToken = [string] (Get-RawProperty $order 'bound')
     $dispelToken = [string] (Get-RawProperty $dispel 'bound'); $expiryToken = [string] (Get-RawProperty $expiry 'bound')
     if ($null -ne $dispelSerial -and $null -ne $expirySerial -and (
-        -not $orderToken.StartsWith($buff + '#') -or $orderToken -cne $dispelToken -or
-        -not $expiryToken.StartsWith($buff + '#') -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
+        $orderToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $dispelToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $orderToken -cne $dispelToken -or
+        $expiryToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
         [string] (Get-RawProperty $expiry 'boundEffect') -ceq [string] (Get-RawProperty $dispel 'boundEffect'))) {
         $p += 'descent turn: the paid order, its dispelled flight and the subsequent flight do not reconcile (one source token per flight, the recast another flight on another effect)'
     }

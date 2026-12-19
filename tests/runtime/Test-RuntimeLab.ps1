@@ -2340,6 +2340,10 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.toolbarPress.effect = $s.recast.effectBefore } 'the toolbar cell on the recast''s replaced effect (the same Wizard)'
         Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.helpless.effectBefore) -split '#')[1] } 'the toolbar cell on the helpless cell''s effect instance'
         Fails 's13-fly-descent-open.cotw' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 '' } 'a toolbar effect with an empty instance'
+        # (Codex R6-F1 of stage C, round 8) Call of the Wild's recorded effect tokens (FlyBuff#instance) are observations too.
+        Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.dispel.boundEffect) -split '#')[1] } 'the toolbar cell on the dispel''s effect instance (Call of the Wild)'
+        Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.helpless.effectBefore) -split '#')[1] } 'the toolbar cell on the helpless cell''s effect instance (Call of the Wild)'
+        Fails 's13-fly-descent-open.solo' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.dispel.boundEffect) -split '#')[1] } 'the toolbar cell on the dispel''s effect instance'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 'abc' } 'a toolbar effect with a malformed instance'
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.toolbarPress.last = $s.wings.last } 'another descent''s landing report on the toolbar cell'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.last = ([string] $t.last) -replace '^[^|]*', 'Somebody Else' } 'the toolbar landing reported for another character'
@@ -2362,6 +2366,13 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             Assert-That ($v.passed) "a $name variant with token counters other than its serials failed the verdict: $($v.problems -join '; ')"
         }
         Fails 's13-fly-descent-turn-open.cotw' { param($r) $s = StageOf $r; $s.order.bound = ([string] $s.order.bound -split '#')[0] + '#41'; $s.dispelDescent.bound = ([string] $s.dispelDescent.bound -split '#')[0] + '#42' } 'a paid order token other than its dispel''s (renumbered)'
+        # (Codex R8-F1 of stage C) Complete source tokens (name#positive integer) on both stacks.
+        foreach ($name in 's13-fly-descent-turn-open.solo', 's13-fly-descent-turn-open.cotw') {
+            Fails $name { param($r) $e = (StageOf $r).expiry; $e.bound = ([string] $e.bound -split '#')[0] + '#' } "an empty expiry token suffix ($name)"
+            Fails $name { param($r) $e = (StageOf $r).expiry; $e.bound = ([string] $e.bound -split '#')[0] + '#x2' } "a malformed expiry token suffix ($name)"
+            Fails $name { param($r) $s = StageOf $r; $t = ([string] $s.order.bound -split '#')[0] + '#'; $s.order.bound = $t; $s.dispelDescent.bound = $t } "matching incomplete order and dispel tokens ($name)"
+            Fails $name { param($r) $s = StageOf $r; $t = ([string] $s.order.bound -split '#')[0] + '#0'; $s.order.bound = $t; $s.dispelDescent.bound = $t } "matching zero order and dispel token counters ($name)"
+        }
         Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).dispelDescent; $k = [int] $d.derived.samplesBeforeRemoval
             foreach ($row in @($d.samples | Select-Object -Skip ($k + 1))) { if ([double] $row[6] -ge 0) { $row[8] = [long] $row[8] + 4 } } } 'an owned serial that changes after the removal'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).toolbarPress.fly.clicksAdded = 0 } 'a Fly command press that handled no click'
