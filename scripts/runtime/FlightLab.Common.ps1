@@ -2131,6 +2131,26 @@ function Get-RecordEffectTokens($Node, [string] $Skip) {
     return $out.ToArray()
 }
 
+# A compulsory-move record (Codex R9-F1 of stage C): nothing is required while it reports no move (a diagnostic); a real
+# move (moving before the removal, no 'no move' report) must be the game's own (the expected origin), the flyer out of direct
+# control at the removal, still moving after it, kept by the product, nothing refused, landed by the expected cause, on this
+# stack's spell by the Wizard, taken off by the recipient.
+function Get-CompulsoryMoveProblems($Cm, [string] $Origin, [string] $Cause, [string] $Name, [string] $Buff, [string] $Wizard) {
+    if ($null -eq $Cm -or (Get-RawProperty $Cm 'movingBeforeRemoval') -ne $true -or ((Test-SpellField $Cm 'noCompulsoryMove') -and $null -ne (Get-RawProperty $Cm 'noCompulsoryMove'))) { return @() }
+    $after = Get-RawProperty $Cm 'movedAfterRemoval'
+    $effect = [string] (Get-RawProperty $Cm 'effect')
+    $last = [string] (Get-RawProperty $Cm 'last')
+    if (-not ([string] (Get-RawProperty $Cm 'origin')).StartsWith($Origin) -or (Get-RawProperty $Cm 'onSpell') -ne $true -or (Get-RawProperty $Cm 'descending') -ne $true -or
+        -not ((Get-RawProperty $Cm 'panickedAtRemoval') -eq $true -or (Get-RawProperty $Cm 'directlyControllableAtRemoval') -eq $false) -or
+        -not (Test-DescentNumber $after) -or $after -le 0.3 -or (Get-RawProperty $Cm 'compulsoryKept') -ne 1 -or (Get-RawProperty $Cm 'movesRefused') -ne 0 -or
+        (Get-RawProperty $Cm 'landed') -ne $true -or -not (Test-RecipientClick $last $Name) -or -not $last.Contains('|landed|') -or -not $last.Contains($Cause) -or
+        -not (Test-EffectIdentity $effect) -or (Get-EffectBlueprint $effect) -cne $Buff -or (Get-EffectCaster $effect) -cne $Wizard -or
+        -not (Test-RecipientClick (Get-RawProperty $Cm 'takeoff') $Name)) {
+        return @('descent: a compulsory move recorded underway at the spell''s end does not show it left running (out of direct control, kept, moving after the removal, landed)')
+    }
+    return @()
+}
+
 # A well-formed effect identity: ten fields, the instance an integer.
 function Test-EffectIdentity([string] $Effect) {
     $f = $Effect -split '\|'
@@ -2373,6 +2393,8 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
             $p += 'descent: the Wings action during the descent (its hint and its slot click giving the descent''s reason; the toggle unchanged; nothing moved) was not measured'
         }
     }
+    # The out-of-combat attempt (a diagnostic, Codex R9-F1): held to the full checks only if it ever carries a real move.
+    $p += @(Get-CompulsoryMoveProblems (Get-RawProperty $Record 'compulsoryOutOfCombat') 'UnitFearController.TickOnUnit' '|Expired|' $name $buff $wizard)
     # Unpaused presses during a descent (Codex R1-F2 of stage C, round 5): on the Wings slot and on the Fly command's slot, a
     # press and its release at least one measured descent step (5 cm) apart give the descent's reason, no held-change refusal,
     # the toggle unchanged; a press held across the descent's end is refused as changed and nothing takes off; nothing is
@@ -2559,21 +2581,11 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
         [string] (Get-RawProperty $expiry 'boundEffect') -ceq [string] (Get-RawProperty $dispel 'boundEffect'))) {
         $p += 'descent turn: the paid order, its dispelled flight and the subsequent flight do not reconcile (one source token per flight, the recast another flight on another effect)'
     }
-    # A compulsory move goes on (Codex R9-F1 of stage C): on its own turn the game's AI moves the frightened flyer (out of
-    # direct control); dispelled mid-move it is still moving afterwards, recorded as kept by the product, nothing refused, then landed.
-    $cm = Get-RawProperty $Record 'compulsory'
-    $cmAfter = Get-RawProperty $cm 'movedAfterRemoval'
-    $cmEffect = [string] (Get-RawProperty $cm 'effect')
-    if ($null -eq $cm -or (Get-RawProperty $cm 'onSpell') -ne $true -or (Get-RawProperty $cm 'descending') -ne $true -or
-        # The game's own move (its turn-based AI acting for the frightened flyer, no harness move), out of direct control at the removal.
-        -not ([string] (Get-RawProperty $cm 'origin')).StartsWith("the game's turn-based AI") -or (Get-RawProperty $cm 'dispelled') -ne $true -or ((Test-SpellField $cm 'noCompulsoryMove') -and $null -ne (Get-RawProperty $cm 'noCompulsoryMove')) -or
-        -not ((Get-RawProperty $cm 'panickedAtRemoval') -eq $true -or (Get-RawProperty $cm 'directlyControllableAtRemoval') -eq $false) -or (Get-RawProperty $cm 'movingBeforeRemoval') -ne $true -or
-        -not (Test-DescentNumber $cmAfter) -or $cmAfter -le 0.3 -or (Get-RawProperty $cm 'compulsoryKept') -ne 1 -or (Get-RawProperty $cm 'movesRefused') -ne 0 -or
-        (Get-RawProperty $cm 'landed') -ne $true -or -not (Test-RecipientClick (Get-RawProperty $cm 'last') $name) -or -not ([string] (Get-RawProperty $cm 'last')).Contains('|landed|') -or
-        -not (Test-EffectIdentity $cmEffect) -or (Get-EffectBlueprint $cmEffect) -cne $buff -or (Get-EffectCaster $cmEffect) -cne $wizard -or
-        -not (Test-RecipientClick (Get-RawProperty $cm 'takeoff') $name) -or -not ([string] (Get-RawProperty $cm 'last')).Contains('|Dispelled|')) {
-        $p += 'descent: a compulsory move underway at the spell''s end (left running by the descent, which still lands the flyer) was not measured'
-    }
+    # A compulsory move goes on (Codex R9-F1 of stage C). No native compulsory move of an airborne flyer could be produced
+    # (out of combat: run 20261219T091819Z; in turn-based combat: 20261219T093505Z), so the attempt is a diagnostic record and
+    # not required; the rule (MagicalDescent.StopsMoveAtRemoval) is covered by its behavior test. A record that does carry a
+    # real compulsory move (the flyer moving before the removal, no 'no move' report) must satisfy the full checks.
+    $p += @(Get-CompulsoryMoveProblems (Get-RawProperty $Record 'compulsoryInTurn') "the game's turn-based AI" '|Dispelled|' $name $buff $wizard)
     $next = Get-SpellCheckData $Result 'fly descent turn after'
     if ((Get-RawProperty $next 'flyerTurn') -ne $true -or (Get-RawProperty $next 'grounded') -ne $true -or (Get-RawProperty $next 'ended') -ne $true -or
         -not (Test-SpellField $next 'command') -or $null -ne (Get-RawProperty $next 'command') -or (Get-RawProperty $next 'takeoffRefused') -ne $true) { $p += 'descent turn: the flyer''s next turn (on the ground, no command, ended) was not measured' }
@@ -4225,7 +4237,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly descent turn setup' = 1; 'fly descent turn dispel:' = 1; 'fly descent turn settlement' = 1; 'fly descent turn dispel descent' = 1; 'fly descent turn expiry' = 1
-        'fly descent turn after' = 1; 'fly descent turn compulsory move:' = 1
+        'fly descent turn after' = 1
     }
     's13-fly-play-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
