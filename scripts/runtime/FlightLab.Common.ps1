@@ -2462,7 +2462,9 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     $cmAfter = Get-RawProperty $cm 'movedAfterRemoval'
     $cmEffect = [string] (Get-RawProperty $cm 'effect')
     if ($null -eq $cm -or (Get-RawProperty $cm 'onSpell') -ne $true -or (Get-RawProperty $cm 'shortened') -ne $true -or (Get-RawProperty $cm 'descending') -ne $true -or
-        -not ((Get-RawProperty $cm 'panicked') -eq $true -or (Get-RawProperty $cm 'directlyControllable') -eq $false) -or (Get-RawProperty $cm 'movingBeforeRemoval') -ne $true -or
+        # The game's own move (its fear controller's flee move, no harness move), the flyer out of direct control at the removal.
+        -not ([string] (Get-RawProperty $cm 'origin')).StartsWith('UnitFearController.TickOnUnit') -or ((Test-SpellField $cm 'noCompulsoryMove') -and $null -ne (Get-RawProperty $cm 'noCompulsoryMove')) -or
+        -not ((Get-RawProperty $cm 'panickedAtRemoval') -eq $true -or (Get-RawProperty $cm 'directlyControllableAtRemoval') -eq $false) -or (Get-RawProperty $cm 'movingBeforeRemoval') -ne $true -or
         -not (Test-DescentNumber $cmAfter) -or $cmAfter -le 0.3 -or (Get-RawProperty $cm 'compulsoryKept') -ne 1 -or (Get-RawProperty $cm 'movesRefused') -ne 0 -or
         (Get-RawProperty $cm 'landed') -ne $true -or -not (Test-RecipientClick (Get-RawProperty $cm 'last') $name) -or -not ([string] (Get-RawProperty $cm 'last')).Contains('|landed|') -or
         -not (Test-EffectIdentity $cmEffect) -or (Get-EffectBlueprint $cmEffect) -cne $buff -or (Get-EffectCaster $cmEffect) -cne $wizard -or

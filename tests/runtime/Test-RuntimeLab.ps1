@@ -2157,7 +2157,10 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $n = [string] $s.flyerName
             $e = ([string] $s.toolbarPress.effect) -split '\|'; $e[9] = '1357924680'
             $s | Add-Member -NotePropertyName compulsory -NotePropertyValue ([pscustomobject]@{ constructed = $true; takeoff = "$n|TakeOff|flying at 0.5 m."; onSpell = $true
-                effect = ($e -join '|'); panicSetByHarness = $true; panicked = $true; directlyControllable = $false; movingBeforeRemoval = $true; shortened = $true; descending = $true
+                effect = ($e -join '|'); panicSetByHarness = $true; panicked = $true; directlyControllable = $false
+                origin = 'UnitFearController.TickOnUnit (the game''s flee move; the controller instance created by the harness, no harness move)'; shouldTick = $true; fearTicks = 3
+                commandsEmptyBefore = $true; commandsEmptyAfterTick = $false; panickedAtRemoval = $true; directlyControllableAtRemoval = $false
+                movingBeforeRemoval = $true; shortened = $true; descending = $true
                 movedBeforeRemoval = 1.1; movedAfterRemoval = 1.6; movingAfterRemoval = $true; compulsoryKept = 1; movesRefused = 0; landed = $true
                 last = "$n|Expired|from 4.00|landed|game seconds 1.320|frames 34|expected 1.312"; directlyControllableAfter = $true }) -Force
             $Result.checks = @($Result.checks) + @([pscustomobject]@{ name = 'fly descent compulsory move: constructed for the round-6 record'; passed = $true })
@@ -2381,7 +2384,9 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('compulsory') } 'a missing compulsory-move record'
         Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.movedAfterRemoval = 0.02; $c.movingAfterRemoval = $false } 'a compulsory move stopped at the removal'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).compulsory.compulsoryKept = 0 } 'a compulsory move the product did not keep'
-        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.panicked = $false; $c.directlyControllable = $true } 'a move under the player''s direct control taken for a compulsory one'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).compulsory; $c.panickedAtRemoval = $false; $c.directlyControllableAtRemoval = $true } 'a move under the player''s direct control taken for a compulsory one'
+        Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).compulsory; $c | Add-Member -NotePropertyName noCompulsoryMove -NotePropertyValue 'no compulsory move could be started: the game''s fear controller issued no move out of combat' -Force } 'a cell that reported no compulsory move'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).compulsory.origin = 'harness UnitMoveTo' } 'a compulsory move issued by the harness'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.effect = Field $t.effect 9 'abc' } 'a toolbar effect with a malformed instance'
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.toolbarPress.last = $s.wings.last } 'another descent''s landing report on the toolbar cell'
         Fails 's13-fly-descent-open.solo' { param($r) $t = (StageOf $r).toolbarPress; $t.last = ([string] $t.last) -replace '^[^|]*', 'Somebody Else' } 'the toolbar landing reported for another character'
