@@ -167,11 +167,13 @@ namespace KingmakerFlight.RuntimeHarness
             var spells = new JObject();
             var toolbar = new JObject();
             var flight = new JObject();
+            var ids = new JObject();
             foreach (Tuple<string, UnitEntityData> m in members)
             {
                 UnitEntityData unit = m.Item2;
                 if (unit == null || !Game.Instance.Player.Party.Contains(unit)) continue;
                 party.Add(m.Item1);
+                ids[m.Item1] = unit.UniqueId;
                 var known = new JArray();
                 foreach (Spellbook book in unit.Descriptor.Spellbooks)
                 {
@@ -205,7 +207,16 @@ namespace KingmakerFlight.RuntimeHarness
                     string type = s.GetType().Name;
                     bool command = type == "FlyCommandSlot";
                     if (command) id = "Fly command: " + s.GetTitle();
-                    bar.Add(i + "|" + type + "|" + id + "|" + (s.IsBad() ? "bad" : "ok"));
+                    string state = s.IsBad() ? "bad" : "ok";
+                    if (s is MechanicActionBarSlotMemorizedSpell prepared)
+                    {
+                        var book = prepared.Spell?.Spellbook;
+                        bool bound = book != null && prepared.SpellSlot != null && ReferenceEquals(prepared.Unit, unit)
+                            && ReferenceEquals(book.Owner, unit.Descriptor)
+                            && book.GetMemorizedSpellSlots(prepared.SpellSlot.SpellLevel).Any(slot => ReferenceEquals(slot, prepared.SpellSlot));
+                        state += "|" + (bound ? "bound" : "misbound") + "|uses " + prepared.GetResource();
+                    }
+                    bar.Add(i + "|" + type + "|" + id + "|" + state);
                     string ability = (s as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint?.AssetGuid;
                     bool wings = ability != null && wingsAbilities.Contains(ability);
                     if (command || wings) actions.Add(i + "|" + (command ? "Fly command" : "Wings toggle") + "|" + id);
@@ -219,7 +230,7 @@ namespace KingmakerFlight.RuntimeHarness
                 flight[m.Item1] = new JObject { ["actions"] = actions, ["count"] = actions.Count, ["wingsHeld"] = held };
             }
 
-            return new JObject { ["party"] = party, ["spells"] = spells, ["toolbar"] = toolbar, ["flightActions"] = flight };
+            return new JObject { ["ids"] = ids, ["party"] = party, ["spells"] = spells, ["toolbar"] = toolbar, ["flightActions"] = flight };
         }
 
         /// <summary>A caster's Fly spellbook live: Fly known (level 3), its Fly slots and how many are still available.</summary>

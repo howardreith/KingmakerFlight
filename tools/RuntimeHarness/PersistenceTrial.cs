@@ -87,11 +87,11 @@ namespace KingmakerFlight.RuntimeHarness
             var initial = Snapshot(flyer, first);
             trial["first"] = initial;
             trial["companion"] = Snapshot(second, PairTrial && Cold ? 1.5f : 0);
-            if (PairTrial && Cold)
+            if ((PairTrial || FlyTrial) && Cold)
             {
                 var grounded = party.Single(u => u != flyer && u != second && u.View != null);
                 trial["third"] = Snapshot(grounded, 0);
-                RequireSave("cold grounded companion", (bool)trial["third"]["ok"] && product.ActiveFlightSource(grounded) == null, trial["third"]);
+                RequireSave("cold grounded companion", (bool)trial["third"]["ok"] && product?.ActiveFlightSource(grounded) == null, trial["third"]);
             }
             evidence.WriteJson("trial-first.json", trial);
             SaveBoundary.CheckLoad(path, original);
@@ -223,11 +223,11 @@ namespace KingmakerFlight.RuntimeHarness
             JObject before = Snapshot(flyer, height);
             trial["before"] = before;
             trial["other"] = Snapshot(second, PairTrial || LateTrial ? 1.5f : 0);
-            if (PairTrial)
+            if (PairTrial || FlyTrial)
             {
                 var control = Game.Instance.Player.Party.Single(u => u != flyer && u != second);
                 trial["third"] = Snapshot(control, 0);
-                RequireSave("grounded companion", (bool)trial["third"]["ok"] && product.ActiveFlightSource(control) == null, trial["third"]);
+                RequireSave("grounded companion", (bool)trial["third"]["ok"] && product?.ActiveFlightSource(control) == null, trial["third"]);
             }
             evidence.WriteJson("trial-ready" + suffix + ".json", trial);
             RequireSave("legal before request", (bool)before["ok"] && (bool)trial["other"]["ok"], before);

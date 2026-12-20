@@ -339,6 +339,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && SameDestination(pinned, new[] { far.x, far.y, far.z }) && next == product.DestinationGeneration;
             yield return film.Record(0.8f);
             edit["enterFrame"] = film.FrameCount;
+            edit["approved"] = shown && sameQuote;
+            int settledBeforeWheel = product.Settlements;
             sample.Enter = true;
             yield return film.Record(3.6f);
             yield return Seconds(0.8f);
@@ -346,6 +348,11 @@ namespace KingmakerFlight.RuntimeHarness
             edit["bytes"] = film.Save(Path.Combine(evidence.Directory, "clips", "s09-moving-wheel.gif"));
             edit["endpointError"] = (GroundOf(a) - far).To2D().magnitude;
             edit["spent"] = budget - turn.GetRemainingTime() * a.CurrentSpeedMps;
+            edit["available"] = budget;
+            edit["remaining"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
+            edit["settled"] = product.Settlements - settledBeforeWheel;
+            edit["lastOrder"] = product.AimLastOrder;
+            edit["end"] = product.OwnedAltitude(a);
             edit["orders"] = product.AimOrdersCommitted - committed;
             edit["moves"] = MoveOrderCounter.Count - moves;
             // The order's account (walked, charged, residual): on the spell its debit has run over the quote by up to 9 cm
@@ -401,6 +408,8 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Shift = false;
             yield return film.Record(2.4f);
             yield return Seconds(1f);
+            level["end"] = product.OwnedAltitude(a);
+            level["lastOrder"] = product.AimLastOrder;
             level["available"] = budget;
             level["spent"] = budget - available();
             level["nativeWalkDebit"] = (turn.TimeMoved - movementTime) * a.CurrentSpeedMps;
@@ -440,6 +449,8 @@ namespace KingmakerFlight.RuntimeHarness
             sample.EnterHeld = false;
             yield return film.Record(0.8f);
             shown &= PadMoves.Count == actorMoves;
+            vertical["approved"] = shown;
+            vertical["end"] = product.OwnedAltitude(a);
             vertical["flightOwnedSubmit"] = !sample.UiAcceptedSubmit;
             vertical["spent"] = budget - available(); vertical["remaining"] = available();
             vertical["rolled"] = product.PilotCheckCounts[0] - rolls;
@@ -503,6 +514,10 @@ namespace KingmakerFlight.RuntimeHarness
             int settlements = product.Settlements; moves = MoveOrderCounter.Count;
             sample.Mouse = sample.MouseHeld = true; yield return Frames(5); sample.MouseHeld = false;
             yield return film.Record(3.6f); yield return Seconds(0.8f);
+            combined["approved"] = display;
+            combined["end"] = product.OwnedAltitude(a);
+            combined["lastOrder"] = product.AimLastOrder;
+            combined["endpointError"] = (GroundOf(a) - sample.Ground.Value).To2D().magnitude;
             combined["spent"] = budget - available(); combined["remaining"] = available();
             combined["committed"] = product.AimOrdersCommitted - committed; combined["moves"] = MoveOrderCounter.Count - moves;
             combined["settled"] = product.Settlements - settlements; combined["receipt"] = product.LastSettlement;
