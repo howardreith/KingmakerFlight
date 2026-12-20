@@ -231,8 +231,8 @@ namespace KingmakerFlight.Native
                     press.Ability = wings.ActivatableAbility;
                     // A combined order's height would go on changing while the button is held, and the release would never
                     // match the press (Sprint 08): a press whose click would land the flight holds its height where it is
-                    // while the press lasts. The click then decides (a landing, or a refusal that is itself the newer height
-                    // instruction); a press abandoned without a click lets the flight go on (review round 3: ending it at the
+                    // while the press lasts. Only an accepted landing supersedes the order.
+                    // A press abandoned without a click lets the flight go on (review round 3: ending it at the
                     // press changed the order without a click). A press the click would refuse (the Wings on a flight held by
                     // the Fly spell) holds nothing: the order under it goes on (Pro's W1 of Sprint 13).
                     UnitEntityData pressed = wings.Unit;
@@ -503,9 +503,8 @@ namespace KingmakerFlight.Native
             {
                 HeldChangeRefusals++;
                 ClicksHandled++;
-                // Refused, a press that held the flight is still a height command given: that order's height following ends
-                // (Sprint 08). A press that held nothing gives no height command: the order goes on (Pro's W1 of Sprint 13).
-                if (gesture.HeldFlight) FlightAim.HeightInstructed(unit);
+                // PointerClickPrefix already released this gesture's hold. An
+                // outdated click gives no new height instruction.
                 string changed = unit.CharacterName + ": " + WingsAction.HeldChanged + ".";
                 FlightInput.ShowMessage(changed);
                 LastClick = unit.CharacterName + "|HeldActionChanged|" + changed;
@@ -533,7 +532,7 @@ namespace KingmakerFlight.Native
                 case WingsClick.Land:
                 {
                     // From the height the press showed (a pointer click), so the order's own stale-plan check applies too.
-                    ControlResult landed = FlightApi.ExecuteTo(unit, null, gesture != null ? gesture.Shown.From : FlightApi.OwnedAltitude(unit));
+                    ControlResult landed = FlightApi.ExecuteTo(unit, null, gesture != null ? gesture.Shown.From : FlightApi.OwnedAltitude(unit), null, toolbarLanding: true);
                     MarkTransition(unit, landed, "landing");
                     outcome = unit.CharacterName + ": " + FlightInput.Describe(landed);
                     FlightInput.ShowMessage(outcome);

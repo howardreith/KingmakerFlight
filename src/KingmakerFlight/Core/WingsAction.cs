@@ -167,7 +167,7 @@ namespace KingmakerFlight.Core
         /// its own source (Pro's W1 of Sprint 13). A refusal (another source's flight, a descent, busy), a takeoff or the
         /// game's own toggle holds nothing, so the order under it goes on untouched.
         /// </summary>
-        public static bool HoldsFlight(WingsPress shown) => shown.Decision == WingsClick.Land;
+        public static bool HoldsFlight(WingsPress shown) => shown.Decision == WingsClick.Land && shown.Allowed;
 
         /// <summary>
         /// Whether a press still stands at its click. A press that held the flight is bound to the height it held

@@ -272,11 +272,16 @@ namespace KingmakerFlight.RuntimeHarness
                 full["land"] = product.ClickFlyCommand(a);
                 yield return Seconds(1.5f);
                 full["lastStoredBefore"] = lastStored;
+                var snapshot = SavedFlightState.Unrelated(product.FlySpellAbilityGuid, Tuple.Create("recipient", a));
+                string final = (slots.Length - 1) + "|";
+                full["storedUnderOverlay"] = snapshot["toolbar"]["recipient"].Values<string>().SingleOrDefault(v => v.StartsWith(final, StringComparison.Ordinal));
+                full["renderedOverlay"] = snapshot["flightActions"]["recipient"]["actions"].Values<string>().SingleOrDefault(v => v.StartsWith(final + "Fly command|", StringComparison.Ordinal));
                 full["storedUnchanged"] = storedFull.SequenceEqual(StoredShortcuts(a));
                 full["lastSlotStillStored"] = storedFull.Last().StartsWith((slots.Length - 1) + "|", StringComparison.Ordinal);
                 Check("fly ui: with one free slot the command shows there; once a shortcut fills it the command is drawn over the full bar's last slot, still takes off and lands, and every stored shortcut is unchanged",
                     (int)full["oneFree"] == free && !overlayOne && (int)full["full"] == slots.Length - 1 && overlayFull && ((string)full["click"] ?? "").Contains("|TakeOff|")
-                    && (bool)full["onSpell"] && ((string)full["land"] ?? "").Contains("|Land|") && (bool)full["storedUnchanged"] && (bool)full["lastSlotStillStored"], full);
+                    && (bool)full["onSpell"] && ((string)full["land"] ?? "").Contains("|Land|") && (bool)full["storedUnchanged"] && (bool)full["lastSlotStillStored"]
+                    && (string)full["storedUnderOverlay"] == storedFull.Last() && (string)full["renderedOverlay"] != null, full);
             }
             finally
             {

@@ -176,9 +176,10 @@ function Assert-UnrelatedTransfer([string] $Scenario, $Saved, $Loaded) {
         if ((Get-OptionalValue $Saved @('ids', $role)) -cne (Get-OptionalValue $Loaded @('ids', $role))) { throw "Unrelated state: changed character for $role." }
         $a = @(Items (Get-RawProperty $Saved 'spells') $role | Sort-Object); $b = @(Items (Get-RawProperty $Loaded 'spells') $role | Sort-Object)
         if (($a -join ';') -cne ($b -join ';')) { throw "Unrelated state: $role's spells changed through the save." }
-        $flight = @(@(Items (Get-RawProperty (Get-RawProperty $Saved 'flightActions') $role) 'actions') + @(Items (Get-RawProperty (Get-RawProperty $Loaded 'flightActions') $role) 'actions') | ForEach-Object { ($_ -split '\|')[0] })
-        $barA = @(Items (Get-RawProperty $Saved 'toolbar') $role | Where-Object { $flight -cnotcontains ($_ -split '\|')[0] } | Sort-Object)
-        $barB = @(Items (Get-RawProperty $Loaded 'toolbar') $role | Where-Object { $flight -cnotcontains ($_ -split '\|')[0] } | Sort-Object)
+        # Compare every stored shortcut, including the slot under a temporary
+        # command. Only legacy rendered records have a FlyCommandSlot row.
+        $barA = @(Items (Get-RawProperty $Saved 'toolbar') $role | Where-Object { $_ -cnotmatch '^\d+\|FlyCommandSlot\|' } | Sort-Object)
+        $barB = @(Items (Get-RawProperty $Loaded 'toolbar') $role | Where-Object { $_ -cnotmatch '^\d+\|FlyCommandSlot\|' } | Sort-Object)
         if (($barA -join ';') -cne ($barB -join ';')) { throw "Unrelated state: $role's shortcuts changed through the save." }
         if ($Scenario -cin @('s13-air-read', 's13-air-practice')) {
             $fa = @(Items (Get-RawProperty (Get-RawProperty $Saved 'flightActions') $role) 'actions' | Sort-Object); $fb = @(Items (Get-RawProperty (Get-RawProperty $Loaded 'flightActions') $role) 'actions' | Sort-Object)

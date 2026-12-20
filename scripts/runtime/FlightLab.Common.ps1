@@ -2656,8 +2656,8 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     if ($null -ne $dispelSerial -and $null -ne $expirySerial -and (
         $orderToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $dispelToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $orderToken -cne $dispelToken -or
         $expiryToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
-        (Test-SameEffect $order ([string] (Get-RawProperty $order 'effectToken')) $expiry ([string] (Get-RawProperty $expiry 'boundEffect'))) -or
-        [string] (Get-RawProperty $expiry 'boundEffect') -ceq [string] (Get-RawProperty $dispel 'boundEffect'))) {
+        [string] (Get-RawProperty $dispel 'boundEffect') -cne $bound -or
+        (Test-SameEffect $order $bound $expiry ([string] (Get-RawProperty $expiry 'boundEffect'))))) {
         $p += 'descent turn: the paid order, its dispelled flight and the subsequent flight do not reconcile (one source token per flight, the recast another flight on another effect)'
     }
     # A compulsory move goes on (Codex R9-F1 of stage C). No native compulsory move of an airborne flyer could be produced
