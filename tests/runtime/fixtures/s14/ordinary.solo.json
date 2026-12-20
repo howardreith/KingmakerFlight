@@ -45,8 +45,8 @@
         "WizardTransmutationSpellList"
       ],
       "listOwners": [
-        "MagusSpellList: MagusSpellbook, SwordSaintSpellbook, EldritchScionSpellbook",
-        "WizardSpellList: EldritchScoundrelSpellbook, SorcererSpellbook, EmpyrealSpellbook, SageSpellbook, WizardSpellbook",
+        "MagusSpellList: EldritchScionSpellbook, MagusSpellbook, SwordSaintSpellbook",
+        "WizardSpellList: EldritchScoundrelSpellbook, EmpyrealSpellbook, SageSpellbook, SorcererSpellbook, WizardSpellbook",
         "ThassilonianAbjurationSpellList: ThassilonianAbjurationSpellbook",
         "ThassilonianConjurationSpellList: ThassilonianConjurationSpellbook",
         "ThassilonianEvocationSpellList: ThassilonianEvocationSpellbook",
@@ -92,7 +92,7 @@
     "offSaved": true,
     "groundedAfterCast": true,
     "effects": [
-      "Flight|KingmakerFlightFlyBuff|u3|5|298.18|True|False|True|True|1"
+      "Flight|KingmakerFlightFlyBuff|u3|5|298.031|True|False|True|True|1"
     ]
   }
 }

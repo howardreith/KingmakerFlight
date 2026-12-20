@@ -2035,21 +2035,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # only what the verdict reads, unit ids mapped, no paths, engine log lines reduced to their type and load words.
         $dir = Join-Path $PSScriptRoot 'fixtures/s13'
         function Load([string] $Name) {
-            $data = Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json
+            # The historical one-list record remains with Sprint 13. The new
+            # eight-list contract uses the native player-build survey (173305Z).
             if ($Name -eq 's13-spell-survey.solo') {
-                # The old lab survey knew only the shared list. Construct the
-                # player survey case using the independent option fixture.
-                $ordinary = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'fixtures/s14/ordinary.solo.json') | ConvertFrom-Json
-                $names = $ordinary.record.option.lists
-                $registration = CheckOf $data 'fly survey: registration'
-                $registration.listed = $names
-                $registration.status = $ordinary.record.option.status
-                $measured = CheckOf $data 'fly survey: lists'
-                $measured.lists = @($names | ForEach-Object { "$_@3" } | Sort-Object)
-                $measured.entries = $names.Count
-                $measured.expected = $measured.lists
+                return Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'fixtures/s14/survey.solo.json') | ConvertFrom-Json
             }
-            return $data
+            return Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json
         }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
@@ -3147,9 +3138,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
     }
 
     Test-Case 'the Sprint 14 ordinary-play verdict reads the defaults, the option, the one Fly, the learning, the cast and the command, not only the labels' {
-        # Constructed standalone list expectation from the two option trials,
-        # excluding the item and retaining the five school books. Keep decisions,
-        # effects and commands. The caster id is mapped to a fixture token.
+        # Real option trials 173347Z and 173741Z. Preserve lists, acquisition,
+        # effects and commands. Caster and instance identifiers are mapped.
         function Good([bool] $Cotw) {
             $stack = if ($Cotw) { 'cotw' } else { 'solo' }
             Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "fixtures/s14/ordinary.$stack.json") | ConvertFrom-Json
