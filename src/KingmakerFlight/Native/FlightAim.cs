@@ -1707,8 +1707,9 @@ namespace KingmakerFlight.Native
         // The later legs still to be made, by unit: one flyer's order never blocks another's.
         private static readonly Dictionary<string, PendingLeg> legs = new Dictionary<string, PendingLeg>(StringComparer.Ordinal);
 
-        /// <summary>Whether an order of Flight's for the unit is still being carried out (its move, height change or following).</summary>
-        internal static bool OrderUnderway(string unitId) => unitId != null && legs.ContainsKey(unitId);
+        /// <summary>Whether the given move command is Flight's own leg command for the unit (its pending order's native move).</summary>
+        internal static bool IsOwnLegMove(UnitEntityData unit, UnitMoveTo move) =>
+            unit != null && move != null && legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && ReferenceEquals(leg.Move, move);
 
         /// <summary>Two-point segments ordered since load (turn-based routes are walked in them).</summary>
         public static int SegmentsIssued { get; private set; }

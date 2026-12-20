@@ -2154,16 +2154,48 @@ function Get-CompulsoryMoveProblems($Cm, [string] $Origin, [string] $Cause, [str
 # Effect serials (round 10): an instance hash can be reused by a later buff object, so the harness records, per cell, the
 # run-unique serial of each buff object it observed ('effectSerials': token -> serial). Two observations are the same effect
 # by serial when both carry one, otherwise by their hash token (records without serials).
-function Get-EffectSerial($Cell, [string] $Token) {
+# A cell's map is used only when it reconciles with the cell's own observations (Codex R10-F1): every effect token the cell
+# records appears in its map with one positive serial; an incomplete or malformed map is unknown (the hash rule applies).
+function Test-CompleteEffectMap($Cell) {
     $map = Get-RawProperty $Cell 'effectSerials'
-    if ($null -eq $map -or -not $Token -or $null -eq $map.PSObject.Properties[$Token]) { return $null }
-    return [long] $map.PSObject.Properties[$Token].Value
+    if ($null -eq $map) { return $false }
+    foreach ($tok in @(Get-RecordEffectTokens $Cell 'effectSerials' | Select-Object -Unique)) {
+        $e = $map.PSObject.Properties[$tok]
+        if ($null -eq $e -or -not ([string] $e.Value -match '^[1-9][0-9]*$')) { return $false }
+    }
+    return $true
+}
+
+function Get-EffectSerial($Cell, [string] $Token) {
+    if (-not $Token -or -not (Test-CompleteEffectMap $Cell)) { return $null }
+    $e = (Get-RawProperty $Cell 'effectSerials').PSObject.Properties[$Token]
+    if ($null -eq $e) { return $null }
+    return [long] $e.Value
 }
 
 function Test-SameEffect($CellA, [string] $TokenA, $CellB, [string] $TokenB) {
     $a = Get-EffectSerial $CellA $TokenA; $b = Get-EffectSerial $CellB $TokenB
     if ($null -ne $a -and $null -ne $b) { return $a -eq $b }
     return [bool] $TokenA -and $TokenA -ceq $TokenB
+}
+
+# Whether every cell of a record that observed effects carries a reconciled map (then serials decide freshness). A cell
+# with a map must reconcile with its own observations; a cell without one (the record's first cast, written by the shared
+# cast helper) is resolved only when each token it records appears in another cell's reconciled map.
+function Test-RecordEffectMapsComplete($Record, [string] $Skip) {
+    $cells = @(foreach ($prop in $Record.PSObject.Properties) { if ($prop.Name -cne $Skip -and $prop.Value -is [pscustomobject]) { $prop.Value } })
+    $known = @{}
+    foreach ($c in $cells) {
+        if ($null -ne (Get-RawProperty $c 'effectSerials')) {
+            if (@(Get-RecordEffectTokens $c 'effectSerials').Count -gt 0 -and -not (Test-CompleteEffectMap $c)) { return $false }
+            foreach ($e in (Get-RawProperty $c 'effectSerials').PSObject.Properties) { $known[$e.Name] = $true }
+        }
+    }
+    foreach ($c in $cells) {
+        if ($null -ne (Get-RawProperty $c 'effectSerials')) { continue }
+        foreach ($tok in @(Get-RecordEffectTokens $c 'effectSerials')) { if (-not $known.ContainsKey($tok)) { return $false } }
+    }
+    return $true
 }
 
 # Every effect serial a record's cells (and the record itself) observed, skipping the named cell.
@@ -2446,7 +2478,9 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # instance, the second caster's, the Wings cell's, the helpless cell's, the controls, the interruption, the aims).
     $earlier = @(Get-RecordEffectTokens $Record 'toolbarPress')
     $tpSerial = Get-EffectSerial $tp (Get-EffectToken ([string] (Get-RawProperty $tp 'effect')))
-    $tpStale = if ($null -ne $tpSerial) { @(Get-RecordEffectSerials $Record 'toolbarPress') -contains $tpSerial } else { $earlier -ccontains (Get-EffectToken ([string] (Get-RawProperty $tp 'effect'))) }
+    # By serial only when the toolbar cell's map and every other cell's map reconcile with their observations; otherwise the
+    # stricter hash rule (Codex R10-F1).
+    $tpStale = if ($null -ne $tpSerial -and (Test-RecordEffectMapsComplete $Record 'toolbarPress')) { @(Get-RecordEffectSerials $Record 'toolbarPress') -contains $tpSerial } else { $earlier -ccontains (Get-EffectToken ([string] (Get-RawProperty $tp 'effect'))) }
     # Its landing report is its own descent's: the recipient, an expiry, from the height its first press was made at (within
     # a step), landed, and no other cell's report.
     $tpLast = [string] (Get-RawProperty $tp 'last')
@@ -2606,6 +2640,7 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     if ($null -ne $dispelSerial -and $null -ne $expirySerial -and (
         $orderToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $dispelToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $orderToken -cne $dispelToken -or
         $expiryToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
+        (Test-SameEffect $order ([string] (Get-RawProperty $order 'effectToken')) $expiry ([string] (Get-RawProperty $expiry 'boundEffect'))) -or
         [string] (Get-RawProperty $expiry 'boundEffect') -ceq [string] (Get-RawProperty $dispel 'boundEffect'))) {
         $p += 'descent turn: the paid order, its dispelled flight and the subsequent flight do not reconcile (one source token per flight, the recast another flight on another effect)'
     }

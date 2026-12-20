@@ -2383,6 +2383,17 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             SetSerial $t (Get-EffectToken ([string] $t.effect)) $of[(Get-EffectToken ([string] $s.aimSpellOnly.effect))] } 'a toolbar effect whose serial is an earlier cell''s although its hash differs'
         Fails 's13-fly-descent-open.cotw' { param($r) $null = Serials $r; $s = StageOf $r
             SetSerial $s.secondCaster (Get-EffectToken ([string] $s.secondCaster.effectBefore)) 9002 } 'a replaced effect whose serial is not the recast''s new effect although its hash matches'
+        # (Codex R10-F1 of stage C) A map is used only when it reconciles with its cell's own observations; otherwise the
+        # stricter hash rule applies. The genuine round-10 records carry reconciled maps on every cell.
+        foreach ($name in 's13-fly-descent-open.solo', 's13-fly-descent-open.cotw') {
+            $r = Load $name; $s = StageOf $r
+            Assert-That (Test-RecordEffectMapsComplete $s 'toolbarPress') "the genuine $name record's effect maps do not reconcile"
+            Fails $name { param($r) $s = StageOf $r; $s.controls.effect = $s.toolbarPress.effect } "the controls cell's effect replaced by the toolbar's while its map remains ($name)"
+        }
+        foreach ($name in 's13-fly-descent-turn-open.solo', 's13-fly-descent-turn-open.cotw') {
+            Fails $name { param($r) $s = StageOf $r; $orderSerial = Get-EffectSerial $s.order ([string] $s.order.effectToken)
+                $s.expiry.effectSerials | Add-Member -NotePropertyName ([string] $s.expiry.boundEffect) -NotePropertyValue ([long] $orderSerial) -Force } "the later effect claiming the paid order's serial under another hash ($name)"
+        }
         # (Codex R6-F1 of stage C, round 8) Call of the Wild's recorded effect tokens (FlyBuff#instance) are observations too.
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.dispel.boundEffect) -split '#')[1] } 'the toolbar cell on the dispel''s effect instance (Call of the Wild)'
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $t = $s.toolbarPress; $t.effect = Field $t.effect 9 (([string] $s.helpless.effectBefore) -split '#')[1] } 'the toolbar cell on the helpless cell''s effect instance (Call of the Wild)'

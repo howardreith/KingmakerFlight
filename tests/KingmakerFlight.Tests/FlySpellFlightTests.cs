@@ -258,6 +258,11 @@ namespace KingmakerFlight.Tests
             Assert.True(MagicalDescent.StopsMoveAtRemoval(true, false), "Flight's order, even when the character is no longer directly controlled");
             Assert.True(MagicalDescent.StopsMoveAtRemoval(false, true), "the player's own move");
             Assert.True(!MagicalDescent.StopsMoveAtRemoval(false, false), "a compulsory move goes on");
+            // Codex R10: a Flight leg superseded by a move the player did not give (the leg still pending, the current move
+            // another): the current move is neither Flight's leg nor the player's, so nothing stops it (the old leg is still
+            // ended and settled once, apart from this decision).
+            bool currentIsTheLeg = false, currentIsThePlayers = false;
+            Assert.True(!MagicalDescent.StopsMoveAtRemoval(currentIsTheLeg, currentIsThePlayers), "a superseded leg's replacement goes on");
         }
 
         public static void TheWingsActionGivesTheDescentsReasonFirst()
