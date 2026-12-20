@@ -1688,6 +1688,17 @@ function Get-SpellBaselineProblems($State, [bool] $Cotw, [string] $Who = 'missin
 }
 
 $script:SpellLoadLineCap = 200
+# Pinned player lists on the standalone stack, independent of the reported choice.
+$script:StandaloneFlyLists = @(
+    'MagusSpellList',
+    'ThassilonianAbjurationSpellList',
+    'ThassilonianConjurationSpellList',
+    'ThassilonianEvocationSpellList',
+    'ThassilonianNecromancySpellList',
+    'ThassilonianTransmutationSpellList',
+    'WizardSpellList',
+    'WizardTransmutationSpellList'
+)
 $script:VanillaWizardBooks = @('EldritchScoundrelSpellbook', 'EmpyrealSpellbook', 'SageSpellbook', 'SorcererSpellbook', 'WizardSpellbook')
 # The pinned Call of the Wild 1.14.4c-2.1 stack adds exactly these books on the Sorcerer/Wizard list (observed).
 $script:CotwWizardBooks = @($script:VanillaWizardBooks + @('ArcanistMemorizationSpellbook', 'ArcanistSpellbook', 'CrossbloodedSorcererSpellbook'))
@@ -2765,8 +2776,10 @@ function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     if (Test-SpellField $c 'listOwners') {
         $owners = @(Get-SpellItems $c 'listOwners' | ForEach-Object { [string] $_ }); $offer = @(Get-SpellItems $c 'offerLists' | ForEach-Object { [string] $_ })
         $listed = @(Get-SpellItems $c 'lists' | ForEach-Object { [string] $_ })
-        if ((Get-RawProperty $c 'itemExcluded') -ne $true -or $offer -contains 'ArmagsBladeSpellList' -or
-            ($Cotw -and $offer.Count) -or ($listed -join '|') -cne ($offer -join '|')) {
+        $expectedLists = @(if (-not $Cotw) { $script:StandaloneFlyLists })
+        if ($null -eq (Get-SpellArray $c 'lists') -or $null -eq (Get-SpellArray $c 'offerLists') -or
+            (Get-RawProperty $c 'itemExcluded') -ne $true -or ($listed -join '|') -cne ($offer -join '|') -or
+            (($offer | Sort-Object) -join '|') -cne (($expectedLists | Sort-Object) -join '|')) {
             $p += 'ordinary: the item book was not excluded or the offered lists disagree with the actual lists'
         }
         if ($owners.Count -ne $offer.Count -or @($owners | Where-Object { $_ -notmatch '\A[^:]+: \S' }).Count -gt 0 -or
@@ -3538,8 +3551,15 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             $expectGraph = @{ matches = $true; type = 'Spell'; range = 'Touch'; action = 'Standard'; school = 'Transmutation'; list = 'WizardSpellList@3'; durationRate = 'Minutes'; fromSpell = $true; dispellable = $true; buffFxLinks = $true; buffFromSpellFlag = $true }
             foreach ($k in $expectGraph.Keys) { if (-not (Test-SpellField $graph $k) -or (Get-RawProperty $graph $k) -cne $expectGraph[$k]) { $problems += "survey: Flight's Fly graph's $k was not measured as $($expectGraph[$k])" } }
             $lists = Get-SpellCheckData $Result 'fly survey: lists'
-            $actual = @(Get-OptionalValue $lists @('lists') | ForEach-Object { [string] $_ }) -join ','
-            if (-not $lists -or $null -eq (Get-SpellArray $lists 'lists') -or $actual -cne $(if ($cotw) { '' } else { 'WizardSpellList@3' })) { $problems += "survey: Flight's Fly is on [$actual]" }
+            $expectedNames = @(if (-not $cotw) { $script:StandaloneFlyLists })
+            $expectedRows = @($expectedNames | ForEach-Object { "$_@3" } | Sort-Object) -join ','
+            $actual = @(Get-SpellItems $lists 'lists' | Sort-Object) -join ','
+            $registered = @(Get-SpellItems $reg 'listed' | Sort-Object) -join ','
+            if ($null -eq (Get-SpellArray $lists 'lists') -or $null -eq (Get-SpellArray $reg 'listed') -or
+                $actual -cne $expectedRows -or $registered -cne (($expectedNames | Sort-Object) -join ',') -or
+                (Get-RawProperty $lists 'duplicates') -ne 0 -or (Get-RawProperty $lists 'entries') -ne $expectedNames.Count) {
+                $problems += "survey: Flight's Fly is on [$actual], expected [$expectedRows] once each"
+            }
             $hooks = Get-SpellCheckData $Result 'fly survey: Flight''s spell hooks'
             if (-not (Test-SpellField $hooks 'after') -or [string] (Get-RawProperty $hooks 'after') -cne '' -or [string] (Get-OptionalValue $hooks @('before')) -cne 'localization' -or (Get-RawProperty $hooks 'unloadReturned') -ne $true) { $problems += 'survey: the spell hooks were not localization only, then none after the unload' }
         }

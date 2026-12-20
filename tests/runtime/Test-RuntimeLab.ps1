@@ -2034,7 +2034,23 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # The positive fixtures are the round 4 native records of both stacks (tests/runtime/fixtures/s13), sanitized:
         # only what the verdict reads, unit ids mapped, no paths, engine log lines reduced to their type and load words.
         $dir = Join-Path $PSScriptRoot 'fixtures/s13'
-        function Load([string] $Name) { Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        function Load([string] $Name) {
+            $data = Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json
+            if ($Name -eq 's13-spell-survey.solo') {
+                # The old lab survey knew only the shared list. Construct the
+                # player survey case using the independent option fixture.
+                $ordinary = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'fixtures/s14/ordinary.solo.json') | ConvertFrom-Json
+                $names = $ordinary.record.option.lists
+                $registration = CheckOf $data 'fly survey: registration'
+                $registration.listed = $names
+                $registration.status = $ordinary.record.option.status
+                $measured = CheckOf $data 'fly survey: lists'
+                $measured.lists = @($names | ForEach-Object { "$_@3" } | Sort-Object)
+                $measured.entries = $names.Count
+                $measured.expected = $measured.lists
+            }
+            return $data
+        }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
         # The normal verdict path with the record's own labels (all passing) and the run's isolation record added.
@@ -2088,7 +2104,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: one object per Flight GUID').PSObject.Properties.Remove('ability') } 'a survey without its GUID identity observation'
         Fails 's13-spell-survey.cotw' { param($r) (CheckOf $r 'fly survey: one object per Flight GUID').buff = @('KingmakerFlightFlyBuff|x', 'KingmakerFlightFlyBuff|y') } 'two objects for one Flight GUID'
         Fails 's13-spell-survey.cotw' { param($r) (CheckOf $r 'fly survey: genuine Fly').PSObject.Properties.Remove('wizardLevel3') } 'a survey without its level 3 Fly observation'
-        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: lists').lists = @('WizardSpellList@3', 'ThassilonianAbjurationSpellList@3') } 'a second list'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: lists').lists = @('WizardSpellList@3') } 'only the historical shared list'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: lists').lists += 'ArmagsBladeSpellList@3' } 'an item book'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: lists').duplicates = 1 } 'two entries on one list'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: lists').entries = 1 } 'a false library entry count'
+        Fails 's13-spell-survey.solo' { param($r) (CheckOf $r 'fly survey: registration').listed = @('WizardSpellList') } 'a partial registration report'
+        Fails 's13-spell-survey.cotw' { param($r) (CheckOf $r 'fly survey: lists').lists += 'WizardSpellList@3' } 'a second Fly beside the provider'
 
         # The missing-mod chain: baselines, diagnostics, comparisons, the absent writer's walked party, the refusal.
         Fails 's13-learn-write.solo' { param($r) @($r.checks | Where-Object { $_.name -like 'save: learned through level-up*' })[0].data = $null } 'a writer with null level-up data'
@@ -3126,25 +3147,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
     }
 
     Test-Case 'the Sprint 14 ordinary-play verdict reads the defaults, the option, the one Fly, the learning, the cast and the command, not only the labels' {
-        # Synthetic until the native record exists: the shape the harness writes (FlyOrdinaryScenario.cs), for each stack.
+        # Constructed standalone list expectation from the two option trials,
+        # excluding the item and retaining the five school books. Keep decisions,
+        # effects and commands. The caster id is mapped to a fixture token.
         function Good([bool] $Cotw) {
-            $guid = if ($Cotw) { 'e70ed627e4ea48ceb44bb9c314d99994' } else { '5c121d81ab314118ae6ef78c45a4fd1a' }
-            $owner = if ($Cotw) { 'CallOfTheWild|FlyBuff' } else { 'Flight|KingmakerFlightFlyBuff' }
-            $record = [pscustomobject]@{
-                defaults = [pscustomobject]@{ request = $null; suppress = $null; option = $false; admitted = $false; registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'RegisteredNotOffered' })
-                    offered = $false; existing = $(if ($Cotw) { 'Verified' } else { 'Absent' }); flightOwnRegistered = $true; wizard3 = @($(if ($Cotw) { $guid })) }
-                option = [pscustomobject]@{ input = 'the mod manager option, set through its settings call (injected, not a physical click)'; refusal = $null; option = $true; admitted = $true
-                    registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'Listed' }); offered = (-not $Cotw); lists = @($(if (-not $Cotw) { 'WizardSpellList'; 'WizardTransmutationSpellList' })); itemExcluded = $true; wizard3 = @($guid)
-                    abilityGuid = $guid; wizardListHasIt = $true; sorcererListHasIt = $true; saved = $true
-                    offerLists = @($(if (-not $Cotw) { 'WizardSpellList'; 'WizardTransmutationSpellList' })); listOwners = @($(if (-not $Cotw) { 'WizardSpellList: WizardSpellbook, SorcererSpellbook'; 'WizardTransmutationSpellList: TransmutationSchoolBaseFeature (special list)' })) }
-                learned = [pscustomobject]@{ offeredAtLevel3 = $true; selected = $true; list = 'WizardSpellList' }
-                effects = @("$owner|u3|5|295.1|True|False|True|True|1")
-                groundedAfterCast = $true
-                command = [pscustomobject]@{ shown = '6|Fly|Click to take off. Fly: 4:55 left.|True'; airborne = 0.5; source = $(if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }); held = $true; airborneRefusal = 'land everyone first'
-                    landed = $true; airborneAgain = 0.5; landedAgain = $true }
-                optionRestored = 'restored to False'; offSaved = $true
-            }
-            return [pscustomobject]@{ result = [pscustomobject]@{ flySpellRequest = $null }; record = $record }
+            $stack = if ($Cotw) { 'cotw' } else { 'solo' }
+            Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "fixtures/s14/ordinary.$stack.json") | ConvertFrom-Json
         }
         foreach ($cotw in @($false, $true)) {
             $g = Good $cotw
@@ -3179,7 +3187,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             } },
             @{ name = 'the item changed outside the reported lists'; cotw = $false; edit = { param($g) $g.record.option.itemExcluded = $false } },
             @{ name = 'the actual and proposed lists differ'; cotw = $false; edit = { param($g) $g.record.option.lists += 'ExtraSpellList' } },
-            @{ name = 'a joined list naming no spellbook'; cotw = $false; edit = { param($g) $g.record.option.listOwners = @('WizardSpellList: WizardSpellbook, SorcererSpellbook', 'WizardTransmutationSpellList: ') } },
+            @{ name = 'a missing eligible class'; cotw = $false; edit = { param($g)
+                $g.record.option.lists = @($g.record.option.lists | Where-Object { $_ -ne 'MagusSpellList' })
+                $g.record.option.offerLists = $g.record.option.lists
+                $g.record.option.listOwners = @($g.record.option.listOwners | Where-Object { $_ -notlike 'MagusSpellList:*' })
+            } },
+            @{ name = 'a joined list naming no spellbook'; cotw = $false; edit = { param($g) $g.record.option.listOwners[0] = 'MagusSpellList: ' } },
             @{ name = 'a joined list without its owner line'; cotw = $false; edit = { param($g) $g.record.option.listOwners = @('WizardSpellList: WizardSpellbook') } }
         )
         foreach ($m in $mutations) {

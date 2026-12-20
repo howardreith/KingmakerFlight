@@ -343,6 +343,10 @@ namespace KingmakerFlight.Native
                     }
                 }
 
+                // A class feature can replace the book too (Thassilonian schools).
+                if (blueprint is BlueprintFeatureReplaceSpellbook feature && feature.Spellbook != null)
+                    Add(feature.Spellbook.SpellList, feature.Spellbook.name);
+
                 foreach (BlueprintComponent component in blueprint?.ComponentsArray ?? new BlueprintComponent[0])
                 {
                     string type = component?.GetType().Name;
