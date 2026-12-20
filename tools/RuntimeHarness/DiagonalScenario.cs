@@ -328,7 +328,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && (float?)cornered["largestFrameChangeAfter"] <= (float?)cornered["largestFrameChangeAllowed"] && Math.Abs(((float?)cornered["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, cornered);
             Check("diagonal held press arrival: a press held from halfway through the arrival kept A at the height of the press (nothing written on the way or at arrival), the order ended at that height, and the press's own click then decided (it landed A)",
                 (string)arrival["probeFailure"] == null && (bool?)arrival["pressed"] == true && (bool?)arrival["orderEndedWhileHeld"] == true && (float?)arrival["heightChangeWhileHeld"] < 0.001f
-                    && ((string)arrival["lastOrder"] ?? "").Contains("held the height") && (bool?)arrival["landedByClick"] == true, arrival);
+                    && ((string)arrival["lastOrder"] ?? "").Contains("a press on the Wings action held the height") && (bool?)arrival["landedByClick"] == true, arrival);
             Check("diagonal held press late: a press held to the last half metre and released there without a click, the order still pending, gained height after the release no faster than 2 m for each metre actually flown since (every pending frame), and the order's completion changed it by at most the 25 cm arrival correction",
                 HeldCovered(late) && (bool?)late["pressed"] == true && (bool?)late["releasedPending"] == true && (float?)late["heightChangeWhileHeld"] < 0.001f
                     && (float?)late["resumedExcess"] <= 0.01f && (float?)late["completionChange"] <= 0.251f, late);

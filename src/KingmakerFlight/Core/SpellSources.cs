@@ -110,8 +110,96 @@ namespace KingmakerFlight.Core
         /// </summary>
         Withheld,
 
-        /// <summary>The Sorcerer/Wizard list is missing or has no level 3: nothing is registered or listed.</summary>
+        /// <summary>
+        /// The Sorcerer/Wizard list is missing or has no level 3: Flight's blueprints are registered (a save that holds them
+        /// still resolves) but there is no list to offer the spell on.
+        /// </summary>
         ListUnavailable,
+
+        /// <summary>
+        /// Sprint 14: no other Fly is present and Flight's own is registered (a save that holds it resolves whatever the
+        /// option), but it is not offered: the spell-flight option is off and no lab run asked for it.
+        /// </summary>
+        RegisteredNotOffered,
+    }
+
+    /// <summary>One native spell list as the library holds it at load, for the decision which lists Flight's Fly joins.</summary>
+    public sealed class FlyListFacts
+    {
+        public string Name;
+        public string Guid;
+
+        /// <summary>The shared Sorcerer/Wizard list (<see cref="SpellSources.WizardSpellList"/>).</summary>
+        public bool SharedWizardList;
+
+        /// <summary>The list has a row for spell level 3.</summary>
+        public bool HasLevel;
+
+        /// <summary>The spells on its level 3 row.</summary>
+        public int LevelSpells;
+
+        /// <summary>How many spells on its level 3 row are also on the Sorcerer/Wizard list at level 3.</summary>
+        public int LevelOnWizardList;
+
+        /// <summary>How many of the Sorcerer/Wizard list's level 3 transmutations are on its level 3 row.</summary>
+        public int LevelWizardTransmutations;
+
+        /// <summary>How many transmutations the Sorcerer/Wizard list has at level 3.</summary>
+        public int WizardTransmutations;
+
+        /// <summary>A Fly (by name) is already on its level 3 row.</summary>
+        public bool HoldsFly;
+
+        /// <summary>
+        /// What in the game data uses this list for casting: a class or archetype spellbook's own list ("WizardSpellbook"), or
+        /// a special list a class feature adds to a spellbook ("TransmutationSchoolBaseFeature (special list)"). Empty for a
+        /// list no spellbook uses (an item's or a scripted ability's).
+        /// </summary>
+        public string[] UsedBy = new string[0];
+    }
+
+    /// <summary>What the library and the options held when it loaded, for Flight's own Fly.</summary>
+    public sealed class FlyResolveFacts
+    {
+        /// <summary>A native lab run asked for Flight's Fly (offered whatever the option).</summary>
+        public bool LabRequested;
+
+        /// <summary>A native lab run asked to read the library without anything of Flight's spell (the inventory).</summary>
+        public bool LabSuppressed;
+
+        /// <summary>The player's spell-flight option (Sprint 14, experimental, off by default).</summary>
+        public bool Option;
+
+        /// <summary>Either project-owned GUID already resolves to another object.</summary>
+        public bool GuidTaken;
+
+        public ExistingFly Existing;
+
+        /// <summary>The candidate lists: the Sorcerer/Wizard list and every list whose level 3 row shares a spell with it.</summary>
+        public IList<FlyListFacts> Lists = new List<FlyListFacts>();
+    }
+
+    /// <summary>The decision for Flight's own Fly: registered or not, offered or not, on which lists, and why.</summary>
+    public sealed class FlyResolution
+    {
+        public FlySpellRegistration Registration;
+
+        /// <summary>Flight's blueprints are put in the library (saves that hold them resolve).</summary>
+        public bool Registered;
+
+        /// <summary>Flight's Fly is on <see cref="Lists"/> now (a caster can learn it).</summary>
+        public bool Offered;
+
+        /// <summary>The lists Flight's Fly joins when offered (names), whether or not it is offered now.</summary>
+        public string[] Lists = new string[0];
+
+        /// <summary>The candidate lists it does not join, as "name: reason".</summary>
+        public string[] Skipped = new string[0];
+
+        /// <summary>Who uses each list it joins, as "name: spellbook, spellbook (special list)" (the same order as <see cref="Lists"/>).</summary>
+        public string[] Owners = new string[0];
+
+        public string Reason;
     }
 
     /// <summary>What the library holds besides Flight's own Fly when it loads.</summary>
@@ -237,18 +325,116 @@ namespace KingmakerFlight.Core
     public static class FlySpellRules
     {
         /// <summary>
-        /// Flight's own Fly registration: off unless a lab run asks for it; refused when either project-owned GUID already
-        /// resolves to some other object or the Sorcerer/Wizard list cannot take it; withheld beside a Fly that could not be
-        /// verified; registered but unlisted beside a verified one; otherwise registered and listed.
+        /// Sprint 14: the one decision for Flight's own Fly, kept as three separate concerns.
+        /// <list type="number">
+        /// <item>Registration, so a save that holds Flight's Fly resolves: whenever Flight is installed, whatever the option,
+        /// except when a project GUID is already taken (refused), beside a Fly that could not be verified (withheld, so no
+        /// second Fly appears and the other is not recognized), or in the lab's inventory run that reads the library without
+        /// anything of Flight's spell.</item>
+        /// <item>Offering, so a caster can learn it: only when no other Fly is present (a verified provider's Fly is the spell
+        /// and Flight's is never listed beside it) and the player's option is on or a lab run asked for it; on the shared
+        /// Sorcerer/Wizard list and on any list a class or archetype spellbook uses that is drawn from it and accepts its
+        /// transmutations (a transmutation specialist's list, a Thassilonian list whose school does not oppose transmutation),
+        /// never on a list that already holds a Fly or that no spellbook uses.</item>
+        /// <item>Flight on the spell is <see cref="Admitted"/>, decided separately.</item>
+        /// </list>
         /// </summary>
-        public static FlySpellRegistration Plan(bool requested, bool guidTaken, ExistingFly existing, bool listAvailable)
+        public static FlyResolution Resolve(FlyResolveFacts f)
         {
-            if (!requested) return FlySpellRegistration.Off;
-            if (guidTaken) return FlySpellRegistration.Refused;
-            if (existing == ExistingFly.Incompatible) return FlySpellRegistration.Withheld;
-            if (existing == ExistingFly.Verified) return FlySpellRegistration.RegisteredUnlisted;
-            return listAvailable ? FlySpellRegistration.Listed : FlySpellRegistration.ListUnavailable;
+            var r = new FlyResolution();
+            if (f.LabSuppressed)
+            {
+                r.Registration = FlySpellRegistration.Off;
+                r.Reason = "the lab's inventory reads the library without Flight's spell";
+                return r;
+            }
+
+            if (f.GuidTaken)
+            {
+                r.Registration = FlySpellRegistration.Refused;
+                r.Reason = "a project GUID is already taken by another blueprint";
+                return r;
+            }
+
+            if (f.Existing == ExistingFly.Incompatible)
+            {
+                r.Registration = FlySpellRegistration.Withheld;
+                r.Reason = "a Fly that could not be verified is present";
+                return r;
+            }
+
+            r.Registered = true;
+            if (f.Existing == ExistingFly.Verified)
+            {
+                r.Registration = FlySpellRegistration.RegisteredUnlisted;
+                r.Reason = "the provider's verified Fly is the spell; Flight's is registered for saves only";
+                return r;
+            }
+
+            var lists = new List<string>();
+            var owners = new List<string>();
+            var skipped = new List<string>();
+            foreach (FlyListFacts l in f.Lists ?? new List<FlyListFacts>())
+            {
+                string why = ListRefusal(l);
+                if (why == null)
+                {
+                    lists.Add(l.Name);
+                    owners.Add(l.Name + ": " + string.Join(", ", l.UsedBy ?? new string[0]));
+                }
+                else skipped.Add(l.Name + ": " + why);
+            }
+
+            r.Lists = lists.ToArray();
+            r.Owners = owners.ToArray();
+            r.Skipped = skipped.ToArray();
+            if (!(f.Lists ?? new List<FlyListFacts>()).Any(l => l.SharedWizardList && ListRefusal(l) == null))
+            {
+                r.Registration = FlySpellRegistration.ListUnavailable;
+                r.Lists = new string[0];
+                r.Owners = new string[0];
+                r.Reason = "the Sorcerer/Wizard list has no level 3 to offer it on";
+                return r;
+            }
+
+            if (!(f.LabRequested || f.Option))
+            {
+                r.Registration = FlySpellRegistration.RegisteredNotOffered;
+                r.Reason = "the spell-flight option is off";
+                return r;
+            }
+
+            r.Registration = FlySpellRegistration.Listed;
+            r.Offered = true;
+            r.Reason = f.LabRequested ? "a lab run asked for it" : "the spell-flight option is on and no other Fly is present";
+            return r;
         }
+
+        /// <summary>Why Flight's Fly does not join this list, or null when it does.</summary>
+        public static string ListRefusal(FlyListFacts l)
+        {
+            if (l == null) return "unreadable";
+            if (!l.HasLevel) return "no level 3";
+            if (l.HoldsFly) return "already holds a Fly";
+            if (l.SharedWizardList) return null;
+            // Only a list some class or archetype spellbook casts from, directly or as a feature's special list (native run
+            // 20261219T065800Z joined an item's list, ArmagsBladeSpellList, by its spells alone).
+            if (l.UsedBy == null || l.UsedBy.Length == 0) return "no spellbook uses this list";
+            // A list drawn from the Sorcerer/Wizard list: every level 3 spell on it is that list's own.
+            if (l.LevelSpells <= 0 || l.LevelOnWizardList != l.LevelSpells)
+                return "not drawn from the Sorcerer/Wizard list at level 3 (" + l.LevelOnWizardList + " of its " + l.LevelSpells + " spells are on it)";
+            // That accepts its transmutations: at least half of them (a single shared spell, as on a domain list, is not enough).
+            if (l.WizardTransmutations <= 0 || 2 * l.LevelWizardTransmutations < l.WizardTransmutations)
+                return "does not accept the Sorcerer/Wizard transmutations (" + l.LevelWizardTransmutations + " of " + l.WizardTransmutations + ")";
+            return null;
+        }
+
+        /// <summary>
+        /// Whether a recognized Fly effect may be a flight source: a lab run that asked for it, or the player's spell-flight
+        /// option (Sprint 14, experimental, off by default). Separate from registration and offering: a provider's Fly is
+        /// flown on under the same rule.
+        /// </summary>
+        public static bool Admitted(bool labRequested, bool option) => labRequested || option;
 
         /// <summary>PF1 Fly lasts 1 minute per caster level (an effective caster level below 1 counts as 1).</summary>
         public static TimeSpan Duration(int casterLevel) => TimeSpan.FromMinutes(Math.Max(1, casterLevel));

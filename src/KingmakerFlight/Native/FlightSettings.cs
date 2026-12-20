@@ -19,6 +19,13 @@ namespace KingmakerFlight.Native
         /// <summary>Experimental destination previews for one airborne mouse/keyboard flyer.</summary>
         public bool DestinationControls;
 
+        /// <summary>
+        /// Spell flight (Sprint 14, experimental): Flight offers its own Fly on the Sorcerer/Wizard lists when no other mod
+        /// supplies one, and a Fly effect (Flight's or a verified provider's) lets its recipient take off. Off by default.
+        /// Flight's own Fly stays registered either way, so a save that learned it loads while Flight is installed.
+        /// </summary>
+        public bool SpellFlight;
+
         public override void Save(UnityModManager.ModEntry modEntry) => Save(this, modEntry);
     }
 }

@@ -23,8 +23,13 @@ namespace KingmakerFlight.RuntimeHarness
             record["admitted"] = product.FlySpellFlightAdmitted;
             record["existing"] = product.ExistingFly;
             record["registration"] = product.FlySpellRegistration;
+            record["spellFlightOption"] = product.SpellFlightOption;
+            record["offered"] = product.FlySpellOffered;
+            // Sprint 14: with the defaults Flight's own Fly is registered for saves but never listed beside the verified Fly,
+            // the spell-flight option is off and spell flight is not admitted.
             Check("fly unrequested: no lab request; with Call of the Wild its Fly verified and Flight's own off, and spell flight not admitted",
-                result["flySpellRequest"] == null && WithCallOfTheWild && product.ExistingFly == "Verified" && product.FlySpellRegistration == "Off" && !product.FlySpellFlightAdmitted, record);
+                result["flySpellRequest"] == null && WithCallOfTheWild && product.ExistingFly == "Verified" && product.FlySpellRegistration == "RegisteredUnlisted"
+                && !product.FlySpellOffered && !product.SpellFlightOption && !product.FlySpellFlightAdmitted, record);
             Unarmour(a, record);
             UnitEntityData wizard = null;
             yield return CastFlyWithWizard(a, record, w => wizard = w);
