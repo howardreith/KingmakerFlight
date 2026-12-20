@@ -11,6 +11,15 @@ namespace KingmakerFlight.Tests
     /// <summary>The runtime harness's pure logic (linked from tools/RuntimeHarness): key presses, check rules, teardown plan.</summary>
     public static class HarnessLogicTests
     {
+        public static void AnEndingAttackTurnCannotSupplyTheNextPrice()
+        {
+            Assert.True(ScenarioChecks.PriceReady(true, true, false, 12f), "ready on the flyer");
+            Assert.True(!ScenarioChecks.PriceReady(false, true, false, 12f), "stale controller");
+            Assert.True(!ScenarioChecks.PriceReady(true, false, false, 12f), "owner ending the turn");
+            Assert.True(!ScenarioChecks.PriceReady(true, true, true, 12f), "approach still moving");
+            Assert.True(!ScenarioChecks.PriceReady(true, true, false, 36.576f), "full time on the previous turn");
+        }
+
         public static void ColdCrossingCannotPassOnItsEndpointAlone()
         {
             Assert.True(ScenarioChecks.ColdPassage(15, 3, .05f, .02f, .4f, true), "through the light");

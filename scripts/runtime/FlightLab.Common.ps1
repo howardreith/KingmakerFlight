@@ -3933,6 +3933,7 @@ function Get-FlyControlsProblems($Result, [bool] $Cotw, [string] $Owner, [bool] 
             $r = $rows[$i]
             $carried = $i -eq 3
             $ok = [string] (Get-RawProperty $r 'name') -ceq $names[$i] -and [string] (Get-RawProperty $r 'sequence') -ceq $kinds[$i] -and (Get-RawProperty $r 'pilot') -eq $Pilot -and
+                (Test-Near (Get-RawProperty $r 'available') 12.0 0.002) -and
                 (Test-Near (Get-RawProperty $r 'quote') $want[$i] 0.25) -and (Test-Near (Get-RawProperty $r 'quote') ([double] (Get-RawProperty $r 'expected')) 0.05) -and
                 (Test-Near (Get-RawProperty $r 'previewSpend') 0.0 0.002) -and (Get-RawProperty $r 'previewRolls') -eq 0 -and (Get-RawProperty $r 'moves') -eq 0
             # A row with a horizontal leg is aimed exactly 4 m level from where the flyer stands, along a straight route (its

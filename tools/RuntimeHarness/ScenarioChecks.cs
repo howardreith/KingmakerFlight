@@ -14,6 +14,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ScenarioChecks
     {
+        internal static bool PriceReady(bool flyerTurn, bool acting, bool moving, float budget) =>
+            flyerTurn && acting && !moving && Math.Abs(budget - 12f) < .002f;
+
         internal static bool StandardRetained(bool hasAction, bool abilityAvailable, float cooldown, string prediction) =>
             hasAction && abilityAvailable && cooldown == 0f &&
             (prediction == "Available" || prediction == "WillBeUsed" || prediction == "WillBeLost");

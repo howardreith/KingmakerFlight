@@ -2873,6 +2873,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-controls-pilot-open.solo' { param($r) (CheckData $r 'destination first wheel:').spent = 8.0 } 'the pilot-off price in the pilot run'
         Fails 's13-fly-controls-open.solo' { param($r) $t = CheckData $r 'fly price table:'; $t[1].quote = 6.0; $t[1].expected = 6.0 } 'the pilot''s climb price with the pilot off'
         Fails 's13-fly-controls-pilot-open.cotw' { param($r) $t = CheckData $r 'fly price table:'; $t[4].quote = 5.0; $t[4].expected = 5.0 } 'the pilot-off descent price with the pilot on'
+        Fails 's13-fly-controls-open.solo' { param($r) $t = CheckData $r 'fly price table:'; $t[0].available = 36.576 } 'the stale native handover budget'
         Fails 's13-fly-controls-open.cotw' { param($r) $t = CheckData $r 'fly price table:'; $t[3].spent = 0.0 } 'a carried descent that spent nothing'
         Fails 's13-fly-controls-open.solo' { param($r) $t = CheckData $r 'fly price table:'; $t[2].committed = 1 } 'a cancelled preview carried out'
         Fails 's13-fly-controls-open.cotw' { param($r) $t = CheckData $r 'fly price table:'; $t[0].previewRolls = 1 } 'a preview that rolled'
