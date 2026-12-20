@@ -72,11 +72,10 @@ namespace KingmakerFlight.RuntimeHarness
             BlueprintAbility protection = null;
             if (FlyTrial)
             {
-                var choices = wizardClass.Spellbook.SpellList.GetSpells(1).ToArray();
-                protection = new[] { "Shield", "ShieldSpell", "MageArmor", "MageArmorSpell" }
-                    .Select(name => choices.SingleOrDefault(b => b.name == name)).FirstOrDefault(b => b != null);
-                if (protection == null) throw new InvalidOperationException("No protective spell in " +
-                    string.Join(", ", choices.Select(b => b.name)));
+                // Mage Armor on both stacks. The GUID was measured in the native
+                // Wizard list. A changed selection must not pass as equivalent.
+                protection = wizardClass.Spellbook.SpellList.GetSpells(1)
+                    .Single(b => b.AssetGuid == "9e1ad5d6f87d19e4d8883d63a6e35568");
                 record["unrelatedSpell"] = protection.AssetGuid;
                 record["unrelatedName"] = protection.name;
             }
@@ -103,8 +102,10 @@ namespace KingmakerFlight.RuntimeHarness
                 if (protect.Result != UnitCommand.ResultType.Success) yield break;
                 wizard.UISettings.TryToInitialize(wizard);
                 var ready = copies.Single(s => s.Available);
-                wizard.UISettings.SetSlot(new Kingmaker.UI.UnitSettings.MechanicActionBarSlotMemorizedSpell
-                    { SpellSlot = ready, Unit = wizard }, FirstEmpty(wizard));
+                if (!wizard.UISettings.Slots.OfType<Kingmaker.UI.UnitSettings.MechanicActionBarSlotMemorizedSpell>()
+                    .Any(s => s.SpellSlot?.Spell?.Blueprint == protection))
+                    wizard.UISettings.SetSlot(new Kingmaker.UI.UnitSettings.MechanicActionBarSlotMemorizedSpell
+                        { SpellSlot = ready, Unit = wizard }, FirstEmpty(wizard));
                 yield return Seconds(.5f);
             }
             SpellSlot slot = book.GetMemorizedSpells(3).FirstOrDefault(s => s.Spell?.Blueprint == fly && s.Available);

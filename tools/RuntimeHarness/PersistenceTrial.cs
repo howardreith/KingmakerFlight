@@ -544,20 +544,24 @@ namespace KingmakerFlight.RuntimeHarness
                 // The member's identity, then an optional diagnostic read, then the guarded release decided on its own (Codex R1-F5
                 // of stage D, round 4): a failed diagnostic read never suppresses the release; ownership is read again for it.
                 entry["unit"] = u?.UniqueId;
-                Attempt(entry, "read", () =>
-                {
-                    entry["carrierBefore"] = u.FlyHeight;
-                    entry["ownedBefore"] = Removal ? null : product?.OwnedAltitude(u);
-                });
-                float? ownedNow = null;
-                bool ownedKnown = false;
-                if (!Removal && product != null)
-                    Attempt(entry, "ownedRead", () => { ownedNow = product.OwnedAltitude(u); ownedKnown = true; entry["ownedAtRelease"] = ownedNow; });
-                if (ownedNow.HasValue || (!ownedKnown && !Removal && product != null))
-                    // Owned, or ownership unreadable: the product's own guarded landing (it never writes a carrier it does not own).
-                    Attempt(entry, "release", () => entry["released"] = product.Land(u));
-                else if (entry["carrierBefore"] != null && entry["carrierBefore"].Type != JTokenType.Null && (float)entry["carrierBefore"] != 0f)
-                    entry["foreign"] = "airborne without a product flight: left as it is";
+                ScenarioChecks.ReleaseMember(!Removal && product != null,
+                    () =>
+                    {
+                        entry["carrierBefore"] = u.FlyHeight;
+                        entry["ownedBefore"] = Removal ? null : product?.OwnedAltitude(u);
+                    },
+                    () =>
+                    {
+                        float? owned = product.OwnedAltitude(u);
+                        entry["ownedAtRelease"] = owned;
+                        return owned;
+                    },
+                    () => entry["released"] = product.Land(u),
+                    () =>
+                    {
+                        if ((float?)entry["carrierBefore"] != 0f && entry["carrierBefore"] != null)
+                            entry["foreign"] = "airborne without a product flight: left as it is";
+                    }, (step, run) => Attempt(entry, step, run));
             }
 
             float waited = 0f;
@@ -610,7 +614,7 @@ namespace KingmakerFlight.RuntimeHarness
                 bool floor = Beneath(p, p.y, out var hit);
                 float? above = floor ? (float?)(p.y - hit.point.y) : null;
                 float? viewAbove = floor && u.View != null ? (float?)(u.View.transform.position.y - hit.point.y) : null;
-                bool supported = above.HasValue && Mathf.Abs(above.Value) <= .05f && viewAbove.HasValue && Mathf.Abs(viewAbove.Value) <= .05f;
+                bool supported = ScenarioChecks.SupportedMember(above, viewAbove);
                 bool grounded = u.View != null && u.FlyHeight == 0f && !owned.HasValue && delta <= .05f && supported;
                 entry["carrier"] = u.FlyHeight;
                 entry["owned"] = owned;

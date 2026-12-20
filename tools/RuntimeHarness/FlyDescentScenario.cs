@@ -1212,17 +1212,15 @@ namespace KingmakerFlight.RuntimeHarness
         {
             bool had = unit.Descriptor.State.HasCondition(condition);
             into[key + "PresentBefore"] = had;
-            if (had) return false;
             var state = unit.Descriptor.State;
-            var claim = new KeyValuePair<string, Action>(key, () =>
-            {
-                if (ReferenceEquals(unit.Descriptor.State, state) && state.HasCondition(condition))
-                    state.RemoveCondition(condition);
-            });
-            scenarioCleanups.Add(claim);
-            claims[key] = claim;
-            state.AddCondition(condition);
-            return true;
+            return ScenarioChecks.AcquireCondition(had, state.HasConditionImmunity(condition),
+                () => ReferenceEquals(unit.Descriptor.State, state), () => state.HasCondition(condition),
+                () => state.AddCondition(condition), () => state.RemoveCondition(condition), undo =>
+                {
+                    var claim = new KeyValuePair<string, Action>(key, undo);
+                    scenarioCleanups.Add(claim);
+                    claims[key] = claim;
+                });
         }
 
         /// <summary>
