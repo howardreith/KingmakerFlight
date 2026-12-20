@@ -197,18 +197,6 @@ namespace KingmakerFlight.Native
                 capture.RequireCurrent();
                 row.Source = buff.Blueprint.AssetGuid;
                 row.EndTicks = buff.EndTime.Ticks;
-                // A flight on a spell is saved with its cast (Stage D round 4, Codex R1-F1), compared on resume with the loaded
-                // effect's own context. A spell effect whose cast cannot be read is not saved aloft.
-                if (FlySpell.SourceOf(buff) != null)
-                {
-                    FlyCastFacts cast = FlySpell.CastFacts(buff);
-                    if (string.IsNullOrEmpty(cast.Ability) || string.IsNullOrEmpty(cast.Caster) || cast.Recipient != unit.UniqueId || cast.CasterLevel <= 0)
-                        throw new InvalidOperationException("The spell's cast is unreadable.");
-                    row.SpellAbility = cast.Ability;
-                    row.SpellCaster = cast.Caster;
-                    row.SpellRecipient = cast.Recipient;
-                    row.SpellCasterLevel = cast.CasterLevel;
-                }
                 job.Units.Add(new SavedFlyer { Row = row, Buff = buff, Capture = capture });
                 job.Custody.Add(capture);
             }
@@ -300,9 +288,11 @@ namespace KingmakerFlight.Native
                 using (ISaver source = save.Saver.Clone())
                 {
                     if (!source.GetAllFiles().Contains(FlightSnapshot.Member)) return;
+                    string party = source.ReadJson("party");
                     var rows = FlightSnapshot.Decode(source.ReadBytes(FlightSnapshot.Member),
                         FlightSnapshot.HeaderDigest(source.ReadJson("header")), FlightSnapshot.Digest(source.ReadJson("player")),
-                        FlightSnapshot.Digest(source.ReadJson("party")), FlightApi.Controller.Limits);
+                        FlightSnapshot.Digest(party), FlightApi.Controller.Limits);
+                    ArchiveSnapshot.ReadCasts(party, rows);
                     loading = new ResumeLoad(rows);
                 }
             }

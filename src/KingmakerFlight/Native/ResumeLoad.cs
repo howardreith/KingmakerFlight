@@ -68,18 +68,8 @@ namespace KingmakerFlight.Native
             // applied by that spell's ability, with its caster and effective caster level from the real cast (Sprint 13 D).
             // The effect reference already binds the exact saved instance; nothing is extended, recreated or guessed.
             SpellSource spell = FlySpell.SourceOf(buff);
-            // The one valid-cast decision, the same as a new takeoff's source selection (stage D round 3; Codex R1-F1 and R1-F2):
-            // the cast's own context as the save's graph restored it with the effect (a positive caster level, a caster that
-            // resolves to a unit in this game), active, unexpired, admitted (Codex R1-F6 of Stage B), and the recipient not
-            // overloaded; then the cast the flight was saved with (Stage D round 4, Codex R1-F1): the same ability, caster,
-            // recipient and effective caster level as the loaded effect's own context (a spell row without its cast is refused).
-            // No level is derived from the duration or the character's current statistics. Any refusal leaves the save's
-            // grounded projection: on the ground, with no altitude write; other rows resume on their own.
-            if (SpellSources.ByBuffGuid(r.Source) != null || r.HasCast)
-            {
-                string invalid = FlySpellRules.ResumeRefusal(r, FlySpell.CastFacts(buff), FlyLoad.Overloaded(unit));
-                if (invalid != null) throw new InvalidOperationException(invalid);
-            }
+            // Read the resolved cast again at the final admission below, after support and
+            // registry callbacks. No substitute buff or newly computed character level.
             var body = new UnitFlightBody(unit);
             string token = FlightSourceRegistry.TokenFor(buff);
             if (!FlightSourceRegistry.IsActive(unit, token) || body.NativeHeight != 0 || body.NativeWriterActive)
@@ -91,7 +81,12 @@ namespace KingmakerFlight.Native
             int stores;
             lock (writes) stores = writes.Count(x => ReferenceEquals(unit, x));
             if (!FlightPersistence.IsCurrent(this)) return;
-            string refusal = r.Resume(FlightApi.Controller, body, token, current, stores, FlightSourceRegistry.IsActive(unit, token));
+            bool active = FlightSourceRegistry.IsActive(unit, token);
+            bool magic = SpellSources.ByBuffGuid(r.Source) != null;
+            bool overloaded = magic && FlyLoad.Overloaded(unit);
+            FlyCastFacts? cast = magic ? FlySpell.CastFacts(buff) : (FlyCastFacts?)null;
+            if (!FlightPersistence.IsCurrent(this)) return;
+            string refusal = r.Resume(FlightApi.Controller, body, token, current, stores, active, cast, overloaded);
             if (refusal != null) throw new InvalidOperationException(refusal);
             // After the final check (Codex R1-F1 of stage D): the diagnostic names only a resume that happened.
             if (spell != null) Main.Log("Fly effect resumed: caster level " + buff.Context.Params.CasterLevel + ", " + (int)buff.TimeLeft.TotalSeconds + " s left.");
