@@ -2685,6 +2685,37 @@ function Get-FlyUnrequestedProblems($Record, [bool] $Cotw) {
     return $p
 }
 
+# F2. The movement spent is read back from the turn, independent of the order's quote.
+function Get-FlyLandingProblems($Record, [bool] $Cotw) {
+    $actor = [string](Get-RawProperty $Record 'actor')
+    if (-not $actor) { return @('landing: missing actor') }
+    foreach ($source in 'spell','wings') {
+        $buff = if ($source -eq 'wings') { 'BuffWingsDraconicRed' } elseif ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+        $rise = if ($source -eq 'spell') { 2 } else { 1 }
+        foreach ($action in 'plain','cancel','click','hold') {
+            $name = "$source-$action"
+            $c = Get-RawProperty $Record $name
+            $missing = @('flightSource','sourceAfter','route','quote','startHeight','target','pending','along','heightAtPress','available','pressed','handled','heightAtArrival','heightAfter','settlements','supersessions','spentMetres','distanceLeft','lastOrder' | Where-Object { $null -eq (Get-RawProperty $c $_) })
+            if ($missing.Count) { "landing $name missing $missing"; continue }
+            $held = $action -eq 'hold'
+            $end = if ($held) { $c.heightAtPress } else { 8.5 }
+            $clicks = if ($action -eq 'click') { 1 } else { 0 }
+            if (-not (Test-AirSourceToken $c.flightSource $buff) -or $c.sourceAfter -cne $c.flightSource -or
+                (Get-OptionalValue $c @('commit','committed')) -ne 1 -or [math]::Abs($c.route - 3) -gt 0.15 -or
+                [math]::Abs($c.startHeight - 7.5) -gt 0.02 -or [math]::Abs($c.target - 8.5) -gt 0.02 -or
+                [math]::Abs($c.quote - $c.route - $rise) -gt 0.03) { "landing $name wrong source or climb" }
+            if (-not $c.pending -or $c.along -lt $c.route * 0.49 -or $c.along -gt $c.route * 0.8 -or
+                $c.heightAtPress -lt 7.8 -or $c.heightAtPress -gt 8.3 -or ($c.available -ge $c.heightAtPress / $rise) -ne $held -or
+                $c.pressed -ne ($action -ne 'plain') -or ($c.pressed -and -not (Get-RawProperty $c 'released')) -or
+                $c.handled -ne $clicks -or ($clicks -and [string](Get-RawProperty $c 'click') -cnotmatch ('^' + [regex]::Escape($actor) + '\|Land\|.*not enough movement'))) { "landing $name wrong budget or pointer outcome" }
+            if ($c.supersessions -ne 0 -or $c.settlements -ne 1 -or $c.distanceLeft -gt 0.18 -or
+                [math]::Abs($c.heightAtArrival - $end) -gt 0.08 -or [math]::Abs($c.heightAfter - $end) -gt 0.08 -or
+                ($c.lastOrder -cmatch 'held the height') -ne $held -or
+                [math]::Abs($c.spentMetres - $c.route - ($end - 7.5) * $rise) -gt 0.18) { "landing $name wrong arrival, settlement or charge" }
+        }
+    }
+}
+
 # Pro's W1 of Sprint 13: the wrong-icon presses read from their own measurements. Each wrong press was made halfway, the
 # climb went on past it to the uninterrupted climb's height on the same source (within 0.15 m), its arrival is its own, its
 # click was that source's refusal and left the flight up; the right icon's press held the height through the arrival and landed.
