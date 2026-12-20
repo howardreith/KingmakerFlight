@@ -2,7 +2,7 @@
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
 $script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
 # Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
-$script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-write','s13-air-absent-write')
+$script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-reload','s13-learn-absent-write','s13-air-absent-write')
 $script:SaveReaders = @{
     's12-practice' = 's12-indoor-write'
     's12-quick-read' = 's12-quick-write'
@@ -20,6 +20,7 @@ $script:SaveReaders = @{
     's13-learn-absent' = 's13-learn-write'
     's13-learn-absent-write' = 's13-learn-write'
     's13-learn-return' = 's13-learn-absent-write'
+    's13-learn-absent-reload' = 's13-learn-absent-write'
     's13-air-read' = 's13-air-write'
     's13-air-practice' = 's13-air-write'
     's13-air-absent-write' = 's13-air-write'

@@ -42,7 +42,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
-        private bool SpellRemoval => request.Scenario == "s13-learn-absent" || request.Scenario == "s13-learn-absent-write";
+        private bool SpellRemoval => request.Scenario == "s13-learn-absent-reload" || request.Scenario == "s13-learn-absent" || request.Scenario == "s13-learn-absent-write";
         private readonly List<string> loadErrors = new List<string>();
         private readonly int[] loadLogCounts = new int[3];
 
@@ -214,6 +214,19 @@ namespace KingmakerFlight.RuntimeHarness
                 // writer's state after its walk.
                 JObject producer = JObject.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(request.EvidenceDir), request.Writer, "runtime-result.json")));
                 JObject saved = (JObject)(producer["trial"]?["afterWalk"] ?? producer["trial"]?["state"]);
+                if (request.Scenario == "s13-learn-added")
+                {
+                    saved = (JObject)saved.DeepClone();
+                    foreach (JObject member in saved["party"])
+                    {
+                        var state = (JObject)member["state"];
+                        foreach (string group in new[] { "features", "abilities", "toggles" })
+                            state[group] = new JArray(SpellStateCheck.WithProviderGrants(group, state[group].Values<string>()));
+                    }
+
+                    trial["addedProviderMembers"] = ((JArray)saved["party"]).Count;
+                }
+
                 string difference = SpellStateCheck.Difference(Members(saved), Members((JObject)trial["state"]));
                 trial["difference"] = difference;
                 if (SpellRemoval)

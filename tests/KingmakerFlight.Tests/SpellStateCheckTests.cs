@@ -15,6 +15,21 @@ namespace KingmakerFlight.Tests
         private static Dictionary<string, SpellStateCheck.Member> Party(SpellStateCheck.Member wizard) =>
             new Dictionary<string, SpellStateCheck.Member> { { "w", wizard } };
 
+        public static void AddingTheVerifiedProviderRequiresItsExactGrantsAndEveryOriginalChoice()
+        {
+            string[] expanded = SpellStateCheck.WithProviderGrants("toggles", new[] { Toggle + "|on" });
+            const string added = "99ac2e97296b4cb8a616f2509ff84abc";
+            Assert.Equal(5, SpellStateCheck.WithProviderGrants("features", new string[0]).Length, "native features");
+            Assert.Equal(2, SpellStateCheck.WithProviderGrants("abilities", new string[0]).Length, "native abilities");
+            var expected = Party(Wizard(state: string.Join(",", expanded)));
+            Assert.Null(SpellStateCheck.Difference(expected, Party(Wizard(state: Toggle + "|on," + added))), "the pinned addition alone");
+            foreach (string wrong in new[] { Toggle + "|on", added, Toggle + "," + added, Toggle + "|on," + OtherToggle,
+                Toggle + "|on," + added + "," + added })
+                Assert.True(SpellStateCheck.Difference(expected, Party(Wizard(state: wrong))) != null, "missing, duplicate or substituted grant");
+            Assert.True(SpellStateCheck.Difference(expected, Party(Wizard(known: Other, state: string.Join(",", expanded)))) != null,
+                "provider substitution for learned Fly");
+        }
+
         public static void TheSamePartyMatchesAndEveryKindOfChangeIsCaught()
         {
             string effect = FlyBuff + "|w|5|299.1|active|unsuppressed";

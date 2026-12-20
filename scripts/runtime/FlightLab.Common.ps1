@@ -3638,7 +3638,13 @@ function Get-SpellProblems([string] $Scenario, $Result) {
                 # After adding the provider, all learned spells and active effects still belong to Flight.
                 $learnedProvider = $cotw -and $Scenario -cne 's13-learn-added'
                 $problems += @(Get-SpellBaselineProblems (Get-OptionalValue $trial @('state')) $learnedProvider 'missing-mod reader')
-                if ($Scenario -ceq 's13-learn-added' -and -not $cotw) { $problems += 'missing-mod reader: expected a verified provider to have been added' }
+                if ($Scenario -ceq 's13-learn-added' -and (-not $cotw -or (Get-RawProperty $trial 'addedProviderMembers') -ne 4)) {
+                    $problems += 'missing-mod reader: expected exactly four provider grant sets'
+                }
+                if ($Scenario -ceq 's13-learn-absent-reload' -and (-not $cotw -or (Get-RawProperty $trial 'requests') -ne 0 -or
+                    (Get-RawProperty $trial 'prepared') -ne 0 -or (Get-RawProperty $trial 'denied') -ne 0)) {
+                    $problems += 'missing-mod reader: the reload must be read-only with the verified provider'
+                }
                 if ($Scenario -ceq 's13-learn-absent-write') {
                     if (-not (Get-OptionalValue $trial @('archive', 'sha256'))) { $problems += 'missing-mod absent writer: no archive' }
                     # The party it saved, after its walk: the record the returning reader is compared with. The same party as
@@ -5304,6 +5310,10 @@ $script:RequiredChecks = @{
     's13-learn-absent-write' = [ordered]@{
         'save: product absent' = 1; 'save: roster and process' = 1; 'save: immutable input' = 1; 'save: absent load outcome as expected for this stack' = 1
         'save: walk away' = 1; 'save: settled archive' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's13-learn-absent-reload' = [ordered]@{
+        'save: product absent' = 1; 'save: roster and process' = 1; 'save: immutable input' = 1; 'save: absent load outcome as expected for this stack' = 1
+        'save: walk away' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
     's13-learn-return' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1

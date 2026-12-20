@@ -3069,6 +3069,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
     }
 
     Test-Case 'learned characters can only cross builds or gain a provider on the two designated read-only routes' {
+        Assert-That ('s13-learn-absent-reload' -cin $script:FlightAbsentTrials -and 's13-learn-absent-reload' -cnotin $script:SaveWriters -and
+            $script:SaveReaders['s13-learn-absent-reload'] -ceq 's13-learn-absent-write') 'cold provider-only reload received the wrong stack, save or permission'
         $id = '20261220T054015Z-s13-learn-write'
         $proof = @{ summary = '0fa4a593f2b629f72c62744bc80feaa056ff9da2902a47d9cecebe83c97a3656'; sha256 = 'dc2b85fbf3dd4cdcad105407f873b5be31e111cb289dbd322a48b74233de63ee' }
         $build = @{commit='current'}
