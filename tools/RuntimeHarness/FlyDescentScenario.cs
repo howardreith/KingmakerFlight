@@ -1351,11 +1351,20 @@ namespace KingmakerFlight.RuntimeHarness
         {
             TurnController live = CurrentTurn;
             bool own = live != null && live.Unit == a;
+            // CombatAction.CanUse includes hover predictions. Read both the
+            // unit's action economy and the non-predicted ability state.
+            string prediction = live?.ActionsStates.Standard.PredictionState.ToString();
+            bool usable = own && live.ActionsStates.Standard.CanUseAbility;
+            float cooldown = a.CombatState.Cooldown.StandardAction;
+            bool hasStandard = own && a.HasStandardAction();
             return new JObject
             {
                 ["turn"] = live == null ? -1 : product.TurnSerialOf(live), ["sameTurn"] = ReferenceEquals(live, turn), ["ownTurn"] = own,
                 ["remainingSeconds"] = own ? live.GetRemainingTime() : -1f, ["moveCooldown"] = a.CombatState.Cooldown.MoveAction,
-                ["standard"] = own && live.ActionsStates.Standard.CanUse, ["move"] = own && live.ActionsStates.Move.CanUse,
+                ["standard"] = ScenarioChecks.StandardRetained(hasStandard, usable, cooldown, prediction),
+                ["hasStandard"] = hasStandard, ["canUseAbility"] = usable, ["standardCooldown"] = cooldown,
+                ["standardPrediction"] = prediction, ["previewAvailable"] = own && live.ActionsStates.Standard.CanUse,
+                ["move"] = own && live.ActionsStates.Move.CanUse,
                 ["settlements"] = product.Settlements, ["lastSettlement"] = product.LastSettlement,
                 ["position"] = new JArray(Math.Round(a.Position.x, 4), Math.Round(a.Position.z, 4)),
             };
@@ -1490,7 +1499,7 @@ namespace KingmakerFlight.RuntimeHarness
                 (int)s["settlements"] - (int)b1["settlements"] == 1 && (int)l["settlements"] == (int)s["settlements"] && (string)l["lastSettlement"] == (string)s["lastSettlement"]
                 && (float)order["spentMetres"] > 0f && (float)order["spentMetres"] <= quoted + 0.01f
                 && Math.Abs((float)l["remainingSeconds"] - (float)s["remainingSeconds"]) < 0.0005f && Math.Abs((float)l["moveCooldown"] - (float)s["moveCooldown"]) < 0.0005f
-                && (bool)b0["standard"] && (bool)s["standard"] && (bool)l["standard"] && (long)b0["turn"] == (long)l["turn"] && (bool)l["sameTurn"], order);
+                && (bool)b0["standard"] && (bool)b1["standard"] && (bool)s["standard"] && (bool)l["standard"] && (long)b0["turn"] == (long)l["turn"] && (bool)l["sameTurn"], order);
             Check("fly descent turn dispel descent: on the flyer's own turn (the game's clock still) it drifts straight down at 60 ft per 6 s of the turn's game time to the ground",
                 TraceHeld(dispelDescent, "Dispelled") && (bool)order["clockStill"] && (bool)order["turnStillFlyers"], dispelDescent);
 

@@ -973,6 +973,18 @@ namespace KingmakerFlight.Tests
             Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, marked, false, false, false, true) != null, "a harness write already held");
         }
 
+        public static void PredictedSpendIsNotAnActualDebitAndCannotConcealOne()
+        {
+            foreach (string prediction in new[] { "Available", "WillBeUsed", "WillBeLost" })
+            {
+                Assert.True(ScenarioChecks.StandardRetained(true, true, 0f, prediction), "preview spent the action");
+                Assert.True(!ScenarioChecks.StandardRetained(false, true, 0f, prediction), "unit lost its standard");
+                Assert.True(!ScenarioChecks.StandardRetained(true, false, 0f, prediction), "current action unavailable");
+                Assert.True(!ScenarioChecks.StandardRetained(true, true, 3f, prediction), "cooldown charged");
+            }
+            Assert.True(!ScenarioChecks.StandardRetained(true, true, 0f, "Used"), "contradictory actual state");
+        }
+
         public static void FearCleanupSurvivesTimeoutAndExceptionsAndLeavesForeignStateAlone()
         {
             int count = 0;

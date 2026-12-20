@@ -14,6 +14,10 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ScenarioChecks
     {
+        internal static bool StandardRetained(bool hasAction, bool abilityAvailable, float cooldown, string prediction) =>
+            hasAction && abilityAvailable && cooldown == 0f &&
+            (prediction == "Available" || prediction == "WillBeUsed" || prediction == "WillBeLost");
+
         // Install the undo before the game can raise an event or throw. A
         // counted condition can be shared. We own only our single increment.
         // There is deliberately no write to panic, commands, buffs or pause.
