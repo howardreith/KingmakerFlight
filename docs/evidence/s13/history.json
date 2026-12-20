@@ -1,0 +1,1508 @@
+{
+ "published": [
+  {
+   "id": "20261219T043748Z-s13-air-write",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "319157e93b4e2a1be00d96c7c9d3b57a7eb15f5322dcf00b05eb70862ade4197",
+   "group": "additional writer"
+  },
+  {
+   "id": "20261219T043845Z-s13-air-read",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    17,
+    17
+   ],
+   "writer": "20261219T043748Z-s13-air-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "5ebcc4c00393e740ad5065896598c14a029001a01132b2251c1a566098283624",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T043939Z-s13-air-retry-write",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    12,
+    12
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "5d6ccbdef161463ec92276744812ff4faa4a18dddea5ffcd1bc9b1797b959b42",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T044035Z-s12-indoor-write",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    10,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "bdf6cd1ab2c50ad80e58ee1878f52f8732fb23a92692d258f6c7b0fd44414b2d",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T044119Z-s12-indoor-read",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": "20261219T044035Z-s12-indoor-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "33e3c23e253d0a15ec9796a389e2f2c22a6a105201c08ca24294aff6d8e4edec",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T044204Z-s13-air-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "768d327273efeefe17463395b8287eff5089f79d945d8bc6311014b0cd6ce9b3",
+   "group": "additional writer"
+  },
+  {
+   "id": "20261219T044322Z-s13-air-read",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    17,
+    17
+   ],
+   "writer": "20261219T044204Z-s13-air-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "fbae7731f0b0f3daaccaaa4dfcca2ca111753ab1cd30b46a5007c8bdee797fe0",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T044437Z-s13-air-retry-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    12,
+    12
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "5cdf00d77db05711a641d74f29eee15c5c01eac7984a5b04b2fe152a7e3ebcb6",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T044552Z-s13-air-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "c34731249d6825a73499323757cc476b1a48cefa18b0063014f36582df42cd73",
+   "group": "additional writer"
+  },
+  {
+   "id": "20261219T044708Z-s13-air-absent-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": true,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    11,
+    11
+   ],
+   "writer": "20261219T044552Z-s13-air-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "ab79cfc5122224d231c4913db75e3be92bbeb319111706b20f4b23bd2e5a997d",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T044812Z-s13-air-return-read",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    8,
+    8
+   ],
+   "writer": "20261219T044708Z-s13-air-absent-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "13bf5359df0b69d2b60084dc8f154099602660a7dd94bf4f9564d22f7c6fc669",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T044916Z-s12-indoor-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    10,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "0e97740f45837dbb48d33fa41e653003acdee05f4aad6978b086d2adf9a58126",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T045021Z-s12-indoor-read",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": "20261219T044916Z-s12-indoor-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "6fbbd599c97193cc8a6dac84d36392d913f8a1d30021562eead9293e0f5f6017",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T045125Z-s13-air-write",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "32b3470fa436e8c46be999112347dda5b58a8a29d9649ea774095ea489ae3ec2",
+   "group": "additional writer"
+  },
+  {
+   "id": "20261219T045222Z-s13-air-practice",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    9,
+    9
+   ],
+   "writer": "20261219T045125Z-s13-air-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "b7ec76aae7efaca31daf14e5001e84afd7fd88153e6c754bfba46b130374b2d3",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T045803Z-s13-air-write",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "ed956a70109d2a0c350cceec4f6701ac89404931a1139c7cb605102e349958f8",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T045858Z-s13-air-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "3d483e80e10e745ad403f242faf6b3e9e5c91486c54c7ced87470ce1dd2bbaa4",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050248Z-s13-spell-inventory",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    11,
+    11
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "fac7ec3dc5bf4e7b376bf8601fc8a2d98af68c4b7bb3a959958315af1c96ae6f",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050332Z-s13-spell-survey",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    14,
+    14
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "5f0fc53e9a43b62cf34e93bcbc46cab6abb7019d9d42b84ff790551ac063eae6",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050415Z-s13-spell-cast",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "c60499ba00ee0882212ef4e68ca19b5207868f9eae9bc350803d0dd0899317d0",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050508Z-s13-learn-write",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    12,
+    12
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "dd018ce668ee6cd3c536b6efd4303436776721ca22e6f6e3b927d2f3e2d22fcf",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050559Z-s13-learn-read",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    6,
+    6
+   ],
+   "writer": "20261219T050508Z-s13-learn-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "3bbe71e69c0cdf0d178b6293907127b3a9df43b726339af712f28f574e95e5c3",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050638Z-s13-learn-absent",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": true,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    5,
+    5
+   ],
+   "writer": "20261219T050508Z-s13-learn-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "9dc34bb8e328444485e515d491d8213c7f3bd02c36fa511d913cd9c0f02353a1",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050738Z-s13-fly-play-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    19,
+    19
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "f461b5e7997d7bca2c57687ccb0a67fe1b034ca7ced3e975e43473f66376459c",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T050942Z-s13-fly-budget-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    21,
+    21
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "0cebf04142d120bc6d4f0d1f5502aa0faf428826ea379bc735f0649ce4cfa3ea",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T051304Z-s13-fly-budget-pilot-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    27,
+    27
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "a4552159adb3685a13282fb3b725ff8149ac52fac115072628dc32d9728cc7d4",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T051719Z-s07-travel-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    16,
+    16
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "c1bb7f4048fe023adaecee2bc69accd52bdf9b769c839c70b783863f59a1d3ba",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T051903Z-s13-fly-descent-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    19,
+    19
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "f0d0328ef5ae8df22fa18ed0d2e1499baab39d90561daa60ecf95866574835ed",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T052228Z-s13-fly-descent-turn-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    10,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "5ad2175cafcf2308bcf6e4281e5224f4b92bf55f46970098df0814bf2b35353b",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T052405Z-s13-fly-wrong-icon-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    7,
+    7
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "379fa4d09c28cf60e04a66d2c25c523528e41cdd4853a17850e610c2d0ac29aa",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T052559Z-s13-fly-controls-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    23,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "704556e13f966ad6e17cc7cba63916a145afd4bce15438e4448e7df8c8e9e324",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T052858Z-s13-fly-controls-pilot-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    23,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "137a5bee8d5bf2630f63b2e44afc275eb0bf413eca344580c5c6c10838306018",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T053226Z-s13-fly-pad-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    21,
+    21
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "7cb0ea648fcebaad53dccc491c80366dbb08434d6a141687d69148c987ddca8d",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T053418Z-s13-fly-realtime-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    10,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "3e146dd65063540de7a99300138fddde5e5a9fc06d4e79a73c995d00f664c2e7",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T053546Z-s12-late-write",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    20,
+    20
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "bfe63bc1572a8b322e30e064f84d5fb1d6fecfc9ce6b2ba842b5f7740246749f",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T053639Z-s03-hover-unload",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    6,
+    6
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "d4ca93c1a8e124b6bb615de3a845d258ad5fd2ab6152f69bfa8611c77436483a",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T053726Z-s07-budget-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    11,
+    11
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "cda6652b4931f9dfa2c004033ee4d12bb135cabbe8c8b7ca863de014bc9183e3",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T054055Z-s08-aim-steady-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    12,
+    12
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "87e600541b107f33e41e4ca519d05da575cd6750b6a53abf808652c833a12747",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T054441Z-s09-destinations-loss-open",
+   "status": "PASS",
+   "stack": "solo",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    8,
+    8
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "1c11249e16060ee75fc4ce9178834e63de183d462d557a14107359c8142a18ec",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T054605Z-s13-spell-inventory",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    11,
+    11
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "ea9d31d00b43a7036ab6e880ce9943a820e5178e34bae1cc963a7ed73488ca7d",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T054708Z-s13-spell-survey",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    14,
+    14
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "15e84d67ca7e8d69daef70d891febeb7044b1c04ea017df3821a6badaacac297",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T054811Z-s13-spell-cast",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    13,
+    13
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "048ae803c2ef9897c1366b6b1d3f60e83649a76bbdf52e08837b4bc7b9e5e5e3",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T054925Z-s13-learn-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    12,
+    12
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "89cf30b964b7efee7b6e0d4f9b65eaacc2e9aed47e6b7692fafbe7d84f1a311f",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T055036Z-s13-learn-read",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    6,
+    6
+   ],
+   "writer": "20261219T054925Z-s13-learn-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "dc8808e2b2494b34e87a9bb4c921e196b0d29cec34847b3e5ffc9dcfe8ec3ce7",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T055135Z-s13-learn-absent",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": true,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    7,
+    7
+   ],
+   "writer": "20261219T054925Z-s13-learn-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "40a9f217c4c8aeba1e70f4f87a9722e301c6ada07a3a038ce3d02b50bac97358",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T055235Z-s13-learn-absent-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": true,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    8,
+    8
+   ],
+   "writer": "20261219T054925Z-s13-learn-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "c222f927eb8e06e586d6b20afe053eed55ebf82db634fdb4898a63cba993e8b8",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T055336Z-s13-learn-return",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    6,
+    6
+   ],
+   "writer": "20261219T055235Z-s13-learn-absent-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "119ee74fdccd656b24311aebf310754e6517e7a1701b90f1a132c47c22926156",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T055436Z-s13-fly-play-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    19,
+    19
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "563a5772acd96619fb94c4cc3a961b7b0ca053e985df9d7a9a0843a07da67599",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T055701Z-s13-fly-budget-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    21,
+    21
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "11c536155719a2800ce66a658677b6ee00182e6e2f39b7959ec27f2db74863dc",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T060043Z-s13-fly-budget-pilot-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    27,
+    27
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "6f0f7c6070ba659addfc5508fa89b1af5f1a15c721a12f86bcdc7fd1be9259c6",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T060506Z-s07-travel-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    16,
+    16
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "47344051be7428ff6c57ca8f1097bcd6ad8efdb50cf70b6c699ca13ef99e121a",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T060713Z-s13-fly-unrequested-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    7,
+    7
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "341c967ed1350aa4a2b2fe17fcfaf2db52e9a2896fce01c42e56ecd0f4ba0b6f",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T060850Z-s13-fly-descent-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    19,
+    19
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "76908b66278ac84fe49ed9fe133783456f5c6eefa85a225d903bd5e9d03ceea9",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T061237Z-s13-fly-descent-turn-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    10,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "f071844df07631d34f06fb5e17930661bf7dc86e3f6dafd54f92a503c04c2aa5",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T061433Z-s13-fly-wrong-icon-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    7,
+    7
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "c19136e14f71631f0227fa03f9c66cbf67547744e7cc705606594c204c6d13e8",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T061648Z-s13-fly-controls-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    23,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "5b493eae9cfbb405a5f738f5dfc8166604d78933d7a058814a497fd82d485bfa",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T062009Z-s13-fly-controls-pilot-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    23,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "6a3ac35bb842381bf4cb4ae69fcd7794822e20f3393ade69a3c57d2a9c4ecbd2",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T062339Z-s13-fly-pad-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    21,
+    21
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "4cceeccc8999902da7b5c6bfa5168eefd6f6f79d5c846ab1da6642bf491af84a",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T062552Z-s13-fly-realtime-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    10,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "1a837ce6d461a5b57a1be826366a23f59b665c04c42f7dd566041d086c21bcf8",
+   "group": "controls and wrong icon"
+  },
+  {
+   "id": "20261219T062740Z-s12-late-write",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    20,
+    20
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "7abfee8154e922cb624e915c4a918398a33d61fd5a223052e1db1dcce30713f5",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T062854Z-s03-hover-unload",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    6,
+    6
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "3cf995858b4e45407dd0d1f26609cf617152010e6e474bad516ce13055baf1c4",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T063000Z-s07-budget-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    11,
+    11
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "46df11fbc62ea8247864f49d2b88962522cedb63d61ae5f1da1c5aa2d56c6421",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T063349Z-s08-aim-steady-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    12,
+    12
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "6a4490cae1c4e9c80a857d9f8a02d6144c1dd0bf2bdfb99e88f569c6cc92c9c0",
+   "group": "combined table"
+  },
+  {
+   "id": "20261219T063753Z-s09-destinations-loss-open",
+   "status": "PASS",
+   "stack": "cotw",
+   "commit": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+   "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+   "absent": false,
+   "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+   "checks": [
+    8,
+    8
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "7f8168d15f1c9e4a9c906edf72942929032ec547be9b6961faf58df23092f47f",
+   "group": "combined table"
+  }
+ ],
+ "earlier": [
+  {
+   "id": "20261218T140239Z-s13-air-read",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "4242d0ba3088d9208ef1d9fb143a8480036e03e5",
+   "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
+   "absent": false,
+   "harness": "c810bd1d9617ed2f0e43f179fe399f258e69441f8a82e235e180df60a71866b7",
+   "checks": [
+    7,
+    8
+   ],
+   "writer": "20261218T140146Z-s13-air-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "8084f863c0fef401de1fa8b35eba93e03ff91ed7189e95bd42771f4176004f8d"
+  },
+  {
+   "id": "20261218T140651Z-s13-air-read",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "4242d0ba3088d9208ef1d9fb143a8480036e03e5",
+   "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
+   "absent": false,
+   "harness": "c810bd1d9617ed2f0e43f179fe399f258e69441f8a82e235e180df60a71866b7",
+   "checks": [
+    7,
+    8
+   ],
+   "writer": "20261218T140537Z-s13-air-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "781eb553e50d7b534910e7b8524859e8cee0413eba4b6892a965a875d29ab7e9"
+  },
+  {
+   "id": "20261218T141856Z-s13-air-read",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "44e42f295ceacb03f60f81da268b60c9844a7ba8",
+   "product": "9ab064d8eb5dfa917a8c5ae8fc8ca5e04c6bdfc68c6cefc73d556578cd9de3a9",
+   "absent": false,
+   "harness": "8ba955776a5d54184ccf7c3a0a7ad72783401901a7fe69c41f452fa05c8bd3f4",
+   "checks": [
+    7,
+    8
+   ],
+   "writer": "20261218T141803Z-s13-air-write",
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "c56ae1915a53a1e33d6f2a8b88420eb7df1ed65bf5d95349e74450e3218931ac"
+  },
+  {
+   "id": "20261218T224819Z-s13-fly-wrong-icon-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    4,
+    7
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "99d26ded45782a002f6777de42e245790500371f670ff1725b321fda289d7136"
+  },
+  {
+   "id": "20261218T225013Z-s13-fly-controls-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    22,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "29d94b82b8d3da8fdd11a4d9a2784e5a11a4d6a3ae0272d525a55d6b21906b38"
+  },
+  {
+   "id": "20261218T225315Z-s13-fly-controls-pilot-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    22,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "f6fa2e4c28b7613fbaf157b3f7edffae1ce7ae1f630471ddc4eecabd065e0272"
+  },
+  {
+   "id": "20261218T225618Z-s13-fly-pad-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    18,
+    21
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "071afc43c2f8e11efc3f40e927bc24a22969afa4a5a086ec2fd2c9865f5ed3a6"
+  },
+  {
+   "id": "20261218T225814Z-s13-fly-realtime-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    8,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "a536730cb30d5d1ab65a8a25d0bfe8b88ea03500b98c325dc74386e412a1ce3e"
+  },
+  {
+   "id": "20261218T225955Z-s13-fly-wrong-icon-open",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    4,
+    7
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "3abfd627ab365ce048eb2021bbc14f69d93b05b9338d0bcd74c6cfe5992585ff"
+  },
+  {
+   "id": "20261218T230212Z-s13-fly-controls-open",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    21,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "f5c51649d7acddaba506f02186a6af6639c3adebccca20d7c703a068674f6104"
+  },
+  {
+   "id": "20261218T230537Z-s13-fly-controls-pilot-open",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    21,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "d5f8e76e0c111720140af28052b3aca559152763d8bebe3c4228dcb6757e8399"
+  },
+  {
+   "id": "20261218T230908Z-s13-fly-pad-open",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    19,
+    21
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "9debb7b16f3029d40a13dcb60122c8103fadff418a1ab462cbe903c2fcec3732"
+  },
+  {
+   "id": "20261218T231128Z-s13-fly-realtime-open",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "8a017bbabf4179673a12d079aa45e88322ce6aa4",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "51ca31a911c8f0f770c1fddb9bb85074ba31bc0100e94f899fe5ebb9690f486d",
+   "checks": [
+    8,
+    10
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "6520ab8e759297d868aa35d9d0069efa51bccb028088d8a5593232cf58a1eedf"
+  },
+  {
+   "id": "20261218T232353Z-s13-fly-controls-pilot-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "5c1a009b37bcdd97a4d28c434d6d327ab2fba0df",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "2451cd21982265818a356a68a06b21746b898d7a274908da1b01b1dff16a0fa2",
+   "checks": [
+    22,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "35f2ec03f8100eba5ce77256c161350d9acff24d038bcd97e76390304195316d"
+  },
+  {
+   "id": "20261218T233226Z-s13-fly-controls-open",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "5c1a009b37bcdd97a4d28c434d6d327ab2fba0df",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "2451cd21982265818a356a68a06b21746b898d7a274908da1b01b1dff16a0fa2",
+   "checks": [
+    22,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "336bfd7d882d13093b12d4b385182afb8c544528ade6a204a40995deac5ff4bc"
+  },
+  {
+   "id": "20261218T233553Z-s13-fly-controls-pilot-open",
+   "status": "FAIL",
+   "stack": "cotw",
+   "commit": "5c1a009b37bcdd97a4d28c434d6d327ab2fba0df",
+   "product": "2b4769527b0513557536485c1b741a938aacc9ea25032fc1e0a7d4df4028e8df",
+   "absent": false,
+   "harness": "2451cd21982265818a356a68a06b21746b898d7a274908da1b01b1dff16a0fa2",
+   "checks": [
+    22,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "81277360ac7648a10fefdd810bdc0882dafcbcd33fd629ffdc7c005b6c334500"
+  },
+  {
+   "id": "20261219T005121Z-s12-indoor-write",
+   "status": "unknown"
+  },
+  {
+   "id": "20261219T005608Z-s13-air-retry-write",
+   "status": "unknown"
+  },
+  {
+   "id": "20261219T014947Z-s13-fly-controls-pilot-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "34631e13e4873a738ada178a87ce3827d33f132f",
+   "product": "829d0b3033ee920805189f7279b548124be7fadf3a8864aeb2408530b150c74d",
+   "absent": false,
+   "harness": "82c0acd0871f19df4e602a96bb51465280bb57ee6a3aeefe350872d36115aa3a",
+   "checks": [
+    22,
+    23
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "534de77070c6e7b00f625af6d78578ae77ce722157e6aaf97c00163293f38696"
+  }
+ ],
+ "additional": [
+  {
+   "id": "20261219T040559Z-s05-toolbar-open",
+   "status": "no result",
+   "stack": "solo",
+   "commit": "fbf6f4c31e73bca12286b80cfd4020e434baad57",
+   "product": "985a5608bb166d5da8cf41eec5f7508163da725db1fea1fa3d9efbdc3951ac2c",
+   "absent": false,
+   "harness": "ec07e5520b639e9a04296145d4a596361242ea3b4a600e1839fd649a3a56e354",
+   "checks": [
+    0,
+    0
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "7496cff26765acf4c81ac217dee1eb0fbc0fa668d8c5211614e081714a6beaa3"
+  },
+  {
+   "id": "20261219T123453Z-s13-fly-realtime-open",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "f8d318f75813cd0cfd9283d41ac8ff5b52380f51",
+   "product": "c94f4234e6776ce6d3e82a51534249b6ab2912e77ec57378f7433f7e88b8ccb3",
+   "absent": false,
+   "harness": "036ff62ac891ccd83f7aea1d617078b02b1a987b595ad615e4452f2ca00c1c5a",
+   "checks": [
+    10,
+    11
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "22f34481ac4fcd013f10a6671677f57f23b097cff5006e7354eb21d71285b4b2"
+  },
+  {
+   "id": "20261219T123628Z-s13-fly-crossing",
+   "status": "FAIL",
+   "stack": "solo",
+   "commit": "f8d318f75813cd0cfd9283d41ac8ff5b52380f51",
+   "product": "c94f4234e6776ce6d3e82a51534249b6ab2912e77ec57378f7433f7e88b8ccb3",
+   "absent": false,
+   "harness": "036ff62ac891ccd83f7aea1d617078b02b1a987b595ad615e4452f2ca00c1c5a",
+   "checks": [
+    19,
+    20
+   ],
+   "writer": null,
+   "restoredAndInventoryMatched": true,
+   "released": true,
+   "summarySha256": "195b6cf0ea54e26b5e0186445bc0089c42ab48c030257f727c6b36948f97f69d"
+  }
+ ]
+}
