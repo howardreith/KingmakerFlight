@@ -3475,6 +3475,7 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             }
         }
         's13-fly-play-open' { $problems += @(Get-FlyPlayProblems (Get-StageRecord $Result 'fly-play') $cotw) }
+        's13-fly-landing-open' { $problems += @(Get-FlyLandingProblems (Get-StageRecord $Result 'fly-landing') $cotw) }
         's13-fly-wrong-icon-open' { $problems += @(Get-FlyWrongIconProblems (Get-StageRecord $Result 'fly-wrong-icon') $cotw) }
         's13-fly-budget-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $false) }
         's13-fly-budget-pilot-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $true) }
@@ -5217,6 +5218,11 @@ $script:RequiredChecks = @{
         'fly ui panel: a Confirm press held' = 1
     }
     # Pro's W1 of Sprint 13: a press on the other source's action holds nothing; the right source's still holds.
+    's13-fly-landing-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly landing setup:' = 1; 'fly landing climb:' = 8
+    }
     's13-fly-wrong-icon-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
