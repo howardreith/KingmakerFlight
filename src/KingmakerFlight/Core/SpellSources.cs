@@ -106,7 +106,7 @@ namespace KingmakerFlight.Core
 
         /// <summary>
         /// A Fly that could not be verified is already present (Call of the Wild's with another graph, or another listed
-        /// Fly): Flight's own is not registered, so no second Fly appears beside it, and the other is not recognized.
+        /// Fly). Keep the definitions for existing saves. Withhold new choices and spatial admission.
         /// </summary>
         Withheld,
 
@@ -328,8 +328,7 @@ namespace KingmakerFlight.Core
         /// Sprint 14: the one decision for Flight's own Fly, kept as three separate concerns.
         /// <list type="number">
         /// <item>Registration, so a save that holds Flight's Fly resolves: whenever Flight is installed, whatever the option,
-        /// except when a project GUID is already taken (refused), beside a Fly that could not be verified (withheld, so no
-        /// second Fly appears and the other is not recognized), or in the lab's inventory run that reads the library without
+        /// except when a project GUID is already taken (refused) or in the lab's inventory run that reads the library without
         /// anything of Flight's spell.</item>
         /// <item>Offering, so a caster can learn it: only when no other Fly is present (a verified provider's Fly is the spell
         /// and Flight's is never listed beside it) and the player's option is on or a lab run asked for it; on the shared
@@ -356,6 +355,9 @@ namespace KingmakerFlight.Core
                 return r;
             }
 
+            // An ambiguous provider must never invalidate existing references
+            // to our independent, unoccupied project IDs.
+            r.Registered = true;
             if (f.Existing == ExistingFly.Incompatible)
             {
                 r.Registration = FlySpellRegistration.Withheld;
@@ -363,7 +365,6 @@ namespace KingmakerFlight.Core
                 return r;
             }
 
-            r.Registered = true;
             if (f.Existing == ExistingFly.Verified)
             {
                 r.Registration = FlySpellRegistration.RegisteredUnlisted;
@@ -435,6 +436,13 @@ namespace KingmakerFlight.Core
         /// flown on under the same rule.
         /// </summary>
         public static bool Admitted(bool labRequested, bool option) => labRequested || option;
+
+        public static bool CanFly(FlySpellRegistration registration, bool labRequested, bool option)
+        {
+            if (!Admitted(labRequested, option)) return false;
+            return registration == FlySpellRegistration.Listed || registration == FlySpellRegistration.RegisteredUnlisted
+                || registration == FlySpellRegistration.ListUnavailable;
+        }
 
         /// <summary>PF1 Fly lasts 1 minute per caster level (an effective caster level below 1 counts as 1).</summary>
         public static TimeSpan Duration(int casterLevel) => TimeSpan.FromMinutes(Math.Max(1, casterLevel));

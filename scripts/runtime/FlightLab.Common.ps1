@@ -2697,6 +2697,44 @@ function Get-FlyUnrequestedProblems($Record, [bool] $Cotw) {
 # the Sorcerer/Wizard list at 3 (Flight's alone, that mod's with Call of the Wild) and both spellbooks offer it; the Wizard's
 # level-up offered and selected it from that list; one effect of the stack's own spell on the recipient, who stayed grounded;
 # the command showed its time left, took off at 0.5 m on the spell, landed and took off again; the option restored.
+# The S14 replays of controls, grounded spells and cold saves use the
+# player's setting. Only the inventory and library probe need lab requests.
+function Get-PlayerOptionProblems([string] $Scenario, $Result) {
+    if ($Scenario -cnotlike 's13-*' -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+        $Scenario -cin $script:FlightAbsentTrials) { return }
+    $p = @()
+    $choice = Get-RawProperty $Result 'playerOption'
+    $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
+    $ability = $script:SpellGuids[$provider].ability
+    if ($null -ne (Get-RawProperty $Result 'flySpellRequest') -or $null -ne (Get-RawProperty $Result 'flySpellSuppress') -or
+        -not (Test-SpellField $choice 'refusal') -or $null -ne (Get-RawProperty $choice 'refusal') -or
+        (@(Get-SpellItems $choice 'wizard3') -join ',') -cne $ability) { $p += 'player path: lab request, rejected option or wrong choice' }
+    foreach ($key in 'before','beforeAdmitted','saved','admitted','restored') {
+        $flag = Get-RawProperty $choice $key
+        if ($flag -isnot [bool] -or $flag -ne ($key -cin @('saved','admitted','restored'))) { $p += "player path: invalid $key" }
+    }
+    if ($Scenario -ceq 's13-learn-write') {
+        $setup = Get-OptionalValue $Result @('trial','setup')
+        $uses = Get-RawProperty $setup 'sorcererBefore'
+        if ($uses -le 0 -or (Get-RawProperty $setup 'sorcererAfter') -ne ($uses - 1) -or
+            (Get-RawProperty $setup 'wizardAfter') -ne 1) { $p += 'player path: wrong spell resource debit' }
+    }
+    elseif ($Scenario -clike 's13-learn-*') {
+        $cycle = Get-OptionalValue $Result @('trial','cycle')
+        $source = if ($provider -and $Scenario -cne 's13-learn-added') { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+        foreach ($key in 'off','hidden','grounded','retained','landed','disabled','unchanged') {
+            $flag = Get-RawProperty $cycle $key
+            if ($flag -isnot [bool] -or -not $flag) { $p += "player recovery: invalid $key" }
+        }
+        $prior = if ($provider) { $ability } else { '' }
+        if ($null -eq (Get-SpellArray $cycle 'offChoices') -or (@(Get-SpellItems $cycle 'offChoices') -join ',') -cne $prior -or
+            (@(Get-SpellItems $cycle 'choices') -join ',') -cne $ability -or (Get-RawProperty $cycle 'source') -cne $source -or
+            -not (Test-Near (Get-RawProperty $cycle 'height') 0.5 0.05) -or (Get-RawProperty $cycle 'shown') -cnotlike '* left*' -or
+            (Get-RawProperty $cycle 'airborneRefusal') -cnotlike 'land everyone first*') { $p += 'player recovery: choice, active source, height or refusal changed' }
+    }
+    return $p
+}
+
 function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     if ($null -eq $Record) { return @('ordinary: the scenario''s record is missing') }
     $p = @()
@@ -2720,6 +2758,10 @@ function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     }
     if (-not $Cotw -and -not (@(Get-SpellItems $c 'lists' | ForEach-Object { [string] $_ }) -ccontains 'WizardSpellList')) { $p += 'ordinary: Flight''s own Fly is not on the Sorcerer/Wizard list' }
     # From fix 2: each list it joins names what casts from it (a spellbook, or a class feature's special list).
+    if (-not (Test-SpellField $c 'listOwners') -or -not (Test-SpellField $c 'offerLists') -or
+        (Get-RawProperty $c 'saved') -ne $true -or (Get-RawProperty $Record 'offSaved') -ne $true) {
+        $p += 'ordinary: missing list ownership or settings file readback'
+    }
     if (Test-SpellField $c 'listOwners') {
         $owners = @(Get-SpellItems $c 'listOwners' | ForEach-Object { [string] $_ }); $offer = @(Get-SpellItems $c 'offerLists' | ForEach-Object { [string] $_ })
         if ($owners.Count -ne $offer.Count -or @($owners | Where-Object { $_ -notmatch '\A[^:]+: \S' }).Count -gt 0 -or
@@ -2733,11 +2775,13 @@ function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     }
     $effects = @(Get-SpellItems $Record 'effects' | ForEach-Object { [string] $_ })
     $owner = if ($Cotw) { 'CallOfTheWild' } else { 'Flight' }
-    if ($effects.Count -ne 1 -or ($effects[0] -split '\|')[0] -cne $owner -or (Get-RawProperty $Record 'groundedAfterCast') -ne $true) { $p += 'ordinary: the cast''s one effect on a grounded recipient was not observed' }
+    if ($effects.Count -ne 1 -or ($effects[0] -split '\|')[0] -cne $owner -or
+        ($effects[0] -split '\|')[1] -cne $(if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }) -or (Get-RawProperty $Record 'groundedAfterCast') -ne $true) { $p += 'ordinary: the cast''s one effect on a grounded recipient was not observed' }
     $cmd = Get-RawProperty $Record 'command'
     $up = Get-RawProperty $cmd 'airborne'; $upAgain = Get-RawProperty $cmd 'airborneAgain'
     $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
-    if ($null -eq $cmd -or -not ([string] (Get-RawProperty $cmd 'shown')).Contains(' left') -or -not (Test-Near $up 0.5 0.05) -or -not ([string] (Get-RawProperty $cmd 'source')).Contains($buff) -or
+    if ($null -eq $cmd -or -not ([string] (Get-RawProperty $cmd 'shown')).Contains(' left') -or -not (Test-Near $up 0.5 0.05) -or [string] (Get-RawProperty $cmd 'source') -cne $buff -or
+        (Get-RawProperty $cmd 'airborneRefusal') -cnotlike 'land everyone first*' -or (Get-RawProperty $cmd 'held') -ne $true -or
         (Get-RawProperty $cmd 'landed') -ne $true -or -not (Test-Near $upAgain 0.5 0.05) -or (Get-RawProperty $cmd 'landedAgain') -ne $true) {
         $p += 'ordinary: the command''s clock, takeoff, landing and second takeoff were not observed'
     }
@@ -3591,7 +3635,10 @@ function Get-SpellProblems([string] $Scenario, $Result) {
                     $null -eq $unresolved -or $unresolved.Count -ne 0 -or $null -ne (Get-OptionalValue $trial @('loadProblem')) -or $null -eq $party -or $party.Count -lt 4) {
                     $problems += 'missing-mod reader: not loaded as saved (an affirmative comparison), with no unresolved blueprint or load warning, and walked'
                 }
-                $problems += @(Get-SpellBaselineProblems (Get-OptionalValue $trial @('state')) $cotw 'missing-mod reader')
+                # After adding the provider, all learned spells and active effects still belong to Flight.
+                $learnedProvider = $cotw -and $Scenario -cne 's13-learn-added'
+                $problems += @(Get-SpellBaselineProblems (Get-OptionalValue $trial @('state')) $learnedProvider 'missing-mod reader')
+                if ($Scenario -ceq 's13-learn-added' -and -not $cotw) { $problems += 'missing-mod reader: expected a verified provider to have been added' }
                 if ($Scenario -ceq 's13-learn-absent-write') {
                     if (-not (Get-OptionalValue $trial @('archive', 'sha256'))) { $problems += 'missing-mod absent writer: no archive' }
                     # The party it saved, after its walk: the record the returning reader is compared with. The same party as
@@ -5239,6 +5286,14 @@ $script:RequiredChecks = @{
         'save: learned through level-up' = 1; 'save: prepared twice' = 1; 'save: on the action bars' = 1; 'save: cast and active' = 1; 'save: learned state recorded' = 1
         'save: settled archive' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
+    's13-learn-upgrade' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
+    }
+    's13-learn-added' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
+    }
     's13-learn-read' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1
@@ -5626,6 +5681,12 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
             if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }
+        # The frozen S13 upgrade inputs predate the settings field. Their
+        # exact archive, commit, receipt and binaries are pinned separately.
+        $oldWriter = $Scenario -ceq 's13-learn-write' -and $ExpectedDllSha256 -ceq '8899a00430e857e3729402a9a216b125589e7f2d7e2468e5db91313a6543edfc'
+        if (($ExpectedPaths -or (Test-SpellField $Result 'playerOption')) -and -not $oldWriter) {
+            $problems += @(Get-PlayerOptionProblems $Scenario $Result)
+        }
         }
         elseif ($Scenario -eq 's01a-deadline') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }

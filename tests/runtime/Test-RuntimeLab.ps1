@@ -3026,15 +3026,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # The positive fixtures are the scenario's native records on Stage D's final build, both stacks
         # (tests/runtime/fixtures/s13d-w1), sanitized as the other Sprint 13 fixtures are.
         $dir = Join-Path $PSScriptRoot 'fixtures/s13d-w1'
-        # Bootstrap the renamed action for offline mutations only. The native S13
-        # samples must first FAIL for reporting the wrong action. Replace with
-        # actual S14 samples as soon as the two new runs have been qualified.
-        function Load([string] $Name) {
-            $old = Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json")
-            $errors = @(Get-FlyWrongIconProblems (Get-StageRecord ($old | ConvertFrom-Json) 'fly-wrong-icon') ($Name -clike '*.cotw'))
-            Assert-That ($errors.Count -eq 1 -and $errors[0] -like '*right icon*') 'the old Wings message on Fly was accepted'
-            return $old.Replace('a press on the Wings action held the height','a press on the Fly command held the height') | ConvertFrom-Json
-        }
+        function Load([string] $Name) { return Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
         $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
@@ -3076,6 +3068,60 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (@(Get-FlyWrongIconProblems (Get-StageRecord (Load 's13-fly-wrong-icon-open.cotw') 'fly-wrong-icon') $false).Count -gt 0) 'Call of the Wild''s record judged as Flight alone''s passed the verdict'
     }
 
+    Test-Case 'learned characters can only cross builds or gain a provider on the two designated read-only routes' {
+        $id = '20261220T054015Z-s13-learn-write'
+        $proof = @{ summary = '0fa4a593f2b629f72c62744bc80feaa056ff9da2902a47d9cecebe83c97a3656'; sha256 = 'dc2b85fbf3dd4cdcad105407f873b5be31e111cb289dbd322a48b74233de63ee' }
+        $build = @{commit='current'}
+        $prior = Get-LearningProducer 's13-learn-upgrade' $id $proof $build @()
+        Assert-That ($prior.build.commit -ceq '0d76b141b146c1e495d6ebcd18fb7e5c774d0728') 'upgrade build not pinned'
+        Assert-Throws { Get-LearningProducer 's13-learn-upgrade' $id $proof $build @('CallOfTheWild') } 'frozen' 'upgrade wrong stack'
+        $proof.sha256 = 'wrong'
+        Assert-Throws { Get-LearningProducer 's13-learn-upgrade' $id $proof $build @() } 'frozen' 'upgrade wrong archive'
+        Assert-Throws { Get-LearningProducer 's13-learn-added' $id $proof $build @() } 'provider' 'added missing provider'
+        $add = Get-LearningProducer 's13-learn-added' $id $proof $build @('CallOfTheWild')
+        Assert-That ($add.roster.Count -eq 0 -and $add.build.commit -ceq 'current') 'added must use the current solo writer'
+        foreach ($sc in 's13-air-practice','s13-learn-read','s13-air-read','s13-learn-return') {
+            $same = Get-LearningProducer $sc $id $proof $build @('CallOfTheWild')
+            Assert-That ($same.roster.Count -eq 1 -and $same.build.commit -ceq 'current') 'standard transfer changed'
+        }
+        foreach ($sc in 's13-learn-added','s13-learn-upgrade') {
+            Assert-That ($sc -cnotin $script:SaveWriters -and $script:SaveReaders[$sc] -ceq 's13-learn-write') 'reader gained save permission'
+        }
+    }
+
+    Test-Case 'a new provider offers one Fly without replacing a learned standalone effect' {
+        function ExampleCycle {
+            $guid = 'e70ed627e4ea48ceb44bb9c314d99994'
+            [pscustomobject]@{
+                modStack = [pscustomobject]@{ requestedMods = @('CallOfTheWild') }
+                playerOption = [pscustomobject]@{before=$false;beforeAdmitted=$false;saved=$true;admitted=$true;restored=$true;refusal=$null;wizard3=@($guid)}
+                trial = [pscustomobject]@{cycle=[pscustomobject]@{
+                    off=$true;hidden=$true;grounded=$true;retained=$true;landed=$true;disabled=$true;unchanged=$true
+                    source='KingmakerFlightFlyBuff';offChoices=@($guid);choices=@($guid);height=0.5;shown='Fly: 4:42 left'
+                    airborneRefusal='land everyone first'
+                }}
+            }
+        }
+        $good = ExampleCycle
+        $p = @(Get-PlayerOptionProblems 's13-learn-added' $good)
+        Assert-That ($p.Count -eq 0) "wrong added-provider verdict: $($p -join ', ')"
+        Assert-That (@(Get-PlayerOptionProblems 's13-learn-read' $good).Count -gt 0) 'the stack was ignored'
+        foreach ($change in @(
+            { param($r) $r.trial.cycle.source = 'FlyBuff' },
+            { param($r) $r.trial.cycle.unchanged = $false },
+            { param($r) $r.trial.cycle.choices += '5c121d81ab314118ae6ef78c45a4fd1a' },
+            { param($r) $r.trial.cycle.height = 0 },
+            { param($r) $r.trial.cycle.hidden = $false },
+            { param($r) $r.playerOption = $null },
+            { param($r) $r.playerOption.restored = $false },
+            { param($r) $r | Add-Member -NotePropertyName flySpellRequest -NotePropertyValue 'requested' }
+        )) {
+            $bad = ExampleCycle
+            & $change $bad
+            Assert-That (@(Get-PlayerOptionProblems 's13-learn-added' $bad).Count -gt 0) "admitted $change"
+        }
+    }
+
     Test-Case 'the Sprint 14 ordinary-play verdict reads the defaults, the option, the one Fly, the learning, the cast and the command, not only the labels' {
         # Synthetic until the native record exists: the shape the harness writes (FlyOrdinaryScenario.cs), for each stack.
         function Good([bool] $Cotw) {
@@ -3086,14 +3132,14 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
                     offered = $false; existing = $(if ($Cotw) { 'Verified' } else { 'Absent' }); flightOwnRegistered = $true; wizard3 = @($(if ($Cotw) { $guid })) }
                 option = [pscustomobject]@{ input = 'the mod manager option, set through its settings call (injected, not a physical click)'; refusal = $null; option = $true; admitted = $true
                     registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'Listed' }); offered = (-not $Cotw); lists = @($(if (-not $Cotw) { 'WizardSpellList' })); wizard3 = @($guid)
-                    abilityGuid = $guid; wizardListHasIt = $true; sorcererListHasIt = $true
+                    abilityGuid = $guid; wizardListHasIt = $true; sorcererListHasIt = $true; saved = $true
                     offerLists = @($(if (-not $Cotw) { 'WizardSpellList'; 'WizardTransmutationSpellList' })); listOwners = @($(if (-not $Cotw) { 'WizardSpellList: WizardSpellbook, SorcererSpellbook'; 'WizardTransmutationSpellList: TransmutationSchoolBaseFeature (special list)' })) }
                 learned = [pscustomobject]@{ offeredAtLevel3 = $true; selected = $true; list = 'WizardSpellList' }
                 effects = @("$owner|u3|5|295.1|True|False|True|True|1")
                 groundedAfterCast = $true
-                command = [pscustomobject]@{ shown = '6|Fly|Click to take off. Fly: 4:55 left.|True'; airborne = 0.5; source = $(if ($Cotw) { 'FlyBuff#1' } else { 'KingmakerFlightFlyBuff#1' })
+                command = [pscustomobject]@{ shown = '6|Fly|Click to take off. Fly: 4:55 left.|True'; airborne = 0.5; source = $(if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }); held = $true; airborneRefusal = 'land everyone first'
                     landed = $true; airborneAgain = 0.5; landedAgain = $true }
-                optionRestored = 'restored to False'
+                optionRestored = 'restored to False'; offSaved = $true
             }
             return [pscustomobject]@{ result = [pscustomobject]@{ flySpellRequest = $null }; record = $record }
         }
@@ -3116,6 +3162,9 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             @{ name = 'a level-up that did not offer it'; cotw = $false; edit = { param($g) $g.record.learned.offeredAtLevel3 = $false } },
             @{ name = 'the other stack''s effect'; cotw = $true; edit = { param($g) $g.record.effects = @('Flight|KingmakerFlightFlyBuff|u3|5|295.1|True|False|True|True|1') } },
             @{ name = 'an automatic lift'; cotw = $false; edit = { param($g) $g.record.groundedAfterCast = $false } },
+            @{ name = 'an unsaved option'; cotw = $true; edit = { param($g) $g.record.option.saved = $false } },
+            @{ name = 'a provider takeoff on the legacy buff'; cotw = $true; edit = { param($g) $g.record.command.source = 'KingmakerFlightFlyBuff' } },
+            @{ name = 'disabling during flight'; cotw = $false; edit = { param($g) $g.record.command.airborneRefusal = $null } },
             @{ name = 'a command without its clock'; cotw = $false; edit = { param($g) $g.record.command.shown = '6|Fly|Click to take off.|True' } },
             @{ name = 'a takeoff on the Wings'; cotw = $false; edit = { param($g) $g.record.command.source = 'BuffWingsDraconicRed#1' } },
             @{ name = 'no second takeoff'; cotw = $false; edit = { param($g) $g.record.command.airborneAgain = $null } },

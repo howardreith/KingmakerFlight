@@ -28,7 +28,13 @@ namespace KingmakerFlight.RuntimeHarness
             bool optionAtLoad = product.SpellFlightOption;
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("landFlyOrdinary", () => LandIfHeld(a)));
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("spellFlightOption",
-                () => record["optionRestored"] = product.SetSpellFlightOption(optionAtLoad) ?? "restored to " + optionAtLoad));
+                () =>
+                {
+                    record["optionRestored"] = product.SetSpellFlightOption(optionAtLoad) ?? "restored to " + optionAtLoad;
+                    record["offSaved"] = product.SpellOptionInFile == false && !product.SpellFlightOption && !product.FlySpellFlightAdmitted
+                        && !WizardLevel3Flies().Contains(FlightFlyAbilityGuid);
+                    if (!(bool)record["offSaved"]) throw new InvalidOperationException("Spell flight option was not restored");
+                }));
 
             // The defaults, before the player chooses anything.
             var defaults = new JObject
@@ -61,6 +67,7 @@ namespace KingmakerFlight.RuntimeHarness
             choice["refusal"] = refusal;
             yield return Seconds(0.5f);
             choice["option"] = product.SpellFlightOption;
+            choice["saved"] = product.SpellOptionInFile;
             choice["admitted"] = product.FlySpellFlightAdmitted;
             choice["registration"] = product.FlySpellRegistration;
             choice["offered"] = product.FlySpellOffered;
@@ -77,7 +84,7 @@ namespace KingmakerFlight.RuntimeHarness
             choice["wizardListHasIt"] = SpellbookListHas("WizardSpellbook", product.FlySpellAbilityGuid);
             string expectedGuid = WithCallOfTheWild ? CotwFlyAbilityGuid : FlightFlyAbilityGuid;
             Check("fly ordinary: the option offers exactly one Fly: Flight's own alone, that mod's verified Fly with Call of the Wild",
-                refusal == null && product.SpellFlightOption && product.FlySpellFlightAdmitted
+                refusal == null && product.SpellFlightOption && product.SpellOptionInFile == true && product.FlySpellFlightAdmitted
                 && product.FlySpellRegistration == (WithCallOfTheWild ? "RegisteredUnlisted" : "Listed") && product.FlySpellOffered == !WithCallOfTheWild
                 && flies.Length == 1 && flies[0] == expectedGuid && product.FlySpellAbilityGuid == expectedGuid
                 && (bool)choice["wizardListHasIt"] && (bool)choice["sorcererListHasIt"]
@@ -106,6 +113,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             command["airborne"] = product.OwnedAltitude(a);
             command["source"] = product.ActiveFlightSource(a);
+            command["airborneRefusal"] = product.SetSpellFlightOption(false);
+            command["held"] = product.SpellFlightOption && product.SpellOptionInFile == true && product.FlyingOnSpell(a);
             command["land"] = product.ClickFlyCommand(a);
             yield return Seconds(1.5f);
             command["landed"] = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;
@@ -118,7 +127,8 @@ namespace KingmakerFlight.RuntimeHarness
             string shown = (string)command["shown"] ?? "";
             float? up = (float?)command["airborne"], upAgain = (float?)command["airborneAgain"];
             Check("fly ordinary: the recipient's Fly command shows its time left, takes off, lands and takes off again on the spell",
-                shown.Contains(" left") && up.HasValue && Math.Abs(up.Value - 0.5f) < 0.05f && ((string)command["source"] ?? "").Contains(WithCallOfTheWild ? "FlyBuff" : "KingmakerFlightFlyBuff")
+                shown.Contains(" left") && up.HasValue && Math.Abs(up.Value - 0.5f) < 0.05f && (string)command["source"] == (WithCallOfTheWild ? "FlyBuff" : "KingmakerFlightFlyBuff")
+                && !string.IsNullOrEmpty((string)command["airborneRefusal"]) && (bool)command["held"]
                 && (bool)command["landed"] && upAgain.HasValue && Math.Abs(upAgain.Value - 0.5f) < 0.05f && (bool)command["landedAgain"], command);
         }
 

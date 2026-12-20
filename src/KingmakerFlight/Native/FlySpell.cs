@@ -35,8 +35,8 @@ namespace KingmakerFlight.Native
     /// dispellable spell, the buff carrying Call of the Wild's own AddFlying. Any other listed Fly, or that one with another
     /// graph, is incompatible: not recognized, and Flight adds no second Fly beside it.</item>
     /// <item>Sprint 14 (<see cref="FlySpellRules.Resolve"/>): Flight's own minimal Fly is registered whenever Flight is
-    /// installed, so a save that learned or carries it resolves whatever the options (refused beside a taken GUID, withheld
-    /// beside an unverified Fly, and left out only in the lab's inventory run, <see cref="SuppressFromLab"/>). It is offered
+    /// installed, so a save that learned or carries it resolves whatever the options (unless a project ID is occupied,
+    /// or left out in the lab's inventory run, <see cref="SuppressFromLab"/>). It is offered
     /// (put on the lists) only when no other Fly is present and the player's experimental spell-flight option is on, or a
     /// lab run asked for it (<see cref="RequestFromLab"/>); the option can be changed in a session (<see cref="Reoffer"/>).
     /// A save that learned it still needs Flight to load (the Stage A missing-mod finding; documented, never stripped). It
@@ -67,7 +67,7 @@ namespace KingmakerFlight.Native
         /// whose request was accepted, or the player's experimental spell-flight option (off by default). Otherwise a
         /// recognized effect (a provider's included) is only recognized, never flown on, and no command is drawn for it.
         /// </summary>
-        internal static bool FlightAdmitted => FlySpellRules.Admitted(LabRequested, Main.Settings?.SpellFlight ?? false);
+        internal static bool FlightAdmitted => FlySpellRules.CanFly(Registration, LabRequested, Main.Settings?.SpellFlight ?? false);
 
         /// <summary>The isolated test copy's own company identity (the native lab's profile isolation), and its request argument.</summary>
         private const string LabCompany = "KMFlightTest";
@@ -241,7 +241,10 @@ namespace KingmakerFlight.Native
             });
             Registration = Resolution.Registration;
             offerLists.Clear();
-            offerLists.AddRange(candidates.Where(c => Resolution.Lists.Contains(c.Key.Name)).Select(c => c.Value));
+            // Display names need not be unique. Use the exact input object
+            // evaluated by the rule, including the spellbook ownership check.
+            if (Resolution.Lists.Length != 0)
+                offerLists.AddRange(candidates.Where(c => FlySpellRules.ListRefusal(c.Key) == null).Select(c => c.Value));
             Unlisted = Resolution.Skipped;
             if (Resolution.Registered)
             {
@@ -264,7 +267,7 @@ namespace KingmakerFlight.Native
             {
                 case FlySpellRegistration.Off: own = "Flight's own Fly not registered (" + Resolution.Reason + ")"; break;
                 case FlySpellRegistration.Refused: own = "Flight's own Fly refused: a project GUID is already taken by another blueprint"; break;
-                case FlySpellRegistration.Withheld: own = "Flight's own Fly withheld beside the incompatible Fly"; break;
+                case FlySpellRegistration.Withheld: own = "Flight keeps its Fly for existing saves. New offers and spell flight are disabled"; break;
                 case FlySpellRegistration.ListUnavailable: own = "Flight's own Fly registered, not offered: the Sorcerer/Wizard list has no level " + level + " to join"; break;
                 case FlySpellRegistration.RegisteredUnlisted: own = "Flight's own Fly registered, not listed (a verified Fly is listed)"; break;
                 case FlySpellRegistration.RegisteredNotOffered: own = "Flight's own Fly registered, not offered (the spell-flight option is off)"; break;

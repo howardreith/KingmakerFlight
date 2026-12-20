@@ -271,6 +271,7 @@ namespace KingmakerFlight.Native
 
         /// <summary>The player's spell-flight option (Sprint 14, experimental, off by default).</summary>
         public static bool SpellFlightOption => Main.Settings.SpellFlight;
+        public static bool? SpellOptionInFile => Main.SpellOptionInFile();
 
         /// <summary>Changes the spell-flight option as the mod manager's toggle does; returns the refusal, or null.</summary>
         public static string SetSpellFlightOption(bool on) => Main.SetSpellFlightOption(on);

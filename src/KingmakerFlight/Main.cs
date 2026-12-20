@@ -100,13 +100,17 @@ namespace KingmakerFlight
         }
 
         /// <summary>The pilot option as written in the settings file (tests): true, false, or null when absent or unreadable.</summary>
-        internal static bool? PilotOptionInFile()
+        internal static bool? PilotOptionInFile() => SavedOption(nameof(FlightSettings.ManeuverabilityPilot));
+
+        internal static bool? SpellOptionInFile() => SavedOption(nameof(FlightSettings.SpellFlight));
+
+        private static bool? SavedOption(string name)
         {
             try
             {
                 string path = System.IO.Path.Combine(entry.Path, "Settings.xml");
                 if (!System.IO.File.Exists(path)) return null;
-                var match = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(path), "<ManeuverabilityPilot>(true|false)</ManeuverabilityPilot>");
+                var match = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(path), "<" + name + ">(true|false)</" + name + ">");
                 return match.Success ? match.Groups[1].Value == "true" : (bool?)null;
             }
             catch (System.Exception)
@@ -138,12 +142,15 @@ namespace KingmakerFlight
 
             bool spell = UnityEngine.GUILayout.Toggle(Settings.SpellFlight, " " + SpellFlightOptionLabel);
             if (spell != Settings.SpellFlight) SetSpellFlightOption(spell);
+            if (FlySpell.Registration == FlySpellRegistration.Withheld || FlySpell.Registration == FlySpellRegistration.Refused
+                || FlySpell.Registration == FlySpellRegistration.ListUnavailable)
+                UnityEngine.GUILayout.Label("    " + FlySpell.Status);
             if (spellOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + spellOptionRefusal + ".");
         }
 
         internal const string SpellFlightOptionLabel = "Spell flight (experimental): Flight offers its own Fly to Wizards and Sorcerers when no other mod "
             + "supplies one, and a Fly spell lets its target take off from its own action bar. A character who learns Flight's Fly needs Flight "
-            + "installed to load that save. Change it with everyone on the ground.";
+            + "installed to load that save. Keep a separate save before learning. Land everyone before changing this option.";
 
         /// <summary>The last refusal of the spell-flight option, shown under it until the next change.</summary>
         private static string spellOptionRefusal;

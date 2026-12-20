@@ -67,7 +67,12 @@ namespace KingmakerFlight.Tests
                 Assert.True(provider.Registered && !provider.Offered, "Flight's registered for saves only, never a second Fly");
 
                 FlyResolution unverified = FlySpellRules.Resolve(Facts(option: option, existing: ExistingFly.Incompatible));
-                Assert.True(unverified.Registration == FlySpellRegistration.Withheld && !unverified.Registered && !unverified.Offered, "beside an unverified Fly: nothing of Flight's");
+                Assert.True(unverified.Registration == FlySpellRegistration.Withheld && unverified.Registered && !unverified.Offered, "a conflicting Fly preserves old save definitions only");
+                Assert.True(!FlySpellRules.CanFly(unverified.Registration, true, option), "a conflicting provider disables spell flight even with lab admission");
+                Assert.True(!FlySpellRules.CanFly(FlySpellRegistration.Refused, false, true), "do not bind a colliding GUID");
+                Assert.True(!FlySpellRules.CanFly(FlySpellRegistration.Off, true, true), "registration must succeed first");
+                Assert.True(FlySpellRules.CanFly(FlySpellRegistration.RegisteredUnlisted, false, option) == option, "provider and legacy spells need player opt-in");
+                Assert.True(FlySpellRules.CanFly(FlySpellRegistration.Listed, false, option) == option, "a list alone is not permission");
 
                 FlyResolution taken = FlySpellRules.Resolve(Facts(option: option, taken: true));
                 Assert.True(taken.Registration == FlySpellRegistration.Refused && !taken.Registered, "a taken GUID: nothing, never commandeered");

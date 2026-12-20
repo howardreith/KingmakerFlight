@@ -87,9 +87,48 @@ namespace KingmakerFlight.RuntimeHarness
             if (recording && request.RecordEveryFrames > 0 && Time.frameCount % request.RecordEveryFrames == 0) evidence.Frame(recordingSegment);
         }
 
+        // Only the lab inventory and library survey need a pre-load blueprint
+        // request. Replay the actual casts, controls and saves on the player path.
+        private ProductAccess playerFlight;
+        private JObject playerOption;
+
+        private void ChooseSpellFlight()
+        {
+            var api = ProductAccess.Find();
+            playerOption = new JObject { ["before"] = api.SpellFlightOption, ["beforeAdmitted"] = api.FlySpellFlightAdmitted };
+            result["playerOption"] = playerOption;
+            if (api.SpellFlightOption || api.FlySpellFlightAdmitted || result["flySpellRequest"] != null || result["flySpellSuppress"] != null)
+                throw new InvalidOperationException("An unrequested default-off start was required");
+            playerFlight = api;
+            string refusal = api.SetSpellFlightOption(true);
+            playerOption["refusal"] = refusal;
+            playerOption["saved"] = api.SpellOptionInFile;
+            playerOption["admitted"] = api.FlySpellFlightAdmitted;
+            playerOption["wizard3"] = new JArray(WizardLevel3Flies());
+            string expected = WithCallOfTheWild ? CotwFlyAbilityGuid : FlightFlyAbilityGuid;
+            RequireSave("ordinary option", refusal == null && api.SpellFlightOption && api.SpellOptionInFile == true &&
+                api.FlySpellFlightAdmitted && WizardLevel3Flies().SequenceEqual(new[] { expected }), playerOption);
+        }
+
+        private void RestoreSpellFlight(JObject record)
+        {
+            if (playerFlight == null) return;
+            Attempt(record, "restoreSpellFlight", () =>
+            {
+                string refusal = playerFlight.SetSpellFlightOption(false);
+                playerOption["restored"] = refusal == null && !playerFlight.SpellFlightOption && !playerFlight.FlySpellFlightAdmitted
+                    && playerFlight.SpellOptionInFile == false && !WizardLevel3Flies().Contains(FlightFlyAbilityGuid);
+                if (!(bool)playerOption["restored"]) throw new InvalidOperationException(refusal ?? "Spell flight settings did not restore");
+            });
+        }
+
         public IEnumerator Run()
         {
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
+            if ((request.Scenario.StartsWith("s13-fly-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
+                || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
+                || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write")
+                ChooseSpellFlight();
             if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return PersistenceTrial();
@@ -797,12 +836,14 @@ namespace KingmakerFlight.RuntimeHarness
             if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return TrialCleanup(record);
+                RestoreSpellFlight(record);
                 yield break;
             }
 
             if (request.Scenario.StartsWith("s13-learn-", StringComparison.Ordinal))
             {
                 yield return SpellTrialCleanup(record);
+                RestoreSpellFlight(record);
                 yield break;
             }
             try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }
@@ -960,6 +1001,7 @@ namespace KingmakerFlight.RuntimeHarness
                 record["grounded"] = false;
             }
 
+            RestoreSpellFlight(record);
             try { record["productEvents"] = new JArray(product?.RecentEvents() ?? new string[0]); }
             catch (Exception) { }
             result["stills"] = evidence.VerifyStills();

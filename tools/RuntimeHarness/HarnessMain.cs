@@ -45,7 +45,7 @@ namespace KingmakerFlight.RuntimeHarness
             // Fly is otherwise always registered) the lab's request to leave Flight's spell out. The unrequested control and
             // the Sprint 14 ordinary-play scenarios make no request at all: what they see is what a player's game holds.
             if (request.Scenario == "s13-spell-inventory") result["flySpellSuppress"] = CallFlySpellApi("SuppressFlySpellForLab", "suppressed");
-            else if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
+            else if (request.Scenario == "s13-spell-survey")
                 result["flySpellRequest"] = RequestFlySpell();
             modEntry.OnUpdate = OnUpdate;
             modEntry.Logger.Log("Harness run " + request.RunId + " armed.");

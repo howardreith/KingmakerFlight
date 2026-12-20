@@ -15,6 +15,8 @@ $script:SaveReaders = @{
     's12-ground-read' = 's12-ground-write'
     's12-party-read' = 's12-party-write'
     's13-learn-read' = 's13-learn-write'
+    's13-learn-added' = 's13-learn-write'
+    's13-learn-upgrade' = 's13-learn-write'
     's13-learn-absent' = 's13-learn-write'
     's13-learn-absent-write' = 's13-learn-write'
     's13-learn-return' = 's13-learn-absent-write'
@@ -129,6 +131,32 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     if (Compare-Object $names $expected -CaseSensitive) { throw 'Unexpected save folder contents.' }
 }
 
+# Two read-only experiments. The upgrade accepts ONLY the two frozen
+# qualification receipts. All ordinary transfers still require identical
+# builds. The added-provider reader takes an identical-build solo writer.
+function Get-LearningProducer($Scenario, $Writer, $Proof, $Build, [string[]] $Requested) {
+    if ($Scenario -ceq 's13-learn-added') {
+        if ($Requested.Count -ne 1 -or $Requested[0] -cne 'CallOfTheWild') { throw 'Adding the provider requires the pinned Call of the Wild reader.' }
+        return @{ build = $Build; roster = [string[]]@() }
+    }
+    if ($Scenario -cne 's13-learn-upgrade') { return @{ build = $Build; roster = $Requested } }
+    $cotw = $Requested.Count -eq 1 -and $Requested[0] -ceq 'CallOfTheWild'
+    if ($Requested.Count -and -not $cotw) { throw 'Unexpected upgrade roster.' }
+    $expected = if ($cotw) {
+        @('20261220T060415Z-s13-learn-write','36d2f27c23f3c5d97a265f19c05aa7b5367e98cdafca40d3f75797079d09c75a','4208fe5fe9e2846bf2395ce1e176b09eaff45a09daf82700ee206e077a6cc499')
+    } else {
+        @('20261220T054015Z-s13-learn-write','0fa4a593f2b629f72c62744bc80feaa056ff9da2902a47d9cecebe83c97a3656','dc2b85fbf3dd4cdcad105407f873b5be31e111cb289dbd322a48b74233de63ee')
+    }
+    if ($Writer -cne $expected[0] -or $Proof.summary -cne $expected[1] -or $Proof.sha256 -cne $expected[2]) {
+        throw 'Upgrade requires the frozen Sprint 13 learned save for this stack.'
+    }
+    return @{ roster = $Requested; build = @{
+        commit = '0d76b141b146c1e495d6ebcd18fb7e5c774d0728'
+        dll_sha256 = '8899a00430e857e3729402a9a216b125589e7f2d7e2468e5db91313a6543edfc'
+        harness_sha256 = '7c40f0000aaada207295f3d096e79a4c1159ff49f3b51df5aa3772736d2e466e'
+    }}
+}
+
 function Get-VerifiedTransfer($Lab, $Scenario, $Writer, $Build, [string[]] $Requested) {
     Assert-TransferPair $Scenario $Writer 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
     if (-not $Writer) { throw 'No writer.' }
@@ -147,16 +175,17 @@ function Get-VerifiedTransfer($Lab, $Scenario, $Writer, $Build, [string[]] $Requ
     $w = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
     $r = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
     $q = Get-Content -LiteralPath $requestPath -Raw | ConvertFrom-Json
+    $producer = Get-LearningProducer $Scenario $Writer $proof $Build $Requested
     if ($w.runId -cne $Writer -or $w.scenario -cne $script:SaveReaders[$Scenario] -or $w.outcome -cne 'final' -or
-        $w.dirty -or $w.commit -cne $Build.commit -or $w.build_commit -cne $Build.commit -or
-        $w.dll_sha256 -ne $Build.dll_sha256 -or $w.harness_sha256 -ne $Build.harness_sha256 -or
+        $w.dirty -or $w.commit -cne $producer.build.commit -or $w.build_commit -cne $producer.build.commit -or
+        $w.dll_sha256 -ne $producer.build.dll_sha256 -or $w.harness_sha256 -ne $producer.build.harness_sha256 -or
         $q.runId -cne $Writer -or $q.scenario -cne $w.scenario -or $w.fixture_sha256 -ne $script:SeedHash -or
         $w.fixture_staged_sha256 -ne $script:SeedHash -or -not $w.verdict.passed -or $w.result -cne 'passed' -or
         -not $w.release.flight_lock_released -or $w.release.reservation -cne 'released' -or -not $w.restoration.clean -or
         $w.restoration.leak -or $w.restoration.owner_digest_before -ne $w.restoration.owner_digest_after -or
         $w.archive.sha256 -ne $proof.sha256 -or $w.archive.sha256 -ne $r.trial.archive.sha256) { throw 'Writer unsuccessful, stale or mismatched.' }
-    Assert-SaveRoster $w.third_party_mods $Requested
-    $verdict = Get-RunVerdict $w.scenario $r $w.exit $w.restoration $Build.dll_sha256 @{ TestData = $Lab.TestData; Evidence = $dir; Profile = $profile } -StagedMods @($w.third_party_mods)
+    Assert-SaveRoster $w.third_party_mods $producer.roster
+    $verdict = Get-RunVerdict $w.scenario $r $w.exit $w.restoration $producer.build.dll_sha256 @{ TestData = $Lab.TestData; Evidence = $dir; Profile = $profile } -StagedMods @($w.third_party_mods)
     if (-not $verdict.passed) { throw 'Writer evidence does not pass replay.' }
     Assert-SaveResult $Lab $w $r $profile $q.save $q.writer
     return @{ third = Get-OptionalValue $r.trial @('third'); observation = Get-OptionalValue $r.trial @('before'); other = Get-OptionalValue $r.trial @('other'); unrelated = Get-OptionalValue $r.trial @('unrelatedAtSave'); process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }

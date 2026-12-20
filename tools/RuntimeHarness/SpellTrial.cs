@@ -225,6 +225,7 @@ namespace KingmakerFlight.RuntimeHarness
                 RequireSave("walk away", (bool)trial["walk"]["ok"], trial["walk"]);
                 trial["afterWalk"] = SpellState();
                 if (request.Scenario == "s13-learn-absent-write") yield return SaveSpellOnce();
+                if (!SpellRemoval) yield return CheckPlayerRecovery();
             }
 
             trial["countedHash"] = SaveBoundary.LoadedHash;
@@ -234,6 +235,51 @@ namespace KingmakerFlight.RuntimeHarness
             trial["denied"] = SaveBoundary.Denied;
             RequireSave("bounded operations", SaveBoundary.Requests == SaveBoundary.Maximum && SaveBoundary.Prepared == SaveBoundary.Maximum
                 && SaveBoundary.Denied == 0 && (!SpellRemoval || NoFlight()));
+        }
+
+        // Read-only after a full cold load and a grounded walk. The provider
+        // added case keeps the learned spell and effect, but offers the provider
+        // spell for new selections. Neither path gets a lab registration request.
+        private IEnumerator CheckPlayerRecovery()
+        {
+            var cycle = new JObject();
+            trial["cycle"] = cycle;
+            Select(flyer);
+            yield return Seconds(.75f);
+            var before = Members(SpellState());
+            cycle["off"] = !product.SpellFlightOption && !product.FlySpellFlightAdmitted;
+            cycle["hidden"] = product.FlyCommandShown(flyer) == null;
+            cycle["grounded"] = product.OwnedCount == 0 && flyer.FlyHeight == 0f;
+            cycle["offChoices"] = new JArray(WizardLevel3Flies());
+            ChooseSpellFlight();
+            yield return Seconds(.75f);
+            cycle["shown"] = product.FlyCommandShown(flyer);
+            cycle["choices"] = new JArray(WizardLevel3Flies());
+            cycle["click"] = product.ClickFlyCommand(flyer);
+            yield return Seconds(1f);
+            cycle["height"] = product.OwnedAltitude(flyer);
+            string source = product.ActiveFlightSource(flyer);
+            cycle["source"] = source;
+            string refusal = product.SetSpellFlightOption(false);
+            cycle["airborneRefusal"] = refusal;
+            cycle["retained"] = product.SpellFlightOption && product.SpellOptionInFile == true && product.FlyingOnSpell(flyer)
+                && source == product.ActiveFlightSource(flyer);
+            cycle["land"] = product.ClickFlyCommand(flyer);
+            yield return Seconds(1.5f);
+            cycle["landed"] = product.OwnedCount == 0 && flyer.FlyHeight == 0f;
+            string disabled = product.SetSpellFlightOption(false);
+            yield return Seconds(.75f);
+            cycle["disabled"] = disabled == null && !product.SpellFlightOption && !product.FlySpellFlightAdmitted
+                && product.SpellOptionInFile == false && product.FlyCommandShown(flyer) == null;
+            var after = Members(SpellState());
+            cycle["unchanged"] = before.Count == after.Count && before.All(pair =>
+                after.TryGetValue(pair.Key, out SpellStateCheck.Member m) && m.Books == pair.Value.Books && m.Bar == pair.Value.Bar);
+            bool legacy = !WithCallOfTheWild || request.Scenario == "s13-learn-added";
+            bool original = source == (legacy ? "KingmakerFlightFlyBuff" : "FlyBuff");
+            RequireSave("option cycle", new[] { "off", "hidden", "grounded", "retained", "landed", "disabled", "unchanged" }
+                .All(key => (bool)cycle[key]) && original && ((string)cycle["shown"] ?? "").Contains(" left")
+                && Math.Abs(((float?)cycle["height"] ?? 0f) - .5f) < .05f && !string.IsNullOrEmpty(refusal)
+                && WizardLevel3Flies().SequenceEqual(WithCallOfTheWild ? new[] { CotwFlyAbilityGuid } : new string[0]), cycle);
         }
 
         /// <summary>Ordinary movement after the load: the main character's move order finishes at least 1 m away, on the ground.</summary>
@@ -292,6 +338,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (!BarHasFly(wizard)) wizard.UISettings.SetSlot(new MechanicActionBarSlotMemorizedSpell { SpellSlot = slots[0], Unit = wizard }, FirstEmpty(wizard));
             if (!BarHasFly(sorcerer)) sorcerer.UISettings.SetSlot(new MechanicActionBarSlotSpontaneusSpell { Spell = spontaneous, Unit = sorcerer }, FirstEmpty(sorcerer));
             RequireSave("on the action bars", BarHasFly(wizard) && BarHasFly(sorcerer), setup["autoPlaced"]);
+            int uses = sorcererBook.GetSpontaneousSlots(3);
             UnitCommand onMain = UnitUseAbility.CreateCastCommand(slots[1].Spell, new TargetWrapper(flyer));
             wizard.Commands.Run(onMain);
             for (float w = 0f; w < 20f && !onMain.IsFinished; w += 0.1f) yield return Seconds(0.1f);
@@ -299,6 +346,10 @@ namespace KingmakerFlight.RuntimeHarness
             sorcerer.Commands.Run(onSelf);
             for (float w = 0f; w < 20f && !onSelf.IsFinished; w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(1f);
+            setup["sorcererBefore"] = uses;
+            setup["sorcererAfter"] = sorcererBook.GetSpontaneousSlots(3);
+            setup["wizardAfter"] = wizardBook.GetMemorizedSpells(3).Count(s => s.Spell?.Blueprint == fly && s.Available);
+            RequireSave("resources spent", uses > 0 && (int)setup["sorcererAfter"] == uses - 1 && (int)setup["wizardAfter"] == 1, setup);
             RequireSave("cast and active", onMain.Result == UnitCommand.ResultType.Success && onSelf.Result == UnitCommand.ResultType.Success
                 && product.FlyEffects(flyer).Length == 1 && product.FlyEffects(sorcerer).Length == 1 && flyer.FlyHeight == 0f && product.OwnedCount == 0,
                 new JObject { ["main"] = new JArray(product.FlyEffects(flyer)), ["sorcerer"] = new JArray(product.FlyEffects(sorcerer)) });
@@ -458,6 +509,11 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator SpellTrialCleanup(JObject record)
         {
+            if (!SpellRemoval && flyer != null && product != null)
+            {
+                Attempt(record, "recoverTakeoff", () => LandIfHeld(flyer));
+                for (float t = 0; t < 5 && product.OwnedCount > 0; t += .1f) yield return Seconds(.1f);
+            }
             yield return Frames(3);
             bool owned = product != null && Game.Instance.Player != null && Game.Instance.Player.Party.Any(u => product.OwnedAltitude(u).HasValue);
             // A refused load leaves no party: nothing was flown, nothing to land.
