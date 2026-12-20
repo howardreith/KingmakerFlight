@@ -153,7 +153,7 @@ namespace KingmakerFlight.Core
         /// <summary>
         /// What in the game data uses this list for casting: a class or archetype spellbook's own list ("WizardSpellbook"), or
         /// a special list a class feature adds to a spellbook ("TransmutationSchoolBaseFeature (special list)"). Empty for a
-        /// list no spellbook uses (an item's or a scripted ability's).
+        /// list used only by an item or scripted ability, even when it has a spellbook of its own.
         /// </summary>
         public string[] UsedBy = new string[0];
     }
@@ -420,7 +420,7 @@ namespace KingmakerFlight.Core
             if (l.SharedWizardList) return null;
             // Only a list some class or archetype spellbook casts from, directly or as a feature's special list (native run
             // 20261219T065800Z joined an item's list, ArmagsBladeSpellList, by its spells alone).
-            if (l.UsedBy == null || l.UsedBy.Length == 0) return "no spellbook uses this list";
+            if (l.UsedBy == null || l.UsedBy.Length == 0) return "no class or archetype spellbook uses this list";
             // A list drawn from the Sorcerer/Wizard list: every level 3 spell on it is that list's own.
             if (l.LevelSpells <= 0 || l.LevelOnWizardList != l.LevelSpells)
                 return "not drawn from the Sorcerer/Wizard list at level 3 (" + l.LevelOnWizardList + " of its " + l.LevelSpells + " spells are on it)";

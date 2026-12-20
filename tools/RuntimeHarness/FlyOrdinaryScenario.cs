@@ -77,6 +77,12 @@ namespace KingmakerFlight.RuntimeHarness
             choice["listOwners"] = new JArray(owners);
             choice["skipped"] = new JArray(product.FlySpellUnlisted);
             choice["status"] = product.FlySpellStatus;
+            // Check the actual item list independently of the product's own report.
+            BlueprintSpellbook itemBook = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintSpellbook>()
+                .SingleOrDefault(b => b.name == "ArmagsBladeSpellbook");
+            bool itemUnchanged = itemBook?.SpellList != null && itemBook.SpellList.name == "ArmagsBladeSpellList"
+                && !itemBook.SpellList.GetSpells(3).Any(x => x != null && x.AssetGuid == FlightFlyAbilityGuid);
+            choice["itemExcluded"] = itemUnchanged;
             string[] flies = WizardLevel3Flies();
             choice["wizard3"] = new JArray(flies);
             choice["abilityGuid"] = product.FlySpellAbilityGuid;
@@ -86,7 +92,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly ordinary: the option offers exactly one Fly: Flight's own alone, that mod's verified Fly with Call of the Wild",
                 refusal == null && product.SpellFlightOption && product.SpellOptionInFile == true && product.FlySpellFlightAdmitted
                 && product.FlySpellRegistration == (WithCallOfTheWild ? "RegisteredUnlisted" : "Listed") && product.FlySpellOffered == !WithCallOfTheWild
-                && flies.Length == 1 && flies[0] == expectedGuid && product.FlySpellAbilityGuid == expectedGuid
+                && itemUnchanged && flies.Length == 1 && flies[0] == expectedGuid && product.FlySpellAbilityGuid == expectedGuid
                 && (bool)choice["wizardListHasIt"] && (bool)choice["sorcererListHasIt"]
                 // Each list it joins names what casts from it (a spellbook, or a feature's special list).
                 && owners.Length == product.FlySpellOfferLists.Length && owners.All(o => o.Length > o.IndexOf(": ", StringComparison.Ordinal) + 2), choice);

@@ -2764,6 +2764,11 @@ function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     }
     if (Test-SpellField $c 'listOwners') {
         $owners = @(Get-SpellItems $c 'listOwners' | ForEach-Object { [string] $_ }); $offer = @(Get-SpellItems $c 'offerLists' | ForEach-Object { [string] $_ })
+        $listed = @(Get-SpellItems $c 'lists' | ForEach-Object { [string] $_ })
+        if ((Get-RawProperty $c 'itemExcluded') -ne $true -or $offer -contains 'ArmagsBladeSpellList' -or
+            ($Cotw -and $offer.Count) -or ($listed -join '|') -cne ($offer -join '|')) {
+            $p += 'ordinary: the item book was not excluded or the offered lists disagree with the actual lists'
+        }
         if ($owners.Count -ne $offer.Count -or @($owners | Where-Object { $_ -notmatch '\A[^:]+: \S' }).Count -gt 0 -or
             @($offer | Where-Object { $name = $_; -not @($owners | Where-Object { $_.StartsWith("${name}: ") }) }).Count -gt 0) {
             $p += 'ordinary: a list Flight''s Fly joins does not name the spellbook that casts from it'

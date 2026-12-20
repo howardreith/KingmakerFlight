@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using Harmony12;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
@@ -330,7 +331,18 @@ namespace KingmakerFlight.Native
 
             foreach (BlueprintScriptableObject blueprint in library.GetAllBlueprints())
             {
-                if (blueprint is BlueprintSpellbook book) Add(book.SpellList, book.name);
+                // Follow the class -> book relationship. Item books (observed on
+                // Armag's Blade) have real spell lists too, but no class owns them.
+                if (blueprint is BlueprintCharacterClass cls)
+                {
+                    if (cls.Spellbook != null) Add(cls.Spellbook.SpellList, cls.Spellbook.name);
+                    foreach (BlueprintArchetype archetype in cls.Archetypes ?? new BlueprintArchetype[0])
+                    {
+                        BlueprintSpellbook replacement = archetype?.ReplaceSpellbook;
+                        if (replacement != null) Add(replacement.SpellList, replacement.name);
+                    }
+                }
+
                 foreach (BlueprintComponent component in blueprint?.ComponentsArray ?? new BlueprintComponent[0])
                 {
                     string type = component?.GetType().Name;

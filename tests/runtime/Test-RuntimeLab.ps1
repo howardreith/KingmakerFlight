@@ -3134,7 +3134,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
                 defaults = [pscustomobject]@{ request = $null; suppress = $null; option = $false; admitted = $false; registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'RegisteredNotOffered' })
                     offered = $false; existing = $(if ($Cotw) { 'Verified' } else { 'Absent' }); flightOwnRegistered = $true; wizard3 = @($(if ($Cotw) { $guid })) }
                 option = [pscustomobject]@{ input = 'the mod manager option, set through its settings call (injected, not a physical click)'; refusal = $null; option = $true; admitted = $true
-                    registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'Listed' }); offered = (-not $Cotw); lists = @($(if (-not $Cotw) { 'WizardSpellList' })); wizard3 = @($guid)
+                    registration = $(if ($Cotw) { 'RegisteredUnlisted' } else { 'Listed' }); offered = (-not $Cotw); lists = @($(if (-not $Cotw) { 'WizardSpellList'; 'WizardTransmutationSpellList' })); itemExcluded = $true; wizard3 = @($guid)
                     abilityGuid = $guid; wizardListHasIt = $true; sorcererListHasIt = $true; saved = $true
                     offerLists = @($(if (-not $Cotw) { 'WizardSpellList'; 'WizardTransmutationSpellList' })); listOwners = @($(if (-not $Cotw) { 'WizardSpellList: WizardSpellbook, SorcererSpellbook'; 'WizardTransmutationSpellList: TransmutationSchoolBaseFeature (special list)' })) }
                 learned = [pscustomobject]@{ offeredAtLevel3 = $true; selected = $true; list = 'WizardSpellList' }
@@ -3172,6 +3172,13 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             @{ name = 'a takeoff on the Wings'; cotw = $false; edit = { param($g) $g.record.command.source = 'BuffWingsDraconicRed#1' } },
             @{ name = 'no second takeoff'; cotw = $false; edit = { param($g) $g.record.command.airborneAgain = $null } },
             @{ name = 'the option left on'; cotw = $false; edit = { param($g) $g.record.optionRestored = 'land everyone first' } },
+            @{ name = 'an item with its own spellbook'; cotw = $false; edit = { param($g)
+                $g.record.option.lists += 'ArmagsBladeSpellList'
+                $g.record.option.offerLists += 'ArmagsBladeSpellList'
+                $g.record.option.listOwners += 'ArmagsBladeSpellList: ArmagsBladeSpellbook'
+            } },
+            @{ name = 'the item changed outside the reported lists'; cotw = $false; edit = { param($g) $g.record.option.itemExcluded = $false } },
+            @{ name = 'the actual and proposed lists differ'; cotw = $false; edit = { param($g) $g.record.option.lists += 'ExtraSpellList' } },
             @{ name = 'a joined list naming no spellbook'; cotw = $false; edit = { param($g) $g.record.option.listOwners = @('WizardSpellList: WizardSpellbook, SorcererSpellbook', 'WizardTransmutationSpellList: ') } },
             @{ name = 'a joined list without its owner line'; cotw = $false; edit = { param($g) $g.record.option.listOwners = @('WizardSpellList: WizardSpellbook') } }
         )

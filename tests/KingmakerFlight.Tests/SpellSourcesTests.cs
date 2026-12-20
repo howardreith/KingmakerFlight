@@ -99,7 +99,7 @@ namespace KingmakerFlight.Tests
             var magus = Drawn("MagusSpellList", 6, 6, 5, false, "MagusSpellbook", "EldritchArcherSpellbook");
             FlyResolution r = FlySpellRules.Resolve(Facts(option: true, lists: new[] { WizardList(), item, special, magus }));
             Assert.Equal("WizardSpellList,WizardTransmutationSpellList,MagusSpellList", string.Join(",", r.Lists), "the lists a spellbook casts from");
-            Assert.Equal("ArmagsBladeSpellList: no spellbook uses this list", string.Join("|", r.Skipped), "the item's list skipped with its reason");
+            Assert.Equal("ArmagsBladeSpellList: no class or archetype spellbook uses this list", string.Join("|", r.Skipped), "the item's list skipped with its reason");
             Assert.Equal("WizardTransmutationSpellList: TransmutationSchoolBaseFeature (special list)", r.Owners[1], "a special list names its feature");
             Assert.Equal("MagusSpellList: MagusSpellbook, EldritchArcherSpellbook", r.Owners[2], "a spellbook list names every spellbook");
             Assert.Equal(r.Lists.Length, r.Owners.Length, "an owner line per joined list");
