@@ -69,28 +69,37 @@ namespace KingmakerFlight.RuntimeHarness
             var levels = new JArray();
             // The mixed-party save trial needs an unrelated prepared spell with a
             // genuinely spent copy and a still usable shortcut through both cold loads.
-            var shield = FlyTrial ? ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintAbility>()
-                .Single(b => b.name == "Shield") : null;
-            for (int level = 1; level <= 5; level++) levels.Add(LevelUp(wizard, wizardClass, level == 5 ? fly : level == 1 ? shield : null));
+            BlueprintAbility protection = null;
+            if (FlyTrial)
+            {
+                var choices = wizardClass.Spellbook.SpellList.GetSpells(1).ToArray();
+                protection = new[] { "Shield", "ShieldSpell", "MageArmor", "MageArmorSpell" }
+                    .Select(name => choices.SingleOrDefault(b => b.name == name)).FirstOrDefault(b => b != null);
+                if (protection == null) throw new InvalidOperationException("No protective spell in " +
+                    string.Join(", ", choices.Select(b => b.name)));
+                record["unrelatedSpell"] = protection.AssetGuid;
+                record["unrelatedName"] = protection.name;
+            }
             record["wizardLevels"] = levels;
+            for (int level = 1; level <= 5; level++) levels.Add(LevelUp(wizard, wizardClass, level == 5 ? fly : level == 1 ? protection : null));
             Spellbook book = wizard.Descriptor.Spellbooks.FirstOrDefault(b => b.Blueprint.CharacterClass == wizardClass);
             AbilityData known = book?.GetKnownSpells(3).FirstOrDefault(a => a.Blueprint == fly);
             if (known == null) yield break;
             book.UpdateAllSlotsSize();
             if (FlyTrial)
             {
-                AbilityData unrelated = book.GetKnownSpells(1).Single(k => k.Blueprint == shield);
-                if (!book.Memorize(unrelated) || !book.Memorize(unrelated)) throw new InvalidOperationException("Missing Shield preparations.");
+                AbilityData unrelated = book.GetKnownSpells(1).Single(k => k.Blueprint == protection);
+                if (!book.Memorize(unrelated) || !book.Memorize(unrelated)) throw new InvalidOperationException("Missing protective spell preparations.");
             }
             for (int i = 0; i < prepared; i++) book.Memorize(known);
             RestController.ApplyRest(wizard.Descriptor);
             if (FlyTrial)
             {
-                var copies = book.GetMemorizedSpells(1).Where(s => s.Spell?.Blueprint == shield && s.Available).ToArray();
+                var copies = book.GetMemorizedSpells(1).Where(s => s.Spell?.Blueprint == protection && s.Available).ToArray();
                 var protect = UnitUseAbility.CreateCastCommand(copies.Last().Spell, new TargetWrapper(wizard));
                 wizard.Commands.Run(protect);
                 for (float w = 0; w < 15 && !protect.IsFinished; w += .1f) yield return Seconds(.1f);
-                record["shieldCast"] = protect.Result.ToString();
+                record["unrelatedCast"] = protect.Result.ToString();
                 if (protect.Result != UnitCommand.ResultType.Success) yield break;
                 wizard.UISettings.TryToInitialize(wizard);
                 var ready = copies.Single(s => s.Available);
