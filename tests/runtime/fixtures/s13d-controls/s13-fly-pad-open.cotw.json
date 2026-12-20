@@ -18,8 +18,8 @@
     "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
     "loadedLocation": "<path>",
     "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
-    "loadedMvid": "u4",
-    "stagedMvid": "u4",
+    "loadedMvid": "u6",
+    "stagedMvid": "u6",
     "matchesReceipt": true
    }
   ],
@@ -27,7 +27,7 @@
  },
  "product": {
   "version": "0.1.3",
-  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "assemblySha256": "8899a00430e857e3729402a9a216b125589e7f2d7e2468e5db91313a6543edfc",
   "active": true,
   "destinationControlsAtLoad": false,
   "pilotAtLoad": false,
@@ -70,7 +70,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.0,
+        "t": 1.1,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -80,10 +80,10 @@
         "dialog": null
        },
        {
-        "t": 4.0,
-        "area": null,
-        "mode": "None",
-        "loading": true,
+        "t": 4.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
         "loadingScreen": true,
         "mainView": true,
         "paused": false,
@@ -91,16 +91,6 @@
        },
        {
         "t": 7.1,
-        "area": "ThornRiverCamp",
-        "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 10.1,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -207,9 +197,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.709859,
-      "modelBoundsMaxY": 2.724832,
-      "modelLowestAboveSurface": -0.142782927
+      "modelBoundsMinY": 0.716107845,
+      "modelBoundsMaxY": 2.71567154,
+      "modelLowestAboveSurface": -0.1365341
      },
      "ally": {
       "unit": "Baron",
@@ -238,15 +228,24 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.681248367,
-      "modelBoundsMaxY": 2.65253067,
-      "modelLowestAboveSurface": -0.152634919
+      "modelBoundsMinY": 0.697353542,
+      "modelBoundsMaxY": 2.671282,
+      "modelLowestAboveSurface": -0.136529744
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
       "Flight Tester",
       "Baron"
      ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Clear",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
     }
    }
   },
@@ -305,7 +304,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+      "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
      ],
      "slotsLeft": 0
     },
@@ -313,10 +312,11 @@
     "caster": "u9",
     "recipient": "u1",
     "effects": [
-     "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+     "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
     ],
     "grantedWings": 0,
-    "groundedAfterCast": true
+    "groundedAfterCast": true,
+    "dRound": 4
    }
   },
   {
@@ -374,7 +374,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+      "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
      ],
      "slotsLeft": 0
     },
@@ -382,10 +382,11 @@
     "caster": "u9",
     "recipient": "u1",
     "effects": [
-     "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+     "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
     ],
     "grantedWings": 0,
     "groundedAfterCast": true,
+    "dRound": 4,
     "armourRemoved": "ScalemailStandard",
     "offHandRemoved": "LightShield",
     "flyModifier": "+8 (Dex +2, armor check +0, size +0, good +4, Fly CL 5 (half) +2)",
@@ -422,7 +423,7 @@
     "drift": true,
     "focus": true,
     "label": "0.5 m · free out of combat",
-    "cursor": "(972.7, 450.0)",
+    "cursor": "(973.5, 450.0)",
     "cursorBefore": "(800.0, 450.0)",
     "allowed": true,
     "generation": 7,
@@ -431,8 +432,8 @@
     "valid": true,
     "staleDiscarded": true,
     "stable": true,
-    "cameraMetres": 2.65428519,
-    "leftReads": 22,
+    "cameraMetres": 2.07905269,
+    "leftReads": 23,
     "rightReads": 10,
     "movement": 0.0,
     "moves": 0,
@@ -518,7 +519,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+      "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
      ],
      "slotsLeft": 0
     },
@@ -526,10 +527,11 @@
     "caster": "u9",
     "recipient": "u1",
     "effects": [
-     "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+     "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
     ],
     "grantedWings": 0,
     "groundedAfterCast": true,
+    "dRound": 4,
     "armourRemoved": "ScalemailStandard",
     "offHandRemoved": "LightShield",
     "flyModifier": "+8 (Dex +2, armor check +0, size +0, good +4, Fly CL 5 (half) +2)",
@@ -680,7 +682,9 @@
     "rolls": 0,
     "sameTurn": true,
     "message": "Flight Tester: flying at 1.5 m.",
-    "receipt": null
+    "receipt": null,
+    "unit": "u1",
+    "effectInstance": "-329069184"
    }
   },
   {
@@ -690,40 +694,40 @@
     "kind": "MoveOnly",
     "pilot": false,
     "allowed": true,
-    "label": "1.5 m · Cost 16.3 ft · Est. left 23 ft",
+    "label": "1.5 m · Cost 16.6 ft · Est. left 22.8 ft",
     "shown": true,
     "routePoints": 2,
-    "path": 4.981819,
+    "path": 5.0468297,
     "shownLegs": 1,
-    "expected": 4.981819,
-    "quote": 4.981819,
+    "expected": 5.0468297,
+    "quote": 5.0468297,
     "start": 1.5,
     "target": 1.5,
-    "distance": 4.981819,
-    "frame": 13,
+    "distance": 5.0468297,
+    "frame": 17,
     "available": 12.0,
     "actorScreen": "(800.0, 495.6, 37.1)",
-    "cursor": "(800.0, 611.9)",
+    "cursor": "(800.0, 614.1)",
     "hit": [
-     -10.6764555,
-     0.7138193,
-     -3.36813736
+     -10.6764565,
+     0.711305857,
+     -3.433148
     ],
     "tier": "injected-rewired-action-read",
     "padLayer": "KingmakerFlight",
     "beforeConfirm": 12.0,
-    "forecastMetres": 7.018181,
-    "expectedText": "Est. left 23 ft",
+    "forecastMetres": 6.9531703,
+    "expectedText": "Est. left 22.8 ft",
     "forecast": true,
     "previewRolls": 0,
     "previewMoves": 0,
     "markers": true,
     "complete": true,
     "end": 1.5,
-    "travel": 4.981819,
+    "travel": 5.0468297,
     "error": 0.0,
-    "spent": 5.07348347,
-    "remaining": 6.92651653,
+    "spent": 5.052261,
+    "remaining": 6.947739,
     "orders": 1,
     "commands": 1,
     "segments": 1,
@@ -731,7 +735,9 @@
     "rolls": 0,
     "sameTurn": true,
     "message": "Flight Tester: arrived.",
-    "receipt": null
+    "receipt": null,
+    "unit": "u1",
+    "effectInstance": "-329069184"
    }
   },
   {
@@ -741,40 +747,40 @@
     "kind": "Diagonal",
     "pilot": false,
     "allowed": true,
-    "label": "2.5 m · Cost 21.1 ft · Est. left 18.2 ft",
+    "label": "2.5 m · Cost 21.4 ft · Est. left 18 ft",
     "shown": true,
     "routePoints": 2,
-    "path": 4.44520855,
+    "path": 4.519644,
     "shownLegs": 1,
-    "expected": 6.44520855,
-    "quote": 6.44520855,
+    "expected": 6.519644,
+    "quote": 6.519644,
     "start": 1.5,
     "target": 2.5,
-    "distance": 4.44520855,
-    "frame": 30,
+    "distance": 4.519644,
+    "frame": 46,
     "available": 12.0,
     "actorScreen": "(800.0, 450.0, 36.3)",
-    "cursor": "(800.0, 555.1)",
+    "cursor": "(800.0, 557.9)",
     "hit": [
-     -10.6764565,
-     0.5932222,
-     -7.813346
+     -10.6764574,
+     0.590757847,
+     -7.95279169
     ],
     "tier": "injected-rewired-action-read",
     "padLayer": "KingmakerFlight",
     "beforeConfirm": 12.0,
-    "forecastMetres": 5.55479145,
-    "expectedText": "Est. left 18.2 ft",
+    "forecastMetres": 5.480356,
+    "expectedText": "Est. left 18 ft",
     "forecast": true,
     "previewRolls": 0,
     "previewMoves": 0,
     "markers": true,
     "complete": true,
     "end": 2.5,
-    "travel": 4.44520855,
+    "travel": 4.519644,
     "error": 0.0,
-    "spent": 6.445211,
-    "remaining": 5.554789,
+    "spent": 6.519657,
+    "remaining": 5.480343,
     "orders": 1,
     "commands": 1,
     "segments": 1,
@@ -782,15 +788,17 @@
     "rolls": 0,
     "sameTurn": true,
     "message": "Flight Tester: arrived at 2.5 m.",
-    "receipt": "walked=4.4924 route=4.4452 base=6.4452 extra=2.0000 charged=1.9528 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled"
+    "receipt": "walked=4.5012 route=4.5196 base=6.5196 extra=2.0000 charged=2.0000 arrivalWalk=0.0184 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+    "unit": "u1",
+    "effectInstance": "-329069184"
    }
   },
   {
    "name": "pad film: three native orders captured",
    "passed": true,
    "data": {
-    "frames": 47,
-    "bytes": 2822945
+    "frames": 73,
+    "bytes": 5020570
    }
   },
   {
@@ -804,7 +812,9 @@
     "groundSpeed": 4.064,
     "landingSpent": 1.24999928,
     "landingPrice": 1.25,
-    "message": "Flight Tester: landed."
+    "message": "Flight Tester: landed.",
+    "unit": "u1",
+    "effectInstance": "-329069184"
    }
   },
   {
@@ -1095,10 +1105,12 @@
    "data": {
     "takeoffs": [
      {
-      "frame": 1277,
+      "frame": 1440,
       "unit": "Flight Tester",
       "activeSource": "FlyBuff",
       "boundSource": "FlyBuff",
+      "recipientId": "u1",
+      "effectInstance": "-329069184",
       "binding": "bound",
       "activeIsBoundInstance": true,
       "activeOwnedByFlyer": true,
@@ -1114,7 +1126,7 @@
     "allowUnsourcedFlight": false,
     "probeFailure": null,
     "airborneSamples": {
-     "bound": 623,
+     "bound": 774,
      "lost": 0,
      "foreign": 0,
      "substituted": 0,
@@ -1130,18 +1142,18 @@
    "id": "u1",
    "entity": [
     -10.6765,
-    0.5932,
-    -7.8133
+    0.5908,
+    -7.9528
    ],
    "view": [
     -10.6765,
-    0.5932,
-    -7.8133
+    0.5908,
+    -7.9528
    ],
    "entityViewDelta": 0.0,
    "flyHeight": 0.0,
    "productOwnedAltitude": null,
-   "referenceSurfaceY": 0.593222141,
+   "referenceSurfaceY": 0.5907579,
    "entityAboveSurface": 0.0,
    "moving": false,
    "canMove": true,
@@ -1149,12 +1161,12 @@
    "overheadClearanceAnyLayer": null,
    "navAnchor": [
     -10.6765,
-    0.5932,
-    -7.8133
+    0.5908,
+    -7.9528
    ],
-   "modelBoundsMinY": 0.3397323,
-   "modelBoundsMaxY": 2.6129148,
-   "modelLowestAboveSurface": -0.253489852
+   "modelBoundsMinY": 0.307154655,
+   "modelBoundsMaxY": 2.59663439,
+   "modelLowestAboveSurface": -0.283603251
   },
   "restoreScreenEdgeScrolling": "done",
   "restoreControllerMode": "done",
@@ -1210,18 +1222,18 @@
    "id": "u1",
    "entity": [
     -10.6765,
-    0.5932,
-    -7.8133
+    0.5908,
+    -7.9528
    ],
    "view": [
     -10.6765,
-    0.5932,
-    -7.8133
+    0.5908,
+    -7.9528
    ],
    "entityViewDelta": 0.0,
    "flyHeight": 0.0,
    "productOwnedAltitude": null,
-   "referenceSurfaceY": 0.593222141,
+   "referenceSurfaceY": 0.5907579,
    "entityAboveSurface": 0.0,
    "moving": false,
    "canMove": true,
@@ -1229,38 +1241,48 @@
    "overheadClearanceAnyLayer": null,
    "navAnchor": [
     -10.6765,
-    0.5932,
-    -7.8133
+    0.5908,
+    -7.9528
    ],
-   "modelBoundsMinY": 0.3397323,
-   "modelBoundsMaxY": 2.6129148,
-   "modelLowestAboveSurface": -0.253489852
+   "modelBoundsMinY": 0.307154655,
+   "modelBoundsMaxY": 2.59663439,
+   "modelLowestAboveSurface": -0.283603251
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "06:25:00.304 takeoff u1 altitude=0.5",
-   "06:25:23.140 altitude u1 altitude=1.5",
-   "06:25:34.848 altitude u1 altitude=1.555",
-   "06:25:34.982 altitude u1 altitude=1.61",
-   "06:25:35.019 altitude u1 altitude=1.665",
-   "06:25:35.589 altitude u1 altitude=1.717",
-   "06:25:35.625 altitude u1 altitude=1.772",
-   "06:25:35.764 altitude u1 altitude=1.823",
-   "06:25:35.804 altitude u1 altitude=1.878",
-   "06:25:35.945 altitude u1 altitude=1.933",
-   "06:25:35.984 altitude u1 altitude=1.988",
-   "06:25:36.127 altitude u1 altitude=2.041",
-   "06:25:36.161 altitude u1 altitude=2.096",
-   "06:25:36.301 altitude u1 altitude=2.144",
-   "06:25:36.338 altitude u1 altitude=2.199",
-   "06:25:36.474 altitude u1 altitude=2.25",
-   "06:25:36.510 altitude u1 altitude=2.305",
-   "06:25:36.639 altitude u1 altitude=2.354",
-   "06:25:36.673 altitude u1 altitude=2.409",
-   "06:25:36.814 altitude u1 altitude=2.456",
-   "06:25:36.848 altitude u1 altitude=2.5",
-   "06:25:38.281 released u1 altitude=0 (Landed)"
+   "05:21:04.677 takeoff u1 altitude=0.5",
+   "05:21:24.608 altitude u1 altitude=1.5",
+   "05:21:34.951 altitude u1 altitude=1.519",
+   "05:21:35.126 altitude u1 altitude=1.561",
+   "05:21:35.139 altitude u1 altitude=1.615",
+   "05:21:35.244 altitude u1 altitude=1.634",
+   "05:21:35.254 altitude u1 altitude=1.688",
+   "05:21:35.359 altitude u1 altitude=1.702",
+   "05:21:35.369 altitude u1 altitude=1.756",
+   "05:21:35.473 altitude u1 altitude=1.77",
+   "05:21:35.482 altitude u1 altitude=1.824",
+   "05:21:35.593 altitude u1 altitude=1.837",
+   "05:21:35.601 altitude u1 altitude=1.891",
+   "05:21:35.721 altitude u1 altitude=1.904",
+   "05:21:35.729 altitude u1 altitude=1.958",
+   "05:21:35.843 altitude u1 altitude=1.97",
+   "05:21:35.852 altitude u1 altitude=2.024",
+   "05:21:35.965 altitude u1 altitude=2.038",
+   "05:21:35.975 altitude u1 altitude=2.092",
+   "05:21:36.082 altitude u1 altitude=2.105",
+   "05:21:36.089 altitude u1 altitude=2.159",
+   "05:21:36.194 altitude u1 altitude=2.172",
+   "05:21:36.204 altitude u1 altitude=2.226",
+   "05:21:36.314 altitude u1 altitude=2.241",
+   "05:21:36.323 altitude u1 altitude=2.295",
+   "05:21:36.433 altitude u1 altitude=2.309",
+   "05:21:36.441 altitude u1 altitude=2.363",
+   "05:21:36.552 altitude u1 altitude=2.375",
+   "05:21:36.560 altitude u1 altitude=2.429",
+   "05:21:36.669 altitude u1 altitude=2.442",
+   "05:21:36.680 altitude u1 altitude=2.5",
+   "05:21:38.733 released u1 altitude=0 (Landed)"
   ]
  },
  "stages": [
@@ -1275,7 +1297,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.0,
+        "t": 1.1,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -1285,10 +1307,10 @@
         "dialog": null
        },
        {
-        "t": 4.0,
-        "area": null,
-        "mode": "None",
-        "loading": true,
+        "t": 4.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
         "loadingScreen": true,
         "mainView": true,
         "paused": false,
@@ -1296,16 +1318,6 @@
        },
        {
         "t": 7.1,
-        "area": "ThornRiverCamp",
-        "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 10.1,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -1412,9 +1424,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.709859,
-      "modelBoundsMaxY": 2.724832,
-      "modelLowestAboveSurface": -0.142782927
+      "modelBoundsMinY": 0.716107845,
+      "modelBoundsMaxY": 2.71567154,
+      "modelLowestAboveSurface": -0.1365341
      },
      "ally": {
       "unit": "Baron",
@@ -1443,15 +1455,24 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.681248367,
-      "modelBoundsMaxY": 2.65253067,
-      "modelLowestAboveSurface": -0.152634919
+      "modelBoundsMinY": 0.697353542,
+      "modelBoundsMaxY": 2.671282,
+      "modelLowestAboveSurface": -0.136529744
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
       "Flight Tester",
       "Baron"
      ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Clear",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
     }
    }
   },
@@ -1515,7 +1536,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+      "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
      ],
      "slotsLeft": 0
     },
@@ -1523,10 +1544,11 @@
     "caster": "u9",
     "recipient": "u1",
     "effects": [
-     "CallOfTheWild|FlyBuff|u9|5|299.123|True|False|True|True|-1086973184"
+     "CallOfTheWild|FlyBuff|u9|5|299.058|True|False|True|True|-329069184"
     ],
     "grantedWings": 0,
     "groundedAfterCast": true,
+    "dRound": 4,
     "armourRemoved": "ScalemailStandard",
     "offHandRemoved": "LightShield",
     "flyModifier": "+8 (Dex +2, armor check +0, size +0, good +4, Fly CL 5 (half) +2)",
@@ -1600,10 +1622,12 @@
  "flightSource": {
   "takeoffs": [
    {
-    "frame": 1277,
+    "frame": 1440,
     "unit": "Flight Tester",
     "activeSource": "FlyBuff",
     "boundSource": "FlyBuff",
+    "recipientId": "u1",
+    "effectInstance": "-329069184",
     "binding": "bound",
     "activeIsBoundInstance": true,
     "activeOwnedByFlyer": true,
@@ -1619,7 +1643,7 @@
   "allowUnsourcedFlight": false,
   "probeFailure": null,
   "airborneSamples": {
-   "bound": 623,
+   "bound": 774,
    "lost": 0,
    "foreign": 0,
    "substituted": 0,

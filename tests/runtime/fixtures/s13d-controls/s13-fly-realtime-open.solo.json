@@ -12,7 +12,7 @@
  },
  "product": {
   "version": "0.1.3",
-  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "assemblySha256": "8899a00430e857e3729402a9a216b125589e7f2d7e2468e5db91313a6543edfc",
   "active": true,
   "carrierHook": {
    "ready": true,
@@ -53,7 +53,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.0,
+        "t": 1.4,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -63,17 +63,17 @@
         "dialog": null
        },
        {
-        "t": 4.2,
+        "t": 4.5,
         "area": "ThornRiverCamp",
         "mode": "Default",
-        "loading": true,
+        "loading": false,
         "loadingScreen": true,
         "mainView": true,
         "paused": false,
         "dialog": null
        },
        {
-        "t": 7.2,
+        "t": 7.5,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -180,9 +180,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.7062043,
-      "modelBoundsMaxY": 2.72372484,
-      "modelLowestAboveSurface": -0.146437645
+      "modelBoundsMinY": 0.693841934,
+      "modelBoundsMaxY": 2.74475455,
+      "modelLowestAboveSurface": -0.1588
      },
      "ally": {
       "unit": "Baron",
@@ -211,15 +211,24 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.6890497,
-      "modelBoundsMaxY": 2.675149,
-      "modelLowestAboveSurface": -0.144833565
+      "modelBoundsMinY": 0.697283566,
+      "modelBoundsMaxY": 2.65937424,
+      "modelLowestAboveSurface": -0.13659972
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
       "Flight Tester",
       "Baron"
      ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Clear",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
     }
    }
   },
@@ -280,18 +289,19 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+      "Flight|KingmakerFlightFlyBuff|u11|5|299.105|True|False|True|True|-38702336"
      ],
      "slotsLeft": 0
     },
     "wizardSlotsLeft": 0,
-    "caster": "u10",
+    "caster": "u11",
     "recipient": "u1",
     "effects": [
-     "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+     "Flight|KingmakerFlightFlyBuff|u11|5|299.105|True|False|True|True|-38702336"
     ],
     "grantedWings": 0,
-    "groundedAfterCast": true
+    "groundedAfterCast": true,
+    "dRound": 4
    }
   },
   {
@@ -303,7 +313,7 @@
     "climbTo3": "ok",
     "measuredAt3": true,
     "onSpell": true,
-    "effectBefore": "Flight|KingmakerFlightFlyBuff|u10|5|296.07|True|False|True|True|203464320",
+    "effectBefore": "Flight|KingmakerFlightFlyBuff|u11|5|295.035|True|False|True|True|-38702336",
     "preview": {
      "active": true,
      "target": 3.0,
@@ -327,7 +337,7 @@
      "routeSearchPendingSeen": true,
      "lastOrder": "Flight Tester|MoveOnly|moving."
     },
-    "movedBeforeCombat": 1.04776585,
+    "movedBeforeCombat": 1.03447914,
     "framesToEnd": 1,
     "ordersEndedByRelease": 1,
     "inCombat": true,
@@ -335,19 +345,23 @@
     "ownedHeight": null,
     "grounded": true,
     "lastOrder": "Flight Tester|MoveOnly|the flight ended (CombatStarted); the rest of the move was not made.",
-    "effectAfter": "Flight|KingmakerFlightFlyBuff|u10|5|294.763|True|False|True|True|203464320",
-    "moving": false
+    "effectAfter": "Flight|KingmakerFlightFlyBuff|u11|5|293.73|True|False|True|True|-38702336",
+    "moving": false,
+    "unit": "u1",
+    "effectInstance": "-38702336"
    }
   },
   {
    "name": "fly realtime refusal: in real-time combat the Fly command takes no one off (the turn-based mode named), the flyer stays on the ground",
    "passed": true,
    "data": {
-    "shown": "3|Fly|Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:54 left.|False",
+    "shown": "3|Fly|Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:53 left.|False",
     "click": "Flight Tester|TakeOff|cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
     "grounded": true,
     "ownedHeight": null,
-    "message": "Flight Tester: cannot takeoff: flight in combat needs the game's turn-based mode in this build."
+    "message": "Flight Tester: cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
+    "unit": "u1",
+    "effectInstance": "-38702336"
    }
   },
   {
@@ -374,7 +388,9 @@
     "sameTurn": true,
     "airSpeed": 6.096,
     "spent": 0.5,
-    "onSpell": true
+    "onSpell": true,
+    "unit": "u1",
+    "effectInstance": "-38702336"
    }
   },
   {
@@ -387,7 +403,98 @@
     "turnBasedCombat": false,
     "grounded": true,
     "ownedHeight": null,
-    "effect": "Flight|KingmakerFlightFlyBuff|u10|5|288.803|True|False|True|True|203464320"
+    "effect": "Flight|KingmakerFlightFlyBuff|u11|5|287.77|True|False|True|True|-38702336",
+    "unit": "u1",
+    "effectInstance": "-38702336"
+   }
+  },
+  {
+   "name": "fly realtime walk: after the fallback has grounded the flyer, it walks a measured route of about 3 m on the ground in the same real-time combat",
+   "passed": true,
+   "data": {
+    "brainBefore": true,
+    "brainDuring": false,
+    "pausedBeforeWalk": true,
+    "resumed": "the game was paused after the switch to real time; resumed for the walk (as a player resumes it)",
+    "readyAfterSeconds": 0.0,
+    "canMove": true,
+    "pausedAtWalk": false,
+    "from": [
+     -11.2969,
+     0.832,
+     0.6313
+    ],
+    "destination": [
+     -11.2969,
+     0.832,
+     -2.3687
+    ],
+    "start": [
+     -11.2969,
+     0.832,
+     0.6313
+    ],
+    "target": [
+     -11.2969,
+     0.832,
+     -2.3687
+    ],
+    "snap": [
+     -11.2969,
+     0.832,
+     -2.3687
+    ],
+    "final": [
+     -11.2969,
+     0.7667,
+     -2.3429
+    ],
+    "view": [
+     -11.2969,
+     0.7667,
+     -2.3429
+    ],
+    "carrier": 0.0,
+    "owned": null,
+    "ended": true,
+    "held": true,
+    "support": true,
+    "startY": 0.8319763,
+    "endY": 0.766328633,
+    "height": 0.0,
+    "body": 1.8,
+    "radius": 0.5,
+    "range": 3.0,
+    "travel": 2.97420382,
+    "far": 2.97420359,
+    "miss": 0.0257964134,
+    "peak": 0.000351727,
+    "contactPeak": 8.778274e-05,
+    "highestLift": 0.000351816416,
+    "nativeEnd": [
+     -11.2969,
+     1.0,
+     -2.3687
+    ],
+    "rolls": 0,
+    "orders": 0,
+    "feedback": null,
+    "frames": 26,
+    "medianMs": 39.8238,
+    "p95Ms": 41.3607979,
+    "managedBytes": null,
+    "heapDelta": 331776,
+    "lowSamples": 0,
+    "bodySamples": 0,
+    "placementSamples": 0,
+    "walked": 2.97420359,
+    "inCombat": true,
+    "turnBasedCombat": false,
+    "grounded": true,
+    "ownedHeight": null,
+    "brainRestored": true,
+    "unit": "u1",
+    "effectInstance": "-38702336"
    }
   },
   {
@@ -396,10 +503,12 @@
    "data": {
     "takeoffs": [
      {
-      "frame": 1190,
+      "frame": 1349,
       "unit": "Flight Tester",
       "activeSource": "KingmakerFlightFlyBuff",
       "boundSource": "KingmakerFlightFlyBuff",
+      "recipientId": "u1",
+      "effectInstance": "-38702336",
       "binding": "bound",
       "activeIsBoundInstance": true,
       "activeOwnedByFlyer": true,
@@ -408,10 +517,12 @@
       "bound": true
      },
      {
-      "frame": 1483,
+      "frame": 1701,
       "unit": "Flight Tester",
       "activeSource": "KingmakerFlightFlyBuff",
       "boundSource": "KingmakerFlightFlyBuff",
+      "recipientId": "u1",
+      "effectInstance": "-38702336",
       "binding": "bound",
       "activeIsBoundInstance": true,
       "activeOwnedByFlyer": true,
@@ -427,7 +538,7 @@
     "allowUnsourcedFlight": false,
     "probeFailure": null,
     "airborneSamples": {
-     "bound": 122,
+     "bound": 149,
      "lost": 0,
      "foreign": 0,
      "substituted": 0,
@@ -442,32 +553,32 @@
    "unit": "Flight Tester",
    "id": "u1",
    "entity": [
-    -11.2957,
-    0.8316,
-    0.6137
+    -11.2969,
+    0.7667,
+    -2.3429
    ],
    "view": [
-    -11.2957,
-    0.8316,
-    0.6137
+    -11.2969,
+    0.7667,
+    -2.3429
    ],
    "entityViewDelta": 0.0,
    "flyHeight": 0.0,
    "productOwnedAltitude": null,
-   "referenceSurfaceY": 0.831631362,
-   "entityAboveSurface": 0.0,
+   "referenceSurfaceY": 0.766328633,
+   "entityAboveSurface": 0.000351727,
    "moving": false,
    "canMove": true,
    "overheadClearanceGroundMask": null,
    "overheadClearanceAnyLayer": null,
    "navAnchor": [
-    -11.2957,
-    0.8316,
-    0.6137
+    -11.2969,
+    0.7667,
+    -2.3429
    ],
-   "modelBoundsMinY": 0.5553696,
-   "modelBoundsMaxY": 2.609346,
-   "modelLowestAboveSurface": -0.276261747
+   "modelBoundsMinY": 0.665422738,
+   "modelBoundsMaxY": 2.736021,
+   "modelLowestAboveSurface": -0.100905895
   },
   "restoreScreenEdgeScrolling": "done",
   "stopSourceWatch": "done",
@@ -513,47 +624,47 @@
   "pauseUndone": false,
   "restorePause": "done",
   "waitedForPendingSeconds": 0.0,
-  "paused": true,
+  "paused": false,
   "verifyPause": "done",
   "after": {
    "unit": "Flight Tester",
    "id": "u1",
    "entity": [
-    -11.2957,
-    0.8316,
-    0.6137
+    -11.2969,
+    0.7667,
+    -2.3429
    ],
    "view": [
-    -11.2957,
-    0.8316,
-    0.6137
+    -11.2969,
+    0.7667,
+    -2.3429
    ],
    "entityViewDelta": 0.0,
    "flyHeight": 0.0,
    "productOwnedAltitude": null,
-   "referenceSurfaceY": 0.831631362,
-   "entityAboveSurface": 0.0,
+   "referenceSurfaceY": 0.766328633,
+   "entityAboveSurface": 0.000351727,
    "moving": false,
    "canMove": true,
    "overheadClearanceGroundMask": null,
    "overheadClearanceAnyLayer": null,
    "navAnchor": [
-    -11.2957,
-    0.8316,
-    0.6137
+    -11.2969,
+    0.7667,
+    -2.3429
    ],
-   "modelBoundsMinY": 0.5553696,
-   "modelBoundsMaxY": 2.609346,
-   "modelLowestAboveSurface": -0.276261747
+   "modelBoundsMinY": 0.665422738,
+   "modelBoundsMaxY": 2.736021,
+   "modelLowestAboveSurface": -0.100905895
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "05:35:14.597 takeoff u1 altitude=0.5",
-   "05:35:16.144 altitude u1 altitude=3",
-   "05:35:19.225 released u1 altitude=0 (CombatStarted)",
-   "05:35:29.266 takeoff u1 altitude=0.5",
-   "05:35:30.813 released u1 altitude=0 (CombatModeChanged)"
+   "05:35:56.696 takeoff u1 altitude=0.5",
+   "05:35:58.232 altitude u1 altitude=3",
+   "05:36:01.087 released u1 altitude=0 (CombatStarted)",
+   "05:36:10.617 takeoff u1 altitude=0.5",
+   "05:36:12.135 released u1 altitude=0 (CombatModeChanged)"
   ]
  },
  "stages": [
@@ -568,7 +679,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.0,
+        "t": 1.4,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -578,17 +689,17 @@
         "dialog": null
        },
        {
-        "t": 4.2,
+        "t": 4.5,
         "area": "ThornRiverCamp",
         "mode": "Default",
-        "loading": true,
+        "loading": false,
         "loadingScreen": true,
         "mainView": true,
         "paused": false,
         "dialog": null
        },
        {
-        "t": 7.2,
+        "t": 7.5,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -695,9 +806,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.7062043,
-      "modelBoundsMaxY": 2.72372484,
-      "modelLowestAboveSurface": -0.146437645
+      "modelBoundsMinY": 0.693841934,
+      "modelBoundsMaxY": 2.74475455,
+      "modelLowestAboveSurface": -0.1588
      },
      "ally": {
       "unit": "Baron",
@@ -726,15 +837,24 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.6890497,
-      "modelBoundsMaxY": 2.675149,
-      "modelLowestAboveSurface": -0.144833565
+      "modelBoundsMinY": 0.697283566,
+      "modelBoundsMaxY": 2.65937424,
+      "modelLowestAboveSurface": -0.13659972
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
       "Flight Tester",
       "Baron"
      ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Clear",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
     }
    }
   },
@@ -794,18 +914,19 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+      "Flight|KingmakerFlightFlyBuff|u11|5|299.105|True|False|True|True|-38702336"
      ],
      "slotsLeft": 0
     },
     "wizardSlotsLeft": 0,
-    "caster": "u10",
+    "caster": "u11",
     "recipient": "u1",
     "effects": [
-     "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+     "Flight|KingmakerFlightFlyBuff|u11|5|299.105|True|False|True|True|-38702336"
     ],
     "grantedWings": 0,
     "groundedAfterCast": true,
+    "dRound": 4,
     "turnBasedSettingBefore": false,
     "combatStart": {
      "takeoffClick": "Flight Tester|TakeOff|flying at 0.5 m.",
@@ -813,7 +934,7 @@
      "climbTo3": "ok",
      "measuredAt3": true,
      "onSpell": true,
-     "effectBefore": "Flight|KingmakerFlightFlyBuff|u10|5|296.07|True|False|True|True|203464320",
+     "effectBefore": "Flight|KingmakerFlightFlyBuff|u11|5|295.035|True|False|True|True|-38702336",
      "preview": {
       "active": true,
       "target": 3.0,
@@ -837,7 +958,7 @@
       "routeSearchPendingSeen": true,
       "lastOrder": "Flight Tester|MoveOnly|moving."
      },
-     "movedBeforeCombat": 1.04776585,
+     "movedBeforeCombat": 1.03447914,
      "framesToEnd": 1,
      "ordersEndedByRelease": 1,
      "inCombat": true,
@@ -845,15 +966,19 @@
      "ownedHeight": null,
      "grounded": true,
      "lastOrder": "Flight Tester|MoveOnly|the flight ended (CombatStarted); the rest of the move was not made.",
-     "effectAfter": "Flight|KingmakerFlightFlyBuff|u10|5|294.763|True|False|True|True|203464320",
-     "moving": false
+     "effectAfter": "Flight|KingmakerFlightFlyBuff|u11|5|293.73|True|False|True|True|-38702336",
+     "moving": false,
+     "unit": "u1",
+     "effectInstance": "-38702336"
     },
     "refusal": {
-     "shown": "3|Fly|Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:54 left.|False",
+     "shown": "3|Fly|Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:53 left.|False",
      "click": "Flight Tester|TakeOff|cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
      "grounded": true,
      "ownedHeight": null,
-     "message": "Flight Tester: cannot takeoff: flight in combat needs the game's turn-based mode in this build."
+     "message": "Flight Tester: cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
+     "unit": "u1",
+     "effectInstance": "-38702336"
     },
     "toTurnBased": {
      "wait": [
@@ -876,7 +1001,9 @@
      "sameTurn": true,
      "airSpeed": 6.096,
      "spent": 0.5,
-     "onSpell": true
+     "onSpell": true,
+     "unit": "u1",
+     "effectInstance": "-38702336"
     },
     "toRealTime": {
      "airborneBefore": true,
@@ -885,7 +1012,94 @@
      "turnBasedCombat": false,
      "grounded": true,
      "ownedHeight": null,
-     "effect": "Flight|KingmakerFlightFlyBuff|u10|5|288.803|True|False|True|True|203464320"
+     "effect": "Flight|KingmakerFlightFlyBuff|u11|5|287.77|True|False|True|True|-38702336",
+     "unit": "u1",
+     "effectInstance": "-38702336"
+    },
+    "walkAfter": {
+     "brainBefore": true,
+     "brainDuring": false,
+     "pausedBeforeWalk": true,
+     "resumed": "the game was paused after the switch to real time; resumed for the walk (as a player resumes it)",
+     "readyAfterSeconds": 0.0,
+     "canMove": true,
+     "pausedAtWalk": false,
+     "from": [
+      -11.2969,
+      0.832,
+      0.6313
+     ],
+     "destination": [
+      -11.2969,
+      0.832,
+      -2.3687
+     ],
+     "start": [
+      -11.2969,
+      0.832,
+      0.6313
+     ],
+     "target": [
+      -11.2969,
+      0.832,
+      -2.3687
+     ],
+     "snap": [
+      -11.2969,
+      0.832,
+      -2.3687
+     ],
+     "final": [
+      -11.2969,
+      0.7667,
+      -2.3429
+     ],
+     "view": [
+      -11.2969,
+      0.7667,
+      -2.3429
+     ],
+     "carrier": 0.0,
+     "owned": null,
+     "ended": true,
+     "held": true,
+     "support": true,
+     "startY": 0.8319763,
+     "endY": 0.766328633,
+     "height": 0.0,
+     "body": 1.8,
+     "radius": 0.5,
+     "range": 3.0,
+     "travel": 2.97420382,
+     "far": 2.97420359,
+     "miss": 0.0257964134,
+     "peak": 0.000351727,
+     "contactPeak": 8.778274e-05,
+     "highestLift": 0.000351816416,
+     "nativeEnd": [
+      -11.2969,
+      1.0,
+      -2.3687
+     ],
+     "rolls": 0,
+     "orders": 0,
+     "feedback": null,
+     "frames": 26,
+     "medianMs": 39.8238,
+     "p95Ms": 41.3607979,
+     "managedBytes": null,
+     "heapDelta": 331776,
+     "lowSamples": 0,
+     "bodySamples": 0,
+     "placementSamples": 0,
+     "walked": 2.97420359,
+     "inCombat": true,
+     "turnBasedCombat": false,
+     "grounded": true,
+     "ownedHeight": null,
+     "brainRestored": true,
+     "unit": "u1",
+     "effectInstance": "-38702336"
     }
    }
   }
@@ -893,10 +1107,12 @@
  "flightSource": {
   "takeoffs": [
    {
-    "frame": 1190,
+    "frame": 1349,
     "unit": "Flight Tester",
     "activeSource": "KingmakerFlightFlyBuff",
     "boundSource": "KingmakerFlightFlyBuff",
+    "recipientId": "u1",
+    "effectInstance": "-38702336",
     "binding": "bound",
     "activeIsBoundInstance": true,
     "activeOwnedByFlyer": true,
@@ -905,10 +1121,12 @@
     "bound": true
    },
    {
-    "frame": 1483,
+    "frame": 1701,
     "unit": "Flight Tester",
     "activeSource": "KingmakerFlightFlyBuff",
     "boundSource": "KingmakerFlightFlyBuff",
+    "recipientId": "u1",
+    "effectInstance": "-38702336",
     "binding": "bound",
     "activeIsBoundInstance": true,
     "activeOwnedByFlyer": true,
@@ -924,7 +1142,7 @@
   "allowUnsourcedFlight": false,
   "probeFailure": null,
   "airborneSamples": {
-   "bound": 122,
+   "bound": 149,
    "lost": 0,
    "foreign": 0,
    "substituted": 0,

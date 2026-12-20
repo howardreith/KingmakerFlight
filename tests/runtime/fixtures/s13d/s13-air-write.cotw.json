@@ -18,15 +18,15 @@
     "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
     "loadedLocation": "<path>",
     "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
-    "loadedMvid": "u4",
-    "stagedMvid": "u4",
+    "loadedMvid": "u5",
+    "stagedMvid": "u5",
     "matchesReceipt": true
    }
   ],
   "stackMatchesReceipt": true
  },
  "product": {
-  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "assemblySha256": "8899a00430e857e3729402a9a216b125589e7f2d7e2468e5db91313a6543edfc",
   "active": true,
   "pilot": false,
   "destinations": false,
@@ -53,8 +53,8 @@
       "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
       "loadedLocation": "<path>",
       "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
-      "loadedMvid": "u4",
-      "stagedMvid": "u4",
+      "loadedMvid": "u5",
+      "stagedMvid": "u5",
       "matchesReceipt": true
      }
     ],
@@ -71,7 +71,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 482,
+    "frame": 479,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.008,
     "y": 1.40839732,
@@ -121,12 +121,19 @@
      "view": true,
      "armour": null
     },
+    "unrelatedSpell": "9e1ad5d6f87d19e4d8883d63a6e35568",
+    "unrelatedName": "MageArmor",
     "wizardLevels": [
      {
       "class": "WizardClass",
       "classSelected": true,
       "characterLevel": 1,
-      "classLevel": 1
+      "classLevel": 1,
+      "listLevel": 1,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": false,
+      "level3Choices": 49,
+      "selected": true
      },
      {
       "class": "WizardClass",
@@ -158,10 +165,11 @@
       "selected": true
      }
     ],
+    "unrelatedCast": "Success",
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u5|5|299.283|True|False|True|True|-963899904"
+      "CallOfTheWild|FlyBuff|u6|5|299.207|True|False|True|True|874581504"
      ],
      "slotsLeft": 0
     },
@@ -177,8 +185,8 @@
    "name": "save: grounded companion",
    "passed": true,
    "data": {
-    "unit": "u5",
-    "frame": 757,
+    "unit": "u6",
+    "frame": 1077,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 18.75,
     "y": 1.4084,
@@ -215,7 +223,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 757,
+    "frame": 1077,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.25,
     "y": 3.90839767,
@@ -242,7 +250,7 @@
      0,
      0
     ],
-    "pose": "posed frames=75; enabled=True; appliedFrame=756; weight=1.000; fold=0.000; travel=0.000; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "pose": "posed frames=140; enabled=True; appliedFrame=1076; weight=1.000; fold=0.000; travel=0.000; clearance=2.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
     "hint": null,
     "ok": true
    }
@@ -252,7 +260,7 @@
    "passed": true,
    "data": {
     "unit": "u3",
-    "frame": 821,
+    "frame": 1190,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 19.625,
     "y": 2.910604,
@@ -279,7 +287,7 @@
      0,
      0
     ],
-    "pose": "posed frames=299; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=1.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "pose": "posed frames=667; enabled=True; appliedFrame=1189; weight=1.000; fold=0.000; travel=0.000; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
     "hint": "Click to land from 1.5 m. Free out of combat.",
     "ok": true
    }
@@ -289,7 +297,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 821,
+    "frame": 1190,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.25,
     "y": 3.90839767,
@@ -316,7 +324,7 @@
      0,
      0
     ],
-    "pose": "posed frames=139; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "pose": "posed frames=253; enabled=True; appliedFrame=1189; weight=1.000; fold=0.000; travel=0.000; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
     "hint": null,
     "ok": true
    }
@@ -326,10 +334,10 @@
    "passed": true,
    "data": {
     "file": "Manual_2_FLIGHT_S13_AIR.zks",
-    "sha256": "e90e7da416dc9edcacd4ca3dbab70bb07b60ee7fa9a1035f388cb9e5fb9197ab",
-    "bytes": 814580,
+    "sha256": "82865a646af65f52220f33cdef1b23d6bd7c80cdc3856568eddd45f0b42ddbb8",
+    "bytes": 365354,
     "problem": null,
-    "frame": 821
+    "frame": 1190
    }
   },
   {
@@ -345,11 +353,11 @@
  ],
  "trial": {
   "writer": "",
-  "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+  "harness": "7c40f0000aaada207295f3d096e79a4c1159ff49f3b51df5aa3772736d2e466e",
   "inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
   "first": {
    "unit": "u1",
-   "frame": 482,
+   "frame": 479,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.008,
    "y": 1.40839732,
@@ -382,7 +390,7 @@
   },
   "companion": {
    "unit": "u3",
-   "frame": 482,
+   "frame": 479,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.690237,
    "y": 1.40839732,
@@ -413,10 +421,10 @@
    "hint": null,
    "ok": true
   },
-  "countedHash": "1012813c298abaa712a04605989611ccdaa34b7378e78647177e8296cd6bd9b7",
+  "countedHash": "85b599e5f0fef8133b9b4fc71fa6667c30597dd99c2b8b1daa67aac2c19191e0",
   "idle": {
    "unit": "u1",
-   "frame": 492,
+   "frame": 489,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.008,
    "y": 1.40839732,
@@ -458,12 +466,19 @@
     "view": true,
     "armour": null
    },
+   "unrelatedSpell": "9e1ad5d6f87d19e4d8883d63a6e35568",
+   "unrelatedName": "MageArmor",
    "wizardLevels": [
     {
      "class": "WizardClass",
      "classSelected": true,
      "characterLevel": 1,
-     "classLevel": 1
+     "classLevel": 1,
+     "listLevel": 1,
+     "list": "WizardSpellList",
+     "offeredAtLevel3": false,
+     "level3Choices": 49,
+     "selected": true
     },
     {
      "class": "WizardClass",
@@ -495,10 +510,11 @@
      "selected": true
     }
    ],
+   "unrelatedCast": "Success",
    "cast": {
     "result": "Success",
     "effects": [
-     "CallOfTheWild|FlyBuff|u5|5|299.283|True|False|True|True|-963899904"
+     "CallOfTheWild|FlyBuff|u6|5|299.207|True|False|True|True|874581504"
     ],
     "slotsLeft": 0
    },
@@ -513,13 +529,13 @@
   "climb": null,
   "clip": {
    "file": "clips/s13-demo-cast-and-takeoff.gif",
-   "frames": 43,
-   "bytes": 1536153,
+   "frames": 105,
+   "bytes": 1826403,
    "failure": null
   },
   "before": {
    "unit": "u1",
-   "frame": 757,
+   "frame": 1077,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 3.90839767,
@@ -546,13 +562,13 @@
     0,
     0
    ],
-   "pose": "posed frames=75; enabled=True; appliedFrame=756; weight=1.000; fold=0.000; travel=0.000; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=140; enabled=True; appliedFrame=1076; weight=1.000; fold=0.000; travel=0.000; clearance=2.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": null,
    "ok": true
   },
   "other": {
    "unit": "u3",
-   "frame": 757,
+   "frame": 1077,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 2.910604,
@@ -579,13 +595,13 @@
     0,
     0
    ],
-   "pose": "posed frames=235; enabled=True; appliedFrame=756; weight=1.000; fold=0.000; travel=0.000; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=554; enabled=True; appliedFrame=1076; weight=1.000; fold=0.000; travel=0.000; clearance=1.373; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 1.5 m. Free out of combat.",
    "ok": true
   },
   "third": {
-   "unit": "u5",
-   "frame": 757,
+   "unit": "u6",
+   "frame": 1077,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 18.75,
    "y": 1.4084,
@@ -617,27 +633,103 @@
    "ok": true
   },
   "liveAtSave": {
-   "gameTime": "12:00:40.4580000",
+   "gameTime": "12:00:43.1760000",
    "effects": [
     {
-     "caster": "u5",
+     "caster": "u6",
      "casterLevel": 5,
-     "endTime": "12:05:36.2990000",
-     "secondsLeft": 295.841,
+     "endTime": "12:05:38.8630000",
+     "secondsLeft": 295.687,
      "active": true,
      "suppressed": false
     }
    ],
    "spellbook": {
-    "owner": "u5",
+    "owner": "u6",
     "known": 1,
     "slots": 1,
     "available": 0
    }
   },
+  "unrelatedAtSave": {
+   "ids": {
+    "recipient": "u1",
+    "companion": "u3",
+    "wizard": "u6"
+   },
+   "party": [
+    "recipient",
+    "companion",
+    "wizard"
+   ],
+   "spells": {
+    "recipient": [],
+    "companion": [],
+    "wizard": [
+     "WizardSpellbook|0|0c852a2405dd9f14a8bbcfaf245ff823",
+     "WizardSpellbook|0|55f14bc84d7c85446b07a1b5dd6b2b4c",
+     "WizardSpellbook|0|16e23c7a8ae53cc42a93066d19766404",
+     "WizardSpellbook|0|95f206566c5261c42aa5b3e7e0d1e36c",
+     "WizardSpellbook|0|9af2ab69df6538f4793b2f9c3cc85603",
+     "WizardSpellbook|0|7bc8e27cba24f0e43ae64ed201ad5785",
+     "WizardSpellbook|0|5bf3315ce1ed4d94e8805706820ef64d",
+     "WizardSpellbook|0|652739779aa05504a9ad5db1db6d02ae",
+     "WizardSpellbook|0|f0f8e5b9808f44e4eadd22b138131d52",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|available",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|spent"
+    ]
+   },
+   "toolbar": {
+    "recipient": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
+     "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok",
+     "6|FlyCommandSlot|Fly command: Fly|ok"
+    ],
+    "companion": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "2|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "3|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "wizard": [
+     "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|ok|bound|uses 0",
+     "1|MechanicActionBarSlotMemorizedSpell|9e1ad5d6f87d19e4d8883d63a6e35568|ok|bound|uses 1",
+     "2|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ]
+   },
+   "flightActions": {
+    "recipient": {
+     "actions": [
+      "6|Fly command|Fly command: Fly"
+     ],
+     "count": 1,
+     "wingsHeld": []
+    },
+    "companion": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": [
+      "b00344e4b4134bb42a374ad8971392fd|AbilityWingsDraconicRed|on"
+     ]
+    },
+    "wizard": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    }
+   }
+  },
   "after": {
    "unit": "u1",
-   "frame": 821,
+   "frame": 1190,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 3.90839767,
@@ -664,7 +756,7 @@
     0,
     0
    ],
-   "pose": "posed frames=139; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=253; enabled=True; appliedFrame=1189; weight=1.000; fold=0.000; travel=0.000; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": null,
    "ok": true
   },
@@ -672,7 +764,7 @@
   "settled": true,
   "afterOther": {
    "unit": "u3",
-   "frame": 821,
+   "frame": 1190,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 2.910604,
@@ -699,13 +791,13 @@
     0,
     0
    ],
-   "pose": "posed frames=299; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=1.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=667; enabled=True; appliedFrame=1189; weight=1.000; fold=0.000; travel=0.000; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 1.5 m. Free out of combat.",
    "ok": true
   },
   "afterThird": {
-   "unit": "u5",
-   "frame": 821,
+   "unit": "u6",
+   "frame": 1190,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 18.75,
    "y": 1.4084,
@@ -738,15 +830,16 @@
   },
   "archive": {
    "file": "Manual_2_FLIGHT_S13_AIR.zks",
-   "sha256": "e90e7da416dc9edcacd4ca3dbab70bb07b60ee7fa9a1035f388cb9e5fb9197ab",
-   "bytes": 814580,
+   "sha256": "82865a646af65f52220f33cdef1b23d6bd7c80cdc3856568eddd45f0b42ddbb8",
+   "bytes": 365354,
    "problem": null,
-   "frame": 821
+   "frame": 1190
   },
   "stateRule": "archive-v1",
+  "dRound": 4,
   "savedState": {
    "rule": "archive-v1",
-   "gameTime": "12:00:40.4580000",
+   "gameTime": "12:00:43.1760000",
    "units": [
     {
      "unit": "u1",
@@ -781,16 +874,16 @@
    ],
    "effects": [
     {
-     "caster": "u5",
+     "caster": "u6",
      "casterLevel": 5,
-     "endTime": "12:05:36.2990000",
+     "endTime": "12:05:38.8630000",
      "active": true,
      "suppressed": false,
      "fromSpell": true
     }
    ],
    "spellbook": {
-    "owner": "u5",
+    "owner": "u6",
     "known": 1,
     "slots": 1,
     "available": 0
@@ -808,37 +901,56 @@
     "carrierBefore": 2.50000024,
     "ownedBefore": 2.5,
     "read": "done",
+    "ownedAtRelease": 2.5,
+    "ownedRead": "done",
     "released": true,
     "release": "done",
     "carrier": 0.0,
     "owned": null,
     "viewDelta": 0.0,
+    "support": 1.40839732,
+    "aboveSupport": 0.0,
+    "viewAboveSupport": 0.0,
+    "supported": true,
     "grounded": true,
-    "verifiedFrame": 826
+    "verifiedFrame": 1195
    },
    {
     "unit": "u3",
     "carrierBefore": 1.50000012,
     "ownedBefore": 1.5,
     "read": "done",
+    "ownedAtRelease": 1.5,
+    "ownedRead": "done",
     "released": true,
     "release": "done",
     "carrier": 0.0,
     "owned": null,
     "viewDelta": 0.0,
+    "support": 1.410604,
+    "aboveSupport": 0.0,
+    "viewAboveSupport": 0.0,
+    "supported": true,
     "grounded": true,
-    "verifiedFrame": 826
+    "verifiedFrame": 1195
    },
    {
-    "unit": "u5",
+    "unit": "u6",
     "carrierBefore": 0.0,
     "ownedBefore": null,
     "read": "done",
+    "ownedAtRelease": null,
+    "ownedRead": "done",
+    "foreignCheck": "done",
     "carrier": 0.0,
     "owned": null,
     "viewDelta": 2.74181366e-06,
+    "support": 1.40839732,
+    "aboveSupport": 2.74181366e-06,
+    "viewAboveSupport": 0.0,
+    "supported": true,
     "grounded": true,
-    "verifiedFrame": 826
+    "verifiedFrame": 1195
    }
   ],
   "readParty": "done",
