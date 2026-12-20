@@ -178,15 +178,18 @@ namespace KingmakerFlight.RuntimeHarness
             r["placementSamples"] = Work.Contacts - contacts;
         }
 
-        private IEnumerator WorldStart(UnitEntityData a, Vector3 p, string name)
+        private IEnumerator WorldStart(UnitEntityData a, Vector3 p, string name, bool grantWings = true)
         {
             a.Commands.InterruptAll();
             LandIfHeld(a);
             Game.Instance.IsPaused = false;
             a.Position = p;
             Select(a);
-            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], name);
-            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            if (grantWings)
+            {
+                var wings = GrantWingsAbility(a, DiagnoseWings[0][2], name);
+                if (wings != null && !wings.IsOn) wings.IsOn = true;
+            }
             yield return Seconds(0.8f);
             Focus(a);
             yield return Frames(8);

@@ -132,14 +132,14 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int)row["orders"] == 1 && (int)row["rolls"] == 0 && !input.UiAcceptedSubmit, row);
         }
 
-        private IEnumerator CrossWithKeys(UnitEntityData a, DestinationSample input, Passage passage)
+        private IEnumerator CrossWithKeys(UnitEntityData a, DestinationSample input, Passage passage, bool grantWings = true)
         {
             bool fort = passage == Passage.Tower;
             bool nave = passage == Passage.Throne;
             float highFeet = nave ? AisleHigh : 2.5f;
             Vector3 home = nave ? AisleHome : fort ? new Vector3(15f, 0.07034f, 0.5f) : South;
             Vector3 goal = nave ? AisleGoal : fort ? new Vector3(16.5f, -0.05974f, -5.25f) : North;
-            yield return WorldStart(a, home, "opening");
+            yield return WorldStart(a, home, "opening", grantWings);
             var originalView = a.View;
             var originalArea = Game.Instance.CurrentlyLoadedArea;
             int all = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];

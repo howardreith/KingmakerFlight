@@ -136,6 +136,8 @@ namespace KingmakerFlight.RuntimeHarness
                         takeoffs.Add(new JObject
                         {
                             ["frame"] = Time.frameCount, ["unit"] = unit.CharacterName, ["activeSource"] = active?.Blueprint?.name, ["boundSource"] = boundBuff?.Blueprint?.name,
+                            ["recipientId"] = unit.UniqueId,
+                            ["effectInstance"] = boundBuff == null ? null : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(boundBuff).ToString(),
                             ["binding"] = binding, ["activeIsBoundInstance"] = active != null && ReferenceEquals(active, boundBuff),
                             ["activeOwnedByFlyer"] = active != null && ReferenceEquals(active.Owner?.Unit, unit),
                             ["otherFlyerActiveSource"] = otherActive?.Blueprint?.name, ["otherFlyerActiveIsThisBinding"] = otherActive != null && ReferenceEquals(otherActive, boundBuff),

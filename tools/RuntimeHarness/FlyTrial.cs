@@ -58,12 +58,12 @@ namespace KingmakerFlight.RuntimeHarness
             host.StartCoroutine(demoFilm.Record(60f, 6, () => !demoFilming));
         }
 
-        private void StopDemoClip(string name)
+        private void StopDemoClip(string name, JObject destination = null)
         {
             demoFilming = false;
             DemoCaption.Text = null;
             if (demoFilm == null) return;
-            trial["clip"] = new JObject { ["file"] = "clips/" + name + ".gif", ["frames"] = demoFilm.FrameCount,
+            (destination ?? trial)["clip"] = new JObject { ["file"] = "clips/" + name + ".gif", ["frames"] = demoFilm.FrameCount,
                 ["bytes"] = demoFilm.Save(System.IO.Path.Combine(evidence.Directory, "clips", name + ".gif")), ["failure"] = demoFilm.Failure };
             demoFilm = null;
         }

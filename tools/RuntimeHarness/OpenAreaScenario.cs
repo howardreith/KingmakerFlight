@@ -178,7 +178,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>A buff the open area's weather puts on the party (rain, storm, snow, wind), by its blueprint's name.</summary>
         internal static bool IsWeatherBuff(string name) =>
-            name != null && System.Text.RegularExpressions.Regex.IsMatch(name, "Storm|Rain|Snow|Blizzard|Weather|Wind(?!sOf)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            name == "RainStormBuff" || name == "InsideTheStormBuff";
 
         /// <summary>The weather buffs a unit carries now (named where a speed is unexpected).</summary>
         internal static JArray EnvironmentalBuffs(UnitEntityData unit) =>
