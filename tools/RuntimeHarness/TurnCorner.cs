@@ -47,18 +47,22 @@ namespace KingmakerFlight.RuntimeHarness
 
             Check("destination corner setup: a native detour with room for two vertical metres", corner.HasValue, attempts);
             if (!corner.HasValue) yield break;
-            foreach (string kind in new[] { "up", "down", "stop", "waypoint" })
+            bool pilot = product.PilotEnabled;
+            // Use the same forward detour for each interruption. A fresh pilot
+            // turn isolates the shallow descent from a prior incoming heading.
+            foreach (string kind in pilot ? new[] { "pilot-down" }
+                : new[] { "up", "down", "stop", "waypoint", "stop-down", "waypoint-down" })
             {
-                bool waypoint = kind == "waypoint";
-                bool stop = kind == "stop" || waypoint, down = kind == "down";
-                if (waypoint)
-                {
-                    // The previous independent Stop was already settled and
-                    // measured. Restore the start before an exact leg-end Stop.
-                    yield return CombatPosition(a, turn, corner.Value.Key, 0.5f);
-                }
+                bool waypoint = kind.StartsWith("waypoint", StringComparison.Ordinal) || pilot;
+                bool stop = kind.StartsWith("stop", StringComparison.Ordinal) || waypoint;
+                bool down = kind.EndsWith("down", StringComparison.Ordinal);
                 float from = down ? 2.5f : 0.5f, to = down ? 0.5f : 2.5f;
-                Vector3 end = down ? corner.Value.Key : corner.Value.Value;
+                if (stop)
+                {
+                    sample.Ui = true;
+                    yield return CombatPosition(a, turn, corner.Value.Key, from);
+                }
+                Vector3 end = kind == "down" ? corner.Value.Key : corner.Value.Value;
                 int orders = product.AimOrdersCommitted, moves = PadMoves.Count, legs = product.AimSegmentsIssued;
                 int settlements = product.Settlements, rolls = product.PilotCheckCounts[0];
                 SetRemainingMetres(a, turn, 12f);
@@ -81,8 +85,18 @@ namespace KingmakerFlight.RuntimeHarness
                 float length = points < 2 ? 0f : RouteLength(path);
                 var data = new JObject { ["from"] = from, ["to"] = to, ["budget"] = budget, ["quote"] = quote,
                     ["path"] = path == null ? null : new JArray(path), ["points"] = points, ["length"] = length };
+                // The surveyed forward route turns about 98 degrees in two
+                // close bends. The first exceeds 20 degrees and earns the
+                // single 5 ft fee before the interior Stop on the second leg.
+                float fee = pilot ? 1.524f : 0f;
+                float extra = pilot ? Mathf.Max(0f, 2f - length) : 2f;
+                float speed = a.CurrentSpeedMps;
+                var parts = product.AimPilotParts;
+                data["pilot"] = pilot;
+                data["parts"] = parts == null ? null : new JArray(parts);
                 bool ready = Forecast(data, budget, quote, false) && product.AimAllowed && product.AimPreviewDrawn
-                    && points > 2 && Near(budget, 12f) && Near(quote, length + 2f) && ReachedStep(a, from)
+                    && points > 2 && Near(budget, 12f) && Near(quote, length + extra + fee)
+                    && (!pilot || (parts != null && Near(parts[3], fee) && Near(parts[5], 15f))) && ReachedStep(a, from)
                     && Near(product.AimTarget ?? -1f, to) && ReferenceEquals(turn, CurrentTurn)
                     && moves == PadMoves.Count && product.PilotCheckCounts[0] == rolls;
                 Check("destination corner display: " + kind, ready, data);
@@ -127,12 +141,17 @@ namespace KingmakerFlight.RuntimeHarness
                         interrupt["agentMoving"] = a.View.MovementAgent.IsReallyMoving;
                         interrupt["previousPoll"] = product.AimGlideState;
                         interrupt["time"] = turn.TimeMoved;
+                        interrupt["writes"] = product.TrajectoryWrites;
+                        interrupt["legs"] = product.AimSegmentsIssued - legs;
+                        interrupt["moves"] = PadMoves.Count - moves;
+                        interrupt["speed"] = a.CurrentSpeedMps;
                         interrupt["spent"] = budget - Balance(turn);
                         Game.Instance.UI.SelectionManager.Stop();
                     }
                     if (product.Settlements != settlements) break;
                 }
 
+                if (stop) interrupt["spentAtSettlementPoll"] = budget - Balance(turn);
                 sample.Ui = true;
                 yield return Seconds(1f);
                 float actual = product.OwnedAltitude(a) ?? -1f;
@@ -152,24 +171,37 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     // Native movement can debit a further tick after Stop.
                     // Do not let it hide missing cost for work already done.
-                    float earned = (float)interrupt["atStop"] + Mathf.Abs(stopHeight - from);
+                    float horizontal = (float)interrupt["atStop"];
+                    float earned = horizontal + extra * Mathf.Abs(stopHeight - from) / Mathf.Abs(to - from);
                     float walked = Field(product.LastSettlement, "walked=");
                     float paid = Field(product.LastSettlement, "charged=");
+                    float arrivalWalk = Field(product.LastSettlement, "arrivalWalk=");
+                    float bends = Field(product.LastSettlement, "bends=");
+                    float accounted = walked + paid + arrivalWalk;
                     interrupt["earned"] = earned;
-                    interrupt["accounted"] = walked + paid;
-                    interrupt["laterDebit"] = spend - walked - paid;
-                    interrupt["delta"] = walked + paid - earned;
+                    interrupt["accounted"] = accounted;
+                    interrupt["arrivalWalk"] = arrivalWalk;
+                    interrupt["bends"] = bends;
+                    interrupt["laterDebit"] = spend - accounted - bends;
+                    interrupt["laterTime"] = (turn.TimeMoved - (float)interrupt["time"]) * speed;
+                    interrupt["delta"] = accounted - earned;
+                    interrupt["lateWrites"] = product.TrajectoryWrites - (int)interrupt["writes"];
                     summary["interrupt"] = interrupt;
                 }
                 bool reached = stop
-                    ? stopHeight > from && stopHeight < to && (float)interrupt["delta"] >= -0.002f && Near(actual, stopHeight, 0.01f) && miss > 1f
+                    ? stopHeight > Mathf.Min(from, to) && stopHeight < Mathf.Max(from, to)
+                        && Near((float)interrupt["speed"], speed) && Near(a.CurrentSpeedMps, speed)
+                        && (float)interrupt["delta"] >= -0.002f && Near((float)interrupt["bends"], fee)
+                        && Near((float)interrupt["laterDebit"], (float)interrupt["laterTime"])
+                        && (int)interrupt["lateWrites"] == 0 && (int)interrupt["legs"] == issued
+                        && (int)interrupt["moves"] == PadMoves.Count - moves && Near(actual, stopHeight, 0.01f) && miss > 1f
                         && Near(alongEnd, threshold, waypoint ? 0.002f : 0.3f)
-                        && (!waypoint || (bool)interrupt["engineStep"]) && Near(spend, alongEnd + Mathf.Abs(actual - from), 0.15f)
+                        && (!waypoint || (bool)interrupt["engineStep"]) && Near(spend, (float)interrupt["earned"] + fee, 0.15f)
                         && spend < quote && ((string)summary["last"] ?? "").Contains("stopped")
                     : miss < 0.15f && Near(actual, to, 0.01f) && Near(spend, quote, 0.01f) && issued == points - 1;
                 bool ok = reached && continuous && worst <= 0.15f && change <= 0.15f && issued > 0 && issued <= points - 1
                     && PadMoves.Count - moves == issued && product.AimOrdersCommitted == orders + 1
-                    && product.Settlements == settlements + 1 && product.PilotCheckCounts[0] == rolls
+                    && product.Settlements == settlements + 1 && product.PilotCheckCounts[0] == rolls + (pilot ? 1 : 0)
                     && ReferenceEquals(turn, sample.TurnOnClick) && ReferenceEquals(turn, CurrentTurn) && !product.AimDescentPending;
                 evidence.WriteJson("corner-" + kind + ".json", new JObject { ["preview"] = data, ["execution"] = summary,
                     ["columns"] = "frame,along,travel,height,remaining,commands", ["frames"] = frames });

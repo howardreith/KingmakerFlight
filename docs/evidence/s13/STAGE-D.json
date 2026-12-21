@@ -1,0 +1,2748 @@
+{
+  "stage": "D",
+  "round": 3,
+  "tested": "4713e6fd5cd7a6c9e32504d0a98af87101397143",
+  "product_dll": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+  "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+  "offline": [
+    666,
+    7,
+    91
+  ],
+  "generated": "2026-12-19T06:52:18Z",
+  "stacks": {
+    "Flight alone": {
+      "airRead": {
+        "run": "20261219T043845Z-s13-air-read",
+        "scenario": "s13-air-read",
+        "stack": "Flight alone",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "17/17",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "7b0782fbd88e39559390bcfd6955b28aae4238a32e98f17688f698abf53b6c61",
+        "archive": null,
+        "settled": null,
+        "slots": {
+          "requests": 0,
+          "prepared": 0,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 0,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": false,
+          "allGrounded": true
+        },
+        "writer": "20261219T043748Z-s13-air-write",
+        "first": {
+          "height": 2.50000024,
+          "source": "KingmakerFlightFlyBuff"
+        },
+        "companion": {
+          "height": 1.50000012
+        },
+        "effectAfterLoad": [
+          {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 294.282,
+            "active": true,
+            "suppressed": false
+          }
+        ],
+        "command": "Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:53 left.|True",
+        "passage": {
+          "peak": 0.00643491745,
+          "corrected": 2.83122063e-07,
+          "offset": 0.395498276,
+          "nearLight": 6,
+          "continuous": true
+        },
+        "descent": {
+          "shortened": true,
+          "from": 4.0,
+          "measuredGameSeconds": 1.3365,
+          "expectedGameSeconds": 1.3123,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.337|clock 1.338|frames 36|expected 1.312",
+          "samples": 74
+        },
+        "clip": {
+          "file": "clips/s13-demo-resume-and-descent.gif",
+          "frames": 47,
+          "bytes": 1867701,
+          "failure": null
+        },
+        "companionLanded": true,
+        "stateRule": "archive-v1",
+        "inputState": {
+          "rule": "archive-v1",
+          "gameTime": "12:00:40.9710000",
+          "units": [
+            {
+              "role": "recipient",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              },
+              "previous": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              }
+            },
+            {
+              "role": "Wings companion",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              },
+              "previous": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              }
+            }
+          ],
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.6860000",
+              "active": true,
+              "suppressed": false,
+              "fromSpell": true,
+              "casterIsWizard": true
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        },
+        "loadedAt": {
+          "gameTime": "12:00:42.0370000",
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.6860000",
+              "secondsLeft": 294.649,
+              "active": true,
+              "suppressed": false
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        }
+      },
+      "airWrite": {
+        "run": "20261219T043748Z-s13-air-write",
+        "scenario": "s13-air-write",
+        "stack": "Flight alone",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+        "archive": {
+          "file": "Manual_2_FLIGHT_S13_AIR.zks",
+          "sha256": "7b0782fbd88e39559390bcfd6955b28aae4238a32e98f17688f698abf53b6c61",
+          "bytes": 786456,
+          "problem": null
+        },
+        "settled": true,
+        "slots": {
+          "requests": 1,
+          "prepared": 1,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 2,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": false,
+          "allGrounded": true
+        },
+        "clip": {
+          "file": "clips/s13-demo-cast-and-takeoff.gif",
+          "frames": 46,
+          "bytes": 1616034,
+          "failure": null
+        },
+        "wizardAt": [
+          18.75,
+          1.4084,
+          9.75
+        ],
+        "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+        "stateRule": "archive-v1",
+        "savedState": {
+          "rule": "archive-v1",
+          "gameTime": "12:00:40.9710000",
+          "units": [
+            {
+              "role": "recipient",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              },
+              "previous": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              }
+            },
+            {
+              "role": "Wings companion",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              },
+              "previous": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              }
+            }
+          ],
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.6860000",
+              "active": true,
+              "suppressed": false,
+              "fromSpell": true,
+              "casterIsWizard": true
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        },
+        "liveAtSave": {
+          "gameTime": "12:00:40.9710000",
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.6860000",
+              "secondsLeft": 295.715,
+              "active": true,
+              "suppressed": false
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        }
+      },
+      "retry": {
+        "run": "20261219T043939Z-s13-air-retry-write",
+        "scenario": "s13-air-retry-write",
+        "stack": "Flight alone",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "12/12",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+        "archive": {
+          "file": "Manual_2_FLIGHT_S13_RETRY.zks",
+          "sha256": "648d09bf66c1fa113117b9a37716ad0aacaa5f6b34a8c14ed46a354342373c70",
+          "bytes": 786984,
+          "problem": null
+        },
+        "settled": true,
+        "slots": {
+          "requests": 1,
+          "prepared": 1,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 0,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": true,
+          "allGrounded": true
+        },
+        "heightAtRequest": 2.5,
+        "message": "Flight could not save here. Stop on clear ground and land before saving.",
+        "stillDescending": true,
+        "descent": {
+          "from": 2.5,
+          "measuredGameSeconds": 0.8352,
+          "expectedGameSeconds": 0.8202,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.835|clock 0.835|frames 23|expected 0.820",
+          "samples": 28
+        },
+        "savedState": {
+          "rule": "archive-v1",
+          "gameTime": "12:00:43.3950000",
+          "units": [
+            {
+              "role": "recipient",
+              "found": true,
+              "flyHeight": 0.0,
+              "position": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              },
+              "previous": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              }
+            },
+            {
+              "role": "Wings companion",
+              "found": true,
+              "flyHeight": 0.0,
+              "position": {
+                "x": 20.690237,
+                "y": 1.40839732,
+                "z": -0.521959662
+              },
+              "previous": {
+                "x": 20.690237,
+                "y": 1.40839732,
+                "z": -0.521959662
+              }
+            }
+          ],
+          "effects": [],
+          "spellbook": {
+            "known": null,
+            "slots": null,
+            "available": null
+          }
+        }
+      },
+      "regressions": [
+        {
+          "run": "20261219T044035Z-s12-indoor-write",
+          "scenario": "s12-indoor-write",
+          "stack": "Flight alone",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "10/10",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+          "archive": {
+            "file": "Manual_2_FLIGHT_S12.zks",
+            "sha256": "25c1b2f4bfe4ec5fc4a7dc462e7aed6d8750c0d0d113211123688b93f704b34b",
+            "bytes": 764124,
+            "problem": null
+          },
+          "settled": true,
+          "slots": {
+            "requests": 1,
+            "prepared": 1,
+            "denied": 0
+          },
+          "teardown": {
+            "members": 2,
+            "read": 2,
+            "grounded": 2,
+            "released": 1,
+            "waitedSeconds": 0.0,
+            "pausedAtStart": false,
+            "pauseUndone": false,
+            "allGrounded": true
+          }
+        },
+        {
+          "run": "20261219T044119Z-s12-indoor-read",
+          "scenario": "s12-indoor-read",
+          "stack": "Flight alone",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "13/13",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": "25c1b2f4bfe4ec5fc4a7dc462e7aed6d8750c0d0d113211123688b93f704b34b",
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": 0,
+            "prepared": 0,
+            "denied": 0
+          },
+          "teardown": {
+            "members": 2,
+            "read": 2,
+            "grounded": 2,
+            "released": 0,
+            "waitedSeconds": 0.0,
+            "pausedAtStart": false,
+            "pauseUndone": false,
+            "allGrounded": true
+          }
+        }
+      ],
+      "practice": {
+        "run": "20261219T045222Z-s13-air-practice",
+        "scenario": "s13-air-practice",
+        "stack": "Flight alone",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "9/9",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "eb1ea2700bc4e6d91207f7f2e516a6143008ea8a602bb03a03e7929a662de9db",
+        "archive": null,
+        "settled": null,
+        "slots": {
+          "requests": 0,
+          "prepared": 0,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 1,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": false,
+          "allGrounded": true
+        },
+        "writer": "20261219T045125Z-s13-air-write",
+        "effect": [
+          {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 293.083,
+            "active": true,
+            "suppressed": false
+          }
+        ],
+        "command": "Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:53 left.|True",
+        "frames": 16236,
+        "bothLabels": 16236,
+        "hardwareAssessed": false
+      },
+      "practiceWriters": [
+        {
+          "run": "20261219T045803Z-s13-air-write",
+          "archive": "eaf6fe3bfe325ca9cacbaa64072c54bc29f716b12ab545c5f892587ddd32bee1"
+        }
+      ],
+      "round3Cells": {
+        "s13-fly-wrong-icon-open": {
+          "run": "20261219T052405Z-s13-fly-wrong-icon-open",
+          "scenario": "s13-fly-wrong-icon-open",
+          "stack": "Flight alone",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": [
+            {
+              "name": "fly wrong icon",
+              "passed": true
+            },
+            {
+              "name": "fly wrong icon",
+              "passed": true
+            },
+            {
+              "name": "fly wrong icon",
+              "passed": true
+            }
+          ],
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "climbHeading": [
+            0.383,
+            -0.924
+          ],
+          "climbClearance": 1.0,
+          "cells": {
+            "spellUninterrupted": {
+              "source": "spell",
+              "pressOn": null,
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.449175,
+              "heightAtArrival": 4.4970293,
+              "alongAtArrival": 7.993939,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": null,
+              "sourceAfter": "KingmakerFlightFlyBuff"
+            },
+            "wingsPressedDuringSpellClimb": {
+              "source": "spell",
+              "pressOn": "wings",
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.395112,
+              "heightAtArrival": 4.5,
+              "alongAtArrival": 7.9762516,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": "Flight Tester: cannot land: flying on the Fly spell; land with its own Fly command first.",
+              "sourceAfter": "KingmakerFlightFlyBuff"
+            },
+            "wingsUninterrupted": {
+              "source": "wings",
+              "pressOn": null,
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.45926285,
+              "heightAtArrival": 4.5,
+              "alongAtArrival": 7.99146271,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": null,
+              "sourceAfter": "BuffWingsDraconicRed"
+            },
+            "flyPressedDuringWingsClimb": {
+              "source": "wings",
+              "pressOn": "fly",
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.44599247,
+              "heightAtArrival": 4.5,
+              "alongAtArrival": 7.982885,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": "Fly: flying on another source; land with that source's own command first.",
+              "sourceAfter": "BuffWingsDraconicRed"
+            },
+            "flyPressedDuringSpellClimb": {
+              "source": "spell",
+              "pressOn": "fly",
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.48982072,
+              "heightAtArrival": 2.48982072,
+              "alongAtArrival": 7.94905424,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived while a press on the Wings action held the height; the height reached stands (2.5 m).",
+              "pressClick": "landed.",
+              "sourceAfter": null
+            }
+          }
+        },
+        "s13-fly-controls-open": {
+          "run": "20261219T052559Z-s13-fly-controls-open",
+          "scenario": "s13-fly-controls-open",
+          "stack": "Flight alone",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "23/23",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "priceTable": [
+            {
+              "name": "level 4 m",
+              "pilot": false,
+              "from": 2.5,
+              "target": 2.5,
+              "sequence": "MoveOnly",
+              "routeMetres": 4.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft"
+            },
+            {
+              "name": "4 m forward and 2 m up",
+              "pilot": false,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 8.0,
+              "expected": 8.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 26.2 ft · Est. left 13.1 ft"
+            },
+            {
+              "name": "2 m straight up",
+              "pilot": false,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Left 26.2 ft"
+            },
+            {
+              "name": "4 m straight down",
+              "pilot": false,
+              "from": 4.5,
+              "target": 0.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 2.0,
+              "expected": 2.0,
+              "spent": 2.0,
+              "committed": 1,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": null,
+              "label": "0.5 m · Cost 6.6 ft · Left 32.8 ft"
+            },
+            {
+              "name": "4 m forward and 2 m down",
+              "pilot": false,
+              "from": 2.5,
+              "target": 0.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 5.0,
+              "expected": 5.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "0.5 m · Cost 16.4 ft · Est. left 23 ft"
+            }
+          ],
+          "firstWheel": {
+            "sequence": "Diagonal",
+            "target": 1.5,
+            "quote": 8.0,
+            "spent": 8.000006,
+            "receipt": "walked=6.0767 route=6.0000 base=8.0000 extra=2.0000 charged=1.9233 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled"
+          },
+          "orders": {
+            "level": {
+              "sequence": "MoveOnly",
+              "target": null,
+              "quote": 4.0,
+              "spent": 4.027722,
+              "remaining": 7.972278
+            },
+            "vertical": {
+              "sequence": "VerticalOnly",
+              "target": 1.5,
+              "quote": 2.0,
+              "spent": 2.0,
+              "remaining": 10.0
+            },
+            "combined": {
+              "sequence": "Diagonal",
+              "target": 1.5,
+              "quote": 8.0,
+              "spent": 8.000006,
+              "remaining": 3.99999428
+            }
+          },
+          "cells": [
+            {
+              "name": "destination takeoff",
+              "passed": true
+            },
+            {
+              "name": "destination exploration",
+              "passed": true
+            },
+            {
+              "name": "destination height hint",
+              "passed": true
+            },
+            {
+              "name": "destination fallback",
+              "passed": true
+            },
+            {
+              "name": "destination level",
+              "passed": true
+            },
+            {
+              "name": "destination vertical",
+              "passed": true
+            },
+            {
+              "name": "destination first wheel",
+              "passed": true
+            },
+            {
+              "name": "destination combined",
+              "passed": true
+            },
+            {
+              "name": "destination film",
+              "passed": true
+            },
+            {
+              "name": "destination ownership",
+              "passed": true
+            },
+            {
+              "name": "destination other input",
+              "passed": true
+            },
+            {
+              "name": "destination delayed refusal",
+              "passed": true
+            },
+            {
+              "name": "destination delayed routes",
+              "passed": true
+            },
+            {
+              "name": "destination native handover",
+              "passed": true
+            },
+            {
+              "name": "destination input tier",
+              "passed": true
+            }
+          ]
+        },
+        "s13-fly-controls-pilot-open": {
+          "run": "20261219T052858Z-s13-fly-controls-pilot-open",
+          "scenario": "s13-fly-controls-pilot-open",
+          "stack": "Flight alone",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "23/23",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "priceTable": [
+            {
+              "name": "level 4 m",
+              "pilot": true,
+              "from": 2.5,
+              "target": 2.5,
+              "sequence": "MoveOnly",
+              "routeMetres": 4.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 3.99999976,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft"
+            },
+            {
+              "name": "4 m forward and 2 m up",
+              "pilot": true,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 6.0,
+              "expected": 6.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 19.7 ft · Est. left 19.7 ft"
+            },
+            {
+              "name": "2 m straight up",
+              "pilot": true,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Left 26.2 ft"
+            },
+            {
+              "name": "4 m straight down",
+              "pilot": true,
+              "from": 4.5,
+              "target": 0.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 2.0,
+              "expected": 2.0,
+              "spent": 2.0,
+              "committed": 1,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": null,
+              "label": "0.5 m · Cost 6.6 ft · Left 32.8 ft"
+            },
+            {
+              "name": "4 m forward and 2 m down",
+              "pilot": true,
+              "from": 2.5,
+              "target": 0.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft"
+            }
+          ],
+          "firstWheel": {
+            "sequence": "Diagonal",
+            "target": 1.5,
+            "quote": 7.0,
+            "spent": 7.00000572,
+            "receipt": "walked=6.1332 route=6.0000 base=7.0000 extra=1.0000 charged=0.8668 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled"
+          },
+          "orders": {
+            "level": {
+              "sequence": "MoveOnly",
+              "target": null,
+              "quote": 4.0,
+              "spent": 4.03160524,
+              "remaining": 7.96839476
+            },
+            "vertical": {
+              "sequence": "VerticalOnly",
+              "target": 1.5,
+              "quote": 2.0,
+              "spent": 2.0,
+              "remaining": 10.0
+            },
+            "combined": {
+              "sequence": "Diagonal",
+              "target": 1.5,
+              "quote": 7.0,
+              "spent": 7.00000858,
+              "remaining": 4.99999142
+            }
+          },
+          "cells": [
+            {
+              "name": "destination takeoff",
+              "passed": true
+            },
+            {
+              "name": "destination exploration",
+              "passed": true
+            },
+            {
+              "name": "destination height hint",
+              "passed": true
+            },
+            {
+              "name": "destination fallback",
+              "passed": true
+            },
+            {
+              "name": "destination level",
+              "passed": true
+            },
+            {
+              "name": "destination vertical",
+              "passed": true
+            },
+            {
+              "name": "destination first wheel",
+              "passed": true
+            },
+            {
+              "name": "destination combined",
+              "passed": true
+            },
+            {
+              "name": "destination film",
+              "passed": true
+            },
+            {
+              "name": "destination ownership",
+              "passed": true
+            },
+            {
+              "name": "destination other input",
+              "passed": true
+            },
+            {
+              "name": "destination delayed refusal",
+              "passed": true
+            },
+            {
+              "name": "destination delayed routes",
+              "passed": true
+            },
+            {
+              "name": "destination native handover",
+              "passed": true
+            },
+            {
+              "name": "destination input tier",
+              "passed": true
+            }
+          ]
+        },
+        "s13-fly-pad-open": {
+          "run": "20261219T053226Z-s13-fly-pad-open",
+          "scenario": "s13-fly-pad-open",
+          "stack": "Flight alone",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "21/21",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "orders": [
+            {
+              "kind": "VerticalOnly",
+              "start": 0.5,
+              "target": 1.5,
+              "distance": 0.0,
+              "quote": 2.0,
+              "spent": 2.0,
+              "remaining": 10.0,
+              "settlements": 0,
+              "receipt": null,
+              "message": "flying at 1.5 m."
+            },
+            {
+              "kind": "MoveOnly",
+              "start": 1.5,
+              "target": 1.5,
+              "distance": 5.370223,
+              "quote": 5.370223,
+              "spent": 5.430834,
+              "remaining": 6.569166,
+              "settlements": 0,
+              "receipt": null,
+              "message": "arrived."
+            },
+            {
+              "kind": "Diagonal",
+              "start": 1.5,
+              "target": 2.5,
+              "distance": 4.27987,
+              "quote": 6.27987,
+              "spent": 6.27987528,
+              "remaining": 5.72012472,
+              "settlements": 1,
+              "receipt": "walked=4.3778 route=4.2799 base=6.2799 extra=2.0000 charged=1.9021 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+              "message": "arrived at 2.5 m."
+            }
+          ],
+          "landing": {
+            "from": 2.5,
+            "budget": 6.0,
+            "landingSpent": 1.24999928,
+            "landingPrice": 1.25,
+            "flightSpeed": 6.096,
+            "groundSpeed": 3.048
+          },
+          "cells": [
+            {
+              "name": "pad destination setup",
+              "passed": true
+            },
+            {
+              "name": "pad entry",
+              "passed": true
+            },
+            {
+              "name": "pad cursor",
+              "passed": true
+            },
+            {
+              "name": "pad pending",
+              "passed": true
+            },
+            {
+              "name": "pad forced close",
+              "passed": true
+            },
+            {
+              "name": "pad destination turn",
+              "passed": true
+            },
+            {
+              "name": "floor pad",
+              "passed": true
+            },
+            {
+              "name": "pad approval",
+              "passed": true
+            },
+            {
+              "name": "pad fresh vertical",
+              "passed": true
+            },
+            {
+              "name": "pad order VerticalOnly",
+              "passed": true
+            },
+            {
+              "name": "pad order MoveOnly",
+              "passed": true
+            },
+            {
+              "name": "pad order Diagonal",
+              "passed": true
+            },
+            {
+              "name": "pad film",
+              "passed": true
+            },
+            {
+              "name": "pad landing",
+              "passed": true
+            },
+            {
+              "name": "pad exit",
+              "passed": true
+            }
+          ]
+        },
+        "s13-fly-realtime-open": {
+          "run": "20261219T053418Z-s13-fly-realtime-open",
+          "scenario": "s13-fly-realtime-open",
+          "stack": "Flight alone",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "10/10",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "start": {
+            "inCombat": true,
+            "turnBasedCombat": false,
+            "grounded": true,
+            "ordersEndedByRelease": 1,
+            "sameEffect": true,
+            "lastOrder": "the flight ended (CombatStarted); the rest of the move was not made."
+          },
+          "refusal": {
+            "shown": "Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:54 left.",
+            "click": "cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
+            "grounded": true
+          },
+          "toTurnBased": {
+            "flyerTurn": true,
+            "sameTurn": true,
+            "airSpeed": 6.096,
+            "spent": 0.5,
+            "click": "flying at 0.5 m.",
+            "onSpell": true
+          },
+          "backToRealTime": {
+            "airborneBefore": true,
+            "grounded": true,
+            "inCombat": true,
+            "turnBasedCombat": false
+          }
+        }
+      }
+    },
+    "Call of the Wild 1.14.4c-2.1": {
+      "airRead": {
+        "run": "20261219T044322Z-s13-air-read",
+        "scenario": "s13-air-read",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "17/17",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "e90e7da416dc9edcacd4ca3dbab70bb07b60ee7fa9a1035f388cb9e5fb9197ab",
+        "archive": null,
+        "settled": null,
+        "slots": {
+          "requests": 0,
+          "prepared": 0,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 0,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": false,
+          "allGrounded": true
+        },
+        "writer": "20261219T044204Z-s13-air-write",
+        "first": {
+          "height": 2.50000024,
+          "source": "FlyBuff"
+        },
+        "companion": {
+          "height": 1.50000012
+        },
+        "effectAfterLoad": [
+          {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 294.413,
+            "active": true,
+            "suppressed": false
+          }
+        ],
+        "command": "Fly|Click to land from 2.5 m (the spell goes on). Free out of combat. Fly: 4:53 left.|True",
+        "passage": {
+          "peak": 0.0153715611,
+          "corrected": 2.682209e-07,
+          "offset": 0.39963913,
+          "nearLight": 6,
+          "continuous": true
+        },
+        "descent": {
+          "shortened": true,
+          "from": 4.0,
+          "measuredGameSeconds": 1.3392,
+          "expectedGameSeconds": 1.3123,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.339|clock 1.339|frames 36|expected 1.312",
+          "samples": 73
+        },
+        "clip": {
+          "file": "clips/s13-demo-resume-and-descent.gif",
+          "frames": 46,
+          "bytes": 1846387,
+          "failure": null
+        },
+        "companionLanded": true,
+        "stateRule": "archive-v1",
+        "inputState": {
+          "rule": "archive-v1",
+          "gameTime": "12:00:40.4580000",
+          "units": [
+            {
+              "role": "recipient",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              },
+              "previous": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              }
+            },
+            {
+              "role": "Wings companion",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              },
+              "previous": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              }
+            }
+          ],
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.2990000",
+              "active": true,
+              "suppressed": false,
+              "fromSpell": true,
+              "casterIsWizard": true
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        },
+        "loadedAt": {
+          "gameTime": "12:00:41.5170000",
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.2990000",
+              "secondsLeft": 294.782,
+              "active": true,
+              "suppressed": false
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        }
+      },
+      "airWrite": {
+        "run": "20261219T044204Z-s13-air-write",
+        "scenario": "s13-air-write",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+        "archive": {
+          "file": "Manual_2_FLIGHT_S13_AIR.zks",
+          "sha256": "e90e7da416dc9edcacd4ca3dbab70bb07b60ee7fa9a1035f388cb9e5fb9197ab",
+          "bytes": 814580,
+          "problem": null
+        },
+        "settled": true,
+        "slots": {
+          "requests": 1,
+          "prepared": 1,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 2,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": false,
+          "allGrounded": true
+        },
+        "clip": {
+          "file": "clips/s13-demo-cast-and-takeoff.gif",
+          "frames": 43,
+          "bytes": 1536153,
+          "failure": null
+        },
+        "wizardAt": [
+          18.75,
+          1.4084,
+          9.75
+        ],
+        "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+        "stateRule": "archive-v1",
+        "savedState": {
+          "rule": "archive-v1",
+          "gameTime": "12:00:40.4580000",
+          "units": [
+            {
+              "role": "recipient",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              },
+              "previous": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              }
+            },
+            {
+              "role": "Wings companion",
+              "found": true,
+              "flyHeight": 0,
+              "position": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              },
+              "previous": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              }
+            }
+          ],
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.2990000",
+              "active": true,
+              "suppressed": false,
+              "fromSpell": true,
+              "casterIsWizard": true
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        },
+        "liveAtSave": {
+          "gameTime": "12:00:40.4580000",
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.2990000",
+              "secondsLeft": 295.841,
+              "active": true,
+              "suppressed": false
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        }
+      },
+      "retry": {
+        "run": "20261219T044437Z-s13-air-retry-write",
+        "scenario": "s13-air-retry-write",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "12/12",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+        "archive": {
+          "file": "Manual_2_FLIGHT_S13_RETRY.zks",
+          "sha256": "6184e10cfa31363958473352ce0b613b26e94fd7e783d34d80d2a781a0a838e4",
+          "bytes": 815854,
+          "problem": null
+        },
+        "settled": true,
+        "slots": {
+          "requests": 1,
+          "prepared": 1,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 0,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": true,
+          "allGrounded": true
+        },
+        "heightAtRequest": 2.5,
+        "message": "Flight could not save here. Stop on clear ground and land before saving.",
+        "stillDescending": true,
+        "descent": {
+          "from": 2.5,
+          "measuredGameSeconds": 0.849,
+          "expectedGameSeconds": 0.8202,
+          "monotonic": true,
+          "drift": 0.0,
+          "grounded": true,
+          "last": "Flight Tester|Expired|from 2.50|landed|game seconds 0.849|clock 0.843|frames 23|expected 0.820",
+          "samples": 28
+        },
+        "savedState": {
+          "rule": "archive-v1",
+          "gameTime": "12:00:43.4080000",
+          "units": [
+            {
+              "role": "recipient",
+              "found": true,
+              "flyHeight": 0.0,
+              "position": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              },
+              "previous": {
+                "x": 20.25,
+                "y": 1.40839732,
+                "z": 10.75
+              }
+            },
+            {
+              "role": "Wings companion",
+              "found": true,
+              "flyHeight": 0.0,
+              "position": {
+                "x": 20.690237,
+                "y": 1.40839732,
+                "z": -0.521959662
+              },
+              "previous": {
+                "x": 20.690237,
+                "y": 1.40839732,
+                "z": -0.521959662
+              }
+            }
+          ],
+          "effects": [],
+          "spellbook": {
+            "known": null,
+            "slots": null,
+            "available": null
+          }
+        }
+      },
+      "absentWrite": {
+        "run": "20261219T044708Z-s13-air-absent-write",
+        "scenario": "s13-air-absent-write",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "4713e6f",
+        "product": null,
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "11/11",
+        "passed": true,
+        "restored": true,
+        "released": true
+      },
+      "returnRead": {
+        "run": "20261219T044812Z-s13-air-return-read",
+        "scenario": "s13-air-return-read",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "4713e6f",
+        "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+        "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+        "checks": "8/8",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "input": "5dad5de1d60d1dcab31c3c67975daa4b1f27aa1c148c12605769c09b17378aa1",
+        "archive": null,
+        "settled": null,
+        "slots": {
+          "requests": 0,
+          "prepared": 0,
+          "denied": 0
+        },
+        "teardown": {
+          "members": 3,
+          "read": 3,
+          "grounded": 3,
+          "released": 0,
+          "waitedSeconds": 0.0,
+          "pausedAtStart": false,
+          "pauseUndone": false,
+          "allGrounded": true
+        },
+        "effectAfterLoad": [
+          {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 291.35,
+            "active": true,
+            "suppressed": false
+          }
+        ],
+        "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+        "inputState": {
+          "rule": "archive-v1",
+          "gameTime": "12:00:43.9250000",
+          "units": [
+            {
+              "role": "recipient",
+              "found": true,
+              "flyHeight": 0.0,
+              "position": {
+                "x": 20.2484,
+                "y": 1.40839744,
+                "z": 8.759639
+              },
+              "previous": {
+                "x": 20.2484,
+                "y": 1.40839744,
+                "z": 8.759639
+              }
+            },
+            {
+              "role": "Wings companion",
+              "found": true,
+              "flyHeight": 0.0,
+              "position": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              },
+              "previous": {
+                "x": 19.625,
+                "y": 1.410604,
+                "z": 17.625
+              }
+            }
+          ],
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.7110000",
+              "active": true,
+              "suppressed": false,
+              "fromSpell": true,
+              "casterIsWizard": null
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        },
+        "loadedAt": {
+          "gameTime": "12:00:44.9760000",
+          "effects": [
+            {
+              "casterLevel": 5,
+              "endTime": "12:05:36.7110000",
+              "secondsLeft": 291.735,
+              "active": true,
+              "suppressed": false
+            }
+          ],
+          "spellbook": {
+            "known": 1,
+            "slots": 1,
+            "available": 0
+          }
+        }
+      },
+      "regressions": [
+        {
+          "run": "20261219T044916Z-s12-indoor-write",
+          "scenario": "s12-indoor-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "10/10",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+          "archive": {
+            "file": "Manual_2_FLIGHT_S12.zks",
+            "sha256": "5fa07d28e3f664b672375480f179fdc649687d1b80cf9dcf46d734559a7853ea",
+            "bytes": 784399,
+            "problem": null
+          },
+          "settled": true,
+          "slots": {
+            "requests": 1,
+            "prepared": 1,
+            "denied": 0
+          },
+          "teardown": {
+            "members": 2,
+            "read": 2,
+            "grounded": 2,
+            "released": 1,
+            "waitedSeconds": 0.0,
+            "pausedAtStart": false,
+            "pauseUndone": false,
+            "allGrounded": true
+          }
+        },
+        {
+          "run": "20261219T045021Z-s12-indoor-read",
+          "scenario": "s12-indoor-read",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "13/13",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": "5fa07d28e3f664b672375480f179fdc649687d1b80cf9dcf46d734559a7853ea",
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": 0,
+            "prepared": 0,
+            "denied": 0
+          },
+          "teardown": {
+            "members": 2,
+            "read": 2,
+            "grounded": 2,
+            "released": 0,
+            "waitedSeconds": 0.0,
+            "pausedAtStart": false,
+            "pauseUndone": false,
+            "allGrounded": true
+          }
+        }
+      ],
+      "practiceWriters": [
+        {
+          "run": "20261219T045858Z-s13-air-write",
+          "archive": "58d5aa5cc672a20e0745fff082f7a97b989f750a3611807de154ee99cee6b27c"
+        }
+      ],
+      "round3Cells": {
+        "s13-fly-wrong-icon-open": {
+          "run": "20261219T061433Z-s13-fly-wrong-icon-open",
+          "scenario": "s13-fly-wrong-icon-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": [
+            {
+              "name": "fly wrong icon",
+              "passed": true
+            },
+            {
+              "name": "fly wrong icon",
+              "passed": true
+            },
+            {
+              "name": "fly wrong icon",
+              "passed": true
+            }
+          ],
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "climbHeading": [
+            0.383,
+            -0.924
+          ],
+          "climbClearance": 1.0,
+          "cells": {
+            "spellUninterrupted": {
+              "source": "spell",
+              "pressOn": null,
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.37725735,
+              "heightAtArrival": 4.49703026,
+              "alongAtArrival": 7.96456575,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": null,
+              "sourceAfter": "FlyBuff"
+            },
+            "wingsPressedDuringSpellClimb": {
+              "source": "spell",
+              "pressOn": "wings",
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.38267279,
+              "heightAtArrival": 4.49906635,
+              "alongAtArrival": 7.971323,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": "Flight Tester: cannot land: flying on the Fly spell; land with its own Fly command first.",
+              "sourceAfter": "FlyBuff"
+            },
+            "wingsUninterrupted": {
+              "source": "wings",
+              "pressOn": null,
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.42128086,
+              "heightAtArrival": 4.5,
+              "alongAtArrival": 7.960788,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": null,
+              "sourceAfter": "BuffWingsDraconicRed"
+            },
+            "flyPressedDuringWingsClimb": {
+              "source": "wings",
+              "pressOn": "fly",
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.42057014,
+              "heightAtArrival": 4.5,
+              "alongAtArrival": 7.961402,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived at 4.5 m.",
+              "pressClick": "Fly: flying on another source; land with that source's own command first.",
+              "sourceAfter": "BuffWingsDraconicRed"
+            },
+            "flyPressedDuringSpellClimb": {
+              "source": "spell",
+              "pressOn": "fly",
+              "heightStart": 0.5,
+              "forecast": 4.5,
+              "heightAtPress": 2.45382643,
+              "heightAtArrival": 2.45382643,
+              "alongAtArrival": 7.99997139,
+              "heldChangeRefusals": 0,
+              "superseded": 0,
+              "lastOrder": "arrived while a press on the Wings action held the height; the height reached stands (2.5 m).",
+              "pressClick": "landed.",
+              "sourceAfter": null
+            }
+          }
+        },
+        "s13-fly-controls-open": {
+          "run": "20261219T061648Z-s13-fly-controls-open",
+          "scenario": "s13-fly-controls-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "23/23",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "priceTable": [
+            {
+              "name": "level 4 m",
+              "pilot": false,
+              "from": 2.5,
+              "target": 2.5,
+              "sequence": "MoveOnly",
+              "routeMetres": 4.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft"
+            },
+            {
+              "name": "4 m forward and 2 m up",
+              "pilot": false,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 8.0,
+              "expected": 8.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 26.2 ft · Est. left 13.1 ft"
+            },
+            {
+              "name": "2 m straight up",
+              "pilot": false,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Left 26.2 ft"
+            },
+            {
+              "name": "4 m straight down",
+              "pilot": false,
+              "from": 4.5,
+              "target": 0.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 2.0,
+              "expected": 2.0,
+              "spent": 2.0,
+              "committed": 1,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": null,
+              "label": "0.5 m · Cost 6.6 ft · Left 32.8 ft"
+            },
+            {
+              "name": "4 m forward and 2 m down",
+              "pilot": false,
+              "from": 2.5,
+              "target": 0.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 5.0,
+              "expected": 5.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "0.5 m · Cost 16.4 ft · Est. left 23 ft"
+            }
+          ],
+          "firstWheel": {
+            "sequence": "Diagonal",
+            "target": 1.5,
+            "quote": 8.0,
+            "spent": 8.000009,
+            "receipt": "walked=6.1038 route=6.0000 base=8.0000 extra=2.0000 charged=1.8962 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled"
+          },
+          "orders": {
+            "level": {
+              "sequence": "MoveOnly",
+              "target": null,
+              "quote": 4.0,
+              "spent": 4.07947731,
+              "remaining": 7.92052269
+            },
+            "vertical": {
+              "sequence": "VerticalOnly",
+              "target": 1.5,
+              "quote": 2.0,
+              "spent": 2.0,
+              "remaining": 10.0
+            },
+            "combined": {
+              "sequence": "Diagonal",
+              "target": 1.5,
+              "quote": 8.0,
+              "spent": 8.000006,
+              "remaining": 3.99999428
+            }
+          },
+          "cells": [
+            {
+              "name": "destination takeoff",
+              "passed": true
+            },
+            {
+              "name": "destination exploration",
+              "passed": true
+            },
+            {
+              "name": "destination height hint",
+              "passed": true
+            },
+            {
+              "name": "destination fallback",
+              "passed": true
+            },
+            {
+              "name": "destination level",
+              "passed": true
+            },
+            {
+              "name": "destination vertical",
+              "passed": true
+            },
+            {
+              "name": "destination first wheel",
+              "passed": true
+            },
+            {
+              "name": "destination combined",
+              "passed": true
+            },
+            {
+              "name": "destination film",
+              "passed": true
+            },
+            {
+              "name": "destination ownership",
+              "passed": true
+            },
+            {
+              "name": "destination other input",
+              "passed": true
+            },
+            {
+              "name": "destination delayed refusal",
+              "passed": true
+            },
+            {
+              "name": "destination delayed routes",
+              "passed": true
+            },
+            {
+              "name": "destination native handover",
+              "passed": true
+            },
+            {
+              "name": "destination input tier",
+              "passed": true
+            }
+          ]
+        },
+        "s13-fly-controls-pilot-open": {
+          "run": "20261219T062009Z-s13-fly-controls-pilot-open",
+          "scenario": "s13-fly-controls-pilot-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "23/23",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "priceTable": [
+            {
+              "name": "level 4 m",
+              "pilot": true,
+              "from": 2.5,
+              "target": 2.5,
+              "sequence": "MoveOnly",
+              "routeMetres": 4.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft"
+            },
+            {
+              "name": "4 m forward and 2 m up",
+              "pilot": true,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 6.0,
+              "expected": 6.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 19.7 ft · Est. left 19.7 ft"
+            },
+            {
+              "name": "2 m straight up",
+              "pilot": true,
+              "from": 0.5,
+              "target": 2.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "2.5 m · Cost 13.1 ft · Left 26.2 ft"
+            },
+            {
+              "name": "4 m straight down",
+              "pilot": true,
+              "from": 4.5,
+              "target": 0.5,
+              "sequence": "VerticalOnly",
+              "routeMetres": 0.0,
+              "quote": 2.0,
+              "expected": 2.0,
+              "spent": 2.0,
+              "committed": 1,
+              "pointDistance": 0.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": null,
+              "label": "0.5 m · Cost 6.6 ft · Left 32.8 ft"
+            },
+            {
+              "name": "4 m forward and 2 m down",
+              "pilot": true,
+              "from": 2.5,
+              "target": 0.5,
+              "sequence": "Diagonal",
+              "routeMetres": 4.0,
+              "quote": 4.0,
+              "expected": 4.0,
+              "spent": 0.0,
+              "committed": 0,
+              "pointDistance": 4.0,
+              "offHeadingDegrees": 0.0,
+              "bendFree": true,
+              "previewCleared": true,
+              "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft"
+            }
+          ],
+          "firstWheel": {
+            "sequence": "Diagonal",
+            "target": 1.5,
+            "quote": 7.0,
+            "spent": 7.00000858,
+            "receipt": "walked=6.1329 route=6.0000 base=7.0000 extra=1.0000 charged=0.8671 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled"
+          },
+          "orders": {
+            "level": {
+              "sequence": "MoveOnly",
+              "target": null,
+              "quote": 4.0,
+              "spent": 4.04164839,
+              "remaining": 7.95835161
+            },
+            "vertical": {
+              "sequence": "VerticalOnly",
+              "target": 1.5,
+              "quote": 2.0,
+              "spent": 2.0,
+              "remaining": 10.0
+            },
+            "combined": {
+              "sequence": "Diagonal",
+              "target": 1.5,
+              "quote": 7.0,
+              "spent": 7.00000572,
+              "remaining": 4.99999428
+            }
+          },
+          "cells": [
+            {
+              "name": "destination takeoff",
+              "passed": true
+            },
+            {
+              "name": "destination exploration",
+              "passed": true
+            },
+            {
+              "name": "destination height hint",
+              "passed": true
+            },
+            {
+              "name": "destination fallback",
+              "passed": true
+            },
+            {
+              "name": "destination level",
+              "passed": true
+            },
+            {
+              "name": "destination vertical",
+              "passed": true
+            },
+            {
+              "name": "destination first wheel",
+              "passed": true
+            },
+            {
+              "name": "destination combined",
+              "passed": true
+            },
+            {
+              "name": "destination film",
+              "passed": true
+            },
+            {
+              "name": "destination ownership",
+              "passed": true
+            },
+            {
+              "name": "destination other input",
+              "passed": true
+            },
+            {
+              "name": "destination delayed refusal",
+              "passed": true
+            },
+            {
+              "name": "destination delayed routes",
+              "passed": true
+            },
+            {
+              "name": "destination native handover",
+              "passed": true
+            },
+            {
+              "name": "destination input tier",
+              "passed": true
+            }
+          ]
+        },
+        "s13-fly-pad-open": {
+          "run": "20261219T062339Z-s13-fly-pad-open",
+          "scenario": "s13-fly-pad-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "21/21",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "orders": [
+            {
+              "kind": "VerticalOnly",
+              "start": 0.5,
+              "target": 1.5,
+              "distance": 0.0,
+              "quote": 2.0,
+              "spent": 2.0,
+              "remaining": 10.0,
+              "settlements": 0,
+              "receipt": null,
+              "message": "flying at 1.5 m."
+            },
+            {
+              "kind": "MoveOnly",
+              "start": 1.5,
+              "target": 1.5,
+              "distance": 4.981819,
+              "quote": 4.981819,
+              "spent": 5.07348347,
+              "remaining": 6.92651653,
+              "settlements": 0,
+              "receipt": null,
+              "message": "arrived."
+            },
+            {
+              "kind": "Diagonal",
+              "start": 1.5,
+              "target": 2.5,
+              "distance": 4.44520855,
+              "quote": 6.44520855,
+              "spent": 6.445211,
+              "remaining": 5.554789,
+              "settlements": 1,
+              "receipt": "walked=4.4924 route=4.4452 base=6.4452 extra=2.0000 charged=1.9528 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+              "message": "arrived at 2.5 m."
+            }
+          ],
+          "landing": {
+            "from": 2.5,
+            "budget": 6.0,
+            "landingSpent": 1.24999928,
+            "landingPrice": 1.25,
+            "flightSpeed": 6.096,
+            "groundSpeed": 4.064
+          },
+          "cells": [
+            {
+              "name": "pad destination setup",
+              "passed": true
+            },
+            {
+              "name": "pad entry",
+              "passed": true
+            },
+            {
+              "name": "pad cursor",
+              "passed": true
+            },
+            {
+              "name": "pad pending",
+              "passed": true
+            },
+            {
+              "name": "pad forced close",
+              "passed": true
+            },
+            {
+              "name": "pad destination turn",
+              "passed": true
+            },
+            {
+              "name": "floor pad",
+              "passed": true
+            },
+            {
+              "name": "pad approval",
+              "passed": true
+            },
+            {
+              "name": "pad fresh vertical",
+              "passed": true
+            },
+            {
+              "name": "pad order VerticalOnly",
+              "passed": true
+            },
+            {
+              "name": "pad order MoveOnly",
+              "passed": true
+            },
+            {
+              "name": "pad order Diagonal",
+              "passed": true
+            },
+            {
+              "name": "pad film",
+              "passed": true
+            },
+            {
+              "name": "pad landing",
+              "passed": true
+            },
+            {
+              "name": "pad exit",
+              "passed": true
+            }
+          ]
+        },
+        "s13-fly-realtime-open": {
+          "run": "20261219T062552Z-s13-fly-realtime-open",
+          "scenario": "s13-fly-realtime-open",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "4713e6f",
+          "product": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+          "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+          "checks": "10/10",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "input": null,
+          "archive": null,
+          "settled": null,
+          "slots": {
+            "requests": null,
+            "prepared": null,
+            "denied": null
+          },
+          "teardown": {
+            "members": 0,
+            "read": 0,
+            "grounded": 0,
+            "released": 0,
+            "waitedSeconds": null,
+            "pausedAtStart": null,
+            "pauseUndone": false,
+            "allGrounded": true
+          },
+          "build": "4713e6f",
+          "onTestedBuild": true,
+          "start": {
+            "inCombat": true,
+            "turnBasedCombat": false,
+            "grounded": true,
+            "ordersEndedByRelease": 1,
+            "sameEffect": true,
+            "lastOrder": "the flight ended (CombatStarted); the rest of the move was not made."
+          },
+          "refusal": {
+            "shown": "Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:54 left.",
+            "click": "cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
+            "grounded": true
+          },
+          "toTurnBased": {
+            "flyerTurn": true,
+            "sameTurn": true,
+            "airSpeed": 6.096,
+            "spent": 0.5,
+            "click": "flying at 0.5 m.",
+            "onSpell": true
+          },
+          "backToRealTime": {
+            "airborneBefore": true,
+            "grounded": true,
+            "inCombat": true,
+            "turnBasedCombat": false
+          }
+        }
+      }
+    }
+  },
+  "failedAttempts": [
+    {
+      "run": "20261218T140239Z-s13-air-read",
+      "scenario": "s13-air-read",
+      "stack": "Flight alone",
+      "commit": "4242d0b",
+      "checks": "7/8",
+      "problems": [
+        "check failed: save: under chandelier",
+        "required check missing: save: only the load counter changed",
+        "required check missing: save: bounded operations"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T140651Z-s13-air-read",
+      "scenario": "s13-air-read",
+      "stack": "Call of the Wild",
+      "commit": "4242d0b",
+      "checks": "7/8",
+      "problems": [
+        "check failed: save: under chandelier",
+        "required check missing: save: only the load counter changed",
+        "required check missing: save: bounded operations"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T141856Z-s13-air-read",
+      "scenario": "s13-air-read",
+      "stack": "Flight alone",
+      "commit": "44e42f2",
+      "checks": "7/8",
+      "problems": [
+        "check failed: save: under chandelier",
+        "required check missing: save: only the load counter changed",
+        "required check missing: save: bounded operations"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T224819Z-s13-fly-wrong-icon-open",
+      "scenario": "s13-fly-wrong-icon-open",
+      "stack": "Flight alone",
+      "commit": "8a017bb",
+      "checks": "4/7",
+      "problems": [
+        "check failed: fly wrong icon: a press on the Wings action halfway through a climb on the Fly spell is refused and holds nothing: the climb arrives at the uninterrupted order's height with its own arrival message, and the click leaves the flight on the spell",
+        "check failed: fly wrong icon: a press on the Fly command halfway through a Wings climb is refused and holds nothing: the climb arrives at the uninterrupted order's height with its own arrival message, and the click leaves the flight on the Wings",
+        "check failed: fly wrong icon: a press on the Fly command during its own climb still holds the height through the arrival, and its click lands the flight"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T225013Z-s13-fly-controls-open",
+      "scenario": "s13-fly-controls-open",
+      "stack": "Flight alone",
+      "commit": "8a017bb",
+      "checks": "22/23",
+      "problems": [
+        "check failed: fly price table: on the spell (pilot off) level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (4, 8, 4, 2, 5 for 4 m routes), nothing spent or rolled on a cancelled preview, the stra",
+        "required check missing: fly price table:",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T225315Z-s13-fly-controls-pilot-open",
+      "scenario": "s13-fly-controls-pilot-open",
+      "stack": "Flight alone",
+      "commit": "8a017bb",
+      "checks": "22/23",
+      "problems": [
+        "check failed: fly price table: on the spell (pilot on) level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (4, 6, 4, 2, 4 for 4 m routes), nothing spent or rolled on a cancelled preview, the strai",
+        "required check missing: fly price table:",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T225618Z-s13-fly-pad-open",
+      "scenario": "s13-fly-pad-open",
+      "stack": "Flight alone",
+      "commit": "8a017bb",
+      "checks": "18/21",
+      "problems": [
+        "check failed: pad order MoveOnly: one displayed approval and matching native execution",
+        "check failed: pad order Diagonal: one displayed approval and matching native execution",
+        "check failed: pad landing: explicit Land returned the flyer to ground without a destination order"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T225814Z-s13-fly-realtime-open",
+      "scenario": "s13-fly-realtime-open",
+      "stack": "Flight alone",
+      "commit": "8a017bb",
+      "checks": "8/10",
+      "problems": [
+        "check failed: fly realtime refusal: in real-time combat the Fly command takes no one off (the turn-based mode named), the flyer stays on the ground",
+        "check failed: fly realtime to turn-based: the combat switched to turn-based; on the flyer's turn the Fly command takes off on the spell at 0.5 m for the takeoff's 0.5 m of movement",
+        "required check missing: fly realtime refusal:"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T225955Z-s13-fly-wrong-icon-open",
+      "scenario": "s13-fly-wrong-icon-open",
+      "stack": "Call of the Wild",
+      "commit": "8a017bb",
+      "checks": "4/7",
+      "problems": [
+        "check failed: fly wrong icon: a press on the Wings action halfway through a climb on the Fly spell is refused and holds nothing: the climb arrives at the uninterrupted order's height with its own arrival message, and the click leaves the flight on the spell",
+        "check failed: fly wrong icon: a press on the Fly command halfway through a Wings climb is refused and holds nothing: the climb arrives at the uninterrupted order's height with its own arrival message, and the click leaves the flight on the Wings",
+        "check failed: fly wrong icon: a press on the Fly command during its own climb still holds the height through the arrival, and its click lands the flight"
+      ],
+      "reason": "retry after None: no runtime result (Steam start-up abort)"
+    },
+    {
+      "run": "20261218T230212Z-s13-fly-controls-open",
+      "scenario": "s13-fly-controls-open",
+      "stack": "Call of the Wild",
+      "commit": "8a017bb",
+      "checks": "21/23",
+      "problems": [
+        "check failed: destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
+        "check failed: fly price table: on the spell (pilot off) level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (4, 8, 4, 2, 5 for 4 m routes), nothing spent or rolled on a cancelled preview, the stra",
+        "required check missing: destination first wheel:"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T230537Z-s13-fly-controls-pilot-open",
+      "scenario": "s13-fly-controls-pilot-open",
+      "stack": "Call of the Wild",
+      "commit": "8a017bb",
+      "checks": "21/23",
+      "problems": [
+        "check failed: destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
+        "check failed: fly price table: on the spell (pilot on) level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (4, 6, 4, 2, 4 for 4 m routes), nothing spent or rolled on a cancelled preview, the strai",
+        "required check missing: destination first wheel:"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T230908Z-s13-fly-pad-open",
+      "scenario": "s13-fly-pad-open",
+      "stack": "Call of the Wild",
+      "commit": "8a017bb",
+      "checks": "19/21",
+      "problems": [
+        "check failed: pad order Diagonal: one displayed approval and matching native execution",
+        "check failed: pad landing: explicit Land returned the flyer to ground without a destination order",
+        "required check missing: pad order Diagonal:"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T231128Z-s13-fly-realtime-open",
+      "scenario": "s13-fly-realtime-open",
+      "stack": "Call of the Wild",
+      "commit": "8a017bb",
+      "checks": "8/10",
+      "problems": [
+        "check failed: fly realtime refusal: in real-time combat the Fly command takes no one off (the turn-based mode named), the flyer stays on the ground",
+        "check failed: fly realtime to turn-based: the combat switched to turn-based; on the flyer's turn the Fly command takes off on the spell at 0.5 m for the takeoff's 0.5 m of movement",
+        "required check missing: fly realtime refusal:"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T232353Z-s13-fly-controls-pilot-open",
+      "scenario": "s13-fly-controls-pilot-open",
+      "stack": "Flight alone",
+      "commit": "5c1a009",
+      "checks": "22/23",
+      "problems": [
+        "check failed: fly price table: on the spell (pilot on) level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (4, 6, 4, 2, 4 for 4 m routes), nothing spent or rolled on a cancelled preview, the strai",
+        "required check missing: fly price table:",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T233226Z-s13-fly-controls-open",
+      "scenario": "s13-fly-controls-open",
+      "stack": "Call of the Wild",
+      "commit": "5c1a009",
+      "checks": "22/23",
+      "problems": [
+        "check failed: destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
+        "required check missing: destination first wheel:",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T233553Z-s13-fly-controls-pilot-open",
+      "scenario": "s13-fly-controls-pilot-open",
+      "stack": "Call of the Wild",
+      "commit": "5c1a009",
+      "checks": "22/23",
+      "problems": [
+        "check failed: fly price table: on the spell (pilot on) level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (4, 6, 4, 2, 4 for 4 m routes), nothing spent or rolled on a cancelled preview, the strai",
+        "required check missing: fly price table:",
+        "scenario status 'failed'"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261219T005121Z-s12-indoor-write",
+      "scenario": "s12-indoor-write",
+      "stack": "Flight alone",
+      "commit": "34631e1",
+      "checks": "-",
+      "problems": [],
+      "reason": "interrupted by the supervisor stopping the series mid-run; recovered through the journal (Invoke-NativeScenario -RecoverOnly: leak=False); rerun as 20261219T010204Z"
+    },
+    {
+      "run": "20261219T005608Z-s13-air-retry-write",
+      "scenario": "s13-air-retry-write",
+      "stack": "Flight alone",
+      "commit": "34631e1",
+      "checks": "-",
+      "problems": [],
+      "reason": "interrupted by the supervisor before staging; recovered (copy verified unstaged, nothing to restore); rerun as 20261219T010110Z"
+    }
+  ]
+}

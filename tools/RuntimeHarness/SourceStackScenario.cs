@@ -370,6 +370,7 @@ namespace KingmakerFlight.RuntimeHarness
             // Exactly Flight, its harness and the staged mods are loaded, each staged mod active with the staged version and
             // the staged assembly bytes (the launcher's receipt), and nothing else.
             var expectedIds = new HashSet<string>(new[] { "KingmakerFlight", "KingmakerFlightHarness" }.Concat(staged.Select(m => m.Id)), StringComparer.Ordinal);
+            if (request.Scenario == "s12-absent-write" || request.Scenario == "s13-air-absent-write" || SpellRemoval) expectedIds.Remove("KingmakerFlight");
             var loadedIds = new HashSet<string>(UnityModManager.modEntries.Select(m => m.Info.Id), StringComparer.Ordinal);
             var matches = new JArray();
             bool all = loadedIds.SetEquals(expectedIds) && staged.Length == requested.Length && requested.All(r => staged.Any(m => m.Id == r));

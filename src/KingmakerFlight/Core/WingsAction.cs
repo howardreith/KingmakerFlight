@@ -25,6 +25,18 @@ namespace KingmakerFlight.Core
     /// <summary>The facts one Wings click is decided on, read from the game at the click.</summary>
     public struct WingsClickState
     {
+        /// <summary>
+        /// Airborne on another source than the Wings (Sprint 13: the Fly spell): the refusal the Wings action gives, which
+        /// neither lands nor changes that flight (Codex R1-F4). Null otherwise.
+        /// </summary>
+        public string OtherSourceFlight;
+
+        /// <summary>
+        /// The Fly spell's descent of this character (Sprint 13 stage C, Codex R1-F2): its refusal, which the Wings action gives
+        /// before any other (no toggle, no order, nothing spent). Null otherwise.
+        /// </summary>
+        public string Descent;
+
         /// <summary>Flight accepts new orders (the mod is enabled and its controls exist).</summary>
         public bool FlightActive;
 
@@ -58,6 +70,9 @@ namespace KingmakerFlight.Core
     {
         public WingsClick Decision;
 
+        /// <summary>The order's terms at the press (speed, source, flight, turn: Codex R1-F3), or null when not read.</summary>
+        public string Terms;
+
         /// <summary>The owned altitude at the press (null: on the ground).</summary>
         public float? From;
 
@@ -71,6 +86,12 @@ namespace KingmakerFlight.Core
         public bool Charged;
 
         public float CostMetres;
+
+        /// <summary>
+        /// The Fly spell's descent refusal the press showed (Sprint 13 stage C, Codex R1-F2), or null. The descent moves the
+        /// character down between the press and its release; that change alone is not a change of what the click does.
+        /// </summary>
+        public string Descent;
     }
 
     /// <summary>
@@ -87,10 +108,22 @@ namespace KingmakerFlight.Core
         {
             refusal = null;
             if (!state.FlightActive || !state.PartyControllable) return WingsClick.Native;
+            if (state.Descent != null)
+            {
+                refusal = state.Descent;
+                return WingsClick.Refuse;
+            }
+
             if (state.TransitionPending)
             {
                 refusal = "already " + (state.PendingWhat ?? "changing height") + "; wait for it to finish";
                 return WingsClick.Busy;
+            }
+
+            if (state.Airborne && state.OtherSourceFlight != null)
+            {
+                refusal = state.OtherSourceFlight;
+                return WingsClick.Refuse;
             }
 
             if (state.Airborne) return WingsClick.Land;
@@ -122,8 +155,36 @@ namespace KingmakerFlight.Core
         /// </summary>
         public static bool PressHolds(WingsPress pressed, WingsPress now) =>
             pressed.Decision == now.Decision && pressed.Allowed == now.Allowed
-            && pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value)
-            && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f;
+            // The same descent shown at the press and at the release (Codex R1-F2): its own steps down between the two do not
+            // change what the click does (it refuses with the descent's reason); every other term still has to match, and a
+            // press across the descent's end, or onto another one, is compared in full.
+            && (SameDescent(pressed, now) || pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value))
+            && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f
+            && string.Equals(pressed.Terms, now.Terms, System.StringComparison.Ordinal);
+
+        /// <summary>
+        /// Whether a press may hold the flight's height while it lasts: only a press whose click would land that flight from
+        /// its own source (Pro's W1 of Sprint 13). A refusal (another source's flight, a descent, busy), a takeoff or the
+        /// game's own toggle holds nothing, so the order under it goes on untouched.
+        /// </summary>
+        public static bool HoldsFlight(WingsPress shown) => shown.Decision == WingsClick.Land && shown.Allowed;
+
+        /// <summary>
+        /// Whether a press still stands at its click. A press that held the flight is bound to the height it held
+        /// (<see cref="PressHolds"/>); a press that held nothing is bound to everything it showed except a height it never
+        /// held: the order under it went on meanwhile, and its click shows its own refusal without ending that order.
+        /// </summary>
+        public static bool PressStands(WingsPress pressed, WingsPress now)
+        {
+            if (HoldsFlight(pressed)) return PressHolds(pressed, now);
+            WingsPress same = now;
+            if (pressed.From.HasValue && now.From.HasValue) same.From = pressed.From;
+            return PressHolds(pressed, same);
+        }
+
+        private static bool SameDescent(WingsPress pressed, WingsPress now) =>
+            pressed.Descent != null && string.Equals(pressed.Descent, now.Descent, System.StringComparison.Ordinal)
+            && pressed.From.HasValue && now.From.HasValue && now.From.Value <= pressed.From.Value;
 
         /// <summary>The icon's light: on exactly when Flight holds the character airborne.</summary>
         public static bool Lit(bool flightActive, bool airborne) => flightActive && airborne;
@@ -142,7 +203,8 @@ namespace KingmakerFlight.Core
                 case WingsClick.Busy:
                     return char.ToUpperInvariant(refusal[0]) + refusal.Substring(1) + ".";
                 case WingsClick.Refuse:
-                    return "Take off: refused: " + refusal + ".";
+                    // Airborne on another source the Wings action neither lands nor takes off: it names itself (Codex R1-F4).
+                    return (state.Descent != null || (state.Airborne && state.OtherSourceFlight != null) ? "Wings: refused: " : "Take off: refused: ") + refusal + ".";
                 case WingsClick.Land:
                     return "Click to land from " + FlightPanelText.Height(quote.From) + ". " + FlightPanelText.Cost(quote);
                 default:

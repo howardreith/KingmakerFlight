@@ -11,6 +11,26 @@ namespace KingmakerFlight.Tests
     /// <summary>The runtime harness's pure logic (linked from tools/RuntimeHarness): key presses, check rules, teardown plan.</summary>
     public static class HarnessLogicTests
     {
+        public static void AnEndingAttackTurnCannotSupplyTheNextPrice()
+        {
+            Assert.True(ScenarioChecks.PriceReady(true, true, false, 12f), "ready on the flyer");
+            Assert.True(!ScenarioChecks.PriceReady(false, true, false, 12f), "stale controller");
+            Assert.True(!ScenarioChecks.PriceReady(true, false, false, 12f), "owner ending the turn");
+            Assert.True(!ScenarioChecks.PriceReady(true, true, true, 12f), "approach still moving");
+            Assert.True(!ScenarioChecks.PriceReady(true, true, false, 36.576f), "full time on the previous turn");
+        }
+
+        public static void ColdCrossingCannotPassOnItsEndpointAlone()
+        {
+            Assert.True(ScenarioChecks.ColdPassage(15, 3, .05f, .02f, .4f, true), "through the light");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 0, 0, 0, 0, true), "no footprint beneath the measured light");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, 0, 0, .6f, true), "detour despite one good sample");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, .051f, .01f, 0, true), "one height jump");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, 0, .051f, 0, true), "rim miss");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, 0, 0, 0, false), "lost support or ownership");
+            Assert.True(!ScenarioChecks.ColdPassage(1, 1, 0, 0, 0, true), "only one frame");
+        }
+
         /// <summary>A desktop of windows owned by processes; records which window receives every posted event.</summary>
         private sealed class FakeDesktop
         {
@@ -628,8 +648,24 @@ namespace KingmakerFlight.Tests
             for (int i = 0; i < bytes; i++) stream.WriteByte((byte)(value >> (8 * i)));
         }
 
+        public static void ALoadMayIncrementOnlyTheNativeHeaderCounter()
+        {
+            var a = ScenarioChecks.ReadTrial(Archive("FLIGHT_S12"));
+            var b = ScenarioChecks.ReadTrial(Archive("FLIGHT_S12"));
+            a["header.json"] = Encoding.UTF8.GetBytes("{\"LoadedTimes\":9}");
+            b["header.json"] = Encoding.UTF8.GetBytes("{\"LoadedTimes\":10}");
+            Assert.True(ScenarioChecks.CountedOnce(a, b), "native increment");
+            Assert.True(!ScenarioChecks.CountedOnce(b, a), "decrement");
+            b["party.json"][1]++;
+            Assert.True(!ScenarioChecks.CountedOnce(a, b), "modified party");
+        }
+
         public static void TheFixtureSaveMustBeACompleteArchiveNamedForTheFixture()
         {
+            var resume = Archive("FLIGHT_S12");
+            Assert.Null(ScenarioChecks.TrialArchiveProblem(resume, HeaderName, "FLIGHT_S12"), "trial");
+            Assert.True(ScenarioChecks.FixtureArchiveProblem(resume, HeaderName) != null, "a trial must never qualify as a fixture");
+            Assert.True(ScenarioChecks.TrialArchiveProblem(resume, HeaderName, "FLIGHT_S12_RETURN") != null, "wrong producer");
             byte[] valid = Archive("FLIGHT_FIXTURE_DATA");
             Assert.Null(ScenarioChecks.FixtureArchiveProblem(valid, HeaderName), "a valid minimal archive");
 
@@ -927,6 +963,130 @@ namespace KingmakerFlight.Tests
             Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, null, false, false) != null, "carrier unreadable");
             Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, marked, true, false) != null, "a supported native writer already active");
             Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, marked, false, true) != null, "a pit part already present");
+        }
+
+        public static void ADescentIsInterruptedOnlyOnTheProductsExactMarkedCarrierWhileItRuns()
+        {
+            // Codex R2-F1 of stage C: the descent's current altitude (any value, not a step of the limits) with its marked carrier.
+            float owned = 3.33592081f, marked = ScenarioChecks.ProductMarkedCarrier(owned);
+            Assert.Null(ScenarioChecks.DescentInterruptionRefusal(true, owned, marked, false, false, false, false), "the live, owned, marked descent is admitted");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(false, owned, marked, false, false, false, false) != null, "no live descent");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, null, marked, false, false, false, false) != null, "absent ownership");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, marked, true, false, false, false) != null, "an active native writer");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, marked, false, true, false, false) != null, "a pit part present");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, owned, false, false, false, false) != null, "an unmarked carrier (the plain altitude)");
+            float nearby = System.BitConverter.ToSingle(System.BitConverter.GetBytes(ScenarioChecks.FloatBits(marked) + 2), 0);
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, nearby, false, false, false, false) != null, "a nearby carrier");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, null, false, false, false, false) != null, "an unreadable carrier");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, marked, false, false, true, false) != null, "while paused");
+            Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, marked, false, false, false, true) != null, "a harness write already held");
+        }
+
+        public static void PredictedSpendIsNotAnActualDebitAndCannotConcealOne()
+        {
+            foreach (string prediction in new[] { "Available", "WillBeUsed", "WillBeLost" })
+            {
+                Assert.True(ScenarioChecks.StandardRetained(true, true, 0f, prediction), "preview spent the action");
+                Assert.True(!ScenarioChecks.StandardRetained(false, true, 0f, prediction), "unit lost its standard");
+                Assert.True(!ScenarioChecks.StandardRetained(true, false, 0f, prediction), "current action unavailable");
+                Assert.True(!ScenarioChecks.StandardRetained(true, true, 3f, prediction), "cooldown charged");
+            }
+            Assert.True(!ScenarioChecks.StandardRetained(true, true, 0f, "Used"), "contradictory actual state");
+        }
+
+        public static void FearCleanupSurvivesTimeoutAndExceptionsAndLeavesForeignStateAlone()
+        {
+            int count = 0;
+            bool same = true;
+            Action undo = null;
+            bool Start(bool afterAddFailure = false) =>
+                ScenarioChecks.AcquireCondition(count != 0, false, () => same, () => count > 0,
+                    () => { count++; if (afterAddFailure) throw new InvalidOperationException(); },
+                    () => count--, action => undo = action);
+            Assert.True(Start(), "fear not acquired");
+            undo();
+            Assert.True(count == 0, "normal completion left fear");
+            try { Start(true); }
+            catch (InvalidOperationException) { }
+            Assert.True(count == 1, "failed setup did not reach the event");
+            count++; // a second owner during the pending cleanup
+            undo();
+            undo();
+            Assert.True(count == 1 && !Start(), "a foreign or pre-existing condition was removed");
+            count = 0;
+            Assert.True(Start(), "second acquisition failed");
+            same = false;
+            undo(); // timeout, the game has replaced the state
+            Assert.True(count == 1, "the replacement was changed");
+        }
+
+        public static void MixedPartyReleaseSurvivesFailedReadsAndDoesNotClaimForeignCarriers()
+        {
+            var attempted = new List<int>();
+            var foreign = new List<int>();
+            var errors = new List<string>();
+            for (int i = 0; i < 4; i++)
+                ScenarioChecks.ReleaseMember(true,
+                    () => { if (i == 0) throw new InvalidOperationException(); },
+                    () => i == 1 ? throw new InvalidOperationException() : i == 2 ? (float?)null : 1.5f,
+                    () => { attempted.Add(i); if (i == 1) throw new InvalidOperationException(); },
+                    () => foreign.Add(i),
+                    (step, run) => { try { run(); } catch (InvalidOperationException) { errors.Add(step); } });
+            Assert.True(string.Join(",", errors) == "read,ownedRead,release", "failures missing");
+            Assert.True(string.Join(",", attempted) == "0,1,3" && string.Join(",", foreign) == "2", "wrong releases");
+            Assert.True(ScenarioChecks.SupportedMember(.01f, 0f) &&
+                !ScenarioChecks.SupportedMember(1.5f, 1.5f) && !ScenarioChecks.SupportedMember(null, 0f),
+                "both entity and view need measured support");
+        }
+
+        public static void ATemporaryPauseIsUndoneOnlyOverTheHarnessesOwnValueAndKeptUntilReadBack()
+        {
+            Func<IEnumerable<float>, float> drain = waits => { float total = 0f; foreach (float w in waits) total += w; return total; };
+
+            // A pause someone else made is never claimed.
+            bool paused = true;
+            var change = new HarnessChange<bool>();
+            Assert.True(!OwnedUndo.Claim(change, () => paused, v => paused = v, true) && !change.Initiated, "a foreign pause claimed");
+
+            // The ordinary claim and undo, read back at once.
+            paused = false;
+            Assert.True(OwnedUndo.Claim(change, () => paused, v => paused = v, true) && paused && change.Initiated, "the pause not made");
+            var result = new UndoReadback();
+            Assert.True(drain(OwnedUndo.Release(change, () => paused, v => paused = v, 2f, 0.1f, "pause", result)) == 0f && !paused && result.Undone && result.Error == null && !change.Initiated,
+                "the undo not settled: " + result.Describe());
+
+            // A delayed unpause: read back within the bound, then settled.
+            paused = false;
+            OwnedUndo.Claim(change, () => paused, v => paused = v, true);
+            int reads = 0;
+            bool requested = false;
+            Func<bool> delayed = () => { if (requested && ++reads > 3) paused = false; return paused; };
+            result = new UndoReadback();
+            float waited = drain(OwnedUndo.Release(change, delayed, v => requested = true, 2f, 0.1f, "pause", result));
+            Assert.True(waited > 0f && waited <= 2f && !paused && result.Error == null && !change.Initiated, "the delayed unpause not read back: " + result.Describe());
+
+            // An ignored unpause: the bounded readback fails and the change stays standing for teardown, which still undoes it.
+            paused = false;
+            OwnedUndo.Claim(change, () => paused, v => paused = v, true);
+            result = new UndoReadback();
+            waited = drain(OwnedUndo.Release(change, () => paused, v => { }, 2f, 0.1f, "pause", result));
+            Assert.True(waited >= 1.9f && waited <= 2.11f && paused && result.Error != null && change.Initiated && change.ShouldUndo(true), "an ignored unpause settled: " + result.Describe());
+            bool undone = HarnessUndo.Begin(change, () => paused, v => paused = v);
+            Assert.True(undone && HarnessUndo.Verify(change, undone, () => paused, "pause") == null && !paused && !change.Initiated, "teardown did not undo the kept change");
+
+            // Someone else unpaused first: left alone and settled, nothing written.
+            paused = false;
+            OwnedUndo.Claim(change, () => paused, v => paused = v, true);
+            paused = false;
+            int writes = 0;
+            result = new UndoReadback();
+            drain(OwnedUndo.Release(change, () => paused, v => writes++, 2f, 0.1f, "pause", result));
+            Assert.True(result.Foreign && writes == 0 && !change.Initiated, "a foreign unpause overwritten: " + result.Describe());
+
+            // Nothing held: nothing written.
+            result = new UndoReadback();
+            drain(OwnedUndo.Release(change, () => paused, v => writes++, 2f, 0.1f, "pause", result));
+            Assert.True(result.NothingHeld && writes == 0, "an undo without a claim");
         }
     }
 }

@@ -217,8 +217,9 @@ route length, h the fraction of it travelled, and v the fraction of the requeste
 the cost earned so far is H × h + (base − H) × v. Holding Wings pauses the height change while the native walk continues.
 With the pilot off, a flyer that travels 7 m and gains 2 m on the 8 m climb earns 9 m of its 12 m quote.
 
-The game charges the walk as it happens. Flight charges the height component as it is earned and keeps up to 10 cm of
-the extra for settlement so it can absorb a late walk overrun. At a successful arrival the game's movement timer can
+The game charges the walk as it happens. Flight charges the height component as it is earned and keeps part of the
+extra for settlement so it can absorb a late walk overrun: 0.05 s of travel at the order's speed, at least 10 cm (about
+10 cm for Wings at 30 ft, about 30 cm on the Fly spell at 60 ft, whose stopping frame runs up to about 19 cm). At a successful arrival the game's movement timer can
 also show slightly less travel than the flyer actually covered. Flight settles that confirmed, unpaid distance once and
 records it separately as `arrivalWalk`. Distance used only to finish the altitude calculation is excluded. Stopping
 early leaves the flyer at the height reached. Bend fees apply as each bend is reached, using the roll made at the click.

@@ -1,0 +1,450 @@
+{
+  "stages": [
+    {
+      "label": "fly-lifecycle",
+      "record": {
+        "start": {
+          "active": true,
+          "setting": true,
+          "saved": true,
+          "admitted": true,
+          "definitions": true,
+          "wizard3": [
+            "5c121d81ab314118ae6ef78c45a4fd1a"
+          ],
+          "rows": [
+            {
+              "name": "MagusSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set1"
+            },
+            {
+              "name": "WizardSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set2"
+            },
+            {
+              "name": "ThassilonianAbjurationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set3"
+            },
+            {
+              "name": "ThassilonianConjurationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set4"
+            },
+            {
+              "name": "ThassilonianEvocationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set5"
+            },
+            {
+              "name": "ThassilonianNecromancySpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set6"
+            },
+            {
+              "name": "ThassilonianTransmutationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set7"
+            },
+            {
+              "name": "WizardTransmutationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set8"
+            }
+          ]
+        },
+        "off1": {
+          "active": false,
+          "setting": true,
+          "saved": true,
+          "admitted": false,
+          "definitions": true,
+          "wizard3": [],
+          "rows": [
+            {
+              "name": "MagusSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            },
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set2"
+            },
+            {
+              "name": "ThassilonianAbjurationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set3"
+            },
+            {
+              "name": "ThassilonianConjurationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set4"
+            },
+            {
+              "name": "ThassilonianEvocationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set5"
+            },
+            {
+              "name": "ThassilonianNecromancySpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set6"
+            },
+            {
+              "name": "ThassilonianTransmutationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set7"
+            },
+            {
+              "name": "WizardTransmutationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set8"
+            }
+          ]
+        },
+        "on1": {
+          "active": true,
+          "setting": true,
+          "saved": true,
+          "admitted": true,
+          "definitions": true,
+          "wizard3": [
+            "5c121d81ab314118ae6ef78c45a4fd1a"
+          ],
+          "rows": [
+            {
+              "name": "MagusSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set1"
+            },
+            {
+              "name": "WizardSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set2"
+            },
+            {
+              "name": "ThassilonianAbjurationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set3"
+            },
+            {
+              "name": "ThassilonianConjurationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set4"
+            },
+            {
+              "name": "ThassilonianEvocationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set5"
+            },
+            {
+              "name": "ThassilonianNecromancySpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set6"
+            },
+            {
+              "name": "ThassilonianTransmutationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set7"
+            },
+            {
+              "name": "WizardTransmutationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set8"
+            }
+          ]
+        },
+        "off2": {
+          "active": false,
+          "setting": true,
+          "saved": true,
+          "admitted": false,
+          "definitions": true,
+          "wizard3": [],
+          "rows": [
+            {
+              "name": "MagusSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            },
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set2"
+            },
+            {
+              "name": "ThassilonianAbjurationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set3"
+            },
+            {
+              "name": "ThassilonianConjurationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set4"
+            },
+            {
+              "name": "ThassilonianEvocationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set5"
+            },
+            {
+              "name": "ThassilonianNecromancySpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set6"
+            },
+            {
+              "name": "ThassilonianTransmutationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set7"
+            },
+            {
+              "name": "WizardTransmutationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set8"
+            }
+          ]
+        },
+        "on2": {
+          "active": true,
+          "setting": true,
+          "saved": true,
+          "admitted": true,
+          "definitions": true,
+          "wizard3": [
+            "5c121d81ab314118ae6ef78c45a4fd1a"
+          ],
+          "rows": [
+            {
+              "name": "MagusSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set1"
+            },
+            {
+              "name": "WizardSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set2"
+            },
+            {
+              "name": "ThassilonianAbjurationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set3"
+            },
+            {
+              "name": "ThassilonianConjurationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set4"
+            },
+            {
+              "name": "ThassilonianEvocationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set5"
+            },
+            {
+              "name": "ThassilonianNecromancySpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set6"
+            },
+            {
+              "name": "ThassilonianTransmutationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set7"
+            },
+            {
+              "name": "WizardTransmutationSpellList",
+              "raw": 1,
+              "filtered": 1,
+              "others": "set8"
+            }
+          ]
+        },
+        "unloaded": {
+          "active": false,
+          "setting": true,
+          "saved": true,
+          "admitted": false,
+          "definitions": true,
+          "wizard3": [],
+          "rows": [
+            {
+              "name": "MagusSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            },
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set2"
+            },
+            {
+              "name": "ThassilonianAbjurationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set3"
+            },
+            {
+              "name": "ThassilonianConjurationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set4"
+            },
+            {
+              "name": "ThassilonianEvocationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set5"
+            },
+            {
+              "name": "ThassilonianNecromancySpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set6"
+            },
+            {
+              "name": "ThassilonianTransmutationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set7"
+            },
+            {
+              "name": "WizardTransmutationSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set8"
+            }
+          ]
+        },
+        "WizardClass": {
+          "class": "WizardClass",
+          "classSelected": true,
+          "characterLevel": 5,
+          "classLevel": 5,
+          "flyChoices": [],
+          "thirdLevelRow": true,
+          "listLevel": -1,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": false,
+          "level3Choices": 0,
+          "selected": false
+        },
+        "SorcererClass": {
+          "class": "SorcererClass",
+          "classSelected": true,
+          "characterLevel": 6,
+          "classLevel": 6,
+          "flyChoices": [],
+          "thirdLevelRow": true,
+          "listLevel": -1,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": false,
+          "level3Choices": 0,
+          "selected": false
+        },
+        "returned": true,
+        "hooks": ""
+      }
+    }
+  ],
+  "earlyDisable": true,
+  "inactiveAtMenu": {
+    "active": false,
+    "setting": true,
+    "saved": true,
+    "admitted": false,
+    "definitions": true,
+    "wizard3": [],
+    "rows": [
+      {
+        "name": "MagusSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set1"
+      },
+      {
+        "name": "WizardSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set2"
+      },
+      {
+        "name": "ThassilonianAbjurationSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set3"
+      },
+      {
+        "name": "ThassilonianConjurationSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set4"
+      },
+      {
+        "name": "ThassilonianEvocationSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set5"
+      },
+      {
+        "name": "ThassilonianNecromancySpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set6"
+      },
+      {
+        "name": "ThassilonianTransmutationSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set7"
+      },
+      {
+        "name": "WizardTransmutationSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set8"
+      }
+    ]
+  }
+}

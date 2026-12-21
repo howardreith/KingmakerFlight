@@ -3,6 +3,34 @@ using System.Collections.Generic;
 
 namespace KingmakerFlight.RuntimeHarness
 {
+    /// <summary>One phase of an injected preview sweep. A marker can precede its first GUI repaint.</summary>
+    public sealed class CaptionCoverage
+    {
+        public int Visible { get; private set; }
+        public int Fresh { get; private set; }
+        public int Invalid { get; private set; }
+        public bool Passed => Fresh > 0 && Invalid == 0;
+
+        public void Observe(int frame, int repaint, float[] rect, float width, float bottom, bool firstAfterGap)
+        {
+            Visible++;
+            if (repaint <= 0 || repaint > frame || frame - repaint > 1)
+            {
+                // On reacquisition the last rectangle can belong to the
+                // preceding gesture. It never counts towards coverage.
+                if (!firstAfterGap) Invalid++;
+                return;
+            }
+            if (rect == null || rect.Length != 4 || !(rect[0] >= 0f && rect[1] >= 0f && rect[2] > 0f && rect[3] > 0f
+                && rect[0] + rect[2] <= width && rect[1] + rect[3] <= bottom))
+            {
+                Invalid++;
+                return;
+            }
+            Fresh++;
+        }
+    }
+
     /// <summary>
     /// The judgements of the s08-aim-steady scenario that need nothing of the game, as pure rules (offline tests cover
     /// them): what one frame of a sweep is counted as, what a neutral or allowed frame of the vertical aim is, when the

@@ -26,6 +26,44 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void LosingFlyBeforeTheNextPollSettlesOnlyTheReplacedClimb()
+        {
+            foreach (string when in new[] { "before", "retire", "interrupt", "own", "player" })
+            {
+                var leg = new object();
+                var replacement = new object();
+                object running = when == "before" ? replacement : leg;
+                var route = new Trajectory(new[] { new RoutePoint(0, 0, 0), new RoutePoint(8, 0, 0) }, .5f, 4.5f);
+                route.Observe(1, 0, 0, true);
+                route.Observe(1, 4, 0, true);
+                route.RecordWrittenAltitude(2.5f);
+                var cost = new ProgressCharge(16, 8, Speed);
+                cost.ObserveWalk(4 / Speed, Speed);
+                int retirements = 0, interrupts = 0, stops = 0;
+                bool stopped = MagicalDescent.EndOrderAtRemoval(running, running == leg && when != "player", when == "player",
+                    () =>
+                    {
+                        retirements++;
+                        route.EndHeightControl();
+                        float due = cost.DueOnInterruption(route, out float extra);
+                        cost.Charged(extra);
+                        cost.ChargedArrivalWalk(due - extra);
+                        if (when == "retire") running = replacement;
+                    }, () => running, cmd =>
+                    {
+                        Assert.True(cmd == leg && running == leg, "only the original move can be interrupted");
+                        interrupts++;
+                        running = when == "interrupt" ? replacement : null;
+                    }, () => stops++);
+                Assert.True(retirements == 1 && interrupts == (when == "before" || when == "retire" ? 0 : 1), when);
+                Assert.True(stopped == (when == "own" || when == "player") && stops == (stopped ? 1 : 0), when);
+                Near(8f, cost.WalkedMetres + cost.ChargedMetres + cost.ArrivalWalkMetres, .001f, "earned half");
+                Near(0, cost.DueOnInterruption(route, out _), .001f, "no extra debit");
+                route.Observe(1, 8, 0, true);
+                Near(.5f, route.WrittenChangeFraction, .001f, "replacement earns no height");
+            }
+        }
+
         public static void AStopHalfwayOnFourUpFourForwardCostsAboutFourMetres()
         {
             // Pilot on, 4 m forward and 4 m up: base 8 m, walk 4 m, extra 4 m. Halfway: 2 m walked, 2 m charged.
@@ -52,6 +90,29 @@ namespace KingmakerFlight.Tests
             Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "within the extra: no residual");
         }
 
+        public static void AStoppingOverrunAtTheSpellsSpeedIsAbsorbedByTheExtraKeptBack()
+        {
+            // Sprint 13 stage D (native 20261218T225618Z, the gamepad's combined order on the Fly spell): 4.7726 m ahead and
+            // 1 m up at 60 ft (6.096 m/s), quoted 6.7726 m, spent 6.8609 m. The game's walk stops a frame late after the
+            // progress reached the end; at the spell's speed that frame is about 19 cm, more than a fixed 10 cm kept back,
+            // so 8.8 cm were never absorbed. The extra kept back covers the stopping frame at the order's own speed.
+            const float route = 4.7726f, spell = 6.096f;
+            foreach (float speed in new[] { spell, spell * 2f / 3f })
+            {
+                var charge = new ProgressCharge(route + 2f, route, speed);
+                for (int i = 1; i <= 50; i++)
+                {
+                    charge.ObserveWalk(route / 50f / speed, speed);
+                    charge.Charged(charge.DueAt(i / 50f, i / 50f));
+                }
+
+                charge.ObserveWalk(0.188f / speed, speed);
+                charge.Charged(charge.DueAt(1f, 1f, true));
+                Near(route + 2f, charge.WalkedMetres + charge.ChargedMetres, 0.0001f, "the displayed total at " + speed + " m/s");
+                Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "no residual at " + speed + " m/s");
+            }
+        }
+
         public static void ALateWalkTickOnAMultiPieceClimbUsesTheRemainingHoldback()
         {
             // The 40 ft spare case in 20261214T233727Z spent 9.6027 m on a 9.5927 m quote.
@@ -61,7 +122,8 @@ namespace KingmakerFlight.Tests
             float firstWalk = route * 0.975f + 0.04f;
             charge.ObserveWalk(firstWalk / speed, speed);
             charge.Charged(charge.DueAt(0.975f, 0.975f));
-            Near(0.86f, charge.ChargedMetres, 0.0001f, "retain 10 cm from the 96 cm still available");
+            // At 4.064 m/s the extra kept back is 0.05 s of travel, 20.32 cm (at least 10 cm), from the 96 cm still available.
+            Near(0.96f - 4.064f * ProgressCharge.HoldbackSeconds, charge.ChargedMetres, 0.0001f, "retain the stopping frame from the 96 cm still available");
             charge.ObserveWalk((7.1786f - firstWalk) / speed, speed);
             charge.Charged(charge.DueAt(1f, 1f, true));
             Near(route + 1f + bend, charge.WalkedMetres + charge.ChargedMetres + bend, 0.0001f, "spare movement stays with the actor");
@@ -165,6 +227,56 @@ namespace KingmakerFlight.Tests
             charge.Charged(charge.DueAtEnd(route));
             Near(3.65031f, charge.WalkedMetres + charge.ChargedMetres, 0.0001f, "walk plus delivered ascent");
             Near(0f, charge.DueAtEnd(route), 0.0001f, "one charge");
+        }
+
+        private static void InterruptedPrice(float length, float from, float target, float prior, float corner,
+            float written, float walk, float previous, float expected, bool pilot)
+        {
+            var path = new[] { new RoutePoint(0, 0, 0), new RoutePoint(corner, 0, 0), new RoutePoint(corner, 0, length - corner) };
+            float price = pilot ? ManeuverCost.Of(length, from, target, Array.Empty<RouteBend>()).TotalMetres
+                : length + Math.Abs(target - from);
+            // In each case the interrupted tick moved horizontally but never
+            // wrote another height. Supersession also relinquishes the writer.
+            foreach (bool superseded in new[] { false, true })
+            {
+                var route = new Trajectory(path, from, target);
+                route.Observe(1, 0, 0, true);
+                route.Observe(1, prior, 0, true);
+                route.RecordWrittenAltitude(written);
+                if (superseded) route.EndHeightControl();
+                var charge = new ProgressCharge(price, length, Speed);
+                charge.ObserveWalk(walk / Speed, Speed);
+                charge.Charged(previous);
+                Assert.True(!route.ObserveInterruptedStep(1, prior, 0, corner, 0, false, 0.1319f, 0.25f), "no moving shortcut");
+                Assert.True(route.ObserveInterruptedStep(1, prior, 0, corner, 0, true, 0.1319f, 0.25f), "verified waypoint");
+                Near(corner, route.ConfirmedMetres, 0.00001f, "verified step");
+                Near(written, from + (target - from) * route.WrittenChangeFraction, 0.00001f, "no height credit");
+                // Wings ownership is deliberately absent from this decision.
+                float due = charge.DueOnInterruption(route, out float extra);
+                charge.Charged(extra);
+                charge.ChargedArrivalWalk(due - extra);
+                Near(expected, charge.WalkedMetres + charge.ChargedMetres + charge.ArrivalWalkMetres, 0.00001f, "earned base only");
+                Near(0, charge.DueOnInterruption(route, out _), 0.00001f, "no second debit");
+            }
+        }
+
+        public static void InterruptedShallowPilotDescentPaysItsVerifiedWalk() =>
+            InterruptedPrice(5.0044f, 2.5f, 0.5f, 2.4900f, 2.6538f, 1.5049f, 2.5693f, 0, 2.6538f, true);
+
+        public static void InterruptedLateClimbPaysTheUncoveredStepAfterTheLastExtra() =>
+            InterruptedPrice(10, 0.5f, 1.5f, 9.5362f, 9.7f, 1.45362f, 9.6155f, 0.9f, 10.65362f, false);
+
+        public static void InterruptedWalkAlreadyCoveredOrAtAnotherSpeedIsNeverCollectedAgain()
+        {
+            var route = new Trajectory(EightMetres, 2.5f, 0.5f);
+            route.Observe(1, 0, 0, true);
+            route.Observe(1, 2, 0, true);
+            var cost = new ProgressCharge(8, 8, Speed);
+            cost.ObserveWalk(2.05f / Speed, Speed);
+            Near(0, cost.DueOnInterruption(route, out _), 0.00001f, "overrun");
+            var changed = new ProgressCharge(8, 8, Speed);
+            changed.NoteSpeed(Speed * 2);
+            Near(0, changed.DueOnInterruption(route, out _), 0.00001f, "different speed");
         }
 
         public static void StopExactlyAtAnInteriorWaypointUsesTheCompletedLegGuard()

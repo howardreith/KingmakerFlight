@@ -5,6 +5,7 @@ param(
     # The fixture master to load: a file name in the lab's fixtures folder. Omitted: the scenario runner's default.
     [string] $Fixture = '',
     # Third-party mods to load beside Flight; the scenario runner stages them into the copy and verifies them.
+    [string] $WriterRunId = '',
     [ValidateSet('CallOfTheWild')][string[]] $WithMods = @()
 )
 
@@ -16,9 +17,11 @@ param(
 . (Join-Path $PSScriptRoot 'FlightLab.Common.ps1')
 if (-not (Test-GateScenario $Scenario)) { throw "The native gate does not run '$Scenario' (an unknown scenario, or the supervised fixture tool)." }
 if ($Fixture) { Assert-FixtureName $Fixture }
+Assert-TransferPair $Scenario $WriterRunId $Fixture
 & (Join-Path $PSScriptRoot '..\Build.ps1') -Configuration Release
 $scenarios = if ($Scenario -eq 's01a-elevation') { @('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt') } else { @($Scenario) }
 $selection = @{}
+if ($WriterRunId) { $selection.WriterRunId = $WriterRunId }
 if ($Fixture) { $selection.Fixture = $Fixture }
 if ($WithMods.Count -gt 0) { $selection.WithMods = $WithMods }
 
@@ -46,4 +49,15 @@ foreach ($run in $scenarios) {
     }
 }
 if ($failures.Count -gt 0) { throw ($failures -join ' | ') }
+if ($Scenario -cin $script:SaveWriters) {
+    $lab = Get-LabPaths
+    $dir = Join-Path $lab.Evidence $summary.runId
+    Write-JsonFileOnce $lab.Evidence (Join-Path $dir 'writer-receipt.json') ([ordered]@{
+        runId = $summary.runId
+        summary = Get-Sha256 (Join-Path $dir 'run-summary.json')
+        result = Get-Sha256 $resultPath
+        request = Get-Sha256 (Join-Path $dir 'request.json')
+        sha256 = $summary.archive.sha256
+    })
+}
 Write-Host "Native gate passed ($($scenarios -join ', '))."

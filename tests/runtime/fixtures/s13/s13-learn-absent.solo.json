@@ -1,0 +1,140 @@
+{
+ "scenario": "s13-learn-absent",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [],
+  "loadedMods": [
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "absent": true
+ },
+ "checks": [
+  {
+   "name": "save: product absent",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "data": {
+    "requestedMods": [],
+    "loadedMods": [
+     "KingmakerFlightHarness"
+    ],
+    "stagedModsMatch": [],
+    "stackMatchesReceipt": true
+   }
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: load outcome",
+   "passed": true,
+   "data": {
+    "outcome": "refused",
+    "errors": [
+     "Error|engine line",
+     "Error|engine line",
+     "Exception|engine line (LoadGameException, PostLoad, NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Warning|engine line"
+    ]
+   }
+  },
+  {
+   "name": "save: absent load outcome as expected for this stack",
+   "passed": true,
+   "data": {
+    "outcome": "refused",
+    "problem": null,
+    "archiveUnchanged": true,
+    "references": {
+     "party.json": [
+      6,
+      4,
+      0,
+      0
+     ]
+    },
+    "unresolved": [
+     "5c121d81ab314118ae6ef78c45a4fd1a",
+     "eae06c421c3247f0ac74878c44dd27ef"
+    ],
+    "loadGameException": true,
+    "errors": [
+     "Error|engine line",
+     "Error|engine line",
+     "Exception|engine line (LoadGameException, PostLoad, NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Exception|engine line (NullReferenceException, guid)",
+     "Warning|engine line"
+    ]
+   }
+  }
+ ],
+ "trial": {
+  "writer": "20261218T051607Z-s13-learn-write",
+  "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+  "inputSha256": "6872ff1f423aa4c3310d91cc1f3a546da9123dc9b74abf85529f4ebf07b91c0e",
+  "archiveReferences": {
+   "party.json": [
+    6,
+    4,
+    0,
+    0
+   ]
+  },
+  "flightGuidsResolve": false,
+  "unresolvedGuids": [
+   "5c121d81ab314118ae6ef78c45a4fd1a",
+   "eae06c421c3247f0ac74878c44dd27ef"
+  ],
+  "outcome": "refused",
+  "loadErrors": [
+   "Error|engine line",
+   "Error|engine line",
+   "Exception|engine line (LoadGameException, PostLoad, guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Exception|engine line (guid, NullReferenceException)",
+   "Warning|engine line"
+  ],
+  "loadLogCounts": {
+   "warnings": 1,
+   "errors": 2,
+   "exceptions": 6
+  },
+  "loadProblem": "Exception|engine line (LoadGameException, PostLoad, guid, NullReferenceException)",
+  "loadGameException": true,
+  "unresolvedFlightReferences": true,
+  "inputAfterSha256": "a52fea246733e2062ff865a7cdbdd667167e470e932dbf92f2ba56b75fad6074",
+  "countedHash": "a52fea246733e2062ff865a7cdbdd667167e470e932dbf92f2ba56b75fad6074",
+  "archiveUnchanged": true,
+  "archiveComparison": "load counter only",
+  "requests": 0,
+  "prepared": 0,
+  "denied": 0,
+  "refusalProblem": null
+ },
+ "teardown": {
+  "refusedLoad": true,
+  "grounded": true
+ }
+}

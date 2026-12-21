@@ -7,7 +7,9 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
+using Kingmaker.Controllers;
 using Kingmaker.GameModes;
+using Kingmaker.PubSubSystem;
 using Kingmaker.View;
 using Newtonsoft.Json.Linq;
 using Pathfinding;
@@ -167,10 +169,61 @@ namespace KingmakerFlight.RuntimeHarness
                     ["flyer"] = NativeProbe.Unit(flyer, product), ["ally"] = NativeProbe.Unit(ally, product),
                     ["flyerFromSpot"] = HorizontalDistance(flyer.Position, spot), ["partyInArea"] = new JArray(Game.Instance.Player.Party.Where(u => u.IsInGame).Select(u => u.CharacterName)),
                 };
+                yield return ClearWeather(record);
             }
 
             Check("open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
                 chosen != null, record);
+        }
+
+        /// <summary>A buff the open area's weather puts on the party (rain, storm, snow, wind), by its blueprint's name.</summary>
+        internal static bool IsWeatherBuff(string name) =>
+            name == "RainStormBuff" || name == "InsideTheStormBuff";
+
+        /// <summary>The weather buffs a unit carries now (named where a speed is unexpected).</summary>
+        internal static JArray EnvironmentalBuffs(UnitEntityData unit) =>
+            new JArray((unit?.Buffs?.Enumerable ?? Enumerable.Empty<Kingmaker.UnitLogic.Buffs.Buff>()).Select(bf => bf.Blueprint?.name).Where(IsWeatherBuff).Select(n => (object)n).ToArray());
+
+        /// <summary>
+        /// The open area's random weather halves speeds in a storm (runs 20261219T084540Z and the s07-budget run at 01:57Z).
+        /// Test setup, labelled: clear weather is set through the game's own weather state (Player.Weather) with its next
+        /// change pushed a day ahead and the game's weather-change event raised, so the party's weather buffs follow; any weather
+        /// buff that remains is removed. Recorded: the weather before, whether it cleared, the buffs removed and those left.
+        /// </summary>
+        private IEnumerator ClearWeather(JObject record)
+        {
+            var w = new JObject { ["label"] = "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed" };
+            record["weather"] = w;
+            List<UnitEntityData> party = Game.Instance.Player.Party.Where(u => u != null && u.IsInGame).ToList();
+            w["weatherBefore"] = Game.Instance.Player.Weather.CurrentWeather.ToString();
+            w["actualBefore"] = Game.Instance.Player.Weather.ActualWeather.ToString();
+            w["buffsBefore"] = new JArray(party.SelectMany(u => EnvironmentalBuffs(u).Select(n => (object)(u.CharacterName + ":" + (string)n))).ToArray());
+            try
+            {
+                Game.Instance.Player.Weather.CurrentWeather = InclemencyType.Clear;
+                Game.Instance.Player.Weather.NextWeatherChange = Game.Instance.TimeController.GameTime + TimeSpan.FromDays(1);
+                EventBus.RaiseEvent<IWeatherChangeHandler>(h => h.OnWeatherChange());
+            }
+            catch (Exception e)
+            {
+                w["error"] = e.GetType().Name + ": " + e.Message;
+            }
+
+            yield return Seconds(0.5f);
+            w["weatherCleared"] = Game.Instance.Player.Weather.ActualWeather == InclemencyType.Clear;
+            var removed = new JArray();
+            foreach (UnitEntityData u in party)
+            {
+                foreach (Kingmaker.UnitLogic.Buffs.Buff bf in u.Buffs.Enumerable.Where(x => IsWeatherBuff(x.Blueprint?.name)).ToList())
+                {
+                    removed.Add(u.CharacterName + ":" + bf.Blueprint.name);
+                    bf.Remove();
+                }
+            }
+
+            w["buffsRemoved"] = removed;
+            yield return Frames(3);
+            w["buffsAfter"] = new JArray(party.SelectMany(u => EnvironmentalBuffs(u).Select(n => (object)(u.CharacterName + ":" + (string)n))).ToArray());
         }
 
         private IEnumerator OpenSurvey(UnitEntityData flyer, UnitEntityData ally)

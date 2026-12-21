@@ -94,6 +94,7 @@ namespace KingmakerFlight.Core
 
         /// <summary>Unique for each flight (each takeoff), never reused: a later flight on the same source differs.</summary>
         public long Serial { get; }
+        internal readonly FlightRevision Revision = new FlightRevision();
 
         internal FlightRecord(IFlightBody body, float baseline)
         {
@@ -256,6 +257,7 @@ namespace KingmakerFlight.Core
         // The one place a record enters (or changes its reason within) the releasing state.
         private void MarkReleasing(FlightRecord record, ReleaseReason reason)
         {
+            record.Revision.Invalidate();
             record.Releasing = reason;
             if (record.ReleaseStartAnnounced) return;
             record.ReleaseStartAnnounced = true;
@@ -359,6 +361,7 @@ namespace KingmakerFlight.Core
             // A write on the unit a takeoff is preparing (not yet owned): that takeoff's carrier check no longer holds.
             if (takeoffCandidate != null && string.Equals(takeoffCandidate, unitId, StringComparison.Ordinal)) candidateWritten = true;
             if (!owned.TryGetValue(unitId, out FlightRecord record)) return;
+            record.Revision.Invalidate();
             ForeignWritesObserved++;
             if (!record.ForeignWriteSeen.HasValue) record.ForeignWriteSeen = value;
         }
@@ -522,7 +525,7 @@ namespace KingmakerFlight.Core
             // The exact source the takeoff would be granted for (a source a quote has seen but not yet bound is checked when
             // the command binds it).
             if (source != null && source != PreviewSource && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
-            return null;
+            return (body as IFloorClearance)?.CheckHeight(altitude);
         }
 
         /// <summary>
@@ -548,7 +551,7 @@ namespace KingmakerFlight.Core
             if (!record.Body.Exists || record.Body.NativeWriterActive || !record.Body.CanPlace || record.Faulted) return "the unit's flight was released";
             bool? ours = HoldsOurValueNow(record);
             if (!ours.HasValue) return UnreadableHeight;
-            return ours.Value ? null : "the unit's flight was released";
+            return ours.Value ? (record.Body as IFloorClearance)?.CheckHeight(altitude) : "the unit's flight was released";
         }
 
         /// <summary>
@@ -566,7 +569,7 @@ namespace KingmakerFlight.Core
             if (record.PlacementPending) return null;
             bool? ours = HoldsOurValueNow(record);
             if (!ours.HasValue) return UnreadableHeight;
-            return ours.Value ? null : AnotherEffectEnded;
+            return ours.Value ? (record.Body as IFloorClearance)?.CheckLanding() : AnotherEffectEnded;
         }
 
         /// <summary>
@@ -618,6 +621,8 @@ namespace KingmakerFlight.Core
                 // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
                 // writer's height (and NaN is never ground).
                 if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+                string floorRefusal = (body as IFloorClearance)?.CheckHeight(altitude);
+                if (floorRefusal != null) return floorRefusal;
                 // The exact source this takeoff was granted for, re-checked after the carrier read (and any hook in it).
                 if (source != null && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
                 // A native writer started by a hook in that lookup.
@@ -632,6 +637,8 @@ namespace KingmakerFlight.Core
                 takeoffCandidate = null;
             }
 
+            // Pro S12 F4: a save begun before this flight cannot account for it.
+            SaveCustody.Acquiring();
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
@@ -676,9 +683,22 @@ namespace KingmakerFlight.Core
         public const string SourceEndedDuring = "the flight source ended during the command; the unit is released";
 
         /// <summary>Changes an owned unit's altitude within limits. Returns null on success, otherwise the refusal.</summary>
-        public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude), NestedCommand);
+        public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, false), NestedCommand);
 
-        private string SetAltitude(IFlightBody body, float altitude)
+        /// <summary>
+        /// The owner's height write for a magical descent (Sprint 13 stage C): as <see cref="TrySetAltitude"/>, with every
+        /// guard (ownership, the source, the floor, another writer), except that it may go below the player's minimum height,
+        /// down to the ground, so the descent is continuous to contact. Never used for an order or a key.
+        /// </summary>
+        public string TryDescendTo(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, true), NestedCommand);
+
+        /// <summary><see cref="TryDescendTo"/>'s answer when the floor's clearance is reached below the minimum height: contact.</summary>
+        public const string DescentContact = "the ground is reached";
+
+        /// <summary>The height below which a magical descent's floor-clearance refusal is contact (one frame's step and more).</summary>
+        public const float DescentContactMetres = 0.15f;
+
+        private string SetAltitude(IFlightBody body, float altitude, bool descent)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
             // A latched loss, or the exact source no longer active after the command's preparation: the free release, and
@@ -689,8 +709,16 @@ namespace KingmakerFlight.Core
                 return SourceEndedDuring;
             }
 
-            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (descent ? altitude < 0f || altitude > Limits.Maximum : !Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
+            string floorRefusal = (record.Body as IFloorClearance)?.CheckHeight(altitude);
+            // A magical descent's write within a few centimetres of the support that the floor's clearance refuses has reached
+            // the ground only when the landing there is itself verified (the support under the character, nothing in the way of
+            // its placement); a general obstruction, or a missing or unsafe floor at any height, is a refusal like any other
+            // (Codex R1-F6).
+            if (floorRefusal != null)
+                return descent && altitude <= DescentContactMetres && floorRefusal == FloorSafety.Blocked && (record.Body as IFloorClearance)?.CheckLanding() == null
+                    ? DescentContact : floorRefusal;
             // Re-checked at the write boundary: a hook in the carrier read may have ended the source without calling Flight
             // (Codex round 16).
             if (SourceGone(record))
@@ -802,6 +830,21 @@ namespace KingmakerFlight.Core
                     }
                 }
 
+                // Only a voluntary descent needs a fresh corridor. ReleaseAll,
+                // source loss, a delayed write and a foreign takeover keep their
+                // existing restoration contract and never buy a new descent.
+                if (carrierRead.HasValue && record.HoldsOurValue(carrierRead.Value)
+                    && !record.ForeignWriteSeen.HasValue && record.Body is IFloorClearance floor
+                    && record.Body.Exists && !record.Body.NativeWriterActive)
+                {
+                    lost = floor.CheckLanding();
+                    if (lost != null)
+                    {
+                        charge?.Cancel();
+                        return false;
+                    }
+                }
+
                 record.Charge = charge;
                 // The restore uses that one read (Codex round 5): no second read can fail after the landing is committed.
                 bool done = Release(record, ReleaseReason.Landed, carrierRead) == ReleaseOutcome.Restored;
@@ -864,6 +907,7 @@ namespace KingmakerFlight.Core
                 // Flight's own ground store had already taken effect then; unknown when the carrier could not be read.
                 if (!record.SourceLossLatched)
                 {
+                    record.Revision.Invalidate();
                     record.SourceLossLatched = true;
                     record.LatchedGroundStore = record.PlacementPending ? true : GroundStoreTookEffect(record);
                 }
@@ -1297,18 +1341,20 @@ namespace KingmakerFlight.Core
                 }
             }
 
-            if (!body.CanPlace)
-            {
-                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for the unit to return to the scene");
-                return ReleaseOutcome.Pending;
-            }
-
             float current;
-            try { current = body.NativeHeight; }
+            bool canPlace;
+            try
+            {
+                // A replacement can be ineligible precisely because a foreign
+                // writer set a nonzero height. Ownership is independent of
+                // having a view on which we can finish our own restoration.
+                current = body.NativeHeight;
+                canPlace = current == record.Altitude && !record.ForeignWriteSeen.HasValue && body.CanPlace;
+            }
             catch (Exception exception)
             {
                 // Unreadable before placement (Codex round 7): pending, with the restore (and any settled charge) kept.
-                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier read before placement failed: " + exception.Message);
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; placement state unreadable: " + exception.Message);
                 return ReleaseOutcome.Pending;
             }
 
@@ -1319,6 +1365,12 @@ namespace KingmakerFlight.Core
                 Forget(record);
                 Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + record.ForeignDetail(current) + ") before placement, left unchanged");
                 return ReleaseOutcome.Yielded;
+            }
+
+            if (!canPlace)
+            {
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for the unit to return to the scene");
+                return ReleaseOutcome.Pending;
             }
 
             try
@@ -1345,6 +1397,7 @@ namespace KingmakerFlight.Core
         /// </summary>
         private bool Apply(FlightRecord record, float altitude)
         {
+            record.Revision.Invalidate();
             float carrier = CarrierValue(altitude);
             record.UnknownWrite = carrier;
             try
@@ -1377,6 +1430,7 @@ namespace KingmakerFlight.Core
         /// <summary>Removes a finished record; a landing charge still pending (the descent did not happen) is cancelled.</summary>
         private void Forget(FlightRecord record)
         {
+            record.Revision.Invalidate();
             owned.Remove(record.Body.Id);
             record.Charge?.Cancel();
         }

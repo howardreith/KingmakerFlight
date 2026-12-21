@@ -44,8 +44,12 @@ namespace KingmakerFlight.RuntimeHarness
         private string SourceLostReleaseSince(UnitEntityData flyer, long cursor) =>
             NewEvents(cursor).FirstOrDefault(e => e.Contains(" released " + flyer.UniqueId + " ") && e.EndsWith("(SourceLost)", StringComparison.Ordinal));
 
-        /// <summary>Runs <paramref name="body"/> with the flight-source watch on its flyers and adds the required "flight source" check.</summary>
-        private IEnumerator WithSourceWatch(IEnumerator body, UnitEntityData a, UnitEntityData b)
+        /// <summary>
+        /// Runs <paramref name="body"/> with the flight-source watch on its flyers and adds the required "flight source" check.
+        /// With <paramref name="spellBuff"/> (Sprint 13 D round 3) the flyers fly on the Fly spell: no Wings may be granted and
+        /// every takeoff must be bound to that stack's Fly buff (the name it gives once the body has run).
+        /// </summary>
+        private IEnumerator WithSourceWatch(IEnumerator body, UnitEntityData a, UnitEntityData b, Func<string> spellBuff = null)
         {
             var record = new JObject();
             result["flightSource"] = record;
@@ -132,6 +136,8 @@ namespace KingmakerFlight.RuntimeHarness
                         takeoffs.Add(new JObject
                         {
                             ["frame"] = Time.frameCount, ["unit"] = unit.CharacterName, ["activeSource"] = active?.Blueprint?.name, ["boundSource"] = boundBuff?.Blueprint?.name,
+                            ["recipientId"] = unit.UniqueId,
+                            ["effectInstance"] = boundBuff == null ? null : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(boundBuff).ToString(),
                             ["binding"] = binding, ["activeIsBoundInstance"] = active != null && ReferenceEquals(active, boundBuff),
                             ["activeOwnedByFlyer"] = active != null && ReferenceEquals(active.Owner?.Unit, unit),
                             ["otherFlyerActiveSource"] = otherActive?.Blueprint?.name, ["otherFlyerActiveIsThisBinding"] = otherActive != null && ReferenceEquals(otherActive, boundBuff),
@@ -163,10 +169,17 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["bound"] = counts["bound"], ["lost"] = counts["lost"], ["foreign"] = counts["foreign"], ["substituted"] = counts["substituted"], ["unbound"] = counts["unbound"],
             };
-            bool grantsOk = wingsGrants.Count >= 1 && wingsGrants.All(g => (bool?)g["failed"] == false);
-            bool takeoffsOk = takeoffs.Count >= 1 && takeoffs.All(t => (bool?)t["bound"] == true && (bool?)t["otherFlyerActiveIsThisBinding"] == false);
+            string spell = spellBuff?.Invoke();
+            record["spellBuff"] = spell;
+            bool grantsOk = spellBuff != null ? wingsGrants.Count == 0 && spell != null : wingsGrants.Count >= 1 && wingsGrants.All(g => (bool?)g["failed"] == false);
+            bool takeoffsOk = takeoffs.Count >= 1 && takeoffs.All(t => (bool?)t["bound"] == true && (bool?)t["otherFlyerActiveIsThisBinding"] == false
+                && (spellBuff == null || (string)t["boundSource"] == spell));
             bool lossesOk = losses.All(l => (bool?)l["completed"] == true);
-            Check("flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+            if (spellBuff != null)
+                Check("flight source: the developer override off; no Wings granted; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's " + (spell ?? "(no spell)") + "; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+                    !product.AllowUnsourcedFlight && SourceWatchProbe.Failure == null && grantsOk && takeoffsOk && counts["unbound"] == 0 && counts["foreign"] == 0
+                        && counts["substituted"] == 0 && lossesOk, record);
+            else Check("flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
                 !product.AllowUnsourcedFlight && SourceWatchProbe.Failure == null && grantsOk && takeoffsOk && counts["unbound"] == 0 && counts["foreign"] == 0
                     && counts["substituted"] == 0 && lossesOk, record);
         }

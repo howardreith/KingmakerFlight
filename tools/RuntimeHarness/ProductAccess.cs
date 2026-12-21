@@ -95,6 +95,92 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string[] FlightSourcesReport() => (string[])api.GetMethod("FlightSourcesReport").Invoke(null, null);
 
+        private object Static(string name) => api.GetProperty(name, BindingFlags.Public | BindingFlags.Static).GetValue(null, null);
+
+        /// <summary>Sprint 13: the Fly spell's state at library load (see FlightApi.FlySpellStatus and its neighbours).</summary>
+        public string FlySpellStatus => (string)Static("FlySpellStatus");
+
+        public string FlySpellRegistration => (string)Static("FlySpellRegistration");
+
+        public bool SpellFlightOption => (bool)Static("SpellFlightOption");
+        public bool? SpellOptionInFile => (bool?)api.GetProperty("SpellOptionInFile").GetValue(null, null);
+
+        public bool FlySpellOffered => (bool)Static("FlySpellOffered");
+
+        public string[] FlySpellOfferLists => (string[])Static("FlySpellOfferLists");
+
+        public string[] FlySpellListOwners => (string[])Static("FlySpellListOwners");
+
+        public string SetSpellFlightOption(bool on) => (string)Call("SetSpellFlightOption", on);
+
+        public bool CallOfTheWildFlyVerified => (bool)Static("CallOfTheWildFlyVerified");
+
+        public string[] FlySpellListed => (string[])Static("FlySpellListed");
+
+        public string[] FlySpellUnlisted => (string[])Static("FlySpellUnlisted");
+
+        public string FlySpellAbilityGuid => (string)Static("FlySpellAbilityGuid");
+
+        public string FlySpellHooks => (string)Static("FlySpellHooks");
+
+        public bool FlySpellTextPresent => (bool)Static("FlySpellTextPresent");
+
+        public string ExistingFly => (string)Static("ExistingFly");
+
+        public string ExistingFlyFacts => (string)Static("ExistingFlyFacts");
+
+        public string[] FlyEffects(UnitEntityData unit) => (string[])Call("FlyEffects", unit);
+
+        public bool FlyEffectIsFlightSource(UnitEntityData unit) => (bool)Call("FlyEffectIsFlightSource", unit);
+
+        public string FlyCommandShown(UnitEntityData unit) => (string)Call("FlyCommandShown", unit);
+
+        public string FlyDescentLast => (string)Static("FlyDescentLast");
+
+        public int FlyDescentMovesRefused => (int)Static("FlyDescentMovesRefused");
+
+        public int FlyDescentReleasedHelpless => (int)Static("FlyDescentReleasedHelpless");
+
+        public int FlyDescentCompulsoryMovesKept => (int)Static("FlyDescentCompulsoryMovesKept");
+
+        public bool FlyDescending(UnitEntityData unit) => (bool)Call("FlyDescending", unit);
+
+        public int[] FlyEndsSeen => (int[])Static("FlyEndsSeen");
+
+        public int AimLegCount => (int)Static("AimLegCount");
+
+        public string ClickFlyCommand(UnitEntityData unit) => (string)Call("ClickFlyCommand", unit);
+
+        public string StoreFlyCommandForTest(UnitEntityData unit, int index) => (string)Call("StoreFlyCommandForTest", unit, index);
+
+        public int FlyCommandStoresRefused => (int)Static("FlyCommandStoresRefused");
+
+        public string FlyCommandLastClick => (string)Static("FlyCommandLastClick");
+
+        public int FlyCommandDropsRefused => (int)Static("FlyCommandDropsRefused");
+
+        public int FlyCommandPlace(UnitEntityData unit, out bool overlay)
+        {
+            var args = new object[] { unit, false };
+            int place = (int)api.GetMethod("FlyCommandPlace").Invoke(null, args);
+            overlay = (bool)args[1];
+            return place;
+        }
+
+        public int PanelStaleTermConfirmations => (int)Static("PanelStaleTermConfirmations");
+
+        public bool FlySpellFlightAdmitted => (bool)Static("FlySpellFlightAdmitted");
+
+        public string OrderTermsOf(UnitEntityData unit) => (string)Call("OrderTermsOf", unit);
+
+        public float FlightSpeedOf(UnitEntityData unit) => (float)Call("FlightSpeedOf", unit);
+
+        public bool FlyingOnSpell(UnitEntityData unit) => (bool)Call("FlyingOnSpell", unit);
+
+        public int? FlySpellSpeedFeet(UnitEntityData unit) => (int?)Call("FlySpellSpeedFeet", unit);
+
+        public string FlyCheckModifier(UnitEntityData unit) => (string)Call("FlyCheckModifier", unit);
+
         public string[] FlightSourceToggles() => (string[])api.GetMethod("FlightSourceToggles").Invoke(null, null);
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
@@ -217,7 +303,6 @@ namespace KingmakerFlight.RuntimeHarness
         public int HoverPoseRigs => (int)api.GetProperty("HoverPoseRigs").GetValue(null, null);
 
         public string HoverPoseBoneOwnership(UnitEntityData unit) => (string)Call("HoverPoseBoneOwnership", unit);
-
 
         /// <summary>The product's developer override (see FlightApi.AllowUnsourcedFlight).</summary>
         public bool AllowUnsourcedFlight
@@ -368,6 +453,10 @@ namespace KingmakerFlight.RuntimeHarness
         public string WingsActionStatus => (string)api.GetProperty("WingsActionStatus").GetValue(null, null);
 
         public int WingsClicksHandled => (int)api.GetProperty("WingsClicksHandled").GetValue(null, null);
+
+        /// <summary>Clicks the Fly command handled (its own counter, read from the product's type: a fresh click is counted even when its text repeats).</summary>
+        public int FlyCommandClicksHandled =>
+            (int)api.Assembly.GetType("KingmakerFlight.Native.FlyActionBar", true).GetProperty("ClicksHandled", BindingFlags.Public | BindingFlags.Static).GetValue(null, null);
 
         public string WingsLastClick => (string)api.GetProperty("WingsLastClick").GetValue(null, null);
 

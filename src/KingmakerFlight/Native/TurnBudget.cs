@@ -19,7 +19,8 @@ namespace KingmakerFlight.Native
 
         public float RemainingSeconds(string unitId) => Acting(unitId)?.GetRemainingTime() ?? 0f;
 
-        public float SpeedMetresPerSecond(string unitId) => Acting(unitId)?.Unit.CurrentSpeedMps ?? 0f;
+        // The flight's own speed: the Fly spell's, also for its takeoff from the ground (Codex R1-F1); otherwise the unit's.
+        public float SpeedMetresPerSecond(string unitId) { var turn = Acting(unitId); return turn == null ? 0f : FlightApi.FlightSpeedMps(turn.Unit); }
 
         public void Spend(string unitId, float seconds)
         {

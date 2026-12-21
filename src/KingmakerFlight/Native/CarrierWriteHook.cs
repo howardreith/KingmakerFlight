@@ -175,6 +175,7 @@ namespace KingmakerFlight.Native
             try
             {
                 CallsObserved++;
+                FlightPersistence.Observe(__instance, value);
                 FlightApi.ObserveCarrierWrite(__instance, value);
             }
             catch (Exception)

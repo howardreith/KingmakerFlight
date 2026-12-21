@@ -1,0 +1,839 @@
+{
+ "scenario": "s13-air-absent-write",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [
+   "CallOfTheWild"
+  ],
+  "loadedMods": [
+   "CallOfTheWild",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [
+   {
+    "id": "CallOfTheWild",
+    "version": "1.14.4c-2.1",
+    "active": true,
+    "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedLocation": "<path>",
+    "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedMvid": "u5",
+    "stagedMvid": "u5",
+    "matchesReceipt": true
+   }
+  ],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "absent": true
+ },
+ "checks": [
+  {
+   "name": "save: product absent",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "data": {
+    "requestedMods": [
+     "CallOfTheWild"
+    ],
+    "loadedMods": [
+     "CallOfTheWild",
+     "KingmakerFlightHarness"
+    ],
+    "stagedModsMatch": [
+     {
+      "id": "CallOfTheWild",
+      "version": "1.14.4c-2.1",
+      "active": true,
+      "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+      "loadedLocation": "<path>",
+      "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+      "loadedMvid": "u5",
+      "stagedMvid": "u5",
+      "matchesReceipt": true
+     }
+    ],
+    "stackMatchesReceipt": true
+   }
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: cold grounded companion",
+   "passed": true,
+   "data": {
+    "unit": "u8",
+    "frame": 494,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 18.75,
+    "y": 1.4084,
+    "z": 9.75,
+    "view": [
+     18.75,
+     1.4084,
+     9.75
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": null,
+    "orders": null,
+    "checks": null,
+    "pose": null,
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 494,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 1.40839732,
+    "z": 10.75,
+    "view": [
+     20.25,
+     1.4084,
+     10.75
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": null,
+    "orders": null,
+    "checks": null,
+    "pose": null,
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: walk away",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: grounded companion",
+   "passed": true,
+   "data": {
+    "unit": "u8",
+    "frame": 558,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 18.75,
+    "y": 1.4084,
+    "z": 9.75,
+    "view": [
+     18.75,
+     1.4084,
+     9.75
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": null,
+    "orders": null,
+    "checks": null,
+    "pose": null,
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 558,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.24744,
+    "y": 1.40839744,
+    "z": 8.765598,
+    "view": [
+     20.2474,
+     1.4084,
+     8.7656
+    ],
+    "carrier": 0.0,
+    "support": 1.4083972,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": null,
+    "orders": null,
+    "checks": null,
+    "pose": null,
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 671,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.24744,
+    "y": 1.40839744,
+    "z": 8.765598,
+    "view": [
+     20.2474,
+     1.4084,
+     8.7656
+    ],
+    "carrier": 0.0,
+    "support": 1.4083972,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": null,
+    "orders": null,
+    "checks": null,
+    "pose": null,
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "data": {
+    "file": "Manual_2_FLIGHT_S13_AIR_RETURN.zks",
+    "sha256": "daca77ef35a0ccb489662d42ca9e6e50443b0db3e83088ba40c1a663a7d69605",
+    "bytes": 469430,
+    "problem": null,
+    "frame": 671
+   }
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "data": null
+  }
+ ],
+ "trial": {
+  "writer": "20261220T053024Z-s13-air-write",
+  "harness": "7c40f0000aaada207295f3d096e79a4c1159ff49f3b51df5aa3772736d2e466e",
+  "inputSha256": "92658e1163cec38fdaf7cf6f7b41b19d657d2f580ab5e60dc708c8e5c472c717",
+  "first": {
+   "unit": "u1",
+   "frame": 494,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.40839732,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.4084,
+    10.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true
+  },
+  "companion": {
+   "unit": "u3",
+   "frame": 494,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 1.410604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    1.4106,
+    17.625
+   ],
+   "carrier": 0.0,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true
+  },
+  "third": {
+   "unit": "u8",
+   "frame": 558,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 18.75,
+   "y": 1.4084,
+   "z": 9.75,
+   "view": [
+    18.75,
+    1.4084,
+    9.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true
+  },
+  "countedHash": "e811a6aacef1186148c71071b3a6b20a1d17ec0f5543c3f757dd7237daec0d65",
+  "idle": {
+   "unit": "u1",
+   "frame": 504,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 1.40839732,
+   "z": 10.75,
+   "view": [
+    20.25,
+    1.4084,
+    10.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true
+  },
+  "stateRule": "archive-v1",
+  "dRound": 4,
+  "inputState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:43.2460000",
+   "units": [
+    {
+     "unit": "u1",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     },
+     "previous": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     }
+    },
+    {
+     "unit": "u3",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:38.8990000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "loadedAt": {
+   "gameTime": "12:00:44.0410000",
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:38.8990000",
+     "secondsLeft": 294.858,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "unrelatedAtLoad": {
+   "ids": {
+    "recipient": "u1",
+    "companion": "u3",
+    "wizard": "u8"
+   },
+   "party": [
+    "recipient",
+    "companion",
+    "wizard"
+   ],
+   "spells": {
+    "recipient": [],
+    "companion": [],
+    "wizard": [
+     "WizardSpellbook|0|0c852a2405dd9f14a8bbcfaf245ff823",
+     "WizardSpellbook|0|55f14bc84d7c85446b07a1b5dd6b2b4c",
+     "WizardSpellbook|0|16e23c7a8ae53cc42a93066d19766404",
+     "WizardSpellbook|0|95f206566c5261c42aa5b3e7e0d1e36c",
+     "WizardSpellbook|0|9af2ab69df6538f4793b2f9c3cc85603",
+     "WizardSpellbook|0|7bc8e27cba24f0e43ae64ed201ad5785",
+     "WizardSpellbook|0|5bf3315ce1ed4d94e8805706820ef64d",
+     "WizardSpellbook|0|652739779aa05504a9ad5db1db6d02ae",
+     "WizardSpellbook|0|f0f8e5b9808f44e4eadd22b138131d52",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|available",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|spent"
+    ]
+   },
+   "toolbar": {
+    "recipient": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
+     "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "companion": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "2|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "3|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "wizard": [
+     "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|ok|bound|uses 0",
+     "1|MechanicActionBarSlotMemorizedSpell|9e1ad5d6f87d19e4d8883d63a6e35568|ok|bound|uses 1",
+     "2|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ]
+   },
+   "flightActions": {
+    "recipient": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    },
+    "companion": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": [
+      "b00344e4b4134bb42a374ad8971392fd|AbilityWingsDraconicRed|on"
+     ]
+    },
+    "wizard": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    }
+   }
+  },
+  "effectAfterLoad": [],
+  "walk": {
+   "unit": "u1",
+   "frame": 552,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.24744,
+   "y": 1.40839744,
+   "z": 8.765598,
+   "view": [
+    20.2474,
+    1.4084,
+    8.7656
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true,
+   "target": [
+    20.25,
+    1.4084,
+    8.75
+   ],
+   "distance": 1.98440337,
+   "endError": 0.01580692,
+   "finished": true
+  },
+  "before": {
+   "unit": "u1",
+   "frame": 558,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.24744,
+   "y": 1.40839744,
+   "z": 8.765598,
+   "view": [
+    20.2474,
+    1.4084,
+    8.7656
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true
+  },
+  "other": {
+   "unit": "u3",
+   "frame": 558,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 1.410604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    1.4106,
+    17.625
+   ],
+   "carrier": 0.0,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true
+  },
+  "liveAtSave": {
+   "gameTime": "12:00:45.6160000",
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:38.8990000",
+     "secondsLeft": 293.28299999999996,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "unrelatedAtSave": {
+   "ids": {
+    "recipient": "u1",
+    "companion": "u3",
+    "wizard": "u8"
+   },
+   "party": [
+    "recipient",
+    "companion",
+    "wizard"
+   ],
+   "spells": {
+    "recipient": [],
+    "companion": [],
+    "wizard": [
+     "WizardSpellbook|0|0c852a2405dd9f14a8bbcfaf245ff823",
+     "WizardSpellbook|0|55f14bc84d7c85446b07a1b5dd6b2b4c",
+     "WizardSpellbook|0|16e23c7a8ae53cc42a93066d19766404",
+     "WizardSpellbook|0|95f206566c5261c42aa5b3e7e0d1e36c",
+     "WizardSpellbook|0|9af2ab69df6538f4793b2f9c3cc85603",
+     "WizardSpellbook|0|7bc8e27cba24f0e43ae64ed201ad5785",
+     "WizardSpellbook|0|5bf3315ce1ed4d94e8805706820ef64d",
+     "WizardSpellbook|0|652739779aa05504a9ad5db1db6d02ae",
+     "WizardSpellbook|0|f0f8e5b9808f44e4eadd22b138131d52",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|available",
+     "WizardSpellbook|1|9e1ad5d6f87d19e4d8883d63a6e35568|spent"
+    ]
+   },
+   "toolbar": {
+    "recipient": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|ok",
+     "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "companion": [
+     "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|ok",
+     "1|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "2|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "3|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ],
+    "wizard": [
+     "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|ok|bound|uses 0",
+     "1|MechanicActionBarSlotMemorizedSpell|9e1ad5d6f87d19e4d8883d63a6e35568|ok|bound|uses 1",
+     "2|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|ok",
+     "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|ok",
+     "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|ok",
+     "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|ok"
+    ]
+   },
+   "flightActions": {
+    "recipient": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    },
+    "companion": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": [
+      "b00344e4b4134bb42a374ad8971392fd|AbilityWingsDraconicRed|on"
+     ]
+    },
+    "wizard": {
+     "actions": [],
+     "count": 0,
+     "wingsHeld": []
+    }
+   }
+  },
+  "after": {
+   "unit": "u1",
+   "frame": 671,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.24744,
+   "y": 1.40839744,
+   "z": 8.765598,
+   "view": [
+    20.2474,
+    1.4084,
+    8.7656
+   ],
+   "carrier": 0.0,
+   "support": 1.4083972,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": null,
+   "orders": null,
+   "checks": null,
+   "pose": null,
+   "hint": null,
+   "ok": true
+  },
+  "frames": 9,
+  "settled": true,
+  "archive": {
+   "file": "Manual_2_FLIGHT_S13_AIR_RETURN.zks",
+   "sha256": "daca77ef35a0ccb489662d42ca9e6e50443b0db3e83088ba40c1a663a7d69605",
+   "bytes": 469430,
+   "problem": null,
+   "frame": 671
+  },
+  "savedState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:45.6160000",
+   "units": [
+    {
+     "unit": "u1",
+     "found": true,
+     "flyHeight": 0.0,
+     "position": {
+      "x": 20.24744,
+      "y": 1.40839744,
+      "z": 8.765598
+     },
+     "previous": {
+      "x": 20.24744,
+      "y": 1.40839744,
+      "z": 8.765598
+     }
+    },
+    {
+     "unit": "u3",
+     "found": true,
+     "flyHeight": 0.0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "caster": "u8",
+     "casterLevel": 5,
+     "endTime": "12:05:38.8990000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "u8",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "requests": 1,
+  "prepared": 1,
+  "denied": 0,
+  "loadErrors": []
+ },
+ "teardown": {
+  "participants": [
+   {
+    "unit": "u1",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "foreignCheck": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "support": 1.4083972,
+    "aboveSupport": 2.38418579e-07,
+    "viewAboveSupport": 2.38418579e-07,
+    "supported": true,
+    "grounded": true,
+    "verifiedFrame": 676
+   },
+   {
+    "unit": "u3",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "foreignCheck": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "support": 1.410604,
+    "aboveSupport": 0.0,
+    "viewAboveSupport": 0.0,
+    "supported": true,
+    "grounded": true,
+    "verifiedFrame": 676
+   },
+   {
+    "unit": "u8",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "foreignCheck": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "support": 1.40839732,
+    "aboveSupport": 2.74181366e-06,
+    "viewAboveSupport": 2.74181366e-06,
+    "supported": true,
+    "grounded": true,
+    "verifiedFrame": 676
+   }
+  ],
+  "readParty": "done",
+  "pausedAtStart": false,
+  "waitedSeconds": 0.0,
+  "pauseUndone": false,
+  "restorePause": "done",
+  "paused": false,
+  "verifyPause": "done",
+  "verifyFlyer": "done",
+  "verifyProduct": "done",
+  "grounded": true
+ },
+ "stages": []
+}

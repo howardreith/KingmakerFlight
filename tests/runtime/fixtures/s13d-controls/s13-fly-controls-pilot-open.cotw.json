@@ -1,0 +1,2015 @@
+{
+ "scenario": "s13-fly-controls-pilot-open",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [
+   "CallOfTheWild"
+  ],
+  "loadedMods": [
+   "CallOfTheWild",
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [
+   {
+    "id": "CallOfTheWild",
+    "version": "1.14.4c-2.1",
+    "active": true,
+    "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedLocation": "<path>",
+    "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedMvid": "u6",
+    "stagedMvid": "u6",
+    "matchesReceipt": true
+   }
+  ],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "8899a00430e857e3729402a9a216b125589e7f2d7e2468e5db91313a6543edfc",
+  "active": true,
+  "destinationControlsAtLoad": false,
+  "pilotAtLoad": false,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "data": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7211013,
+      "modelBoundsMaxY": 2.73515368,
+      "modelLowestAboveSurface": -0.131540656
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.697769,
+      "modelBoundsMaxY": 2.65933943,
+      "modelLowestAboveSurface": -0.1361143
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Clear",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
+    }
+   }
+  },
+  {
+   "name": "fly controls setup: a Wizard's Fly on the wingless main character at caster level 5 (one effect, its caster the Wizard), the recipient still on the ground",
+   "passed": true,
+   "data": {
+    "pilot": true,
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u8|5|299.12|True|False|True|True|-137781632"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "caster": "u8",
+    "recipient": "u1",
+    "effects": [
+     "CallOfTheWild|FlyBuff|u8|5|299.12|True|False|True|True|-137781632"
+    ],
+    "grantedWings": 0,
+    "groundedAfterCast": true,
+    "dRound": 4
+   }
+  },
+  {
+   "name": "destination takeoff: one ground PageUp, one key command, no extra plan, roll or submit claim",
+   "passed": true,
+   "data": {
+    "grounded": true,
+    "ordinaryExploration": true,
+    "firstReaderEdges": 1,
+    "handled": 1,
+    "altitude": 0.5,
+    "explicitAfterRelease": false,
+    "targetAfterRelease": null,
+    "enterFree": true,
+    "ordersAfterEnter": 0,
+    "rolls": 0,
+    "escapeFree": true,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination exploration: the accepted level order shows only confirmation until deliberate intent",
+   "passed": true,
+   "data": {
+    "level": "MoveOnly",
+    "start": 0.5,
+    "allowed": true,
+    "height": 0.5,
+    "routeLine": 0,
+    "confirmation": true,
+    "frameDelta": 1,
+    "nextPreview": null,
+    "nextLabel": null,
+    "nextConfirmation": true,
+    "quiet": true,
+    "deliberatePreview": "refused",
+    "deliberateLabel": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+    "markerEnd": "the order is over",
+    "error": 0.0482868552,
+    "altitude": 0.5,
+    "orders": 1,
+    "moves": 1,
+    "frames": 29,
+    "bytes": 1832666,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination height hint: airborne PageUp previews over the flyer and minimum PageDown names the active controls",
+   "passed": true,
+   "data": {
+    "freshTarget": 1.5,
+    "sequence": "VerticalOnly",
+    "neutral": "neutral",
+    "hint": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination fallback: the original Page keys still work when aim readiness fails",
+   "passed": true,
+   "data": {
+    "enabledBefore": true,
+    "effectiveWithAimUnavailable": false,
+    "up": 1.5,
+    "down": 0.5,
+    "commands": 2,
+    "enabledAfter": true,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "combat glide setup: the pilot on, A unarmoured on the Fly spell with an open straight course, native turn-based combat on A's turn",
+   "passed": true,
+   "data": {
+    "pilot": true,
+    "diceInstalled": true,
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "+8 (Dex +2, armor check +0, size +0, good +4, Fly CL 5 (half) +2)",
+    "flyModifierTotal": 8,
+    "pilotSwitch": "ok",
+    "setup": {
+     "aimReady": true,
+     "onSpellAtTakeoff": true,
+     "measuredAtTakeoffHeight": true,
+     "climbTo3": "ok",
+     "measuredAt3": true,
+     "turnBasedWait": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "destination level: one displayed ground move at the current height, hover Enter ignored by Flight",
+   "passed": true,
+   "data": {
+    "quote": 4.0,
+    "shown": true,
+    "sequence": "MoveOnly",
+    "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+    "forecastMetres": 8.0,
+    "expectedText": "Est. left 26.2 ft",
+    "nativeSubmitAllowedOnHover": true,
+    "doubleClick": true,
+    "end": 0.5,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
+    "available": 12.0,
+    "spent": 4.002927,
+    "nativeWalkDebit": 4.0029254,
+    "travel": 4.0,
+    "remaining": 7.997073,
+    "committed": 1,
+    "moves": 1,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination vertical: PageUp over the toolbar, then Enter, used only the displayed vertical approval",
+   "passed": true,
+   "data": {
+    "sequence": "VerticalOnly",
+    "target": 1.5,
+    "quote": 2.0,
+    "available": 12.0,
+    "previewSpend": 0.0,
+    "previewRolls": 0,
+    "cancelledFirst": true,
+    "label": "1.5 m · Cost 6.6 ft · Left 32.8 ft\n(climb 6.6 ft (half speed) = 6.6 ft) · Fly check DC 20 (vertical climb): Fly +8, 45% to succeed; on a failure the order is not carried out and steep climbs are blocked for the rest of this turn\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+    "forecastMetres": 10.0,
+    "expectedText": "Left 32.8 ft",
+    "approved": true,
+    "end": 1.5,
+    "flightOwnedSubmit": true,
+    "spent": 2.0,
+    "remaining": 10.0,
+    "rolled": 1,
+    "moves": 0,
+    "committed": 1,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
+   "passed": true,
+   "data": {
+    "nearHover": "neutral",
+    "nearGeneration": 11,
+    "nearEditSequence": "Diagonal",
+    "nearEditGeneration": 12,
+    "hoverGeneration": 13,
+    "hoverQuote": 4.0,
+    "wheelGeneration": 14,
+    "detentFrame": 5,
+    "releaseFrame": 9,
+    "discardedOldAnswer": true,
+    "sequence": "Diagonal",
+    "quote": 7.0,
+    "target": 1.5,
+    "pinned": [
+     -10.67646,
+     0.852642059,
+     -4.386318
+    ],
+    "far": [
+     -10.67646,
+     0.852642059,
+     -4.386318
+    ],
+    "enterFrame": 15,
+    "approved": true,
+    "frames": 43,
+    "bytes": 3305929,
+    "endpointError": 0.0,
+    "spent": 7.00001144,
+    "available": 12.0,
+    "remaining": 4.99998856,
+    "settled": 1,
+    "lastOrder": "Flight Tester|Diagonal|arrived at 1.5 m.",
+    "end": 1.5,
+    "orders": 1,
+    "moves": 1,
+    "receipt": "walked=6.0149 route=6.0000 base=7.0000 extra=1.0000 charged=0.9851 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination combined: the latched column survived release, jitter and UI, retargeted at height and flew once",
+   "passed": true,
+   "data": {
+    "target": 1.5,
+    "quote": 7.0,
+    "sequence": "Diagonal",
+    "latchedAcrossInjectedGroundChangeJitterAndUi": true,
+    "available": 12.0,
+    "previewSpend": 0.0,
+    "actualCameraPanPixels": 269.776978,
+    "columnRetainedDuringCameraPan": true,
+    "nativeZoomAllowedPlainWheel": true,
+    "nativeZoomBlockedCtrlWheel": true,
+    "label": "1.5 m · Cost 23 ft · Est. left 16.4 ft\n(move 19.7 ft + climb 3.3 ft (half speed) = 23 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+    "forecastMetres": 5.0,
+    "expectedText": "Est. left 16.4 ft",
+    "approved": true,
+    "end": 1.5,
+    "lastOrder": "Flight Tester|Diagonal|arrived at 1.5 m.",
+    "endpointError": 0.0,
+    "spent": 7.00001144,
+    "remaining": 4.99998856,
+    "committed": 1,
+    "moves": 1,
+    "settled": 1,
+    "receipt": "walked=6.1631 route=6.0000 base=7.0000 extra=1.0000 charged=0.8369 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination film: rendered level, toolbar vertical, retained height preview and combined flight",
+   "passed": true,
+   "data": {
+    "frames": 72,
+    "bytes": 5744643,
+    "failure": null,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination ownership: changed approval refused, recovered preview canceled, interrupted input never committed",
+   "passed": true,
+   "data": {
+    "allowedBeforeChange": true,
+    "refusedAtClick": true,
+    "recovered": true,
+    "canceled": true,
+    "newPlan": true,
+    "focusLossClearedPlan": true,
+    "commits": 0,
+    "rolls": 0,
+    "moves": 0,
+    "remaining": 12.0,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination other input: Flight left Shift, UI and non-movement hits unclaimed",
+   "passed": true,
+   "data": {
+    "shiftPassed": true,
+    "uiPassed": true,
+    "otherHitPassed": true,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination delayed refusal: changed allowance before the route returned",
+   "passed": true,
+   "data": {
+    "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+    "budget": 12.0,
+    "changedBudget": 0.09999971,
+    "delay": 0.07078552,
+    "refused": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 0.3 ft left.",
+    "after": 0.09999971,
+    "waiting": true,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination delayed routes: Escape, selection, inventory and ability targeting retired each waiting generation",
+   "passed": true,
+   "data": [
+    {
+     "transition": "Escape",
+     "cleared": true,
+     "wasAllowed": true,
+     "observedDelayedRequest": true,
+     "generation": 21,
+     "afterGeneration": 0,
+     "commits": 0,
+     "moves": 0,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    {
+     "transition": "selection",
+     "cleared": true,
+     "wasAllowed": true,
+     "observedDelayedRequest": true,
+     "generation": 22,
+     "afterGeneration": 0,
+     "commits": 0,
+     "moves": 0,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    {
+     "transition": "inventory",
+     "openedModeAtOnce": "FullScreenUi",
+     "openedFrames": 0,
+     "openedMode": "FullScreenUi",
+     "cleared": true,
+     "closedMode": "Default",
+     "wasAllowed": true,
+     "observedDelayedRequest": true,
+     "generation": 23,
+     "afterGeneration": 0,
+     "commits": 0,
+     "moves": 0,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    {
+     "transition": "ability targeting",
+     "cleared": true,
+     "wasAllowed": true,
+     "observedDelayedRequest": true,
+     "generation": 24,
+     "afterGeneration": 0,
+     "commits": 0,
+     "moves": 0,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    }
+   ]
+  },
+  {
+   "name": "destination native handover: native five-foot movement and the world enemy click retained game ownership",
+   "passed": true,
+   "data": {
+    "floorFound": true,
+    "requestedStepMetres": 1.389105,
+    "engineStepLimitMetres": 2.286,
+    "stepAvailableAtStart": true,
+    "stepHandler": "ClickGroundHandler",
+    "sameTurnOnClick": true,
+    "stepModeOnClick": true,
+    "nativePredictionError": 5.820539e-06,
+    "metresFromStepPoint": 5.820539e-06,
+    "nativeStepMode": true,
+    "stepPassed": true,
+    "stepTravel": 1.389104,
+    "nativeStepMetres": 1.357517,
+    "afterStepLabel": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
+    "editedAfterStep": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
+    "editedDistance": 3.0,
+    "afterStepRestrictionHeld": true,
+    "enemyHandler": "ClickUnitHandler",
+    "explicitAtAttack": true,
+    "attackPassed": true,
+    "nativeHandled": true,
+    "attackCommand": true,
+    "flightCommits": 0,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "destination input tier: delivered at the product input boundary on each frame",
+   "passed": true,
+   "data": {
+    "pilot": true,
+    "diceInstalled": true,
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "+8 (Dex +2, armor check +0, size +0, good +4, Fly CL 5 (half) +2)",
+    "flyModifierTotal": 8,
+    "pilotSwitch": "ok",
+    "setup": {
+     "aimReady": true,
+     "onSpellAtTakeoff": true,
+     "measuredAtTakeoffHeight": true,
+     "climbTo3": "ok",
+     "measuredAt3": true,
+     "turnBasedWait": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      }
+     ]
+    },
+    "destinationControls": true,
+    "inputTier": "product input injection; native movement and real turn debits; physical input unobserved",
+    "nativeHandover": {
+     "floorFound": true,
+     "requestedStepMetres": 1.389105,
+     "engineStepLimitMetres": 2.286,
+     "stepAvailableAtStart": true,
+     "stepHandler": "ClickGroundHandler",
+     "sameTurnOnClick": true,
+     "stepModeOnClick": true,
+     "nativePredictionError": 5.820539e-06,
+     "metresFromStepPoint": 5.820539e-06,
+     "nativeStepMode": true,
+     "stepPassed": true,
+     "stepTravel": 1.389104,
+     "nativeStepMetres": 1.357517,
+     "afterStepLabel": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
+     "editedAfterStep": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
+     "editedDistance": 3.0,
+     "afterStepRestrictionHeld": true,
+     "enemyHandler": "ClickUnitHandler",
+     "explicitAtAttack": true,
+     "attackPassed": true,
+     "nativeHandled": true,
+     "attackCommand": true,
+     "flightCommits": 0,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    "injectedReads": 1554,
+    "gameReads": 0,
+    "unit": "u1",
+    "effectInstance": "-137781632"
+   }
+  },
+  {
+   "name": "fly price table: on the spell (pilot on) level 4 m, 4 m forward and 2 m up, 2 m straight up, 4 m straight down and 4 m forward and 2 m down are each quoted at the spell's rates for the route shown (4, 6, 4, 2, 4 for 4 m routes), nothing spent or rolled on a cancelled preview, the straight descent carried out for exactly its quote",
+   "passed": true,
+   "data": [
+    {
+     "name": "level 4 m",
+     "pilot": true,
+     "from": 2.5,
+     "origin": [
+      -10.8800545,
+      0.6459198,
+      8.286725
+     ],
+     "point": [
+      -10.3329258,
+      0.6459198,
+      12.24913
+     ],
+     "pointDistance": 4.00000048,
+     "incomingHeading": [
+      0.0632982254,
+      0.458417416
+     ],
+     "courseChecks": [
+      {
+       "pass": 0,
+       "heading": [
+        0.1367821,
+        0.9906012
+       ],
+       "pointDistance": 4.00000048,
+       "routeMetres": 4.00000048,
+       "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+       "result": "straight"
+      }
+     ],
+     "fellBack": false,
+     "blockedReason": null,
+     "offHeadingDegrees": 0.01978234,
+     "target": 2.5,
+     "sequence": "MoveOnly",
+     "routeMetres": 4.00000048,
+     "quote": 4.00000048,
+     "expected": 4.00000048,
+     "allowed": true,
+     "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+     "available": 12.0,
+     "previewSpend": 0.0,
+     "previewRolls": 0,
+     "spent": 0.0,
+     "previewCleared": true,
+     "committed": 0,
+     "moves": 0,
+     "rolls": 0,
+     "bendFree": true,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    {
+     "name": "4 m forward and 2 m up",
+     "pilot": true,
+     "from": 0.5,
+     "origin": [
+      -10.67646,
+      0.852642059,
+      1.61368179
+     ],
+     "point": [
+      -10.1293316,
+      0.852642059,
+      5.57608652
+     ],
+     "pointDistance": 4.0,
+     "incomingHeading": [
+      0.0632982254,
+      0.458417416
+     ],
+     "courseChecks": [
+      {
+       "pass": 0,
+       "heading": [
+        0.1367821,
+        0.9906012
+       ],
+       "pointDistance": 4.0,
+       "routeMetres": 4.0,
+       "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+       "result": "straight"
+      }
+     ],
+     "fellBack": false,
+     "blockedReason": null,
+     "offHeadingDegrees": 0.0,
+     "target": 2.5,
+     "sequence": "Diagonal",
+     "routeMetres": 4.0,
+     "quote": 6.0,
+     "expected": 6.0,
+     "allowed": true,
+     "label": "2.5 m · Cost 19.7 ft · Est. left 19.7 ft\n(move 13.1 ft + climb 6.6 ft (half speed) = 19.7 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+     "available": 12.0,
+     "previewSpend": 0.0,
+     "previewRolls": 0,
+     "spent": 0.0,
+     "previewCleared": true,
+     "committed": 0,
+     "moves": 0,
+     "rolls": 0,
+     "bendFree": true,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    {
+     "name": "2 m straight up",
+     "pilot": true,
+     "from": 0.5,
+     "origin": [
+      -10.67646,
+      0.852642059,
+      1.61368179
+     ],
+     "point": [
+      -10.67646,
+      0.852642059,
+      1.61368179
+     ],
+     "pointDistance": 0.0,
+     "incomingHeading": null,
+     "courseChecks": [],
+     "fellBack": false,
+     "blockedReason": null,
+     "offHeadingDegrees": 0.0,
+     "target": 2.5,
+     "sequence": "VerticalOnly",
+     "routeMetres": 0.0,
+     "quote": 4.0,
+     "expected": 4.0,
+     "allowed": true,
+     "label": "2.5 m · Cost 13.1 ft · Left 26.2 ft\n(climb 13.1 ft (half speed) = 13.1 ft) · Fly check DC 20 (vertical climb): Fly +8, 45% to succeed; on a failure the order is not carried out and steep climbs are blocked for the rest of this turn\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+     "available": 12.0,
+     "previewSpend": 0.0,
+     "previewRolls": 0,
+     "spent": 0.0,
+     "previewCleared": true,
+     "committed": 0,
+     "moves": 0,
+     "rolls": 0,
+     "bendFree": true,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    {
+     "name": "4 m straight down",
+     "pilot": true,
+     "from": 4.5,
+     "origin": [
+      -10.67646,
+      0.852642536,
+      1.61368179
+     ],
+     "point": [
+      -10.67646,
+      0.852642536,
+      1.61368179
+     ],
+     "pointDistance": 0.0,
+     "incomingHeading": null,
+     "courseChecks": [],
+     "fellBack": false,
+     "blockedReason": null,
+     "offHeadingDegrees": 0.0,
+     "target": 0.5,
+     "sequence": "VerticalOnly",
+     "routeMetres": 0.0,
+     "quote": 2.0,
+     "expected": 2.0,
+     "allowed": true,
+     "label": "0.5 m · Cost 6.6 ft · Left 32.8 ft\n(descend 6.6 ft (double speed) = 6.6 ft)\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+     "available": 12.0,
+     "previewSpend": 0.0,
+     "previewRolls": 0,
+     "spent": 2.0,
+     "end": 0.5,
+     "committed": 1,
+     "moves": 0,
+     "rolls": 0,
+     "bendFree": true,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    {
+     "name": "4 m forward and 2 m down",
+     "pilot": true,
+     "from": 2.5,
+     "origin": [
+      -10.67646,
+      0.852642059,
+      1.61368179
+     ],
+     "point": [
+      -10.1293316,
+      0.852642059,
+      5.57608652
+     ],
+     "pointDistance": 4.0,
+     "incomingHeading": [
+      0.0632982254,
+      0.458417416
+     ],
+     "courseChecks": [
+      {
+       "pass": 0,
+       "heading": [
+        0.1367821,
+        0.9906012
+       ],
+       "pointDistance": 4.0,
+       "routeMetres": 4.0,
+       "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+       "result": "straight"
+      }
+     ],
+     "fellBack": false,
+     "blockedReason": null,
+     "offHeadingDegrees": 0.0,
+     "target": 0.5,
+     "sequence": "Diagonal",
+     "routeMetres": 4.0,
+     "quote": 4.0,
+     "expected": 4.0,
+     "allowed": true,
+     "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+     "available": 12.0,
+     "previewSpend": 0.0,
+     "previewRolls": 0,
+     "spent": 0.0,
+     "previewCleared": true,
+     "committed": 0,
+     "moves": 0,
+     "rolls": 0,
+     "bendFree": true,
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    }
+   ]
+  },
+  {
+   "name": "flight source: the developer override off; no Wings granted; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's FlyBuff; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+   "passed": true,
+   "data": {
+    "takeoffs": [
+     {
+      "frame": 1373,
+      "unit": "Flight Tester",
+      "activeSource": "FlyBuff",
+      "boundSource": "FlyBuff",
+      "recipientId": "u1",
+      "effectInstance": "-137781632",
+      "binding": "bound",
+      "activeIsBoundInstance": true,
+      "activeOwnedByFlyer": true,
+      "otherFlyerActiveSource": null,
+      "otherFlyerActiveIsThisBinding": false,
+      "bound": true
+     }
+    ],
+    "faultSamples": [],
+    "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+    "losses": [],
+    "grants": [],
+    "allowUnsourcedFlight": false,
+    "probeFailure": null,
+    "airborneSamples": {
+     "bound": 2489,
+     "lost": 0,
+     "foreign": 0,
+     "substituted": 0,
+     "unbound": 0
+    },
+    "spellBuff": "FlyBuff"
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -10.6765,
+    3.3526,
+    1.6137
+   ],
+   "view": [
+    -10.6765,
+    3.3526,
+    1.6137
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 2.50000024,
+   "productOwnedAltitude": 2.5,
+   "referenceSurfaceY": 0.85264194,
+   "entityAboveSurface": 2.5,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -10.6765,
+    3.3526,
+    1.6137
+   ],
+   "modelBoundsMinY": 3.105641,
+   "modelBoundsMaxY": 5.386371,
+   "modelLowestAboveSurface": 2.25299883
+  },
+  "restoreScreenEdgeScrolling": "done",
+  "landBody-wizard": "done",
+  "stopSourceWatch": "done",
+  "forcedDice": "done",
+  "landCombatGlideParticipants": "done",
+  "restorePilotEquipment": "done",
+  "stopAimInjector": "done",
+  "restoreDestinationInput": "done",
+  "removeRouteAnswerDelay": "done",
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 1,
+   "partyHitPointsRestored": 1,
+   "tutorialsRestoredTo": "AllTutorial",
+   "turnBasedFoundAtStart": false,
+   "turnBasedRestoredTo": false,
+   "preferencesSaved": true
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [
+   "Akiros Insmort",
+   "Jhod Kavken",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Kressle"
+  ],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": false,
+  "unloadAttempted": false,
+  "productActivationUndone": false,
+  "productActive": true,
+  "restoreProductActivation": "done",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "paused": true,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -10.6765,
+    0.8526,
+    1.6137
+   ],
+   "view": [
+    -10.6765,
+    0.8526,
+    1.6137
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.85264194,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -10.6765,
+    0.8526,
+    1.6137
+   ],
+   "modelBoundsMinY": 0.7503279,
+   "modelBoundsMaxY": 2.886371,
+   "modelLowestAboveSurface": -0.102314055
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": [
+   "05:17:51.004 takeoff u1 altitude=0.5",
+   "05:17:59.089 altitude u1 altitude=1.5",
+   "05:18:00.106 altitude u1 altitude=0.5",
+   "05:18:03.563 altitude u1 altitude=3",
+   "05:18:11.369 altitude u1 altitude=0.5",
+   "05:18:20.334 altitude u1 altitude=1.5",
+   "05:18:21.447 altitude u1 altitude=0.5",
+   "05:18:28.733 altitude u1 altitude=0.514",
+   "05:18:28.744 altitude u1 altitude=0.555",
+   "05:18:28.867 altitude u1 altitude=0.567",
+   "05:18:28.878 altitude u1 altitude=0.608",
+   "05:18:29.001 altitude u1 altitude=0.621",
+   "05:18:29.015 altitude u1 altitude=0.661",
+   "05:18:29.134 altitude u1 altitude=0.676",
+   "05:18:29.146 altitude u1 altitude=0.716",
+   "05:18:29.263 altitude u1 altitude=0.729",
+   "05:18:29.273 altitude u1 altitude=0.77",
+   "05:18:29.384 altitude u1 altitude=0.781",
+   "05:18:29.394 altitude u1 altitude=0.822",
+   "05:18:29.514 altitude u1 altitude=0.833",
+   "05:18:29.528 altitude u1 altitude=0.873",
+   "05:18:29.638 altitude u1 altitude=0.889",
+   "05:18:29.649 altitude u1 altitude=0.929",
+   "05:18:29.768 altitude u1 altitude=0.942",
+   "05:18:29.778 altitude u1 altitude=0.982",
+   "05:18:29.900 altitude u1 altitude=0.993",
+   "05:18:29.910 altitude u1 altitude=1.034",
+   "05:18:30.036 altitude u1 altitude=1.043",
+   "05:18:30.046 altitude u1 altitude=1.084",
+   "05:18:30.171 altitude u1 altitude=1.096",
+   "05:18:30.182 altitude u1 altitude=1.136",
+   "05:18:30.307 altitude u1 altitude=1.148",
+   "05:18:30.318 altitude u1 altitude=1.189",
+   "05:18:30.557 altitude u1 altitude=1.202",
+   "05:18:30.570 altitude u1 altitude=1.242",
+   "05:18:30.699 altitude u1 altitude=1.256",
+   "05:18:30.708 altitude u1 altitude=1.297",
+   "05:18:30.824 altitude u1 altitude=1.307",
+   "05:18:30.833 altitude u1 altitude=1.348",
+   "05:18:30.954 altitude u1 altitude=1.359",
+   "05:18:30.964 altitude u1 altitude=1.4",
+   "05:18:31.067 altitude u1 altitude=1.41",
+   "05:18:31.078 altitude u1 altitude=1.451",
+   "05:18:31.182 altitude u1 altitude=1.462",
+   "05:18:31.202 altitude u1 altitude=1.5",
+   "05:18:33.739 altitude u1 altitude=0.5",
+   "05:18:39.977 altitude u1 altitude=0.519",
+   "05:18:40.163 altitude u1 altitude=0.549",
+   "05:18:40.175 altitude u1 altitude=0.59",
+   "05:18:40.290 altitude u1 altitude=0.604",
+   "05:18:40.300 altitude u1 altitude=0.644",
+   "05:18:40.407 altitude u1 altitude=0.656",
+   "05:18:40.417 altitude u1 altitude=0.697",
+   "05:18:40.537 altitude u1 altitude=0.708",
+   "05:18:40.548 altitude u1 altitude=0.748",
+   "05:18:40.663 altitude u1 altitude=0.76",
+   "05:18:40.673 altitude u1 altitude=0.801",
+   "05:18:40.787 altitude u1 altitude=0.812",
+   "05:18:40.797 altitude u1 altitude=0.853",
+   "05:18:40.914 altitude u1 altitude=0.863",
+   "05:18:40.924 altitude u1 altitude=0.904",
+   "05:18:41.033 altitude u1 altitude=0.914",
+   "05:18:41.048 altitude u1 altitude=0.955",
+   "05:18:41.153 altitude u1 altitude=0.97",
+   "05:18:41.162 altitude u1 altitude=1.01",
+   "05:18:41.270 altitude u1 altitude=1.021",
+   "05:18:41.280 altitude u1 altitude=1.061",
+   "05:18:41.396 altitude u1 altitude=1.072",
+   "05:18:41.405 altitude u1 altitude=1.113",
+   "05:18:41.527 altitude u1 altitude=1.124",
+   "05:18:41.536 altitude u1 altitude=1.165",
+   "05:18:41.654 altitude u1 altitude=1.175",
+   "05:18:41.663 altitude u1 altitude=1.216",
+   "05:18:41.782 altitude u1 altitude=1.227",
+   "05:18:41.793 altitude u1 altitude=1.267",
+   "05:18:41.906 altitude u1 altitude=1.279",
+   "05:18:41.916 altitude u1 altitude=1.32",
+   "05:18:42.042 altitude u1 altitude=1.33",
+   "05:18:42.052 altitude u1 altitude=1.37",
+   "05:18:42.175 altitude u1 altitude=1.382",
+   "05:18:42.185 altitude u1 altitude=1.423",
+   "05:18:42.309 altitude u1 altitude=1.435",
+   "05:18:42.319 altitude u1 altitude=1.476",
+   "05:18:42.445 altitude u1 altitude=1.487",
+   "05:18:42.462 altitude u1 altitude=1.5",
+   "05:18:45.497 altitude u1 altitude=0.5",
+   "05:19:17.293 altitude u1 altitude=2.5",
+   "05:19:20.911 altitude u1 altitude=0.5",
+   "05:19:26.266 altitude u1 altitude=4.5",
+   "05:19:29.214 altitude u1 altitude=0.5",
+   "05:19:31.652 altitude u1 altitude=2.5",
+   "05:19:34.898 released u1 altitude=0 (Landed)"
+  ]
+ },
+ "stages": [
+  {
+   "label": "open-area",
+   "openArea": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.1,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7211013,
+      "modelBoundsMaxY": 2.73515368,
+      "modelLowestAboveSurface": -0.131540656
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.697769,
+      "modelBoundsMaxY": 2.65933943,
+      "modelLowestAboveSurface": -0.1361143
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Clear",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
+    }
+   }
+  },
+  {
+   "label": "fly-controls",
+   "record": {
+    "pilot": true,
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u8|5|299.12|True|False|True|True|-137781632"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "caster": "u8",
+    "recipient": "u1",
+    "effects": [
+     "CallOfTheWild|FlyBuff|u8|5|299.12|True|False|True|True|-137781632"
+    ],
+    "grantedWings": 0,
+    "groundedAfterCast": true,
+    "dRound": 4
+   }
+  },
+  {
+   "label": "combat-glide",
+   "combatGlide": {
+    "pilot": true,
+    "diceInstalled": true,
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "+8 (Dex +2, armor check +0, size +0, good +4, Fly CL 5 (half) +2)",
+    "flyModifierTotal": 8,
+    "pilotSwitch": "ok",
+    "setup": {
+     "aimReady": true,
+     "onSpellAtTakeoff": true,
+     "measuredAtTakeoffHeight": true,
+     "climbTo3": "ok",
+     "measuredAt3": true,
+     "turnBasedWait": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      }
+     ]
+    },
+    "destinationControls": true,
+    "inputTier": "product input injection; native movement and real turn debits; physical input unobserved",
+    "nativeHandover": {
+     "floorFound": true,
+     "requestedStepMetres": 1.389105,
+     "engineStepLimitMetres": 2.286,
+     "stepAvailableAtStart": true,
+     "stepHandler": "ClickGroundHandler",
+     "sameTurnOnClick": true,
+     "stepModeOnClick": true,
+     "nativePredictionError": 5.820539e-06,
+     "metresFromStepPoint": 5.820539e-06,
+     "nativeStepMode": true,
+     "stepPassed": true,
+     "stepTravel": 1.389104,
+     "nativeStepMetres": 1.357517,
+     "afterStepLabel": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
+     "editedAfterStep": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
+     "editedDistance": 3.0,
+     "afterStepRestrictionHeld": true,
+     "enemyHandler": "ClickUnitHandler",
+     "explicitAtAttack": true,
+     "attackPassed": true,
+     "nativeHandled": true,
+     "attackCommand": true,
+     "flightCommits": 0,
+     "unit": "u1",
+     "effectInstance": "-137781632"
+    },
+    "injectedReads": 1554,
+    "gameReads": 0,
+    "unit": "u1",
+    "effectInstance": "-137781632",
+    "priceTable": [
+     {
+      "name": "level 4 m",
+      "pilot": true,
+      "from": 2.5,
+      "origin": [
+       -10.8800545,
+       0.6459198,
+       8.286725
+      ],
+      "point": [
+       -10.3329258,
+       0.6459198,
+       12.24913
+      ],
+      "pointDistance": 4.00000048,
+      "incomingHeading": [
+       0.0632982254,
+       0.458417416
+      ],
+      "courseChecks": [
+       {
+        "pass": 0,
+        "heading": [
+         0.1367821,
+         0.9906012
+        ],
+        "pointDistance": 4.00000048,
+        "routeMetres": 4.00000048,
+        "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+        "result": "straight"
+       }
+      ],
+      "fellBack": false,
+      "blockedReason": null,
+      "offHeadingDegrees": 0.01978234,
+      "target": 2.5,
+      "sequence": "MoveOnly",
+      "routeMetres": 4.00000048,
+      "quote": 4.00000048,
+      "expected": 4.00000048,
+      "allowed": true,
+      "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+      "available": 12.0,
+      "previewSpend": 0.0,
+      "previewRolls": 0,
+      "spent": 0.0,
+      "previewCleared": true,
+      "committed": 0,
+      "moves": 0,
+      "rolls": 0,
+      "bendFree": true,
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-137781632"
+     },
+     {
+      "name": "4 m forward and 2 m up",
+      "pilot": true,
+      "from": 0.5,
+      "origin": [
+       -10.67646,
+       0.852642059,
+       1.61368179
+      ],
+      "point": [
+       -10.1293316,
+       0.852642059,
+       5.57608652
+      ],
+      "pointDistance": 4.0,
+      "incomingHeading": [
+       0.0632982254,
+       0.458417416
+      ],
+      "courseChecks": [
+       {
+        "pass": 0,
+        "heading": [
+         0.1367821,
+         0.9906012
+        ],
+        "pointDistance": 4.0,
+        "routeMetres": 4.0,
+        "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+        "result": "straight"
+       }
+      ],
+      "fellBack": false,
+      "blockedReason": null,
+      "offHeadingDegrees": 0.0,
+      "target": 2.5,
+      "sequence": "Diagonal",
+      "routeMetres": 4.0,
+      "quote": 6.0,
+      "expected": 6.0,
+      "allowed": true,
+      "label": "2.5 m · Cost 19.7 ft · Est. left 19.7 ft\n(move 13.1 ft + climb 6.6 ft (half speed) = 19.7 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+      "available": 12.0,
+      "previewSpend": 0.0,
+      "previewRolls": 0,
+      "spent": 0.0,
+      "previewCleared": true,
+      "committed": 0,
+      "moves": 0,
+      "rolls": 0,
+      "bendFree": true,
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-137781632"
+     },
+     {
+      "name": "2 m straight up",
+      "pilot": true,
+      "from": 0.5,
+      "origin": [
+       -10.67646,
+       0.852642059,
+       1.61368179
+      ],
+      "point": [
+       -10.67646,
+       0.852642059,
+       1.61368179
+      ],
+      "pointDistance": 0.0,
+      "incomingHeading": null,
+      "courseChecks": [],
+      "fellBack": false,
+      "blockedReason": null,
+      "offHeadingDegrees": 0.0,
+      "target": 2.5,
+      "sequence": "VerticalOnly",
+      "routeMetres": 0.0,
+      "quote": 4.0,
+      "expected": 4.0,
+      "allowed": true,
+      "label": "2.5 m · Cost 13.1 ft · Left 26.2 ft\n(climb 13.1 ft (half speed) = 13.1 ft) · Fly check DC 20 (vertical climb): Fly +8, 45% to succeed; on a failure the order is not carried out and steep climbs are blocked for the rest of this turn\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+      "available": 12.0,
+      "previewSpend": 0.0,
+      "previewRolls": 0,
+      "spent": 0.0,
+      "previewCleared": true,
+      "committed": 0,
+      "moves": 0,
+      "rolls": 0,
+      "bendFree": true,
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-137781632"
+     },
+     {
+      "name": "4 m straight down",
+      "pilot": true,
+      "from": 4.5,
+      "origin": [
+       -10.67646,
+       0.852642536,
+       1.61368179
+      ],
+      "point": [
+       -10.67646,
+       0.852642536,
+       1.61368179
+      ],
+      "pointDistance": 0.0,
+      "incomingHeading": null,
+      "courseChecks": [],
+      "fellBack": false,
+      "blockedReason": null,
+      "offHeadingDegrees": 0.0,
+      "target": 0.5,
+      "sequence": "VerticalOnly",
+      "routeMetres": 0.0,
+      "quote": 2.0,
+      "expected": 2.0,
+      "allowed": true,
+      "label": "0.5 m · Cost 6.6 ft · Left 32.8 ft\n(descend 6.6 ft (double speed) = 6.6 ft)\nafter this order, turn end: Slow flight · DC 10 · 95% to stay up · failure lands here",
+      "available": 12.0,
+      "previewSpend": 0.0,
+      "previewRolls": 0,
+      "spent": 2.0,
+      "end": 0.5,
+      "committed": 1,
+      "moves": 0,
+      "rolls": 0,
+      "bendFree": true,
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-137781632"
+     },
+     {
+      "name": "4 m forward and 2 m down",
+      "pilot": true,
+      "from": 2.5,
+      "origin": [
+       -10.67646,
+       0.852642059,
+       1.61368179
+      ],
+      "point": [
+       -10.1293316,
+       0.852642059,
+       5.57608652
+      ],
+      "pointDistance": 4.0,
+      "incomingHeading": [
+       0.0632982254,
+       0.458417416
+      ],
+      "courseChecks": [
+       {
+        "pass": 0,
+        "heading": [
+         0.1367821,
+         0.9906012
+        ],
+        "pointDistance": 4.0,
+        "routeMetres": 4.0,
+        "label": "2.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+        "result": "straight"
+       }
+      ],
+      "fellBack": false,
+      "blockedReason": null,
+      "offHeadingDegrees": 0.0,
+      "target": 0.5,
+      "sequence": "Diagonal",
+      "routeMetres": 4.0,
+      "quote": 4.0,
+      "expected": 4.0,
+      "allowed": true,
+      "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft\n(move 13.1 ft = 13.1 ft)\nafter this order, turn end: Routine flight · no check at turn end",
+      "available": 12.0,
+      "previewSpend": 0.0,
+      "previewRolls": 0,
+      "spent": 0.0,
+      "previewCleared": true,
+      "committed": 0,
+      "moves": 0,
+      "rolls": 0,
+      "bendFree": true,
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-137781632"
+     }
+    ]
+   }
+  }
+ ],
+ "flightSource": {
+  "takeoffs": [
+   {
+    "frame": 1373,
+    "unit": "Flight Tester",
+    "activeSource": "FlyBuff",
+    "boundSource": "FlyBuff",
+    "recipientId": "u1",
+    "effectInstance": "-137781632",
+    "binding": "bound",
+    "activeIsBoundInstance": true,
+    "activeOwnedByFlyer": true,
+    "otherFlyerActiveSource": null,
+    "otherFlyerActiveIsThisBinding": false,
+    "bound": true
+   }
+  ],
+  "faultSamples": [],
+  "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+  "losses": [],
+  "grants": [],
+  "allowUnsourcedFlight": false,
+  "probeFailure": null,
+  "airborneSamples": {
+   "bound": 2489,
+   "lost": 0,
+   "foreign": 0,
+   "substituted": 0,
+   "unbound": 0
+  },
+  "spellBuff": "FlyBuff"
+ }
+}

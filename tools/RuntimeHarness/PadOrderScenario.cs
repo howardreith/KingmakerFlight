@@ -241,6 +241,39 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 12f);
             Func<float> balance = () => turn.GetRemainingTime() * a.CurrentSpeedMps;
             int baseline = product.AimOrdersCommitted, moves = PadMoves.Count, rolls = product.PilotCheckCounts[0];
+            if (request.Scenario == "s09-pad-floor-open" || request.Scenario == "s13-fly-pad-open")
+            {
+                var roof = new GameObject("Flight lab pad roof");
+                roof.transform.position = a.Position + Vector3.up * 2.5f;
+                roof.AddComponent<BoxCollider>().size = new Vector3(2f, 0.1f, 2f);
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("padRoof", () =>
+                {
+                    if (roof != null) UnityEngine.Object.Destroy(roof);
+                }));
+                yield return Frames(5);
+                int writes = product.TrajectoryWrites, settled = product.Settlements;
+                yield return VirtualPad.Press(PadUp);
+                yield return Frames(6);
+                var blocked = new JObject { ["label"] = product.AimLabel, ["target"] = product.AimTarget, ["hint"] = PadLines() };
+                bool red = product.AimTarget == 1.5f && product.AimDrawnRefused && !product.AimAllowed
+                    && (product.AimLabel ?? "").Contains("floor");
+                yield return VirtualPad.Press(PadOk);
+                yield return Frames(8);
+                bool roofRefused = product.AimDrawnRefused && product.AimOrdersCommitted == baseline;
+                yield return VirtualPad.Press(PadBack);
+                yield return Frames(6);
+                roof.SetActive(false);
+                UnityEngine.Object.Destroy(roof);
+                blocked["remaining"] = balance();
+                blocked["opened"] = product.GamepadModeOpen;
+                blocked["roofRefused"] = roofRefused;
+                blocked["orders"] = product.AimOrdersCommitted - baseline;
+                Check("floor pad: refused roof, cancel, same mode", red && roofRefused && product.GamepadModeOpen
+                    && !product.AimActive && !product.AimCommitPending && !product.AimDescentPending && Near(balance(), 12f)
+                    && ReachedStep(a, 0.5f) && baseline == product.AimOrdersCommitted && moves == PadMoves.Count
+                    && settled == product.Settlements && writes == product.TrajectoryWrites && rolls == product.PilotCheckCounts[0], blocked);
+            }
+
             yield return VirtualPad.PressTogether(PadUp, PadOk);
             yield return Frames(6);
             bool simultaneous = product.AimAllowed && product.AimTarget == 1.5f && ReachedStep(a, 0.5f) && product.AimOrdersCommitted == baseline
@@ -299,7 +332,11 @@ namespace KingmakerFlight.RuntimeHarness
                 float[] route = product.AimPreviewRoute;
                 int shownLegs = vertical ? 0 : (route?.Length ?? 0) / 3 - 1;
                 float path = RouteLength(route);
-                float expected = vertical ? (pilot ? 2f : 1f) : path + (combined ? 1f : 0f);
+                // The Wings' Sprint 8 prices, or the spell's: 1 m straight up 2 either way; a combined climb of 1 m beside a
+                // path of at least 1 m H + 2 with the pilot off, max(H, 1) + 1 = H + 1 with it on.
+                float expected = flySpellPrices
+                    ? (vertical ? SpellUpPrice(0f, 1f, pilot) : combined ? SpellUpPrice(path, 1f, pilot) : path)
+                    : vertical ? (pilot ? 2f : 1f) : path + (combined ? 1f : 0f);
                 float target = kind == "MoveOnly" ? height : height + 1f;
                 float quote = product.AimCostMetres ?? -1f;
                 bool shown = product.AimPreviewDrawn && product.AimAllowed && product.AimSequenceName == kind
@@ -345,11 +382,12 @@ namespace KingmakerFlight.RuntimeHarness
                 order["rolls"] = product.PilotCheckCounts[0] - rolls;
                 order["sameTurn"] = ReferenceEquals(CurrentTurn, turn);
                 order["message"] = product.PlayerMessage;
+                order["receipt"] = product.LastSettlement;
                 Check("pad order " + kind + ": one displayed approval and matching native execution",
                     shown && (bool)order["forecast"] && marker && complete && (bool)order["sameTurn"] && Math.Abs(budget - 12f) < 0.002f
                     && Math.Abs((float)order["beforeConfirm"] - budget) < 0.002f
                     && (int)order["previewRolls"] == 0 && (int)order["previewMoves"] == 0 && Math.Abs(quote - expected) < 0.05f
-                    && Math.Abs(spend - quote) < (kind == "MoveOnly" ? 0.15f : 0.01f) && (int)order["orders"] == 1
+                    && Math.Abs(spend - quote) < (kind == "MoveOnly" ? (flySpellPrices ? 0.17f : 0.15f) : 0.01f) && (int)order["orders"] == 1
                     && commands == legs && legs == shownLegs && (vertical ? commands == 0 : commands > 0 && distance > 2f && path >= distance - 0.01f)
                     && error >= 0f && error < 0.15f
                     && (int)order["rolls"] == (vertical && pilot ? 1 : 0) && ReachedStep(a, target)
@@ -370,13 +408,21 @@ namespace KingmakerFlight.RuntimeHarness
             float beforeLanding = balance();
             float from = product.OwnedAltitude(a) ?? -1f;
             int ordersBeforeLanding = product.AimOrdersCommitted;
+            // The landing's cost in the turn's movement time at the flight's speed: on the spell the ground speed after the
+            // landing is the character's own, so the balance in metres at the current speed is no measure of it (run
+            // 20261218T225618Z: 2.375 m "left" was 4.75 m at the spell's speed). Waited for until the landing completes.
+            float flightSpeed = a.CurrentSpeedMps, secondsBeforeLanding = turn.GetRemainingTime();
             yield return VirtualPad.Press((int)RewiredActionType.Func02);
-            yield return Seconds(1f);
+            for (int i = 0; i < 30 && !LandedState(a); i++) yield return Seconds(0.1f);
+            yield return Seconds(0.5f);
+            float landingSpent = (secondsBeforeLanding - turn.GetRemainingTime()) * flightSpeed;
+            float landingPrice = flySpellPrices ? SpellDownPrice(0f, 2.5f, pilot) : 2.5f;
             Check("pad landing: explicit Land returned the flyer to ground without a destination order",
                 ReferenceEquals(turn, CurrentTurn) && from > 0f && LandedState(a) && product.AimOrdersCommitted == ordersBeforeLanding
                 && !product.AimActive && Math.Abs(from - 2.5f) < 0.002f && Math.Abs(beforeLanding - 6f) < 0.002f
-                && Math.Abs(balance() - 3.5f) < 0.002f && product.GamepadModeOpen,
-                new JObject { ["from"] = from, ["budget"] = beforeLanding, ["after"] = balance(), ["message"] = product.PlayerMessage });
+                && Math.Abs(landingSpent - landingPrice) < 0.002f && product.GamepadModeOpen,
+                new JObject { ["from"] = from, ["budget"] = beforeLanding, ["after"] = balance(), ["flightSpeed"] = flightSpeed, ["groundSpeed"] = a.CurrentSpeedMps,
+                    ["landingSpent"] = landingSpent, ["landingPrice"] = landingPrice, ["message"] = product.PlayerMessage });
             yield return VirtualPad.Press(PadBack);
             yield return Frames(6);
             Check("pad exit: native input returned", !product.GamepadModeOpen && !product.GamepadLayerHeld

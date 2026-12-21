@@ -1,0 +1,168 @@
+{
+  "stages": [
+    {
+      "label": "fly-lifecycle",
+      "record": {
+        "start": {
+          "active": true,
+          "setting": true,
+          "saved": true,
+          "admitted": true,
+          "definitions": true,
+          "wizard3": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "rows": [
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            }
+          ]
+        },
+        "off1": {
+          "active": false,
+          "setting": true,
+          "saved": true,
+          "admitted": false,
+          "definitions": true,
+          "wizard3": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "rows": [
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            }
+          ]
+        },
+        "on1": {
+          "active": true,
+          "setting": true,
+          "saved": true,
+          "admitted": true,
+          "definitions": true,
+          "wizard3": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "rows": [
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            }
+          ]
+        },
+        "off2": {
+          "active": false,
+          "setting": true,
+          "saved": true,
+          "admitted": false,
+          "definitions": true,
+          "wizard3": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "rows": [
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            }
+          ]
+        },
+        "on2": {
+          "active": true,
+          "setting": true,
+          "saved": true,
+          "admitted": true,
+          "definitions": true,
+          "wizard3": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "rows": [
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            }
+          ]
+        },
+        "unloaded": {
+          "active": false,
+          "setting": true,
+          "saved": true,
+          "admitted": false,
+          "definitions": true,
+          "wizard3": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "rows": [
+            {
+              "name": "WizardSpellList",
+              "raw": 0,
+              "filtered": 0,
+              "others": "set1"
+            }
+          ]
+        },
+        "WizardClass": {
+          "class": "WizardClass",
+          "classSelected": true,
+          "characterLevel": 5,
+          "classLevel": 5,
+          "flyChoices": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "thirdLevelRow": true,
+          "listLevel": 3,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": true,
+          "level3Choices": 49,
+          "selected": true
+        },
+        "SorcererClass": {
+          "class": "SorcererClass",
+          "classSelected": true,
+          "characterLevel": 6,
+          "classLevel": 6,
+          "flyChoices": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "thirdLevelRow": true,
+          "listLevel": 3,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": true,
+          "level3Choices": 49,
+          "selected": true
+        },
+        "returned": true,
+        "hooks": ""
+      }
+    }
+  ],
+  "earlyDisable": true,
+  "inactiveAtMenu": {
+    "active": false,
+    "setting": true,
+    "saved": true,
+    "admitted": false,
+    "definitions": true,
+    "wizard3": [
+      "e70ed627e4ea48ceb44bb9c314d99994"
+    ],
+    "rows": [
+      {
+        "name": "WizardSpellList",
+        "raw": 0,
+        "filtered": 0,
+        "others": "set1"
+      }
+    ]
+  }
+}

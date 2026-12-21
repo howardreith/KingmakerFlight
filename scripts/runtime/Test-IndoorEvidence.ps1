@@ -1,8 +1,8 @@
 # Offline replay of the measured heights. This script reads only the
 # sanitized evidence. It does not start the game or change a gate result.
+param([Parameter(Mandatory)][string] $evidencePath)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$evidencePath = Join-Path $PSScriptRoot '../../docs/evidence/r01/placement.json'
 $raw = Get-Content -Raw -LiteralPath $evidencePath -Encoding UTF8
 
 function Measure-IndoorRecord($record) {
@@ -76,6 +76,23 @@ function Measure-IndoorRecord($record) {
             if ($row[1] -eq 'hold') { $hold++ }
             $maxError = [Math]::Max($maxError, [Math]::Abs($errorMetres))
         }
+        # Independent route surveyed for this receipt. A correct Y trace
+        # repeated at the takeoff X/Z cannot prove an actual movement.
+        if ($id -eq 'VT6') {
+            $a = $point.rows[0]
+            $b = $point.rows[-2]
+            $dx = $b[2] - $a[2]
+            $dz = $b[3] - $a[3]
+            $move = [Math]::Sqrt($dx*$dx + $dz*$dz)
+            if ([Math]::Abs($a[2]+5.5) -gt 0.001 -or [Math]::Abs($a[3]+61.9) -gt 0.001 -or
+                [Math]::Abs($move - 2) -gt 0.05) { throw 'VT6 travel mismatch' }
+            foreach ($sample in $point.rows) {
+                if ($sample[1] -cne 'arrival') { continue }
+                $dx = $sample[2] + 5.5
+                $dz = $sample[3] + 59.9
+                if ([Math]::Sqrt($dx*$dx + $dz*$dz) -gt 0.05) { throw 'Missed VT6 target' }
+            }
+        }
         if ($id -eq 'VT6' -and $supports -ne 32) { throw 'VT6 movement was not observed' }
         if ($hold -ne 60 -or [Math]::Abs($maxError - $point.maxError) -gt 0.00001 -or
             ($maxError -le 0.05) -ne $point.within) { throw 'Summary mismatch' }
@@ -94,7 +111,7 @@ if ($measurement.NamedControlQualified -or $measurement.AllNamedPassed -or $meas
     throw 'Unexpected clearance on the retained negative controls'
 }
 $measurement
-foreach ($change in @('missing', 'duplicate', 'height', 'gap', 'false-pass', 'hold-only', 'no-support', 'unobserved', 'phase', 'wrong-plane', 'induced')) {
+foreach ($change in @('missing', 'duplicate', 'height', 'gap', 'false-pass', 'hold-only', 'no-support', 'unobserved', 'phase', 'wrong-plane', 'induced', 'frozen', 'wrong-direction')) {
     $copy = ConvertFrom-Json $raw
     switch ($change) {
         'missing'    { $copy.points = $copy.points[0..2] }
@@ -112,6 +129,8 @@ foreach ($change in @('missing', 'duplicate', 'height', 'gap', 'false-pass', 'ho
         'unobserved' { $copy.points[0].observed = $false }
         'phase'      { $copy.points[1].rows[68][1] = 'arrival' }
         'wrong-plane'{ $copy.points[1].rows[68][10] = 'Floor' }
+        'frozen' { foreach ($r in $copy.points[1].rows) { $r[2] = -5.5; $r[3] = -61.9 } }
+        'wrong-direction' { foreach ($r in $copy.points[1].rows) { $r[3] = -123.8 - $r[3] } }
         'induced'    { $copy.points[0].rows[-1][1] = 'hold' }
     }
     $rejected = $false

@@ -1,5 +1,7 @@
 # Flight source (Sprint 03, charter M2 part 1)
 
+> **Sprint 13.** This survey searched the installed game alone. Call of the Wild 1.14.4c adds a genuine Fly spell, and Flight now carries an optional Fly of its own. The magical source is described in [FLY-SPELL.md](FLY-SPELL.md). The Wings findings below are unchanged.
+
 The question: which installed spell or buff actually grants flight, how it starts and ends, and which rules the current
 prototype already meets. Every fact below comes from the installed game: Kingmaker 2.1.7, `Assembly-CSharp`
 SHA-256 `3b6450ff…`, MVID `07fa1e4d…`.

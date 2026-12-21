@@ -52,8 +52,8 @@ fixture or did not stage exactly the requested third-party mods.
   process the test-only harness redirects the game's persistent-data root, saves and area cache to a run-owned profile
   (which must be inside the lab, link-free and outside the owner's data), blocks Steam remote-storage replication (whose
   local mirror is shared with the owner's install), and fails closed if Unity's persistent-data or log path resolves into
-  the owner's profile. Scenario runs never save; only the supervised fixture tool (`s00-make-fixture`, below) writes
-  one save, and only into its own run profile. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
+  the owner's profile. Ordinary scenarios cannot save. The supervised fixture tool and the
+  [dedicated persistence trials](#sprint-12-save-trials) have separate, fixed permissions inside their run profiles. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
   owner's player log before it was stopped; see `docs/evidence/S01-A-NATIVE.md`.)
 - **Third-party mods (Sprint 05):** `-WithMods CallOfTheWild` copies the mod's folder into the copy's Mods beside Flight.
   The source is the lab's own folder for the mod, `<lab>\third-party-mods\CallOfTheWild`, when the lab keeps one (unpacked
@@ -397,8 +397,8 @@ fixture or did not stage exactly the requested third-party mods.
   reserved and restored copy: a new vanilla campaign started as the game's own `MainMenu.FastStartNewGame` does with a
   melee-armed pregenerated character, ordinary play reached (cutscenes awaited, dialogue ended without a choice), a second
   melee-armed pregenerated character recruited through the game's own `EntityCreator.RecruitNPC`, and one manual save
-  written into the run profile; the save is copied into `<lab>\fixtures` by hand. This is the only run that saves, and only
-  into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.) A lab
+  written into the run profile; the save is copied into `<lab>\fixtures` by hand. It is the only fixture creation tool. It writes
+  only into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.) A lab
   whose default master is another save (DESKTOP keeps that SpiderCave save under the default name) makes its fixture with
   the same tool, keeps it under another file name and selects it with `-Fixture <file name>`: a file name in
   `<lab>\fixtures`, never a path. The master must physically be a file of that folder: the folder inside the lab with no
@@ -422,3 +422,206 @@ elevation and restoration criteria rest on the native API scenarios, not on keyb
 
 A check that did not run is reported as not run. Source inspection and offline tests never substitute for a native
 acceptance criterion.
+
+## Sprint 11 · candidate 2
+
+Use `Invoke-NativeGate.ps1` with the DESKTOP fast-start fixture as in [the practice sheet](evidence/s11/PLAYTEST.md). Repeat unattended trials with `-WithMods CallOfTheWild`. Retain every verdict and check the actual restoration record. The practice session is a setup and cleanup test only.
+
+- `r01-throne-survey` requires the complete support, placement and overhead grids plus a real obstruction at the centre. `r01-galleries` requires both palace grids, the closed door, a western atrium hover and rejection of the withdrawn high target. Both it and `r01-arch-audit` keep collection and admission separate.
+- `r01-throne-crossing` uses the same continuous input sequence as `r01-crossing` and `r01-watchtower`. Inspect both height checks independently of arrival. Each high click must visibly refuse, with no order or roll. Ground setup precedes the first takeoff. There is no reset between legs.
+- `r01-walk-replay` uses a fresh, never-flown actor and the measured release points. A `control` check proves that the requested observation occurred. Its separate `pair` check requires the 5 cm endpoint and vertical standards. Keep failures even where ordinary ground movement also misses.
+- [Candidate inventory and results](evidence/s11/FINAL.md) identify the exact shipping DLL and the different harness builds. The support observations concern these locations and the tested body only.
+
+## Sprint 12 save trials
+
+Only the existing native gate with the verified DESKTOP fast-start master can qualify these trials. Use a clean committed build that passed the Windows gate. Leave the prior save, evidence and any interrupted transaction intact. Check the journal and shared reservation before each operation. Only recovery may complete an interrupted transaction. Never repeat an indeterminate write.
+
+| Scenario | Initial archive | Requested operations in one fresh profile |
+|---|---|---|
+| `s12-indoor-write` | fast-start copy | Save at 2.5 m on the throne-room strip |
+| `s12-indoor-read` | indoor writer | Load, verify accepted descent and settled height, measure the chandelier crossing, land and walk |
+| `s12-absent-write` | same indoor writer | Load without Flight, walk and save a different slot |
+| `s12-return-read` | absent writer | Load with Flight and walk grounded |
+| `s12-ground-write` and `s12-ground-read` | seed then ground writer | Grounded control |
+| `s12-open-write` and `s12-open-read` | seed then open writer | Outdoor hover and resumed control |
+| `s12-party-write` and `s12-party-read` | seed then party writer | Two separate source instances and a grounded party member |
+| `s12-quick-write` and `s12-quick-read` | seed then quick writer | Moving manual request must be refused before a slot can be prepared. Then use the native quicksave command from rest |
+| `s12-exit-write` and `s12-exit-read` | seed then exit writer | Native before-exit autosave from a real area transition. Reload at the point of departure |
+| `s12-slots` | indoor writer | A, grounded B, A, airborne overwrite of B, grounded overwrite of B and A again. Only B is a write target. Two additional transitions test refusals while moving and while disabled with a blocked placement |
+| `s12-late-write` | fast-start copy | A hook directly after Flight's header capture takes off a grounded companion through the public API while the flyer hovers. Both land, then the same hook takes off the only flyer from an empty roster. Each write must fail with no new slot and the takeoff must stand. The loader's unload callback, called in that hook after the takeoff, must be refused with Flight still active. Then an immediate independent takeoff and a two-flyer save must succeed, and after landing the same callback must unload Flight. Each refused write was a new slot, so the input fixture is what survives. Failed replacement of an existing slot is proved offline |
+| `s12-practice` | indoor writer | Five-minute read-only practice. No save request or slot preparation is permitted |
+
+Use `-Scenario` and `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks` on every call to `scripts/runtime/Invoke-NativeGate.ps1`. Use `-WithMods CallOfTheWild` throughout a modded chain. Consumers also require `-WriterRunId` with the exact successful producer identity. A path, an ordinary scenario, a different role, an older commit, a changed stack, altered evidence or an unverified writer archive cannot supply input.
+
+The launcher validates the writer's final released verdict, replays its checks and verifies the actual recorded file. Every launch uses a new profile. Reader profiles have the verified seed outside Saved Games. Only the private, byte-identical transfer copy appears there. The harness witnesses the actual save it passes to the normal load flow. Kingmaker itself increments LoadedTimes on that copy. The harness decompresses the members, validates their sizes and CRCs, and requires every uncompressed byte except that precise counter increment to agree. Neither the master nor the producer archive is opened for write.
+
+The ordinary product and harness must match the build receipt. The single removal scenario stages the harness with its dedicated manifest, verifies physical absence of Flight, checks loaded assemblies and requires the exact remaining roster. Both processes keep the requested third-party assembly and settings when selected. The run-owned profile, Steam blocks, owner inventory, neutral reservation, journal, lock, clean restoration and release requirements apply throughout. Every trial enforces its slot type, count and names. A matching archive alone earns no cold-load credit.
+
+For every writer except the slot stress test and the late-flight probe, require one matched request, one slot preparation, one new archive and the loaded input. The late-flight probe requires three requests and preparations. The first two leave only the loaded input. The third creates the single new archive. The slot test creates B once and replaces B twice. At the second B state it observes two native automatic requests. Neither is armed for a write. An independent guard rejects unarmed slot preparation. Each prior file must retain its hash until it is reloaded, and each load may only increment the normal counter. The product must refuse, the transition must complete and B must resume controlled flight before the next probe or replacement. Its last archive is never a transfer source. Readers leave only their input. The normal game may update its load count. Before cold transfer, recheck the writer's request, result, summary, successful release, physical paths, stack and input/output digests. Keep raw archives and detailed evidence private.
+
+The guard tests include a mismatched producer, bad roster, unsupported slot name, substituted bytes, truncated archive, extra counter change and drift exceeding 5 cm in aggregate. The existing combat interruption scenario checks the game's save prohibition without issuing a request. See [lifecycle](SAVE-LIFECYCLE.md), [candidate 2 evidence](evidence/s12/CANDIDATE-2.md) and [practice](evidence/s12/PLAYTEST.md).
+
+## Sprint 13 · Fly spell, stage A
+
+Rules and the missing-mod result: [FLY-SPELL.md](FLY-SPELL.md). Results: [evidence/s13/STAGE-A.md](evidence/s13/STAGE-A.md).
+
+**How to run them.** Every Sprint 13 scenario goes through `scripts/runtime/Invoke-NativeGate.ps1`, once on Flight alone and once with `-WithMods CallOfTheWild`. The launcher refuses anything other than:
+- the verified fast-start fixture `FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`;
+- Flight alone, or the pinned Call of the Wild 1.14.4c-2.1 build and settings (`Assert-SpellRun`).
+
+**Sprint 14 setup.** [The qualification record](evidence/s14/CLOSEOUT.md) separates the historical lab build from the player build. Only the library inventory (suppress) and survey (request) use special pre-load spell switches. Casts, controls, learned writers and Flight-present airborne trials start from defaults and use the saved player setting through the mod manager's method. Reinstall, upgrade and provider-addition readers test recovery before opting in. The unrequested control keeps the option off. Flight-absent runs stage no product.
+
+**Input.** Learning, preparing and casting use the game's own level-up controller, spellbook, rest and cast command (`UnitUseAbility`). These are injected game operations, not physical input. The one direct buff injection is a labelled negative control.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-spell-inventory` | With explicit suppression, Flight's Fly is off and its GUIDs unheld. The product's 14 declared Wings identities all resolved and recognized, and an ordinary buff rejected. The whole library read, with anything unreadable listed. Every ability whose effect applies a flight-granting buff (AddFlying in any assembly, a Wings identity or the Airborne feature), with its lists, levels and the buff's component assemblies. Flight alone has none listed; Call of the Wild has only its `FlyAbility` at Sorcerer/Wizard 3. Also: the spellbooks on that list; the debug jumps present, unlisted and excluded; the product's existing-Fly verdict (Absent, or Verified with its timing and duration rank recorded); no spell hook and none of Flight's spell text, then none after the loader's unload |
+| `s13-spell-survey` | After the lab request:<br>• the stack's registration: Flight alone, Flight's Fly on the Sorcerer/Wizard list and the seven other eligible class and specialist lists at level 3, one entry each; with Call of the Wild, that mod's Fly verified and Flight's registered but unlisted;<br>• one object per Flight GUID;<br>• Flight's Fly graph and text;<br>• the only Fly at level 3 on the list;<br>• the 14 Wings sources still recognized;<br>• the localization hook installed, and no spell hook after the loader's unload |
+| `s13-spell-cast` | Two recruits of the sorcerer pregen, out of combat and grounded.<br>• A Wizard (base Intelligence set to 16, labelled test setup) learns Fly at Wizard 5 from the level-up's own 3rd-level offer, sizes its slots as opening the spellbook does, prepares and rests.<br>• A cast cancelled before it acts spends nothing.<br>• The real cast on the main character spends its one prepared slot and applies the recognized effect (caster, CL 5, at most 300 s). It grants permission and the target stays on the ground.<br>• A Sorcerer learns Fly at Sorcerer 6 and casts on itself: one 3rd-level use, CL 6, at most 360 s.<br>• A real Dispel Magic removes the exact instance, with failed rolls recorded.<br>• The buff added without a cast is not recognized |
+| `s13-learn-write` | From the fast-start fixture, which no trial ever writes, so it stays the pre-learning recovery save:<br>• two casters learn Fly through level-up;<br>• the Wizard prepares it twice;<br>• the bars hold it, placed by the game when the bar initializes;<br>• the Wizard casts on the main character and the Sorcerer on itself.<br>One new manual slot `FLIGHT_S13`, with no Flight member. Every party member is recorded by identity, and the gate checks this baseline (on the writer and on every successful reader): one Wizard and one Sorcerer with the stack's Fly bound and usable on their bars, the Wizard's shortcut holding its available prepared copy with the engine offering one use, the Wizard's two prepared slots (one spent), and the two active, unsuppressed effects from the expected casters |
+| `s13-learn-read` | Flight present. Cold load of that archive. Every member is as saved: spells known and prepared by GUID, uses, every shortcut with its bound spell, ability, toggle or item, whether that binding is the character's own and usable, the prepared slot it holds and the engine's own uses and availability, the Fly effects with their activity and suppression, and the unrelated state. No GUID is unresolved. Every warning, error and exception from before the archive is opened is recorded with its type, and none bears on the load (`SpellStateCheck.LoadProblem`: blueprint, GUID, serialization or load-failure lines; a warning counts as an error does). The main character walks |
+| `s13-learn-absent` | Flight removed. Flight alone: the load must fail as the game's `LoadGameException` with no control and nothing written. The input must be unchanged (byte-identical, or changed by the load counter only), and exactly Flight's two GUIDs, referenced by the archive, unresolved (`SpellStateCheck.RefusalProblem`). Call of the Wild: the load must complete as saved, with nothing unresolved, and the main character walks |
+| `s13-learn-absent-write` | Call of the Wild only: as the previous row, then one new slot `FLIGHT_S13_RETURN` |
+| `s13-learn-return` | Call of the Wild only: Flight returned; the absent writer's save loads as saved |
+
+**Verdicts.** `Get-SpellProblems` reads each scenario's measurements, not only its check labels:
+- the stack and the owner of the spell;
+- the inventory's Wings identities, flight-granting graph and existing-Fly facts;
+- the preparation, the cancellation, the slot and use spending;
+- the caster and the recipient (the main character) of each effect, its caster level and its time left;
+- the exact dispel;
+- the registration and its lists;
+- the hooks after the unload;
+- the writer's baseline;
+- each trial's outcome, affirmative comparison, GUID scan, load diagnostics, walk and refusal proof (hashes, diagnostics, the exact unresolved set, the archive's references, no writes).
+
+An absent field fails; a present empty one is read as a value. The fast-start fixture's bytes are pinned for every Sprint 13 scenario. Negative self-tests for each omission and contradiction run in the gate, one through the full run verdict.
+
+**Trial rules.** The `s13-learn-*` trials follow the Sprint 12 transfer rules above:
+- fresh profiles;
+- a verified writer of the same commit, build and roster, with only the named transitions below for a provider addition or an upgrade,
+- the fixed slot names and counts;
+- one write per writer;
+- readers leave only their input;
+- a refused load may not write.
+
+Sprint 14 adds three narrow readers. Each starts in a fresh disposable profile and leaves only its input.
+
+| Reader | Accepted producer and evidence |
+|---|---|
+| `s13-learn-added` | Same build, standalone learned writer to the pinned Call of the Wild roster. Compare every legacy binding and the exact provider grants. The shared list contains only provider Fly. Check both original casts, both same-book refusals, the same-slot replacements, disabled eligibility and the Wizard's independent Sorcerer book. |
+| `s13-learn-upgrade` | Only the pinned Sprint 13 writer for that stack. Verify its receipt, commit, hashes and slot before reading the older save with the Sprint 14 build. |
+| `s13-learn-absent-reload` | Only the same-build Call of the Wild absent writer. Cold-load and walk with Flight still absent before the separate return reader. |
+
+Two fixed F4 save pairs extend the same transfer checks. Both writers require the same-build standalone `s13-learn-write` receipt and the pinned provider in the new process. Each is limited to one new manual archive and checks the original cast, filtered choices, controller refusal and legal alternate in the same slot first.
+
+| Spell flight during selection | Writer | Permitted slot name | Cold reader |
+|---|---|---|---|
+| Off | `s13-learn-pair-off-write` | `FLIGHT_S13_PAIR_OFF` | `s13-learn-pair-off-read` |
+| On | `s13-learn-pair-on-write` | `FLIGHT_S13_PAIR_ON` | `s13-learn-pair-on-read` |
+
+The readers require a matching writer, the same build and provider stack, and a fresh process. Compare each loaded book and bar with the post-choice snapshot. Require the original and replacement spells, with no provider duplicate. The [selection evidence](evidence/s14/F4.md) distinguishes the desktop adapter, gamepad collection and instant controller calls from rendered interaction.
+
+The ordinary and practice readers keep the exact commit and hash checks. The [read-only rehearsal](evidence/s14/PRACTICE.md) uses a dedicated airborne writer. A descent retry cannot supply it.
+
+The Flight-absent pair stages the harness with its dedicated manifest, as `s12-absent-write` does.
+
+## Sprint 13 · Fly spell, stage B
+
+Rules: [FLY-SPELL.md](FLY-SPELL.md) (Flying on the spell). Results: [STAGE-B.md](evidence/s13/STAGE-B.md).
+
+**Setup.** Use the player option with Flight alone or the pinned provider except in the unrequested control. A Wizard recruit learns, prepares and casts Fly on the main character through the game's own operations. The main character's armor and off-hand shield are removed first, so 60 ft is the unencumbered case; medium armor and a medium load are put back where a row needs 40 ft (test setup). Turn-based rows enter the game's own turn-based combat against one inactive enemy and act on the flyer's turn.
+
+**Input.** The recipient's Fly command is clicked through its bar slot (`OnClick`). The height keys and orders go through the player's command path (`Outcome`), and aimed orders through the injected aiming input as in Sprint 8. None of this is physical input.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-spell-cast` | Stage A's cast, with one change: the effect is now the recipient's flight source (the stack's Fly buff), and the cast alone lifts no one |
+| `s13-fly-play-open` | Out of combat:<br>• the recipient's bar shows the Fly command with its next order and time left; the caster's bar does not;<br>• a store of it keeps an empty slot and it still shows;<br>• with no Wings, the player's ascend takes off on the spell and climbs, the command is lit, and it lands with the spell going on;<br>• with Wings and Fly both on, the generic ascend takes the Wings, the Fly command refuses that flight, and after landing the command takes off on the spell;<br>• a second character's own Fly takes off on its own command at the same time, both at 60 ft;<br>• the airborne Sorcerer casts Fly on the Wizard (one use spent) and stays up;<br>• both land on their commands and move at the ground speed each had just before its takeoff |
+| `s13-fly-budget-open`, `s13-fly-budget-pilot-open` | Pilot off, then on (forced dice, the roll shown):<br>• the command takes off at 0.5 m; airborne the speed is 60 ft (6.096 m/s);<br>• on the flyer's turn, 1 m up costs 2 m and 1 m down 0.5 m (pilot on: the vertical climb's Fly check and its modifier shown);<br>• with a medium load 40 ft, light again 60 ft;<br>• a 3 m move with a 1 m climb approved with exactly its displayed total, charged that total within 15 cm, at 60 and 40 ft (medium armor);<br>• 10 cm short of that total, refused before the click with nothing spent;<br>• a fresh 3 s budget (18.288 m at 60 ft, 12.192 m at 40 ft): a level 10 m order travels and leaves the rest;<br>• the command lands for half the drop, the spell going on (same instance), and takes off again with no slot spent |
+
+| `s13-fly-unrequested-open` | Call of the Wild only, with no lab request: that mod's Fly verified and recognized when cast, Flight's own spell registered but unlisted, spell flight not admitted; no command, no source, the ascend and the direct takeoff refused; the Wings still fly |
+| `s14-fly-ordinary-open` | Both stacks, with no lab request of any kind (Sprint 14): the defaults (the option off; Flight's own Fly registered for saves and not offered: `RegisteredNotOffered` alone, `RegisteredUnlisted` beside the verified Fly; spell flight not admitted); the experimental **Spell flight** option switched through the mod manager's own settings call (injected, recorded as such, not a physical click); then exactly one Fly on the Sorcerer/Wizard list at level 3 (Flight's alone; that mod's with Call of the Wild) and on the Wizard's and Sorcerer's spellbooks; a Wizard recruit's level-up offers and selects it from that list, prepares it and casts it on the wingless main character, who stays on the floor; the recipient's Fly command shows its time left, takes off at 0.5 m on the spell, lands and takes off again; the option refused in the air and restored on landing. Both settings writes are read back. Check actual item exclusion and each eligible list against the independent inventory. The casting trial covers Sorcerer resources. Physical input remains open |
+
+**Rounds 2 and 3 (Codex R1-F1..F11, R2-F1..F4).** `s13-fly-play-open` also observes the command through the game's UI (drawn UI: injected UGUI pointer events on the drawn slot or button):
+- the slot the bar draws, the spell's own sprite, its light and drawn hover text;
+- UGUI press and release, every click the recipient's own;
+- holds across an order, selection or effect change;
+- the diagnostic panel's Confirm held on a grounded plan across a same-price recast and the panel's redraw, then a fresh press;
+- the drag refused, the unrelated shortcuts kept;
+- the Wings icon beside the spell.
+
+A one-free and a full bar are measured through the product's placement and the command's own click (not the drawn bar: the game draws only the bar's visible page).
+
+The budget scenarios also measure (command path, with the game's own turn budget read):
+- from a turn begun on the ground: the takeoff at the spell's speed (exact, short, overload, explicit and generic, 1.5 m), the 0.5 m takeoff without a roll, and under the pilot the 1.5 m takeoff's DC 20 climb check, a forced failure and its refused retry; the threshold and the slow-flight check drawn in the readout (pilot);
+- a hold across a turn;
+- a stale approval: the game's Slowed condition (test setup) applied on the click's own frame; a fresh order with it still on, charged at the restricted speed; the next turn's threshold under it (pilot); a takeoff under it;
+- under the pilot, a climb key's confirmation across that speed change;
+- the whole move at 60 and 40 ft (the budget less 1 mm), with the acting turn's last readings, and a stopped order;
+- under the pilot, a priced right-angle corner with its roll drawn in the readout;
+- after the second takeoff, the effect and the caster's uses read again.
+
+`s07-travel-open` adds a Wings landing and retakeoff after a 30 to 40 ft change in the same turn: the turn's threshold, forecast and distance flown are kept. The pilot budget adds a turn with both sources: the Fly command lands, the Wings take off to 1.5 m (their price, no check), and 7 m on them is judged at the turn's own threshold.
+
+**Verdicts.** `Get-FlyPlayProblems`, `Get-FlyBudgetProblems` and `Get-FlyUnrequestedProblems` read each scenario's own record for its stack, including the actor, the engine's speeds, the budgets available before each order, arrival, the drawn rolls and the fresh readings. Round 4 adds the recipient's own drawn slot and active mark, the Wings toolbar's drawn marks and the cast's own effect through the second takeoff. Round 5 adds the cast and the cycle's effects live and the cycle's clicks bound to the recipient. Their positive fixtures are Stage B's round-5 native records (`tests/runtime/fixtures/s13b`), and their negatives go through `Get-RunVerdict`.
+
+**Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, `s07-travel-open`, on both stacks.
+
+**Gate fixtures.** Stage B's cast records replace stage A's two cast fixtures (`tests/runtime/fixtures/s13`), sanitized by the same rule.
+
+## Sprint 13 · Fly spell, stage C
+
+Rules: [FLY-SPELL.md](FLY-SPELL.md) (When the spell ends in flight). Results: [STAGE-C.md](evidence/s13/STAGE-C.md).
+
+**Setup.** As stage B. The spell's end is made by the game's own rules (test setup where named): its expiry by shortening the live effect's end time (test setup) and letting the game end it; in real time a dispel is the Wizard's own Dispel Magic cast twice with forced dice (test setup: a 1, then a 20), each dispel rule on the bound effect observed through its resolution (the failure leaves the flight as it was, the success starts the descent); on the flyer's turn, the game's Dispel Magic rule against that effect with no check (test setup); a recast is the game's cast rule. Descents are sampled every frame: height, position, the game time each frame applied, and the game clock.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-fly-descent-open` | Out of combat, every descent sampled each frame from before the removal through the release:<br>• the expiry from 0.5 m, continuous to contact;<br>• a 1 s pause midway (the harness's own, undone and read back), with nothing moving;<br>• a second Wizard's Fly replacing the first's: a free release, then the command on the second caster's effect;<br>• controls during a descent: a move underway stopped, a new move, a height change and the ascend refused, a walk after landing;<br>• CantMove keeps the flight; Paralyzed releases it free with the same effect;<br>• another writer mid-descent, admitted only on the product's exact marked carrier of a live, running descent: let go, reported as released by another cause (the foreign writer);<br>• a Ctrl aim during a descent, with the Wings on and on the spell alone (the game paused): the preview and the confirmed click refused with the descent's reason, no order dispatched, no leg, move, roll or charge;<br>• the expiry from the envelope's top (9 m): orders refused and the command naming the descent, straight down at 3.048 m/s of game time (9 m / 3.048 = 2.95 s, within two frames), landed, then a walk;<br>• failed dispels leave the flight up; the successful one descends from 6 m the same way;<br>• a recast while airborne replaces the effect: the old flight is released free, with no descent, and the command takes off on the new effect;<br>• with Wings also on, the spell's expiry descends on the spell; the Wings stay on and take off afterwards;<br>• during an unpaused descent (round 6), a press and its release on the Wings slot and on the Fly command's slot, at least one measured descent step (5 cm) apart, give the descent's reason with the toggle unchanged and nothing dispatched or spent; a press held across the descent's end is refused as changed (injected UI pointer events, no physical input) |
+| `s13-fly-descent-turn-open` | In turn-based combat:<br>• a paid order on the flyer's turn ended by a dispel: no further leg, charged within its quote, orders refused, the game clock still; the descent runs on that turn's frames and lands;<br>• after a recast by the game's cast rule and a climb to 3 m, the effect runs out between turns and the flyer descends as the time passes;<br>• the flyer's next turn: on the ground, no Fly command, the takeoff refused, the turn ends normally |
+
+**Verdicts.** `Get-FlyDescentProblems` and `Get-FlyDescentTurnProblems` read each scenario's own record for its stack: the frame samples themselves (each sample's game delta and pause state drive the drop to the next sample: every drop 3.048 m/s times the preceding delta within 2 mm, the final partial step within the last owned sample's own drop, the time to contact against height / 3.048, monotonic, drift, the last owned height before the release, the carrier 0 and the character within 5 cm above its support at the release), the recipient, the cause and the landing in the product's report, the bound flight and effect, the forced dice and the resolved dispel rules on the bound effect, the second caster, every cell's own cast (this stack's spell by the recorded Wizard) and recipient, the recast's old and new identities, the aim's click and refusal, the paid order's approved terms and click, the receipt's components against the movement and climb observed, the interruption's admission and the harness's pause undo, and the cells above. Their positive fixtures are Stage C's native records (`tests/runtime/fixtures/s13c`), and their negatives go through `Get-RunVerdict`.
+
+**Flight identity over the owned interval (rounds 6 and 7).** Every descent trace, real-time and turn-based, is measured from its own samples: the owned samples before the removal carry one flight serial (0 or more), every owned sample after the removal carries the same serial, the no-flight sentinel -1 appears on unowned samples only, and at least one owned sample follows the removal. In turn-based combat the paid order's source token equals the dispel trace's token, and the later flight (the recast's expiry) has a different serial, a different token and a different effect instance. Each source token, real-time and turn-based, is complete (the stack's Fly blueprint, '#', a positive integer). On every owned sample the native carrier and the measured height above the support agree with the owned height within 1 cm (the native records agree within 0.0001 m and 0.0004 m), and the support is never missing. The real-time dispel trace reconciles with both attempts: the failed one holds the same flight and effect at its measured height without a descent, the successful one starts the traced descent there; the replacement and helpless release reports are the recipient's. A compulsory move underway when the spell ends goes on: only Flight's own order and the player's own move stop at the removal. That rule (`MagicalDescent.StopsMoveAtRemoval`, called at the removal in `FlyDescent`) is covered by its behavior test and its source only: no native compulsory move of an airborne flyer could be produced. Out of combat the game's fear controller issued no move for the frightened flyer (run 20261219T091819Z), and in turn-based combat the game's AI made no move for it on its own turn (run 20261219T093505Z). Both attempts stay in the scenarios as diagnostic records (not required); a record that ever carries a real compulsory move is held to the full checks. The flight serial and the source token's counter are separate identities kept by different parts of the product: they are compared each with its own kind, never with each other (in these runs they happen to agree). The toolbar cell is bound to its own cast (this stack's spell by the recorded Wizard, a well-formed instance that no other effect observation in the record holds, on either stack's Fly blueprint (source tokens are counters and are not compared with effect instances), the recipient's own takeoff) and to its own landing report (the recipient's expiry from the height its presses began at, landed, no other cell's report); the Wings gesture must be refused with the Wings text and the Fly command's answered busy with its own, each with exactly one handled click and its release measured.
+
+**Also on the same build:** `s13-fly-play-open`, `s13-fly-budget-pilot-open`, `s09-destinations-loss-open` (the Wings' loss in motion keeps its guarded release), `s12-late-write`, `s03-hover-unload`, on both stacks.
+
+## Sprint 13 · Fly spell, stage D
+
+Rules: [FLY-SPELL.md](FLY-SPELL.md) (Saves of a spell flyer). Results: [STAGE-D.md](evidence/s13/STAGE-D.md).
+
+**Setup.** The Sprint 12 transfer rules: a writer process makes one save and exits; its reader is a separate cold process on the exact archive, with matching builds. Throne room: a Wizard recruit casts Fly on the main character and stands aside (test setup); a Wings companion hovers at 1.5 m.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-air-write` | The main character on the Fly spell at 2.5 m by its own command, the Wings companion at 1.5 m; one settled save |
+| `s13-air-read` | Cold load: the same effect (same end time, live), the command lit; to 0.5 m and under the chandelier; a climb; the spell's end and the controlled descent while the companion stays up; the companion lands; the command gone; a walk |
+| `s13-air-retry-write` | A save refused during the descent before any slot is prepared; after landing, one save |
+| `s13-air-absent-write`, `s13-air-return-read` | Call of the Wild: the airborne save loads with Flight removed (grounded, walk, save); restored, that mod's Fly is still running and its command takes off |
+| `s12-indoor-write`, `s12-indoor-read` | The Sprint 12 Wings pair, unchanged |
+
+**Round 3: the archive itself (Codex R1-F3).** Each air writer reads its new archive read-only (`party.json` and `player.json`, references resolved) and records, marked `archive-v1`: for both flyers the saved height carrier (`FlyHeight`) and both position vectors (`Position`, `PreviousPosition`), which must be on verified ground (carrier 0, the live point, the support's height, the previous position equal to the saved one); the saved Fly effect's caster, caster level, end time, active and suppressed state and the save's game time, which must match the live effect read just before the save; and the caster's Fly spellbook (known, slots, available), which must match live. Each cold reader records the same from its input archive and the live effect right after the load: the same caster and level, the same end time, and the time left following from the saved end and the clock. The retry's grounded save must hold no Fly effect.
+
+**Round 4: verdicts (Codex R1-F3, R1-F4, R1-F5, R2-F1 of stage D).** On every air trial the archive rule (`stateRule: archive-v1`) is required: a missing or altered marker fails, and no record selects a weaker path by omitting it. The absent writer is read on both sides: its input archive (both flyers grounded where the record started them, one Fly effect from its caster who owns the spellbook, the live state just after the load agreeing) and its own save (the main character where its walk ended, the companion where it stood, the same effect and spellbook, the clocks running forward). An archived cast must be the recorded Wizard's. The recorded source token (`name#counter`, a positive counter) and the flight serial are separate identities, each compared only with its own kind: the resumed flight's token is kept through the height change and is the descent's bound token; the descent's serial at start is the snapshot's serial. Each descent trace (the reader's and the retry probe's), with samples `[frame, delta, clock, x, z, carrier, owned, aboveSupport, serial, removed, paused]`, must have consecutive frames, the flight's serial on every owned sample, the `-1` sentinel (owned and serial) on every unowned sample, the removal flag only on owned samples and the release sample, at least one owned sample after the removal, a carrier that never rises after it, never owned again after the release, and the harness's preceding-delta derivation (3.048 m/s, each step within 2 mm, the serial kept, carrier 0 at release). The Fly controls are bound to the setup cast: the source watch saw only the flyer's own bound instance (no foreign, substituted, unbound or lost flight, no other flyer's source); the level click is one committed move; the combined order and the first wheel are one order, settled once, with a reconciled receipt; each gamepad order is one complete command with its own arrival and settlement count, never rolled; the real-time cells keep the setup's spell instance; the wrong-icon verdict is stack-specific (this stack's cast and sources, each climb's own committed flight on a `name#counter` token, never superseded, ending in its own arrival).
+
+**Integrated save and control evidence.** Each airborne record and controls setup must declare `dRound: 4`. Missing data fails replay. The save checks include the native archive, the same three party members at the transfer boundary, spent and available Mage Armor preparations, a single usable shortcut and the caster's spent Fly slot. A removal and return may change the Flight command. The role identities, unrelated shortcuts and spellbook entries must survive. The harness also checks the Wizard, companion and recipient against measured floor support at teardown, even after an earlier failed read.
+
+**Resume identity.** The snapshot stays at version 1. Flight resolves the saved buff reference in the verified party graph, checking the recipient, descriptor, spell, parent cast, caster and effective level. Admission compares those identities to the live effect before any altitude write. Ambiguity, overload, suppression, expiry or a changed cast keeps that recipient grounded. Other flyers are evaluated independently.
+
+**Charges and action state.** The turn test compares the unit's actual standard action, ability availability and cooldown at four points through an interrupted climb. A hover preview may say `WillBeUsed` while the action is still available. Record the prediction separately. Check the paid order's single receipt against movement spent and check again after landing. For controller Land, convert the unspent time at the stack's ground speed. The fixture runs at 3.048 m/s on Flight alone and 4.064 m/s with Call of the Wild after the landing.
+
+**Controls on the spell.** The qualified Wings cells run on the Fly spell, at the spell's prices (FLY-SPELL.md, Height prices), on the open route. A Wizard recruit casts Fly on the wingless main character through the game's own cast; no Wings are granted. The source watch requires every takeoff to be bound to the flyer's own effect of the stack's Fly buff. Input tier: the product's input injection (mouse, keys, wheel) and injected Rewired buttons and axes. The moves are the game's own. The pilot's dice are fixed at 20 where a check is rolled. Physical input and controller delivery are not observed.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-fly-controls-open`, `s13-fly-controls-pilot-open` | The `s09-destinations` cells on the spell (pilot off; pilot on), with the experimental destination controls turned on by the harness and restored after:<br>• the grounded PageUp takeoff;<br>• the ordinary level click;<br>• the PageUp/PageDown preview over the flyer and the Page keys' fallback;<br>• the first Ctrl+wheel edit;<br>• level, vertical and combined orders in turn-based combat, with forecasts and debits: level 4 m costs 4, 1 m up costs 2, 6 m forward and 1 m up costs 8 (pilot on 7);<br>• a changed approval refused and recovered, and cancels;<br>• Shift, UI and non-movement input left unclaimed;<br>• delayed routes and the native handover.<br>Then the spell's price table, each order previewed and checked against the formula for the route shown:<br>• level 4 m costs 4;<br>• 4 m forward and 2 m up costs 8 (pilot on 6);<br>• 2 m straight up costs 4;<br>• 4 m straight down costs 2, carried out for exactly its quote;<br>• 4 m forward and 2 m down costs 5 (pilot on 4).<br>A cancelled preview spends and rolls nothing. |
+| `s13-fly-pad-open` | In gamepad mode, the `s09-pad-floor` cells on the spell:<br>• entry and takeoff, the cursor, a forced close and a pending cancel;<br>• a roof refused (a harness collider 2.5 m up), approval and recovery;<br>• vertical, level and combined orders: 1 m up costs 2, a combined 1 m climb costs its path plus 2, a level order costs its path;<br>• Land from 2.5 m costs half the drop (1.25 m);<br>• exit. |
+| `s13-fly-wrong-icon-open` | Pro's W1, out of combat, a recipient with both the Fly spell and Wings, the bar slots' own pointer-down, pointer-up and click handlers (injected UI events): five 8 m climbs from 0.5 to 4.5 m on a clear heading — on the spell uninterrupted; on the spell with the Wings action pressed halfway and held through arrival, then clicked; on the Wings uninterrupted; on the Wings with the Fly command pressed halfway; on the spell with the Fly command pressed halfway (the right icon). Each wrong press must reach the uninterrupted climb's height (within 0.15 m) with its own arrival message, no held-change refusal, the source's own refusal at the click and the character still up on its source; the right-icon press holds (within 0.1 m) and lands on its click. Each climb records any interruption of its order and who caused it. |
+| `s13-fly-realtime-open` | The existing grounded fallback, on the spell:<br>• an aimed order under way when real-time combat starts is ended and the flyer landed, with the same spell instance still running;<br>• the Fly command takes no one off in real-time combat;<br>• after a switch to turn-based during the combat, the command takes off on the flyer's turn for 0.5 m of movement;<br>• switching back to real time lands it again. |
+
+The real-time fallback also requires an ordinary ground walk of about 3 m in the same combat, measured to rest on support with AI control restored.
+
+The separate `s13-fly-crossing` trial uses the throne room's central carpet. Face the destination bay, request the route at 5.5 m, then descend and request it again at 0.5 m. Repeat in reverse. The high preview must name the obstruction and refuse one click before any order, settlement, charge or roll. The low flight must put the actual footprint under the surveyed chandelier point and arrive within 5 cm. The injected roof test remains a separate control.
+
+Physical mouse delivery, visible Ctrl flashing, controller delivery, first visible frame and pose remain owner observations.

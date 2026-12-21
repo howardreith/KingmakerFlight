@@ -1,0 +1,3943 @@
+{
+  "stage": "A",
+  "tested": "0ba27fcd0c03bb8d9569c87caca694255b7f7a51",
+  "product_dll": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+  "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+  "info": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+  "offline": [
+    631,
+    7,
+    87
+  ],
+  "generated": "2026-12-18T06:19:47Z",
+  "stacks": {
+    "Flight alone": {
+      "inventory": {
+        "run": "20261218T051358Z-s13-spell-inventory",
+        "scenario": "s13-spell-inventory",
+        "stack": "Flight alone",
+        "commit": "0ba27fc",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+        "checks": "11/11",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "registration": "Off",
+        "blueprints": 81301,
+        "unreadable": [],
+        "grantingByEffect": [],
+        "listedGranting": 0,
+        "onSorcererWizard3": [],
+        "effectErrors": [],
+        "spellbooks": [
+          "EldritchScoundrelSpellbook",
+          "EmpyrealSpellbook",
+          "SageSpellbook",
+          "SorcererSpellbook",
+          "WizardSpellbook"
+        ],
+        "debugJumps": [
+          {
+            "name": "FlyTest",
+            "present": true,
+            "listed": false,
+            "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+          },
+          {
+            "name": "FlyTrampleTest",
+            "present": true,
+            "listed": false,
+            "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+          }
+        ],
+        "existingFly": "Absent",
+        "existingFlyFacts": null,
+        "wings": {
+          "declared": 14,
+          "resolved": 14,
+          "recognizedWithSet": 14,
+          "recognizedByEffectAloneWithEmptySet": 0,
+          "ordinaryBuffRejected": true
+        },
+        "hooks": {
+          "before": "",
+          "after": "",
+          "textPresent": false,
+          "unloadReturned": true
+        }
+      },
+      "survey": {
+        "run": "20261218T051438Z-s13-spell-survey",
+        "scenario": "s13-spell-survey",
+        "stack": "Flight alone",
+        "commit": "0ba27fc",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+        "checks": "14/14",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "registration": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+        "spellbooks": [
+          "EldritchScoundrelSpellbook",
+          "EmpyrealSpellbook",
+          "SageSpellbook",
+          "SorcererSpellbook",
+          "WizardSpellbook"
+        ],
+        "hooks": {
+          "before": "localization",
+          "after": "",
+          "textPresent": true,
+          "unloadReturned": true
+        },
+        "wizardLevel3Fly": [
+          "KingmakerFlightFlyAbility"
+        ],
+        "graph": {
+          "matches": true,
+          "type": "Spell",
+          "range": "Touch",
+          "action": "Standard",
+          "components": [
+            "SpellComponent",
+            "SpellListComponent",
+            "AbilityEffectRunAction"
+          ],
+          "school": "Transmutation",
+          "list": "WizardSpellList@3",
+          "durationRate": "Minutes",
+          "fromSpell": true,
+          "dispellable": true,
+          "buffStacking": "Replace",
+          "buffFxLinks": true,
+          "buffFromSpellFlag": true,
+          "buffComponents": 0,
+          "metamagic": "Quicken, Extend, Heighten, Reach"
+        },
+        "flightLists": [
+          "WizardSpellList@3"
+        ],
+        "text": {
+          "name": "Fly",
+          "duration": "1 minute/level",
+          "save": "Will negates (harmless)"
+        },
+        "flightNamedCandidates": 7
+      },
+      "cast": {
+        "run": "20261218T051517Z-s13-spell-cast",
+        "scenario": "s13-spell-cast",
+        "stack": "Flight alone",
+        "commit": "0ba27fc",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "wizardLevelUp": {
+          "level": 5,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": true,
+          "level3Choices": 21,
+          "selected": true
+        },
+        "wizardPrepared": {
+          "level3Slots": 2,
+          "memorized": true,
+          "availableBeforeRest": 0,
+          "availableAfterRest": 1,
+          "slotLevel": 3,
+          "arcaneSpellFailure": 0
+        },
+        "cancelled": {
+          "startedBeforeCancel": false,
+          "actedBeforeCancel": false,
+          "result": "Interrupt",
+          "available": 1,
+          "effects": []
+        },
+        "wizardCast": {
+          "result": "Success",
+          "slotsBefore": 1,
+          "slotsAfter": 0,
+          "effect": {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 299.028,
+            "fromSpell": true,
+            "dispellable": true
+          },
+          "actionType": "Standard",
+          "recipientIsMainCharacter": true,
+          "input": "UnitUseAbility command (injected, not physical input)"
+        },
+        "stillGrounded": {
+          "activeSource": null,
+          "flyHeight": 0.0
+        },
+        "sorcererLevelUp": {
+          "level": 6,
+          "offeredAtLevel3": true,
+          "selected": true
+        },
+        "sorcererCast": {
+          "result": "Success",
+          "level3UsesBefore": 4,
+          "level3UsesAfter": 3,
+          "effect": {
+            "owner": "Flight",
+            "buff": "KingmakerFlightFlyBuff",
+            "casterLevel": 6,
+            "secondsLeft": 359.024,
+            "fromSpell": true,
+            "dispellable": true
+          }
+        },
+        "dispel": {
+          "attempts": 2,
+          "failedRolls": 1,
+          "exactInstanceRemoved": true,
+          "grounded": true
+        },
+        "negativeControl": {
+          "injected": true,
+          "recognized": false,
+          "label": "direct buff injection (negative control only)"
+        }
+      },
+      "missingMod": [
+        {
+          "run": "20261218T051607Z-s13-learn-write",
+          "scenario": "s13-learn-write",
+          "stack": "Flight alone",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "12/12",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "",
+          "outcome": "loaded",
+          "archiveReferences": {},
+          "unresolvedGuids": [],
+          "loadGameException": false,
+          "refusalProblem": null,
+          "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
+          "walk": null,
+          "members": [
+            {
+              "role": "main",
+              "books": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 26
+            },
+            {
+              "role": "party",
+              "books": 0,
+              "shortcuts": [],
+              "flyEffects": [],
+              "features": 4
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [],
+              "features": 22
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 22
+            }
+          ],
+          "archive": "6872ff1f423aa4c3310d91cc1f3a546da9123dc9b74abf85529f4ebf07b91c0e"
+        },
+        {
+          "run": "20261218T051654Z-s13-learn-read",
+          "scenario": "s13-learn-read",
+          "stack": "Flight alone",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "20261218T051607Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              6,
+              4,
+              0,
+              0
+            ]
+          },
+          "unresolvedGuids": [],
+          "loadGameException": false,
+          "refusalProblem": null,
+          "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
+          "walk": true,
+          "members": [
+            {
+              "role": "main",
+              "books": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 26
+            },
+            {
+              "role": "party",
+              "books": 0,
+              "shortcuts": [],
+              "flyEffects": [],
+              "features": 4
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [],
+              "features": 22
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "eae06c421c3247f0ac74878c44dd27ef",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 22
+            }
+          ],
+          "archive": null
+        },
+        {
+          "run": "20261218T051730Z-s13-learn-absent",
+          "scenario": "s13-learn-absent",
+          "stack": "Flight alone",
+          "commit": "0ba27fc",
+          "product": null,
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "5/5",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": true,
+          "writer": "20261218T051607Z-s13-learn-write",
+          "outcome": "refused",
+          "archiveReferences": {
+            "party.json": [
+              6,
+              4,
+              0,
+              0
+            ]
+          },
+          "unresolvedGuids": [
+            "5c121d81ab314118ae6ef78c45a4fd1a",
+            "eae06c421c3247f0ac74878c44dd27ef"
+          ],
+          "loadGameException": true,
+          "refusalProblem": null,
+          "inputByteIdentical": false,
+          "archiveComparison": "load counter only",
+          "archiveUnchanged": true,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 1,
+            "errors": 2,
+            "exceptions": 6
+          },
+          "loadProblem": "Exception|engine line (PostLoad, NullReferenceException, guid)",
+          "walk": null,
+          "members": [],
+          "archive": null
+        }
+      ],
+      "regressions": [
+        {
+          "run": "20261218T051828Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Flight alone",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        },
+        {
+          "run": "20261218T051917Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Flight alone",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        }
+      ]
+    },
+    "Call of the Wild 1.14.4c-2.1": {
+      "inventory": {
+        "run": "20261218T051959Z-s13-spell-inventory",
+        "scenario": "s13-spell-inventory",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "0ba27fc",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+        "checks": "11/11",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "registration": "Off",
+        "blueprints": 104392,
+        "unreadable": [],
+        "grantingByEffect": [
+          {
+            "ability": "FormOfTheDragonIBlackDragonDisciple",
+            "buff": "FormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIBlueDragonDisciple",
+            "buff": "FormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIBrassDragonDisciple",
+            "buff": "FormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIBronzeDragonDisciple",
+            "buff": "FormOfTheDragonIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonICopperDragonDisciple",
+            "buff": "FormOfTheDragonICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIGoldDragonDisciple",
+            "buff": "FormOfTheDragonIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIGreenDragonDisciple",
+            "buff": "FormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBlackDragonDisciple",
+            "buff": "FormOfTheDragonIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBlueDragonDisciple",
+            "buff": "FormOfTheDragonIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBrassDragonDisciple",
+            "buff": "FormOfTheDragonIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBronzeDragonDisciple",
+            "buff": "FormOfTheDragonIIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIICopperDragonDisciple",
+            "buff": "FormOfTheDragonIICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIGoldDragonDisciple",
+            "buff": "FormOfTheDragonIIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIGreenDragonDisciple",
+            "buff": "FormOfTheDragonIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIRedDragonDisciple",
+            "buff": "FormOfTheDragonIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIISilverDragonDisciple",
+            "buff": "FormOfTheDragonIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIWhiteDragonDisciple",
+            "buff": "FormOfTheDragonIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIRedDragonDisciple",
+            "buff": "FormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonISilverDragonDisciple",
+            "buff": "FormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIWhiteDragonDisciple",
+            "buff": "FormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "WildShapeElementalAirHugeAbillity",
+            "buff": "WildShapeElementalAirHugeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildShapeElementalAirLargeAbillity",
+            "buff": "WildShapeElementalAirLargeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildShapeElementalAirMediumlAbillity",
+            "buff": "WildShapeElementalAirMediumBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildShapeElementalAirSmallAbillity",
+            "buff": "WildShapeElementalAirSmallBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "AngelicAspect",
+            "buff": "AngelicAspectBuff",
+            "lists": [
+              "ClericSpellList@5",
+              "DivineTeachingsSpellList@5",
+              "HalcyonLoreSpellListUnlettered@5",
+              "LoreSpiritWizardSpellList@5",
+              "OracleSpellList@5",
+              "PaladinSpellList@3",
+              "ReavenerHunterSpellList@5",
+              "SpiritSummonerLoreSpiritWizardSpellList@5",
+              "ThassilonianAbjurationSpellList@5",
+              "ThassilonianConjurationSpellList@5",
+              "ThassilonianEvocationSpellList@5",
+              "ThassilonianNecromancySpellList@5",
+              "ThassilonianTransmutationSpellList@5",
+              "UnsanctionedKnowledgeAntipaladinSpellList@5",
+              "WarpriestSpellList@5",
+              "WizardSpellList@5",
+              "WizardTransmutationSpellList@5"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "AngelicAspectGreater",
+            "buff": "AngelicAspectGreaterBuff",
+            "lists": [
+              "ClericSpellList@8",
+              "DivineTeachingsSpellList@8",
+              "HalcyonLoreSpellListUnlettered@8",
+              "LoreSpiritWizardSpellList@8",
+              "OracleSpellList@8",
+              "PactWizardEndurancePatronSpellList@8",
+              "PaladinSpellList@4",
+              "SpiritSummonerLoreSpiritWizardSpellList@8",
+              "ThassilonianAbjurationSpellList@8",
+              "ThassilonianConjurationSpellList@8",
+              "ThassilonianEvocationSpellList@8",
+              "ThassilonianNecromancySpellList@8",
+              "ThassilonianTransmutationSpellList@8",
+              "UnsanctionedKnowledgeAntipaladinSpellList@8",
+              "WitchEndurancePatronSpellList@8",
+              "WizardSpellList@8",
+              "WizardTransmutationSpellList@8"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ElementalBodyIAir",
+            "buff": "ElementalBodyIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ElementalBodyIIAir",
+            "buff": "ElementalBodyIIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "PolymorphElementalAir",
+            "buff": "PolymorphElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ElementalBodyIIIAir",
+            "buff": "ElementalBodyIIIAirBuff",
+            "lists": [
+              "TravelDomainSpellList@6"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIBlack",
+            "buff": "FormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIBlue",
+            "buff": "FormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIBrass",
+            "buff": "FormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIBronze",
+            "buff": "FormOfTheDragonIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonICopper",
+            "buff": "FormOfTheDragonICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIGold",
+            "buff": "FormOfTheDragonIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIGreen",
+            "buff": "FormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIRed",
+            "buff": "FormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonISilver",
+            "buff": "FormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIWhite",
+            "buff": "FormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ElementalBodyIVAir",
+            "buff": "ElementalBodyIVAirBuff",
+            "lists": [
+              "AirDomainSpellList@7",
+              "LightningSubdomainSpellList@7"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBlack",
+            "buff": "FormOfTheDragonIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBlue",
+            "buff": "FormOfTheDragonIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBrass",
+            "buff": "FormOfTheDragonIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIBronze",
+            "buff": "FormOfTheDragonIIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIICopper",
+            "buff": "FormOfTheDragonIICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIGold",
+            "buff": "FormOfTheDragonIIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIGreen",
+            "buff": "FormOfTheDragonIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIRed",
+            "buff": "FormOfTheDragonIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIISilver",
+            "buff": "FormOfTheDragonIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIWhite",
+            "buff": "FormOfTheDragonIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "PolymorphGreaterElementalAir",
+            "buff": "PolymorphGreaterElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "PolymorphGreaterWyvern",
+            "buff": "PolymorphGreaterWyvernBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIBlack",
+            "buff": "FormOfTheDragonIIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIBlue",
+            "buff": "FormOfTheDragonIIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIBrass",
+            "buff": "FormOfTheDragonIIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIBronze",
+            "buff": "FormOfTheDragonIIIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIICopper",
+            "buff": "FormOfTheDragonIIICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIGold",
+            "buff": "FormOfTheDragonIIIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIGreen",
+            "buff": "FormOfTheDragonIIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIRed",
+            "buff": "FormOfTheDragonIIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIISilver",
+            "buff": "FormOfTheDragonIIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonIIIWhite",
+            "buff": "FormOfTheDragonIIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FieryBody",
+            "buff": "FieryBodyBuff",
+            "lists": [
+              "DragonMagicOracleRevelationSpellList@9",
+              "FireDomainSpellList@9",
+              "FlameSpirirtGuideSpellList@9",
+              "FlameSpiritMagicSpellList@9",
+              "LoreSpiritWizardSpellList@9",
+              "OracleSpiritGuideLoreSpiritWizardSpellList@9",
+              "PactWizardLightPatronSpellList@9",
+              "PactWizardSummerPatronSpellList@9",
+              "SpiritSummonerLoreSpiritWizardSpellList@9",
+              "ThassilonianAbjurationSpellList@9",
+              "ThassilonianConjurationSpellList@9",
+              "ThassilonianEvocationSpellList@9",
+              "ThassilonianNecromancySpellList@9",
+              "ThassilonianTransmutationSpellList@9",
+              "WitchLightPatronSpellList@9",
+              "WitchSummerPatronSpellList@9",
+              "WizardSpellList@9",
+              "WizardTransmutationSpellList@9"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIBlack",
+            "buff": "FormOfTheDragonIIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIBlue",
+            "buff": "FormOfTheDragonIIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIBrass",
+            "buff": "FormOfTheDragonIIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIBronze",
+            "buff": "FormOfTheDragonIIIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIICopper",
+            "buff": "FormOfTheDragonIIICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIGold",
+            "buff": "FormOfTheDragonIIIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIGreen",
+            "buff": "FormOfTheDragonIIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIRed",
+            "buff": "FormOfTheDragonIIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIISilver",
+            "buff": "FormOfTheDragonIIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeFormOfTheDragonIIIWhite",
+            "buff": "FormOfTheDragonIIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShapechangeElementalBodyIVAir",
+            "buff": "ElementalBodyIVAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIBlackBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIBlueBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIBrassBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIRedBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIGreenBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonISilverBuffAbility",
+            "buff": "WildshapeFormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIWhiteBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIIBlackBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIIBlueBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIIBrassBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIIRedBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIIGreenBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIISilverBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WildshapeFormOfTheDragonIIWhiteBuffAbility",
+            "buff": "WildshapeFormOfTheDragonIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "WindsOfVengeanceAbility",
+            "buff": "WindsOfVengeanceBuff",
+            "lists": [
+              "ClericSpellList@9",
+              "DivineTeachingsSpellList@9",
+              "DruidSpellList@9",
+              "HalcyonLoreSpellListUnlettered@9",
+              "MagaambyanTelepathPrimalMagicSpellList@9",
+              "NatureBondedMagusNaturalMagicSpellList@9",
+              "OracleSpellList@9",
+              "PactWizardStormsPatronSpellList@9",
+              "ShamanSpellList@9",
+              "SpiritSummonerLoreSpiritWizardSpellList@9",
+              "ThassilonianEnchantmentSpellList@9",
+              "ThassilonianEvocationSpellList@9",
+              "ThassilonianIllusionSpellList@9",
+              "ThassilonianNecromancySpellList@9",
+              "ThassilonianTransmutationSpellList@9",
+              "UnsanctionedKnowledgeAntipaladinSpellList@9",
+              "UnsanctionedKnowledgeSpellList@9",
+              "WindSpirirtGuideSpellList@9",
+              "WindSpiritMagicSpellList@9",
+              "WitchStormsPatronSpellList@9",
+              "WizardEvocationSpellList@9",
+              "WizardSpellList@9"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FlyAbility",
+            "buff": "FlyBuff",
+            "lists": [
+              "101OccultistSpellList@3",
+              "AlchemistSpellList@3",
+              "BloodragerSpellList@3",
+              "DragonMagicOracleRevelationSpellList@3",
+              "MagusSpellList@3",
+              "OccultistSpellList@3",
+              "OracleSpiritGuideLoreSpiritWizardSpellList@3",
+              "PsychicDetectiveSpellList@3",
+              "PsychicSpellList@3",
+              "ShamanSpellList@3",
+              "SpiritualistSpellList@3",
+              "SummonerSpellList@3",
+              "ThassilonianAbjurationSpellList@3",
+              "ThassilonianConjurationSpellList@3",
+              "ThassilonianEvocationSpellList@3",
+              "ThassilonianNecromancySpellList@3",
+              "ThassilonianTransmutationSpellList@3",
+              "TransmutationOccultistSpellList@3",
+              "TravelDomainSpellList@3",
+              "WinterWitchSpellList@3",
+              "WitchSpellList@3",
+              "WizardSpellList@3",
+              "WizardTransmutationSpellList@3"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FlyMassAbility",
+            "buff": "FlyBuff",
+            "lists": [
+              "DragonMagicOracleRevelationSpellList@7",
+              "LoreSpiritWizardSpellList@7",
+              "OracleSpiritGuideLoreSpiritWizardSpellList@7",
+              "PsychicSpellList@7",
+              "SpiritSummonerLoreSpiritWizardSpellList@7",
+              "ThassilonianAbjurationSpellList@7",
+              "ThassilonianConjurationSpellList@7",
+              "ThassilonianEvocationSpellList@7",
+              "ThassilonianNecromancySpellList@7",
+              "ThassilonianTransmutationSpellList@7",
+              "WizardSpellList@7",
+              "WizardTransmutationSpellList@7"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "OverlandFlightAbility",
+            "buff": "FlyBuff",
+            "lists": [
+              "101OccultistSpellList@5",
+              "AdoptedMagicSpellList@5",
+              "AlchemistSpellList@5",
+              "DragonMagicOracleRevelationSpellList@5",
+              "HeavensSpirirSummonerSpellList@5",
+              "HeavensSpirirtGuideSpellList@5",
+              "HeavensSpiritMagicSpellList@5",
+              "MagusSpellList@5",
+              "OccultistSpellList@5",
+              "OracleSpiritGuideLoreSpiritWizardSpellList@5",
+              "PsychicDetectiveSpellList@5",
+              "PsychicSpellList@5",
+              "ShamanSpellList@5",
+              "SpiritualistSpellList@5",
+              "SummonerSpellList@5",
+              "ThassilonianAbjurationSpellList@5",
+              "ThassilonianConjurationSpellList@5",
+              "ThassilonianEvocationSpellList@5",
+              "ThassilonianNecromancySpellList@5",
+              "ThassilonianTransmutationSpellList@5",
+              "TransmutationOccultistSpellList@5",
+              "WinterWitchSpellList@5",
+              "WitchSpellList@5",
+              "WizardSpellList@5",
+              "WizardTransmutationSpellList@5"
+            ],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "ProteanPolymorphGreaterElementalAir",
+            "buff": "ProteanPolymorphGreaterElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ProteanPolymorphGreaterWyvern",
+            "buff": "ProteanPolymorphGreaterWyvernBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "TwinnedEidolonFlyAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "TwinnedEidolonOverlandFlightAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFlyAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassElementalBodyIAir",
+            "buff": "ElementalBodyIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningClericClassAngelicAspect",
+            "buff": "AngelicAspectBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassAngelicAspect",
+            "buff": "AngelicAspectBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassElementalBodyIIAir",
+            "buff": "ElementalBodyIIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassPolymorphElementalAir",
+            "buff": "PolymorphElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassOverlandFlightAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassElementalBodyIIIAir",
+            "buff": "ElementalBodyIIIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFormOfTheDragonIBlack",
+            "buff": "FormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFormOfTheDragonIBlue",
+            "buff": "FormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFormOfTheDragonIBrass",
+            "buff": "FormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFormOfTheDragonIRed",
+            "buff": "FormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFormOfTheDragonIGreen",
+            "buff": "FormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFormOfTheDragonISilver",
+            "buff": "FormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SkaldSpellKenningWizardClassFormOfTheDragonIWhite",
+            "buff": "FormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "FormOfTheDragonBlackOracleRevelationFormOfTheDragonIBlack",
+            "buff": "FormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBlackOracleRevelationFormOfTheDragonIIBlack",
+            "buff": "FormOfTheDragonIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBlackOracleRevelationFormOfTheDragonIIIBlack",
+            "buff": "FormOfTheDragonIIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBlackOracleRevelationLongFormOfTheDragonIBlack",
+            "buff": "FormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonBlueOracleRevelationFormOfTheDragonIBlue",
+            "buff": "FormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBlueOracleRevelationFormOfTheDragonIIBlue",
+            "buff": "FormOfTheDragonIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBlueOracleRevelationFormOfTheDragonIIIBlue",
+            "buff": "FormOfTheDragonIIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBlueOracleRevelationLongFormOfTheDragonIBlue",
+            "buff": "FormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonBrassOracleRevelationFormOfTheDragonIBrass",
+            "buff": "FormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBrassOracleRevelationFormOfTheDragonIIBrass",
+            "buff": "FormOfTheDragonIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBrassOracleRevelationFormOfTheDragonIIIBrass",
+            "buff": "FormOfTheDragonIIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBrassOracleRevelationLongFormOfTheDragonIBrass",
+            "buff": "FormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonBronzeOracleRevelationFormOfTheDragonIBronze",
+            "buff": "FormOfTheDragonIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBronzeOracleRevelationFormOfTheDragonIIBronze",
+            "buff": "FormOfTheDragonIIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBronzeOracleRevelationFormOfTheDragonIIIBronze",
+            "buff": "FormOfTheDragonIIIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonBronzeOracleRevelationLongFormOfTheDragonIBronze",
+            "buff": "FormOfTheDragonIBronzeBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonCopperOracleRevelationFormOfTheDragonICopper",
+            "buff": "FormOfTheDragonICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonCopperOracleRevelationFormOfTheDragonIICopper",
+            "buff": "FormOfTheDragonIICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonCopperOracleRevelationFormOfTheDragonIIICopper",
+            "buff": "FormOfTheDragonIIICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonCopperOracleRevelationLongFormOfTheDragonICopper",
+            "buff": "FormOfTheDragonICopperBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonGoldOracleRevelationFormOfTheDragonIGold",
+            "buff": "FormOfTheDragonIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonGoldOracleRevelationFormOfTheDragonIIGold",
+            "buff": "FormOfTheDragonIIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonGoldOracleRevelationFormOfTheDragonIIIGold",
+            "buff": "FormOfTheDragonIIIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonGoldOracleRevelationLongFormOfTheDragonIGold",
+            "buff": "FormOfTheDragonIGoldBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonGreenOracleRevelationFormOfTheDragonIGreen",
+            "buff": "FormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonGreenOracleRevelationFormOfTheDragonIIGreen",
+            "buff": "FormOfTheDragonIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonGreenOracleRevelationFormOfTheDragonIIIGreen",
+            "buff": "FormOfTheDragonIIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonGreenOracleRevelationLongFormOfTheDragonIGreen",
+            "buff": "FormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonRedOracleRevelationFormOfTheDragonIRed",
+            "buff": "FormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonRedOracleRevelationFormOfTheDragonIIRed",
+            "buff": "FormOfTheDragonIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonRedOracleRevelationFormOfTheDragonIIIRed",
+            "buff": "FormOfTheDragonIIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonRedOracleRevelationLongFormOfTheDragonIRed",
+            "buff": "FormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonSilverOracleRevelationFormOfTheDragonISilver",
+            "buff": "FormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonSilverOracleRevelationFormOfTheDragonIISilver",
+            "buff": "FormOfTheDragonIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonSilverOracleRevelationFormOfTheDragonIIISilver",
+            "buff": "FormOfTheDragonIIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonSilverOracleRevelationLongFormOfTheDragonISilver",
+            "buff": "FormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "FormOfTheDragonWhiteOracleRevelationFormOfTheDragonIWhite",
+            "buff": "FormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonWhiteOracleRevelationFormOfTheDragonIIWhite",
+            "buff": "FormOfTheDragonIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonWhiteOracleRevelationFormOfTheDragonIIIWhite",
+            "buff": "FormOfTheDragonIIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "FormOfTheDragonWhiteOracleRevelationLongFormOfTheDragonIWhite",
+            "buff": "FormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "ShamanWindElementalFormAbility",
+            "buff": "ShamanWindElementalFormBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish3FlyAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish3AngelicAspect",
+            "buff": "AngelicAspectBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish4ElementalBodyIAir",
+            "buff": "ElementalBodyIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish4AngelicAspectGreater",
+            "buff": "AngelicAspectGreaterBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish5ElementalBodyIIAir",
+            "buff": "ElementalBodyIIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish5PolymorphElementalAir",
+            "buff": "PolymorphElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish5OverlandFlightAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6ElementalBodyIIIAir",
+            "buff": "ElementalBodyIIIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6FormOfTheDragonIBlack",
+            "buff": "FormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6FormOfTheDragonIBlue",
+            "buff": "FormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6FormOfTheDragonIBrass",
+            "buff": "FormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6FormOfTheDragonIRed",
+            "buff": "FormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6FormOfTheDragonIGreen",
+            "buff": "FormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6FormOfTheDragonISilver",
+            "buff": "FormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish6FormOfTheDragonIWhite",
+            "buff": "FormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7ElementalBodyIVAir",
+            "buff": "ElementalBodyIVAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FormOfTheDragonIIBlack",
+            "buff": "FormOfTheDragonIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FormOfTheDragonIIBlue",
+            "buff": "FormOfTheDragonIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FormOfTheDragonIIBrass",
+            "buff": "FormOfTheDragonIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FormOfTheDragonIIRed",
+            "buff": "FormOfTheDragonIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FormOfTheDragonIIGreen",
+            "buff": "FormOfTheDragonIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FormOfTheDragonIISilver",
+            "buff": "FormOfTheDragonIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FormOfTheDragonIIWhite",
+            "buff": "FormOfTheDragonIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7PolymorphGreaterElementalAir",
+            "buff": "PolymorphGreaterElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7PolymorphGreaterWyvern",
+            "buff": "PolymorphGreaterWyvernBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish7FlyMassAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish8FormOfTheDragonIIIBlack",
+            "buff": "FormOfTheDragonIIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish8FormOfTheDragonIIIBlue",
+            "buff": "FormOfTheDragonIIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish8FormOfTheDragonIIIBrass",
+            "buff": "FormOfTheDragonIIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish8FormOfTheDragonIIIRed",
+            "buff": "FormOfTheDragonIIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish8FormOfTheDragonIIIGreen",
+            "buff": "FormOfTheDragonIIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish8FormOfTheDragonIIISilver",
+            "buff": "FormOfTheDragonIIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "ShamanLoreManifestationWish8FormOfTheDragonIIIWhite",
+            "buff": "FormOfTheDragonIIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritSummonerWindElementalFormAbility",
+            "buff": "SpiritSummonerWindElementalFormBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": true,
+            "rate": "Hours"
+          },
+          {
+            "ability": "OccultistImplementFlyAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "RelicHunterImplementFlyAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish3FlyAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish3AngelicAspect",
+            "buff": "AngelicAspectBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish4ElementalBodyIAir",
+            "buff": "ElementalBodyIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish4AngelicAspectGreater",
+            "buff": "AngelicAspectGreaterBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish5ElementalBodyIIAir",
+            "buff": "ElementalBodyIIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish5PolymorphElementalAir",
+            "buff": "PolymorphElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish5OverlandFlightAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Hours"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6ElementalBodyIIIAir",
+            "buff": "ElementalBodyIIIAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6FormOfTheDragonIBlack",
+            "buff": "FormOfTheDragonIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6FormOfTheDragonIBlue",
+            "buff": "FormOfTheDragonIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6FormOfTheDragonIBrass",
+            "buff": "FormOfTheDragonIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6FormOfTheDragonIRed",
+            "buff": "FormOfTheDragonIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6FormOfTheDragonIGreen",
+            "buff": "FormOfTheDragonIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6FormOfTheDragonISilver",
+            "buff": "FormOfTheDragonISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish6FormOfTheDragonIWhite",
+            "buff": "FormOfTheDragonIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7ElementalBodyIVAir",
+            "buff": "ElementalBodyIVAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FormOfTheDragonIIBlack",
+            "buff": "FormOfTheDragonIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FormOfTheDragonIIBlue",
+            "buff": "FormOfTheDragonIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FormOfTheDragonIIBrass",
+            "buff": "FormOfTheDragonIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FormOfTheDragonIIRed",
+            "buff": "FormOfTheDragonIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FormOfTheDragonIIGreen",
+            "buff": "FormOfTheDragonIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FormOfTheDragonIISilver",
+            "buff": "FormOfTheDragonIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FormOfTheDragonIIWhite",
+            "buff": "FormOfTheDragonIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7PolymorphGreaterElementalAir",
+            "buff": "PolymorphGreaterElementalAirBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7PolymorphGreaterWyvern",
+            "buff": "PolymorphGreaterWyvernBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish7FlyMassAbility",
+            "buff": "FlyBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "TenMinutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish8FormOfTheDragonIIIBlack",
+            "buff": "FormOfTheDragonIIIBlackBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish8FormOfTheDragonIIIBlue",
+            "buff": "FormOfTheDragonIIIBlueBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish8FormOfTheDragonIIIBrass",
+            "buff": "FormOfTheDragonIIIBrassBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish8FormOfTheDragonIIIRed",
+            "buff": "FormOfTheDragonIIIRedBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish8FormOfTheDragonIIIGreen",
+            "buff": "FormOfTheDragonIIIGreenBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish8FormOfTheDragonIIISilver",
+            "buff": "FormOfTheDragonIIISilverBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          },
+          {
+            "ability": "SpiritWhispererLoreManifestationWish8FormOfTheDragonIIIWhite",
+            "buff": "FormOfTheDragonIIIWhiteBuff",
+            "lists": [],
+            "buffAssemblies": [
+              "Assembly-CSharp",
+              "CallOfTheWild"
+            ],
+            "toCaster": false,
+            "rate": "Minutes"
+          }
+        ],
+        "listedGranting": 9,
+        "onSorcererWizard3": [
+          "FlyAbility"
+        ],
+        "effectErrors": [],
+        "spellbooks": [
+          "ArcanistMemorizationSpellbook",
+          "ArcanistSpellbook",
+          "CrossbloodedSorcererSpellbook",
+          "EldritchScoundrelSpellbook",
+          "EmpyrealSpellbook",
+          "SageSpellbook",
+          "SorcererSpellbook",
+          "WizardSpellbook"
+        ],
+        "debugJumps": [
+          {
+            "name": "FlyTest",
+            "present": true,
+            "listed": false,
+            "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+          },
+          {
+            "name": "FlyTrampleTest",
+            "present": true,
+            "listed": false,
+            "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+          }
+        ],
+        "existingFly": "Verified",
+        "existingFlyFacts": "action Standard; standard True; duration rank is the caster level True; rank configs [Default:CasterLevel:AsIs:-:-]",
+        "wings": {
+          "declared": 14,
+          "resolved": 14,
+          "recognizedWithSet": 14,
+          "recognizedByEffectAloneWithEmptySet": 14,
+          "ordinaryBuffRejected": true
+        },
+        "hooks": {
+          "before": "",
+          "after": "",
+          "textPresent": false,
+          "unloadReturned": true
+        }
+      },
+      "survey": {
+        "run": "20261218T052100Z-s13-spell-survey",
+        "scenario": "s13-spell-survey",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "0ba27fc",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+        "checks": "14/14",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "registration": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+        "spellbooks": [
+          "ArcanistMemorizationSpellbook",
+          "ArcanistSpellbook",
+          "CrossbloodedSorcererSpellbook",
+          "EldritchScoundrelSpellbook",
+          "EmpyrealSpellbook",
+          "SageSpellbook",
+          "SorcererSpellbook",
+          "WizardSpellbook"
+        ],
+        "hooks": {
+          "before": "localization",
+          "after": "",
+          "textPresent": true,
+          "unloadReturned": true
+        },
+        "wizardLevel3Fly": [
+          "FlyAbility"
+        ],
+        "graph": {
+          "matches": true,
+          "type": "Spell",
+          "range": "Touch",
+          "action": "Standard",
+          "components": [
+            "SpellComponent",
+            "SpellListComponent",
+            "AbilityEffectRunAction"
+          ],
+          "school": "Transmutation",
+          "list": "WizardSpellList@3",
+          "durationRate": "Minutes",
+          "fromSpell": true,
+          "dispellable": true,
+          "buffStacking": "Replace",
+          "buffFxLinks": true,
+          "buffFromSpellFlag": true,
+          "buffComponents": 0,
+          "metamagic": "268469308"
+        },
+        "flightLists": [],
+        "text": {
+          "name": "Fly",
+          "duration": "1 minute/level",
+          "save": "Will negates (harmless)"
+        },
+        "flightNamedCandidates": 59
+      },
+      "cast": {
+        "run": "20261218T052200Z-s13-spell-cast",
+        "scenario": "s13-spell-cast",
+        "stack": "Call of the Wild 1.14.4c-2.1",
+        "commit": "0ba27fc",
+        "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+        "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+        "checks": "13/13",
+        "passed": true,
+        "restored": true,
+        "released": true,
+        "flightAbsent": false,
+        "wizardLevelUp": {
+          "level": 5,
+          "list": "WizardSpellList",
+          "offeredAtLevel3": true,
+          "level3Choices": 49,
+          "selected": true
+        },
+        "wizardPrepared": {
+          "level3Slots": 2,
+          "memorized": true,
+          "availableBeforeRest": 0,
+          "availableAfterRest": 1,
+          "slotLevel": 3,
+          "arcaneSpellFailure": 0
+        },
+        "cancelled": {
+          "startedBeforeCancel": false,
+          "actedBeforeCancel": false,
+          "result": "Interrupt",
+          "available": 1,
+          "effects": []
+        },
+        "wizardCast": {
+          "result": "Success",
+          "slotsBefore": 1,
+          "slotsAfter": 0,
+          "effect": {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 5,
+            "secondsLeft": 299.075,
+            "fromSpell": true,
+            "dispellable": true
+          },
+          "actionType": "Standard",
+          "recipientIsMainCharacter": true,
+          "input": "UnitUseAbility command (injected, not physical input)"
+        },
+        "stillGrounded": {
+          "activeSource": null,
+          "flyHeight": 0.0
+        },
+        "sorcererLevelUp": {
+          "level": 6,
+          "offeredAtLevel3": true,
+          "selected": true
+        },
+        "sorcererCast": {
+          "result": "Success",
+          "level3UsesBefore": 4,
+          "level3UsesAfter": 3,
+          "effect": {
+            "owner": "CallOfTheWild",
+            "buff": "FlyBuff",
+            "casterLevel": 6,
+            "secondsLeft": 358.986,
+            "fromSpell": true,
+            "dispellable": true
+          }
+        },
+        "dispel": {
+          "attempts": 2,
+          "failedRolls": 1,
+          "exactInstanceRemoved": true,
+          "grounded": true
+        },
+        "negativeControl": {
+          "injected": true,
+          "recognized": false,
+          "label": "direct buff injection (negative control only)"
+        }
+      },
+      "missingMod": [
+        {
+          "run": "20261218T052310Z-s13-learn-write",
+          "scenario": "s13-learn-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "12/12",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "",
+          "outcome": "loaded",
+          "archiveReferences": {},
+          "unresolvedGuids": [],
+          "loadGameException": false,
+          "refusalProblem": null,
+          "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
+          "walk": null,
+          "members": [
+            {
+              "role": "main",
+              "books": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 31
+            },
+            {
+              "role": "party",
+              "books": 0,
+              "shortcuts": [],
+              "flyEffects": [],
+              "features": 9
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [],
+              "features": 27
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 27
+            }
+          ],
+          "archive": "c6928d25675ca2df03d9b216b7525ec8f211b9a00191c225666884c80ebddb03"
+        },
+        {
+          "run": "20261218T052417Z-s13-learn-read",
+          "scenario": "s13-learn-read",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "20261218T052310Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "unresolvedGuids": [],
+          "loadGameException": false,
+          "refusalProblem": null,
+          "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
+          "walk": true,
+          "members": [
+            {
+              "role": "main",
+              "books": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 31
+            },
+            {
+              "role": "party",
+              "books": 0,
+              "shortcuts": [],
+              "flyEffects": [],
+              "features": 9
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [],
+              "features": 27
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 27
+            }
+          ],
+          "archive": null
+        },
+        {
+          "run": "20261218T052513Z-s13-learn-absent",
+          "scenario": "s13-learn-absent",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "0ba27fc",
+          "product": null,
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "7/7",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": true,
+          "writer": "20261218T052310Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "unresolvedGuids": [],
+          "loadGameException": false,
+          "refusalProblem": null,
+          "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
+          "walk": true,
+          "members": [
+            {
+              "role": "main",
+              "books": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 31
+            },
+            {
+              "role": "party",
+              "books": 0,
+              "shortcuts": [],
+              "flyEffects": [],
+              "features": 9
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [],
+              "features": 27
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 27
+            }
+          ],
+          "archive": null
+        },
+        {
+          "run": "20261218T052608Z-s13-learn-absent-write",
+          "scenario": "s13-learn-absent-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "0ba27fc",
+          "product": null,
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "8/8",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": true,
+          "writer": "20261218T052310Z-s13-learn-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "unresolvedGuids": [],
+          "loadGameException": false,
+          "refusalProblem": null,
+          "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
+          "walk": true,
+          "members": [
+            {
+              "role": "main",
+              "books": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 31
+            },
+            {
+              "role": "party",
+              "books": 0,
+              "shortcuts": [],
+              "flyEffects": [],
+              "features": 9
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [],
+              "features": 27
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 27
+            }
+          ],
+          "archive": "17965c44fd89ed20469ed54ebf350ce5040e2fb8f74f2e71ba72c9a6459b21fc"
+        },
+        {
+          "run": "20261218T052707Z-s13-learn-return",
+          "scenario": "s13-learn-return",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false,
+          "writer": "20261218T052608Z-s13-learn-absent-write",
+          "outcome": "loaded",
+          "archiveReferences": {
+            "party.json": [
+              0,
+              0,
+              6,
+              4
+            ]
+          },
+          "unresolvedGuids": [],
+          "loadGameException": false,
+          "refusalProblem": null,
+          "inputByteIdentical": null,
+          "archiveComparison": null,
+          "archiveUnchanged": null,
+          "difference": null,
+          "loadLogCounts": {
+            "warnings": 4,
+            "errors": 3,
+            "exceptions": 0
+          },
+          "loadProblem": null,
+          "walk": true,
+          "members": [
+            {
+              "role": "main",
+              "books": 0,
+              "shortcuts": [
+                "MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "5",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 31
+            },
+            {
+              "role": "party",
+              "books": 0,
+              "shortcuts": [],
+              "flyEffects": [],
+              "features": 9
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [],
+              "features": 27
+            },
+            {
+              "role": "party",
+              "books": 1,
+              "shortcuts": [
+                "MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+                "MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+                "MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+              ],
+              "flyEffects": [
+                {
+                  "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+                  "casterLevel": "6",
+                  "state": "active/unsuppressed"
+                }
+              ],
+              "features": 27
+            }
+          ],
+          "archive": null
+        }
+      ],
+      "regressions": [
+        {
+          "run": "20261218T052802Z-s12-late-write",
+          "scenario": "s12-late-write",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "20/20",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        },
+        {
+          "run": "20261218T052912Z-s03-hover-unload",
+          "scenario": "s03-hover-unload",
+          "stack": "Call of the Wild 1.14.4c-2.1",
+          "commit": "0ba27fc",
+          "product": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+          "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+          "checks": "6/6",
+          "passed": true,
+          "restored": true,
+          "released": true,
+          "flightAbsent": false
+        }
+      ]
+    }
+  },
+  "failedAttempts": [
+    {
+      "run": "20261218T012059Z-s13-spell-survey",
+      "scenario": "s13-spell-survey",
+      "stack": "Call of the Wild",
+      "commit": "5c0abb3",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T012918Z-s13-spell-cast",
+      "scenario": "s13-spell-cast",
+      "stack": "Flight alone",
+      "commit": "8656721",
+      "checks": "5/6",
+      "problems": [
+        "check failed: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: a cancelled cast spends nothing and applies nothing"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T013329Z-s13-spell-cast",
+      "scenario": "s13-spell-cast",
+      "stack": "Flight alone",
+      "commit": "cc282ad",
+      "checks": "5/6",
+      "problems": [
+        "check failed: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: the Wizard prepares Fly in a 3rd-level slot",
+        "required check missing: fly cast: a cancelled cast spends nothing and applies nothing"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T013734Z-s13-spell-cast",
+      "scenario": "s13-spell-cast",
+      "stack": "Flight alone",
+      "commit": "e446b2c",
+      "checks": "11/13",
+      "problems": [
+        "check failed: fly cast: negative control: the buff added without a cast is not recognized",
+        "check failed: fly cast: a real Dispel Magic removes the exact Fly instance",
+        "required check missing: fly cast: negative control: the buff added without a cast is not recognized"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T015227Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "1c7f026",
+      "checks": "6/6",
+      "problems": [
+        "required check missing: save: cast and active",
+        "required check missing: save: learned state recorded",
+        "required check missing: save: settled archive"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T020208Z-s13-learn-absent",
+      "scenario": "s13-learn-absent",
+      "stack": "Flight alone",
+      "commit": "e00ecca",
+      "checks": "3/4",
+      "problems": [
+        "check failed: save: load outcome",
+        "required check missing: save: absent load outcome as expected for this stack",
+        "teardown did not leave the unit grounded and released"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T021334Z-s13-learn-read",
+      "scenario": "s13-learn-read",
+      "stack": "Flight alone",
+      "commit": "27cd669",
+      "checks": "2/3",
+      "problems": [
+        "check failed: save: load outcome",
+        "required check missing: save: spells, slots, bars and effects as saved",
+        "required check missing: save: walk away"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T021822Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "b847dec",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result",
+        "save trial: Trial identity differs."
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T021947Z-s13-learn-read",
+      "scenario": "s13-learn-read",
+      "stack": "Flight alone",
+      "commit": "b847dec",
+      "checks": "3/4",
+      "problems": [
+        "check failed: save: walk away",
+        "required check missing: save: walk away",
+        "required check missing: save: only the load counter changed"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T023652Z-s13-spell-survey",
+      "scenario": "s13-spell-survey",
+      "stack": "Flight alone",
+      "commit": "5d4cb7c",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T033052Z-s13-spell-inventory",
+      "scenario": "s13-spell-inventory",
+      "stack": "Flight alone",
+      "commit": "95c7f21",
+      "checks": "9/9",
+      "problems": [
+        "required check missing: fly inventory: Flight's spell hooks",
+        "scenario status 'error'",
+        "inventory: the spell hooks or text were not shown absent"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T033133Z-s13-spell-survey",
+      "scenario": "s13-spell-survey",
+      "stack": "Flight alone",
+      "commit": "95c7f21",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T042505Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "3183eb4",
+      "checks": "12/12",
+      "problems": [
+        "missing-mod writer: the fixture did not load cleanly or the archive was not recorded"
+      ],
+      "reason": null
+    },
+    {
+      "run": "20261218T043325Z-s13-learn-write",
+      "scenario": "s13-learn-write",
+      "stack": "Flight alone",
+      "commit": "fc187bd",
+      "checks": "0/0",
+      "problems": [
+        "no runtime result",
+        "save trial: Trial identity differs."
+      ],
+      "reason": null
+    }
+  ]
+}

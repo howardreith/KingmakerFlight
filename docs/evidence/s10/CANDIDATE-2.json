@@ -1,0 +1,5585 @@
+[
+  {
+    "run": "20261217T001035Z-r01-floor-guard",
+    "stack": "Flight",
+    "commit": "a80b43d68e529e2a8c844d019134ae28ce81644f",
+    "dll": "c4e2a0efe0659b11f649c16e83ab36fe687794e031a5705beedea7ef21e8cf53",
+    "harness": "43457d379e4413490a9a21748942b0b8308d3810557beb42e8a505d14fdb17a6",
+    "summary": "6b39162f79bf6ed835809eb467f1a09ac01232639f4d829ff052fba3cf08c17b",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": false,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "samples": [],
+          "casts": [],
+          "before": [
+            -5.5,
+            -1.3971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T001142Z-s10-floor-turn-open",
+    "stack": "Flight",
+    "commit": "a80b43d68e529e2a8c844d019134ae28ce81644f",
+    "dll": "c4e2a0efe0659b11f649c16e83ab36fe687794e031a5705beedea7ef21e8cf53",
+    "harness": "43457d379e4413490a9a21748942b0b8308d3810557beb42e8a505d14fdb17a6",
+    "summary": "1545303f4044c4017e33fba1b2b91f6d3bf339ea77bc3084fbaf4e40dc0ad3f6",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "destination pause",
+        "passed": true
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|Flight Tester: cannot fly there: there is not enough clearance for the flyer.",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.298958,
+          "heightAtTrigger": 1.14478016,
+          "trigger": true,
+          "distance": 2.05626059,
+          "gain": 0.644780159,
+          "paid": 2.70104218,
+          "left": 9.298958,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|there is not enough clearance for the flyer; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.222391,
+          "heightAtTrigger": 1.16392171,
+          "trigger": true,
+          "distance": 2.19042635,
+          "gain": 0.6639217,
+          "paid": 2.85435,
+          "left": 9.14565,
+          "lateTravel": 0.07674104,
+          "lateWalkDebit": 0.07674096,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|the order was stopped; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": false,
+        "values": {
+          "held": false,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.11809969,
+          "height": 1.16589546,
+          "before": 9.216002,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0372314453,
+          "landed": true,
+          "releaseDistance": 2.19010186,
+          "releaseLeft": 9.144,
+          "writesToRelease": 18,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.144,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.19010186,
+          "extraTravel": 0.07200217,
+          "extraWalkDebit": 0.07200215,
+          "speed": 3.048,
+          "extraSpent": 0.07200241,
+          "paid": 2.856,
+          "earned": 2.85599732,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.11809969,
+          "height": 1.16589546,
+          "before": 9.216002,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0372314453,
+          "landed": true,
+          "releaseDistance": 2.19010186,
+          "releaseLeft": 9.144,
+          "writesToRelease": 18,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.144,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.19010186,
+          "extraTravel": 0.07200217,
+          "extraWalkDebit": 0.07200215,
+          "speed": 3.048,
+          "extraSpent": 0.07200241,
+          "paid": 2.856,
+          "earned": 2.85599732,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T001329Z-r01-floor-guard",
+    "stack": "CotW",
+    "commit": "a80b43d68e529e2a8c844d019134ae28ce81644f",
+    "dll": "c4e2a0efe0659b11f649c16e83ab36fe687794e031a5705beedea7ef21e8cf53",
+    "harness": "43457d379e4413490a9a21748942b0b8308d3810557beb42e8a505d14fdb17a6",
+    "summary": "d19ab578a180ebce33afcd568caa7b0755680c710ae8441f8555fe4103059432",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": false,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "samples": [],
+          "casts": [],
+          "before": [
+            -5.5,
+            -1.3971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T001455Z-s10-floor-turn-open",
+    "stack": "CotW",
+    "commit": "a80b43d68e529e2a8c844d019134ae28ce81644f",
+    "dll": "c4e2a0efe0659b11f649c16e83ab36fe687794e031a5705beedea7ef21e8cf53",
+    "harness": "43457d379e4413490a9a21748942b0b8308d3810557beb42e8a505d14fdb17a6",
+    "summary": "15d5816c14b5d01e671b4fd8159d9f42f03fb9efa047363b987467d625be949d",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "destination pause",
+        "passed": true
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|Flight Tester: cannot fly there: there is not enough clearance for the flyer.",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.281303,
+          "heightAtTrigger": 1.149194,
+          "trigger": true,
+          "distance": 2.06950188,
+          "gain": 0.649194,
+          "paid": 2.71869659,
+          "left": 9.281303,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|there is not enough clearance for the flyer; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.354757,
+          "heightAtTrigger": 1.13092136,
+          "trigger": true,
+          "distance": 2.13008356,
+          "gain": 0.630921364,
+          "paid": 2.76100731,
+          "left": 9.238993,
+          "lateTravel": 0.115763634,
+          "lateWalkDebit": 0.115763649,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|the order was stopped; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": false,
+        "values": {
+          "held": false,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.08223414,
+          "height": 1.15343809,
+          "before": 9.264326,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0485610962,
+          "landed": true,
+          "releaseDistance": 2.20255971,
+          "releaseLeft": 9.144,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.144,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.20255971,
+          "extraTravel": 0.120325506,
+          "extraWalkDebit": 0.120325506,
+          "speed": 3.048,
+          "extraSpent": 0.120326042,
+          "paid": 2.856,
+          "earned": 2.8559978,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.08223414,
+          "height": 1.15343809,
+          "before": 9.264326,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0485610962,
+          "landed": true,
+          "releaseDistance": 2.20255971,
+          "releaseLeft": 9.144,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.144,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.20255971,
+          "extraTravel": 0.120325506,
+          "extraWalkDebit": 0.120325506,
+          "speed": 3.048,
+          "extraSpent": 0.120326042,
+          "paid": 2.856,
+          "earned": 2.8559978,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T001930Z-r01-floor-guard",
+    "stack": "Flight",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "a54c376e1d0dbb7d7ec6cac9e4b2f83e425b027832fb8874274db04277ff695a",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0196800232,
+          "distance": 1.98032,
+          "drift": 0.0,
+          "footprint": 0.08571088,
+          "natural": 0.0135351419,
+          "land": true,
+          "released": true,
+          "release": [
+            -5.5,
+            -2.0198,
+            -59.5197
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkBackMiss": 0.0465965271,
+          "bytes": 514054,
+          "peak": 0.0135351419,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.008468687,
+          "distance": 1.99153137,
+          "drift": 0.005355835,
+          "footprint": 0.0215774775,
+          "natural": 1.1920929e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5085,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkBackMiss": 0.0624084473,
+          "peak": 1.1920929e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.001875639,
+          "distance": 2.00187564,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360531,
+          "natural": 5.5745244e-05,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0969,
+            0.8352
+          ],
+          "releaseError": 5.55366278e-05,
+          "peak": 5.5745244e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.008448362,
+          "distance": 1.99155164,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0967,
+            0.8248
+          ],
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.597,
+            0.8384
+          ],
+          "distance": 2.00515461,
+          "miss": 0.00515449047,
+          "peak": 5.59091568e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0969,
+            0.8384
+          ],
+          "walkMiss": 0.00564969052,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.0132298917,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0969,
+            0.8355
+          ]
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T002121Z-s10-floor-turn-open",
+    "stack": "Flight",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "96ffb5f02d98597eb95a21bab6179493d28bd13504901262a5a374e5ff2d3916",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "destination pause",
+        "passed": true
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|Flight Tester: cannot fly there: there is not enough clearance for the flyer.",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.27179,
+          "heightAtTrigger": 1.162742,
+          "trigger": true,
+          "distance": 2.06546569,
+          "gain": 0.662742,
+          "paid": 2.72821045,
+          "left": 9.27179,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|there is not enough clearance for the flyer; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.289412,
+          "heightAtTrigger": 1.14716637,
+          "trigger": true,
+          "distance": 2.1663506,
+          "gain": 0.6471664,
+          "paid": 2.81351948,
+          "left": 9.18648052,
+          "lateTravel": 0.102931559,
+          "lateWalkDebit": 0.102931581,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|the order was stopped; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": true,
+        "values": {
+          "held": true,
+          "high": true,
+          "floor": 0.85264194,
+          "contact": 0.85264194,
+          "feet": 5.35264254,
+          "view": 5.35264254,
+          "carrier": 4.50000048,
+          "owned": 4.5,
+          "landed": 0.85264194,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.11685753,
+          "height": 1.16497922,
+          "before": 9.218161,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0430450439,
+          "landed": true,
+          "releaseDistance": 2.191018,
+          "releaseLeft": 9.144,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.144,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.191018,
+          "extraTravel": 0.07416046,
+          "extraWalkDebit": 0.07416045,
+          "speed": 3.048,
+          "extraSpent": 0.0741605759,
+          "paid": 2.856,
+          "earned": 2.85599732,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.11685753,
+          "height": 1.16497922,
+          "before": 9.218161,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0430450439,
+          "landed": true,
+          "releaseDistance": 2.191018,
+          "releaseLeft": 9.144,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.144,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.191018,
+          "extraTravel": 0.07416046,
+          "extraWalkDebit": 0.07416045,
+          "speed": 3.048,
+          "extraSpent": 0.0741605759,
+          "paid": 2.856,
+          "earned": 2.85599732,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T002309Z-r01-floor-guard",
+    "stack": "Flight",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "eb4f9c079079b760254dbe0ca92da2639bdee8fd2b59e4f8532344513dc46d63",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.03200531,
+          "distance": 1.96799469,
+          "drift": 0.0,
+          "footprint": 0.0860873461,
+          "natural": 0.0135351419,
+          "land": true,
+          "released": true,
+          "release": [
+            -5.5,
+            -2.0182,
+            -59.532
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkBackMiss": 0.0118370056,
+          "bytes": 528994,
+          "peak": 0.0135351419,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.0143032949,
+          "distance": 1.98569679,
+          "drift": 0.005033016,
+          "footprint": 0.021576643,
+          "natural": 1.43051147e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5143,
+            1.3822,
+            4.4999
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkBackMiss": 0.0618209839,
+          "peak": 1.43051147e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0239529014,
+          "distance": 1.976047,
+          "drift": 0.0,
+          "footprint": 0.006359577,
+          "natural": 5.54025173e-05,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0965,
+            0.8093
+          ],
+          "releaseError": 5.54025173e-05,
+          "peak": 5.54025173e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0270051956,
+          "distance": 1.9729948,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0964,
+            0.8063
+          ],
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5967,
+            0.819
+          ],
+          "distance": 1.98575592,
+          "miss": 0.01424402,
+          "peak": 5.57899475e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0966,
+            0.819
+          ],
+          "walkMiss": 0.0419799,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.017709231,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0967,
+            0.8211
+          ]
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T002502Z-r01-floor-guard",
+    "stack": "CotW",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "5406326c8b5044f51d4c8bfdab6826a3e271fb82e266904aa94606bebf2bd1e8",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0354423523,
+          "distance": 1.96455765,
+          "drift": 0.0,
+          "footprint": 0.0863229,
+          "natural": 0.0135351419,
+          "land": true,
+          "released": true,
+          "release": [
+            -5.5,
+            -2.0178,
+            -59.5354
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkBackMiss": 0.0424995422,
+          "bytes": 550356,
+          "peak": 0.0135351419,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.0039520557,
+          "distance": 1.996048,
+          "drift": 0.005466938,
+          "footprint": 0.0215775967,
+          "natural": 1.54972076e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.504,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkBackMiss": 0.0559768677,
+          "peak": 1.54972076e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0401002169,
+          "distance": 1.95989978,
+          "drift": 0.0,
+          "footprint": 0.006360531,
+          "natural": 5.57750463e-05,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0962,
+            0.7932
+          ],
+          "releaseError": 5.56558371e-05,
+          "peak": 5.57750463e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0161384344,
+          "distance": 1.98386157,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360531,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0966,
+            0.8172
+          ],
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5961,
+            0.7867
+          ],
+          "distance": 1.95343518,
+          "miss": 0.0465647578,
+          "peak": 5.58495522e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0961,
+            0.7867
+          ],
+          "walkMiss": 0.005105976,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.01991654,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0966,
+            0.818
+          ]
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T002718Z-s10-floor-turn-open",
+    "stack": "CotW",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "030c88875c8faac4ba3d9a01de446faea83d4f16719e42e48a7d959534f9ae89",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "destination pause",
+        "passed": true
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|Flight Tester: cannot fly there: there is not enough clearance for the flyer.",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.243521,
+          "heightAtTrigger": 1.15863979,
+          "trigger": true,
+          "distance": 2.09783936,
+          "gain": 0.6586398,
+          "paid": 2.75647926,
+          "left": 9.243521,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|there is not enough clearance for the flyer; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.366272,
+          "heightAtTrigger": 1.12975407,
+          "trigger": true,
+          "distance": 2.10493088,
+          "gain": 0.629754066,
+          "paid": 2.73468685,
+          "left": 9.265313,
+          "lateTravel": 0.100958288,
+          "lateWalkDebit": 0.100958228,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|the order was stopped; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": true,
+        "values": {
+          "held": true,
+          "high": true,
+          "floor": 0.85264194,
+          "contact": 0.85264194,
+          "feet": 5.35264254,
+          "view": 5.35264254,
+          "carrier": 4.50000048,
+          "owned": 4.5,
+          "landed": 0.85264194,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.043854,
+          "height": 1.14064467,
+          "before": 9.315499,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.039855957,
+          "landed": true,
+          "releaseDistance": 2.15251684,
+          "releaseLeft": 9.206837,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.206837,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.15251684,
+          "extraTravel": 0.108662724,
+          "extraWalkDebit": 0.1086627,
+          "speed": 3.048,
+          "extraSpent": 0.108662605,
+          "paid": 2.7931633,
+          "earned": 2.79316139,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.043854,
+          "height": 1.14064467,
+          "before": 9.315499,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.039855957,
+          "landed": true,
+          "releaseDistance": 2.15251684,
+          "releaseLeft": 9.206837,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.206837,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.15251684,
+          "extraTravel": 0.108662724,
+          "extraWalkDebit": 0.1086627,
+          "speed": 3.048,
+          "extraSpent": 0.108662605,
+          "paid": 2.7931633,
+          "earned": 2.79316139,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T002927Z-s09-pad-floor-open",
+    "stack": "Flight",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "0d61849691c0a79f361326eb6e6bd571bf579a0c1dc982ce86793f58a9c10d4d",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "pad destination setup",
+        "passed": true
+      },
+      {
+        "name": "pad entry",
+        "passed": true
+      },
+      {
+        "name": "pad cursor",
+        "passed": true
+      },
+      {
+        "name": "pad pending",
+        "passed": true
+      },
+      {
+        "name": "pad forced close",
+        "passed": true
+      },
+      {
+        "name": "pad destination turn",
+        "passed": true
+      },
+      {
+        "name": "floor pad: refused roof, cancel, same mode",
+        "passed": true,
+        "values": {
+          "label": "1.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 1.5,
+          "hint": "Flying at 0.5 m (1.6 ft).  Movement left: 39.4 ft. | Left stick aim · D-pad up/down height · Right stick camera | Choose a valid destination   B cancel   Y land | Landing: Costs 1.6 ft of movement; 39.4 ft left this turn.",
+          "remaining": 12.0,
+          "opened": true,
+          "roofRefused": true,
+          "orders": 0
+        }
+      },
+      {
+        "name": "pad approval",
+        "passed": true
+      },
+      {
+        "name": "pad fresh vertical",
+        "passed": true
+      },
+      {
+        "name": "pad order VerticalOnly: one displayed approval and matching native execution",
+        "passed": true,
+        "values": {
+          "kind": "VerticalOnly",
+          "pilot": false,
+          "allowed": true,
+          "label": "1.5 m · Cost 3.3 ft · Left 36.1 ft",
+          "shown": true,
+          "routePoints": 0,
+          "path": 0.0,
+          "shownLegs": 0,
+          "expected": 1.0,
+          "quote": 1.0,
+          "start": 0.5,
+          "target": 1.5,
+          "distance": 0.0,
+          "frame": 0,
+          "available": 12.0,
+          "actorScreen": "(800.0, 450.0, 37.8)",
+          "cursor": "(800.0, 450.0)",
+          "hit": [
+            -10.67646,
+            0.852642059,
+            1.61368179
+          ],
+          "tier": "injected-rewired-action-read",
+          "padLayer": "KingmakerFlight",
+          "beforeConfirm": 12.0,
+          "forecastMetres": 11.0,
+          "expectedText": "Left 36.1 ft",
+          "forecast": true,
+          "previewRolls": 0,
+          "previewMoves": 0,
+          "markers": true,
+          "complete": true,
+          "end": 1.5,
+          "travel": 0.0,
+          "error": 0.0,
+          "spent": 1.0,
+          "remaining": 11.0,
+          "orders": 1,
+          "commands": 0,
+          "segments": 0,
+          "settlements": 0,
+          "rolls": 0,
+          "sameTurn": true,
+          "message": "Flight Tester: flying at 1.5 m."
+        }
+      },
+      {
+        "name": "pad order MoveOnly: one displayed approval and matching native execution",
+        "passed": true,
+        "values": {
+          "kind": "MoveOnly",
+          "pilot": false,
+          "allowed": true,
+          "label": "1.5 m · Cost 17.6 ft · Est. left 21.8 ft",
+          "shown": true,
+          "routePoints": 2,
+          "path": 5.369436,
+          "shownLegs": 1,
+          "expected": 5.369436,
+          "quote": 5.369436,
+          "start": 1.5,
+          "target": 1.5,
+          "distance": 5.369436,
+          "frame": 17,
+          "available": 12.0,
+          "actorScreen": "(800.0, 495.6, 37.1)",
+          "cursor": "(800.0, 624.9)",
+          "hit": [
+            -10.6764565,
+            0.7021389,
+            -3.755754
+          ],
+          "tier": "injected-rewired-action-read",
+          "padLayer": "KingmakerFlight",
+          "beforeConfirm": 12.0,
+          "forecastMetres": 6.630564,
+          "expectedText": "Est. left 21.8 ft",
+          "forecast": true,
+          "previewRolls": 0,
+          "previewMoves": 0,
+          "markers": true,
+          "complete": true,
+          "end": 1.5,
+          "travel": 5.369436,
+          "error": 0.0,
+          "spent": 5.33166647,
+          "remaining": 6.66833353,
+          "orders": 1,
+          "commands": 1,
+          "segments": 1,
+          "settlements": 0,
+          "rolls": 0,
+          "sameTurn": true,
+          "message": "Flight Tester: arrived."
+        }
+      },
+      {
+        "name": "pad order Diagonal: one displayed approval and matching native execution",
+        "passed": true,
+        "values": {
+          "kind": "Diagonal",
+          "pilot": false,
+          "allowed": true,
+          "label": "2.5 m · Cost 18.5 ft · Est. left 20.9 ft",
+          "shown": true,
+          "routePoints": 2,
+          "path": 4.629041,
+          "shownLegs": 1,
+          "expected": 5.629041,
+          "quote": 5.629041,
+          "start": 1.5,
+          "target": 2.5,
+          "distance": 4.629041,
+          "frame": 46,
+          "available": 12.0,
+          "actorScreen": "(800.0, 450.0, 36.3)",
+          "cursor": "(800.0, 562.0)",
+          "hit": [
+            -10.6764364,
+            0.583122134,
+            -8.384795
+          ],
+          "tier": "injected-rewired-action-read",
+          "padLayer": "KingmakerFlight",
+          "beforeConfirm": 12.0,
+          "forecastMetres": 6.370959,
+          "expectedText": "Est. left 20.9 ft",
+          "forecast": true,
+          "previewRolls": 0,
+          "previewMoves": 0,
+          "markers": true,
+          "complete": true,
+          "end": 2.5,
+          "travel": 4.629041,
+          "error": 0.0,
+          "spent": 5.62904644,
+          "remaining": 6.37095356,
+          "orders": 1,
+          "commands": 1,
+          "segments": 1,
+          "settlements": 1,
+          "rolls": 0,
+          "sameTurn": true,
+          "message": "Flight Tester: arrived at 2.5 m."
+        }
+      },
+      {
+        "name": "pad film",
+        "passed": true
+      },
+      {
+        "name": "pad landing",
+        "passed": true
+      },
+      {
+        "name": "pad exit",
+        "passed": true
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T003119Z-s09-pad-floor-open",
+    "stack": "CotW",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "2d0f2622593302d29693a1c8efb4e24034521caa73fc71c7cfba4e8ae3198983",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "pad destination setup",
+        "passed": true
+      },
+      {
+        "name": "pad entry",
+        "passed": true
+      },
+      {
+        "name": "pad cursor",
+        "passed": true
+      },
+      {
+        "name": "pad pending",
+        "passed": true
+      },
+      {
+        "name": "pad forced close",
+        "passed": true
+      },
+      {
+        "name": "pad destination turn",
+        "passed": true
+      },
+      {
+        "name": "floor pad: refused roof, cancel, same mode",
+        "passed": true,
+        "values": {
+          "label": "1.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 1.5,
+          "hint": "Flying at 0.5 m (1.6 ft).  Movement left: 39.4 ft. | Left stick aim · D-pad up/down height · Right stick camera | Choose a valid destination   B cancel   Y land | Landing: Costs 1.6 ft of movement; 39.4 ft left this turn.",
+          "remaining": 12.0,
+          "opened": true,
+          "roofRefused": true,
+          "orders": 0
+        }
+      },
+      {
+        "name": "pad approval",
+        "passed": true
+      },
+      {
+        "name": "pad fresh vertical",
+        "passed": true
+      },
+      {
+        "name": "pad order VerticalOnly: one displayed approval and matching native execution",
+        "passed": true,
+        "values": {
+          "kind": "VerticalOnly",
+          "pilot": false,
+          "allowed": true,
+          "label": "1.5 m · Cost 3.3 ft · Left 36.1 ft",
+          "shown": true,
+          "routePoints": 0,
+          "path": 0.0,
+          "shownLegs": 0,
+          "expected": 1.0,
+          "quote": 1.0,
+          "start": 0.5,
+          "target": 1.5,
+          "distance": 0.0,
+          "frame": 0,
+          "available": 12.0,
+          "actorScreen": "(800.0, 450.0, 37.8)",
+          "cursor": "(800.0, 450.0)",
+          "hit": [
+            -10.67646,
+            0.852642059,
+            1.61368179
+          ],
+          "tier": "injected-rewired-action-read",
+          "padLayer": "KingmakerFlight",
+          "beforeConfirm": 12.0,
+          "forecastMetres": 11.0,
+          "expectedText": "Left 36.1 ft",
+          "forecast": true,
+          "previewRolls": 0,
+          "previewMoves": 0,
+          "markers": true,
+          "complete": true,
+          "end": 1.5,
+          "travel": 0.0,
+          "error": 0.0,
+          "spent": 1.0,
+          "remaining": 11.0,
+          "orders": 1,
+          "commands": 0,
+          "segments": 0,
+          "settlements": 0,
+          "rolls": 0,
+          "sameTurn": true,
+          "message": "Flight Tester: flying at 1.5 m."
+        }
+      },
+      {
+        "name": "pad order MoveOnly: one displayed approval and matching native execution",
+        "passed": true,
+        "values": {
+          "kind": "MoveOnly",
+          "pilot": false,
+          "allowed": true,
+          "label": "1.5 m · Cost 16.7 ft · Est. left 22.7 ft",
+          "shown": true,
+          "routePoints": 2,
+          "path": 5.088131,
+          "shownLegs": 1,
+          "expected": 5.088131,
+          "quote": 5.088131,
+          "start": 1.5,
+          "target": 1.5,
+          "distance": 5.088131,
+          "frame": 18,
+          "available": 12.0,
+          "actorScreen": "(800.0, 495.6, 37.1)",
+          "cursor": "(800.0, 615.5)",
+          "hit": [
+            -10.6764555,
+            0.709709048,
+            -3.47444916
+          ],
+          "tier": "injected-rewired-action-read",
+          "padLayer": "KingmakerFlight",
+          "beforeConfirm": 12.0,
+          "forecastMetres": 6.911869,
+          "expectedText": "Est. left 22.7 ft",
+          "forecast": true,
+          "previewRolls": 0,
+          "previewMoves": 0,
+          "markers": true,
+          "complete": true,
+          "end": 1.5,
+          "travel": 5.088131,
+          "error": 0.0,
+          "spent": 5.127639,
+          "remaining": 6.872361,
+          "orders": 1,
+          "commands": 1,
+          "segments": 1,
+          "settlements": 0,
+          "rolls": 0,
+          "sameTurn": true,
+          "message": "Flight Tester: arrived."
+        }
+      },
+      {
+        "name": "pad order Diagonal: one displayed approval and matching native execution",
+        "passed": true,
+        "values": {
+          "kind": "Diagonal",
+          "pilot": false,
+          "allowed": true,
+          "label": "2.5 m · Cost 17.5 ft · Est. left 21.9 ft",
+          "shown": true,
+          "routePoints": 2,
+          "path": 4.33493042,
+          "shownLegs": 1,
+          "expected": 5.33493042,
+          "quote": 5.33493042,
+          "start": 1.5,
+          "target": 2.5,
+          "distance": 4.33493042,
+          "frame": 47,
+          "available": 12.0,
+          "actorScreen": "(800.0, 450.0, 36.3)",
+          "cursor": "(800.0, 551.2)",
+          "hit": [
+            -10.67647,
+            0.59329313,
+            -7.80937958
+          ],
+          "tier": "injected-rewired-action-read",
+          "padLayer": "KingmakerFlight",
+          "beforeConfirm": 12.0,
+          "forecastMetres": 6.66506958,
+          "expectedText": "Est. left 21.9 ft",
+          "forecast": true,
+          "previewRolls": 0,
+          "previewMoves": 0,
+          "markers": true,
+          "complete": true,
+          "end": 2.5,
+          "travel": 4.33493042,
+          "error": 0.0,
+          "spent": 5.334935,
+          "remaining": 6.665065,
+          "orders": 1,
+          "commands": 1,
+          "segments": 1,
+          "settlements": 1,
+          "rolls": 0,
+          "sameTurn": true,
+          "message": "Flight Tester: arrived at 2.5 m."
+        }
+      },
+      {
+        "name": "pad film",
+        "passed": true
+      },
+      {
+        "name": "pad landing",
+        "passed": true
+      },
+      {
+        "name": "pad exit",
+        "passed": true
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T003332Z-s09-destinations-preview-open",
+    "stack": "Flight",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "050ad0b3b9c2d27f0778bc4f1c593f0b021d7888a2b09c0e95d59e637c16ab4b",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "preview sweep: drag-open",
+        "passed": true,
+        "values": {
+          "key": "drag-open",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "1.5 m · free out of combat",
+          "island": true,
+          "genuineRed": 22,
+          "recovery": 22,
+          "orders": 0,
+          "rolls": 0,
+          "height": 0.5,
+          "budget": -1.0,
+          "after": -1.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "preview sweep: wheel-open",
+        "passed": true,
+        "values": {
+          "key": "wheel-open",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "1.5 m · free out of combat",
+          "island": true,
+          "genuineRed": 19,
+          "recovery": 18,
+          "orders": 0,
+          "rolls": 0,
+          "height": 0.5,
+          "budget": -1.0,
+          "after": -1.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: exploration leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.004277945,
+          "actual": 0.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: exploration enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 0,
+          "walks": 0,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 0.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: exploration leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0014115104,
+          "actual": 1.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: exploration enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 1,
+          "walks": 0,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 1.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "preview sweep: drag-turn",
+        "passed": true,
+        "values": {
+          "key": "drag-turn",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "4.0 m · costs 14.8 ft of 39.4 ft left",
+          "island": true,
+          "genuineRed": 22,
+          "recovery": 22,
+          "orders": 0,
+          "rolls": 0,
+          "height": 3.0,
+          "budget": 12.0,
+          "after": 12.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "preview sweep: wheel-turn",
+        "passed": true,
+        "values": {
+          "key": "wheel-turn",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "4.0 m · Cost 14.8 ft · Est. left 24.6 ft",
+          "island": true,
+          "genuineRed": 19,
+          "recovery": 19,
+          "orders": 0,
+          "rolls": 0,
+          "height": 3.0,
+          "budget": 12.0,
+          "after": 12.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: turn leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": 8.039544,
+          "remaining": 4.695302,
+          "spent": 3.344242,
+          "walkDebit": 3.34424114,
+          "expected": 3.297206,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 0.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: turn enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 0,
+          "walks": 0,
+          "budget": 8.04871,
+          "remaining": 8.04871,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 0.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: turn leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": 7.95858574,
+          "remaining": 3.7363143,
+          "spent": 4.22227144,
+          "walkDebit": 3.22317982,
+          "expected": 4.22226667,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 1.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: turn enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 1,
+          "walks": 0,
+          "budget": 8.02075,
+          "remaining": 7.02074957,
+          "spent": 1.00000048,
+          "walkDebit": 0.0,
+          "expected": 1.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 1.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T003706Z-s09-destinations-preview-open",
+    "stack": "CotW",
+    "commit": "4048fe411a5b7b27b9b77f0a9597df96f4eae040",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "1733eaa894f34e680c3dec6b696538b56fc46651c5f9b98e9699012308a1d0f4",
+    "summary": "2536ba0c22a4c6e7bbfa86e7d0ff8ad440416365951f49f37ab222764481cf38",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "preview sweep: drag-open",
+        "passed": true,
+        "values": {
+          "key": "drag-open",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "1.5 m · free out of combat",
+          "island": true,
+          "genuineRed": 22,
+          "recovery": 22,
+          "orders": 0,
+          "rolls": 0,
+          "height": 0.5,
+          "budget": -1.0,
+          "after": -1.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "preview sweep: wheel-open",
+        "passed": true,
+        "values": {
+          "key": "wheel-open",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "1.5 m · free out of combat",
+          "island": true,
+          "genuineRed": 19,
+          "recovery": 19,
+          "orders": 0,
+          "rolls": 0,
+          "height": 0.5,
+          "budget": -1.0,
+          "after": -1.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: exploration leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0300206318,
+          "actual": 0.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: exploration enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 0,
+          "walks": 0,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 0.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: exploration leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0209890474,
+          "actual": 1.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: exploration enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": -1.0,
+          "orders": 1,
+          "walks": 0,
+          "budget": -1.0,
+          "remaining": -1.0,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 1.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "preview sweep: drag-turn",
+        "passed": true,
+        "values": {
+          "key": "drag-turn",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "4.0 m · costs 14.8 ft of 39.4 ft left",
+          "island": true,
+          "genuineRed": 22,
+          "recovery": 22,
+          "orders": 0,
+          "rolls": 0,
+          "height": 3.0,
+          "budget": 12.0,
+          "after": 12.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "preview sweep: wheel-turn",
+        "passed": true,
+        "values": {
+          "key": "wheel-turn",
+          "sampleCount": 288,
+          "validFrames": 168,
+          "pinned": true,
+          "retarget": true,
+          "green": 168,
+          "falseRed": 0,
+          "transitions": 0,
+          "heightSpan": 2.0,
+          "searches": 0,
+          "label": "4.0 m · Cost 14.8 ft · Est. left 24.6 ft",
+          "island": true,
+          "genuineRed": 19,
+          "recovery": 19,
+          "orders": 0,
+          "rolls": 0,
+          "height": 3.0,
+          "budget": 12.0,
+          "after": 12.0,
+          "tier": "injected product pointer and hit",
+          "inside": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: turn leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": 7.99159,
+          "remaining": 4.704261,
+          "spent": 3.2873292,
+          "walkDebit": 3.28732777,
+          "expected": 3.293795,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 0.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "ordinary click after travel: turn enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 0,
+          "walks": 0,
+          "budget": 8.01188,
+          "remaining": 8.01188,
+          "spent": 0.0,
+          "walkDebit": 0.0,
+          "expected": 0.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 0.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: turn leave radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 1,
+          "walks": 1,
+          "budget": 8.04213,
+          "remaining": 3.842347,
+          "spent": 4.19978333,
+          "walkDebit": 3.16545653,
+          "expected": 4.1997776,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 1.5,
+          "confirmationSearches": 1,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "first wheel after travel: turn enter radius",
+        "passed": true,
+        "values": {
+          "initial": true,
+          "quiet": true,
+          "obsoleteDiscarded": true,
+          "stable": true,
+          "inspectionSpend": 0.0,
+          "visible": true,
+          "ready": true,
+          "sent": true,
+          "outboundBudget": 12.0,
+          "orders": 1,
+          "walks": 0,
+          "budget": 8.045512,
+          "remaining": 7.045512,
+          "spent": 1.0,
+          "walkDebit": 0.0,
+          "expected": 1.0,
+          "rolls": 0,
+          "miss": 0.0,
+          "actual": 1.5,
+          "confirmationSearches": 0,
+          "sameAsFresh": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T004249Z-r01-floor-guard",
+    "stack": "Flight",
+    "commit": "ecefa72344ff63c9cb5ad00b98c31f3227200870",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "e1d80d024b4e1978a23a23ecb8e3c484f1b8a010d48712aa7d66442938df3c07",
+    "summary": "473956bc46a0f6ec9d29f162f0d33c6b26f2ff1aa396e62700db0d69878b6f2b",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0339241028,
+          "distance": 1.9660759,
+          "drift": 0.0,
+          "footprint": 0.08645046,
+          "natural": 0.0135352612,
+          "land": true,
+          "released": true,
+          "release": [
+            -5.5,
+            -2.018,
+            -59.5339
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkSamples": [],
+          "finished": true,
+          "viewMiss": 0.00783157349,
+          "walkBackMiss": 0.00783157349,
+          "bytes": 529813,
+          "peak": 0.0135352612,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.007822087,
+          "distance": 1.992178,
+          "drift": 0.00520467758,
+          "footprint": 0.0215773582,
+          "natural": 1.1920929e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5078,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.06628609,
+          "walkBackMiss": 0.06628609,
+          "peak": 1.1920929e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "floor: TR2-ordinary",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.000419619144,
+          "distance": 1.99958038,
+          "drift": 0.00530385971,
+          "footprint": 0.0215773582,
+          "natural": 1.54972076e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5004,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.07375145,
+          "walkBackMiss": 0.07375145,
+          "peak": 1.54972076e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0302561522,
+          "distance": 1.96974385,
+          "drift": 0.0,
+          "footprint": 0.006360054,
+          "natural": 5.57899475e-05,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0964,
+            0.803
+          ],
+          "releaseError": 5.57899475e-05,
+          "peak": 5.57899475e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0297131538,
+          "distance": 1.97028685,
+          "drift": 0.0,
+          "footprint": 0.006360531,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0964,
+            0.8036
+          ],
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5969,
+            0.8336
+          ],
+          "distance": 2.00032949,
+          "miss": 0.000329614035,
+          "peak": 5.567074e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0968,
+            0.8336
+          ],
+          "walkMiss": 0.04319286,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.0153948413,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0967,
+            0.8248
+          ]
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T004448Z-r01-floor-guard",
+    "stack": "CotW",
+    "commit": "ecefa72344ff63c9cb5ad00b98c31f3227200870",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "e1d80d024b4e1978a23a23ecb8e3c484f1b8a010d48712aa7d66442938df3c07",
+    "summary": "a9da16cd1d70a81d85c01e37472842829c5fcc8a6e525332e86ba4f8d4ccbec9",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0157966614,
+          "distance": 1.98420334,
+          "drift": 0.0,
+          "footprint": 0.0847820044,
+          "natural": 0.0135351419,
+          "land": true,
+          "released": true,
+          "release": [
+            -5.5,
+            -2.0202,
+            -59.5158
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkSamples": [],
+          "finished": true,
+          "viewMiss": 0.0226135254,
+          "walkBackMiss": 0.0226135254,
+          "bytes": 533644,
+          "peak": 0.0135351419,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": true,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.0114365444,
+          "distance": 1.98856354,
+          "drift": 0.005399227,
+          "footprint": 0.021577239,
+          "natural": 1.43051147e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5114,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.0397777557,
+          "walkBackMiss": 0.0397777557,
+          "peak": 1.43051147e-06,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: TR2-ordinary",
+        "passed": true,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.004049332,
+          "distance": 1.9959507,
+          "drift": 0.00545597076,
+          "footprint": 0.0215773582,
+          "natural": 1.54972076e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.504,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.03829384,
+          "walkBackMiss": 0.03829384,
+          "peak": 1.54972076e-06,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.01994133,
+          "distance": 1.98005867,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.57303429e-05,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0966,
+            0.8133
+          ],
+          "releaseError": 5.57303429e-05,
+          "peak": 5.57303429e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.00299394131,
+          "distance": 2.002994,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0969,
+            0.8363
+          ],
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": false,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5961,
+            0.7846
+          ],
+          "distance": 1.95126224,
+          "miss": 0.0487377048,
+          "peak": 5.567074e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0961,
+            0.7846
+          ],
+          "walkMiss": 0.00117877871,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.0267830919,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0965,
+            0.8097
+          ]
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T005029Z-r01-floor-guard",
+    "stack": "Flight",
+    "commit": "9265cedbf3de4dcb2d048c71ece7c5f9b8b4d2f9",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "f153c585949a9502b880242b8a17a48f91611f052f86ef6b017b1f085e8a0e6c",
+    "summary": "39042d93be10e7834fe30b6a55ff4f5f18197eb5c2fec326753375be91bf3ee6",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0296134949,
+          "distance": 1.97038651,
+          "drift": 0.0,
+          "footprint": 0.0847820044,
+          "natural": 0.0135352612,
+          "land": true,
+          "released": true,
+          "release": [
+            -5.5,
+            -2.0185,
+            -59.5296
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkSamples": [],
+          "finished": true,
+          "viewMiss": 0.049369812,
+          "walkBackMiss": 0.049369812,
+          "bytes": 513769,
+          "peak": 0.0135352612,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: TR2-ground",
+        "passed": false,
+        "values": {
+          "start": [
+            25.5,
+            1.3822,
+            4.5
+          ],
+          "target": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "miss": 0.0787258148,
+          "grounded": true,
+          "finished": true,
+          "end": [
+            26.4213,
+            1.3815,
+            4.5
+          ]
+        }
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.00592998043,
+          "distance": 1.99407,
+          "drift": 0.00489473343,
+          "footprint": 0.0215765238,
+          "natural": 1.43051147e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5059,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.0622806549,
+          "walkBackMiss": 0.0622806549,
+          "peak": 1.43051147e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "floor: TR2-ordinary",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.006164593,
+          "distance": 1.99383545,
+          "drift": 0.005404949,
+          "footprint": 0.0215774775,
+          "natural": 1.43051147e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5062,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.0577831268,
+          "walkBackMiss": 0.0577831268,
+          "peak": 1.43051147e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0250110626,
+          "distance": 1.97498894,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.571544e-05,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0965,
+            0.8083
+          ],
+          "releaseError": 5.571544e-05,
+          "peak": 5.571544e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0410262942,
+          "distance": 1.95897365,
+          "drift": 0.0,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0962,
+            0.7923
+          ],
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5963,
+            0.7953
+          ],
+          "distance": 1.96203613,
+          "miss": 0.0379638076,
+          "peak": 5.59091568e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0962,
+            0.7953
+          ],
+          "walkMiss": 0.0464090146,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.0372839,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0963,
+            0.7981
+          ]
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T005230Z-r01-floor-guard",
+    "stack": "CotW",
+    "commit": "9265cedbf3de4dcb2d048c71ece7c5f9b8b4d2f9",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "f153c585949a9502b880242b8a17a48f91611f052f86ef6b017b1f085e8a0e6c",
+    "summary": "1cf1c993a8272c1b2552c6d0b1f725fccd85bc5519f00453cfe7e58e18f7735f",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0255126953,
+          "distance": 1.9744873,
+          "drift": 0.0,
+          "footprint": 0.0847820044,
+          "natural": 0.0135351419,
+          "land": true,
+          "released": true,
+          "release": [
+            -5.5,
+            -2.0191,
+            -59.5255
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkSamples": [],
+          "finished": true,
+          "viewMiss": 0.0286979675,
+          "walkBackMiss": 0.0286979675,
+          "bytes": 532798,
+          "peak": 0.0135351419,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: TR2-ground",
+        "passed": false,
+        "values": {
+          "start": [
+            25.5,
+            1.3822,
+            4.5
+          ],
+          "target": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "miss": 0.0574550629,
+          "grounded": true,
+          "finished": true,
+          "end": [
+            26.4425,
+            1.3815,
+            4.5
+          ]
+        }
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower",
+          "events": []
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": true,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.00153542636,
+          "distance": 1.99846458,
+          "drift": 0.00519609451,
+          "footprint": 0.0215774775,
+          "natural": 1.54972076e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5015,
+            1.3822,
+            4.5
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.040769577,
+          "walkBackMiss": 0.040769577,
+          "peak": 1.54972076e-06,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: TR2-ordinary",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.0136395525,
+          "distance": 1.98636055,
+          "drift": 0.00553846359,
+          "footprint": 0.0215774775,
+          "natural": 1.43051147e-06,
+          "land": true,
+          "released": true,
+          "release": [
+            25.5136,
+            1.3822,
+            4.4999
+          ],
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "finished": true,
+          "viewMiss": 0.08219528,
+          "walkBackMiss": 0.08219528,
+          "peak": 1.43051147e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.02611208,
+          "distance": 1.97388792,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.58942556e-05,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.0965,
+            0.8072
+          ],
+          "releaseError": 5.58942556e-05,
+          "peak": 5.58942556e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0489293337,
+          "distance": 1.95107067,
+          "drift": 0.0,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "release": [
+            -6.8056,
+            0.096,
+            0.7844
+          ],
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5965,
+            0.8096
+          ],
+          "distance": 1.97628653,
+          "miss": 0.02371347,
+          "peak": 5.543232e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0964,
+            0.8096
+          ],
+          "walkMiss": 0.0193803739,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.02800005,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0965,
+            0.8083
+          ]
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T005451Z-s10-floor-turn-open",
+    "stack": "Flight",
+    "commit": "9265cedbf3de4dcb2d048c71ece7c5f9b8b4d2f9",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "f153c585949a9502b880242b8a17a48f91611f052f86ef6b017b1f085e8a0e6c",
+    "summary": "ac3c862c99468aa34a3283055de93d5597fc2cd6c4f5d91867688d583186dd25",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "destination pause",
+        "passed": true
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|Flight Tester: cannot fly there: there is not enough clearance for the flyer.",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.370142,
+          "heightAtTrigger": 1.12698424,
+          "trigger": true,
+          "distance": 2.002873,
+          "gain": 0.626984239,
+          "paid": 2.629858,
+          "left": 9.370142,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|there is not enough clearance for the flyer; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.277508,
+          "heightAtTrigger": 1.15014267,
+          "trigger": true,
+          "distance": 2.16791773,
+          "gain": 0.65014267,
+          "paid": 2.81806278,
+          "left": 9.181937,
+          "lateTravel": 0.09556973,
+          "lateWalkDebit": 0.09556975,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|the order was stopped; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": true,
+        "values": {
+          "held": true,
+          "high": true,
+          "floor": 0.85264194,
+          "contact": 0.85264194,
+          "feet": 5.35264254,
+          "view": 5.35264254,
+          "carrier": 4.50000048,
+          "owned": 4.5,
+          "landed": 0.85264194,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.04908466,
+          "height": 1.14238822,
+          "before": 9.308524,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0343017578,
+          "landed": true,
+          "releaseDistance": 2.134042,
+          "releaseLeft": 9.223567,
+          "writesToRelease": 18,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.223567,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.134042,
+          "extraTravel": 0.08495724,
+          "extraWalkDebit": 0.0849570259,
+          "speed": 3.048,
+          "extraSpent": 0.08495712,
+          "paid": 2.776433,
+          "earned": 2.77643013,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.04908466,
+          "height": 1.14238822,
+          "before": 9.308524,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0343017578,
+          "landed": true,
+          "releaseDistance": 2.134042,
+          "releaseLeft": 9.223567,
+          "writesToRelease": 18,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.223567,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.134042,
+          "extraTravel": 0.08495724,
+          "extraWalkDebit": 0.0849570259,
+          "speed": 3.048,
+          "extraSpent": 0.08495712,
+          "paid": 2.776433,
+          "earned": 2.77643013,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  },
+  {
+    "run": "20261217T005639Z-s10-floor-turn-open",
+    "stack": "CotW",
+    "commit": "9265cedbf3de4dcb2d048c71ece7c5f9b8b4d2f9",
+    "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+    "harness": "f153c585949a9502b880242b8a17a48f91611f052f86ef6b017b1f085e8a0e6c",
+    "summary": "0ad4c2424f62dc4b60063baf93f792783aedd9ebbc6553e55fabecc250b674b0",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true
+      },
+      {
+        "name": "product carrier write hook ready",
+        "passed": true
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true
+      },
+      {
+        "name": "open area",
+        "passed": true
+      },
+      {
+        "name": "destination pause",
+        "passed": true
+      },
+      {
+        "name": "combat glide setup",
+        "passed": true
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|Flight Tester: cannot fly there: there is not enough clearance for the flyer.",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.257753,
+          "heightAtTrigger": 1.15791571,
+          "trigger": true,
+          "distance": 2.08432937,
+          "gain": 0.6579157,
+          "paid": 2.74224663,
+          "left": 9.257753,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|there is not enough clearance for the flyer; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.274088,
+          "heightAtTrigger": 1.1509974,
+          "trigger": true,
+          "distance": 2.1354723,
+          "gain": 0.6509974,
+          "paid": 2.78647232,
+          "left": 9.213528,
+          "lateTravel": 0.0605604053,
+          "lateWalkDebit": 0.06056026,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "message": "Flight Tester|Diagonal|the order was stopped; the rest of the flight was not made (the height reached stands).",
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": true,
+        "values": {
+          "held": true,
+          "high": true,
+          "floor": 0.85264194,
+          "contact": 0.85264194,
+          "feet": 5.35264254,
+          "view": 5.35264254,
+          "carrier": 4.50000048,
+          "owned": 4.5,
+          "landed": 0.85264194,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.02128243,
+          "height": 1.13312078,
+          "before": 9.345593,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0372390747,
+          "landed": true,
+          "releaseDistance": 2.12334442,
+          "releaseLeft": 9.243531,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.243531,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.12334442,
+          "extraTravel": 0.102061987,
+          "extraWalkDebit": 0.102062084,
+          "speed": 3.048,
+          "extraSpent": 0.102062225,
+          "paid": 2.75646877,
+          "earned": 2.7564652,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.02128243,
+          "height": 1.13312078,
+          "before": 9.345593,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0372390747,
+          "landed": true,
+          "releaseDistance": 2.12334442,
+          "releaseLeft": 9.243531,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.243531,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.12334442,
+          "extraTravel": 0.102061987,
+          "extraWalkDebit": 0.102062084,
+          "speed": 3.048,
+          "extraSpent": 0.102062225,
+          "paid": 2.75646877,
+          "earned": 2.7564652,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source",
+        "passed": true
+      }
+    ]
+  }
+]

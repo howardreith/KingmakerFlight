@@ -1,0 +1,1024 @@
+{
+ "scenario": "s13-learn-return",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [
+   "CallOfTheWild"
+  ],
+  "loadedMods": [
+   "CallOfTheWild",
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [
+   {
+    "id": "CallOfTheWild",
+    "version": "1.14.4c-2.1",
+    "active": true,
+    "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedLocation": "<path>",
+    "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedMvid": "u7",
+    "stagedMvid": "u7",
+    "matchesReceipt": true
+   }
+  ],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "assemblySha256": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+  "active": true,
+  "pilot": false,
+  "destinations": false,
+  "override": false,
+  "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)"
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "data": {
+    "requestedMods": [
+     "CallOfTheWild"
+    ],
+    "loadedMods": [
+     "CallOfTheWild",
+     "KingmakerFlight",
+     "KingmakerFlightHarness"
+    ],
+    "stagedModsMatch": [
+     {
+      "id": "CallOfTheWild",
+      "version": "1.14.4c-2.1",
+      "active": true,
+      "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+      "loadedLocation": "<path>",
+      "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+      "loadedMvid": "u7",
+      "stagedMvid": "u7",
+      "matchesReceipt": true
+     }
+    ],
+    "stackMatchesReceipt": true
+   }
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: spells, slots, bars and effects as saved",
+   "passed": true,
+   "data": {
+    "difference": null,
+    "unresolved": [],
+    "warnings": [
+     "Error|engine line",
+     "Error|engine line",
+     "Warning|engine line",
+     "Error|engine line",
+     "Warning|engine line",
+     "Warning|engine line",
+     "Warning|engine line"
+    ]
+   }
+  },
+  {
+   "name": "save: walk away",
+   "passed": true,
+   "data": {
+    "finished": true,
+    "result": "Success",
+    "moved": 1.42106724,
+    "flyHeight": 0.0,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "data": null
+  }
+ ],
+ "trial": {
+  "writer": "20261218T052608Z-s13-learn-absent-write",
+  "harness": "f3fc916558cb4057f0e46d617122dd5e2481bdd9f62315f1ece4a7b6bdb9732b",
+  "inputSha256": "17965c44fd89ed20469ed54ebf350ce5040e2fb8f74f2e71ba72c9a6459b21fc",
+  "archiveReferences": {
+   "party.json": [
+    0,
+    0,
+    6,
+    4
+   ]
+  },
+  "flightGuidsResolve": true,
+  "unresolvedGuids": [],
+  "outcome": "loaded",
+  "loadErrors": [
+   "Error|engine line",
+   "Error|engine line",
+   "Warning|engine line",
+   "Error|engine line",
+   "Warning|engine line",
+   "Warning|engine line",
+   "Warning|engine line"
+  ],
+  "loadLogCounts": {
+   "warnings": 4,
+   "errors": 3,
+   "exceptions": 0
+  },
+  "loadProblem": null,
+  "loadGameException": false,
+  "unresolvedFlightReferences": false,
+  "countedHash": "01fbbc438ebaea4908fb702687b951739bedb15087304685203977516c429ed6",
+  "state": {
+   "party": [
+    {
+     "unit": "u1",
+     "name": "Flight Tester",
+     "books": [],
+     "bar": [
+      "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+      "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+      "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+     ],
+     "flyEffects": [
+      "bc91b41bb7ff4e7b886dc96c171dd5fb|u10|5|293.2|active|unsuppressed"
+     ],
+     "state": {
+      "level": 1,
+      "hp": 16,
+      "maxHp": 16,
+      "stats": {
+       "Strength": 20,
+       "Dexterity": 15,
+       "Constitution": 14,
+       "Intelligence": 13,
+       "Wisdom": 10,
+       "Charisma": 10
+      },
+      "features": [
+       "0a5d473ead98b0646b94495af250fdc4",
+       "0aeba56961779e54a8a0f6dedef081ee",
+       "109f01a0cbd151d44a98b17056460bc9",
+       "121811173a614534e8720d7550aae253",
+       "1b0f68188dcc435429fb87a022239681",
+       "203992ef5b35c864390b4e4a1e200629",
+       "247a4068296e8be42890143f451b4b45",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "33bc1b86b3a2fa5489cc0a5bdcf3f6f8",
+       "3adf9274a210b164cb68f472dc1e4544",
+       "3fbd5466fcc609d40bb2dfc3e502f4c4",
+       "41c8486641f7d6d4283ca9dae4147a9f",
+       "46f4fb320f35704488ba3d513397789d",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "55aea576032c9da4bb6a1fb8708ad3be",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "6105f450bb2acbd458d277e71e19d835",
+       "63697fcc511943d49b422d04904dd277",
+       "6948b379c0562714d9f6d58ccbfa8faa",
+       "6d3728d4e9c9898458fe5e9532951132",
+       "832d1e823bac492593272326244766e9",
+       "a23591cc77086494ba20880f87e73970",
+       "ac8aaf29054f5b74eb18f2af950e752d",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b50e94b57be32f74892f381ae2a8905a",
+       "b885901f47a94a0286f59ba38696afc7",
+       "ca22afeb94442b64fb8536e7a9f7dc11",
+       "cb8686e7357a68c42bdd9d4e65334633",
+       "d09b20029e9abfe4480b356c92095623",
+       "e4c33ff99d638744686112e2a5f49856",
+       "e70ecf1ed95ca2f40b754f1adb22bbdd"
+      ],
+      "abilities": [
+       "32280b137ca642c45be17e2d92898758",
+       "4843cb4c23951f54290c5149a4907f54",
+       "5590652e1c2225c4ca30c4a699ab3649",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "7d2233c3b7a0b984ba058a83b736e6ac",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038"
+      ],
+      "toggles": [
+       "09d742e8b50b0214fb71acfc99cc00b3",
+       "3bb6b76ed5b38ab4f957c7f923c23b68|on",
+       "4be5757b85af47545a5789f1d03abda9",
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "d7963e1fcf260c148877afd3252dbc91",
+       "8bdfa4f81bbc7b540919d770095720be",
+       "a85d51d0fb905f940b951eec60388bac"
+      ],
+      "grounded": true
+     }
+    },
+    {
+     "unit": "u6",
+     "name": "Baron",
+     "books": [],
+     "bar": [],
+     "flyEffects": [],
+     "state": {
+      "level": 0,
+      "hp": 1,
+      "maxHp": 1,
+      "stats": {
+       "Strength": 16,
+       "Dexterity": 12,
+       "Constitution": 14,
+       "Intelligence": 10,
+       "Wisdom": 8,
+       "Charisma": 16
+      },
+      "features": [
+       "03099004806e2ad4c934c6528c849cb2",
+       "0a5d473ead98b0646b94495af250fdc4",
+       "20b9c97fa6642be418c7ae8855341411",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "832d1e823bac492593272326244766e9",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b885901f47a94a0286f59ba38696afc7"
+      ],
+      "abilities": [
+       "5590652e1c2225c4ca30c4a699ab3649",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038"
+      ],
+      "toggles": [
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "-",
+       "8bdfa4f81bbc7b540919d770095720be",
+       "-"
+      ],
+      "grounded": true
+     }
+    },
+    {
+     "unit": "u10",
+     "name": "Baron",
+     "books": [
+      {
+       "book": "5a38c9ac8607890409fcb8f6342da6f4",
+       "casterLevel": 5,
+       "known": [
+        [
+         "0c852a2405dd9f14a8bbcfaf245ff823",
+         "16e23c7a8ae53cc42a93066d19766404",
+         "55f14bc84d7c85446b07a1b5dd6b2b4c",
+         "5bf3315ce1ed4d94e8805706820ef64d",
+         "652739779aa05504a9ad5db1db6d02ae",
+         "7bc8e27cba24f0e43ae64ed201ad5785",
+         "95f206566c5261c42aa5b3e7e0d1e36c",
+         "9af2ab69df6538f4793b2f9c3cc85603",
+         "f0f8e5b9808f44e4eadd22b138131d52"
+        ],
+        [],
+        [],
+        [
+         "e70ed627e4ea48ceb44bb9c314d99994"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "prepared": [
+        [
+         "empty",
+         "empty",
+         "empty",
+         "empty"
+        ],
+        [
+         "empty",
+         "empty",
+         "empty"
+        ],
+        [
+         "e70ed627e4ea48ceb44bb9c314d99994",
+         "e70ed627e4ea48ceb44bb9c314d99994|used"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "spontaneous": null
+      }
+     ],
+     "bar": [
+      "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+      "1|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+      "2|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+      "3|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+      "4|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+     ],
+     "flyEffects": [],
+     "state": {
+      "level": 5,
+      "hp": 37,
+      "maxHp": 37,
+      "stats": {
+       "Strength": 8,
+       "Dexterity": 14,
+       "Constitution": 14,
+       "Intelligence": 17,
+       "Wisdom": 10,
+       "Charisma": 18
+      },
+      "features": [
+       "02f3049806dbf62459259ea8cae8f715",
+       "03a1781486ba98043afddaabf6b7d8ff",
+       "0a5d473ead98b0646b94495af250fdc4",
+       "0aeba56961779e54a8a0f6dedef081ee",
+       "109f01a0cbd151d44a98b17056460bc9",
+       "247a4068296e8be42890143f451b4b45",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "33bc1b86b3a2fa5489cc0a5bdcf3f6f8",
+       "3fbd5466fcc609d40bb2dfc3e502f4c4",
+       "44d19b62d00179e4bad7afae7684f2e2",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "5f838049069f1ac4d804ce0862ab5110",
+       "62ef1cdb90f1d654d996556669caf7fa",
+       "6948b379c0562714d9f6d58ccbfa8faa",
+       "832d1e823bac492593272326244766e9",
+       "8c3102c2ff3b69444b139a98521a4899",
+       "8dac7518b73444c4eae4d560b6afc9af",
+       "9fc9813f569e2e5448ddc435abf774b3",
+       "a2b6737f1e2162c40951c1b26f19428d",
+       "a98d7cc4e30fe6c4bb3a2c2f69acc3fe",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b885901f47a94a0286f59ba38696afc7",
+       "ca22afeb94442b64fb8536e7a9f7dc11",
+       "d3e6275cfa6e7a04b9213b7b292a011c",
+       "e4c33ff99d638744686112e2a5f49856",
+       "ee0b69e90bac14446a4cf9a050f87f2e"
+      ],
+      "abilities": [
+       "0c852a2405dd9f14a8bbcfaf245ff823",
+       "16e23c7a8ae53cc42a93066d19766404",
+       "32280b137ca642c45be17e2d92898758",
+       "4843cb4c23951f54290c5149a4907f54",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "55f14bc84d7c85446b07a1b5dd6b2b4c",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "5bf3315ce1ed4d94e8805706820ef64d",
+       "652739779aa05504a9ad5db1db6d02ae",
+       "7bc8e27cba24f0e43ae64ed201ad5785",
+       "7d2233c3b7a0b984ba058a83b736e6ac",
+       "8e7cfa5f213a90549aadd18f8f6f4664",
+       "95f206566c5261c42aa5b3e7e0d1e36c",
+       "9af2ab69df6538f4793b2f9c3cc85603",
+       "9e1ad5d6f87d19e4d8883d63a6e35568",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038",
+       "f0f8e5b9808f44e4eadd22b138131d52"
+      ],
+      "toggles": [
+       "09d742e8b50b0214fb71acfc99cc00b3",
+       "4be5757b85af47545a5789f1d03abda9",
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "-",
+       "-",
+       "-"
+      ],
+      "grounded": true
+     }
+    },
+    {
+     "unit": "u11",
+     "name": "Baron",
+     "books": [
+      {
+       "book": "b3db3766a4b605040b366265e2af0e50",
+       "casterLevel": 6,
+       "known": [
+        [
+         "0c852a2405dd9f14a8bbcfaf245ff823",
+         "16e23c7a8ae53cc42a93066d19766404",
+         "55f14bc84d7c85446b07a1b5dd6b2b4c",
+         "5bf3315ce1ed4d94e8805706820ef64d",
+         "652739779aa05504a9ad5db1db6d02ae",
+         "7bc8e27cba24f0e43ae64ed201ad5785",
+         "95f206566c5261c42aa5b3e7e0d1e36c",
+         "9af2ab69df6538f4793b2f9c3cc85603",
+         "f0f8e5b9808f44e4eadd22b138131d52"
+        ],
+        [],
+        [],
+        [
+         "e70ed627e4ea48ceb44bb9c314d99994"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "prepared": [
+        [
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used"
+        ],
+        [
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used"
+        ],
+        [
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "spontaneous": [
+        7,
+        6,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "bar": [
+      "0|MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+      "1|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+      "2|MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+      "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+      "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+      "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+     ],
+     "flyEffects": [
+      "bc91b41bb7ff4e7b886dc96c171dd5fb|u11|6|355.3|active|unsuppressed"
+     ],
+     "state": {
+      "level": 6,
+      "hp": 44,
+      "maxHp": 44,
+      "stats": {
+       "Strength": 8,
+       "Dexterity": 14,
+       "Constitution": 14,
+       "Intelligence": 10,
+       "Wisdom": 10,
+       "Charisma": 19
+      },
+      "features": [
+       "0a5d473ead98b0646b94495af250fdc4",
+       "0aeba56961779e54a8a0f6dedef081ee",
+       "109f01a0cbd151d44a98b17056460bc9",
+       "247a4068296e8be42890143f451b4b45",
+       "24bef8d1bee12274686f6da6ccbc8914",
+       "25c97697236ccf2479d0c6a4185eae7f",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "33bc1b86b3a2fa5489cc0a5bdcf3f6f8",
+       "3fbd5466fcc609d40bb2dfc3e502f4c4",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "62ef1cdb90f1d654d996556669caf7fa",
+       "6948b379c0562714d9f6d58ccbfa8faa",
+       "832d1e823bac492593272326244766e9",
+       "8dac7518b73444c4eae4d560b6afc9af",
+       "997665565ca80a649aedd72455c4df1f",
+       "9fc9813f569e2e5448ddc435abf774b3",
+       "a2b6737f1e2162c40951c1b26f19428d",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b885901f47a94a0286f59ba38696afc7",
+       "c58b36ec3f759c84089c67611d1bcc21",
+       "ca22afeb94442b64fb8536e7a9f7dc11",
+       "d3e6275cfa6e7a04b9213b7b292a011c",
+       "d6dd06f454b34014ab0903cb1ed2ade3",
+       "e4c33ff99d638744686112e2a5f49856",
+       "e70ecf1ed95ca2f40b754f1adb22bbdd",
+       "ee0b69e90bac14446a4cf9a050f87f2e"
+      ],
+      "abilities": [
+       "0c852a2405dd9f14a8bbcfaf245ff823",
+       "16e23c7a8ae53cc42a93066d19766404",
+       "32280b137ca642c45be17e2d92898758",
+       "4843cb4c23951f54290c5149a4907f54",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "55f14bc84d7c85446b07a1b5dd6b2b4c",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "5bf3315ce1ed4d94e8805706820ef64d",
+       "652739779aa05504a9ad5db1db6d02ae",
+       "7bc8e27cba24f0e43ae64ed201ad5785",
+       "7d2233c3b7a0b984ba058a83b736e6ac",
+       "8e7cfa5f213a90549aadd18f8f6f4664",
+       "95f206566c5261c42aa5b3e7e0d1e36c",
+       "9af2ab69df6538f4793b2f9c3cc85603",
+       "9e1ad5d6f87d19e4d8883d63a6e35568",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038",
+       "f0f8e5b9808f44e4eadd22b138131d52"
+      ],
+      "toggles": [
+       "09d742e8b50b0214fb71acfc99cc00b3",
+       "4be5757b85af47545a5789f1d03abda9",
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "-",
+       "-",
+       "-"
+      ],
+      "grounded": true
+     }
+    }
+   ],
+   "gameTime": 43242.977999999996,
+   "area": "JamandisMansionThroneroom"
+  },
+  "difference": null,
+  "walk": {
+   "finished": true,
+   "result": "Success",
+   "moved": 1.42106724,
+   "flyHeight": 0.0,
+   "ok": true
+  },
+  "afterWalk": {
+   "party": [
+    {
+     "unit": "u1",
+     "name": "Flight Tester",
+     "books": [],
+     "bar": [
+      "0|MechanicActionBarSlotAbility|c78506dd0e14f7c45a599990e4e65038|bound|usable|slot -|uses -1|engine available",
+      "1|MechanicActionBarSlotActivableAbility|09d742e8b50b0214fb71acfc99cc00b3|bound|usable|slot -|uses -1|engine available",
+      "2|MechanicActionBarSlotActivableAbility|3bb6b76ed5b38ab4f957c7f923c23b68|bound|usable|slot -|uses -1|engine available"
+     ],
+     "flyEffects": [
+      "bc91b41bb7ff4e7b886dc96c171dd5fb|u10|5|292.3|active|unsuppressed"
+     ],
+     "state": {
+      "level": 1,
+      "hp": 16,
+      "maxHp": 16,
+      "stats": {
+       "Strength": 20,
+       "Dexterity": 15,
+       "Constitution": 14,
+       "Intelligence": 13,
+       "Wisdom": 10,
+       "Charisma": 10
+      },
+      "features": [
+       "0a5d473ead98b0646b94495af250fdc4",
+       "0aeba56961779e54a8a0f6dedef081ee",
+       "109f01a0cbd151d44a98b17056460bc9",
+       "121811173a614534e8720d7550aae253",
+       "1b0f68188dcc435429fb87a022239681",
+       "203992ef5b35c864390b4e4a1e200629",
+       "247a4068296e8be42890143f451b4b45",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "33bc1b86b3a2fa5489cc0a5bdcf3f6f8",
+       "3adf9274a210b164cb68f472dc1e4544",
+       "3fbd5466fcc609d40bb2dfc3e502f4c4",
+       "41c8486641f7d6d4283ca9dae4147a9f",
+       "46f4fb320f35704488ba3d513397789d",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "55aea576032c9da4bb6a1fb8708ad3be",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "6105f450bb2acbd458d277e71e19d835",
+       "63697fcc511943d49b422d04904dd277",
+       "6948b379c0562714d9f6d58ccbfa8faa",
+       "6d3728d4e9c9898458fe5e9532951132",
+       "832d1e823bac492593272326244766e9",
+       "a23591cc77086494ba20880f87e73970",
+       "ac8aaf29054f5b74eb18f2af950e752d",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b50e94b57be32f74892f381ae2a8905a",
+       "b885901f47a94a0286f59ba38696afc7",
+       "ca22afeb94442b64fb8536e7a9f7dc11",
+       "cb8686e7357a68c42bdd9d4e65334633",
+       "d09b20029e9abfe4480b356c92095623",
+       "e4c33ff99d638744686112e2a5f49856",
+       "e70ecf1ed95ca2f40b754f1adb22bbdd"
+      ],
+      "abilities": [
+       "32280b137ca642c45be17e2d92898758",
+       "4843cb4c23951f54290c5149a4907f54",
+       "5590652e1c2225c4ca30c4a699ab3649",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "7d2233c3b7a0b984ba058a83b736e6ac",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038"
+      ],
+      "toggles": [
+       "09d742e8b50b0214fb71acfc99cc00b3",
+       "3bb6b76ed5b38ab4f957c7f923c23b68|on",
+       "4be5757b85af47545a5789f1d03abda9",
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "d7963e1fcf260c148877afd3252dbc91",
+       "8bdfa4f81bbc7b540919d770095720be",
+       "a85d51d0fb905f940b951eec60388bac"
+      ],
+      "grounded": true
+     }
+    },
+    {
+     "unit": "u6",
+     "name": "Baron",
+     "books": [],
+     "bar": [],
+     "flyEffects": [],
+     "state": {
+      "level": 0,
+      "hp": 1,
+      "maxHp": 1,
+      "stats": {
+       "Strength": 16,
+       "Dexterity": 12,
+       "Constitution": 14,
+       "Intelligence": 10,
+       "Wisdom": 8,
+       "Charisma": 16
+      },
+      "features": [
+       "03099004806e2ad4c934c6528c849cb2",
+       "0a5d473ead98b0646b94495af250fdc4",
+       "20b9c97fa6642be418c7ae8855341411",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "832d1e823bac492593272326244766e9",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b885901f47a94a0286f59ba38696afc7"
+      ],
+      "abilities": [
+       "5590652e1c2225c4ca30c4a699ab3649",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038"
+      ],
+      "toggles": [
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "-",
+       "8bdfa4f81bbc7b540919d770095720be",
+       "-"
+      ],
+      "grounded": true
+     }
+    },
+    {
+     "unit": "u10",
+     "name": "Baron",
+     "books": [
+      {
+       "book": "5a38c9ac8607890409fcb8f6342da6f4",
+       "casterLevel": 5,
+       "known": [
+        [
+         "0c852a2405dd9f14a8bbcfaf245ff823",
+         "16e23c7a8ae53cc42a93066d19766404",
+         "55f14bc84d7c85446b07a1b5dd6b2b4c",
+         "5bf3315ce1ed4d94e8805706820ef64d",
+         "652739779aa05504a9ad5db1db6d02ae",
+         "7bc8e27cba24f0e43ae64ed201ad5785",
+         "95f206566c5261c42aa5b3e7e0d1e36c",
+         "9af2ab69df6538f4793b2f9c3cc85603",
+         "f0f8e5b9808f44e4eadd22b138131d52"
+        ],
+        [],
+        [],
+        [
+         "e70ed627e4ea48ceb44bb9c314d99994"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "prepared": [
+        [
+         "empty",
+         "empty",
+         "empty",
+         "empty"
+        ],
+        [
+         "empty",
+         "empty",
+         "empty"
+        ],
+        [
+         "e70ed627e4ea48ceb44bb9c314d99994",
+         "e70ed627e4ea48ceb44bb9c314d99994|used"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "spontaneous": null
+      }
+     ],
+     "bar": [
+      "0|MechanicActionBarSlotMemorizedSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot 3:0:available|uses 1|engine available",
+      "1|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+      "2|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+      "3|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+      "4|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+     ],
+     "flyEffects": [],
+     "state": {
+      "level": 5,
+      "hp": 37,
+      "maxHp": 37,
+      "stats": {
+       "Strength": 8,
+       "Dexterity": 14,
+       "Constitution": 14,
+       "Intelligence": 17,
+       "Wisdom": 10,
+       "Charisma": 18
+      },
+      "features": [
+       "02f3049806dbf62459259ea8cae8f715",
+       "03a1781486ba98043afddaabf6b7d8ff",
+       "0a5d473ead98b0646b94495af250fdc4",
+       "0aeba56961779e54a8a0f6dedef081ee",
+       "109f01a0cbd151d44a98b17056460bc9",
+       "247a4068296e8be42890143f451b4b45",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "33bc1b86b3a2fa5489cc0a5bdcf3f6f8",
+       "3fbd5466fcc609d40bb2dfc3e502f4c4",
+       "44d19b62d00179e4bad7afae7684f2e2",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "5f838049069f1ac4d804ce0862ab5110",
+       "62ef1cdb90f1d654d996556669caf7fa",
+       "6948b379c0562714d9f6d58ccbfa8faa",
+       "832d1e823bac492593272326244766e9",
+       "8c3102c2ff3b69444b139a98521a4899",
+       "8dac7518b73444c4eae4d560b6afc9af",
+       "9fc9813f569e2e5448ddc435abf774b3",
+       "a2b6737f1e2162c40951c1b26f19428d",
+       "a98d7cc4e30fe6c4bb3a2c2f69acc3fe",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b885901f47a94a0286f59ba38696afc7",
+       "ca22afeb94442b64fb8536e7a9f7dc11",
+       "d3e6275cfa6e7a04b9213b7b292a011c",
+       "e4c33ff99d638744686112e2a5f49856",
+       "ee0b69e90bac14446a4cf9a050f87f2e"
+      ],
+      "abilities": [
+       "0c852a2405dd9f14a8bbcfaf245ff823",
+       "16e23c7a8ae53cc42a93066d19766404",
+       "32280b137ca642c45be17e2d92898758",
+       "4843cb4c23951f54290c5149a4907f54",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "55f14bc84d7c85446b07a1b5dd6b2b4c",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "5bf3315ce1ed4d94e8805706820ef64d",
+       "652739779aa05504a9ad5db1db6d02ae",
+       "7bc8e27cba24f0e43ae64ed201ad5785",
+       "7d2233c3b7a0b984ba058a83b736e6ac",
+       "8e7cfa5f213a90549aadd18f8f6f4664",
+       "95f206566c5261c42aa5b3e7e0d1e36c",
+       "9af2ab69df6538f4793b2f9c3cc85603",
+       "9e1ad5d6f87d19e4d8883d63a6e35568",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038",
+       "f0f8e5b9808f44e4eadd22b138131d52"
+      ],
+      "toggles": [
+       "09d742e8b50b0214fb71acfc99cc00b3",
+       "4be5757b85af47545a5789f1d03abda9",
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "-",
+       "-",
+       "-"
+      ],
+      "grounded": true
+     }
+    },
+    {
+     "unit": "u11",
+     "name": "Baron",
+     "books": [
+      {
+       "book": "b3db3766a4b605040b366265e2af0e50",
+       "casterLevel": 6,
+       "known": [
+        [
+         "0c852a2405dd9f14a8bbcfaf245ff823",
+         "16e23c7a8ae53cc42a93066d19766404",
+         "55f14bc84d7c85446b07a1b5dd6b2b4c",
+         "5bf3315ce1ed4d94e8805706820ef64d",
+         "652739779aa05504a9ad5db1db6d02ae",
+         "7bc8e27cba24f0e43ae64ed201ad5785",
+         "95f206566c5261c42aa5b3e7e0d1e36c",
+         "9af2ab69df6538f4793b2f9c3cc85603",
+         "f0f8e5b9808f44e4eadd22b138131d52"
+        ],
+        [],
+        [],
+        [
+         "e70ed627e4ea48ceb44bb9c314d99994"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "prepared": [
+        [
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used"
+        ],
+        [
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used"
+        ],
+        [
+         "empty|used",
+         "empty|used",
+         "empty|used",
+         "empty|used"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+       ],
+       "spontaneous": [
+        7,
+        6,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "bar": [
+      "0|MechanicActionBarSlotSpontaneusSpell|e70ed627e4ea48ceb44bb9c314d99994|bound|usable|slot -|uses 3|engine available",
+      "1|MechanicActionBarSlotAbility|0c852a2405dd9f14a8bbcfaf245ff823|bound|usable|slot -|uses -1|engine available",
+      "2|MechanicActionBarSlotAbility|9af2ab69df6538f4793b2f9c3cc85603|bound|usable|slot -|uses -1|engine available",
+      "3|MechanicActionBarSlotAbility|ab00871bf2914b3ba492fdb2f1af8875|bound|usable|slot -|uses -1|engine available",
+      "4|MechanicActionBarSlotAbility|5b21f6f7f14347948a2b77e3ae7e1fc4|bound|usable|slot -|uses -1|engine available",
+      "5|MechanicActionBarSlotActivableAbility|99ac2e97296b4cb8a616f2509ff84abc|bound|usable|slot -|uses -1|engine available"
+     ],
+     "flyEffects": [
+      "bc91b41bb7ff4e7b886dc96c171dd5fb|u11|6|354.4|active|unsuppressed"
+     ],
+     "state": {
+      "level": 6,
+      "hp": 44,
+      "maxHp": 44,
+      "stats": {
+       "Strength": 8,
+       "Dexterity": 14,
+       "Constitution": 14,
+       "Intelligence": 10,
+       "Wisdom": 10,
+       "Charisma": 19
+      },
+      "features": [
+       "0a5d473ead98b0646b94495af250fdc4",
+       "0aeba56961779e54a8a0f6dedef081ee",
+       "109f01a0cbd151d44a98b17056460bc9",
+       "247a4068296e8be42890143f451b4b45",
+       "24bef8d1bee12274686f6da6ccbc8914",
+       "25c97697236ccf2479d0c6a4185eae7f",
+       "291391f0e1f94c908b7e6afd42f51786",
+       "33bc1b86b3a2fa5489cc0a5bdcf3f6f8",
+       "3fbd5466fcc609d40bb2dfc3e502f4c4",
+       "4f46e00716d142e2aa3e2d3ada1c4dc7",
+       "5b72dd2ca2cb73b49903806ee8986325",
+       "62ef1cdb90f1d654d996556669caf7fa",
+       "6948b379c0562714d9f6d58ccbfa8faa",
+       "832d1e823bac492593272326244766e9",
+       "8dac7518b73444c4eae4d560b6afc9af",
+       "997665565ca80a649aedd72455c4df1f",
+       "9fc9813f569e2e5448ddc435abf774b3",
+       "a2b6737f1e2162c40951c1b26f19428d",
+       "b11206110fde4d8db12148284e4e8ede",
+       "b885901f47a94a0286f59ba38696afc7",
+       "c58b36ec3f759c84089c67611d1bcc21",
+       "ca22afeb94442b64fb8536e7a9f7dc11",
+       "d3e6275cfa6e7a04b9213b7b292a011c",
+       "d6dd06f454b34014ab0903cb1ed2ade3",
+       "e4c33ff99d638744686112e2a5f49856",
+       "e70ecf1ed95ca2f40b754f1adb22bbdd",
+       "ee0b69e90bac14446a4cf9a050f87f2e"
+      ],
+      "abilities": [
+       "0c852a2405dd9f14a8bbcfaf245ff823",
+       "16e23c7a8ae53cc42a93066d19766404",
+       "32280b137ca642c45be17e2d92898758",
+       "4843cb4c23951f54290c5149a4907f54",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "4ac47ddb9fa1eaf43a1b6809980cfbd2",
+       "55f14bc84d7c85446b07a1b5dd6b2b4c",
+       "5b21f6f7f14347948a2b77e3ae7e1fc4",
+       "5bf3315ce1ed4d94e8805706820ef64d",
+       "652739779aa05504a9ad5db1db6d02ae",
+       "7bc8e27cba24f0e43ae64ed201ad5785",
+       "7d2233c3b7a0b984ba058a83b736e6ac",
+       "8e7cfa5f213a90549aadd18f8f6f4664",
+       "95f206566c5261c42aa5b3e7e0d1e36c",
+       "9af2ab69df6538f4793b2f9c3cc85603",
+       "9e1ad5d6f87d19e4d8883d63a6e35568",
+       "ab00871bf2914b3ba492fdb2f1af8875",
+       "c78506dd0e14f7c45a599990e4e65038",
+       "f0f8e5b9808f44e4eadd22b138131d52"
+      ],
+      "toggles": [
+       "09d742e8b50b0214fb71acfc99cc00b3",
+       "4be5757b85af47545a5789f1d03abda9",
+       "99ac2e97296b4cb8a616f2509ff84abc"
+      ],
+      "equipment": [
+       "-",
+       "-",
+       "-"
+      ],
+      "grounded": true
+     }
+    }
+   ],
+   "gameTime": 43243.877,
+   "area": "JamandisMansionThroneroom"
+  },
+  "requests": 0,
+  "prepared": 0,
+  "denied": 0
+ },
+ "teardown": {
+  "refusedLoad": false,
+  "grounded": true
+ }
+}

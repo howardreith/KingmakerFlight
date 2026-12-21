@@ -73,11 +73,25 @@ namespace KingmakerFlight.Core
         private readonly HashSet<string> failed = new HashSet<string>(StringComparer.Ordinal);
 
         public TurnTravel(string unitId, object turnIdentity, float? normalMoveMetres)
+            : this(unitId, turnIdentity, normalMoveMetres, normalMoveMetres)
+        {
+        }
+
+        /// <summary>
+        /// A turn whose current threshold (<paramref name="normalMoveMetres"/>, at the speed a flight would use now) and the
+        /// unit's own baseline (<paramref name="ownNormalMoveMetres"/>, at its own speed, as before Sprint 13) are read at its
+        /// start; a flight other than on the Fly spell is judged at the baseline (Codex R3-F1).
+        /// </summary>
+        public TurnTravel(string unitId, object turnIdentity, float? normalMoveMetres, float? ownNormalMoveMetres)
         {
             UnitId = unitId;
             Turn = turnIdentity;
             NormalMoveMetres = normalMoveMetres.HasValue && normalMoveMetres.Value > 0f ? normalMoveMetres : null;
+            OwnNormalMoveMetres = ownNormalMoveMetres.HasValue && ownNormalMoveMetres.Value > 0f ? ownNormalMoveMetres : null;
         }
+
+        /// <summary>The unit's own normal move at the turn's start (its speed without the Fly spell): the Wings' threshold.</summary>
+        public float? OwnNormalMoveMetres { get; }
 
         public string UnitId { get; }
 
@@ -85,10 +99,34 @@ namespace KingmakerFlight.Core
         public object Turn { get; internal set; }
 
         /// <summary>
-        /// One normal move, sampled once when the turn was first seen (a speed change later in the turn does not move the
-        /// threshold), or null when it could not be read: unknown, never zero.
+        /// One normal move, sampled when the turn was first seen and again when a flight begins in it (the flight's own source
+        /// decides its speed: a turn begun on the ground and flown on the Fly spell is judged at the spell's speed). Any other
+        /// speed change in the turn does not move the threshold. Null when it could not be read: unknown, never zero.
         /// </summary>
-        public float? NormalMoveMetres { get; }
+        public float? NormalMoveMetres { get; private set; }
+
+        /// <summary>
+        /// A flight begins in this turn (a takeoff): its normal move, read at that flight's speed, becomes the threshold. The
+        /// distance flown, the failures and the bends recorded so far are kept.
+        /// </summary>
+        public void FlightBegan(float? normalMoveMetres) => FlightBegan(normalMoveMetres, true);
+
+        /// <summary>
+        /// As <see cref="FlightBegan(float?)"/> for a flight on the Fly spell (<paramref name="onSpell"/>). Any other flight
+        /// (the Wings) is judged at the turn's own baseline, read at its start, as before Sprint 13: a speed change before its
+        /// takeoff does not move it (Codex R2-F2), and a Wings flight after a spell flight in the same turn returns to it (R3-F1).
+        /// </summary>
+        public void FlightBegan(float? normalMoveMetres, bool onSpell)
+        {
+            if (onSpell)
+            {
+                if (normalMoveMetres.HasValue && normalMoveMetres.Value > 0f) NormalMoveMetres = normalMoveMetres;
+            }
+            else if (OwnNormalMoveMetres.HasValue)
+            {
+                NormalMoveMetres = OwnNormalMoveMetres;
+            }
+        }
 
         public float? HalfSpeedMetres => NormalMoveMetres / 2f;
 
@@ -177,11 +215,15 @@ namespace KingmakerFlight.Core
         private readonly Dictionary<string, TurnTravel> records = new Dictionary<string, TurnTravel>(StringComparer.Ordinal);
 
         /// <summary>The record for this unit and turn, made (with the threshold sampled now) when the turn is new.</summary>
-        public TurnTravel For(string unitId, object turnIdentity, Func<float?> normalMoveMetres)
+        public TurnTravel For(string unitId, object turnIdentity, Func<float?> normalMoveMetres) => For(unitId, turnIdentity, normalMoveMetres, null);
+
+        /// <summary>As above, with the unit's own baseline read beside it (null: the same reading).</summary>
+        public TurnTravel For(string unitId, object turnIdentity, Func<float?> normalMoveMetres, Func<float?> ownNormalMoveMetres)
         {
             if (unitId == null || turnIdentity == null) return null;
             if (records.TryGetValue(unitId, out TurnTravel existing) && ReferenceEquals(existing.Turn, turnIdentity)) return existing;
-            var made = new TurnTravel(unitId, turnIdentity, normalMoveMetres?.Invoke());
+            float? normal = normalMoveMetres?.Invoke();
+            var made = new TurnTravel(unitId, turnIdentity, normal, ownNormalMoveMetres == null ? normal : ownNormalMoveMetres());
             records[unitId] = made;
             return made;
         }

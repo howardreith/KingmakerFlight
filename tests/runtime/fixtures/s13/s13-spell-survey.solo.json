@@ -1,0 +1,290 @@
+{
+ "scenario": "s13-spell-survey",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [],
+  "loadedMods": [
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+  "active": true,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "fly survey: requested before the library load",
+   "passed": true,
+   "data": {
+    "request": "requested",
+    "existing": "Absent"
+   }
+  },
+  {
+   "name": "fly survey: registration",
+   "passed": true,
+   "data": {
+    "registration": "Listed",
+    "expected": "Listed",
+    "callOfTheWildVerified": false,
+    "status": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "listed": [
+     "WizardSpellList"
+    ],
+    "unlisted": [],
+    "abilityGuid": "5c121d81ab314118ae6ef78c45a4fd1a"
+   }
+  },
+  {
+   "name": "fly survey: library scanned",
+   "passed": true,
+   "data": {
+    "blueprints": 81303
+   }
+  },
+  {
+   "name": "fly survey: one object per Flight GUID",
+   "passed": true,
+   "data": {
+    "ability": [
+     "KingmakerFlightFlyAbility|Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility"
+    ],
+    "buff": [
+     "KingmakerFlightFlyBuff|Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff"
+    ]
+   }
+  },
+  {
+   "name": "fly survey: graph",
+   "passed": true,
+   "data": {
+    "matches": true,
+    "type": "Spell",
+    "range": "Touch",
+    "action": "Standard",
+    "components": [
+     "SpellComponent",
+     "SpellListComponent",
+     "AbilityEffectRunAction"
+    ],
+    "school": "Transmutation",
+    "list": "WizardSpellList@3",
+    "durationRate": "Minutes",
+    "fromSpell": true,
+    "dispellable": true,
+    "buffStacking": "Replace",
+    "buffFxLinks": true,
+    "buffFromSpellFlag": true,
+    "buffComponents": 0,
+    "metamagic": "Quicken, Extend, Heighten, Reach"
+   }
+  },
+  {
+   "name": "fly survey: lists",
+   "passed": true,
+   "data": {
+    "lists": [
+     "WizardSpellList@3"
+    ],
+    "expected": [
+     "WizardSpellList@3"
+    ],
+    "duplicates": 0,
+    "entries": 1
+   }
+  },
+  {
+   "name": "fly survey: text",
+   "passed": true,
+   "data": {
+    "name": "Fly",
+    "description": "The touched creature gains the ability to fly. It stays on the ground until it chooses to take off, then hovers, climbs, travels and lands at will while the magic lasts: 60 feet per move, or 40 feet in medium or heavy armor or with a medium or heavy load, with good maneuverability. Climbing is slow and descending is quick. Landing does not end the spell. When the spell ends or is dispelled, the creature drifts safely down to the ground.",
+    "duration": "1 minute/level",
+    "save": "Will negates (harmless)",
+    "icon": true
+   }
+  },
+  {
+   "name": "fly survey: wizard-list spellbooks",
+   "passed": true,
+   "data": {
+    "spellbooks": [
+     "EldritchScoundrelSpellbook",
+     "EmpyrealSpellbook",
+     "SageSpellbook",
+     "SorcererSpellbook",
+     "WizardSpellbook"
+    ]
+   }
+  },
+  {
+   "name": "fly survey: genuine Fly",
+   "passed": true,
+   "data": {
+    "wizardLevel3": [
+     "KingmakerFlightFlyAbility|5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "expected": [
+     "KingmakerFlightFlyAbility|5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "named": [
+     "FlyTest|BlueprintAbility|cdcf060b81ff7344db1d93e0dfb6aa2f",
+     "FlyTrampleTest|BlueprintAbility|f0b622ab2d18ef7439feb8aa5680d6e5",
+     "WyvernInFlight|BlueprintBuff|ad06fa795a9e7124a88878446c675aaa",
+     "ChainsOfLight|BlueprintAbility|f8cea58227f59c64399044a82c9735c4",
+     "ChainsOfLightBuff|BlueprintBuff|22bd98f652e9ca14d9930392023d6463",
+     "KingmakerFlightFlyBuff|BlueprintBuff|eae06c421c3247f0ac74878c44dd27ef",
+     "KingmakerFlightFlyAbility|BlueprintAbility|5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "debugJumpsPresentAndExcluded": true
+   }
+  },
+  {
+   "name": "fly survey: Wings sources unchanged",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "recognized 14 of 14 Wings sources by identity and verified graph (14 vanilla)",
+    "recognized": 14
+   }
+  },
+  {
+   "name": "fly survey: Flight's spell hooks and text, and none of its spell hooks after the unload",
+   "passed": true,
+   "data": {
+    "before": "localization",
+    "textPresent": true,
+    "productReports": "localization",
+    "unloadReturned": true,
+    "after": ""
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 1.40839732,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": 16.39715,
+   "overheadClearanceAnyLayer": 16.39715,
+   "overheadFirstCollider": "restov_throne_room (layer 0)",
+   "navAnchor": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "modelBoundsMinY": 1.2691642,
+   "modelBoundsMaxY": 3.2885952,
+   "modelLowestAboveSurface": -0.139233112
+  },
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 0,
+   "partyHitPointsRestored": 0
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": true,
+  "unloadAttempted": true,
+  "restoreProductActivation": "skipped: the product was unloaded",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "finalProductActive": false,
+  "finalHostRunning": false,
+  "finalCarrierHookReady": false,
+  "finalCarrierHookStatus": "removed (Flight's prefix confirmed absent)",
+  "verifyUnloadedState": "done",
+  "paused": false,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 1.40839732,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": 16.39715,
+   "overheadClearanceAnyLayer": 16.39715,
+   "overheadFirstCollider": "restov_throne_room (layer 0)",
+   "navAnchor": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "modelBoundsMinY": 1.2691642,
+   "modelBoundsMaxY": 3.2885952,
+   "modelLowestAboveSurface": -0.139233112
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": []
+ }
+}

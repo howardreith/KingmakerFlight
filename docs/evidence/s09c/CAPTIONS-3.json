@@ -1,0 +1,530 @@
+[
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "sweep": "drag-open",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      }
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "sweep": "wheel-open",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      }
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "sweep": "drag-turn",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      }
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "sweep": "wheel-turn",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      }
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "sweep": "drag-open",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      }
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "sweep": "wheel-open",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      }
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "sweep": "drag-turn",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 23,
+        "fresh": 22,
+        "invalid": 0
+      }
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "sweep": "wheel-turn",
+    "captions": {
+      "slow": {
+        "expected": true,
+        "visible": 60,
+        "fresh": 60,
+        "invalid": 0
+      },
+      "fast": {
+        "expected": true,
+        "visible": 36,
+        "fresh": 36,
+        "invalid": 0
+      },
+      "stationary": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "jitter": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "camera": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "ui": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "retarget": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "miss": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "island": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      },
+      "return": {
+        "expected": true,
+        "visible": 24,
+        "fresh": 24,
+        "invalid": 0
+      }
+    }
+  }
+]

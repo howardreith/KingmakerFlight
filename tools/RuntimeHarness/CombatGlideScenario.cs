@@ -33,7 +33,7 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private const float HeldClimbSpareMetres = 0.05f;
 
-        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot, bool destinations = false, bool preview = false, bool corner = false, bool loss = false)
+        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot, bool destinations = false, bool preview = false, bool corner = false, bool loss = false, bool flySpell = false)
         {
             var record = new JObject { ["pilot"] = pilot };
             stages.Add(new JObject { ["label"] = "combat-glide", ["combatGlide"] = record });
@@ -41,7 +41,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["diceInstalled"] = ForcedDice.Install(harmony);
             ForcedDice.Always = 20;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
-            ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            // On the Fly spell (Sprint 13 D round 3) the caller has cast it on A, which has no Wings: nothing is granted.
+            ActivatableAbility wingsA = flySpell ? null : GrantWingsAbility(a, DiagnoseWings[0][2], "A");
             if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("landCombatGlideParticipants", () => { LandIfHeld(a, b); product.SetPilot(false); }));
             yield return Seconds(1f);
@@ -59,12 +60,17 @@ namespace KingmakerFlight.RuntimeHarness
             else
             {
                 tookOff = Outcome(a, "ascend", record, "takeoff")?.Accepted == true;
-                if (preview) yield return MousePreview(a, null);
+                if (preview)
+                {
+                    yield return MousePreview(a, null);
+                    yield return MovingColumn(a, null, GroundOf(a), AwayFromCamera(a));
+                }
                 else if (loss) yield return PauseDestination(a);
                 else if (!corner) StartInjector();
             }
             yield return Seconds(2f);
             var setup = new JObject { ["aimReady"] = product.AimReady };
+            if (flySpell) setup["onSpellAtTakeoff"] = product.FlyingOnSpell(a);
             yield return ClimbToStageAltitude(a, setup);
             record["setup"] = setup;
             Vector3 home = GroundOf(a), dir = Vector3.zero;
@@ -80,8 +86,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             EnableTurnBased();
             UnitEntityData enemy = dir == Vector3.zero ? null : SpawnEnemy(MeleeEnemyName, home - Vector3.Cross(Vector3.up, dir).normalized * 8f);
-            string setupName = "combat glide setup: the pilot " + (pilot ? "on" : "off") + ", A unarmoured on its Wings with an open straight course, native turn-based combat on A's turn";
-            if (enemy == null || !tookOff || !ClimbedToStageAltitude(setup) || (pilot && (string)record["pilotSwitch"] != "ok"))
+            string setupName = "combat glide setup: the pilot " + (pilot ? "on" : "off") + ", A unarmoured on " + (flySpell ? "the Fly spell" : "its Wings") + " with an open straight course, native turn-based combat on A's turn";
+            if (enemy == null || !tookOff || !ClimbedToStageAltitude(setup) || (pilot && (string)record["pilotSwitch"] != "ok") || (flySpell && (bool?)setup["onSpellAtTakeoff"] != true))
             {
                 Check(setupName, false, record);
                 yield break;
@@ -109,11 +115,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (preview)
             {
                 yield return MousePreview(a, turn);
+                yield return MovingColumn(a, turn, home, dir);
                 yield break;
             }
             if (destinations)
             {
                 yield return DestinationCases(a, b, enemy, turn, home, dir, pilot, record);
+                if (flySpell) yield return FlyPriceTable(a, turn, home, dir, pilot, record);
                 yield break;
             }
             if (loss)
@@ -477,7 +485,9 @@ namespace KingmakerFlight.RuntimeHarness
             var c = new JObject();
             into[ending == HeldEnd.ReleaseThenStop ? "heldThenStopped" : ending == HeldEnd.Stop ? "stopWhileHeld" : "arriveWhileHeld"] = c;
             bool releaseFirst = ending == HeldEnd.ReleaseThenStop;
-            float pressAt = releaseFirst ? 2f : 7.55f;
+            // Near 7.55 m this tight budget cannot buy a landing. Capture the real hold
+            // halfway instead, keeping the original late Stop and arrival measurements.
+            float pressAt = releaseFirst ? 2f : 4f;
             float pixels = ending == HeldEnd.Stop ? 13f : GlideUpPixels;
             ActionBarSlot slot = WingsSlot(a, wingsA);
             c["slotFound"] = slot != null;
@@ -509,6 +519,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["alongAtPress"] = AlongRoute(route, a.Position);
             c["heightAtPress"] = heightAtPress;
             c["chargeAtPress"] = product.AimGlideChargeState;
+            c["availableAtPress"] = LiveRemainingSeconds(a, turn) * speed;
             GameObject target = slot?.Button?.gameObject;
             float heldChange = 0f;
             try
@@ -681,7 +692,8 @@ namespace KingmakerFlight.RuntimeHarness
             c["expectedResidualMetres"] = overrun;
             c["expectedSpendMetres"] = end + rise + overrun + coast;
             string last = (string)c["lastOrder"] ?? "";
-            return Math.Abs(press - 7.6f) <= 0.15f && end > press + 0.04f && rise > 0f
+            return Math.Abs(press - 4f) <= 0.3f && end > press + 0.04f && rise > 0f
+                && (float)c["availableAtPress"] >= (float)c["heightAtPress"]
                 && (float)c["heightChangeWhileHeld"] <= 0.001f && Math.Abs(confirmed - end) <= 0.001f
                 && Math.Abs((float)c["residualMetres"] - overrun) <= 0.001f
                 && Math.Abs(spent - (float)c["expectedSpendMetres"]) <= 0.001f

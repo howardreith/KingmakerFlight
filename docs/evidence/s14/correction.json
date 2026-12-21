@@ -1,0 +1,1945 @@
+{
+  "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+  "candidate": "KingmakerFlight-0.1.3-S14-candidate-4.zip",
+  "zipSha256": "a3536fb53a7f7aefa20728f63c07ba154bc4fbac2f33d568736a6b0847ecb7c5",
+  "version": "0.1.3",
+  "dllSha256": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+  "harnessSha256": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+  "infoSha256": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+  "fixtureSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+  "providerVersion": "1.14.4c-2.1",
+  "providerSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+  "windowsGate": [
+    686,
+    7,
+    97
+  ],
+  "priorReplay": {
+    "source": "0f10195a8f2392cdcff9c23a987b6dd936e92a93",
+    "passed": 76
+  },
+  "attempts": [
+    {
+      "id": "20261221T000454Z-s14-fly-delayed-open",
+      "source": "61b889e56dba249f179501535427209e60fa967a",
+      "stack": "solo",
+      "absent": false,
+      "dll": "c88dcc0247667e55ef81f61e5bd3ce6c782684868c8f8f35a9e17a05305b6b43",
+      "harness": "bff5f310ba5eba78387d7de04adefed0196978bf103970765a196686d5339590",
+      "passed": false,
+      "qualified": false,
+      "checks": [
+        4,
+        10
+      ],
+      "writer": null,
+      "summarySha256": "342e1c48c4dba872181b33b5d5d17fc35a27ff2a314fafc53452f1e4be987596",
+      "resultSha256": "1d71bd4c60d8d1f1a71d6ed808657b8da83b8dec9021889ddcbef5d46e981864",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "reason": "Before F1. Both classes learned Fly during disable. Offers also survived unload.",
+      "offers": {
+        "start": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off1": {
+          "active": false,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "on1": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off2": {
+          "active": false,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "on2": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "unloaded": {
+          "active": false,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "inactiveAtMenu": {
+          "active": false,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        }
+      },
+      "unloadReturned": true,
+      "disabledLearners": {
+        "WizardClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 5
+        },
+        "SorcererClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 6
+        }
+      }
+    },
+    {
+      "id": "20261221T001157Z-s14-fly-delayed-open",
+      "source": "517a264beed91b9e5274c6c89c60878745e3ebb1",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "100708c2ade1bf566da43d1a82e09860ffa651381b288997747786da3807a1f6",
+      "passed": true,
+      "qualified": false,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": null,
+      "summarySha256": "5f2fb766420f54aebc7275d4dc3255f0ada8776b0fa8fd060aff7255b1078ff4",
+      "resultSha256": "8dfd32b3df31daa79c18103dcac288d360fd076683fa4efd1001b78545beae3e",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "offers": {
+        "start": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off1": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "on1": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off2": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "on2": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "unloaded": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "inactiveAtMenu": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        }
+      },
+      "unloadReturned": true,
+      "disabledLearners": {
+        "WizardClass": {
+          "choices": 0,
+          "selected": false,
+          "level": 5
+        },
+        "SorcererClass": {
+          "choices": 0,
+          "selected": false,
+          "level": 6
+        }
+      }
+    },
+    {
+      "id": "20261221T001313Z-s14-fly-delayed-open",
+      "source": "517a264beed91b9e5274c6c89c60878745e3ebb1",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "100708c2ade1bf566da43d1a82e09860ffa651381b288997747786da3807a1f6",
+      "passed": true,
+      "qualified": false,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": null,
+      "summarySha256": "b48e2ddb2bf95290b8a39ae0ae424f8e2efd374ac455cd05675c1e82be3bce37",
+      "resultSha256": "c51d3ac37db4e38f84ea39096c11d9e1307ebf1bec45be2ddec881dd9a1018d9",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "offers": {
+        "start": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "off1": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "on1": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "off2": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "on2": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "unloaded": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "inactiveAtMenu": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        }
+      },
+      "unloadReturned": true,
+      "disabledLearners": {
+        "WizardClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 5
+        },
+        "SorcererClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 6
+        }
+      }
+    },
+    {
+      "id": "20261221T001830Z-s13-learn-write",
+      "source": "517a264beed91b9e5274c6c89c60878745e3ebb1",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "100708c2ade1bf566da43d1a82e09860ffa651381b288997747786da3807a1f6",
+      "passed": true,
+      "qualified": false,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "cff223a5d5ae2fc256370fcb24313a1064373ecb723edac8980d65119b566353",
+      "resultSha256": "c2ee4bc0aba90a4efa9c08c15592641fa87152889fc43a6aafd70929c3f6d2ca",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "3b5a675aaf3de67c1296f8572bb65f502f462b7a2520d8526a6e3ba996d127bf"
+    },
+    {
+      "id": "20261221T001924Z-s13-learn-read",
+      "source": "517a264beed91b9e5274c6c89c60878745e3ebb1",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "100708c2ade1bf566da43d1a82e09860ffa651381b288997747786da3807a1f6",
+      "passed": true,
+      "qualified": false,
+      "checks": [
+        12,
+        12
+      ],
+      "writer": "20261221T001830Z-s13-learn-write",
+      "summarySha256": "f6a36b8e6b7e10b51671f44082f428b54f2d50d50ea0d84881e0353e2e19ed39",
+      "resultSha256": "fe43a65ae7a11e7607cd7b3fb4e2b16f58f9428212715194d59b475a8830b0b0",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "retention": [
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        }
+      ]
+    },
+    {
+      "id": "20261221T002012Z-s13-learn-added",
+      "source": "517a264beed91b9e5274c6c89c60878745e3ebb1",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "100708c2ade1bf566da43d1a82e09860ffa651381b288997747786da3807a1f6",
+      "passed": true,
+      "qualified": false,
+      "checks": [
+        16,
+        16
+      ],
+      "writer": "20261221T001830Z-s13-learn-write",
+      "summarySha256": "98241a27cd5dfba9dbd7d910b1ff15d9ce2b9ea7aa416f72c0241019572e7265",
+      "resultSha256": "f53a64fd639aeeb89bf966c358e2b72091910b7623741613bf327616eb04ea71",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "retention": [
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        }
+      ],
+      "addedProvider": {
+        "WizardClass": {
+          "legacyRecast": "Success",
+          "rested": 2,
+          "remaining": 1,
+          "level": 6,
+          "offerCount": 1,
+          "selectedProvider": true,
+          "knownIdsAfter": 2
+        },
+        "SorcererClass": {
+          "legacyRecast": "Success",
+          "rested": 4,
+          "remaining": 3,
+          "level": 7,
+          "offerCount": 1,
+          "selectedProvider": true,
+          "knownIdsAfter": 2
+        }
+      }
+    },
+    {
+      "id": "20261221T010628Z-s14-fly-delayed-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": null,
+      "summarySha256": "4178175dcd12438e8f447212410e5d4fc4a0f898480bc4194e96de67940b4325",
+      "resultSha256": "2b34fa1f7fc3639f7cbfc4e09c004eaf1f576e0bbc89ef20e2f19a1c639feea0",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "offers": {
+        "start": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off1": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "on1": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off2": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "on2": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "unloaded": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "inactiveAtMenu": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        }
+      },
+      "unloadReturned": true,
+      "disabledLearners": {
+        "WizardClass": {
+          "choices": 0,
+          "selected": false,
+          "level": 5
+        },
+        "SorcererClass": {
+          "choices": 0,
+          "selected": false,
+          "level": 6
+        }
+      }
+    },
+    {
+      "id": "20261221T010736Z-s14-fly-saved-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": null,
+      "summarySha256": "fc758499ac498fce8afd2010657e731618aa3f0171be51c62bf43901c790167c",
+      "resultSha256": "1ddb141975744b424855dd760f4bf5aa477851b671d1d9496dde73f27fbcd732",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "offers": {
+        "start": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off1": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "on1": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "off2": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        },
+        "on2": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 8,
+          "filtered": 8,
+          "wizardListChoices": 1
+        },
+        "unloaded": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 8,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 0
+        }
+      },
+      "unloadReturned": true,
+      "disabledLearners": {
+        "WizardClass": {
+          "choices": 0,
+          "selected": false,
+          "level": 5
+        },
+        "SorcererClass": {
+          "choices": 0,
+          "selected": false,
+          "level": 6
+        }
+      }
+    },
+    {
+      "id": "20261221T010849Z-s14-fly-ordinary-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        8,
+        8
+      ],
+      "writer": null,
+      "summarySha256": "a7d7c7e808a0f1670cde45707a3a44f5846a6704e0714fea10d3632dd9633226",
+      "resultSha256": "6f9a36193ffec0b3c73a0ffebfcf131e90c54af7499ab9c65c008e06fdc80ddb",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T011008Z-s13-learn-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "b7a9b95c9a78eaf43f359d0d920f195f24ae00d2531f177933037df9ebab5d29",
+      "resultSha256": "56403da2d8127dbf5a39b01ce9e7093568bf6c2153feb7e89aec52f533124868",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "bfd0f2e4951eb465990627a9fd37ca7af6dc791f8d85c619c7c821d19d794487"
+    },
+    {
+      "id": "20261221T011104Z-s13-learn-read",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        12,
+        12
+      ],
+      "writer": "20261221T011008Z-s13-learn-write",
+      "summarySha256": "798e6c2bbedbedd612933a74a8ebc485e142559a64571a1aa0ce31db8beb69ba",
+      "resultSha256": "7ae75652929a526b3edeb2ad35ccc46d5adef31f5fa380adb69c2041e2ffca13",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "retention": [
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        }
+      ]
+    },
+    {
+      "id": "20261221T011155Z-s13-learn-added",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        16,
+        16
+      ],
+      "writer": "20261221T011008Z-s13-learn-write",
+      "summarySha256": "e9e8f1d71e40fec7003b10a847b994828d60df33eec3549396549033b09086ee",
+      "resultSha256": "b62d169a9ebc35beeaa15073d468a31f9a28e0659cd4d8542c1e2e7369fa13bf",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "retention": [
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        }
+      ],
+      "addedProvider": {
+        "WizardClass": {
+          "legacyRecast": "Success",
+          "rested": 2,
+          "remaining": 1,
+          "level": 6,
+          "offerCount": 1,
+          "selectedProvider": true,
+          "knownIdsAfter": 2
+        },
+        "SorcererClass": {
+          "legacyRecast": "Success",
+          "rested": 4,
+          "remaining": 3,
+          "level": 7,
+          "offerCount": 1,
+          "selectedProvider": true,
+          "knownIdsAfter": 2
+        }
+      }
+    },
+    {
+      "id": "20261221T011317Z-s13-fly-landing-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "4892e487e057087f2da086c85427eb3458aa50336292600d79319b8622e50587",
+      "resultSha256": "8e447b1df07d0b7880a7391bc65a0015b1c159b4de7093d44bc42664f20ada3f",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "climbs": {
+        "spell-plain": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9877,
+          "available": 2.5746,
+          "pressed": false,
+          "released": null,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 5.0,
+          "walked": 2.9706,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "spell-cancel": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9685,
+          "available": 2.6831,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 5.0,
+          "walked": 3.1853,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "spell-click": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9838,
+          "available": 2.5872,
+          "pressed": true,
+          "released": true,
+          "delivery": "mechanic slot",
+          "handled": 1,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 5.0,
+          "walked": 2.9578,
+          "residual": 0.0,
+          "supersessions": 0,
+          "refusedForBudget": true
+        },
+        "spell-hold": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9791,
+          "available": 9.3607,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 7.9791,
+          "heightAfter": 7.9791,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 3.9582,
+          "walked": 2.9721,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "wings-plain": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9772,
+          "available": 2.2194,
+          "pressed": false,
+          "released": null,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 4.0,
+          "walked": 3.032,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "wings-cancel": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9839,
+          "available": 2.1926,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 4.0,
+          "walked": 3.0559,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "wings-click": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9623,
+          "available": 2.2793,
+          "pressed": true,
+          "released": true,
+          "delivery": "mechanic slot",
+          "handled": 1,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 4.0,
+          "walked": 2.9925,
+          "residual": 0.0,
+          "supersessions": 0,
+          "refusedForBudget": true
+        },
+        "wings-hold": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9708,
+          "available": 9.9949,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 7.9708,
+          "heightAfter": 7.9708,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 3.4708,
+          "walked": 2.9793,
+          "residual": 0.0,
+          "supersessions": 0
+        }
+      }
+    },
+    {
+      "id": "20261221T011531Z-s13-fly-play-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        20,
+        20
+      ],
+      "writer": null,
+      "summarySha256": "b56d1d956bb00c8ebeaabe83c1e10b4465dab8363b300c6e6712d8e8ab47a3d7",
+      "resultSha256": "b95eb0363d26853a79eb34e08bee1e88e10c8fce09a85140a282d8f5c77d843f",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "underOverlay": {
+        "index": 139,
+        "stored": true,
+        "rendered": true,
+        "unchanged": true
+      }
+    },
+    {
+      "id": "20261221T011733Z-s13-fly-wrong-icon-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": false,
+      "qualified": false,
+      "checks": [
+        0,
+        0
+      ],
+      "writer": null,
+      "summarySha256": "80d4dfb9e0b16e89ee65524f7861a16bd0b71b111304273981d5a4f9dd0e9984",
+      "resultSha256": null,
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "reason": "No runtime result"
+    },
+    {
+      "id": "20261221T011802Z-s13-fly-wrong-icon-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        8,
+        8
+      ],
+      "writer": null,
+      "summarySha256": "b26c78e6f5ef2f61e384e2ba7454d994cdbe92a976e915cc74c841b3d1d14f25",
+      "resultSha256": "59f5c0e08fb4925db690d656070ad53f13884bcc3fcae8aa800c5616f8580e23",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T011955Z-s13-fly-descent-turn-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": false,
+      "qualified": false,
+      "checks": [
+        0,
+        0
+      ],
+      "writer": null,
+      "summarySha256": "95a2d59fd950bdbec4c7ecfa9556e321786a05db79e0dd3ef96dd032dbbece05",
+      "resultSha256": null,
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "reason": "No runtime result"
+    },
+    {
+      "id": "20261221T012035Z-s13-fly-descent-turn-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        11,
+        11
+      ],
+      "writer": null,
+      "summarySha256": "d14e37b7b188cddd2e12282cecf925a6e822e089c784262dc24c48641e487ef3",
+      "resultSha256": "91659b3324b703a37fcba00c838634cc6a105309b0c0529c64b386f441cac8e1",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T012256Z-s13-air-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "9b47440701cdbc355d1ea1642c70ae00f4314be392344c6ac12492dbdd8f7aa7",
+      "resultSha256": "6ac05c033a507989bb5f0d652505ec1a6474b1a13a63caa0325698a80772c701",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "55953c0d949c2c4d142aac73d0bf694b341921ed55383ea78f85d81bdeda9d71"
+    },
+    {
+      "id": "20261221T012404Z-s13-air-read",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        18,
+        18
+      ],
+      "writer": "20261221T012256Z-s13-air-write",
+      "summarySha256": "040095821dbaba7dd62b48851fc879b4d7e30c6da99e7927f3216825f2fc5dd8",
+      "resultSha256": "383ef889dc82f313942ed4d3175ffa09efeb8aaf2db36246513c302469988816",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T012507Z-s14-fly-delayed-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": null,
+      "summarySha256": "9831e420e73c1d11c7049d4cc25b545b3d26873a04a51cb2dc7234d22c021b92",
+      "resultSha256": "c7b097b55c0142f87dc9ed628e148f90fa658818b0473f580c3c2fffa37c5bc0",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "offers": {
+        "start": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "off1": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "on1": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "off2": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "on2": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "unloaded": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "inactiveAtMenu": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        }
+      },
+      "unloadReturned": true,
+      "disabledLearners": {
+        "WizardClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 5
+        },
+        "SorcererClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 6
+        }
+      }
+    },
+    {
+      "id": "20261221T012645Z-s14-fly-saved-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": null,
+      "summarySha256": "1624e99d78085bc274f2699828bdf4280ada31638dc3d9c01fd40d643bfdda34",
+      "resultSha256": "e1f024a676e7a2ed1a5def447acdfb4e90ddd443a29e4894825156fcc81c0c1d",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "offers": {
+        "start": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "off1": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "on1": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "off2": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "on2": {
+          "active": true,
+          "admitted": true,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        },
+        "unloaded": {
+          "active": false,
+          "admitted": false,
+          "definitions": true,
+          "saved": true,
+          "rows": 1,
+          "raw": 0,
+          "filtered": 0,
+          "wizardListChoices": 1
+        }
+      },
+      "unloadReturned": true,
+      "disabledLearners": {
+        "WizardClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 5
+        },
+        "SorcererClass": {
+          "choices": 1,
+          "selected": true,
+          "level": 6
+        }
+      }
+    },
+    {
+      "id": "20261221T012823Z-s14-fly-ordinary-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        8,
+        8
+      ],
+      "writer": null,
+      "summarySha256": "7fd40c8775047ddf19286888905e2d1e33129fc557ce722ba2ff0d50c0a2872e",
+      "resultSha256": "93ac0d5906e0607c2be54cdc099c1550f0dc58a99116e7032f0a4f22581634b6",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T013009Z-s13-learn-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "65a40d31906bb952e763087a4514e80c84f280b209d9b54883a4329a7ac09c84",
+      "resultSha256": "d8cb8bf241f79bb82e619b45281a2e58b94fcc0cf637adb7c3146e60f714e061",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "2959e78c7704473380b028a71fe21b4bef71d526f3c56c25be050a62de6ea4ac"
+    },
+    {
+      "id": "20261221T013132Z-s13-learn-read",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        12,
+        12
+      ],
+      "writer": "20261221T013009Z-s13-learn-write",
+      "summarySha256": "74855324592d4206f1b36becea8f07bda3e0f5fe661c3add9595fbdfc9919286",
+      "resultSha256": "a41aa9bf8901131b2b3c614ae01636bd6c2b720693bf0d352607b76aae3a3194",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "retention": [
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": false,
+          "booksAndBarsUnchanged": true
+        },
+        {
+          "active": true,
+          "booksAndBarsUnchanged": true
+        }
+      ]
+    },
+    {
+      "id": "20261221T013248Z-s13-fly-landing-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "e277f729ff54d5340f4e07a989303e28b331433993c970e07e34e46ad110e20d",
+      "resultSha256": "9a7b964e4dc43ebfe5e6ae401e582b8107cc29412d7aea8023e8a782a73f9e22",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "climbs": {
+        "spell-plain": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9872,
+          "available": 2.5732,
+          "pressed": false,
+          "released": null,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 5.0,
+          "walked": 3.1657,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "spell-cancel": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9577,
+          "available": 2.7373,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 5.0,
+          "walked": 3.0491,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "spell-click": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9677,
+          "available": 2.6959,
+          "pressed": true,
+          "released": true,
+          "delivery": "mechanic slot",
+          "handled": 1,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 5.0,
+          "walked": 3.0827,
+          "residual": 0.0,
+          "supersessions": 0,
+          "refusedForBudget": true
+        },
+        "spell-hold": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 5.0,
+          "heightAtPress": 7.9645,
+          "available": 9.4427,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 7.9645,
+          "heightAfter": 7.9645,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 3.9971,
+          "walked": 3.0681,
+          "residual": 0.0681,
+          "supersessions": 0
+        },
+        "wings-plain": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9814,
+          "available": 2.177,
+          "pressed": false,
+          "released": null,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 4.0,
+          "walked": 2.9856,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "wings-cancel": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9647,
+          "available": 2.2407,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 4.0,
+          "walked": 2.9655,
+          "residual": 0.0,
+          "supersessions": 0
+        },
+        "wings-click": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9838,
+          "available": 2.1698,
+          "pressed": true,
+          "released": true,
+          "delivery": "mechanic slot",
+          "handled": 1,
+          "heightAtArrival": 8.5,
+          "heightAfter": 8.5,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 4.0,
+          "walked": 3.041,
+          "residual": 0.0,
+          "supersessions": 0,
+          "refusedForBudget": true
+        },
+        "wings-hold": {
+          "startHeight": 7.5,
+          "route": 3.0,
+          "target": 8.5,
+          "quote": 4.0,
+          "heightAtPress": 7.9608,
+          "available": 9.9944,
+          "pressed": true,
+          "released": true,
+          "delivery": null,
+          "handled": 0,
+          "heightAtArrival": 7.9608,
+          "heightAfter": 7.9608,
+          "distanceLeft": 0.0,
+          "settlements": 1,
+          "spentMetres": 3.4608,
+          "walked": 2.9792,
+          "residual": 0.0,
+          "supersessions": 0
+        }
+      }
+    },
+    {
+      "id": "20261221T013533Z-s13-fly-play-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        20,
+        20
+      ],
+      "writer": null,
+      "summarySha256": "331c58764b46893a30fe69f51f368dafc352338d9e893f4415ab67e800c12ffd",
+      "resultSha256": "b2e46e0baba19201f7a625553dc514f17ebbeda7c388f7aec33f7bef8bc9e6ec",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "underOverlay": {
+        "index": 139,
+        "stored": true,
+        "rendered": true,
+        "unchanged": true
+      }
+    },
+    {
+      "id": "20261221T013805Z-s13-fly-wrong-icon-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        8,
+        8
+      ],
+      "writer": null,
+      "summarySha256": "489bde8adf30259113b7a470d94f3a531aa92cde3d5fa582d8090658038e2f40",
+      "resultSha256": "b8cd6cab7a0baf77af11056c11e1a6df0747be153582eeeea915a91fa14c4e69",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T014028Z-s13-fly-descent-turn-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        11,
+        11
+      ],
+      "writer": null,
+      "summarySha256": "1b2b123198e567dc20054aa183e1c7b73e1b9bd9a55d65f061aa3cd303624976",
+      "resultSha256": "cbcff7e83605da6802f9a2b1c005ed0a3fa48d6b6aa372f530f821195e72cbc8",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T014317Z-s13-air-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "5e2a6c9771ff50027df1f83c4b8c1704985873839b087c47b465b4966c1dd1f9",
+      "resultSha256": "42b852efba823adc15cacf7b53091b8946b2001de088a79876befa01e08f6c31",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "6c328f4df8fab16e87de819c4755c9396d52be2cf9567e87b44e60b1c9b8b790"
+    },
+    {
+      "id": "20261221T014449Z-s13-air-read",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        18,
+        18
+      ],
+      "writer": "20261221T014317Z-s13-air-write",
+      "summarySha256": "e0a63dbf2c80a48139877e54867b94bc1c0b1034717815ede2b700ca9f352e13",
+      "resultSha256": "d87b199452e6572f2abe8bfffc6da6693fc33f5fe1da4d0d0bf7f67552821020",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T014615Z-s13-air-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "6c4df7725cf27e50af29198d138924c4ec43e4e8b84ae3f2dfbe68896dfa78f2",
+      "resultSha256": "e5cf84731902caba46ee971a7da6554b9224cb9d58503dc73c815485625d3f9f",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "0cc2f0ae32810e64b9e304071c8008cfa467c46ec9d959861ca423069d86bf41"
+    },
+    {
+      "id": "20261221T014745Z-s13-air-absent-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": true,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        13,
+        13
+      ],
+      "writer": "20261221T014615Z-s13-air-write",
+      "summarySha256": "9d750b01ac1f86b03fde7facb3b0d9fcb145ad9415c456cc2e42dcb9bc6e629c",
+      "resultSha256": "1703946ee5776f5f21bd8a25052cf94eb3db0d3dd0f3e25ce32f4122eef77d3f",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "7aa6f743d045653f214e3480401173fc1a18fa26c4af8c44ae5f990d0a40a8ce"
+    },
+    {
+      "id": "20261221T014859Z-s13-air-return-read",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": "20261221T014745Z-s13-air-absent-write",
+      "summarySha256": "31a3a5e55a200d64939581090b341e0a3868ded5a194cf206fcef6c2348500ea",
+      "resultSha256": "b36f04c75a9e70f7314d8f9f830a16c8e62e9df1dd7179e222df1a50e7e0fd4e",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T015012Z-s08-combat-off-open",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        15,
+        15
+      ],
+      "writer": null,
+      "summarySha256": "295741c8408b98ddaf7a73a79f0201342c981151569ce8f1fe438303a38c68f9",
+      "resultSha256": "12141fc5f7ed8a0a82a929d5b04882162eb403e4155b5015f9cd90dcafcf48b9",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T015247Z-s13-air-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "6d7c10160291fed0814a4bcf14e9dca6808cad65626d1cac069b92c902a3c09b",
+      "resultSha256": "43869e608cddf9e9c1b443c3a4d49359794c02eec5affb8b9f383868c18fb285",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "a70497ca3a43ea5492d0bc233c98e882caf1d6a102d9ac8a25b1e8a9e4c0c358"
+    },
+    {
+      "id": "20261221T015355Z-s13-air-practice",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": "20261221T015247Z-s13-air-write",
+      "summarySha256": "f2ac1e94279c44c8481d3a06a6c830db68fb6d53d638a7e10db3f6d9647c5b4e",
+      "resultSha256": "7f8580814a75d20418afe7be6f1e886bef883579d6bbf4ca5befe8e065c6e2b5",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T015942Z-s13-air-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "solo",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "8d02cdb609829db2cfd8a77b02d057e9ef183ba78518156f9560cc332a9903b8",
+      "resultSha256": "c3f1bfcec62991b8d166208dee161aa17b6a1db19a66c0b398a0f32898b46adf",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "f40c1def7735cc483fbfa8dd313d9565ab0e2558989dd002f26579e325961c4a"
+    },
+    {
+      "id": "20261221T020049Z-s13-air-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "023f2c74b2bf3d3dc682355803c86e86dd200487de0a994940951261022f31fa",
+      "resultSha256": "279cc59a14874e393618f2f3569ee7ebc90ff43966547709a1f55fd47c1ea265",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "73f45d609abd4eaec96089d8f43346d4ee6a4be2d9100cc6df45540fc3814a5b"
+    },
+    {
+      "id": "20261221T020217Z-s13-air-practice",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        10,
+        10
+      ],
+      "writer": "20261221T020049Z-s13-air-write",
+      "summarySha256": "9cc8e519c89686a5dd3eb5cb55b7d16a7f693eac80155387f1763951ece0917b",
+      "resultSha256": "163f5b471a44bcbe7feab559af124b6a0c59e0fc8a39aa840d26c08c16318a0c",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true
+    },
+    {
+      "id": "20261221T020825Z-s13-air-write",
+      "source": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+      "stack": "provider",
+      "absent": false,
+      "dll": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+      "passed": true,
+      "qualified": true,
+      "checks": [
+        14,
+        14
+      ],
+      "writer": null,
+      "summarySha256": "aeb295ad22b65e334b5049008312ec21a5c5376dad6ccbdf06366aea05903abe",
+      "resultSha256": "37c2ab0981f4cc7461c7ca4d55247ee92f126fec4588cc217431158af8313544",
+      "restored": true,
+      "protectedInventoryMatched": true,
+      "ownerWritten": false,
+      "released": true,
+      "archiveSha256": "c40632075ec0633c2ae37a631cbd4aafbffdc80157dda772c2e8590388d2cf6f"
+    }
+  ],
+  "qualifiedRuns": 33,
+  "passingChecks": 422
+}

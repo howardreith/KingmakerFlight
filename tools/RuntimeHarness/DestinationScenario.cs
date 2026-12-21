@@ -266,7 +266,11 @@ namespace KingmakerFlight.RuntimeHarness
                 && (bool)detail["enabledAfter"] && !product.DestinationExplicit, detail);
         }
 
-        private IEnumerator FirstWheelEdit(UnitEntityData a, TurnController turn, Vector3 home, Vector3 dir, DestinationSample sample)
+        // The 6 m forward and 1 m up order's price: H + V on the Wings (Sprint 8); on the Fly spell H + 2V with the pilot off and
+        // max(H, V) + V with it on (Sprint 13 D round 3).
+        private float CombinedPrice(bool pilot) => flySpellPrices ? SpellUpPrice(6f, 1f, pilot) : 7f;
+
+        private IEnumerator FirstWheelEdit(UnitEntityData a, TurnController turn, Vector3 home, Vector3 dir, DestinationSample sample, bool pilot)
         {
             yield return CombatPosition(a, turn, home, GlideStart);
             Vector3 far = Node(home + dir * 6f);
@@ -335,6 +339,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && SameDestination(pinned, new[] { far.x, far.y, far.z }) && next == product.DestinationGeneration;
             yield return film.Record(0.8f);
             edit["enterFrame"] = film.FrameCount;
+            edit["approved"] = shown && sameQuote;
+            int settledBeforeWheel = product.Settlements;
             sample.Enter = true;
             yield return film.Record(3.6f);
             yield return Seconds(0.8f);
@@ -342,14 +348,22 @@ namespace KingmakerFlight.RuntimeHarness
             edit["bytes"] = film.Save(Path.Combine(evidence.Directory, "clips", "s09-moving-wheel.gif"));
             edit["endpointError"] = (GroundOf(a) - far).To2D().magnitude;
             edit["spent"] = budget - turn.GetRemainingTime() * a.CurrentSpeedMps;
+            edit["available"] = budget;
+            edit["remaining"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
+            edit["settled"] = product.Settlements - settledBeforeWheel;
+            edit["lastOrder"] = product.AimLastOrder;
+            edit["end"] = product.OwnedAltitude(a);
             edit["orders"] = product.AimOrdersCommitted - committed;
             edit["moves"] = MoveOrderCounter.Count - moves;
+            // The order's account (walked, charged, residual): on the spell its debit has run over the quote by up to 9 cm
+            // (runs 20261218T230212Z, 225618Z) where the Wings settle exactly; the receipt shows where.
+            edit["receipt"] = product.LastSettlement;
             Check("destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
                 film.Failure == null && film.FrameCount >= 10 && (long)edit["bytes"] > 0
                 && nearMoved && hovered && old > 0 && next > old && shown && (bool)edit["discardedOldAnswer"]
                 && sameQuote && (string)edit["sequence"] == "Diagonal"
-                && Math.Abs(((float?)edit["hoverQuote"] ?? 0f) - 4f) < 0.05f && Math.Abs(((float?)edit["quote"] ?? 0f) - 7f) < 0.05f
-                && Math.Abs((float)edit["spent"] - 7f) < 0.05f && (int)edit["orders"] == 1 && (int)edit["moves"] == 1
+                && Math.Abs(((float?)edit["hoverQuote"] ?? 0f) - 4f) < 0.05f && Math.Abs(((float?)edit["quote"] ?? 0f) - CombinedPrice(pilot)) < 0.05f
+                && Math.Abs((float)edit["spent"] - CombinedPrice(pilot)) < 0.05f && (int)edit["orders"] == 1 && (int)edit["moves"] == 1
                 && (float)edit["endpointError"] < 0.15f && ReachedStep(a, 1.5f), edit);
         }
 
@@ -394,6 +408,8 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Shift = false;
             yield return film.Record(2.4f);
             yield return Seconds(1f);
+            level["end"] = product.OwnedAltitude(a);
+            level["lastOrder"] = product.AimLastOrder;
             level["available"] = budget;
             level["spent"] = budget - available();
             level["nativeWalkDebit"] = (turn.TimeMoved - movementTime) * a.CurrentSpeedMps;
@@ -433,11 +449,14 @@ namespace KingmakerFlight.RuntimeHarness
             sample.EnterHeld = false;
             yield return film.Record(0.8f);
             shown &= PadMoves.Count == actorMoves;
+            vertical["approved"] = shown;
+            vertical["end"] = product.OwnedAltitude(a);
             vertical["flightOwnedSubmit"] = !sample.UiAcceptedSubmit;
             vertical["spent"] = budget - available(); vertical["remaining"] = available();
             vertical["rolled"] = product.PilotCheckCounts[0] - rolls;
             vertical["moves"] = MoveOrderCounter.Count - moves; vertical["committed"] = product.AimOrdersCommitted - committed;
-            float verticalPrice = pilot ? 2f : 1f;
+            // 1 m straight up: the Wings 1 (pilot off) or 2 (on); the Fly spell 2 either way.
+            float verticalPrice = flySpellPrices ? SpellUpPrice(0f, 1f, pilot) : pilot ? 2f : 1f;
             Check("destination vertical: PageUp over the toolbar, then Enter, used only the displayed vertical approval",
                 shown && !sample.UiAcceptedSubmit && (string)vertical["sequence"] == "VerticalOnly" && Math.Abs(((float?)vertical["quote"] ?? -1f) - verticalPrice) < 0.01f
                 && Math.Abs((float)vertical["previewSpend"]) < 0.001f && (int)vertical["previewRolls"] == 0
@@ -446,7 +465,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, GlideStart);
-            yield return FirstWheelEdit(a, turn, home, dir, sample);
+            yield return FirstWheelEdit(a, turn, home, dir, sample, pilot);
             yield return CombatPosition(a, turn, home, GlideStart);
             sample.Ui = false; sample.Ground = floor; sample.X += 20f;
             yield return Seconds(0.6f);
@@ -495,12 +514,16 @@ namespace KingmakerFlight.RuntimeHarness
             int settlements = product.Settlements; moves = MoveOrderCounter.Count;
             sample.Mouse = sample.MouseHeld = true; yield return Frames(5); sample.MouseHeld = false;
             yield return film.Record(3.6f); yield return Seconds(0.8f);
+            combined["approved"] = display;
+            combined["end"] = product.OwnedAltitude(a);
+            combined["lastOrder"] = product.AimLastOrder;
+            combined["endpointError"] = (GroundOf(a) - sample.Ground.Value).To2D().magnitude;
             combined["spent"] = budget - available(); combined["remaining"] = available();
             combined["committed"] = product.AimOrdersCommitted - committed; combined["moves"] = MoveOrderCounter.Count - moves;
             combined["settled"] = product.Settlements - settlements; combined["receipt"] = product.LastSettlement;
             Check("destination combined: the latched column survived release, jitter and UI, retargeted at height and flew once",
-                PadMoves.Count - actorMoves == 1 && stable && display && plainWheelPassed && heightWheelOwned && (string)combined["sequence"] == "Diagonal" && Math.Abs(((float?)combined["quote"] ?? -1f) - 7f) < 0.06f
-                && Math.Abs((float)combined["previewSpend"]) < 0.001f && Math.Abs((float)combined["spent"] - 7f) < 0.05f
+                PadMoves.Count - actorMoves == 1 && stable && display && plainWheelPassed && heightWheelOwned && (string)combined["sequence"] == "Diagonal" && Math.Abs(((float?)combined["quote"] ?? -1f) - CombinedPrice(pilot)) < 0.06f
+                && Math.Abs((float)combined["previewSpend"]) < 0.001f && Math.Abs((float)combined["spent"] - CombinedPrice(pilot)) < 0.05f
                 && (int)combined["committed"] == 1 && (int)combined["moves"] == 1 && (int)combined["settled"] == 1 && product.PilotCheckCounts[0] == rolls
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < 0.01f && (GroundOf(a) - sample.Ground.Value).To2D().magnitude < 0.15f, combined);
             string file = Path.Combine(evidence.Directory, "clips", "s09-destination-controls.gif");

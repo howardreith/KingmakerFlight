@@ -14,6 +14,56 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ScenarioChecks
     {
+        internal static bool PriceReady(bool flyerTurn, bool acting, bool moving, float budget) =>
+            flyerTurn && acting && !moving && Math.Abs(budget - 12f) < .002f;
+
+        internal static bool StandardRetained(bool hasAction, bool abilityAvailable, float cooldown, string prediction) =>
+            hasAction && abilityAvailable && cooldown == 0f &&
+            (prediction == "Available" || prediction == "WillBeUsed" || prediction == "WillBeLost");
+
+        // Install the undo before the game can raise an event or throw. A
+        // counted condition can be shared. We own only our single increment.
+        // There is deliberately no write to panic, commands, buffs or pause.
+        internal static bool AcquireCondition(bool present, bool immune, Func<bool> sameState,
+            Func<bool> stillPresent, Action add, Action remove, Action<Action> register)
+        {
+            if (present || immune) return false;
+            bool released = false;
+            register(() =>
+            {
+                if (released) return;
+                if (sameState() && stillPresent()) remove();
+                released = true;
+            });
+            add();
+            return true;
+        }
+
+        // The diagnostic snapshot is optional for release. Always read the
+        // authoritative owner separately. The landing API itself refuses
+        // foreign carriers if that second read is unavailable.
+        internal static void ReleaseMember(bool installed, Action diagnostic, Func<float?> readOwned,
+            Action guardedLand, Action checkForeign, Action<string, Action> attempt)
+        {
+            attempt("read", diagnostic);
+            bool known = false;
+            float? owned = null;
+            if (installed) attempt("ownedRead", () => { owned = readOwned(); known = true; });
+            if (installed && (!known || owned.HasValue)) attempt("release", guardedLand);
+            else attempt("foreignCheck", checkForeign);
+        }
+
+        internal static bool SupportedMember(float? above, float? viewAbove) =>
+            above.HasValue && Math.Abs(above.Value) <= HeightTolerance &&
+            viewAbove.HasValue && Math.Abs(viewAbove.Value) <= HeightTolerance;
+
+        // A late clean endpoint cannot erase an airborne error. The near
+        // test uses the measured triangle in the same way as Crossing.
+        internal static bool ColdPassage(int samples, int nearLight, float peak, float corrected,
+            float maxOffset, bool continuous) =>
+            continuous && samples >= 5 && nearLight > 0 && peak >= 0 && peak <= HeightTolerance &&
+            corrected >= 0 && corrected <= HeightTolerance && maxOffset >= 0 && maxOffset <= .5f;
+
         public const float HeightTolerance = 0.05f;
         public const float GroundTolerance = 0.1f;
 
@@ -146,6 +196,22 @@ namespace KingmakerFlight.RuntimeHarness
             if (nativeWriterActive) return "a supported native writer is already active";
             if (pitPartPresent) return "a pit part is already present";
             return null;
+        }
+
+        /// <summary>
+        /// The admission guard for taking over the carrier during the Fly spell's descent (Codex R2-F1 of stage C), applied
+        /// in the same frame as the write: a live descent, the game running (a paused descent does not advance), no carrier
+        /// write the harness already holds, and the handoff guard at the descent's own current altitude (owned by the product,
+        /// the live carrier exactly its marked bits for that altitude, no native writer, no pit part). Null admits;
+        /// otherwise the reason, and nothing is written.
+        /// </summary>
+        public static string DescentInterruptionRefusal(bool descending, float? ownedAltitude, float? carrier, bool nativeWriterActive, bool pitPartPresent, bool paused, bool harnessWriteHeld)
+        {
+            if (!descending) return "no live descent";
+            if (paused) return "the game is paused (the descent does not advance)";
+            if (harnessWriteHeld) return "the harness already holds a carrier write";
+            if (!ownedAltitude.HasValue) return "not owned by the product";
+            return HandoffAdmissionRefusal(ownedAltitude.Value, ownedAltitude, carrier, nativeWriterActive, pitPartPresent);
         }
 
         /// <summary>
@@ -300,7 +366,45 @@ namespace KingmakerFlight.RuntimeHarness
         /// CRC-32) and header.json parses (<paramref name="readHeaderName"/>) to exactly the fixture's save name. Null when
         /// all hold, otherwise the reason. Stable file size is not completion; this is.
         /// </summary>
-        public static string FixtureArchiveProblem(byte[] zip, Func<string, string> readHeaderName)
+        public static string FixtureArchiveProblem(byte[] zip, Func<string, string> readHeaderName) =>
+            ArchiveProblem(zip, readHeaderName, FixtureSaveName);
+
+        public static string TrialArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected) =>
+            ArchiveProblem(zip, readHeaderName, expected);
+
+        public static Dictionary<string, byte[]> ReadTrial(byte[] zip)
+        {
+            var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            string issue = ArchiveProblem(zip, x => "trial", "trial", entries);
+            if (issue != null) throw new InvalidDataException(issue);
+            return entries;
+        }
+
+        public static bool CountedOnce(Dictionary<string, byte[]> before, Dictionary<string, byte[]> after)
+        {
+            if (before.Count != after.Count || !before.ContainsKey("header.json")) return false;
+            foreach (var pair in before)
+            {
+                if (!after.TryGetValue(pair.Key, out var current)) return false;
+                var expected = pair.Value;
+                if (pair.Key == "header.json")
+                {
+                    string json = Encoding.UTF8.GetString(expected);
+                    const string key = "\"LoadedTimes\":";
+                    int i = json.IndexOf(key, StringComparison.Ordinal);
+                    if (i < 0 || i != json.LastIndexOf(key, StringComparison.Ordinal)) return false;
+                    i += key.Length;
+                    int end = i;
+                    while (end < json.Length && json[end] >= '0' && json[end] <= '9') end++;
+                    if (!int.TryParse(json.Substring(i, end - i), out int count) || count == int.MaxValue) return false;
+                    expected = Encoding.UTF8.GetBytes(json.Remove(i, end - i).Insert(i, (count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+                if (!System.Linq.Enumerable.SequenceEqual(expected, current)) return false;
+            }
+            return true;
+        }
+
+        private static string ArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected, Dictionary<string, byte[]> copy = null)
         {
             if (zip == null || zip.Length < 22) return "not a zip archive: shorter than an end-of-central-directory record";
             int eocd = -1;
@@ -343,6 +447,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!entries.TryGetValue(required, out ZipEntryRecord entry)) return "missing entry " + required;
                 string problem = ReadEntry(zip, entry, offset, out byte[] data);
                 if (problem != null) return required + ": " + problem;
+                copy?.Add(required, data);
                 string text = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
                 if (required == "header.json") header = text;
                 else if (!NonEmptyJsonObject(text)) return required + ": the state payload is empty or not a JSON object";
@@ -353,14 +458,15 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (KeyValuePair<string, ZipEntryRecord> member in entries)
             {
                 if (Array.IndexOf(FixtureArchiveEntries, member.Key) >= 0) continue;
-                string problem = ReadEntry(zip, member.Value, offset, out byte[] _);
+                string problem = ReadEntry(zip, member.Value, offset, out byte[] data);
+                copy?.Add(member.Key, data);
                 if (problem != null) return member.Key + ": " + problem;
             }
 
             string saveName;
             try { saveName = readHeaderName(header); }
             catch (Exception exception) { return "header.json does not parse: " + exception.Message; }
-            return string.Equals(saveName, FixtureSaveName, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + FixtureSaveName;
+            return string.Equals(saveName, expected, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + expected;
         }
 
         /// <summary>A JSON object with at least one member (a structural check: braces around a "name": value pair).</summary>
@@ -565,6 +671,68 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             return what + " read back " + now + " after the undo; captured " + change.Before;
+        }
+    }
+
+    /// <summary>What an <see cref="OwnedUndo.Release"/> did: undone and read back, left alone, or failed (the change kept).</summary>
+    internal sealed class UndoReadback
+    {
+        /// <summary>The harness held no standing change.</summary>
+        public bool NothingHeld;
+
+        /// <summary>The state no longer held the harness's value (someone else's): it was left alone and the change settled.</summary>
+        public bool Foreign;
+
+        /// <summary>The captured value was written back.</summary>
+        public bool Undone;
+
+        /// <summary>The readback's error (the change stays standing for teardown), or null.</summary>
+        public string Error;
+
+        public string Describe() => NothingHeld ? "nothing held" : Foreign ? "left alone: the state no longer held the harness's value"
+            : Error != null ? "kept for teardown: " + Error : "restored to the captured value";
+    }
+
+    /// <summary>
+    /// A temporary change the harness makes and later undoes only while it still stands (Codex R2-F1 of stage C): the change
+    /// is recorded before it is made and only when the state does not already hold that value (a state someone else set is
+    /// never claimed); the undo writes the captured value back only over the harness's own value, then reads the state back
+    /// for a bounded time; only a confirmed readback (or a state that no longer holds the harness's value) settles it, and
+    /// an undo that did not read back keeps the change standing for teardown's own undo and readback. The game, the waits
+    /// and the setter are injected, so the same logic runs natively and against disposable controls.
+    /// </summary>
+    internal static class OwnedUndo
+    {
+        /// <summary>Makes the change if the state does not already hold it; true when the harness made it.</summary>
+        public static bool Claim<T>(HarnessChange<T> change, Func<T> read, Action<T> set, T value)
+        {
+            T now = read();
+            if (EqualityComparer<T>.Default.Equals(now, value)) return false;
+            change.Record(now, value);
+            set(value);
+            return true;
+        }
+
+        /// <summary>Yields the seconds to wait between readbacks (at most <paramref name="maxSeconds"/> in all).</summary>
+        public static IEnumerable<float> Release<T>(HarnessChange<T> change, Func<T> read, Action<T> set, float maxSeconds, float step, string what, UndoReadback result)
+        {
+            if (!change.Initiated)
+            {
+                result.NothingHeld = true;
+                yield break;
+            }
+
+            if (!change.ShouldUndo(read()))
+            {
+                result.Foreign = true;
+                change.Settled();
+                yield break;
+            }
+
+            set(change.Before);
+            result.Undone = true;
+            for (float waited = 0f; waited < maxSeconds && !EqualityComparer<T>.Default.Equals(read(), change.Before); waited += step) yield return step;
+            result.Error = HarnessUndo.Verify(change, true, read, what);
         }
     }
 

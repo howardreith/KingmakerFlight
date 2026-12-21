@@ -87,13 +87,72 @@ namespace KingmakerFlight.RuntimeHarness
             if (recording && request.RecordEveryFrames > 0 && Time.frameCount % request.RecordEveryFrames == 0) evidence.Frame(recordingSegment);
         }
 
+        // Only the lab inventory and library survey need a pre-load blueprint
+        // request. Replay the actual casts, controls and saves on the player path.
+        private ProductAccess playerFlight;
+        private JObject playerOption;
+
+        private void ChooseSpellFlight()
+        {
+            var api = ProductAccess.Find();
+            playerOption = new JObject { ["before"] = api.SpellFlightOption, ["beforeAdmitted"] = api.FlySpellFlightAdmitted };
+            result["playerOption"] = playerOption;
+            if (api.SpellFlightOption || api.FlySpellFlightAdmitted || result["flySpellRequest"] != null || result["flySpellSuppress"] != null)
+                throw new InvalidOperationException("An unrequested default-off start was required");
+            playerFlight = api;
+            string refusal = api.SetSpellFlightOption(true);
+            playerOption["refusal"] = refusal;
+            playerOption["saved"] = api.SpellOptionInFile;
+            playerOption["admitted"] = api.FlySpellFlightAdmitted;
+            playerOption["wizard3"] = new JArray(WizardLevel3Flies());
+            string expected = WithCallOfTheWild ? CotwFlyAbilityGuid : FlightFlyAbilityGuid;
+            RequireSave("ordinary option", refusal == null && api.SpellFlightOption && api.SpellOptionInFile == true &&
+                api.FlySpellFlightAdmitted && WizardLevel3Flies().SequenceEqual(new[] { expected }), playerOption);
+        }
+
+        private void RestoreSpellFlight(JObject record)
+        {
+            if (playerFlight == null) return;
+            Attempt(record, "restoreSpellFlight", () =>
+            {
+                string refusal = playerFlight.SetSpellFlightOption(false);
+                playerOption["restored"] = refusal == null && !playerFlight.SpellFlightOption && !playerFlight.FlySpellFlightAdmitted
+                    && playerFlight.SpellOptionInFile == false && !WizardLevel3Flies().Contains(FlightFlyAbilityGuid);
+                if (!(bool)playerOption["restored"]) throw new InvalidOperationException(refusal ?? "Spell flight settings did not restore");
+            });
+        }
+
         public IEnumerator Run()
         {
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
+            if ((request.Scenario.StartsWith("s13-fly-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
+                || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
+                || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write")
+                ChooseSpellFlight();
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            {
+                yield return PersistenceTrial();
+                yield break;
+            }
+
+            if (request.Scenario.StartsWith("s13-learn-", StringComparison.Ordinal))
+            {
+                yield return SpellTrial();
+                yield break;
+            }
+
+            if (request.Scenario == "s14-fly-delayed-open")
+            {
+                product = ProductAccess.Find();
+                result["inactiveAtMenu"] = OfferSnapshot();
+                product.SetEnabled(true);
+            }
+
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
-            if (request.Scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || request.Scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || request.Scenario == "s06-aim-handover-open" || request.Scenario == "s08-combat-off-open")
+            if (request.Scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || request.Scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || request.Scenario == "s06-aim-handover-open" || request.Scenario == "s08-combat-off-open"
+                || request.Scenario.StartsWith("s13-fly-controls", StringComparison.Ordinal) || request.Scenario == "s13-fly-pad-open")
             {
                 result["product"]["destinationControlsAtLoad"] = product.DestinationControls;
                 result["product"]["pilotAtLoad"] = product.PilotEnabled;
@@ -148,7 +207,24 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (request.Scenario.StartsWith("r01-", StringComparison.Ordinal))
             {
-                if (request.Scenario == "r01-airborne-floor") yield return IndoorFlight(flyer, ally);
+                if (request.Scenario == "r01-floor-pairs") yield return FloorPairs(flyer, ally, false);
+                else if (request.Scenario == "r01-floor-guard") yield return FloorPairs(flyer, ally, true);
+                else if (request.Scenario == "r01-airborne-floor") yield return IndoorFlight(flyer, ally);
+                else if (request.Scenario == "r01-room-survey") yield return RoomSurvey();
+                else if (request.Scenario == "r01-room-baseline") yield return WorldRun(flyer, ally, false);
+                else if (request.Scenario == "r01-opening-survey") yield return OpeningSurvey();
+                else if (request.Scenario == "r01-arch-audit") yield return StoneAudit(flyer, ally);
+                else if (request.Scenario == "r01-galleries") yield return Galleries(flyer, ally);
+                else if (request.Scenario == "r01-other-rooms") yield return OtherRooms(flyer, ally);
+                else if (request.Scenario == "r01-gallery-input") yield return PlayHall(flyer, ally);
+                else if (request.Scenario == "r01-crossing") yield return Crossing(flyer, ally, Passage.Stone);
+                else if (request.Scenario == "r01-watchtower") yield return Crossing(flyer, ally, Passage.Tower);
+                else if (request.Scenario == "r01-world-practice") yield return Practice(flyer, ally);
+                else if (request.Scenario == "r01-throne-survey") yield return ChandelierSurvey(flyer);
+                else if (request.Scenario == "r01-throne-crossing") yield return Crossing(flyer, ally, Passage.Throne);
+                else if (request.Scenario == "r01-walk-replay") yield return Unflown(flyer);
+                else if (request.Scenario == "r01-aisle-track") yield return AisleSweep(flyer, ally);
+                else if (request.Scenario == "r01-carpet-track") yield return AisleSweep(flyer, ally, true);
                 else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
                 else yield return CeilingResearch(flyer);
                 yield break;
@@ -202,6 +278,24 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s13-spell-cast")
+            {
+                yield return FlySpellCast(flyer);
+                yield break;
+            }
+
+            if (request.Scenario == "s13-spell-inventory")
+            {
+                yield return FlySpellInventory(flyer);
+                yield break;
+            }
+
+            if (request.Scenario == "s13-spell-survey")
+            {
+                yield return FlySpellSurvey(flyer);
+                yield break;
+            }
+
             if (request.Scenario == "s03-source-survey")
             {
                 yield return SourceSurvey(flyer);
@@ -223,12 +317,90 @@ namespace KingmakerFlight.RuntimeHarness
             NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
-            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal)) EnterGamepadMode();
+            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad") EnterGamepadMode();
             if (IsOpenVariant(request.Scenario))
             {
                 yield return EnterOpenArea(flyer, ally, false);
                 if (!openSpot.HasValue) yield break;
                 result["openEnvironment"] = Environment(flyer, ally);
+            }
+
+            if (scenario == "s13-fly-unrequested")
+            {
+                yield return FlyUnrequested(flyer);
+                yield break;
+            }
+
+            if (scenario == "s14-fly-saved" || scenario == "s14-fly-delayed")
+            {
+                yield return FlyLifecycle(flyer);
+                yield break;
+            }
+
+            if (scenario == "s14-fly-ordinary")
+            {
+                yield return FlyOrdinary(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-descent")
+            {
+                yield return FlyDescentPlay(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-descent-turn")
+            {
+                yield return FlyDescentTurn(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-play")
+            {
+                yield return FlyPlay(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-landing")
+            {
+                yield return FlyLanding(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-wrong-icon")
+            {
+                yield return FlyWrongIcon(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-controls" || scenario == "s13-fly-controls-pilot")
+            {
+                yield return FlyControls(flyer, ally, scenario == "s13-fly-controls-pilot");
+                yield break;
+            }
+
+            if (scenario == "s13-fly-pad")
+            {
+                yield return FlyPad(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-crossing")
+            {
+                yield return FlyCrossing(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-realtime")
+            {
+                yield return WithSourceWatch(FlyRealTime(flyer), flyer, ally, () => flySpellBuff);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-budget" || scenario == "s13-fly-budget-pilot")
+            {
+                yield return FlyBudget(flyer, scenario == "s13-fly-budget-pilot");
+                yield break;
             }
 
             if (scenario == "s02-survey")
@@ -321,21 +493,21 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
+            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-floor" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
             {
                 yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot" || scenario == "s09-pad-fee", scenario), flyer, ally);
                 yield break;
             }
 
-            if (scenario == "s09-destinations-loss")
+            if (scenario == "s09-destinations-loss" || scenario == "s10-floor-turn")
             {
                 yield return WithSourceWatch(CombatGlide(flyer, ally, false, loss: true), flyer, ally);
                 yield break;
             }
 
-            if (scenario == "s09-destinations-corner")
+            if (scenario == "s09-destinations-corner" || scenario == "s09-destinations-corner-pilot")
             {
-                yield return WithSourceWatch(CombatGlide(flyer, ally, false, corner: true), flyer, ally);
+                yield return WithSourceWatch(CombatGlide(flyer, ally, scenario == "s09-destinations-corner-pilot", corner: true), flyer, ally);
                 yield break;
             }
 
@@ -680,6 +852,19 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             result["teardown"] = record;
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            {
+                yield return TrialCleanup(record);
+                RestoreSpellFlight(record);
+                yield break;
+            }
+
+            if (request.Scenario.StartsWith("s13-learn-", StringComparison.Ordinal))
+            {
+                yield return SpellTrialCleanup(record);
+                RestoreSpellFlight(record);
+                yield break;
+            }
             try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }
             catch (Exception exception) { record["preObservation"] = "failed: " + exception.Message; }
 
@@ -835,6 +1020,7 @@ namespace KingmakerFlight.RuntimeHarness
                 record["grounded"] = false;
             }
 
+            RestoreSpellFlight(record);
             try { record["productEvents"] = new JArray(product?.RecentEvents() ?? new string[0]); }
             catch (Exception) { }
             result["stills"] = evidence.VerifyStills();
@@ -1690,6 +1876,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private void Check(string name, bool passed, JToken data)
         {
+            StampControlCell(name, data);
             var check = new JObject { ["name"] = name, ["passed"] = passed, ["data"] = data };
             checks.Add(check);
             evidence.Event("check", check);

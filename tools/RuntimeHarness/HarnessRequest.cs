@@ -14,6 +14,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Fixture file name inside profileDir\Saved Games (a fresh copy made by the launcher).</summary>
         [JsonProperty("save")] public string Save;
+        [JsonProperty("writer")] public string Writer;
+        [JsonProperty("inputSha256")] public string InputSha256;
 
         /// <summary>Third-party mods the launcher staged beside Flight (for example "CallOfTheWild"); empty for Flight alone.</summary>
         [JsonProperty("withMods")] public string[] WithMods = new string[0];

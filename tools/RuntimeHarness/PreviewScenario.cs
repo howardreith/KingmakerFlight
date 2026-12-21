@@ -93,7 +93,8 @@ namespace KingmakerFlight.RuntimeHarness
             int requests = product.AimRouteRequests;
             float[] column = product.AimGround;
             bool pinned = column != null, retarget = false;
-            foreach (string phase in new[] { "slow", "fast", "stationary", "jitter", "camera", "ui", "retarget", "miss", "island", "return" })
+            var phases = new[] { "slow", "fast", "stationary", "jitter", "camera", "ui", "retarget", "miss", "island", "return" };
+            foreach (string phase in phases)
             {
                 bool returning = pad && phase == "return";
                 int count = phase == "slow" ? 60 : returning ? 72 : phase == "fast" ? 36 : 24;
@@ -202,9 +203,28 @@ namespace KingmakerFlight.RuntimeHarness
                 ["recovery"] = recovered, ["orders"] = product.AimOrdersCommitted - orders,
                 ["rolls"] = product.PilotCheckCounts[0] - rolls, ["height"] = height, ["budget"] = budget,
                 ["after"] = Balance(turn), ["tier"] = pad ? VirtualPad.Tier : "injected product pointer and hit" };
-            bool safe = log.Where(r => (string)r["marker"] != null && (int)r["frame"] - (int)r["repaint"] <= 1)
-                .All(r => r["rect"] is JArray rect && (float)rect[0] >= 0f && (float)rect[0] + (float)rect[2] <= Screen.width
-                    && (float)rect[1] >= 0f && (float)rect[1] + (float)rect[3] <= Screen.height * (combat ? 0.70f : 0.76f) + 0.01f);
+            bool safe = true;
+            var coverage = new JObject();
+            foreach (string phase in phases)
+            {
+                var captions = new CaptionCoverage();
+                bool gap = true;
+                foreach (var row in log.Where(r => (string)r["phase"] == phase))
+                {
+                    if ((string)row["marker"] == null) { gap = true; continue; }
+                    captions.Observe((int)row["frame"], (int)row["repaint"],
+                        (row["rect"] as JArray)?.Values<float>().ToArray(), Screen.width,
+                        Screen.height * (combat ? 0.70f : 0.76f) + 0.01f, gap);
+                    gap = false;
+                }
+                // A pad cross has no destination caption. The mouse keeps its
+                // pinned preview even while the pointer misses the floor.
+                bool expected = !pad || phase != "miss";
+                coverage[phase] = new JObject { ["expected"] = expected, ["visible"] = captions.Visible,
+                    ["fresh"] = captions.Fresh, ["invalid"] = captions.Invalid };
+                safe &= expected ? captions.Passed : captions.Visible == 0;
+            }
+            result["captions"] = coverage;
             result["inside"] = safe;
             Check("preview sweep: " + key, safe && transitions == 0 && (int)result["searches"] == 0 && pinned && retarget && span >= 2f && red == 0 && green > valid.Length * 0.8f
                 && valid.All(r => combat ? (int)r["line"] >= 2 || (string)r["marker"] != "allowed" : (int)r["line"] == 0)

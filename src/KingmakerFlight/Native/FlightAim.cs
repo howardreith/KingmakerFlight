@@ -205,6 +205,9 @@ namespace KingmakerFlight.Native
         {
             // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
             // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
+            // While the Fly spell's descent runs, the player's own move orders for that character are refused, with the
+            // descent's reason before any other (stage C, Codex R1-F2).
+            if (FlyDescent.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             if (FlightPilot.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
             catch (Exception) { }
@@ -301,7 +304,13 @@ namespace KingmakerFlight.Native
             {
                 if (pending.Cancelled != null || !IsOwnList(pending.Unit, commands)) continue;
                 if (pending.Charge != null && pending.Travel != null)
+                {
                     ObserveInterrupt(pending);
+                    // A replacement's steps must never be sampled as the old order's walk,
+                    // including when the interrupt came while paused or outside our turn.
+                    pending.WalkClosedAtInterrupt = true;
+                    pending.Travel.EndHeightControl();
+                }
                 pending.Cancelled = what;
                 OrdersSuperseded++;
                 LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
@@ -506,6 +515,9 @@ namespace KingmakerFlight.Native
             public DestinationPlan Destination;
             public long DestinationGeneration;
             public Vector3 DestinationPoint;
+            // Ground follows the flyer for a vertical hover. Keep the actual
+            // floor hit so a moving flyer can leave that column again.
+            public Vector3 SnappedPoint;
             public UnitEntityData Unit;
             public Vector3 Ground;
 
@@ -960,7 +972,7 @@ namespace KingmakerFlight.Native
             if (aim != null && aim.Destination == null && (!input.ModifierHeld || aim.CtrlReleasedSinceClick)) Clear(null);
         }
 
-        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY, DestinationPlan destination = null, bool ownColumn = false)
+        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY, DestinationPlan destination = null, bool ownColumn = false, bool firstWheel = false)
         {
             // The pointer's point is snapped to one navmesh node, once: that node is the destination's own, and the region
             // check judges it and no other.
@@ -969,12 +981,22 @@ namespace KingmakerFlight.Native
             // The flyer's own ground point: its position less its carrier height (a planar navmesh keeps a raised query's Y).
             Vector3 anchor = flyer.Position - Vector3.up * (FlightApi.OwnedAltitude(flyer) ?? 0f);
             float height = FlightApi.OwnedAltitude(flyer) ?? Main.TakeoffAltitude;
+            bool vertical = ownColumn || DestinationPlan.InOwnColumn((snapped - anchor).To2D().magnitude);
+            Vector3 endpoint = vertical ? anchor : snapped;
+            // The same passive hit can now mean a different column. Reuse a
+            // search only for the same resolved endpoint and region. Ordinary
+            // route-origin validation and fresh confirmation still apply.
+            if (firstWheel && aim != null && aim.DestinationPoint.Equals(ground)
+                && aim.VerticalOnly == vertical && aim.Ground.Equals(endpoint)
+                && (vertical || ReferenceEquals(aim.GroundNode, nearest.node))) return;
+
             aim = new AimState
             {
                 Unit = flyer,
-                Ground = snapped,
+                Ground = endpoint,
                 GroundNode = ownColumn ? null : nearest.node,
                 DestinationPoint = ground,
+                SnappedPoint = snapped,
                 Destination = destination,
                 DestinationGeneration = destination == null ? 0 : ++nextDestinationGeneration,
                 StartHeight = height,
@@ -985,13 +1007,12 @@ namespace KingmakerFlight.Native
                 Mode = FlightInput.CurrentCombatMode(),
             };
             if (destination != null) RememberCommands(flyer);
-            aim.VerticalOnly = ownColumn || (snapped - anchor).To2D().magnitude <= AimPlan.VerticalOnlyRadius;
+            aim.VerticalOnly = vertical;
             lastShown = null;
             lastShownReason = null;
             AimTraceNote(aim, "aim started at " + (snapped - anchor).To2D().magnitude.ToString("0.00") + " m" + (aim.VerticalOnly ? " (straight up or down)" : "") + " from " + height.ToString("0.0") + " m");
             if (aim.VerticalOnly)
             {
-                aim.Ground = anchor;
                 aim.Route = new List<Vector3>();
                 aim.RouteMetres = 0f;
                 aim.RouteProblem = null;
@@ -1429,7 +1450,10 @@ namespace KingmakerFlight.Native
             quotedSpeed = budget.SpeedMetresPerSecond(id);
             float remaining = Math.Max(0f, quotedRemainingSeconds) * quotedSpeed;
             CombatMode mode = FlightInput.CurrentCombatMode();
-            string other = !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
+            // While the Fly spell's descent runs, no aimed order is admitted, whatever other source is active (stage C,
+            // Codex R1-F2): the descent's reason first.
+            string other = FlyDescent.Descending(state.Unit) ? MagicalDescent.Refusal
+                : !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
                 : FlightSourceRegistry.ActiveSource(state.Unit) == null ? FlightController.SourceEndedDuring
                 : mode == CombatMode.RealTime ? "flight orders are not available in real-time combat"
                 // The same decision the click makes: a previous order of this character still being carried out refuses a new
@@ -1443,10 +1467,17 @@ namespace KingmakerFlight.Native
             // the returned route immediately before any roll or first dispatch.
             if (other == null && PilotRules.CheckStep(pilot != null, state.Destination != null, state.VerticalOnly))
                 other = FlightPilot.StepRefusal(state.Unit);
+            if (other == null && (state.VerticalOnly || state.Route != null))
+            {
+                var body = FloorGuard.Body(state.Unit);
+                other = body == null ? FloorSafety.Missing
+                    : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route);
+            }
             AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
-                pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
+                pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null, FlightApi.RatesOf(state.Unit));
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
             if (pilot != null) FlightPilot.ProjectInto(state.Unit, ref quote);
+            quote.Terms = FlightApi.OrderTerms(state.Unit);
             return quote;
         }
 
@@ -1465,7 +1496,7 @@ namespace KingmakerFlight.Native
             BendPlan plan = state.VerticalOnly || state.Route == null || state.RouteProblem != null
                 ? new BendPlan(null, null, 0f)
                 : PilotRules.Plan(Points(state.Route), heading ? travel.HeadingX : (float?)null, heading ? travel.HeadingZ : (float?)null, travel?.Prior, travel?.MetresSincePrior ?? 0f);
-            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, plan);
+            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, plan, profile.Rates.DescentShare);
         }
 
         /// <summary>Why the aim no longer applies (the preview is cleared), or null.</summary>
@@ -1478,7 +1509,9 @@ namespace KingmakerFlight.Native
             if (SelectionKey() != state.Selection || !ReferenceEquals(Flyer(), state.Unit)) return "flight order cancelled: the selection changed";
             if (FlightInput.CurrentCombatMode() != state.Mode) return "flight order cancelled: the combat mode changed";
             if (!ReferenceEquals(CurrentTurn(), state.Turn)) return "flight order cancelled: the turn changed";
-            if (FlightSourceRegistry.ActiveSource(state.Unit) == null) return "flight order cancelled: " + FlightController.SourceEndedDuring;
+            // During the Fly spell's descent the aim is not cancelled for the lost source it follows from: it stays, and its
+            // quote refuses it with the descent's reason, before any other (stage C, Codex R1-F2).
+            if (!FlyDescent.Descending(state.Unit) && FlightSourceRegistry.ActiveSource(state.Unit) == null) return "flight order cancelled: " + FlightController.SourceEndedDuring;
             return null;
         }
 
@@ -1520,6 +1553,9 @@ namespace KingmakerFlight.Native
             /// the height held (<see cref="Trajectory.Rebase"/>).
             /// </summary>
             public bool GlideHeld;
+
+            /// <summary>The action whose press holds the height ("the Wings action", "the Fly command"), named on arrival.</summary>
+            public string GlideHolder;
 
             /// <summary>Where the flyer stood when it was first seen unable to move (a block), or null: shifts during the block are excluded.</summary>
             public Vector3? BlockedAt;
@@ -1679,6 +1715,10 @@ namespace KingmakerFlight.Native
 
         // The later legs still to be made, by unit: one flyer's order never blocks another's.
         private static readonly Dictionary<string, PendingLeg> legs = new Dictionary<string, PendingLeg>(StringComparer.Ordinal);
+
+        /// <summary>Whether the given move command is Flight's own leg command for the unit (its pending order's native move).</summary>
+        internal static bool IsOwnLegMove(UnitEntityData unit, UnitMoveTo move) =>
+            unit != null && move != null && legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && ReferenceEquals(leg.Move, move);
 
         /// <summary>Two-point segments ordered since load (turn-based routes are walked in them).</summary>
         public static int SegmentsIssued { get; private set; }
@@ -1910,6 +1950,33 @@ namespace KingmakerFlight.Native
             }
         }
 
+        internal static string CheckRemaining(UnitFlightBody body, List<Vector3> path, int first)
+        {
+            float current = body.NativeHeight;
+            if (legs.TryGetValue(body.Id, out PendingLeg leg) && leg.Travel != null
+                && ReferenceEquals(leg.Unit, body.Unit) && FlightApi.Controller.Find(body.Id)?.Serial == leg.FlightSerial)
+                return FloorProbe.Route(body, current, current, path, first, leg.Travel,
+                    leg.Segmented ? leg.SegmentIndex : leg.Travel.PointCount - 1, leg.GlideHeld);
+            return FloorProbe.Route(body, current, current, path, first);
+        }
+
+        internal static void FloorStop(UnitEntityData unit, string why)
+        {
+            if (legs.TryGetValue(unit.UniqueId, out PendingLeg pending))
+            {
+                legs.Remove(unit.UniqueId);
+                Abandon(pending);
+                Report(unit, pending.Sequence, why + ". " + Rest(pending) + ".");
+            }
+            else
+            {
+                unit.Commands.InterruptMove();
+                FlightInput.ShowMessage(unit.CharacterName + ": " + why + ".");
+            }
+
+            if (orderMarker?.Unit == unit) ClearOrderMarker(why);
+        }
+
         // An order that is over supervises nothing, so nothing of it may still be running: its own native move, if not
         // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
         // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
@@ -1919,7 +1986,8 @@ namespace KingmakerFlight.Native
             SettleGlide(pending);
             try
             {
-                if (pending?.Move != null && !pending.Move.IsFinished)
+                if (pending?.Move != null && !pending.Move.IsFinished &&
+                    (pending.Cancelled == null || ReferenceEquals(pending.Unit?.Commands?.Move, pending.Move)))
                 {
                     pending.Move.Interrupt(false);
                     MovesStoppedWithTheirOrder++;
@@ -2185,10 +2253,30 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// Holds (or releases) a combined order's height where it is: while a press on the Wings action lasts, so that its
-        /// release can match the press; a press abandoned without a click lets the flight go on (Sprint 08 review round 3).
+        /// Holds the height of the unit's combined order where it is, for a landing press on its own source, so that its
+        /// release can match the press; returns that order (the press's binding), or null when there is none to hold.
+        /// <paramref name="holder"/> names the pressed action, which the arrival reports if it comes while held.
         /// </summary>
-        internal static void HoldGlide(UnitEntityData unit, bool hold)
+        internal static object HoldGlide(UnitEntityData unit, string holder)
+        {
+            if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return null;
+            SetGlideHold(unit, true);
+            pending.GlideHolder = holder;
+            return pending;
+        }
+
+        /// <summary>
+        /// Releases the hold a press took on <paramref name="held"/>: only on that same order, still the unit's current one
+        /// (Pro's W1 of Sprint 13: a stale release never rebases a newer order). A press abandoned without a click lets the
+        /// flight go on (Sprint 08 review round 3).
+        /// </summary>
+        internal static void ReleaseGlide(UnitEntityData unit, object held)
+        {
+            if (unit == null || held == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || !ReferenceEquals(pending, held)) return;
+            SetGlideHold(unit, false);
+        }
+
+        private static void SetGlideHold(UnitEntityData unit, bool hold)
         {
             if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return;
             // Released: the rest of the change is made over the rest of the route from the height actually held, never as a
@@ -2210,6 +2298,7 @@ namespace KingmakerFlight.Native
             }
 
             pending.GlideHeld = hold;
+            if (!hold) pending.GlideHolder = null;
         }
 
         /// <summary>Combined orders whose height following was ended by a newer height command, since load.</summary>
@@ -2318,6 +2407,22 @@ namespace KingmakerFlight.Native
                 return null;
             }
 
+            // A new obstacle can appear after movement has advanced but
+            // before this frame's height poll. Keep the earned walk above,
+            // and leave the last written climb intact on refusal.
+            if (own)
+            {
+                UnitFlightBody body = FloorGuard.Body(pending.Unit);
+                string why = body == null ? FloorSafety.Missing : FloorGuard.Recheck(body, pending.Unit.View.AgentASP);
+                if (why != null)
+                {
+                    // Interrupting the command alone leaves one native
+                    // movement tick queued. We still own this moving leg.
+                    pending.Unit.View.AgentASP?.Stop();
+                    return why;
+                }
+            }
+
             return ChargeAndWrite(pending, glide.Altitude);
         }
 
@@ -2368,10 +2473,7 @@ namespace KingmakerFlight.Native
                 string id = pending.Unit.UniqueId;
                 float speed = budget.SpeedMetresPerSecond(id);
                 charge.NoteSpeed(speed);
-                float extra = charge.DueAtEnd(flown);
-                float owed = extra;
-                if (pending.GlideHeld || !flown.ControlsHeight)
-                    owed += charge.WalkDueOnArrival(flown.ConfirmedMetres, v, extra);
+                float owed = charge.DueOnInterruption(flown, out float extra);
                 float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
                 if (owed > 0f && speed > 0f && budget.IsActing(id))
                 {
@@ -2589,13 +2691,14 @@ namespace KingmakerFlight.Native
             }
             if (glide != null && pending.GlideHeld)
             {
-                // Arrived while a Wings press holds the height: nothing is credited or made up (review of S08-B on DESKTOP: the
-                // arrival once wrote the whole remaining climb past the hold). The order ends at the height held; the press's
-                // own click then decides.
+                // Arrived while a landing press holds the height: nothing is credited or made up (review of S08-B on DESKTOP:
+                // the arrival once wrote the whole remaining climb past the hold). The order ends at the height held; the
+                // press's own click then decides. The message names the action actually pressed (the Wings action or the Fly
+                // command; native W1 cell of Sprint 13 named the Wings for a Fly command press).
                 ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position);
                 // The walk's last ticks are the order's; no extra is charged for height not made.
                 if (pending.Charge != null) ObserveGlideWalk(pending, true);
-                Report(pending.Unit, pending.Sequence, "arrived while a press on the Wings action held the height; the height reached stands ("
+                Report(pending.Unit, pending.Sequence, "arrived while a press on " + (pending.GlideHolder ?? "a flight action") + " held the height; the height reached stands ("
                     + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m).");
                 return false;
             }
