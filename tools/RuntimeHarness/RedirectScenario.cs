@@ -15,7 +15,7 @@ namespace KingmakerFlight.RuntimeHarness
     {
         // Retain the actual answer, including its own request generation. Never
         // inject a price, an owner or a replacement path into the product.
-        private static IEnumerator DelayedAnswer(UnitEntityData actor, Action press, JObject row)
+        private static IEnumerator DelayedAnswer(UnitEntityData actor, Action press, JObject row, Action supersede = null)
         {
             Pathfinding.Path path = null;
             Delegate deliver = null;
@@ -42,6 +42,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["advance"] = (actor.Position - from).To2D().magnitude;
                 RouteAnswer.Withheld = false;
                 RouteAnswer.Capture = null;
+                supersede?.Invoke();
                 deliver.DynamicInvoke(path);
             }
             finally

@@ -112,6 +112,8 @@ namespace KingmakerFlight.RuntimeHarness
                         && point != null && (float)cell["miss"] < .5f && PadMoves.Continuous == 0;
                     Check("direct pad level: stick steers the endpoint and confirmation moves", moved, cell);
                     if (!moved) yield break;
+                    yield return MovingStick(a, cell, clip);
+                    if (!ReachedStep(a, target) || product.AimLegCount != 0) yield break;
                 }
                 var touchdown = GroundOf(a);
                 yield return VirtualPad.Press((int)RewiredActionType.Func02);
@@ -159,6 +161,7 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                 }
             }
+            if (LandedState(a)) yield return PaidPadEdits(a, data, clip);
             data["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "direct-pad.gif"));
             Check("direct pad recording: injected buttons and stick", clip.Failure == null && (long)data["bytes"] > 0, data);
             evidence.WriteJson("direct-pad", data);

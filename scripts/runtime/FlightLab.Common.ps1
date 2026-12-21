@@ -3975,6 +3975,69 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                         !(Test-FlightFrameRange (Get-SpellArray $trial 'path') $at 0)) { throw "no moving Land $name" }
                 }
             }
+            $trials = Get-SpellArray $Record.on 'redirects'
+            if ($Record.on.delayInstalled -isnot [bool] -or !$Record.on.delayInstalled -or $null -eq $trials -or $trials.Count -ne 3) {
+                throw 'missing moving controller trials'
+            }
+            for ($i = 0; $i -lt 3; $i++) {
+                $r = $trials[$i]
+                foreach ($flag in 'oldActive','displayed','finished') {
+                    $v = Get-RawProperty $r $flag
+                    if ($v -isnot [bool] -or !$v) { throw "missing moving stick $flag" }
+                }
+                $seconds = Read-FlightNumber $r 'seconds'
+                $column = $i -eq 1
+                $expected = if ($column) { 3.47 } else { 2.47 }
+                if ($r.action -cne @('reverse','column','stop')[$i] -or $seconds -lt .2 -or $seconds -gt .3 -or
+                    (Read-FlightNumber $r 'sweep') -ne 0 -or (Read-FlightNumber $r 'requests') -ne [int](!$column) -or
+                    (Read-FlightNumber $r 'advance') -le .5 -or (Read-FlightNumber $r 'oldMiss') -lt 1 -or
+                    $r.owner -cne 'PendingLeg' -or (Read-FlightNumber $r 'movement') -le .5 -or
+                    (Read-FlightNumber $r 'orders') -ne @(2,2,1)[$i] -or
+                    [math]::Abs((Read-FlightNumber $r 'target') - $expected) -gt .001 -or
+                    [math]::Abs((Read-FlightNumber $r 'height') - $expected) -gt .001) { throw "bad moving stick trial $i" }
+                if ($column) {
+                    if ([math]::Abs((Read-FlightNumber $r 'column')) -gt .05) { throw 'vertical mark left behind' }
+                } elseif ((Read-FlightNumber $r.reply 'delay') -lt 1 -or (Read-FlightNumber $r.reply 'advance') -le 0 -or
+                    [math]::Abs((Read-FlightNumber $r 'markDrift')) -gt .001 -or
+                    ($i -eq 0 -and [math]::Abs((Read-FlightNumber $r 'miss')) -ge .5) -or
+                    ($i -eq 2 -and (Read-FlightNumber $r 'miss') -lt 1)) { throw 'missing delayed pad handoff or stale arrival' }
+            }
+            $paidPad = Get-SpellArray $Record 'combat'
+            if ($null -eq $paidPad -or $paidPad.Count -ne 2) { throw 'missing controller turns' }
+            for ($i = 0; $i -lt 2; $i++) {
+                $r = $paidPad[$i]
+                foreach ($flag in 'launch','key','allowed','next','sameTurn','released','paused','pending') {
+                    $value = Get-RawProperty $r $flag
+                    $expected = $i -eq 1 -or $flag -notin @('paused','pending')
+                    if ($value -isnot [bool] -or $value -ne $expected) { throw "bad combat pad $flag" }
+                }
+                $shown = Read-FlightNumber $r 'shown'
+                $top = Read-FlightNumber $r 'top'
+                $press = Read-FlightNumber $r 'press'
+                if ((Read-FlightNumber $r 'turn') -lt 0 -or $r.owner -cne 'RiseOrDescent' -or
+                    (Read-FlightNumber $r 'originRadius') -lt 1 -or [math]::Abs((Read-FlightNumber $r 'offset')) -gt .05 -or
+                    [math]::Abs((Read-FlightNumber $r 'column')) -gt .05 -or (Read-FlightNumber $r 'movement') -lt 0 -or
+                    [math]::Abs((Read-FlightNumber $r 'start') - .5) -gt .001 -or $shown -le .5 -or $press -ge 1.5 -or
+                    ($i -eq 0 -and $press -le $shown) -or ($i -eq 1 -and
+                    ([math]::Abs((Read-FlightNumber $r 'drift')) -gt .001 -or [math]::Abs((Read-FlightNumber $r 'debit')) -gt .001)) -or
+                    $top -le 1.5 -or [math]::Abs($top - (Read-FlightNumber $r 'target')) -gt .001 -or
+                    [math]::Abs((Read-FlightNumber $r 'spent') - 2*($top-.5)) -gt .01 -or
+                    (Read-FlightNumber $r 'orders') -ne 1 -or (Read-FlightNumber $r 'settlements') -ne 2 -or
+                    (Read-FlightNumber $r 'rolls') -ne 0 -or !(Test-FlightFrameRange (Get-SpellArray $r 'path') $press $top)) {
+                    throw 'controller vertical edit lost its origin or price'
+                }
+                $at = Read-FlightNumber $r.shownLand 'height'
+                $delta = ($at - $top) * @(1,-1)[$i]
+                $partial = $delta * @(2,1)[$i]
+                if ($r.direction -cne @('up','down')[$i] -or $delta -lt .3 -or $delta -ge .95 -or
+                    (Read-FlightNumber $r.pressLand 'frame') -ne (Read-FlightNumber $r.shownLand 'frame')+1 -or
+                    [math]::Abs((Read-FlightNumber $r.pressLand 'height') - $at) -gt .001 -or
+                    [math]::Abs((Read-FlightNumber $r 'preLandPaid') - $partial) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $r 'totalPaid') - $partial - $at) -gt .01 -or
+                    (Read-FlightNumber $r 'landSettlements') -ne 2 -or (Read-FlightNumber $r.end 'height') -ne 0 -or
+                    (Read-FlightNumber $r.end 'game') -le (Read-FlightNumber $r.pressLand 'game') -or
+                    !(Test-FlightFrameRange (Get-SpellArray $r 'landing') $at 0)) { throw 'missing paid moving Y' }
+            }
             return
         }
         if ($Scenario -cin @('s15-hover-write','s15-hover-read')) {

@@ -3146,9 +3146,27 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
                 end=[pscustomobject]@{height=0; game=2}; path=(Pad-Samples 1 0)
             })
         }
+    Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
+    Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
+        [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=.25
+            sweep=0;requests=@(1,0,1)[$_];advance=.75;oldMiss=4;owner='PendingLeg';movement=2;orders=@(2,2,1)[$_]
+            target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=0;markDrift=0;miss=@(.1,.75,4)[$_]
+            reply=[pscustomobject]@{delay=1;advance=.05}} })
+    Add-Member -InputObject $record -NotePropertyName combat -NotePropertyValue @(0,1 | ForEach-Object {
+        $at = @(2.5,1.5)[$_]
+        [pscustomobject]@{turn=($_+2);launch=$true;key=$true;allowed=$true;next=$true;sameTurn=$true;released=$true
+            paused=[bool]$_;pending=[bool]$_;owner='RiseOrDescent';originRadius=20;offset=0;column=0;movement=0
+            start=.5;shown=1;press=@(1.05,1)[$_];top=2;target=2;drift=0;debit=0;spent=3;orders=1;settlements=2;rolls=0;path=(Pad-Samples 1.5 2)
+            direction=@('up','down')[$_];shownLand=[pscustomobject]@{frame=10;height=$at};pressLand=[pscustomobject]@{frame=11;height=$at;game=10}
+            preLandPaid=@(1,.5)[$_];totalPaid=@(3.5,2)[$_];landSettlements=2;end=[pscustomobject]@{height=0;game=11};landing=(Pad-Samples 1 0)}
+    })
     $valid = @(Get-DirectMovementProblems 's15-pad-open' $record)
     Assert-That ($valid.Count -eq 0) "synthetic controller control failed $valid"
     foreach ($change in @({ $bad.off.closed=$false }, { $bad.off.landing[0].height=0 }, { $bad.on.rise[0].entity=0 },
+        { $bad.on.redirects[0].requests=0 }, { $bad.on.redirects[0].reply.delay=0 }, { $bad.on.redirects[1].column=.6 },
+        { $bad.on.redirects[1].oldActive=$false }, { $bad.on.redirects[2].orders=2 }, { $bad.on.redirects[0].markDrift=.6 },
+        { $bad.combat[0].originRadius=0 }, { $bad.combat[1].debit=.2 }, { $bad.combat[1].pending=$false },
+        { $bad.combat[0].landSettlements=1 }, { $bad.combat[0].preLandPaid=0 }, { $bad.combat[1].totalPaid=3 },
             { $bad.on.upLand.press.height=3.1 }, { $bad.on.downLand.released=$false }, { $bad.on.upLand.shown.frame=8 },
         { $bad.on.target=2.37 }, { $bad.on.verticalMoves=1 }, { $bad.on.sweep=1 }, { $bad.on.stationary=2 }, { $bad.on.travel=0 },
         { $bad.on.allOrders=3 }, { $bad.on.continuous=1 }, { $bad.on.height=2 }, { $bad.tier='physical' })) {

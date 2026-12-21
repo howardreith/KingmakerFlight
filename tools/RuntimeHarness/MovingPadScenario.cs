@@ -1,0 +1,214 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using Kingmaker;
+using Kingmaker.Assets.Console.GamepadInput;
+using Kingmaker.Blueprints.Console;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    internal sealed partial class ElevationScenario
+    {
+        // Inspect the product's drawn values. No synthetic continuing-order flag.
+        private void DrawnPadOrigin(UnitEntityData a, JObject row)
+        {
+            var aim = product.Assembly.GetType("KingmakerFlight.Native.FlightAim")
+                .GetField("aim", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            if (aim == null) return;
+            object Read(string name) => aim.GetType().GetField(name).GetValue(aim);
+            var origin = (Vector3)Read("DrawnFrom");
+            row["origin"] = new JArray(origin.x, origin.y, origin.z);
+            row["originRadius"] = origin.To2D().magnitude;
+            row["offset"] = (origin - a.Position).To2D().magnitude;
+            row["owner"] = Read("DrawnOwner")?.GetType().Name;
+            row["movement"] = (float)Read("DrawnMovement");
+            row["column"] = PadDistance(a, product.AimGround);
+        }
+
+        private IEnumerator MovingStick(UnitEntityData a, JObject cell, ClipRecorder clip)
+        {
+            var trials = new JArray();
+            cell["redirects"] = trials;
+            cell["delayInstalled"] = InstallRouteAnswerDelay();
+            foreach (string action in new[] { "reverse", "column", "stop" })
+            {
+                int orders = product.AimOrdersCommitted;
+                var row = new JObject { ["action"] = action };
+                trials.Add(row);
+                Focus(a);
+                yield return Seconds(.4f);
+                var start = GroundOf(a);
+                Vector2 direction = action == "stop" ? Vector2.right : Vector2.left;
+                PadAxes.Left = direction * .9f;
+                for (int i = 0; i < 120 && PadDistance(a, product.AimGround) < 7; i++) yield return null;
+                PadAxes.Left = Vector2.zero;
+                yield return Seconds(.4f);
+                var oldMark = product.AimGround;
+                row["distance"] = PadDistance(a, oldMark);
+                yield return VirtualPad.Press(PadOk);
+                float limit = Time.realtimeSinceStartup + 2f;
+                while (Time.realtimeSinceStartup < limit && (GroundOf(a) - start).To2D().magnitude < .5f) yield return null;
+                var old = a.Commands.Move;
+                int previews = product.AimPreviewRequests;
+                if (action == "column") yield return VirtualPad.Press(PadUp);
+                else
+                {
+                    PadAxes.Left = -direction * .9f;
+                    for (int i = 0; i < 60 && PadDistance(a, product.AimGround) < 3; i++) yield return null;
+                    PadAxes.Left = Vector2.zero;
+                }
+                row["sweep"] = product.AimPreviewRequests - previews;
+                var at = GroundOf(a);
+                var floor = product.AimGround;
+                float still = Time.unscaledTime;
+                while (Time.unscaledTime - still < .24f) yield return null;
+                yield return new WaitForEndOfFrame();
+                row["seconds"] = Time.unscaledTime - still;
+                row["advance"] = (GroundOf(a) - at).To2D().magnitude;
+                row["requests"] = product.AimPreviewRequests - previews;
+                row["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
+                row["displayed"] = product.AimPreviewDrawn && product.AimAllowed;
+                row["target"] = product.AimTarget;
+                row["oldMiss"] = PadDistance(a, oldMark);
+                DrawnPadOrigin(a, row);
+                if (action == "column") yield return VirtualPad.Press(PadOk);
+                else
+                {
+                    var fresh = product.AimGround;
+                    row["markDrift"] = fresh == null || floor == null ? -1 :
+                        new Vector2(fresh[0] - floor[0], fresh[2] - floor[2]).magnitude;
+                    var reply = new JObject();
+                    row["reply"] = reply;
+                    try
+                    {
+                        yield return DelayedAnswer(a, () => VirtualPad.BeginHold(PadOk), reply,
+                            action == "stop" ? (Action)(() => a.Commands.InterruptAll()) : null);
+                    }
+                    finally { VirtualPad.EndHold(); }
+                }
+                limit = Time.realtimeSinceStartup + 6f;
+                while (Time.realtimeSinceStartup < limit && (product.AimLegCount != 0 || product.AimCommitPending))
+                    yield return clip.Record(.12f);
+                yield return Frames(6);
+                row["height"] = a.FlyHeight;
+                row["miss"] = PadDistance(a, floor);
+                row["orders"] = product.AimOrdersCommitted - orders;
+                row["finished"] = product.AimLegCount == 0 && !product.AimCommitPending;
+                row["trace"] = new JArray(product.AimTrace);
+                bool ok = (bool)row["oldActive"] && (bool)row["displayed"] && (bool)row["finished"]
+                    && (int)row["orders"] == (action == "stop" ? 1 : 2);
+                Check("moving pad: " + action, ok, row);
+                if (!ok) yield break;
+                if (action == "column")
+                {
+                    product.KeyCommand("descend");
+                    yield return Seconds(1.5f);
+                }
+            }
+        }
+
+        // The console layer is created during area load. Keep the acting-turn
+        // pad trials in the pad process instead of faking a desktop mode switch.
+        private IEnumerator PaidPadEdits(UnitEntityData a, JObject data, ClipRecorder clip)
+        {
+            var trials = new JArray();
+            data["combat"] = trials;
+            EnableTurnBased();
+            var enemy = SpawnEnemy(MeleeEnemyName,
+                GroundOf(a) + Vector3.Cross(Vector3.up, AwayFromCamera(a)).normalized * 8f);
+            if (enemy == null) { Check("paid pad: enemy missing", false, trials); yield break; }
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            StartCombat(enemy, a);
+            yield return WaitForTurnBased(45f, new JArray());
+            TurnController previous = null;
+            foreach (bool pause in new[] { false, true })
+            {
+                if (previous != null) yield return EndTurn(previous);
+                TurnController turn = null;
+                yield return FlyerTurn(a, previous, t => turn = t);
+                if (turn == null) { Check("paid pad: no acting turn", false, trials); yield break; }
+                previous = turn;
+                Select(a);
+                Focus(a);
+                var row = new JObject { ["paused"] = pause, ["turn"] = product.TurnSerialOf(turn) };
+                trials.Add(row);
+                row["launch"] = product.KeyCommand("ascend");
+                yield return Seconds(.8f);
+                if (!product.GamepadModeOpen) yield return VirtualPad.Hold(PadOpen, .8f);
+                yield return Frames(5);
+                row["start"] = a.FlyHeight;
+                float speed = product.FlightSpeedOf(a);
+                float before = turn.GetRemainingTime();
+                int charges = product.Settlements, rolls = product.PilotCheckCounts[0], orders = product.AimOrdersCommitted;
+                var anchor = GroundOf(a);
+                row["key"] = product.KeyCommand("ascend");
+                float limit = Time.realtimeSinceStartup + 2f;
+                while (a.FlyHeight < .72f && Time.realtimeSinceStartup < limit) yield return null;
+                bool prior = Game.Instance.IsPaused;
+                try
+                {
+                    if (pause) Game.Instance.IsPaused = true;
+                    float held = a.FlyHeight, balance = turn.GetRemainingTime();
+                    yield return VirtualPad.Press(PadUp);
+                    yield return new WaitForEndOfFrame();
+                    DrawnPadOrigin(a, row);
+                    row["shown"] = a.FlyHeight;
+                    row["target"] = product.AimTarget;
+                    row["allowed"] = product.AimAllowed && product.AimPreviewDrawn;
+                    VirtualPad.BeginHold(PadOk);
+                    yield return new WaitForEndOfFrame();
+                    row["press"] = a.FlyHeight;
+                    row["pending"] = product.AimCommitPending;
+                    row["drift"] = Mathf.Abs(a.FlyHeight - held);
+                    row["debit"] = (balance - turn.GetRemainingTime()) * speed;
+                }
+                finally
+                {
+                    VirtualPad.EndHold();
+                    if (pause) Game.Instance.IsPaused = prior;
+                }
+                yield return PadVerticalSamples(a, anchor, row, "path", clip);
+                row["top"] = a.FlyHeight;
+                row["spent"] = (before - turn.GetRemainingTime()) * speed;
+                row["orders"] = product.AimOrdersCommitted - orders;
+                row["settlements"] = product.Settlements - charges;
+                row["rolls"] = product.PilotCheckCounts[0] - rolls;
+                bool reached = (int)row["orders"] == 1 && (int)row["settlements"] == 2
+                    && Mathf.Abs(a.FlyHeight - ((float?)row["target"] ?? -1f)) < .001f;
+                Check("paid pad: D-pad during climb, paused=" + pause, reached, row);
+                if (!reached) yield break;
+                before = turn.GetRemainingTime();
+                charges = product.Settlements;
+                row["direction"] = pause ? "down" : "up";
+                row["next"] = product.KeyCommand(pause ? "descend" : "ascend");
+                limit = Time.realtimeSinceStartup + 2f;
+                do { yield return new WaitForEndOfFrame(); }
+                while (Mathf.Abs(a.FlyHeight - (float)row["top"]) < .32f && Time.realtimeSinceStartup < limit);
+                row["shownLand"] = SampleHeight(a, anchor);
+                row["preLandPaid"] = (before - turn.GetRemainingTime()) * speed;
+                VirtualPad.BeginHold((int)RewiredActionType.Func02);
+                yield return new WaitForEndOfFrame();
+                VirtualPad.EndHold();
+                row["pressLand"] = SampleHeight(a, anchor);
+                yield return PadVerticalSamples(a, anchor, row, "landing", clip);
+                row["end"] = SampleHeight(a, anchor);
+                row["totalPaid"] = (before - turn.GetRemainingTime()) * speed;
+                row["landSettlements"] = product.Settlements - charges;
+                row["sameTurn"] = ReferenceEquals(turn, CurrentTurn) && turn.Unit == a;
+                if (product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
+                yield return Frames(6);
+                row["released"] = LandedState(a) && !product.GamepadLayerHeld && product.AimLegCount == 0;
+                Check("paid pad: unpaused moving Y, " + row["direction"], (bool)row["released"] &&
+                    (bool)row["sameTurn"] && (int)row["landSettlements"] == 2, row);
+                if (!(bool)row["released"]) yield break;
+            }
+        }
+    }
+}
