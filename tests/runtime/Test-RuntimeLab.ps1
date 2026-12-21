@@ -3380,6 +3380,18 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 })
                 if (!$spell -and !$pilot) {
                     Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
+                    foreach ($sample in 'inTime','late','untaken') {
+                        $accept = $sample -eq 'inTime'
+                        Add-Member -InputObject $row -NotePropertyName $sample -NotePropertyValue ([pscustomobject]@{
+                            owner='NativeWalk';destination=$false;pilot=$false;outboundCtrl=$false;outboundPlayer=$true;outboundLegs=0
+                            shown=$true;oldActive=$true;revised=$true;sameTurn=$true;landed=$true;outbound=2;shortOfOld=5.95
+                            waiting=$true; pending=$false;resumeCommand=$true;complete=($sample -eq 'late');retryEligible=$true
+                            request=[pscustomobject]@{delay=1;advance=.05};confirm=[pscustomobject]@{delay=1;advance=0}
+                            first=4;approved=4.05;target=1.5;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0
+                            orders=[int]$accept;settlements=[int]$accept;miss=.05;bytes=190;returnFees=0;returnWalk=2;charged=(2+2.05*[int]$accept)
+                            deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept)
+                        })
+                    }
                 }
                 $start = 18
                 $from = 1.25
@@ -3452,6 +3464,11 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 }
                 if (!$spell -and !$pilot) {
                     foreach ($change in @({ $bad.opposite[0].request.delay=0 }, { $bad.opposite[1].confirm.delay=0 },
+                        { $bad.inTime.outboundCtrl=$true }, { $bad.inTime.outboundLegs=1 }, { $bad.inTime.owner='PendingLeg' },
+                        { $bad.inTime.charged+=.01 }, { $bad.inTime.height=.5 }, { $bad.late.orders=1 },
+                        { $bad.late.complete=$false }, { $bad.late.answer=1.49 }, { $bad.late.rolls=1 },
+                        { $bad.late.resumed=0 }, { $bad.untaken.requests=2 }, { $bad.untaken.retryEligible=$false },
+                        { $bad.untaken.pending=$true }, { $bad.untaken.resumeCommand=$false },
                         { $bad.opposite[0].walk=0 }, { $bad.opposite[1].paid+=.01 }, { $bad.opposite[0].earlySettlements=1 },
                         { $bad.opposite[0].handoffCount=2 }, { $bad.opposite[1].settlements=1 }, { $bad.opposite[1].readTime=0 })) {
                         $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json

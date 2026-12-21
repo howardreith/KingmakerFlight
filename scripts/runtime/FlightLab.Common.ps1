@@ -4210,7 +4210,49 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $null -eq $path -or $path.Count -lt 2 -or (Read-FlightNumber $path[-1] 'height') -ne 0 -or
                     (Read-FlightNumber $path[-1] 'frame') -le (Read-FlightNumber $low.inside 'frame')) { throw 'unpaid low landing' }
             }
-            if (!$pilot -and !$spell) { Assert-OppositeEdits $false }
+            if (!$pilot -and !$spell) {
+                Assert-OppositeEdits $false
+                foreach ($name in 'inTime','late','untaken') {
+                    $r = Get-RawProperty $Record $name
+                    $expired = $name -ne 'inTime'
+                    $flags = @{ destination=$false; pilot=$false; outboundCtrl=$false; outboundPlayer=$true
+                        shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true }
+                    if ($expired) {
+                        $flags += @{ waiting=$true; pending=$false; resumeCommand=$true; complete=($name -eq 'late') }
+                        if ($name -eq 'untaken') { $flags.retryEligible=$true }
+                    }
+                    foreach ($flag in $flags.Keys) {
+                        $value = Get-RawProperty $r $flag
+                        if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "native outbound $name missing $flag" }
+                    }
+                    $walk = Read-FlightNumber $r 'returnWalk'
+                    $paid = Read-FlightNumber $r 'charged'
+                    $price = Read-FlightNumber $r 'approved'
+                    if ($r.owner -cne 'NativeWalk' -or (Read-FlightNumber $r 'outboundLegs') -ne 0 -or
+                        (Read-FlightNumber $r 'outbound') -lt 1 -or (Read-FlightNumber $r 'shortOfOld') -lt 1 -or
+                        (Read-FlightNumber $r 'beforeConfirm') -ne 0 -or (Read-FlightNumber $r 'earlyRolls') -ne 0 -or
+                        (Read-FlightNumber $r 'rolls') -ne 0 -or (Read-FlightNumber $r 'returnFees') -ne 0 -or
+                        [math]::Abs((Read-FlightNumber $r 'target')-1.5) -gt .001 -or
+                        (Read-FlightNumber $r 'first') -le 2 -or $price -le $r.first+.001 -or
+                        (Read-FlightNumber $r.request 'delay') -lt 1 -or (Read-FlightNumber $r.request 'advance') -le .001 -or
+                        (Read-FlightNumber $r.confirm 'delay') -lt 1 -or (Read-FlightNumber $r.confirm 'advance') -gt .001 -or
+                        (Read-FlightNumber $r 'drift') -gt .001 -or [math]::Abs((Read-FlightNumber $r 'heldTime')) -gt .001 -or
+                        [math]::Abs((Read-FlightNumber $r 'heldDebit')) -gt .001 -or (Read-FlightNumber $r 'bytes') -le 0 -or
+                        (Read-FlightNumber $r 'miss') -ge .5 -or $walk -lt 1 -or
+                        (Read-FlightNumber $r 'orders') -ne [int](!$expired) -or (Read-FlightNumber $r 'settlements') -ne [int](!$expired)) {
+                        throw "unverified native outbound $name"
+                    }
+                    if ($expired) {
+                        $answer = Read-FlightNumber $r 'answer'
+                        $deadline = Read-FlightNumber $r 'deadline'
+                        if (($name -eq 'late' -and $answer -le $deadline) -or ($name -eq 'untaken' -and $answer -ne 0) -or
+                            (Read-FlightNumber $r 'requests') -ne 1 -or (Read-FlightNumber $r 'refusals') -ne 1 -or
+                            (Read-FlightNumber $r 'resumed') -lt .05 -or [math]::Abs((Read-FlightNumber $r 'height')-.5) -gt .001 -or
+                            [math]::Abs($paid-$walk) -gt .01) { throw "expired $name changed course or retried" }
+                    } elseif ([math]::Abs((Read-FlightNumber $r 'height')-1.5) -gt .001 -or [math]::Abs($walk+2-$price) -gt .2 -or
+                        $paid -gt $price+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
+                }
+            }
             $back = Get-RawProperty $Record 'reverse'
             $flags = @{ destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true }
             foreach ($flag in $flags.Keys) {
