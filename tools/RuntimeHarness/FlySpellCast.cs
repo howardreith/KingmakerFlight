@@ -223,7 +223,8 @@ namespace KingmakerFlight.RuntimeHarness
         /// applies): class, class mechanics, spellbook, attribute and skill points. When a spell is given, the level's spell
         /// selection must offer 3rd-level spells from a list holding it at level 3, and it is chosen there.
         /// </summary>
-        private static JObject LevelUp(UnitEntityData unit, BlueprintCharacterClass cls, BlueprintAbility spell)
+        private static JObject LevelUp(UnitEntityData unit, BlueprintCharacterClass cls, BlueprintAbility spell,
+            Action<LevelUpController, SpellSelectionData, int, JObject> challenge = null)
         {
             var json = new JObject { ["class"] = cls.name };
             try
@@ -256,6 +257,11 @@ namespace KingmakerFlight.RuntimeHarness
                 json["list"] = selection?.SpellList.name;
                 json["offeredAtLevel3"] = level == 3 && row != null && index >= 0;
                 json["level3Choices"] = selection == null || level < 0 ? 0 : selection.SpellList.GetSpells(3).Count();
+                if (challenge != null)
+                {
+                    if (level == 3 && index >= 0) challenge(controller, selection, index, json);
+                    return json;
+                }
                 json["selected"] = index >= 0 && controller.SelectSpell(selection.Spellbook, selection.SpellList, level, spell, index);
             }
             catch (Exception exception)
