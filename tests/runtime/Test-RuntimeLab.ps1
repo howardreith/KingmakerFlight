@@ -3121,6 +3121,26 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+    Test-Case 'Sprint 15 reads different bodies and views and requires a rendered change of posture' {
+        param($lab)
+        $record = [pscustomobject]@{ takes = @(); castBytes = 555; sawCast = $true; castWhileAirborne = 'Success' }
+        foreach ($body in 'melee','wizard') {
+            foreach ($angle in 'side','oblique') {
+                $frames = @(1..3 | ForEach-Object { [pscustomobject]@{ phase = 'travel'; step = .05; inclination = 62 } })
+                $frames += [pscustomobject]@{ phase = 'stop'; step = 0; inclination = 6 }
+                $record.takes += [pscustomobject]@{ body = $body; angle = $angle; samples = $frames; frames = 4; bytes = 100 }
+            }
+        }
+        $problems = @(Get-DirectMovementProblems 's15-pose-open' $record)
+        Assert-That ($problems.Count -eq 0) "valid synthetic views failed $problems"
+        foreach ($change in @({ $bad.takes[0].angle = 'oblique' }, { $bad.takes[3].samples[0].inclination = 3 },
+            { $bad.sawCast = $false }, { $bad.takes[1].samples[3].inclination = 68 })) {
+            $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-pose-open' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
     Test-Case 'Sprint 15 compares a complete turn with the requested source prices and roll counts' {
         param($lab)
         function New-TurnHeight($index,$h) {

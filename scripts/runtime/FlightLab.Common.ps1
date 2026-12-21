@@ -2795,7 +2795,7 @@ function Get-FlyPairProblems([string] $Scenario, $Trial) {
 }
 
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
-    if (($Scenario -cnotlike 's13-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+    if (($Scenario -cnotlike 's13-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
     $p = @()
     $choice = Get-RawProperty $Result 'playerOption'
@@ -3678,6 +3678,22 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         return $middle
     }
     try {
+        if ($Scenario -ceq 's15-pose-open') {
+            $takes = Get-SpellArray $Record 'takes'
+            if ($null -eq $takes -or $takes.Count -ne 4 -or (Read-FlightNumber $Record 'castBytes') -le 0 -or
+                $Record.sawCast -isnot [bool] -or !$Record.sawCast -or $Record.castWhileAirborne -cne 'Success') { throw 'missing views or cast' }
+            foreach ($body in 'melee','wizard') {
+                foreach ($angle in 'side','oblique') {
+                    $match = @($takes | Where-Object { $_.body -ceq $body -and $_.angle -ceq $angle })
+                    if ($match.Count -ne 1 -or (Read-FlightNumber $match[0] 'bytes') -le 0) { throw "missing $body $angle" }
+                    $frames = Get-SpellArray $match[0] 'samples'
+                    if ($null -eq $frames -or $frames.Count -ne (Read-FlightNumber $match[0] 'frames') -or
+                        @($frames | Where-Object { $_.phase -eq 'travel' -and $_.step -gt .001 -and $_.inclination -ge 45 }).Count -lt 3 -or
+                        $frames[-1].phase -ne 'stop' -or (Read-FlightNumber $frames[-1] 'inclination') -ge 25) { throw 'missing travel or upright stop' }
+                }
+            }
+            return
+        }
         if ($Scenario -clike 's15-turn-*') {
             $spell = $Scenario -clike 's15-turn-spell*'
             $pilot = $Scenario -clike '*-pilot-open'
@@ -4938,6 +4954,12 @@ $script:RequiredChecks = @{
         'aim steady film:' = 1
         'aim steady invalid:' = 1
     }
+    's15-pose-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'pose cast setup:' = 1; 'pose body:' = 2; 'pose view:' = 4; 'pose casting:' = 1; 'pose release:' = 2
+    }
     's15-turn-wings-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -6084,7 +6106,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
             if ($Scenario -like 's15-*') {
-                $stage = if ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
+                $stage = if ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
                 $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))
             }
             if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }

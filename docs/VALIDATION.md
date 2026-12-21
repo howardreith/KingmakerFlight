@@ -41,6 +41,8 @@ Use `s15-direct-open` and `s15-formation-open` through the guarded gate on the i
 
 For the acting turn use `s15-turn-wings-open`, `s15-turn-wings-pilot-open`, `s15-turn-spell-open` and `s15-turn-spell-pilot-open`. Start at a staged 1.25 m, rise to 3.50 m and 4 m, then land. Each step must have an intermediate mechanical and rendered sample, a continuous native movement balance and exactly one settlement. Pilot rolls are fixed at 20 in the harness. Spell cases enable the player option and cast before setup.
 
+Use `s15-pose-open` for the melee character and Wizard, each with a Wings source at 0.5 m. This case enables Spell flight for a real cast. The camera follows a side and an oblique course and records the rendered spine inclination, upper-arm angles, step distance and view displacement. Check actual costume and weapon visibility in the frames. Compare with an identical harness on the earlier product, retaining any expected failure of the travel lean check on that product.
+
 These are injected cursor samples and resolved ground-handler calls. They cannot demonstrate a physical selection box, edge scrolling, zoom, pad delivery or visual quality. Record physical acceptance separately. Keep failed runs. Earlier input tests below describe their original products. In particular the wheel, pointer suppression, immediate vertical completion and refused landing expectations in historical scenarios are superseded by [the Sprint 15 playtest](CONTROLS.md#direct-flight-in-sprint-15).
 
 `scripts/runtime/Invoke-NativeScenario.ps1 -Scenario <name>` runs one scenario as an owned transaction; the controller
