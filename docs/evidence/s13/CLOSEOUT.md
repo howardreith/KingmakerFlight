@@ -1,5 +1,7 @@
 # Sprint 13 candidate 4
 
+> [Candidate 5 corrections and focused qualification](CORRECTIONS.md) supersede this historical build.
+
 **Lab only, 0.1.3.** The Wizard can cast Fly on a wingless ally. The recipient chooses when to take off. A dispel or expired spell brings the flyer down under control. Standalone learned Fly still requires the mod to load the character. Use only disposable profiles, keep the pre-learning archive and see [practice](PRACTICE.md).
 
 ## Source and qualification
