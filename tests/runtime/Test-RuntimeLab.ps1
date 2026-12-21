@@ -3121,6 +3121,53 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+    Test-Case 'Sprint 15 replays the pointer, sweep, fractional orders, stop height and touchdown measurements' {
+        param($lab)
+        function New-DirectFrame($i,$h) {
+            [pscustomobject]@{ frame = $i; height = $h; owner = $h; view = $h; entity = $h; drift = 0 }
+        }
+        $row = [pscustomobject]@{ red = 0; pendingCaptions = 0; sweepSearches = 0; afterPause = 0; ordersDuringDrag = 0
+            pointerTicksSuppressed = 0; bytes = 600; sweepBytes = 400; verticalBytes = 100; pointerEntries = 10; pointerBodies = 10; downClaimed = $false
+            orders = 2; legAtReversal = 1; outbound = 2; returnMiss = .3; rise = @((New-DirectFrame 1 .25),(New-DirectFrame 2 .5))
+            sweep = @(1..36 | ForEach-Object { [pscustomobject]@{ drawn = $true; label = ''; searches = 0 } }); vertical = @()
+            landOn = @((New-DirectFrame 1 1.4),(New-DirectFrame 2 0)); landOff = @((New-DirectFrame 1 1.6),(New-DirectFrame 2 0)) }
+        foreach ($option in $false,$true) {
+            $from = .5
+            foreach ($target in 1.37,2.65,4.2) {
+                $endpoint = if ($target -gt 4) { 3.6 } else { $target }
+                $row.vertical += [pscustomobject]@{ from = $from; destinations = $option; orders = 1; beforeClick = 0
+                    searches = 0; ready = $target; final = $endpoint; atStop = $endpoint; pauseDrift = 0
+                    samples = @((New-DirectFrame 1 ($from + .2)),(New-DirectFrame 2 $endpoint)) }
+                $from = $endpoint
+            }
+        }
+        $problems = @(Get-DirectMovementProblems 's15-direct-open' $row)
+        Assert-That ($problems.Count -eq 0) "valid synthetic flight failed $problems"
+        foreach ($change in @({ $bad.sweep[3].searches = 1 }, { $bad.pointerBodies = 0 }, { $bad.vertical[1].samples = @() },
+            { $bad.vertical[2].pauseDrift = .02 }, { $bad.vertical[5].atStop = 4.2 }, { $bad.vertical[3].orders = 2 },
+            { $bad.vertical[1].samples[1].view = 7 }, { $bad.landOn[-1].height = .5 }, { $bad.landOff = $null })) {
+            $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-direct-open' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
+    Test-Case 'Sprint 15 rejects missing, immobile, duplicated or incorrectly copied formation members' {
+        param($lab)
+        $sample = [pscustomobject]@{ travel = @(1,2,3); misses = @(.1,.1,.1); walker = 0; selected = 3; legs = 2; orders = 4
+            wings = 2.65; spell = 2.65; edited = 2.65; outboundWings = 1.37; outboundSpell = 3.50; bytes = 100 }
+        $row = [pscustomobject]@{ wings = 'a'; recipient = 'b'; caster = 'c'; wingSource = 'w'; spellSource = 'f'
+            effects = @('test|buff|c|5|290|True|False|True|True|instance'); off = $sample; on = $sample }
+        $problems = @(Get-DirectMovementProblems 's15-formation-open' $row)
+        Assert-That ($problems.Count -eq 0) "valid synthetic formation failed $problems"
+        foreach ($change in @({ $bad.on.travel = @(1,2) }, { $bad.on.travel[2] = 0 }, { $bad.off.orders = 5 },
+            { $bad.on.outboundSpell = 1.37 }, { $bad.wings = 'b' }, { $bad.off.spell = $null }, { $bad.effects = @() })) {
+            $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-formation-open' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
     Test-Case 'the wrong-icon verdict (Pro''s W1) reads each climb''s heights, arrival, click and source, not only the labels' {
         param($lab)
         # The positive fixtures are the scenario's native records on Stage D's final build, both stacks

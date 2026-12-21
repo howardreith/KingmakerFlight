@@ -2795,7 +2795,7 @@ function Get-FlyPairProblems([string] $Scenario, $Trial) {
 }
 
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
-    if ($Scenario -cnotlike 's13-*' -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+    if (($Scenario -cnotlike 's13-*' -and $Scenario -cne 's15-formation-open') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
     $p = @()
     $choice = Get-RawProperty $Result 'playerOption'
@@ -3651,6 +3651,99 @@ function Get-FlyCrossingProblems($Result) {
             }
         }
     }
+}
+
+# Read the numbers back from each Sprint 15 run. Missing/null data and strings
+# that PowerShell could otherwise coerce to zero are not measurements.
+function Get-DirectMovementProblems([string] $Scenario, $Record) {
+    function Read-FlightNumber($Row, [string] $Key) {
+        $value = Get-RawProperty $Row $Key
+        if (($value -isnot [int] -and $value -isnot [long] -and $value -isnot [single] -and $value -isnot [double] -and $value -isnot [decimal]) -or
+            [double]::IsNaN($value) -or [double]::IsInfinity($value)) { throw "missing or invalid $Key" }
+        return [double]$value
+    }
+    function Test-FlightFrameRange($Rows, [double] $From, [double] $To) {
+        if ($null -eq $Rows -or $Rows.Count -lt 2) { return $false }
+        $frame = -1
+        $middle = $false
+        foreach ($r in $Rows) {
+            $h = Read-FlightNumber $r 'height'
+            $next = Read-FlightNumber $r 'frame'
+            if ($next -le $frame -or (Read-FlightNumber $r 'drift') -gt .05 -or
+                [math]::Abs((Read-FlightNumber $r 'view') - (Read-FlightNumber $r 'entity')) -ge .01) { return $false }
+            if ($h -gt .01 -and [math]::Abs((Read-FlightNumber $r 'owner') - $h) -gt .001) { return $false }
+            if ($h -gt [math]::Min($From,$To) + .01 -and $h -lt [math]::Max($From,$To) - .01) { $middle = $true }
+            $frame = $next
+        }
+        return $middle
+    }
+    try {
+        if ($Scenario -ceq 's15-formation-open') {
+            $ids = @('wings', 'recipient', 'caster' | ForEach-Object { [string](Get-RawProperty $Record $_) } | Where-Object { $_ } | Sort-Object -Unique)
+            if ($ids.Count -ne 3 -or -not $Record.wingSource -or -not $Record.spellSource -or $Record.wingSource -ceq $Record.spellSource) { throw 'missing member or source' }
+            $effects = Get-SpellArray $Record 'effects'
+            if ($null -eq $effects -or $effects.Count -ne 1) { throw 'missing cast' }
+            $effect = Get-SpellEffect $effects[0]
+            if ($null -eq $effect -or $effect.caster -cne $Record.caster -or $effect.level -ne 5 -or $effect.fromSpell -cne 'True' -or -not $effect.instance) { throw 'wrong effect' }
+            foreach ($option in 'off','on') {
+                $cell = Get-RawProperty $Record $option
+                foreach ($key in 'travel','misses') {
+                    $values = Get-SpellArray $cell $key
+                    if ($null -eq $values -or $values.Count -ne 3) { throw "$option missing $key" }
+                    foreach ($n in $values) {
+                        $distance = Read-FlightNumber ([pscustomobject]@{ metres = $n }) 'metres'
+                        if (($key -eq 'travel' -and $distance -le .4) -or ($key -eq 'misses' -and ($distance -lt 0 -or $distance -ge .5))) { throw "$option invalid $key" }
+                    }
+                }
+                if ((Read-FlightNumber $cell 'selected') -ne 3 -or (Read-FlightNumber $cell 'legs') -ne 2 -or (Read-FlightNumber $cell 'orders') -ne 4 -or
+                    (Read-FlightNumber $cell 'walker') -ne 0 -or (Read-FlightNumber $cell 'bytes') -le 0 -or
+                    [math]::Abs((Read-FlightNumber $cell 'outboundWings') - 1.37) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $cell 'outboundSpell') - 3.5) -gt .01) { throw "$option wrong party movement" }
+                foreach ($key in 'wings','spell','edited') {
+                    if ([math]::Abs((Read-FlightNumber $cell $key) - 2.65) -ge .01) { throw "$option wrong $key height" }
+                }
+            }
+            return
+        }
+        if ($Scenario -cne 's15-direct-open') { throw 'unknown scenario' }
+        foreach ($key in 'red','pendingCaptions','sweepSearches','afterPause','ordersDuringDrag','pointerTicksSuppressed') {
+            if ((Read-FlightNumber $Record $key) -ne 0) { throw "unexpected $key" }
+        }
+        foreach ($key in 'bytes','sweepBytes','verticalBytes') { if ((Read-FlightNumber $Record $key) -le 0) { throw "missing $key" } }
+        if ((Read-FlightNumber $Record 'pointerEntries') -lt 2 -or (Read-FlightNumber $Record 'pointerBodies') -ne $Record.pointerEntries -or
+            $Record.downClaimed -isnot [bool] -or $Record.downClaimed) { throw 'original pointer did not run' }
+        $sweep = Get-SpellArray $Record 'sweep'
+        if ($null -eq $sweep -or $sweep.Count -ne 36) { throw 'incomplete sweep' }
+        foreach ($tick in $sweep) {
+            if ($tick.drawn -isnot [bool] -or !$tick.drawn -or $tick.label -match 'finding|checking the route' -or
+                (Read-FlightNumber $tick 'searches') -ne 0) { throw 'unstable sweep' }
+        }
+        if ((Read-FlightNumber $Record 'orders') -ne 2 -or (Read-FlightNumber $Record 'legAtReversal') -ne 1 -or
+            (Read-FlightNumber $Record 'outbound') -le .75 -or (Read-FlightNumber $Record 'returnMiss') -ge .4) { throw 'missing reversal' }
+        if (!(Test-FlightFrameRange (Get-SpellArray $Record 'rise') 0 .5)) { throw 'missing rise' }
+        $rows = Get-SpellArray $Record 'vertical'
+        if ($null -eq $rows -or $rows.Count -ne 6) { throw 'missing orders' }
+        for ($i = 0; $i -lt 6; $i++) {
+            $r = $rows[$i]
+            $target = @(1.37,2.65,4.20)[$i % 3]
+            $from = @(.5,1.37,2.65)[$i % 3]
+            if ($r.destinations -isnot [bool] -or $r.destinations -ne ($i -ge 3) -or
+                (Read-FlightNumber $r 'orders') -ne 1 -or (Read-FlightNumber $r 'beforeClick') -ne 0 -or
+                (Read-FlightNumber $r 'searches') -ne 0 -or [math]::Abs((Read-FlightNumber $r 'ready') - $target) -ge .002 -or
+                [math]::Abs((Read-FlightNumber $r 'from') - $from) -gt .01 -or
+                !(Test-FlightFrameRange (Get-SpellArray $r 'samples') $from $target)) { throw "invalid order $i" }
+            $height = Read-FlightNumber $r 'final'
+            if ($target -lt 4) {
+                if ([math]::Abs($height - $target) -gt .01) { throw 'wrong arrival' }
+            } else {
+                if ($height -le $from -or $height -ge $target - .01 -or [math]::Abs($height - (Read-FlightNumber $r 'atStop')) -ge .001 -or
+                    (Read-FlightNumber $r 'pauseDrift') -ge .001) { throw 'pause or Stop failed' }
+                $land = if ($r.destinations) { 'landOn' } else { 'landOff' }
+                $samples = Get-SpellArray $Record $land
+                if (!(Test-FlightFrameRange $samples $height 0) -or (Read-FlightNumber $samples[-1] 'height') -ne 0) { throw 'missing touchdown' }
+            }
+        }
+    } catch { "Sprint 15 evidence: $($_.Exception.Message)" }
 }
 
 function Get-SpellProblems([string] $Scenario, $Result) {
@@ -4831,6 +4924,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'vertical order:' = 6; 'vertical land:' = 2
         'direct setup:' = 1; 'direct sweep:' = 1; 'direct press:' = 1; 'direct reversal:' = 1
     }
     's08-diagonal-open' = [ordered]@{
@@ -5941,6 +6035,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
+            if ($Scenario -like 's15-*') {
+                $stage = if ($Scenario -ceq 's15-formation-open') { 'formation' } else { 'direct' }
+                $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))
+            }
             if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }
         # The frozen S13 upgrade inputs predate the settings field. Their
         # exact archive, commit, receipt and binaries are pinned separately.
