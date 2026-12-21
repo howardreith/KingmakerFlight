@@ -4132,9 +4132,56 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             }
             $travel = Get-SpellArray $m 'travel'
             if ($null -eq $travel -or $travel.Count -lt 2 -or (Read-FlightNumber $travel[0] 'miss') -lt 2) { throw 'missing redirect travel' }
-            foreach ($frame in $travel) {
+            $ledger = Get-RawProperty $m 'budget'
+            $start = Get-RawProperty $ledger 'start'
+            $swap = Get-RawProperty $ledger 'swap'
+            $end = Get-RawProperty $ledger 'end'
+            $turn = Read-FlightNumber $start 'turn'
+            $flight = Read-FlightNumber $start 'flight'
+            $external = Read-FlightNumber $ledger 'external'
+            if ($turn -lt 0 -or $flight -lt 0 -or [math]::Abs($external - .1 * [int]($spell -and !$pilot)) -gt .001) {
+                throw 'missing redirect identity or independent debit'
+            }
+            $prev = $null
+            $seenSwap = $false
+            foreach ($frame in @($start) + $travel + @($end)) {
+                $index = Read-FlightNumber $frame 'frame'
                 $height = Read-FlightNumber $frame 'height'
-                if ($height -gt $handoff + .001) { throw 'climb continued after handoff' }
+                $left = Read-FlightNumber $frame 'balance'
+                $time = Read-FlightNumber $frame 'moved'
+                $bends = Read-FlightNumber $frame 'bends'
+                if ((Read-FlightNumber $frame 'turn') -ne $turn -or (Read-FlightNumber $frame 'flight') -ne $flight -or
+                    $frame.source -cne $m.bound -or [math]::Abs((Read-FlightNumber $frame 'speed') - $speed) -gt .001 -or
+                    $left -lt -.001 -or $time -lt 0 -or $bends -lt 0 -or ($prev -and
+                      ($index -le $prev.frame -or $left -gt $prev.balance+.001 -or $time -lt $prev.moved -or $bends -lt $prev.bends))) {
+                    throw 'discontinuous redirect readings'
+                }
+                if ($index -eq (Read-FlightNumber $swap 'frame')) {
+                    foreach ($name in 'frame','turn','flight','speed','balance','moved','bends','height') {
+                        if ((Read-FlightNumber $swap $name) -ne (Read-FlightNumber $frame $name)) { throw "incorrect handoff $name" }
+                    }
+                    if ($swap.source -cne $m.bound -or $index -ge $end.frame) { throw 'invalid handoff frame' }
+                    $seenSwap = $true
+                }
+                if ($height -gt $handoff + .001 -or ($seenSwap -and [math]::Abs($height - $handoff) -gt .001)) {
+                    throw 'climb continued after handoff'
+                }
+                $prev = $frame
+            }
+            $rise = 2 * ($handoff - $start.height)
+            $walk = ($end.moved - $start.moved) * $speed
+            $fees = $end.bends - $start.bends
+            $total = ($start.balance - $end.balance) * $speed
+            $expected = $rise + $walk + $fees + $external
+            # Subtract overlap once at the swap. Compute the total independently from the two outer samples.
+            $overlap = ($swap.moved - $start.moved) * $speed + ($swap.bends - $start.bends)
+            if (!$seenSwap -or [math]::Abs($start.height - .5) -gt .001 -or $walk -le 0 -or (!$pilot -and $fees -ne 0) -or
+                [math]::Abs(($start.balance - $swap.balance) * $speed - $overlap - $rise) -gt .01 -or
+                [math]::Abs($total - $expected) -gt .01 -or [math]::Abs($walk + $fees - $m.quoted) -ge .2 -or
+                [math]::Abs((Read-FlightNumber $ledger 'walkMetres') - $walk) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $ledger 'chargedMetres') - $total) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $ledger 'expectedMetres') - $expected) -gt .001) {
+                throw 'unreconciled redirect movement'
             }
             if ($spell) {
                 $loss = Get-RawProperty $m 'loss'
@@ -4166,6 +4213,7 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $paid = Read-FlightNumber $key 'paid'
                     $delta = (Read-FlightNumber $key 'end') - (Read-FlightNumber $key 'from')
                     if ($key.case -cne @('complete','newer','stop')[$i] -or $key.sameTurn -isnot [bool] -or !$key.sameTurn -or
+                    [math]::Abs((Read-FlightNumber $key 'external') - .1 * [int]($i -eq 2)) -gt .001 -or
                         (Read-FlightNumber $key 'settlements') -ne 1 -or $paid -le 0 -or (Read-FlightNumber $key 'left') -lt 0) { throw 'invalid timed key' }
                     if ($i -eq 1) {
                         if ($key.later -cne $key.message -or $key.message -cnotmatch 'already on the way' -or $delta -ge 0) { throw 'overwritten feedback' }

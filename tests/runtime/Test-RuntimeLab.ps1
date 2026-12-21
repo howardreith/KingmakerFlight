@@ -3347,19 +3347,30 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     $from = $target
                     $start -= $cost
                 }
+                $external = .1 * [int]($spell -and !$pilot)
                 $moving = [pscustomobject]@{
                     wings=$true; exact=$true; sameTurn=$true; sameSource=$true; delayInstalled=$true; shown=$true; land=$true; grounded=$true
                     speed=6; genericSpeed=3; spellFeet=60; first=.1; spell=$spell; bound='one'; click='a|TakeOff|OK'
                     takeoffTime=(.5/6); takeoffSettlements=1; height=.5; launch=@((New-TurnHeight 1 .1),(New-TurnHeight 2 .5))
                     handoff=2; shownHeight=1.5; releasedHeight=1.8; delayHeight=1.6; redirectRolls=0; withheld=1; quoted=3.4
                     previews=1; target=4.5; verticalPaid=3; settlements=1; orders=2; order='a|MoveOnly|moving'; miss=.1; final=2
-                    travel=@([pscustomobject]@{ height=1.9; miss=3.4 },[pscustomobject]@{height=2; miss=.1})
+                    budget=[pscustomobject]@{
+                        external=$external;walkMetres=3.3;chargedMetres=(6.3+$external);expectedMetres=(6.3+$external)
+                        start=[pscustomobject]@{frame=1;turn=21;flight=4;source='one';speed=6;balance=6;moved=0;bends=0;height=.5}
+                        swap=[pscustomobject]@{frame=2;turn=21;flight=4;source='one';speed=6;balance=5.48;moved=.02;bends=0;height=2}
+                        end=[pscustomobject]@{frame=8;turn=21;flight=4;source='one';speed=6;balance=(4.95-$external/6);moved=.55;bends=0;height=2}
+                    }
+                    travel=@()
                     keys=@()
                 }
+                $moving.travel = @($moving.budget.swap.PSObject.Copy(),$moving.budget.end.PSObject.Copy())
+                $moving.travel[1].frame=7
+                Add-Member -InputObject $moving.travel[0] -NotePropertyName miss -NotePropertyValue 3.4
+                Add-Member -InputObject $moving.travel[1] -NotePropertyName miss -NotePropertyValue .1
                 foreach ($case in 'complete','newer','stop') {
                     $delta = @{complete=1;newer=-1;stop=.5}[$case]
                     $message = if ($case -eq 'newer') { 'already on the way' } else { '6.6 ft of movement spent; 9.9 ft left this turn' }
-                    $moving.keys += [pscustomobject]@{ case=$case; from=2; end=(2+$delta); paid=[math]::Abs(2*$delta); left=3; sameTurn=$true
+                    $moving.keys += [pscustomobject]@{ case=$case; external=(.1 * [int]($case -eq 'stop')); from=2; end=(2+$delta); paid=[math]::Abs(2*$delta); left=3; sameTurn=$true
                         settlements=1; later=$message; message=$message }
                 }
                 if ($spell) {
@@ -3378,6 +3389,11 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 foreach ($change in @({ $bad.charges[2].settlements = 2 }, { $bad.charges[0].rolled++ },
                     { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
                     { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
+                    { $bad.moving.budget.end.balance=5.5 }, { $bad.moving.budget.end.balance=4.4 },
+                    { $bad.moving.budget.end=$null }, { $bad.moving.budget.end.turn++ }, { $bad.moving.budget.end.moved=0 },
+                    { $bad.moving.budget.swap.source='two' }, { $bad.moving.travel[1].speed=3 }, { $bad.moving.travel[1].flight++ },
+                    { $bad.moving.budget.swap.moved=0 }, { $bad.moving.budget.external=.2 }, { $bad.moving.budget.end.bends+=1.524 },
+                    { $bad.moving.budget.start.frame=2 }, { $bad.moving.travel[1].balance=5.6 }, { $bad.moving.quoted=4 },
                     { $bad.moving.travel[1].height=4.5 }, { $bad.moving.sameSource=$false }, { $bad.moving.withheld=0 },
                     { $bad.moving.releasedHeight=$bad.moving.delayHeight },
                     { if (!$spell) { $bad.moving.orders=3 } elseif ($pilot) { $bad.moving.loss.paid=.01 } else { $bad.moving.loss.finalPaid=1 } },

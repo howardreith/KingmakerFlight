@@ -242,6 +242,21 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.4f);
             row["target"] = product.AimTarget;
             row["climbQuote"] = product.AimCostMetres;
+            JObject Reading()
+            {
+                var live = CurrentTurn;
+                return new JObject
+                {
+                    ["frame"] = Time.frameCount, ["turn"] = live?.Unit == a && ReferenceEquals(live, turn)
+                        ? product.TurnSerialOf(live) : -1,
+                    ["flight"] = product.FlightSerialOf(a), ["source"] = product.SourcedFlightOf(a),
+                    ["speed"] = product.FlightSpeedOf(a), ["balance"] = turn.GetRemainingTime(),
+                    ["moved"] = turn.TimeMoved, ["bends"] = product.BendChargedMetres, ["height"] = a.FlyHeight
+                };
+            }
+            var budget = new JObject { ["start"] = Reading(), ["external"] = 0f };
+            row["budget"] = budget;
+            float bendStart = product.BendChargedMetres;
             before = turn.GetRemainingTime();
             float walked = turn.TimeMoved;
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
@@ -295,15 +310,37 @@ namespace KingmakerFlight.RuntimeHarness
                 if (row["handoff"] == null && product.AimOrdersCommitted == orders + 2)
                 {
                     row["handoff"] = a.FlyHeight;
-                    row["verticalPaid"] = (before - turn.GetRemainingTime() - (turn.TimeMoved - walked)) * speed;
+                    budget["swap"] = Reading();
+                    // The first native walking tick may already be in this frame.
+                    row["verticalPaid"] = (before - turn.GetRemainingTime() - (turn.TimeMoved - walked)) * speed
+                        - (product.BendChargedMetres - bendStart);
                     row["receipt"] = product.LastSettlement;
                     row["order"] = product.AimLastOrder;
                 }
-                samples.Add(new JObject { ["height"] = a.FlyHeight, ["game"] = Game.Instance.TimeController.GameTime.TotalSeconds,
-                    ["balance"] = turn.GetRemainingTime(), ["miss"] = (GroundOf(a) - point).To2D().magnitude });
+                var sample = Reading();
+                sample["game"] = Game.Instance.TimeController.GameTime.TotalSeconds;
+                sample["miss"] = (GroundOf(a) - point).To2D().magnitude;
+                samples.Add(sample);
+                if (spell && !pilot && budget["swap"] != null && (float)budget["external"] == 0f
+                    && ReferenceEquals(turn, CurrentTurn) && product.AimLegCount == 1)
+                {
+                    // A known independent movement debit on this isolated fixture.
+                    float prior = turn.GetRemainingTime();
+                    a.CombatState.Cooldown.MoveAction += .1f / speed;
+                    turn.ActionsStates.UpdateMoveDistance();
+                    budget["external"] = (prior - turn.GetRemainingTime()) * speed;
+                }
                 if (samples.Count % 3 == 0) yield return clip.Capture();
             } while ((product.AimCommitPending || product.AimLegCount > 0) && Time.realtimeSinceStartup < limit);
             yield return Frames(8);
+            budget["end"] = Reading();
+            float horizontal = (turn.TimeMoved - walked) * speed;
+            float bendFees = product.BendChargedMetres - bendStart;
+            float charged = (before - turn.GetRemainingTime()) * speed;
+            float expected = 2 * ((float?)row["handoff"] ?? 0f) - 1f + horizontal + bendFees + (float)budget["external"];
+            budget["walkMetres"] = horizontal;
+            budget["chargedMetres"] = charged;
+            budget["expectedMetres"] = expected;
             row["settlements"] = product.Settlements - settlements;
             row["redirectRolls"] = product.PilotCheckCounts[0] - rolls;
             row["orders"] = product.AimOrdersCommitted - orders;
@@ -313,7 +350,9 @@ namespace KingmakerFlight.RuntimeHarness
             row["sameSource"] = (string)row["bound"] == product.SourcedFlightOf(a);
             row["trace"] = new JArray(product.AimTrace);
             bool redirected = (bool)row["sameTurn"] && (int)row["orders"] == 2 && (int)row["settlements"] == 1
-                && (float?)row["handoff"] < 4.49f && (float)row["miss"] < .5f && product.AimLegCount == 0;
+                && (float?)row["handoff"] < 4.49f && (float)row["miss"] < .5f && product.AimLegCount == 0
+                && horizontal > 0 && Mathf.Abs(charged - expected) < .01f
+                && Mathf.Abs(horizontal + bendFees - ((float?)row["quoted"] ?? -1)) < LevelWalkTolerance;
             Check("direct turn redirect: level handoff before climb endpoint and one interrupted charge", redirected, row);
             if (!redirected) yield break;
             if (!pilot) yield return TimedKeyReceipts(a, turn, row);
@@ -397,6 +436,7 @@ namespace KingmakerFlight.RuntimeHarness
                 keys.Add(key);
                 int settlements = product.Settlements;
                 float before = turn.GetRemainingTime(), speed = product.FlightSpeedOf(a);
+                float separate = 0;
                 key["issued"] = product.KeyCommand(command);
                 key["pending"] = product.PlayerMessage;
                 if (test == "newer")
@@ -410,6 +450,10 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return null;
                     if (test == "stop" && a.FlyHeight > (float)key["from"] + .3f)
                     {
+                        float prior = turn.GetRemainingTime();
+                        a.CombatState.Cooldown.MoveAction += .1f / speed;
+                        turn.ActionsStates.UpdateMoveDistance();
+                        separate = (prior - turn.GetRemainingTime()) * speed;
                         Game.Instance.UI.SelectionManager.Stop();
                         break;
                     }
@@ -418,7 +462,8 @@ namespace KingmakerFlight.RuntimeHarness
                 key["end"] = a.FlyHeight;
                 key["message"] = product.PlayerMessage;
                 key["settlements"] = product.Settlements - settlements;
-                float paid = (before - turn.GetRemainingTime()) * speed;
+                key["external"] = separate;
+                float paid = (before - turn.GetRemainingTime()) * speed - separate;
                 float left = turn.GetRemainingTime() * speed;
                 key["paid"] = paid;
                 key["left"] = left;
