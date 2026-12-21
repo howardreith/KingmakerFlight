@@ -10,6 +10,11 @@ namespace KingmakerFlight.Tests
     {
         public static int Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--sample-pr42")
+            {
+                ReviewComparison.Measure(Console.Out);
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "--sample-vertical")
             {
                 VerticalMotionTests.PrintSamples(Console.Out);
