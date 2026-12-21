@@ -49,7 +49,7 @@ namespace KingmakerFlight.Native
             input.Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             input.OtherClick = Input.GetMouseButtonDown(1);
             input.Ground = null;
-            if (!input.OverUi && DestinationContext(input) && DestinationFlyer() != null)
+            if (!input.OverUi && DestinationContext(input) && MouseFlyer() != null)
                 input.Ground = MovementGroundAt(input.Pointer);
         }
 
@@ -79,7 +79,7 @@ namespace KingmakerFlight.Native
             if ((!escape && !DestinationMode) || (!HasInjectedFrame && !Input.GetKeyDown(key))) return false;
             AimInput input = Peek();
             if (!(escape ? input.CancelPressed : input.EnterDown) || !DestinationContext(input) || needNeutral
-                || !MatchesDestination(DestinationFlyer())) return false;
+                || !MatchesDestination(MouseFlyer())) return false;
             return escape ? aim.Destination.OwnsCancel(aim.CommitRequested) : aim.Destination.Explicit;
         }
 
@@ -162,7 +162,7 @@ namespace KingmakerFlight.Native
             if (aim != null && !MatchesDestination(flyer)) return true;
             bool edit = MatchesDestination(flyer) && aim.Destination.Explicit && !aim.CommitRequested;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
-            if (!DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
+            if (!GroupSelected && !DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
                 && !CommitPending) return true;
             __result = false; // no duplicate ground confirmation
             if ((heldAfterConfirm || CommitPending) && input.ModifierHeld && lastModifier) return false;
@@ -171,8 +171,6 @@ namespace KingmakerFlight.Native
             PrepareMouse(input, true);
             return false;
         }
-
-        private static UnitEntityData MouseFlyer() => DestinationFlyer();
 
         private static bool PrepareMouse(AimInput input, bool resolved)
         {
@@ -212,9 +210,9 @@ namespace KingmakerFlight.Native
             bool world = !input.OverUi && input.Ground.HasValue;
             if (pin && !world) editingBlocked = true;
             if (editingBlocked) return false;
-            if (!DestinationMode) input.PageSteps = 0;
+            if (!DestinationMode || GroupSelected) input.PageSteps = 0;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
-            if (!DestinationMode && !pilot && !pin && !resolved && !DestinationExplicit) { Clear(null); return false; }
+            if (!GroupSelected && !DestinationMode && !pilot && !pin && !resolved && !DestinationExplicit) { Clear(null); return false; }
             float height = FlightApi.OwnedAltitude(flyer).Value;
             var plan = aim?.Destination ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn());
             bool startHere = plan.StartOverFlyer(input.PageSteps != 0);
@@ -223,13 +221,14 @@ namespace KingmakerFlight.Native
             bool follow = !released && !plan.Pinned && plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, input.PageSteps != 0);
             if (pin && world) plan.Pin(height, input.Pointer.x, input.Pointer.y);
             if (plan.Pinned) plan.Adjust(input.Pointer.y, Screen.height, Time.unscaledDeltaTime,
-                EndpointLimits(flyer, pin && follow ? input.Ground.Value : aim?.Ground ?? input.Ground.Value));
+                GroupSelected ? Main.Limits : EndpointLimits(flyer, pin && follow ? input.Ground.Value : aim?.Ground ?? input.Ground.Value));
             if (input.PageSteps != 0) plan.EditHeight(height, input.PageSteps, Main.Limits);
             if (!world && !plan.Explicit) { Clear(null); return false; }
             Vector3? point = startHere ? flyer.Position - Vector3.up * height : input.Ground;
             bool retarget = (follow || (resolved && !plan.Explicit)) && point.HasValue;
             if (aim == null || startHere || (retarget && ((aim.DestinationPoint - point.Value).sqrMagnitude > 0.0001f
-                || plan.NeedsColumnRefresh(aim.VerticalOnly, (aim.SnappedPoint - flyer.Position).To2D().magnitude))))
+                || plan.NeedsColumnRefresh(aim.VerticalOnly, (aim.SnappedPoint - flyer.Position).To2D().magnitude,
+                    aim.SnappedPoint.y - (flyer.Position.y - height)))))
             {
                 if (!point.HasValue) return false;
                 Start(flyer, point.Value, input.Pointer.y, plan, startHere, defer: true);
@@ -250,6 +249,12 @@ namespace KingmakerFlight.Native
             }
             if (resolved)
             {
+                if (GroupSelected)
+                {
+                    OrderFormation(aim, input.Pointer);
+                    return false;
+                }
+                slots.Remove(flyer.UniqueId);
                 aim.Approval = aim.QuoteShown && aim.Quote.Allowed ? AimApproval.Of(aim.Quote) : (AimApproval?)null;
                 aim.ShownFoundRoute = aim.DrawnFoundRoute;
                 aim.ShownFrom = aim.DrawnFrom;
@@ -297,14 +302,10 @@ namespace KingmakerFlight.Native
                 }
                 if (!state.VerticalOnly && state.Route != null)
                 {
-                    if ((state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f && state.Refreshes++ < 2)
-                    {
-                        RequestNewRoute();
-                        return;
-                    }
+                    if (RefreshMovingStart(state)) return;
                     FollowFlyer(state);
                 }
-                if (!state.Destination.Explicit) state.Target = from;
+                state.Target = state.Destination.AtHandoff(from);
                 state.CommitRequested = false;
                 state.Quote = Quote(from);
                 bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
@@ -324,6 +325,13 @@ namespace KingmakerFlight.Native
 
             // Tracking a pointer never competes with the native agent. Only a stationary
             // combat preview needs a speculative route. Height edits reuse its polyline.
+            if (GroupSelected)
+            {
+                // The anchor is not a member's slot. Never paint its personal quote across the party.
+                state.Quote = default(AimQuote);
+                Draw();
+                return;
+            }
             if (!state.VerticalOnly && state.Mode == CombatMode.TurnBased && Time.unscaledTime >= state.SettledAt)
             {
                 if (state.Waiting) ServeRouteSearch();
@@ -354,6 +362,8 @@ namespace KingmakerFlight.Native
 
         private static void RetireCourse(UnitEntityData unit)
         {
+            slots.Remove(unit.UniqueId);
+            EndSlotMarker(unit.UniqueId);
             StopVertical(unit.UniqueId, false);
             if (!legs.TryGetValue(unit.UniqueId, out var old)) return;
             legs.Remove(unit.UniqueId);

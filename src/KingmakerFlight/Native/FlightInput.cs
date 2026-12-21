@@ -59,6 +59,10 @@ namespace KingmakerFlight.Native
                 return;
             }
 
+            // A group height nudge adjusts only flyers. Takeoff is an individual action
+            // for walkers in a mixed formation, even if one also has an available source.
+            if (selected.Count > 1 && selected.Any(FlightApi.IsHeldAirborne))
+                selected.RemoveAll(u => !FlightApi.IsHeldAirborne(u));
             var lines = new List<string>();
             foreach (UnitEntityData unit in selected)
             {

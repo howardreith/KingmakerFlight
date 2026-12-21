@@ -4,6 +4,28 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void FormationSlotsUseTheirOwnLiveHeightOrAnIndependentSnapshotOfTheSharedEdit()
+        {
+            var editor = new DestinationPlan(1.37f, 1, "wings");
+            var other = editor.ForMember(3.50f, 2, "spell", null);
+            Assert.True(other.Matches(2, "spell", null) && !other.Matches(1, "wings", null), "independent command owner");
+            Assert.True(other.AtHandoff(3.22f) == 3.22f && editor.AtHandoff(1.37f) == 1.37f, "level follows actual handoff");
+            editor.Pin(1.37f, 0f, 350f);
+            editor.Adjust(431.8f, 1080, 0.02f, FlightDefaults.Limits);
+            var a = editor.ForMember(1.37f, 1, "wings", null);
+            var b = editor.ForMember(3.50f, 2, "spell", null);
+            editor.EditHeight(1.37f, 1, FlightDefaults.Limits);
+            Assert.True(System.Math.Abs(a.AtHandoff(1.53f) - 2.65f) < .0001f && a.Height == b.AtHandoff(3.7f), "independent explicit height");
+            Assert.True(!b.Matches(2, "recast", null) && !b.Matches(3, "spell", null), "late answer after recast or retakeoff");
+            Assert.True(!b.Matches(2, "spell", new object()), "turn change");
+        }
+
+        public static void StackedFloorsCannotBecomeVerticalShortcuts()
+        {
+            Assert.True(!DestinationPlan.InOwnColumn(0f, 3f) && !DestinationPlan.InOwnColumn(.3f, -2f), "other floor");
+            Assert.True(DestinationPlan.InOwnColumn(.45f, .12f), "same support on a gentle rise");
+        }
+
         public static void AnUnchangedHoverOnlyNeedsANewPlanWhenTheFlyerCrossesTheColumn()
         {
             var plan = new DestinationPlan(0.5f);

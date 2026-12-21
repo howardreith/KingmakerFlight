@@ -7,12 +7,18 @@ namespace KingmakerFlight.Core
     {
         public const float RetargetPixels = 6f;
 
-        public static bool InOwnColumn(float distanceToSnappedPoint) =>
-            distanceToSnappedPoint <= AimPlan.VerticalOnlyRadius;
+        public static bool InOwnColumn(float distanceToSnappedPoint, float floorDelta = 0f) =>
+            distanceToSnappedPoint <= AimPlan.VerticalOnlyRadius && Math.Abs(floorDelta) <= FloorSafety.Rise;
 
-        /// <summary>Only passive mouse hover follows a change of column under a stationary pointer.</summary>
-        public bool NeedsColumnRefresh(bool vertical, float distanceToSnappedPoint) =>
-            !Explicit && vertical != InOwnColumn(distanceToSnappedPoint);
+        public bool NeedsColumnRefresh(bool vertical, float distanceToSnappedPoint, float floorDelta = 0f) =>
+            !Explicit && vertical != InOwnColumn(distanceToSnappedPoint, floorDelta);
+
+        // A level redirect samples the actual altitude when the path is accepted.
+        // An explicit height is a snapshot. Later changes to the editor cannot alter a sibling.
+        public float AtHandoff(float current) => Explicit ? Height : current;
+
+        public DestinationPlan ForMember(float current, long serial, string token, object memberTurn) =>
+            new DestinationPlan(AtHandoff(current), serial, token, memberTurn) { Explicit = Explicit };
 
         public static bool Available(bool aimReady, bool bindingsReady) => aimReady && bindingsReady;
         private bool sampled;
