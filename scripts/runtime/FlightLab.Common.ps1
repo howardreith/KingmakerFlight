@@ -3886,6 +3886,58 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     if ([math]::Abs((Read-FlightNumber $cell $key) - 2.65) -ge .01) { throw "$option wrong $key height" }
                 }
             }
+            $take = Get-RawProperty $Record 'take'
+            $trail = Get-SpellArray $take 'trail'
+            $phases = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
+            if ($take.box -isnot [bool] -or !$take.box -or (Read-FlightNumber $take 'dragOrders') -ne 0 -or
+                (Read-FlightNumber $take 'bytes') -le 0 -or $null -eq $trail -or $trail.Count -ne $phases.Count) { throw 'missing party take' }
+            $actors = @($Record.wings,$Record.recipient,$Record.caster)
+            $previous = -1
+            $previousClip = -1
+            $orderStart = Read-FlightNumber $trail[0] 'orders'
+            $wingsHeights = @()
+            $spellHeights = @()
+            for ($k=0; $k -lt $phases.Count; $k++) {
+                $stage = $trail[$k]
+                $frame = Read-FlightNumber $stage 'frame'
+                $film = Read-FlightNumber $stage 'clip'
+                $add = @(0,0,2,4,6,8,8,9,9,9)[$k]
+                if ($stage.stage -cne $phases[$k] -or $frame -le $previous -or $film -le $previousClip -or
+                    $film -gt (Read-FlightNumber $take 'frames') -or (Read-FlightNumber $stage 'orders') -ne ($orderStart + $add)) {
+                    throw "wrong party sequence at $k"
+                }
+                $previous = $frame
+                $previousClip = $film
+                $selected = Get-SpellArray $stage 'selected'
+                $members = Get-SpellArray $stage 'positions'
+                if (!$selected -or $selected -cnotcontains $actors[0] -or $null -eq $members -or $members.Count -ne 3) { throw 'missing member' }
+                if ($k -ge 1 -and $k -le 5) {
+                    if ($selected -cnotcontains $actors[1] -or $selected -cnotcontains $actors[2]) { throw 'box selection changed' }
+                } elseif ($selected.Count -ne 1) { throw 'wrong individual selection' }
+                for ($u=0; $u -lt 3; $u++) {
+                    $member = $members[$u]
+                    $height = Read-FlightNumber $member 'height'
+                    if ($member.id -cne $actors[$u]) { throw 'swapped actors' }
+                    if ($u -eq 2 -or ($u -eq 0 -and $k -eq 9)) {
+                        if ($height -ne 0 -or $null -ne $member.owner) { throw 'not grounded' }
+                    } elseif ($height -lt .5 -or [math]::Abs((Read-FlightNumber $member 'owner') - $height) -ge .001) { throw 'height ownership' }
+                    if ($k -eq 2 -or ($k -eq 1 -and $u -eq 0)) {
+                        $earlier = $trail[$k-1].positions[$u]
+                        $dx = (Read-FlightNumber $member 'x') - (Read-FlightNumber $earlier 'x')
+                        $dz = (Read-FlightNumber $member 'z') - (Read-FlightNumber $earlier 'z')
+                        if ($dx*$dx + $dz*$dz -le .04) { throw 'stationary member' }
+                    }
+                }
+                $wingsHeights += $members[0].height
+                $spellHeights += $members[1].height
+                if ($k -lt 4 -and ([math]::Abs($wingsHeights[$k]-1.37) -ge .01 -or [math]::Abs($spellHeights[$k]-3.5) -ge .01)) { throw 'lost level height' }
+                if ($k -ge 2 -and $k -le 5 -and (Read-FlightNumber $stage 'legs') -ne 2) { throw 'early arrival or lost leg' }
+            }
+            if ($wingsHeights[4] -le 1.37 -or $wingsHeights[4] -ge 2.65 -or $spellHeights[4] -ge 3.5 -or $spellHeights[4] -le 2.65 -or
+                [math]::Abs($wingsHeights[5]-$wingsHeights[6]) -ge .01 -or
+                $wingsHeights[7] -le $wingsHeights[6] -or $wingsHeights[7] -ge 5.65 -or
+                [math]::Abs($wingsHeights[7]-$wingsHeights[8]) -ge .001 -or
+                [math]::Abs($spellHeights[5]-$spellHeights[9]) -ge .01) { throw 'wrong change of course, Stop or landing' }
             return
         }
         if ($Scenario -cne 's15-direct-open') { throw 'unknown scenario' }
@@ -5167,7 +5219,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly controls setup:' = 1; 'formation setup:' = 1
-        'formation off:' = 1; 'formation on:' = 1
+        'formation off:' = 1; 'formation on:' = 1; 'formation take:' = 1
     }
     's15-direct-open' = [ordered]@{
         'flight source:' = 1

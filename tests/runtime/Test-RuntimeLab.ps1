@@ -3291,11 +3291,27 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $sample = [pscustomobject]@{ travel = @(1,2,3); misses = @(.1,.1,.1); walker = 0; selected = 3; legs = 2; orders = 4
         pausedPending = $true; pausedReplacements = 0; pausedOrders = 0; pausedSearches = 0; pausedDrift = 0
             wings = 2.65; spell = 2.65; edited = 2.65; outboundWings = 1.37; outboundSpell = 3.50; bytes = 100 }
+        $names = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
+        $trail = @(for ($i=0; $i -lt 10; $i++) {
+            $a = @(1.37,1.37,1.37,1.37,1.50,1.60,1.60,3.6,3.6,0)[$i]
+            $b = @(3.5,3.5,3.5,3.5,3.4,3.3,3.3,3.3,3.3,3.3)[$i]
+            $owned = if ($i -lt 9) { $a } else { $null }
+            $selected = if ($i -ge 1 -and $i -le 5) { 'a','b','c' } else { 'a' }
+            [pscustomobject]@{ stage=$names[$i]; frame=10*$i; clip=$i; legs=2; selected=@($selected)
+                orders=@(0,0,2,4,6,8,8,9,9,9)[$i]
+                positions=@([pscustomobject]@{id='a';height=$a;owner=$owned;x=$i;z=0},
+                    [pscustomobject]@{id='b';height=$b;owner=$b;x=$i;z=1},
+                    [pscustomobject]@{id='c';height=0;owner=$null;x=$i;z=2}) }
+        })
         $row = [pscustomobject]@{ wings = 'a'; recipient = 'b'; caster = 'c'; wingSource = 'w'; spellSource = 'f'
+            take=[pscustomobject]@{ box=$true; dragOrders=0; bytes=100; frames=10; trail=$trail }
             effects = @('test|buff|c|5|290|True|False|True|True|instance'); off = $sample; on = $sample }
         $problems = @(Get-DirectMovementProblems 's15-formation-open' $row)
         Assert-That ($problems.Count -eq 0) "valid synthetic formation failed $problems"
         foreach ($change in @({ $bad.on.travel = @(1,2) }, { $bad.on.travel[2] = 0 }, { $bad.off.orders = 5 },
+            { $bad.take.trail[2].positions[2].x=1 }, { $bad.take.trail[1].selected=@('a') }, { $bad.take.trail[3].orders=5 },
+            { $bad.take.trail[0].positions[1].id='a' }, { $bad.take.box=$false }, { $bad.take.dragOrders=1 },
+            { $bad.take.trail[8].positions[0].height=4 }, { $bad.take.trail[5].clip=1 }, { $bad.take.trail[9].positions[1].owner=$null },
         { $bad.off.pausedReplacements = 1 }, { $bad.on.pausedPending = $false }, { $bad.on.pausedDrift = .002 },
         { $bad.on.pausedSearches = 1 }, { $bad.off.pausedOrders = 1 },
             { $bad.on.outboundSpell = 1.37 }, { $bad.wings = 'b' }, { $bad.off.spell = $null }, { $bad.effects = @() })) {

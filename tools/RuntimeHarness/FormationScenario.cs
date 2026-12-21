@@ -157,6 +157,7 @@ namespace KingmakerFlight.RuntimeHarness
                 selection.Stop();
                 yield return Seconds(.3f);
             }
+            yield return FormationTake(group, input, record);
         }
 
         private static Vector3[] ExpectedFormation(UnitEntityData[] group, Vector3 anchor)
