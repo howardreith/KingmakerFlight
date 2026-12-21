@@ -36,7 +36,7 @@ Keep using normal camera zoom, portrait selection and Shift steps. The wheel nev
 
 ### Reading a destination
 
-The aerial ring marks the endpoint. A thin green line shows height over the footprint. The ring stays neutral until the route is checked. A red line and reason indicate refusal. In exploration the cursor does not request paths. A click starts validation. In turn-based combat let the pointer settle for about 150 ms to see a price. A quick click can start that calculation immediately. An accepted flight can continue while you review a redirect. A level click uses the height at handoff. The price may fall as you move. A higher price or changed risk requires another confirmation. This also applies to a priced redirect with destination controls off. Press Escape to dismiss the offer and keep the prior course. Read movement in feet, height in metres, and the Fly check and projected risk where applicable. The estimated balance allows for variation in the final walking tick.
+The aerial ring marks the endpoint. A thin green line shows height over the footprint. The ring stays neutral until the route is checked. A red line and reason indicate refusal. In exploration the cursor does not request paths. A click starts validation. In turn-based combat let the pointer settle for about 150 ms to see a price. A quick click can start that calculation immediately. The current flight keeps moving while you aim. A level click uses the height at handoff. The price may fall as you move. A higher price or changed risk requires another confirmation. This also applies to a priced redirect with destination controls off. When a click returns a revised price, that flyer's walk can wait up to 1.5 seconds for your decision. Confirm to recheck the actual route, cost and risk. Escape dismisses the offer. If you wait too long, the previous legal course continues and the price can change again. Stop ends the old order. Read movement in feet, height in metres, and the Fly check and projected risk where applicable. The estimated balance allows for variation in the final walking tick.
 
 ## The Wings icon
 
@@ -46,7 +46,7 @@ character gains Wings.
 - **Take off.** Click the icon while the character is on the ground: it takes off to 0.5 m, the lowest height Flight
   holds. Climb from there with the mouse (hold Ctrl) or the keys.
   - If the Wings are switched off, the same click switches them on and takes off. One click is enough, and the
-    ability's own requirements still apply.
+    ability's own requirements still apply. Stop or a replacement walk before launch cancels the pending request. A toggle already on before the click stays on.
   - Out of combat the takeoff is free. In turn-based combat it costs its 0.5 m (1.6 ft) of movement, and is refused,
     with nothing changed, if less than that is left.
 - **Land.** Click it again in the air to land, at the landing's cost. The Wings stay on.
@@ -155,8 +155,8 @@ Hold D-pad right for half a second to open Flight. On the ground use D-pad up an
 
 | Control | While airborne in Flight |
 |---|---|
-| Left stick | Aim at bare floor. Release to hold the proposed point. The first aim starts below the flyer. A later aim starts from the existing mark. |
-| D-pad up or down | Tap for a metre or hold for 0.1 m adjustments after the first metre, within the usual limits. Without a chosen point the mark starts directly above the flyer. |
+| Left stick | Aim at bare floor. Release to hold the proposed point. Let the stick settle for about 150 ms even while travelling. The first aim starts below the flyer. A later aim starts from the existing mark. |
+| D-pad up or down | Tap for a metre or hold for 0.1 m adjustments after the first metre, within the usual limits. Without a chosen point the mark follows the flyer. A mark chosen with the stick stays at its floor point. |
 | Right stick | Move the camera. An existing mark stays at its world position. |
 | A / Cross | With the left stick at rest, confirm the previously displayed green quote. Editing and confirming together only updates the preview. Check the new quote and press again. |
 | B / Circle | Cancel the preview or waiting route for free. Press again to close. If the left stick is still deflected, the closing prompt stays up until you release it. No third press is needed. |
