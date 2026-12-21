@@ -3121,6 +3121,29 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+Test-Case 'Sprint 15 distinguishes Glitterdust inclusion from a successful save and requires baseline effects' {
+    param($lab)
+    $record = [pscustomobject]@{ name='Glitterdust'; guid=('a' * 32); radius=3.048; subject='a'; control='b'; samples=@() }
+    foreach ($k in 0..4) {
+        $take = [pscustomobject]@{ case=@('floor','low','high','overhead','raised')[$k]; result='Success'; height=@(0,2,2.5,3.5,3.5)[$k]
+            requested=@(1,0,2); chosen=@(1,0,2); resolved=@(1,0,2); attempted=@('a'); applied=@('a'); buffs=@('dust')
+            saves=@([pscustomobject]@{ who='a'; passed=$true }); units=@() }
+        foreach ($id in 'a','b') {
+            $take.units += [pscustomobject]@{ id=$id; feet=@(3,0,2); eye=@(3,1,2); afterFeet=@(3,0,2); corpulence=.5
+                space=2; mechanics=2; preview=$true; los=$true; beforeBlind=$false; afterBlind=$false; effects=@('dust') }
+        }
+        $record.samples += $take
+    }
+    $valid = @(Get-DirectMovementProblems 's15-dust-open' $record)
+    Assert-That ($valid.Count -eq 0) "successful save was misclassified $valid"
+    foreach ($change in @({ $bad.samples[0].units[0].effects=@() }, { $bad.samples[2].resolved=$null },
+        { $bad.samples[1].saves=$null }, { $bad.samples[4].units[0].preview=$null }, { $bad.samples[3].height=0 })) {
+        $bad = $record | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-DirectMovementProblems 's15-dust-open' $bad).Count -gt 0) "accepted $change"
+    }
+}
+
 Test-Case 'Sprint 15 checks each real cast receipt against its resources, sibling bindings and loss samples' {
     param($lab)
     $ability = 'e0b0e5601bd3402fb2025ba9935c2fb6'

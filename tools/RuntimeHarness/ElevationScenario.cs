@@ -531,6 +531,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s15-dust")
+            {
+                yield return WithSourceWatch(DustProbe(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario.StartsWith("s15-mass", StringComparison.Ordinal))
             {
                 yield return SharedCast(flyer, ally, scenario == "s15-mass-baseline", scenario == "s15-mass-dispel");

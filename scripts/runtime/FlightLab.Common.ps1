@@ -3781,6 +3781,40 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         return $middle
     }
     try {
+        if ($Scenario -ceq 's15-dust-open') {
+            $takes = Get-SpellArray $Record 'samples'
+            if ($Record.name -cne 'Glitterdust' -or $Record.guid -cnotmatch '^[a-f0-9]{32}$' -or (Read-FlightNumber $Record 'radius') -le 0 -or
+                !$Record.subject -or !$Record.control -or $Record.subject -eq $Record.control -or $takes.Count -ne 5) { throw 'incomplete spell survey' }
+            for ($k=0; $k -lt 5; $k++) {
+                $take = $takes[$k]
+                if ($take.case -cne @('floor','low','high','overhead','raised')[$k] -or $take.result -cne 'Success' -or
+                    [math]::Abs((Read-FlightNumber $take 'height') - @(0,2,2.5,3.5,3.5)[$k]) -ge .001) { throw 'wrong cast or height' }
+                foreach ($key in 'requested','chosen','resolved') {
+                    $point = Get-SpellArray $take $key
+                    if ($point.Count -ne 3) { throw "no $key origin" }
+                    foreach ($axis in $point) {
+                        if ($axis -isnot [ValueType] -or $axis -is [bool] -or [double]::IsNaN($axis) -or [double]::IsInfinity($axis)) { throw 'invalid origin' }
+                    }
+                }
+                foreach ($key in 'attempted','applied','saves','buffs') {
+                    if ($null -eq (Get-SpellArray $take $key)) { throw "missing $key observation" }
+                }
+                $units = Get-SpellArray $take 'units'
+                if ($units.Count -ne 2 -or $units[0].id -cne $Record.subject -or $units[1].id -cne $Record.control) { throw 'wrong subjects' }
+                foreach ($unit in $units) {
+                    foreach ($key in 'preview','los','beforeBlind','afterBlind') {
+                        if ((Get-RawProperty $unit $key) -isnot [bool]) { throw "unmeasured $key" }
+                    }
+                    if ((Read-FlightNumber $unit 'corpulence') -le 0 -or (Read-FlightNumber $unit 'space') -lt 0 -or
+                        (Read-FlightNumber $unit 'mechanics') -lt 0 -or $null -eq (Get-SpellArray $unit 'effects') -or
+                        (Get-SpellArray $unit 'feet').Count -ne 3 -or (Get-SpellArray $unit 'eye').Count -ne 3 -or
+                        (Get-SpellArray $unit 'afterFeet').Count -ne 3) { throw 'missing geometry or effects' }
+                }
+                if ($k -eq 0 -and ($take.applied -cnotcontains $Record.subject -or $take.attempted -cnotcontains $Record.subject -or
+                    $units[0].effects.Count -lt 1)) { throw 'ground control lacks a hit' }
+            }
+            return
+        }
         if ($Scenario -ceq 's15-pose-open') {
             $takes = Get-SpellArray $Record 'takes'
             if ($null -eq $takes -or $takes.Count -ne 4 -or (Read-FlightNumber $Record 'castBytes') -le 0 -or
@@ -5074,6 +5108,12 @@ $script:RequiredChecks = @{
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
         'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
     }
+    's15-dust-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'dust setup:' = 1; 'dust cast:' = 5; 'dust end:' = 5
+    }
     's15-pose-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -6230,7 +6270,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
             }
             elseif ($Scenario -like 's15-*') {
-                $stage = if ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
+                $stage = if ($Scenario -ceq 's15-dust-open') { 'dust' } elseif ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
                 $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))
             }
             if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }
