@@ -1058,7 +1058,7 @@ namespace KingmakerFlight.Native
         /// the order's approval (<see cref="OrderReservation"/>), so the order as a whole costs what was shown and is not
         /// refused for a few millimetres of the native walk's charge.
         /// </summary>
-        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation)
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation, bool toolbarLanding = false)
         {
             string action = !target.HasValue ? "land" : plannedFrom.HasValue ? "altitude" : "takeoff";
             // The walk's own movement time, as the engine counted it, for the arrival's settlement (owner review of candidate 2).
@@ -1093,7 +1093,7 @@ namespace KingmakerFlight.Native
                 }
 
                 return result;
-            });
+            }, supersedeOnRefusal: !toolbarLanding);
         }
 
         /// <summary>
@@ -1153,7 +1153,7 @@ namespace KingmakerFlight.Native
             return controls.Quote(body, target, context);
         }
 
-        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
+        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run, bool supersedeOnRefusal = true) =>
             Guarded(() =>
             {
                 // The command's whole preparation is inside a lifecycle guard: an unload requested from a hook during it is
@@ -1181,7 +1181,9 @@ namespace KingmakerFlight.Native
                     // A height command is the newest instruction about the character's height, carried out or refused
                     // (Page Up at the ceiling is still "not lower"): an aimed order approved before it does not go on to
                     // change the height (FlightAim ignores its own orders' legs).
-                    FlightAim.HeightInstructed(unit);
+                    // Refusing a toolbar landing leaves the paid climb intact, even if
+                    // the price changed during preparation. Keys still supersede on refusal.
+                    if (result.Accepted || supersedeOnRefusal) FlightAim.HeightInstructed(unit);
                     return result;
                 }
                 finally

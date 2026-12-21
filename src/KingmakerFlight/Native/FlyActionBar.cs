@@ -432,7 +432,7 @@ namespace KingmakerFlight.Native
                     Report(unit, "TakeOff", FlightInput.Describe(result));
                     break;
                 case WingsClick.Land:
-                    result = FlightApi.ExecuteTo(unit, null, FlightApi.OwnedAltitude(unit));
+                    result = FlightApi.ExecuteTo(unit, null, FlightApi.OwnedAltitude(unit), null, toolbarLanding: true);
                     if (result.Accepted) busyUntil[unit.UniqueId] = new KeyValuePair<float, string>(Time.realtimeSinceStartup + WingsActionBar.TransitionSeconds, "landing");
                     Report(unit, "Land", FlightInput.Describe(result));
                     break;

@@ -31,13 +31,13 @@ namespace KingmakerFlight.Tests
         private static WingsPress WingsShown(bool onSpell)
         {
             var state = new WingsClickState { FlightActive = true, PartyControllable = true, Airborne = true, SourceActive = true, ToggleOn = true, OtherSourceFlight = onSpell ? "flying on the Fly spell" : null };
-            return new WingsPress { Decision = WingsAction.Decide(state, out string _), From = 2.5f, Terms = "6.096|src#1|7|12" };
+            return new WingsPress { Decision = WingsAction.Decide(state, out string _), Allowed = !onSpell, From = 2.5f, Terms = "6.096|src#1|7|12" };
         }
 
         private static WingsPress FlyShown(bool onThisEffect)
         {
             var state = new FlyClickState { FlightActive = true, PartyControllable = true, Airborne = true, OnThisEffect = onThisEffect, EffectActive = true, SecondsLeft = 200 };
-            return new WingsPress { Decision = FlyAction.Decide(state, out string _), From = 2.5f, Terms = "6.096|src#1|7|12" };
+            return new WingsPress { Decision = FlyAction.Decide(state, out string _), Allowed = onThisEffect, From = 2.5f, Terms = "6.096|src#1|7|12" };
         }
 
         public static void AWrongIconPressHalfwayThroughAClimbLeavesTheClimbAlone()
@@ -63,8 +63,12 @@ namespace KingmakerFlight.Tests
 
         public static void OnlyALandingPressHoldsAndAFailedCaptureHoldsNothing()
         {
-            Assert.True(WingsAction.HoldsFlight(new WingsPress { Decision = WingsClick.Land, From = 3f }), "a landing press holds");
-            Assert.True(WingsAction.HoldsFlight(new WingsPress { Decision = WingsClick.Land, From = 3f, Allowed = false }), "a landing shown as refused by its quote is still the right icon's landing");
+            var legal = new WingsPress { Decision = WingsClick.Land, From = 3f, Allowed = true };
+            var refused = legal;
+            refused.Allowed = false;
+            Assert.True(WingsAction.HoldsFlight(legal), "an affordable landing holds");
+            Assert.True(!WingsAction.HoldsFlight(refused), "a denied quote leaves the order alone");
+            Assert.True(!WingsAction.PressStands(refused, legal), "a later budget increase cannot authorize a refused press");
             foreach (WingsClick other in new[] { WingsClick.Refuse, WingsClick.Busy, WingsClick.Native, WingsClick.TakeOff, WingsClick.ActivateThenTakeOff })
                 Assert.True(!WingsAction.HoldsFlight(new WingsPress { Decision = other, From = 3f }), other + " holds nothing");
             int held = 0;

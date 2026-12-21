@@ -2407,6 +2407,21 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             Fails $name { param($r) $s = StageOf $r; $s.controls.effect = $s.toolbarPress.effect } "the controls cell's effect replaced by the toolbar's while its map remains ($name)"
         }
         foreach ($name in 's13-fly-descent-turn-open.solo', 's13-fly-descent-turn-open.cotw') {
+            # A fresh recast can reuse the dispelled effect's raw hash. Move
+            # all the expiry observations together, retaining its own serial.
+            $r = Load $name; $s = StageOf $r
+            $old = [string] $s.expiry.boundEffect; $shared = [string] $s.order.effectToken
+            $serial = Get-EffectSerial $s.expiry $old
+            Assert-That ($serial -and $serial -ne (Get-EffectSerial $s.order $shared)) "expected distinct effect serials on $name"
+            $s.expiry.effects[0] = Field $s.expiry.effects[0] 9 ($shared.Split('#')[1])
+            $s.expiry.boundEffect = $shared
+            $s.expiry.effectSerials.PSObject.Properties.Remove($old)
+            SetSerial $s.expiry $shared $serial
+            $v = Verdict $r
+            Assert-That ($v.passed) "a recycled turn hash with its own serial ($name) failed: $($v.problems -join '; ')"
+            $s.expiry.PSObject.Properties.Remove('effectSerials')
+            Assert-That (-not (Verdict $r).passed) "a repeated hash with no serial proof passed ($name)"
+            Fails $name { param($r) $s = StageOf $r; $s.dispelDescent.boundEffect = $s.expiry.boundEffect } "a dispel detached from its paid order ($name)"
             Fails $name { param($r) $s = StageOf $r; $orderSerial = Get-EffectSerial $s.order ([string] $s.order.effectToken)
                 $s.expiry.effectSerials | Add-Member -NotePropertyName ([string] $s.expiry.boundEffect) -NotePropertyValue ([long] $orderSerial) -Force } "the later effect claiming the paid order's serial under another hash ($name)"
         }
@@ -2803,6 +2818,18 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-Throws { Assert-UnrelatedTransfer 's13-air-read' (Unrelated $roles) $lost } 'spells changed' 'an unrelated spell lost through the save'
         $bad = Unrelated $roles; $bad.toolbar.wizard = @('0|MechanicActionBarSlotItem|potion|bad', '3|FlyCommandSlot|fly|ok')
         Assert-Throws { Assert-UnrelatedTransfer 's13-air-return-read' (Unrelated $roles) $bad } 'shortcuts changed' 'a shortcut no longer usable after the return'
+        $covered = Unrelated $roles; $visible = Unrelated $roles
+        $covered.toolbar.recipient = @('139|MechanicActionBarSlotItem|potion|ok')
+        $covered.flightActions.recipient = [pscustomobject]@{ actions = @('139|Fly command|Fly command: Fly'); count = 1 }
+        $visible.flightActions.recipient = [pscustomobject]@{ actions = @(); count = 0 }
+        $visible.toolbar.recipient = @('139|MechanicActionBarSlotItem|potion|ok')
+        Assert-UnrelatedTransfer 's13-air-absent-write' $covered $visible
+        Assert-UnrelatedTransfer 's13-air-return-read' $visible $covered
+        foreach ($row in '139|MechanicActionBarSlotItem|scroll|ok','') {
+            $visible.toolbar.recipient = @(if ($row) { $row })
+            Assert-Throws { Assert-UnrelatedTransfer 's13-air-absent-write' $covered $visible } 'shortcuts changed' 'lost or changed shortcut under departing overlay'
+            Assert-Throws { Assert-UnrelatedTransfer 's13-air-return-read' $visible $covered } 'shortcuts changed' 'lost or changed shortcut under returning overlay'
+        }
         $gone = Unrelated $roles; $gone.party = @('recipient', 'companion')
         Assert-Throws { Assert-UnrelatedTransfer 's13-air-practice' (Unrelated $roles) $gone } 'party roles' 'a member missing after the load'
         $flyGone = Unrelated $roles; $flyGone.toolbar.recipient = @('0|MechanicActionBarSlotItem|potion|ok'); $flyGone.flightActions.recipient = [pscustomobject]@{ actions = @(); count = 0 }

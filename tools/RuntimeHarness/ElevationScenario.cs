@@ -361,6 +361,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s13-fly-landing")
+            {
+                yield return FlyLanding(flyer);
+                yield break;
+            }
+
             if (scenario == "s13-fly-wrong-icon")
             {
                 yield return FlyWrongIcon(flyer);

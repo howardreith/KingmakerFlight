@@ -2667,8 +2667,8 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     if ($null -ne $dispelSerial -and $null -ne $expirySerial -and (
         $orderToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $dispelToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $orderToken -cne $dispelToken -or
         $expiryToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
-        (Test-SameEffect $order ([string] (Get-RawProperty $order 'effectToken')) $expiry ([string] (Get-RawProperty $expiry 'boundEffect'))) -or
-        [string] (Get-RawProperty $expiry 'boundEffect') -ceq [string] (Get-RawProperty $dispel 'boundEffect'))) {
+        [string] (Get-RawProperty $dispel 'boundEffect') -cne $bound -or
+        (Test-SameEffect $order $bound $expiry ([string] (Get-RawProperty $expiry 'boundEffect'))))) {
         $p += 'descent turn: the paid order, its dispelled flight and the subsequent flight do not reconcile (one source token per flight, the recast another flight on another effect)'
     }
     # A compulsory move goes on (Codex R9-F1 of stage C). No native compulsory move of an airborne flyer could be produced
@@ -2854,6 +2854,37 @@ function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     }
     if (-not ([string] (Get-RawProperty $Record 'optionRestored')).StartsWith('restored to False')) { $p += 'ordinary: the option was not restored' }
     return $p
+}
+
+# F2. The movement spent is read back from the turn, independent of the order's quote.
+function Get-FlyLandingProblems($Record, [bool] $Cotw) {
+    $actor = [string](Get-RawProperty $Record 'actor')
+    if (-not $actor) { return @('landing: missing actor') }
+    foreach ($source in 'spell','wings') {
+        $buff = if ($source -eq 'wings') { 'BuffWingsDraconicRed' } elseif ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+        $rise = if ($source -eq 'spell') { 2 } else { 1 }
+        foreach ($action in 'plain','cancel','click','hold') {
+            $name = "$source-$action"
+            $c = Get-RawProperty $Record $name
+            $missing = @('flightSource','sourceAfter','route','quote','startHeight','target','pending','along','heightAtPress','available','pressed','handled','heightAtArrival','heightAfter','settlements','supersessions','spentMetres','distanceLeft','lastOrder' | Where-Object { $null -eq (Get-RawProperty $c $_) })
+            if ($missing.Count) { "landing $name missing $missing"; continue }
+            $held = $action -eq 'hold'
+            $end = if ($held) { $c.heightAtPress } else { 8.5 }
+            $clicks = if ($action -eq 'click') { 1 } else { 0 }
+            if (-not (Test-AirSourceToken $c.flightSource $buff) -or $c.sourceAfter -cne $c.flightSource -or
+                (Get-OptionalValue $c @('commit','committed')) -ne 1 -or [math]::Abs($c.route - 3) -gt 0.15 -or
+                [math]::Abs($c.startHeight - 7.5) -gt 0.02 -or [math]::Abs($c.target - 8.5) -gt 0.02 -or
+                [math]::Abs($c.quote - $c.route - $rise) -gt 0.03) { "landing $name wrong source or climb" }
+            if (-not $c.pending -or $c.along -lt $c.route * 0.49 -or $c.along -gt $c.route * 0.8 -or
+                $c.heightAtPress -lt 7.8 -or $c.heightAtPress -gt 8.3 -or ($c.available -ge $c.heightAtPress / $rise) -ne $held -or
+                $c.pressed -ne ($action -ne 'plain') -or ($c.pressed -and -not (Get-RawProperty $c 'released')) -or
+                $c.handled -ne $clicks -or ($clicks -and [string](Get-RawProperty $c 'click') -cnotmatch ('^' + [regex]::Escape($actor) + '\|Land\|.*not enough movement'))) { "landing $name wrong budget or pointer outcome" }
+            if ($c.supersessions -ne 0 -or $c.settlements -ne 1 -or $c.distanceLeft -gt 0.18 -or
+                [math]::Abs($c.heightAtArrival - $end) -gt 0.08 -or [math]::Abs($c.heightAfter - $end) -gt 0.08 -or
+                ($c.lastOrder -cmatch 'held the height') -ne $held -or
+                [math]::Abs($c.spentMetres - $c.route - ($end - 7.5) * $rise) -gt 0.18) { "landing $name wrong arrival, settlement or charge" }
+        }
+    }
 }
 
 # Pro's W1 of Sprint 13: the wrong-icon presses read from their own measurements. Each wrong press was made halfway, the
@@ -3655,6 +3686,7 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             }
         }
         's13-fly-play-open' { $problems += @(Get-FlyPlayProblems (Get-StageRecord $Result 'fly-play') $cotw) }
+        's13-fly-landing-open' { $problems += @(Get-FlyLandingProblems (Get-StageRecord $Result 'fly-landing') $cotw) }
         's13-fly-wrong-icon-open' { $problems += @(Get-FlyWrongIconProblems (Get-StageRecord $Result 'fly-wrong-icon') $cotw) }
         's13-fly-budget-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $false) }
         's13-fly-budget-pilot-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $true) }
@@ -5422,6 +5454,11 @@ $script:RequiredChecks = @{
         'fly ui panel: a Confirm press held' = 1
     }
     # Pro's W1 of Sprint 13: a press on the other source's action holds nothing; the right source's still holds.
+    's13-fly-landing-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly landing setup:' = 1; 'fly landing climb:' = 8
+    }
     's13-fly-wrong-icon-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
