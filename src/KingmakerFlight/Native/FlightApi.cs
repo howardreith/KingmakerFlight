@@ -740,6 +740,8 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static float[] AimPreviewLive => FlightAim.PreviewLive;
 
+        public static float[] AimPreviewGuide => FlightAim.PreviewGuide;
+
         public static float[] AimOrderMarkerLive => FlightAim.OrderMarkerLive;
 
         public static float[] AimRouteLineLive => Flatten(FlightAim.RouteLineLive);

@@ -2816,6 +2816,7 @@ namespace KingmakerFlight.Native
         // The quiet cue for an aim nothing has decided yet (its route still being found, or no change asked): neither the
         // legal green nor the refusal's red, so a routine refresh never flashes either colour (Sprint 08).
         private static readonly Color Neutral = new Color(0.86f, 0.9f, 0.92f, 0.6f);
+        private static readonly Color HeightGuide = new Color(0.28f, 1f, 0.39f, 0.95f);
 
         private static Color ColourOf(AimShown shown) => shown == AimShown.Allowed ? Legal : shown == AimShown.Neutral ? Neutral : Refused;
 
@@ -2897,6 +2898,13 @@ namespace KingmakerFlight.Native
                 return live.ToArray();
             }
 
+            public float[] Guide()
+            {
+                if (Points(vertical) != 2) return null;
+                Color a = vertical.startColor, b = vertical.endColor;
+                return new[] { a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a, vertical.startWidth, vertical.endWidth };
+            }
+
             private static int Points(LineRenderer line) => line != null && line.enabled && line.gameObject.activeInHierarchy ? line.positionCount : 0;
 
             private static Vector3 Centre(LineRenderer line)
@@ -2923,7 +2931,8 @@ namespace KingmakerFlight.Native
                 Endpoint = ground + Vector3.up * height;
                 Colour = colour;
                 Paint(footprint, colour, AimPreview.FootprintOpacity);
-                Paint(vertical, colour, AimPreview.VerticalOpacity);
+                // Height remains readable while the neutral ring awaits a route, including party slots.
+                Paint(vertical, colour == Refused ? Refused : HeightGuide, AimPreview.VerticalOpacity);
                 Paint(ring, colour, 1f);
                 Circle(footprint, ground + Vector3.up * 0.05f, 0.45f);
                 vertical.positionCount = 2;
@@ -3136,6 +3145,7 @@ namespace KingmakerFlight.Native
         /// whatever the aim's own state says; null when the marker does not exist. And the route line's points as drawn.
         /// </summary>
         public static float[] PreviewLive => previewMarker?.Live();
+        public static float[] PreviewGuide => PreviewDrawn ? previewMarker.Guide() : null;
 
         public static float[] OrderMarkerLive => confirmationMarker?.Live();
 

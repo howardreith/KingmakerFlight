@@ -4238,6 +4238,15 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         foreach ($tick in $sweep) {
             if ($tick.drawn -isnot [bool] -or !$tick.drawn -or $tick.state -cne 'neutral' -or $tick.label -match 'finding|checking the route' -or
                 (Read-FlightNumber $tick 'searches') -ne 0) { throw 'unstable sweep' }
+            $guide = Get-SpellArray $tick 'guide'
+            if ($null -eq $guide -or $guide.Count -ne 10) { throw 'missing altitude guide' }
+            foreach ($i in 0..9) {
+                $sample = [pscustomobject]@{ channel = $guide[$i] }
+                $value = Read-FlightNumber $sample 'channel'
+                $low = @(0,.90,0,.10,0,.90,0,.10,.01,.01)[$i]
+                $high = @(.45,1,.50,1,.45,1,.50,1,.022,.022)[$i]
+                if ($value -lt $low -or $value -gt $high) { throw 'altitude guide is not thin and green' }
+            }
         }
         if ((Read-FlightNumber $Record 'orders') -ne 2 -or (Read-FlightNumber $Record 'legAtReversal') -ne 1 -or
             (Read-FlightNumber $Record 'outbound') -le .75 -or (Read-FlightNumber $Record 'returnMiss') -ge .4) { throw 'missing reversal' }

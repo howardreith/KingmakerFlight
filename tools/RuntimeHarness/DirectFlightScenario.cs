@@ -71,6 +71,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return null;
                 if (i % 3 == 0) yield return sweep.Capture();
                 sweepFrames.Add(new JObject { ["drawn"] = product.AimPreviewDrawn, ["label"] = product.AimLabel,
+                    ["guide"] = new JArray(product.AimPreviewGuide ?? new float[0]),
                     ["state"] = product.AimDrawnState, ["searches"] = product.AimRouteRequests - start });
                 if (product.AimDrawnRefused) red++;
                 string label = product.AimLabel ?? "";

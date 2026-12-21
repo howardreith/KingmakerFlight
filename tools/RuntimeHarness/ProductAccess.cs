@@ -712,6 +712,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The markers and the route line as their line renderers draw them now (FlightApi.AimPreviewLive and its siblings).</summary>
         public float[] AimPreviewLive => (float[])api.GetProperty("AimPreviewLive").GetValue(null, null);
+        public float[] AimPreviewGuide => (float[])Static("AimPreviewGuide");
 
         public float[] AimOrderMarkerLive => (float[])api.GetProperty("AimOrderMarkerLive").GetValue(null, null);
 
