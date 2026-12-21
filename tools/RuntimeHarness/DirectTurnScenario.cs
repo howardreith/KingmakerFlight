@@ -7,6 +7,10 @@ using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
+using Kingmaker.EntitySystem.Stats;
+using Kingmaker.RuleSystem;
+using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.Abilities;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
@@ -313,8 +317,71 @@ namespace KingmakerFlight.RuntimeHarness
             Check("direct turn redirect: level handoff before climb endpoint and one interrupted charge", redirected, row);
             if (!redirected) yield break;
             if (!pilot) yield return TimedKeyReceipts(a, turn, row);
+            float landingFrom = a.FlyHeight;
+            float seconds = turn.GetRemainingTime();
+            int paidOrders = product.Settlements;
             row["land"] = Outcome(a, "land")?.Accepted == true;
-            yield return Seconds(4f);
+            if (spell && !pilot)
+            {
+                // The original turn already demonstrated a full paid landing. Interrupt this one.
+                limit = Time.realtimeSinceStartup + 3f;
+                while (a.FlyHeight > landingFrom * .65f && Time.realtimeSinceStartup < limit) yield return null;
+                var loss = new JObject { ["from"] = landingFrom, ["at"] = a.FlyHeight, ["rule"] = "RuleDispelMagic, no check, self" };
+                row["loss"] = loss;
+                var pointAtLoss = GroundOf(a);
+                loss["bound"] = product.SourcedFlightOf(a);
+                loss["paid"] = (seconds - turn.GetRemainingTime()) * speed;
+                loss["success"] = effect != null && ReferenceEquals(effect, product.BoundSourceBuff(a))
+                    && Rulebook.Trigger(new RuleDispelMagic(a, a, effect, RuleDispelMagic.CheckType.None, StatType.Unknown)).Success;
+                yield return Frames(2);
+                loss["descending"] = product.FlyDescending(a);
+                loss["slot"] = FlyUiState(FlyUiSlot(a));
+                loss["shown"] = product.FlyCommandShown(a);
+                loss["click"] = product.ClickFlyCommand(a);
+                loss["during"] = a.FlyHeight;
+                var drift = new JArray();
+                loss["path"] = drift;
+                limit = Time.realtimeSinceStartup + 5f;
+                while (Time.realtimeSinceStartup < limit && product.FlyDescending(a))
+                {
+                    yield return new WaitForEndOfFrame();
+                    drift.Add(SampleHeight(a, pointAtLoss));
+                    if (drift.Count % 3 == 0) yield return clip.Capture();
+                }
+                yield return Frames(5);
+                loss["finalPaid"] = (seconds - turn.GetRemainingTime()) * speed;
+                loss["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
+                loss["settlements"] = product.Settlements - paidOrders;
+                loss["after"] = product.FlyCommandShown(a);
+                loss["released"] = FlyUiSlot(a) == null && product.SourcedFlightOf(a) == null && wings.IsOn;
+                Check("direct dispel: an earned landing charge followed by protected drift",
+                    (bool)loss["success"] && (bool)loss["descending"] && (bool)loss["released"]
+                    && ((string)loss["click"] ?? "").Contains("drifting down"), loss);
+            }
+            else
+            {
+                yield return Seconds(4f);
+                if (spell && LandedState(a))
+                {
+                    // Remove the selected effect in the frame that accepted its takeoff, with Wings still active.
+                    var loss = new JObject { ["rule"] = "RuleDispelMagic, no check, self" };
+                    row["loss"] = loss;
+                    seconds = turn.GetRemainingTime();
+                    loss["click"] = product.ClickFlyCommand(a);
+                    loss["submitted"] = product.AimLegCount;
+                    loss["at"] = a.FlyHeight;
+                    loss["success"] = effect != null && ReferenceEquals(effect, FlyBuffOn(a))
+                        && Rulebook.Trigger(new RuleDispelMagic(a, a, effect, RuleDispelMagic.CheckType.None, StatType.Unknown)).Success;
+                    float highest = 0f;
+                    for (int frame = 0; frame < 20; frame++) { yield return null; highest = Mathf.Max(highest, a.FlyHeight); }
+                    loss["peak"] = highest;
+                    loss["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
+                    loss["paid"] = (seconds - turn.GetRemainingTime()) * speed;
+                    loss["released"] = product.SourcedFlightOf(a) == null && FlyBuffOn(a) == null && product.AimLegCount == 0 && wings.IsOn;
+                    Check("direct dispel: no fallback to Wings before first acquisition",
+                        (bool)loss["success"] && (int)loss["submitted"] == 1 && highest == 0f && (bool)loss["released"], loss);
+                }
+            }
             row["grounded"] = LandedState(a);
             Check("direct moving turn: voluntary landing preserves Wings", LandedState(a) && wings.IsOn, row);
         }

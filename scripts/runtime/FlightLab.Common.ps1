@@ -4136,6 +4136,28 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 $height = Read-FlightNumber $frame 'height'
                 if ($height -gt $handoff + .001) { throw 'climb continued after handoff' }
             }
+            if ($spell) {
+                $loss = Get-RawProperty $m 'loss'
+                foreach ($flag in 'sameTurn','success','released') {
+                    $value = Get-RawProperty $loss $flag
+                    if ($value -isnot [bool] -or !$value) { throw "missing spell loss $flag" }
+                }
+                $at = Read-FlightNumber $loss 'at'
+                $paid = Read-FlightNumber $loss 'paid'
+                if ($pilot) {
+                    if ($loss.click -cnotmatch '\|TakeOff\|' -or (Read-FlightNumber $loss 'submitted') -ne 1 -or
+                        $at -ne 0 -or (Read-FlightNumber $loss 'peak') -ne 0 -or $paid -ne 0) { throw 'pre-launch dispel switched source or charged' }
+                } else {
+                    $during = Read-FlightNumber $loss 'during'
+                    if ($loss.bound -cne $m.bound -or $loss.descending -isnot [bool] -or !$loss.descending -or
+                        $loss.slot.iconIsSpells -isnot [bool] -or !$loss.slot.iconIsSpells -or $loss.slot.type -cne 'FlyCommandSlot' -or
+                        $loss.shown -cnotmatch 'drifting down' -or $loss.click -cnotmatch '\|Busy\|.*drifting down' -or $null -ne $loss.after -or
+                        $paid -le 0 -or $at -le $during -or $during -le 0 -or (Read-FlightNumber $loss 'settlements') -ne 1 -or
+                        [math]::Abs((Read-FlightNumber $loss 'finalPaid') - $paid) -gt .001 -or
+                        [math]::Abs(((Read-FlightNumber $loss 'from') - $at) / 2 - $paid) -gt .005 -or
+                        !(Test-FlightFrameRange (Get-SpellArray $loss 'path') $at 0)) { throw 'paid landing did not transfer to free protected descent' }
+                }
+            }
             if (!$pilot) {
                 $keys = Get-SpellArray $m 'keys'
                 if ($null -eq $keys -or $keys.Count -ne 3) { throw 'missing timed keys' }

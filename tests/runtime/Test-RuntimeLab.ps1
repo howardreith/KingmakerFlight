@@ -3362,6 +3362,16 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     $moving.keys += [pscustomobject]@{ case=$case; from=2; end=(2+$delta); paid=[math]::Abs(2*$delta); left=3; sameTurn=$true
                         settlements=1; later=$message; message=$message }
                 }
+                if ($spell) {
+                    $loss = if ($pilot) {
+                        [pscustomobject]@{ sameTurn=$true; success=$true; released=$true; click='A|TakeOff|ok'; submitted=1; at=0; peak=0; paid=0 }
+                    } else {
+                        [pscustomobject]@{ sameTurn=$true; success=$true; released=$true; bound='one'; descending=$true; at=1.2; during=1; from=2
+                            slot=[pscustomobject]@{iconIsSpells=$true;type='FlyCommandSlot'}; shown='drifting down'; click='A|Busy|drifting down'; after=$null
+                            settlements=1; paid=.4; finalPaid=.4; path=@((New-TurnHeight 1 .5),(New-TurnHeight 2 0)) }
+                    }
+                    Add-Member -InputObject $moving -NotePropertyName loss -NotePropertyValue $loss
+                }
                 Add-Member -InputObject $row -NotePropertyName moving -NotePropertyValue $moving
                 $problems = @(Get-DirectMovementProblems $scenario $row)
                 Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
@@ -3370,6 +3380,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
                     { $bad.moving.travel[1].height=4.5 }, { $bad.moving.sameSource=$false }, { $bad.moving.withheld=0 },
                     { $bad.moving.releasedHeight=$bad.moving.delayHeight },
+                    { if (!$spell) { $bad.moving.orders=3 } elseif ($pilot) { $bad.moving.loss.paid=.01 } else { $bad.moving.loss.finalPaid=1 } },
+                    { if (!$spell) { $bad.moving.settlements=0 } elseif ($pilot) { $bad.moving.loss.peak=.5 } else { $bad.moving.loss.click=$null } },
                     { if ($pilot) { $bad.moving.previews=0 } else { $bad.moving.keys[1].message='earlier' } },
                     { if ($pilot) { $bad.moving.miss=2 } else { $bad.moving.keys[2].paid=2 } },
                     { $bad.charges[1].before++ }, { $bad.charges[2].after-- }, { $bad.charges[0].sameTurn = $false })) {
