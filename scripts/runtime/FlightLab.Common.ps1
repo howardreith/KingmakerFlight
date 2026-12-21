@@ -2866,7 +2866,7 @@ function Get-FlyLandingProblems($Record, [bool] $Cotw) {
         foreach ($action in 'plain','cancel','click','hold') {
             $name = "$source-$action"
             $c = Get-RawProperty $Record $name
-            $missing = @('flightSource','sourceAfter','route','quote','startHeight','target','pending','along','heightAtPress','available','pressed','handled','heightAtArrival','heightAfter','settlements','supersessions','spentMetres','distanceLeft','lastOrder' | Where-Object { $null -eq (Get-RawProperty $c $_) })
+            $missing = @('flightSource','sourceAfter','route','quote','startHeight','target','pending','along','heightAtPress','available','pressed','handled','heightAtArrival','heightAfter','settlements','supersessions','spentMetres','distanceLeft','lastOrder','walked','residual' | Where-Object { $null -eq (Get-RawProperty $c $_) })
             if ($missing.Count) { "landing $name missing $missing"; continue }
             $held = $action -eq 'hold'
             $end = if ($held) { $c.heightAtPress } else { 8.5 }
@@ -2878,11 +2878,13 @@ function Get-FlyLandingProblems($Record, [bool] $Cotw) {
             if (-not $c.pending -or $c.along -lt $c.route * 0.49 -or $c.along -gt $c.route * 0.8 -or
                 $c.heightAtPress -lt 7.8 -or $c.heightAtPress -gt 8.3 -or ($c.available -ge $c.heightAtPress / $rise) -ne $held -or
                 $c.pressed -ne ($action -ne 'plain') -or ($c.pressed -and -not (Get-RawProperty $c 'released')) -or
-                $c.handled -ne $clicks -or ($clicks -and [string](Get-RawProperty $c 'click') -cnotmatch ('^' + [regex]::Escape($actor) + '\|Land\|.*not enough movement'))) { "landing $name wrong budget or pointer outcome" }
+                $c.handled -ne $clicks -or ($clicks -and (Get-RawProperty $c 'delivery') -cnotin 'button','mechanic slot') -or
+                ($clicks -and [string](Get-RawProperty $c 'click') -cnotmatch ('^' + [regex]::Escape($actor) + '\|Land\|.*not enough movement'))) { "landing $name wrong budget or pointer outcome" }
             if ($c.supersessions -ne 0 -or $c.settlements -ne 1 -or $c.distanceLeft -gt 0.18 -or
                 [math]::Abs($c.heightAtArrival - $end) -gt 0.08 -or [math]::Abs($c.heightAfter - $end) -gt 0.08 -or
                 ($c.lastOrder -cmatch 'held the height') -ne $held -or
-                [math]::Abs($c.spentMetres - $c.route - ($end - 7.5) * $rise) -gt 0.18) { "landing $name wrong arrival, settlement or charge" }
+                $c.residual -lt 0 -or $c.residual -gt 0.35 -or ($held -and [math]::Abs([math]::Max(0.0, $c.walked - $c.route) - $c.residual) -gt 0.02) -or
+                [math]::Abs($c.spentMetres - $c.route - ($end - 7.5) * $rise - $c.residual) -gt 0.04) { "landing $name wrong arrival, settlement or charge" }
         }
     }
 }

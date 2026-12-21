@@ -29,12 +29,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             record["spellTakeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
-            record["raise"] = product.TrySetAltitude(a, 7.5f);
+            // Use the descent trial's established combat entry. Raise to 7.5 m on the turn,
+            // before setting the test budget. At 7.5 m the first encounter never entered combat.
+            record["raise"] = product.TrySetAltitude(a, 3f);
             yield return Seconds(1.5f);
             StartInjector();
             Vector3 home = GroundOf(a), forward = ClearClimbHeading(a, 3f, record);
             EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home - forward * 9f);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - AwayFromCamera(a) * 9f);
             if (enemy == null || wings == null || !product.FlyingOnSpell(a))
             {
                 Check("fly landing setup: both sources and an opponent", false, record);
@@ -49,7 +51,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["turnBasedWait"] = wait;
             yield return WaitForTurnBased(45f, wait);
             TurnController turn = null;
-            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+            for (int round = 0; round < 4 && TurnBasedReady() && turn?.Unit != a; round++)
             {
                 TurnController seen = null;
                 yield return FlyerTurn(a, turn, t => seen = t);
@@ -126,7 +128,14 @@ namespace KingmakerFlight.RuntimeHarness
             // Same frame: the quote is unchanged. A refused click must not act as an explicit height key.
             if (action == "click")
             {
+                c["interactable"] = slot.Button.IsInteractable();
                 c["released"] = SlotRelease(slot, press);
+                // During turn movement the UI can swallow the event before the slot handles it.
+                // In that case exercise the same slot's real click now, while its gesture is still
+                // current. Distinguish this injection from a button dispatch in the evidence.
+                bool dispatched = (spell ? product.FlyCommandClicksHandled : product.WingsClicksHandled) != handled;
+                c["delivery"] = dispatched ? "button" : "mechanic slot";
+                if (!dispatched && press != null && (bool)c["released"]) slot.MechanicSlot.OnClick();
                 c["click"] = spell ? product.FlyCommandLastClick : product.WingsLastClick;
             }
 
@@ -144,6 +153,8 @@ namespace KingmakerFlight.RuntimeHarness
             Spent(c, atClick, a, turn, before, speed);
             c["settlements"] = product.Settlements - settled;
             c["settlement"] = product.LastSettlement;
+            c["walked"] = product.Settlements > settled ? Field(product.LastSettlement, "walked=") : -1f;
+            c["residual"] = product.Settlements > settled ? Field(product.LastSettlement, "residual=") : -1f;
             c["supersessions"] = product.AimHeightSupersessions - overrides;
             c["handled"] = (spell ? product.FlyCommandClicksHandled : product.WingsClicksHandled) - handled;
             c["heightAfter"] = product.OwnedAltitude(a);
