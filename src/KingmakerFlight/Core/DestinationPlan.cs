@@ -24,6 +24,13 @@ namespace KingmakerFlight.Core
         private bool sampled;
         private float pointerX, pointerY;
         public bool Explicit { get; private set; }
+
+        // A quick combat click can return a price for a level redirect. It needs a
+        // second click even in the default mouse mode. This never pins a height.
+        private bool offered;
+        public bool NeedsDecision => Explicit || offered;
+        public void OfferTerms() => offered = true;
+        public void ChangePoint() => offered = false;
         public float Height { get; private set; }
 
         private readonly long flight;
@@ -114,7 +121,7 @@ namespace KingmakerFlight.Core
             sampled = true;
         }
 
-        public bool OwnsCancel(bool pending) => Explicit || pending;
+        public bool OwnsCancel(bool pending) => NeedsDecision || pending;
         public bool AcceptsEnter(bool shownAllowed, bool editedThisPoll) => Explicit && shownAllowed && !editedThisPoll;
     }
 

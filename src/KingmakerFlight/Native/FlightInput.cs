@@ -101,6 +101,10 @@ namespace KingmakerFlight.Native
             {
                 lines.Add(AimGesture.HintWaiting);
             }
+            else if (keyHints && FlightAim.DestinationDecision && !FlightAim.DestinationExplicit)
+            {
+                lines.Add("Check the current price · Click to fly · Esc to cancel");
+            }
             else if (keyHints && FlightAim.DestinationMode && FlightAim.Aiming)
             {
                 lines.Add(FlightAim.DestinationExplicit ? "Click or Enter to fly · Esc to cancel" : "Click to fly · Ctrl + mouse to set height");

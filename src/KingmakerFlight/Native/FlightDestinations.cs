@@ -15,6 +15,7 @@ namespace KingmakerFlight.Native
         internal static bool DestinationReady => DestinationPlan.Available(Ready, DestinationBindings.Ready);
         internal static bool DestinationMode => Main.Settings.DestinationControls && DestinationReady;
         internal static bool DestinationExplicit => aim?.Destination?.Explicit == true;
+        internal static bool DestinationDecision => aim?.Destination?.NeedsDecision == true;
         private static long nextDestinationGeneration;
         private static bool needNeutral;
         private static bool waitForIntent;
@@ -168,7 +169,7 @@ namespace KingmakerFlight.Native
             if (flyer == null) return true;
             if (input.ModifierHeld && (editingBlocked || needNeutral)) return true;
             if (aim != null && !MatchesDestination(flyer)) return true;
-            bool edit = MatchesDestination(flyer) && aim.Destination.Explicit && !aim.CommitRequested;
+            bool edit = MatchesDestination(flyer) && aim.Destination.NeedsDecision && !aim.CommitRequested;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
             if (!GroupSelected && !DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
                 && !CommitPending)
@@ -251,7 +252,7 @@ namespace KingmakerFlight.Native
             }
             float nudge = pageRepeat.Read(input.PageSteps, input.PageDirection, Time.unscaledDeltaTime);
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
-            if (!GroupSelected && !DestinationMode && !pilot && !pin && !resolved && !DestinationExplicit) { Clear(null); return false; }
+            if (!GroupSelected && !DestinationMode && !pilot && !pin && !resolved && !DestinationDecision) { Clear(null); return false; }
             float height = FlightApi.OwnedAltitude(flyer).Value;
             var plan = aim?.Destination ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn());
             bool startHere = plan.StartOverFlyer(nudge != 0f);
@@ -274,6 +275,8 @@ namespace KingmakerFlight.Native
                     aim.SnappedPoint.y - (flyer.Position.y - height)))))
             {
                 if (!point.HasValue) return false;
+                if (aim == null || (aim.DestinationPoint - point.Value).sqrMagnitude > .0001f)
+                    plan.ChangePoint();
                 Start(flyer, point.Value, plan, startHere);
             }
             float target = plan.Explicit ? plan.Height : height;
@@ -359,6 +362,7 @@ namespace KingmakerFlight.Native
                     (!state.VerticalOnly && !SameRoute(state.FoundRoute, state.ShownFoundRoute))))
                 {
                     state.Approval = null;
+                    state.Destination.OfferTerms();
                     state.QuoteShown = true;
                     Draw();
                     FlightInput.ShowMessage("Check the movement cost and click again to fly.");

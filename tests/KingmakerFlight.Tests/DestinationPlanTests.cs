@@ -4,6 +4,24 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void AnUnseenLevelRedirectPriceNeedsAnotherClickWithoutPinningTheOldAltitude()
+        {
+            var plan = new DestinationPlan(1.37f);
+            Assert.True(!plan.NeedsDecision && !plan.OwnsCancel(false), "default native level move");
+            plan.OfferTerms();
+            Assert.True(plan.NeedsDecision && plan.OwnsCancel(false), "price survives until confirmed or cancelled");
+            Assert.True(!plan.Explicit && !plan.AcceptsEnter(true, false), "the offer never enables experimental editing");
+            Assert.Near(1.61f, plan.AtHandoff(1.61f), "live height from the earlier climb");
+            Assert.True(!plan.ForMember(3.5f, 1, "fly", null).NeedsDecision, "no shared approval");
+            plan.ChangePoint();
+            Assert.True(!plan.NeedsDecision && !plan.OwnsCancel(false), "unrelated clicks return to native movement");
+            plan.Pin(1.61f, 200, 300);
+            plan.Release(200, 300);
+            plan.OfferTerms();
+            plan.ChangePoint();
+            Assert.True(plan.NeedsDecision && plan.Explicit && plan.OwnsCancel(false), "a real edit still follows the cursor");
+        }
+
         public static void SustainedEditorInputPreservesTheFractionAndNeedsItsOwnPress()
         {
             var repeat = new HeightRepeat();

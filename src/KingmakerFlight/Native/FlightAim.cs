@@ -274,7 +274,7 @@ namespace KingmakerFlight.Native
             bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && IsOwnList(waiting.Unit, commands);
             OrderMarker marker = orderMarker;
             bool confirmed = marker != null && IsOwnList(marker.Unit, commands);
-            bool explicitPreview = (waiting?.Pad == true || waiting?.Destination?.Explicit == true) && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
+            bool explicitPreview = (waiting?.Pad == true || waiting?.Destination?.NeedsDecision == true) && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
             bool cross = OffFloor && IsOwnList(padUnit, commands);
             if (!click && !explicitPreview && !cross && legs.Count == 0 && !confirmed) return;
             if (cross || (explicitPreview && waiting.Pad)) EndPadAim();
