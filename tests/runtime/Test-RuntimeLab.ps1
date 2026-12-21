@@ -3395,6 +3395,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             previews = 0; executionSearches = 2
             below = [pscustomobject]@{ pixels = 3; pressed = $true; released = $true; drag = $false; box = $false; beforeRelease = 0; held = 0; orders = 1 }
             above = [pscustomobject]@{ pixels = 5; pressed = $true; released = $true; drag = $true; box = $false; beforeRelease = 0; held = 0; orders = 0; changedSelection = $true; pending = $false }
+            wingsStop = @(0,1 | ForEach-Object { [pscustomobject]@{before=[bool]$_; after=[bool]$_; activationOwned=(!$_)
+                grounded=$true; finished=$true; released=$true; submitted=1; clicks=1; height=0; settlements=0 } })
             sweep = @(1..36 | ForEach-Object { [pscustomobject]@{ drawn = $true; label = ''; state = 'neutral'; searches = 0; guide = @(.28,1,.39,.5,.28,1,.39,.5,.018,.018) } }); vertical = @()
             landOn = @((New-DirectFrame 1 1.4),(New-DirectFrame 2 0)); landOff = @((New-DirectFrame 1 1.6),(New-DirectFrame 2 0)) }
         foreach ($option in $false,$true) {
@@ -3411,6 +3413,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $problems = @(Get-DirectMovementProblems 's15-direct-open' $row)
         Assert-That ($problems.Count -eq 0) "valid synthetic flight failed $problems"
         foreach ($change in @({ $bad.sweep[3].searches = 1 }, { $bad.pointerBodies = 0 }, { $bad.vertical[1].samples = @() },
+            { $bad.wingsStop[0].after=$true }, { $bad.wingsStop[1].after=$false }, { $bad.wingsStop[0].submitted=0 },
             { $bad.sweep[4].guide[0]=.86 }, { $bad.sweep[3].guide[9]=.06 }, { $bad.sweep[3].guide=$null },
             { $bad.vertical[4].plainFree=$false }, { $bad.vertical[2].ctrlFree=$false },
             { $bad.vertical[1].pinned=.5 }, { $bad.vertical[5].afterWheel=3.65 },

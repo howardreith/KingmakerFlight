@@ -4242,6 +4242,18 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             return
         }
         if ($Scenario -cne 's15-direct-open') { throw 'unknown scenario' }
+        $stops = Get-SpellArray $Record 'wingsStop'
+        if ($null -eq $stops -or $stops.Count -ne 2) { throw 'missing Wings pre-acquisition stop' }
+        for ($i = 0; $i -lt 2; $i++) {
+            $r = $stops[$i]
+            $flags = @{ before=[bool]$i; after=[bool]$i; activationOwned=(!$i); grounded=$true; finished=$true; released=$true }
+            foreach ($flag in $flags.Keys) {
+                $value = Get-RawProperty $r $flag
+                if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "incorrect Wings stop $flag" }
+            }
+            if ((Read-FlightNumber $r 'submitted') -ne 1 -or (Read-FlightNumber $r 'clicks') -ne 1 -or
+                (Read-FlightNumber $r 'height') -ne 0 -or (Read-FlightNumber $r 'settlements') -ne 0) { throw 'late or duplicate Wings stop' }
+        }
         $native = Get-RawProperty $Record 'nativeLevel'
         foreach ($key in 'native','optionsOff','held','groundMoveMark','groundClickMark') {
             $value = Get-RawProperty $native $key

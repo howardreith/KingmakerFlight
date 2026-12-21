@@ -43,6 +43,13 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
                 if (wings != null && !wings.IsOn) wings.IsOn = true;
+                Select(a);
+                yield return Frames(6);
+                record["wingsSlot"] = EnsureWingsSlot(a, wings);
+                Select(b);
+                yield return Seconds(.5f);
+                Select(a);
+                Game.Instance.UI.SelectionManager.UnselectUnit(b);
                 yield return Seconds(.8f);
             }
             Unarmour(a, record);

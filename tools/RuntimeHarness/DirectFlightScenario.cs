@@ -14,6 +14,50 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
+        private IEnumerator StopWingsBeforeRise(UnitEntityData a, UnitEntityData walker,
+            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility wings, JObject data)
+        {
+            var rows = new JArray();
+            data["wingsStop"] = rows;
+            Select(a);
+            data["wingSlot"] = EnsureWingsSlot(a, wings);
+            Select(walker);
+            yield return Seconds(.6f);
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(walker);
+            yield return Seconds(.6f);
+            foreach (bool preEnabled in new[] { false, true })
+            {
+                wings.IsOn = preEnabled;
+                yield return Seconds(1f);
+                var slot = WingsSlot(a, wings);
+                int clicks = product.WingsClicksHandled, costs = product.Settlements;
+                var row = new JObject { ["before"] = wings.IsOn, ["input"] = "slot down/up/click and selection Stop" };
+                rows.Add(row);
+                row["released"] = SlotRelease(slot, SlotDown(slot));
+                float limit = Time.realtimeSinceStartup + 2f;
+                // TickVertical skips the frame that created the order. Stop on that exact frame.
+                while (product.WingsTakeoffPending(a) && product.AimLegCount == 0 && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                row["submitted"] = product.AimLegCount;
+                row["height"] = a.FlyHeight;
+                row["activationOwned"] = product.WingsTakeoffPending(a);
+                row["click"] = product.WingsLastClick;
+                Game.Instance.UI.SelectionManager.Stop();
+                yield return Seconds(1f);
+                row["after"] = wings.IsOn;
+                row["grounded"] = LandedState(a);
+                row["finished"] = !product.WingsTakeoffPending(a) && product.AimLegCount == 0;
+                row["clicks"] = product.WingsClicksHandled - clicks;
+                row["settlements"] = product.Settlements - costs;
+                bool ok = (bool)row["before"] == preEnabled && (int)row["submitted"] == 1 && (float)row["height"] == 0
+                    && (bool)row["activationOwned"] != preEnabled && wings.IsOn == preEnabled
+                    && (bool)row["grounded"] && (bool)row["finished"] && (int)row["clicks"] == 1;
+                Check("direct Wings Stop: restore just the unacquired activation", ok, row);
+                if (!ok) yield break;
+            }
+        }
+
         // Inject the ambiguous button frame separately from a completed game click. No OS input.
         private IEnumerator DirectFlight(UnitEntityData a, UnitEntityData walker)
         {
@@ -130,6 +174,8 @@ namespace KingmakerFlight.RuntimeHarness
             data["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "direct.gif"));
             data["trace"] = new JArray(product.AimTrace);
             yield return VerticalPlay(a, input, data);
+            if (LandedState(a) && wing != null)
+                yield return StopWingsBeforeRise(a, walker, wing, data);
             evidence.WriteJson("direct", data);
             Check("direct sweep: no speculative route, refusal or pending caption", (int)data["sweepSearches"] == 0 && red == 0 && captions == 0
                 && (int)data["afterPause"] == 0 && (int)data["previews"] == 0 && (int)data["executionSearches"] >= 2
