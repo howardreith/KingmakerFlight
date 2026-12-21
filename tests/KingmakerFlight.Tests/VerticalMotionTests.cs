@@ -310,6 +310,60 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void RecoveryAfterAnInterruptedLaunchOrTransferNeverBillsTouchdown()
+        {
+            var launch = new Flight(null, 4f);
+            launch.Fly(.5f);
+            launch.Order.Tick(launch.Order.Duration / 2f);
+            launch.Order.Stop();
+            launch.Complete(60);
+            Assert.True(launch.Body.Grounded, "recover low launch");
+            Assert.Near(.25f, launch.Used, "no landing fee for a stopped launch");
+
+            foreach (string interruption in new[] { "transfer", "turn", "failed store" })
+            {
+                var f = new Flight(.5f, 4f);
+                f.Fly(null);
+                f.Order.Tick(f.Order.Duration / 2f);
+                f.Budget.Speed = 2f;
+                f.Order.Tick(.1f);
+                if (interruption == "turn") f.Budget.NextTurn(f.Body.Id);
+                if (interruption == "transfer") f.Order.Transfer();
+                if (interruption == "failed store") f.Body.FailWrites = 1;
+                f.Order.Tick(.1f);
+                Assert.Near(.25f / 3f, f.Order.SpentSeconds, interruption);
+                if (interruption != "failed store") continue;
+                f.Controller.Tick();
+                f.Order.Tick(.1f);
+                Assert.Near(.5f / 3f, f.Order.SpentSeconds, "one payment after the confirmed retry");
+            }
+        }
+
+        public static void LowPaidLandingSettlesTheAvailableOriginalTurnBalance()
+        {
+            var f = new Flight(.5f, .5f);
+            f.Fly(null);
+            f.Order.Tick(f.Order.Duration / 2f);
+            Assert.Near(.25f, f.Body.NativeHeight, "inside the final half metre");
+            Assert.Near(.25f, f.Used, "partial charge");
+            f.Budget.Spend(f.Body.Id, .05f / f.Budget.Speed);
+            f.Complete(60);
+            Assert.True(f.Body.Grounded, "safe touchdown");
+            Assert.Near(.45f, f.Used, "only the available landing balance");
+            Assert.Near(0f, f.Budget.Remaining, "the independent spend stands");
+        }
+
+        public static void LowPaidLandingWithSpeedChangeChargesTheOriginalQuote()
+        {
+            var f = new Flight(.5f, 4f);
+            f.Fly(null);
+            f.Order.Tick(f.Order.Duration / 2f);
+            f.Budget.Speed = 6f;
+            f.Complete(60);
+            Assert.True(f.Body.Grounded, "touchdown");
+            Assert.Near(.5f / 3f, f.Order.SpentSeconds, "original speed and price");
+        }
+
         public static void ADeferredLandingCannotBillAnotherTurnOrLostSourceOrOverdraw()
         {
             foreach (string loss in new[] { "turn", "source", "debit", "writer" })

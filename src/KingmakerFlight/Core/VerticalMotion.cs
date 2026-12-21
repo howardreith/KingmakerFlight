@@ -113,7 +113,10 @@ namespace KingmakerFlight.Core
         private void TouchDown()
         {
             touchdown = controller.Find(body.Id);
-            if (!recovering && Quote.Charged && SameTurn)
+            // A low voluntary landing still owes its original-turn remainder
+            // when a speed change or independent debit forces contact. An
+            // interrupted launch or a protected transfer never earns this fee.
+            if (Landing && Quote.Charged && SameTurn && OwnsTransition)
                 remainder = new DescentCharge(budget, body.Id, Math.Max(0f, Quote.CostSeconds - progressSpent));
             bool done = controller.Land(body, remainder, out string refusal);
             if (done || touchdown?.Releasing != null) ObserveTouchdown();
