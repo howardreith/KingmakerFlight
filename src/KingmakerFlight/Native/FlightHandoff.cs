@@ -79,7 +79,9 @@ namespace KingmakerFlight.Native
             var approval = state.Approval.Value;
             if (state.Destination == null) return approval.Refusal(quote, height, state.HeightInstructed);
             bool advancing = Continuing(state);
-            if (state.ApprovedOwner != null && !advancing) return AimApproval.OrderChanged;
+            if (!advancing && (state.ApprovedOwner != null ||
+                (state.VerticalOnly && (state.Unit.Position - state.ShownFrom).To2D().magnitude > .05f)))
+                return AimApproval.OrderChanged;
             return approval.RedirectRefusal(quote, height, state.HeightInstructed, advancing, !state.Destination.Explicit);
         }
 

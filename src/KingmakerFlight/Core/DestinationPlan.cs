@@ -25,6 +25,15 @@ namespace KingmakerFlight.Core
         private float pointerX, pointerY;
         public bool Explicit { get; private set; }
         public bool OverFlyer { get; private set; }
+        private bool stickMark;
+
+        // Stick input selects a floor mark even when it lands within the
+        // current column. Subsequent height input must not unpin that mark.
+        public void MarkWithStick()
+        {
+            stickMark = true;
+            OverFlyer = false;
+        }
 
         // A quick combat click can return a price for a level redirect. It needs a
         // second click even in the default mouse mode. This never pins a height.
@@ -58,7 +67,7 @@ namespace KingmakerFlight.Core
         public void Nudge(float current, float metres, AltitudeLimits limits)
         {
             if (metres == 0f) return;
-            if (!Explicit) OverFlyer = true;
+            if (!Explicit) OverFlyer = !stickMark;
             Height = Math.Max(limits.Minimum, Math.Min(limits.Maximum,
                 (Explicit ? Height : current) + metres));
             Explicit = true;

@@ -4,6 +4,20 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void PadHeightTracksTheFlyerUntilTheStickSelectsAFloorMark()
+        {
+            var fromHeight = new DestinationPlan(1.37f);
+            fromHeight.Nudge(1.37f, 1, FlightDefaults.Limits);
+            Assert.True(fromHeight.OverFlyer && !fromHeight.NeedsColumnRefresh(true, .6f), "follow beyond half a metre");
+            fromHeight.MarkWithStick();
+            Assert.True(!fromHeight.OverFlyer && fromHeight.NeedsColumnRefresh(true, .6f), "explicit point remains fixed");
+            var fromStick = new DestinationPlan(1.37f);
+            fromStick.MarkWithStick();
+            fromStick.Nudge(1.37f, 1, FlightDefaults.Limits);
+            Assert.True(!fromStick.OverFlyer && fromStick.NeedsColumnRefresh(false, .3f), "stick before D-pad stays fixed");
+            Assert.Near(2.37f, fromStick.Height, "fractional height retained");
+        }
+
         public static void OnlyTheConsumedControlPressAndSelectionSuppressASecondClick()
         {
             var click = new CtrlClick();

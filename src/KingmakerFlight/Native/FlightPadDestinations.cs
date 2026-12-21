@@ -4,6 +4,7 @@ using Kingmaker.Blueprints.Console;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI._ConsoleUI;
 using Kingmaker.UI._ConsoleUI.InputLayers.InGameLayer;
+using Kingmaker.Utility;
 using KingmakerFlight.Core;
 using UnityEngine;
 
@@ -157,6 +158,8 @@ namespace KingmakerFlight.Native
                 FlightApi.SourcedFlightOf(flyer), CurrentTurn());
             if (pad.Retarget)
             {
+                bool wasFollowing = plan.OverFlyer;
+                plan.MarkWithStick();
                 Vector3? hit = MovePadCursor(flyer, left, height);
                 if (!hit.HasValue)
                 {
@@ -167,7 +170,7 @@ namespace KingmakerFlight.Native
                 else
                 {
                     offFloorPlan = null;
-                    if (aim == null || (aim.DestinationPoint - hit.Value).sqrMagnitude > 0.0001f)
+                    if (aim == null || wasFollowing || (aim.DestinationPoint - hit.Value).sqrMagnitude > 0.0001f)
                         Start(flyer, hit.Value, plan);
                     aim.Search.Motion(Time.unscaledTime);
                 }
@@ -190,6 +193,11 @@ namespace KingmakerFlight.Native
                 aim.QuoteShown = false;
             }
             if (aim == null) return false;
+            Vector3 foot = flyer.Position - Vector3.up * height;
+            if (plan.OverFlyer) aim.Ground = aim.SnappedPoint = aim.DestinationPoint = foot;
+            else if (plan.NeedsColumnRefresh(aim.VerticalOnly,
+                (aim.SnappedPoint - foot).To2D().magnitude, aim.SnappedPoint.y - foot.y))
+                Start(flyer, aim.DestinationPoint, plan);
             aim.Pad = true;
             aim.Target = plan.Explicit ? plan.Height : height;
             input.ConfirmPressed = pad.Confirm && nudge == 0f;

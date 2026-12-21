@@ -689,6 +689,8 @@ namespace KingmakerFlight.Native
                 if (aim.VerticalOnly)
                 {
                     aim.CommitRequested = false;
+                    if (aim.Destination?.OverFlyer == true)
+                        aim.Ground = aim.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
                     Commit(input.Pointer);
                     return;
                 }
@@ -791,6 +793,7 @@ namespace KingmakerFlight.Native
                 // What this click approves: the label as it stood when the button went down. This frame's quote is
                 // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
                 // order is the new one and is not carried out on a click that never saw it (Commit).
+                aim.ShownFrom = fromOnScreen;
                 aim.ApprovedOwner = shownOwner;
                 aim.ApprovedMovement = shownMovement;
                 aim.Search.Recheck(shownOwner, Time.realtimeSinceStartup);
@@ -827,7 +830,6 @@ namespace KingmakerFlight.Native
                 // A plan with a route: the route is found again, and the order is decided once it is back. What is compared
                 // and flown is the route as it was drawn when the click was made, never one found in this frame.
                 aim.ShownRoute = new List<Vector3>(routeOnScreen);
-                aim.ShownFrom = fromOnScreen;
                 aim.ShownFoundRoute = foundOnScreen == null ? null : new List<Vector3>(foundOnScreen);
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
