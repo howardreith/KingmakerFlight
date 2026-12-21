@@ -154,7 +154,8 @@ namespace KingmakerFlight.Native
                 {
                     offFloorPlan = null;
                     if (aim == null || (aim.DestinationPoint - hit.Value).sqrMagnitude > 0.0001f)
-                        Start(flyer, hit.Value, 0f, plan);
+                        Start(flyer, hit.Value, plan);
+                    aim.Search.Motion(Time.unscaledTime);
                 }
             }
             // A miss retains one editable plan. It has no executable endpoint,
@@ -168,9 +169,10 @@ namespace KingmakerFlight.Native
             {
                 if (aim == null)
                 {
-                    Start(flyer, flyer.Position - Vector3.up * height, 0f, plan, true);
+                    Start(flyer, flyer.Position - Vector3.up * height, plan, true);
                 }
                 plan.Nudge(height, nudge, Main.Limits);
+                aim.Search.Motion(Time.unscaledTime);
                 aim.QuoteShown = false;
             }
             if (aim == null) return false;

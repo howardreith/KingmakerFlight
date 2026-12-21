@@ -630,6 +630,7 @@ namespace KingmakerFlight.Native
 
         /// <summary>Route searches the aim has asked the game for since load (every request, first or repeated).</summary>
         public static int AimRouteRequests => FlightAim.RouteRequests;
+        public static int AimPreviewRequests => FlightAim.PreviewRequests;
 
         /// <summary>How the aim's last route search was answered (diagnostics), and the counts by kind since load.</summary>
         public static string AimRouteDelivery => FlightAim.LastRouteDelivery;

@@ -463,7 +463,7 @@ namespace KingmakerFlight.Native
 
             /// <summary>The gesture's accumulated vertical motion (pixels; AimGesture.Advance) and the pointer's last height.</summary>
             public float Offset;
-            public float SettledAt;
+            public readonly RouteWindow Search = new RouteWindow(Time.unscaledTime);
             public Vector2 Pointer;
             public int Refreshes;
             public bool ResumeSearch;
@@ -474,7 +474,7 @@ namespace KingmakerFlight.Native
             public string RouteProblem = AimRoute.Pending;
             public Vector3 RouteFrom;
             public Path Pending;
-            public int RouteRequest;
+            public int RouteRequest => Search.Generation;
 
             /// <summary>How often this search was asked again after another search on the agent took its place (AimRoute.OnUnanswered).</summary>
             public int RouteAskedAgain;
@@ -551,13 +551,15 @@ namespace KingmakerFlight.Native
 
         public static string PreviewLabel => aim == null ? null : LabelText(aim);
 
+        private static bool QuietPreview(AimState state) => state.RouteProblem == AimRoute.Pending
+            || state.RouteProblem == AimRoute.AgentBusy || (!state.Pad && (GroupSelected || state.Quote.Refusal == AimPlan.NothingToDo));
+
+        private static AimShown PreviewColour(AimState state) => QuietPreview(state) ? AimShown.Neutral : AimPlan.Shown(state.Quote);
+
         // The label: the order's quote and, under the pilot, what the end of the turn would need after it.
         private static string LabelText(AimState state)
         {
-            if (!state.Pad && (state.RouteProblem == AimRoute.Pending || state.RouteProblem == AimRoute.AgentBusy
-                || (state.Mode == CombatMode.OutOfCombat && (state.Quote.Allowed || state.Quote.Unsettled))))
-                return state.Destination?.Explicit == true ? state.Target.ToString("0.00") + " m" : "";
-            if (!state.Pad && state.Quote.Refusal == AimPlan.NothingToDo)
+            if (QuietPreview(state) || (!state.Pad && state.Mode == CombatMode.OutOfCombat && (state.Quote.Allowed || state.Quote.Unsettled)))
                 return state.Destination?.Explicit == true ? state.Target.ToString("0.00") + " m" : "";
             if (state.Pad && state.Quote.Refusal == AimPlan.NothingToDo)
                 return state.Target.ToString("0.0") + " m · current height · D-pad up/down to adjust";
@@ -702,14 +704,7 @@ namespace KingmakerFlight.Native
                 // An aim that ends in this frame asks for nothing more and accepts nothing more.
                 if (input.CancelPressed) { Clear("flight order cancelled"); return; }
                 if (!PointerModeDefault()) { Clear("flight order cancelled: ability targeting started"); return; }
-                // A route left unknown because the agent was busy is asked again, a few frames later, while the aim is shaped.
-                if (!aim.VerticalOnly && !aim.Waiting && aim.RouteProblem == AimRoute.AgentBusy && Time.frameCount - aim.RequestedFrame >= AgentBusyRetryFrames)
-                {
-                    RoutesAskedAgain++;
-                    RequestNewRoute();
-                }
-
-                ServeRouteSearch();
+                PreviewRouteWhenStill(aim);
             }
 
             if (aim.CommitRequested)
@@ -787,7 +782,6 @@ namespace KingmakerFlight.Native
             }
 
             float from = FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight;
-            if (!aim.VerticalOnly && !aim.Waiting && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestNewRoute(); // the flyer moved: the route is redone
             // Within those 10 cm the route found is kept, but it is shown, measured and quoted from where the flyer is now.
             // The label on screen as this frame began (drawn last frame) is what a click in this frame was made on.
             AimQuote onScreen = aim.Quote;
@@ -861,7 +855,7 @@ namespace KingmakerFlight.Native
                 // The agent did not take the request (AimRoute.MaxNotTaken): it is repeated from the next frame on.
                 if (Time.frameCount > state.RequestedFrame)
                 {
-                    if (AimRoute.RepeatNotTaken(state.RouteNotTaken))
+                    if (state.CommitRequested && AimRoute.RepeatNotTaken(state.RouteNotTaken))
                     {
                         state.RouteNotTaken++;
                         RoutesAskedAgain++;
@@ -887,25 +881,38 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // A refused click keeps its preview only while the press of Ctrl it was made with is still held. With Ctrl up
-        // there is no aim to go back to, and the pointer (and the camera's edge) are the game's again in this same frame,
-        // not one frame later. A Ctrl that is down again after being released since the click is another press: it
-        // does not bring the old aim back (fourth owner review of Sprint 06: refused while a new press was down, the old
-        // preview took the pointer again and a further click could approve the old destination).
-        /// <summary>Frames between asking again for a route left unknown because the character's agent was busy.</summary>
-        private const int AgentBusyRetryFrames = 10;
+        private static void PreviewRouteWhenStill(AimState state)
+        {
+            if (state.VerticalOnly) return;
+            float now = Time.unscaledTime;
+            if ((state.Unit.Position - state.RouteFrom).To2D().magnitude > .1f)
+            {
+                state.Search.StartMoved(now);
+                state.RouteFrom = state.Unit.Position;
+                state.Route = state.FoundRoute = null;
+                state.Waiting = state.QuoteShown = false;
+                state.Pending = null;
+                state.RouteProblem = AimRoute.Pending;
+            }
+
+            if (state.Waiting) ServeRouteSearch(state);
+            else if (state.Search.PreviewDue(now, true, state.Pad || state.Mode == CombatMode.TurnBased))
+            {
+                if (state.Pad && !state.Unit.Commands.Empty && !legs.ContainsKey(state.Unit.UniqueId)) return;
+                RequestNewRoute();
+            }
+        }
 
         private static void ReleaseUnlessHeld(AimInput input)
         {
             if (aim != null && aim.Destination == null && (!input.ModifierHeld || aim.CtrlReleasedSinceClick)) Clear(null);
         }
 
-        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY, DestinationPlan destination = null, bool ownColumn = false, bool defer = false)
+        private static void Start(UnitEntityData flyer, Vector3 ground, DestinationPlan destination, bool ownColumn = false)
         {
             aim = BuildAim(flyer, ground, destination, ownColumn);
             lastShown = null;
             lastShownReason = null;
-            if (!defer && !aim.VerticalOnly) RequestRoute(aim);
         }
 
         private static AimState BuildAim(UnitEntityData flyer, Vector3 ground, DestinationPlan destination, bool ownColumn)
@@ -932,7 +939,7 @@ namespace KingmakerFlight.Native
                 Destination = destination,
                 DestinationGeneration = destination == null ? 0 : ++nextDestinationGeneration,
                 StartHeight = height,
-                SettledAt = Time.unscaledTime + 0.15f,
+                RouteFrom = flyer.Position,
                 Target = height,
                 Selection = SelectionKey(),
                 Turn = CurrentTurn(),
@@ -955,13 +962,13 @@ namespace KingmakerFlight.Native
         {
             state = state ?? aim;
             state.RouteFrom = state.Unit.Position;
-            state.Route = null;
+            int request = state.Search.Begin();
+            state.Waiting = false;
+            state.Pending = null;
+            state.Route = state.FoundRoute = null;
             state.RequestedFrame = Time.frameCount;
             if (state.Pad && !state.Unit.Commands.Empty && !legs.ContainsKey(state.Unit.UniqueId))
             {
-                state.RouteRequest++;
-                state.Pending = null;
-                state.Waiting = false;
                 state.RouteProblem = AimRoute.AgentBusy;
                 return;
             }
@@ -976,26 +983,21 @@ namespace KingmakerFlight.Native
 
 
             Vector3 destination = state.Ground;
-            // Each request carries its own number: the callback may run inside FindPath itself (before it returns), so the
-            // path object cannot be the key (runs 20261209T004041Z/004232Z: in turn-based combat the route never arrived).
-            int request = ++state.RouteRequest;
-            AimTraceNote(state, "route asked");
+            AimTraceNote(state, state.CommitRequested ? "execution route asked" : "preview route asked");
+            if (!state.CommitRequested) PreviewRequests++;
             RouteRequests++;
             state.Waiting = true;
             state.PendingCompleteFrame = -1;
             Path started = agent.FindPath(destination, path =>
             {
                 routeCallbacks++;
-                if (!SearchOwned(state) || state.RouteRequest != request) { routeCallbacksDiscarded++; return; }
-                if (state.Waiting)
-                {
-                    RoutesAnswered++;
-                    LastRouteDelivery = "answered";
-                }
+                if (!state.Search.Accepts(request, SearchOwned(state), state.Waiting)) { routeCallbacksDiscarded++; return; }
+                RoutesAnswered++;
+                LastRouteDelivery = "answered";
 
                 Accept(state, path);
             }, null, false, 0);
-            if (state.Waiting && state.RouteRequest == request) state.Pending = started;
+            if (state.Search.Accepts(request, SearchOwned(state), state.Waiting)) state.Pending = started;
             state.RequestedFrame = Time.frameCount;
         }
 
@@ -1033,6 +1035,7 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>Route searches asked of the game since load, first or repeated (diagnostics: none may follow a cancelled click).</summary>
+        public static int PreviewRequests { get; private set; }
         public static int RouteRequests { get; private set; }
 
         /// <summary>Route searches answered by the agent's callback, taken as they stood, and asked again, since load; and the last one's story.</summary>
@@ -1057,7 +1060,7 @@ namespace KingmakerFlight.Native
             catch (Exception) { seeker = null; }
             bool superseded = SupersededOnAgent(state.Unit, path);
 
-            if (SearchOwned(state) && AimRoute.OnUnanswered(superseded, state.RouteAskedAgain) == AimRoute.Unanswered.AskAgain)
+            if (state.CommitRequested && SearchOwned(state) && AimRoute.OnUnanswered(superseded, state.RouteAskedAgain) == AimRoute.Unanswered.AskAgain)
             {
                 state.RouteAskedAgain++;
                 RoutesAskedAgain++;
@@ -2977,8 +2980,7 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             if (state == null) return;
             EnsurePreview();
-            AimShown shown = !state.Pad && (state.RouteProblem == AimRoute.Pending || state.RouteProblem == AimRoute.AgentBusy || state.Quote.Refusal == AimPlan.NothingToDo)
-                ? AimShown.Neutral : AimPlan.Shown(state.Quote);
+            AimShown shown = PreviewColour(state);
             Color color = ColourOf(shown);
             if (shown != lastShown || state.Quote.Refusal != lastShownReason)
             {
@@ -3184,7 +3186,7 @@ namespace KingmakerFlight.Native
             Camera camera = Camera.main;
             if (camera == null) return;
             Vector3 screen = camera.WorldToScreenPoint(state.Ground + Vector3.up * (state.Target + 0.4f));
-            labelStyle.normal.textColor = ColourOf(AimPlan.Shown(state.Quote));
+            labelStyle.normal.textColor = ColourOf(PreviewColour(state));
             string text = LabelText(state);
             if (string.IsNullOrEmpty(text)) return;
             var label = new GUIContent(text);

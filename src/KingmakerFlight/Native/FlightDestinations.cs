@@ -246,12 +246,12 @@ namespace KingmakerFlight.Native
                     aim.SnappedPoint.y - (flyer.Position.y - height)))))
             {
                 if (!point.HasValue) return false;
-                Start(flyer, point.Value, input.Pointer.y, plan, startHere, defer: true);
+                Start(flyer, point.Value, plan, startHere);
             }
             float target = plan.Explicit ? plan.Height : height;
             if (target != aim.Target || (input.Pointer - aim.Pointer).sqrMagnitude > 0.01f)
             {
-                aim.SettledAt = Time.unscaledTime + 0.15f;
+                aim.Search.Motion(Time.unscaledTime);
                 aim.Pointer = input.Pointer;
             }
             if (target != aim.Target) aim.QuoteShown = false;
@@ -350,12 +350,7 @@ namespace KingmakerFlight.Native
                 Draw();
                 return;
             }
-            if (!state.VerticalOnly && state.Mode == CombatMode.TurnBased && Time.unscaledTime >= state.SettledAt)
-            {
-                if (state.Waiting) ServeRouteSearch();
-                else if (state.RouteRequest == 0 || (state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f))
-                    RequestNewRoute();
-            }
+            PreviewRouteWhenStill(state);
             FollowFlyer(state);
             state.Quote = Quote(from);
             Draw();
