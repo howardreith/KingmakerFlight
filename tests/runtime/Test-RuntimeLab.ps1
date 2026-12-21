@@ -3204,6 +3204,37 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         & $change
         Assert-That (@(Get-SharedCastProblems 's15-mass-open' $bad $false).Count -gt 0) "accepted $change"
     }
+    $group = $record | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+    foreach ($mode in 'off','on') {
+        $cell = [pscustomobject]@{ destination=($mode -eq 'on'); bytes=100; stages=@(); slots=@() }
+        Add-Member -InputObject $group -NotePropertyName $mode -NotePropertyValue $cell
+        foreach ($j in 0..2) { $cell.slots += [pscustomobject]@{x=5; z=$j} }
+        foreach ($i in 0..5) {
+            $row = [pscustomobject]@{
+                stage=@('ready','outbound','redirect','stop','still','recovered')[$i]; frame=$i+1
+                orders=@(0,2,4,4,4,6)[$i]; legs=@(0,2,2,0,0,0)[$i]; waiting=$false; members=@(); selected=@('a','b','w')
+            }
+            if ($i -eq 2) { $row.selected=@('w') }
+            foreach ($j in 0..2) {
+                $row.members += [pscustomobject]@{
+                    id=@('a','b','w')[$j]; x=@(0,2,1,1,1,5)[$i]; z=$j; height=@(1.5,3.5,0)[$j]
+                    owner=@(1.5,3.5,$null)[$j]; binding=@(1,2,0)[$j]; bar='Fly'; walking=$false
+                }
+            }
+            $cell.stages += $row
+        }
+    }
+    $valid = @(Get-SharedCastProblems 's15-mass-formation-open' $group $false)
+    Assert-That ($valid.Count -eq 0) "synthetic group control failed $valid"
+    foreach ($change in @({ $bad.on.stages[2].members[1].x=3 }, { $bad.off.stages[1].members[2].x=0 },
+        { $bad.off.stages[2].selected=@('a','b','w') }, { $bad.on.stages[4].members[1].binding=1 },
+        { $bad.on.stages[5].members[1].height=1.5 }, { $bad.off.stages[4].members[0].x=2 },
+        { $bad.on.stages[4].members[2].walking=$true }, { $bad.off.stages[3].legs=1 },
+        { $bad.on.slots[2].z=1; $bad.on.stages[5].members[2].z=1 })) {
+        $bad = $group | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-SharedCastProblems 's15-mass-formation-open' $bad $false).Count -gt 0) "accepted $change"
+    }
     $priced = $record | ConvertTo-Json -Depth 9 | ConvertFrom-Json
     Add-Member -InputObject $priced -NotePropertyName bytes -NotePropertyValue 2000
     Add-Member -InputObject $priced -NotePropertyName turns -NotePropertyValue @()

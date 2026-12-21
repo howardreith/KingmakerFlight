@@ -107,7 +107,8 @@ a new effect solely because their duration, parent or hash agrees.
 | `s15-mass-dispel-open` on each stack | The same setup with targeted dispel and controlled dice. Verify the original effect serial and untouched sibling. | Not run |
 | `s15-mass-turn-open` on each stack | B rises on its own turn. A begins a paid landing, receives a targeted injected dispel rule and finishes under protection. B moves on another turn. Compare movement cooldown, remaining time, effect and settlement. | Not run |
 | [Four-process shared save chain](../../SAVE-LIFECYCLE.md#sprint-15-restart-trials) | Use the same pair writer for the read and the selective dispel writer. The one-survivor reader must not restore the dispelled recipient. | Not run |
-| Mixed order, passage, incline and follow behavior on a shared cast | Require actual positions and named refusals on both stacks. The ordinary Fly and Wings formation and the solo Wings passage are separate cases. | Open |
+| `s15-mass-formation-open` on each stack | A at 1.50 m and B at 3.50 m reverse with their walking caster. Switch selection, Stop, then send all three to fresh slots. Compare destinations off and on. | Not run |
+| Passage, incline and follow behavior on a shared cast | Require actual positions and named refusals on both stacks. The ordinary Fly and Wings formation and the solo Wings passage are separate cases. | Open |
 | Compatibility | Verify unrequested defaults, specialization, metamagic, disabled learning, re-enable, late provider, alternate choices, duplicate refusal per book, controller, unloading and real-time fallback | Offline decisions only |
 
 The new observations distinguish injected commands from player input. The

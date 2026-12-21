@@ -162,6 +162,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WithSourceWatch(MassTakeoff(subjects, effects, record), a, b, () => effects[0].Blueprint.name);
             if (!ReachedStep(a, 1.5f) || !ReachedStep(b, 3.5f)) yield break;
             if (MassSave) yield break;
+            if (request.Scenario == "s15-mass-formation-open")
+            {
+                yield return SharedFormation(a, b, wizard, record);
+                yield break;
+            }
             if (request.Scenario == "s15-mass-turn-open")
             {
                 yield return SharedTurn(a, b, wizard, effects, record);

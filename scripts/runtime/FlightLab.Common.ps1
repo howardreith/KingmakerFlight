@@ -3731,6 +3731,61 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
             }
         }
         if ($Scenario -ceq 's15-mass-pair-write') { return }
+        if ($Scenario -ceq 's15-mass-formation-open') {
+            function Distance($p,$q) {
+                return [math]::Sqrt([math]::Pow((Number $p 'x')-(Number $q 'x'),2)+[math]::Pow((Number $p 'z')-(Number $q 'z'),2))
+            }
+            $ids = @($actors[0],$actors[1],$Record.caster)
+            if (@($ids | Sort-Object -Unique).Count -ne 3) { throw 'missing grounded companion' }
+            foreach ($option in 'off','on') {
+                $cell = Get-RawProperty $Record $option
+                Require-Flag $cell 'destination' ($option -eq 'on')
+                $steps = Get-SpellArray $cell 'stages'
+                $slots = Get-SpellArray $cell 'slots'
+                if ((Number $cell 'bytes') -le 0 -or $steps.Count -ne 6 -or $slots.Count -ne 3) { throw 'missing group observations' }
+                $last = -1
+                foreach ($i in 0..5) {
+                    $row = $steps[$i]
+                    $frame = Number $row 'frame'
+                    $members = Get-SpellArray $row 'members'
+                    $selected = Get-SpellArray $row 'selected'
+                    $want = if ($i -eq 2) { $Record.caster } else { ($ids | Sort-Object) -join ',' }
+                    Require-Flag $row 'waiting' $false
+                    if ($frame -le $last -or $members.Count -ne 3 -or (($selected | Sort-Object) -join ',') -cne $want -or
+                        $row.stage -cne @('ready','outbound','redirect','stop','still','recovered')[$i] -or
+                        (Number $row 'orders') -ne @(0,2,4,4,4,6)[$i] -or (Number $row 'legs') -ne @(0,2,2,0,0,0)[$i]) { throw "shared selection or orders $i" }
+                    $last = $frame
+                    foreach ($j in 0..2) {
+                        $member = $members[$j]
+                        $h = @(1.5,3.5,0)[$j]
+                        $effect = if ($j -eq 2) { 0 } else { $seen[$ids[$j]].instance }
+                        if ($member.id -cne $ids[$j] -or (Number $member 'binding') -ne $effect -or
+                            [math]::Abs((Number $member 'height')-$h) -ge .001 -or
+                            ($j -lt 2 -and (!$member.bar -or [math]::Abs((Number $member 'owner')-$h) -ge .001)) -or
+                            ($j -eq 2 -and $null -ne $member.owner)) { throw 'lost or substituted group member' }
+                    }
+                }
+                foreach ($j in 0..2) {
+                    $initial = $steps[0].members[$j]
+                    $out = $steps[1].members[$j]
+                    $back = $steps[2].members[$j]
+                    $stopped = $steps[3].members[$j]
+                    $still = $steps[4].members[$j]
+                    $final = $steps[5].members[$j]
+                    $dot = 0
+                    foreach ($axis in 'x','z') { $dot += ((Number $out $axis)-(Number $initial $axis))*((Number $back $axis)-(Number $out $axis)) }
+                    if ($dot -ge 0 -or (Distance $initial $out) -le .4 -or (Distance $back $out) -le .4 -or
+                        (Distance $stopped $still) -ge .05 -or (Distance $still $final) -le .4 -or (Distance $final $slots[$j]) -ge .5) {
+                        throw 'missing reversal, Stop or recovery'
+                    }
+                    Require-Flag $still 'walking' $false
+                    foreach ($k in 0..2) {
+                        if ($k -ne $j -and (Distance $slots[$j] $slots[$k]) -lt .1) { throw 'duplicated slot' }
+                    }
+                }
+            }
+            return
+        }
         if ($Scenario -ceq 's15-mass-turn-open') {
             $rows = Get-SpellArray $Record 'turns'
             if ($rows.Count -ne 3 -or (Number $Record 'bytes') -le 0) { throw 'missing turns or take' }
@@ -5410,6 +5465,12 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
         'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
+    }
+    's15-mass-formation-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'shared formation:' = 2
     }
     's15-mass-turn-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
