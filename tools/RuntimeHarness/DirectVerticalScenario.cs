@@ -22,12 +22,48 @@ namespace KingmakerFlight.RuntimeHarness
         {
             public static int Entries, Bodies;
             public static void Entry() => Entries++;
-            public static void Body() => Bodies++;
+            public static bool Playing, Held;
+            public static Vector2 Position;
+            private static bool previous, down;
+
+            public static void Body()
+            {
+                Bodies++;
+                down = Playing && Held && !previous;
+                previous = Playing && Held;
+            }
+
+            public static void End() { Playing = Held = previous = down = false; }
+
+            // Only the two isolated scene methods below read the scripted coordinates.
+            // Raycasts, elapsed time, thresholds, selection and click dispatch stay native.
+            public static bool GetButton(string name) => Playing ? name == "MouseButton0" && Held : Input.GetButton(name);
+            public static bool GetMouseButtonDown(int index) => Playing ? index == 0 && down : Input.GetMouseButtonDown(index);
+            public static Vector2 Position2(Vector2 value) => Playing ? Position : value;
+            public static Vector3 Position3(Vector3 value) => Playing ? (Vector3)Position : value;
+            public static bool OverUi(bool value) => !Playing && value; // scripted world-only input
+
+            private static Harmony12.CodeInstruction Call(string name) =>
+                new Harmony12.CodeInstruction(System.Reflection.Emit.OpCodes.Call, typeof(PointerWitness).GetMethod(name));
+
+            public static IEnumerable<Harmony12.CodeInstruction> Substitute(IEnumerable<Harmony12.CodeInstruction> instructions)
+            {
+                foreach (var instruction in instructions)
+                {
+                    var read = instruction.operand as MethodInfo;
+                    if (read?.DeclaringType == typeof(Input) && (read.Name == nameof(GetButton) || read.Name == nameof(GetMouseButtonDown)))
+                        instruction.operand = typeof(PointerWitness).GetMethod(read.Name);
+                    yield return instruction;
+                    if (read?.DeclaringType == typeof(Input) && read.Name == "get_mousePosition") yield return Call(nameof(Position3));
+                    if (read?.DeclaringType == typeof(PointerController) && read.Name == "get_PointerPosition") yield return Call(nameof(Position2));
+                    if (read?.DeclaringType == typeof(PointerController) && read.Name == "get_InGui") yield return Call(nameof(OverUi));
+                }
+            }
 
             public static IEnumerable<Harmony12.CodeInstruction> Observe(IEnumerable<Harmony12.CodeInstruction> instructions)
             {
-                yield return new Harmony12.CodeInstruction(System.Reflection.Emit.OpCodes.Call, typeof(PointerWitness).GetMethod(nameof(Body)));
-                foreach (var instruction in instructions) yield return instruction;
+                yield return Call(nameof(Body));
+                foreach (var instruction in Substitute(instructions)) yield return instruction;
             }
         }
 
@@ -35,13 +71,85 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var tick = typeof(PointerController).GetMethod("Tick", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null, Type.EmptyTypes, null);
+            var box = typeof(Kingmaker.UI.Selection.MultiplySelection).GetMethod("DragBoxSelection");
             scenarioCleanups.Add(new KeyValuePair<string, Action>("pointer witness", () =>
             {
+                PointerWitness.End();
+                harmony.Unpatch(box, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
                 harmony.Unpatch(tick, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
                 harmony.Unpatch(tick, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
             }));
+            harmony.Patch(box, null, null, new Harmony12.HarmonyMethod(typeof(PointerWitness).GetMethod(nameof(PointerWitness.Substitute))));
             harmony.Patch(tick, new Harmony12.HarmonyMethod(typeof(PointerWitness).GetMethod(nameof(PointerWitness.Entry))), null,
                 new Harmony12.HarmonyMethod(typeof(PointerWitness).GetMethod(nameof(PointerWitness.Observe))));
+        }
+
+        private static void ScriptPoint(DestinationSample input, Vector2 at, bool pressed)
+        {
+            PointerWitness.Playing = true;
+            PointerWitness.Position = at;
+            PointerWitness.Held = pressed;
+            input.X = at.x;
+            input.Y = at.y;
+            input.ResolveScreenHit = true;
+            input.MouseHeld = pressed;
+        }
+
+        private static void EndScript(DestinationSample input)
+        {
+            input.ResolveScreenHit = input.MouseHeld = false;
+            PointerWitness.End();
+        }
+
+        private static bool GroundPixel(Vector2 at)
+        {
+            if (!Game.GetCamera().pixelRect.Contains(at)) return false;
+            Game.Instance.ClickEventsController.SelectClickObject(at, out var go, out var point, out var handler);
+            return go != null && handler is ClickGroundHandler;
+        }
+
+        private static bool PointerFlag(string field) =>
+            (bool)typeof(PointerController).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(Game.Instance.ClickEventsController);
+
+        private IEnumerator NativeThreshold(DestinationSample input, UnitEntityData flyer, UnitEntityData walker,
+            Vector3 target, bool drag, JObject data)
+        {
+            var row = new JObject();
+            data[drag ? "above" : "below"] = row;
+            Vector2 start = Game.GetCamera().WorldToScreenPoint(target);
+            Vector2 end = start + Vector2.right * (drag ? 5f : 3f);
+            if (!GroundPixel(start)) { row["missingFloor"] = true; yield break; }
+            int before = product.AimOrdersCommitted;
+            ScriptPoint(input, start, true);
+            yield return Frames(3);
+            row["pressed"] = PointerFlag("m_MouseDown");
+            row["beforeRelease"] = product.AimOrdersCommitted - before;
+            ScriptPoint(input, end, true);
+            yield return Seconds(.14f);
+            yield return Frames(4);
+            row["pixels"] = Vector2.Distance(start, end);
+            row["drag"] = PointerFlag("m_MouseDrag");
+            row["box"] = Game.Instance.UI.MultiSelection.HasActiveBox;
+            if (drag)
+            {
+                Select(walker);
+                yield return Frames(2);
+                row["changedSelection"] = !Game.Instance.UI.SelectionManager.SelectedUnits.Contains(flyer);
+            }
+            row["held"] = product.AimOrdersCommitted - before;
+            ScriptPoint(input, end, false);
+            yield return Frames(2);
+            row["released"] = !PointerFlag("m_MouseDown");
+            EndScript(input);
+            if (drag)
+            {
+                yield return Frames(4);
+                row["orders"] = product.AimOrdersCommitted - before;
+                row["pending"] = product.AimCommitPending;
+                Select(flyer);
+                yield return Frames(3);
+            }
         }
 
         private JObject SampleHeight(UnitEntityData unit, Vector3 ground)

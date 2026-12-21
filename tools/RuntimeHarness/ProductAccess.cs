@@ -585,6 +585,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Route searches the aim has asked of the game since load (FlightAim.RouteRequests).</summary>
         public int AimRouteRequests => (int)api.GetProperty("AimRouteRequests").GetValue(null, null);
+        public int AimPreviewRequests => (int)api.GetProperty("AimPreviewRequests").GetValue(null, null);
 
         public string AimLastMoveState => (string)api.GetProperty("AimLastMoveState").GetValue(null, null);
 

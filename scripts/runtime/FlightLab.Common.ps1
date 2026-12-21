@@ -3895,10 +3895,23 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         foreach ($key in 'bytes','sweepBytes','verticalBytes') { if ((Read-FlightNumber $Record $key) -le 0) { throw "missing $key" } }
         if ((Read-FlightNumber $Record 'pointerEntries') -lt 2 -or (Read-FlightNumber $Record 'pointerBodies') -ne $Record.pointerEntries -or
             $Record.downClaimed -isnot [bool] -or $Record.downClaimed) { throw 'original pointer did not run' }
+        if ((Read-FlightNumber $Record 'previews') -ne 0 -or (Read-FlightNumber $Record 'executionSearches') -lt 2) { throw 'unexpected path search' }
+        foreach ($name in 'below','above') {
+            $edge = Get-RawProperty $Record $name
+            $drag = $name -ceq 'above'
+            $pixels = if ($drag) { 5 } else { 3 }
+            $orders = if ($drag) { 0 } else { 1 }
+            foreach ($flag in 'pressed','drag','box','released') { if ((Get-RawProperty $edge $flag) -isnot [bool]) { throw "missing $flag" } }
+            if (!$edge.pressed -or !$edge.released -or $edge.box -or $edge.drag -ne $drag -or
+                [math]::Abs((Read-FlightNumber $edge 'pixels') - $pixels) -ge .01 -or
+                (Read-FlightNumber $edge 'beforeRelease') -ne 0 -or (Read-FlightNumber $edge 'held') -ne 0 -or
+                (Read-FlightNumber $edge 'orders') -ne $orders) { throw "wrong native resolution $name" }
+            if ($drag -and ($edge.changedSelection -isnot [bool] -or !$edge.changedSelection -or $edge.pending -isnot [bool] -or $edge.pending)) { throw 'selection loss' }
+        }
         $sweep = Get-SpellArray $Record 'sweep'
         if ($null -eq $sweep -or $sweep.Count -ne 36) { throw 'incomplete sweep' }
         foreach ($tick in $sweep) {
-            if ($tick.drawn -isnot [bool] -or !$tick.drawn -or $tick.label -match 'finding|checking the route' -or
+            if ($tick.drawn -isnot [bool] -or !$tick.drawn -or $tick.state -cne 'neutral' -or $tick.label -match 'finding|checking the route' -or
                 (Read-FlightNumber $tick 'searches') -ne 0) { throw 'unstable sweep' }
         }
         if ((Read-FlightNumber $Record 'orders') -ne 2 -or (Read-FlightNumber $Record 'legAtReversal') -ne 1 -or

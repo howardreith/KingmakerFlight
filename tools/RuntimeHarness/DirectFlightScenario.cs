@@ -17,7 +17,7 @@ namespace KingmakerFlight.RuntimeHarness
         // Inject the ambiguous button frame separately from a completed game click. No OS input.
         private IEnumerator DirectFlight(UnitEntityData a, UnitEntityData walker)
         {
-            var data = new JObject { ["input"] = "injected pointer samples and native ground handler calls" };
+            var data = new JObject { ["input"] = "injected in-scene cursor, native Tick and selection, resolved ground call on reversal" };
             stages.Add(new JObject { ["label"] = "direct", ["record"] = data });
             ListenForPointerTicks();
             var wing = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
@@ -55,7 +55,7 @@ namespace KingmakerFlight.RuntimeHarness
             product.SetDestinationControls(true);
             input.Ground = home;
             yield return Frames(5);
-            int start = product.AimRouteRequests, red = 0, captions = 0;
+            int start = product.AimRouteRequests, previews = product.AimPreviewRequests, red = 0, captions = 0;
             var sweep = new ClipRecorder(720, .8f);
             var sweepFrames = new JArray();
             data["sweep"] = sweepFrames;
@@ -80,12 +80,7 @@ namespace KingmakerFlight.RuntimeHarness
             int committed = product.AimOrdersCommitted, held = product.AimPointerTicksHeld;
             // No completed click follows these samples. The engine would keep the drag.
             int entries = PointerWitness.Entries, bodies = PointerWitness.Bodies;
-            input.Mouse = input.MouseHeld = true;
-            yield return Frames(2);
-            input.X += 40;
-            yield return Frames(8);
-            input.MouseHeld = false;
-            yield return Frames(5);
+            yield return NativeThreshold(input, a, walker, far, true, data);
             data["pointerEntries"] = PointerWitness.Entries - entries;
             data["pointerBodies"] = PointerWitness.Bodies - bodies;
             data["downClaimed"] = input.MouseWasCaptured;
@@ -107,13 +102,11 @@ namespace KingmakerFlight.RuntimeHarness
             ClipRecorder.CloseHoverTooltips();
             yield return clip.Record(0.5f);
             committed = product.AimOrdersCommitted;
-            input.Mouse = true;
-            yield return Frames(2);
-            if (!input.MouseWasCaptured)
-                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, far, 0, false, false);
+            yield return NativeThreshold(input, a, walker, far, false, data);
             yield return clip.Record(0.7f);
             data["outbound"] = (a.Position - home).To2D().magnitude;
             data["legAtReversal"] = product.AimLegCount;
+            data["below"]["orders"] = product.AimOrdersCommitted - committed;
             input.Ground = home;
             input.X -= 100;
             input.Mouse = true;
@@ -124,6 +117,8 @@ namespace KingmakerFlight.RuntimeHarness
             data["arrivedBeforeVertical"] = ReachedStep(a, .5f) && product.AimLegCount == 0;
             data["returnMiss"] = (a.Position - home).To2D().magnitude;
             data["orders"] = product.AimOrdersCommitted - committed;
+            data["previews"] = product.AimPreviewRequests - previews;
+            data["executionSearches"] = product.AimRouteRequests - start - (int)data["previews"];
             data["last"] = product.AimLastOrder;
             data["frames"] = clip.FrameCount;
             data["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "direct.gif"));
@@ -131,10 +126,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return VerticalPlay(a, input, data);
             evidence.WriteJson("direct", data);
             Check("direct sweep: no speculative route, refusal or pending caption", (int)data["sweepSearches"] == 0 && red == 0 && captions == 0
-                && (int)data["afterPause"] == 0 && sweepFrames.All(row => (bool)row["drawn"]) && (long)data["sweepBytes"] > 0, data);
+                && (int)data["afterPause"] == 0 && (int)data["previews"] == 0 && (int)data["executionSearches"] >= 2
+                && sweepFrames.All(row => (bool)row["drawn"] && (string)row["state"] == "neutral")
+                && (long)data["sweepBytes"] > 0, data);
             Check("direct press: the game keeps the pointer and no order is issued before click resolution",
                 (int)data["pointerEntries"] >= 2 && (int)data["pointerEntries"] == (int)data["pointerBodies"]
-                && !(bool)data["downClaimed"] && (int)data["pointerTicksSuppressed"] == 0 && (int)data["ordersDuringDrag"] == 0, data);
+                && !(bool)data["downClaimed"] && (int)data["pointerTicksSuppressed"] == 0 && (int)data["ordersDuringDrag"] == 0
+                && (bool?)data["above"]["drag"] == true && (bool?)data["above"]["changedSelection"] == true
+                && (bool?)data["below"]["drag"] == false && (int?)data["below"]["orders"] == 1, data);
             Check("direct reversal: a moving flyer returned before the outbound order arrived", (int)data["orders"] == 2
                 && (int)data["legAtReversal"] == 1 && (float)data["outbound"] > 0.75f && (float)data["returnMiss"] < 0.4f
                 && (bool)data["arrivedBeforeVertical"] && (long)data["bytes"] > 0 && clip.Failure == null, data);
