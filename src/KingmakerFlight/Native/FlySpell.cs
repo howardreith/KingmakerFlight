@@ -113,6 +113,8 @@ namespace KingmakerFlight.Native
         /// <summary>Flight's own Fly ability and buff when registered (the exact objects it put in the library).</summary>
         internal static BlueprintAbility Ability { get; private set; }
 
+        internal static BlueprintAbility VerifiedProvider { get; private set; }
+
         internal static BlueprintBuff Buff { get; private set; }
 
         /// <summary>Whether Call of the Wild's Fly passed identity and graph verification at library load.</summary>
@@ -188,7 +190,7 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Fly spell: a hook could not be removed: " + exception.Message); }
             }
 
-            return !Owned(loadDictionary) && !Owned(loadPack);
+            return FlySelection.Remove(harmony) && !Owned(loadDictionary) && !Owned(loadPack);
         }
 
         // Asked only for a method that has patches: the loader's Harmony asked about a method never patched throws
@@ -254,6 +256,7 @@ namespace KingmakerFlight.Native
                 AddStrings(LocalizationManager.CurrentPack);
                 harmony.Patch(loadPack, null, new HarmonyMethod(packPostfix), null);
                 if (Resolution.Offered) Offer(true);
+                if (CallOfTheWildVerified) FlySelection.Install(harmony);
             }
 
             Describe();
@@ -413,6 +416,7 @@ namespace KingmakerFlight.Native
                 + "; duration rank is the caster level " + facts.DurationRankIsCasterLevel + "; rank configs [" + string.Join(", ", facts.RankConfigs ?? new string[0]) + "]";
             problem = FlyGraph.Problem(facts, s.Level);
             if (problem == null && others.Count > 0) problem = "another Fly is listed beside it: " + string.Join(", ", others.ToArray());
+            if (problem == null) VerifiedProvider = ability;
             return problem == null ? ExistingFly.Verified : ExistingFly.Incompatible;
         }
 

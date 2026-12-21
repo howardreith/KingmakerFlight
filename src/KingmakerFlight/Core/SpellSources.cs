@@ -324,6 +324,14 @@ namespace KingmakerFlight.Core
     /// <summary>The Fly spell's rules that do not need the game (Sprint 13).</summary>
     public static class FlySpellRules
     {
+        // The option controls flight, never whether a learned spell already paid for this choice.
+        // Both identities come from one library resolution. The predicate belongs to the receiving book.
+        public static bool DuplicateChoice<T>(bool active, FlySpellRegistration registration, T standalone,
+            T verifiedProvider, T choice, Func<T, bool> knownHere) where T : class
+            => active && registration == FlySpellRegistration.RegisteredUnlisted
+                && standalone != null && verifiedProvider != null && ReferenceEquals(choice, verifiedProvider)
+                && knownHere(standalone);
+
         /// <summary>
         /// Sprint 14: the one decision for Flight's own Fly, kept as three separate concerns.
         /// <list type="number">
