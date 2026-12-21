@@ -75,12 +75,31 @@ namespace KingmakerFlight.Tests
             Assert.True(!plan.NeedsColumnRefresh(true, 0.48f), "no repeated refresh");
         }
 
-        public static void MotionDoesNotReclassifyAnExplicitDestination()
+        public static void PageEditsStayOverTheMovingFlyerUntilAWorldPointIsChosen()
         {
             var plan = new DestinationPlan(0.5f);
             plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
             Assert.True(!plan.NeedsColumnRefresh(true, 3.2435f), "a vertical pin stays vertical");
-            Assert.True(!plan.NeedsColumnRefresh(false, 0.48f), "a horizontal pin keeps its target");
+            Assert.True(!plan.NeedsColumnRefresh(false, 0.48f), "the key edit stays over the flyer");
+            Assert.True(plan.OverFlyer, "PageUp follows the moving footprint");
+            plan.TrackPointer(true, 110, 310, true);
+            Assert.True(!plan.TrackPointer(true, 111, 311, false) && plan.OverFlyer, "ignore incidental mouse motion");
+            Assert.True(plan.TrackPointer(true, 130, 330, false) && !plan.OverFlyer, "deliberately switch to a ground point");
+            Assert.True(plan.NeedsColumnRefresh(false, .45f), "arrived under the edited destination");
+        }
+
+        public static void MovingAwayFromAPinnedPointRequiresAPathBackToThatPoint()
+        {
+            var plan = new DestinationPlan(1.37f);
+            plan.Pin(1.37f, 240, 300);
+            plan.Adjust(381.8f, 1080f, .01f, FlightDefaults.Limits);
+            Assert.True(plan.NeedsColumnRefresh(true, .501f), "the earlier order moved out from under the pin");
+            Assert.True(!plan.NeedsColumnRefresh(true, .499f), "still in place");
+            Assert.True(plan.NeedsColumnRefresh(true, .01f, 3f), "no vertical shortcut to another floor");
+            plan.Release(320, 382);
+            Assert.True(plan.NeedsColumnRefresh(false, .499f), "return under the pin retires the horizontal route");
+            Assert.True(!plan.NeedsColumnRefresh(false, .7f), "no fresh search for a pure height edit");
+            Assert.Near(2.65f, plan.AtHandoff(2.05f), "keep the edited height through the change");
         }
 
         public static void TheFirstDetentUsesTheCurrentDistanceToTheSnappedColumn()

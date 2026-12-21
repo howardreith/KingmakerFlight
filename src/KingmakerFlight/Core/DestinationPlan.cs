@@ -11,7 +11,7 @@ namespace KingmakerFlight.Core
             distanceToSnappedPoint <= AimPlan.VerticalOnlyRadius && Math.Abs(floorDelta) <= FloorSafety.Rise;
 
         public bool NeedsColumnRefresh(bool vertical, float distanceToSnappedPoint, float floorDelta = 0f) =>
-            !Explicit && vertical != InOwnColumn(distanceToSnappedPoint, floorDelta);
+            !OverFlyer && vertical != InOwnColumn(distanceToSnappedPoint, floorDelta);
 
         // A level redirect samples the actual altitude when the path is accepted.
         // An explicit height is a snapshot. Later changes to the editor cannot alter a sibling.
@@ -24,6 +24,7 @@ namespace KingmakerFlight.Core
         private bool sampled;
         private float pointerX, pointerY;
         public bool Explicit { get; private set; }
+        public bool OverFlyer { get; private set; }
 
         // A quick combat click can return a price for a level redirect. It needs a
         // second click even in the default mouse mode. This never pins a height.
@@ -57,6 +58,7 @@ namespace KingmakerFlight.Core
         public void Nudge(float current, float metres, AltitudeLimits limits)
         {
             if (metres == 0f) return;
+            if (!Explicit) OverFlyer = true;
             Height = Math.Max(limits.Minimum, Math.Min(limits.Maximum,
                 (Explicit ? Height : current) + metres));
             Explicit = true;
@@ -77,6 +79,7 @@ namespace KingmakerFlight.Core
                 float dx = x - pointerX, dy = y - pointerY;
                 follow = dx * dx + dy * dy > RetargetPixels * RetargetPixels;
             }
+            if (follow) OverFlyer = false;
             if (!sampled || follow || editing)
             {
                 pointerX = x;
@@ -97,6 +100,7 @@ namespace KingmakerFlight.Core
 
         public void Pin(float current, float x, float y)
         {
+            OverFlyer = false;
             initial = Explicit ? Height : current;
             Height = initial;
             Explicit = Pinned = sampled = true;

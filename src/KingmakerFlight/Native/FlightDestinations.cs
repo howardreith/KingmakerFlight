@@ -259,26 +259,34 @@ namespace KingmakerFlight.Native
             bool released = plan.Pinned && !ctrl;
             if (released) plan.Release(input.Pointer.x, input.Pointer.y);
             bool follow = !released && !plan.Pinned && plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, nudge != 0f);
-            if (pin && world) plan.Pin(height, input.Pointer.x, input.Pointer.y);
+            if (pin && world)
+            {
+                follow |= plan.OverFlyer;
+                plan.Pin(height, input.Pointer.x, input.Pointer.y);
+            }
             if (plan.Pinned) plan.Adjust(input.Pointer.y, Screen.height, Time.unscaledDeltaTime,
                 GroupSelected ? Main.Limits : EndpointLimits(flyer, pin && follow ? input.Ground.Value : aim?.Ground ?? input.Ground.Value));
             if (nudge != 0f)
             {
-                Vector3 column = startHere ? flyer.Position - Vector3.up * height : aim.Ground;
+                Vector3 column = startHere || plan.OverFlyer ? flyer.Position - Vector3.up * height : aim.Ground;
                 plan.Nudge(height, nudge, EndpointLimits(flyer, column));
             }
             if (!world && !plan.Explicit) { Clear(null); return false; }
-            Vector3? point = startHere ? flyer.Position - Vector3.up * height : input.Ground;
-            bool retarget = (follow || (resolved && !plan.Explicit)) && point.HasValue;
-            if (aim == null || startHere || (retarget && ((aim.DestinationPoint - point.Value).sqrMagnitude > 0.0001f
-                || plan.NeedsColumnRefresh(aim.VerticalOnly, (aim.SnappedPoint - flyer.Position).To2D().magnitude,
-                    aim.SnappedPoint.y - (flyer.Position.y - height)))))
+            Vector3 foot = flyer.Position - Vector3.up * height;
+            bool retarget = follow || (resolved && !plan.Explicit);
+            Vector3? point = startHere ? foot : retarget ? input.Ground : aim?.DestinationPoint;
+            bool changed = point.HasValue && (aim == null || (aim.DestinationPoint - point.Value).sqrMagnitude > .0001f);
+            if (aim == null || startHere || changed || plan.NeedsColumnRefresh(aim.VerticalOnly,
+                (aim.SnappedPoint - foot).To2D().magnitude, aim.SnappedPoint.y - foot.y))
             {
                 if (!point.HasValue) return false;
-                if (aim == null || (aim.DestinationPoint - point.Value).sqrMagnitude > .0001f)
-                    plan.ChangePoint();
+                if (changed) plan.ChangePoint();
                 Start(flyer, point.Value, plan, startHere);
             }
+            // Only an unretargeted Page edit follows a moving footprint. A Ctrl
+            // pin retains its original hit, even if the old course moves away.
+            if (plan.OverFlyer) aim.SnappedPoint = aim.DestinationPoint = foot;
+            if (aim.VerticalOnly) aim.Ground = foot;
             float target = plan.Explicit ? plan.Height : height;
             if (target != aim.Target || (input.Pointer - aim.Pointer).sqrMagnitude > 0.01f)
             {
