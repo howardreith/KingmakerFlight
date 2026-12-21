@@ -1,8 +1,18 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace KingmakerFlight.Core
 {
+    // A save worker cannot log or show UI. It posts its refusal while its
+    // write still holds off unload, and the main thread takes it once.
+    public sealed class PendingNotice
+    {
+        private string text;
+        public void Post(string message) => Interlocked.Exchange(ref text, message);
+        public string Take() => Interlocked.Exchange(ref text, null);
+    }
+
     // Native overwrites, even within one slot, have distinct savers.
     // A weak key cannot keep a canceled operation alive. Only the job bound
     // to the calling operation may consume or drop its pending payload.
@@ -42,6 +52,22 @@ namespace KingmakerFlight.Core
             }
         }
 
+        // Every header, even one with nobody flying, holds the copy and seal
+        // checks until its seal or the end of its worker (Pro S12 F5).
+        public bool Header(TSaver saver, out TJob job)
+        {
+            lock (jobs)
+            {
+                if (!Find(saver, out job)) return false;
+                serializing = new WeakReference<TJob>(job);
+                return true;
+            }
+        }
+
+        // Full unload removes those hooks. Not while a flight is owned or a
+        // headed write has yet to pass them.
+        public bool MayRemoveHooks(int ownedFlights) => ownedFlights == 0 && Serializing == null;
+
         public void Cancel(TSaver saver)
         {
             lock (jobs)
@@ -53,17 +79,24 @@ namespace KingmakerFlight.Core
         }
 
         // Take before invoking user code. Even a nested or late callback or an
-        // exception in the zip writer cannot reuse this payload.
+        // exception in the zip writer cannot reuse this payload. The write
+        // stays in progress, holding off unload, until the callback has
+        // finished, whether it published or threw (Codex R2-F1).
         public bool Consume(TSaver saver, Action<TJob> write)
         {
             TJob job;
             lock (jobs)
             {
                 if (!Find(saver, out job)) return false;
-                Cancel(saver);
+                jobs.Remove(saver);
             }
 
-            write(job);
+            try { write(job); }
+            finally
+            {
+                lock (jobs)
+                    if (ReferenceEquals(Serializing, job)) serializing = null;
+            }
             return true;
         }
     }

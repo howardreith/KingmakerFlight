@@ -1,0 +1,112 @@
+{
+  "B": "dd216001ac1b40136d98bd2fb758bb2080263204",
+  "H": "1ef9b7fd10128a696b5f6ff47ac011fc98c58f35",
+  "M": "dd216001ac1b40136d98bd2fb758bb2080263204",
+  "amendment_revision": null,
+  "amendment_sha256": "none",
+  "checkpoint_id": "final",
+  "checkpoint_type": "final",
+  "fatal": false,
+  "guidance_revision": null,
+  "guidance_sha256": "none",
+  "invocation": {
+    "completed": true,
+    "duration_s": 279.1,
+    "errors": [],
+    "exit_code": 0,
+    "failed": false,
+    "observed": {
+      "approval_policy": "never",
+      "cli_version": "0.177.4",
+      "network": "restricted",
+      "observed_effort": "max",
+      "observed_model": "gpt-6.3-astra",
+      "plan_type": "pro",
+      "rollout_found": true,
+      "sandbox": "read-only",
+      "source": "Codex session rollout (CLI-recorded thread settings; not model-authored)",
+      "subagent_suspected": false,
+      "turn_efforts": [
+        "max"
+      ],
+      "turn_models": [
+        "gpt-6.3-astra"
+      ],
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 290905,
+        "input_tokens": 307182,
+        "output_tokens": 1529,
+        "reasoning_output_tokens": 361,
+        "total_tokens": 308711
+      }
+    },
+    "requested": {
+      "effort": "max",
+      "model": "gpt-6.3-astra",
+      "sandbox": "read-only"
+    },
+    "thread_id": "01a285b8-6b9e-7030-84ce-87bb13208203",
+    "timed_out": false
+  },
+  "mission": {
+    "id": "s12-f5-unload",
+    "sha256": "0e70b20d3ba790603e61913685c10bd6e75284307a0363d853f9bd17821836f0"
+  },
+  "ok": true,
+  "path": "~\\.agent-review\\state\\kingmaker-flight-claude-flight-s12-unload-20261217145209-e850\\rounds\\r01\\envelope-1.json",
+  "pr": 35,
+  "project_sha256": "233826d972f3de96520428ee9f91a1b69ca8572b57e48969d5117c6f4e7541af",
+  "protocol": "agent-review.v1",
+  "publication": "r01-review",
+  "published": [
+    {
+      "comment_id": 7820301235,
+      "of": 1,
+      "part": 1,
+      "url": "https://github.com/howardreith/KingmakerFlight/pull/35#issuecomment-7820301235"
+    }
+  ],
+  "raw_result_if_rejected": null,
+  "reasons": [],
+  "repository": "howardreith/KingmakerFlight",
+  "request_id": "kingmaker-flight-claude-flight-s12-unload-20261217145209-e850-r01-b25fa9",
+  "response_sha256": "fd4007644021465ce5a99150aa2f61e4e02651b24bbf577ac53e7311476fb191",
+  "result": {
+    "candidate_commit": "1ef9b7fd10128a696b5f6ff47ac011fc98c58f35",
+    "checkpoint_id": "final",
+    "checkpoint_type": "final",
+    "decision": "blocked",
+    "decision_rationale": "The Windows sandbox failed to launch its setup helper with error 1223 (orchestrator_helper_launch_canceled). Repeated read-only commands, including a direct PowerShell read of the mission, failed before execution. No alternative repository resources were available. I could not inspect the candidate or its validation evidence, so a valid readiness decision requires restoring read-only snapshot access and rerunning the review.",
+    "evidence_assessment": {
+      "executed_verification": [],
+      "inspected": [
+        "Review request, fixed candidate identifiers, checkpoint contract and repository instructions supplied directly in the conversation."
+      ],
+      "limitations": [
+        "The mission, developer report, tool transcript, prior findings ledger, feature diff, changed files and snapshot source were inaccessible.",
+        "CLAUDE.md and docs/VALIDATION.md could not be read.",
+        "The reported passing test gate could not be independently corroborated against the candidate."
+      ],
+      "required_gaps": [],
+      "source_inspection_only": []
+    },
+    "findings": [],
+    "prior_finding_assessments": [],
+    "request_id": "kingmaker-flight-claude-flight-s12-unload-20261217145209-e850-r01-b25fa9",
+    "round": 1,
+    "schema_version": "agent-review.review.v1",
+    "summary": {
+      "delivered_behavior": "Candidate behavior could not be assessed because snapshot access failed.",
+      "pending_later_phase_work": [],
+      "remaining_owner_review": [],
+      "scope_reviewed": "The supplied review contract and inline repository instructions were reviewed. Implementation, affected callers, adjacent paths, failure handling and acceptance evidence remain uninspected.",
+      "unresolved_questions": [
+        "Whether the candidate satisfies the complete mission and its required validation remains undetermined."
+      ]
+    }
+  },
+  "round": 1,
+  "validated_at": "2026-12-17T20:41:04Z",
+  "workflow_fingerprint": "9cf87671937905fb011edfc8b85e48ca497f013a0b9539503d094825a6d3c03c"
+}

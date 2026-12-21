@@ -60,10 +60,13 @@ namespace KingmakerFlight.Native
             if (!(after ? info.Postfixes : info.Prefixes).Any(p => p.owner == patches.Id)) throw new MissingMethodException(name);
         }
 
+        // A headed save, even a grounded one, still needs its copy and seal.
+        internal static bool Writing => !jobs.MayRemoveHooks(0);
+
         internal static bool Remove()
         {
             Cancel();
-            if (FlightApi.OwnedCount != 0 || jobs.Serializing != null) return false;
+            if (!jobs.MayRemoveHooks(FlightApi.OwnedCount)) return false;
             Ready = false;
             try
             {
@@ -87,17 +90,20 @@ namespace KingmakerFlight.Native
             loading = null;
         }
 
-        // A save worker cannot log or show UI. Report its refusal here.
-        private static string rejected;
+        private static readonly PendingNotice rejected = new PendingNotice();
+
+        // Main thread only: each host tick, and unload before its teardown.
+        internal static void ReportRejection()
+        {
+            string refusal = rejected.Take();
+            if (refusal == null) return;
+            Main.Log(refusal);
+            FlightInput.ShowMessage("Flight couldn't complete this save. Stop, land on clear ground and save again.");
+        }
 
         internal static void CheckTimeout()
         {
-            string refusal = Interlocked.Exchange(ref rejected, null);
-            if (refusal != null)
-            {
-                Main.Log(refusal);
-                FlightInput.ShowMessage("Flight stopped that save because a flight changed while it was written. The previous save is kept.");
-            }
+            ReportRejection();
             if (notify && FlightApi.Active && LoadingProcess.Instance != null &&
                 !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive)
             {
@@ -152,12 +158,11 @@ namespace KingmakerFlight.Native
         // take off, so even a grounded save keeps custody until the seal.
         private static void Header(ISaver __instance, string name, string json)
         {
-            if (name != "header" || !jobs.Find(__instance, out var job)) return;
+            if (name != "header" || !jobs.Header(__instance, out var job)) return;
             try
             {
                 job.Custody = new SaveCustody();
                 if (FlightApi.OwnedCount == 0) return;
-                jobs.Start(__instance, job);
                 job.Header = FlightSnapshot.HeaderDigest(json);
                 Capture(job);
             }
@@ -242,12 +247,16 @@ namespace KingmakerFlight.Native
 
         private static void Seal(ISaver __instance)
         {
-            try { jobs.Consume(__instance, job => job.Seal(__instance)); }
-            catch (Exception error)
+            // Posted inside the write, before it stops holding off unload.
+            jobs.Consume(__instance, job =>
             {
-                Interlocked.Exchange(ref rejected, "Flight save rejected before commit. " + error.Message);
-                throw;
-            }
+                try { job.Seal(__instance); }
+                catch (Exception error)
+                {
+                    rejected.Post("Flight save rejected before commit. " + error.Message);
+                    throw;
+                }
+            });
         }
 
         // Success normally detached this job at Seal. If a worker failed
@@ -260,6 +269,7 @@ namespace KingmakerFlight.Native
         private static void Serializer(JsonSerializer __result)
         {
             var w = jobs.Serializing;
+            if (w?.Party == null) w = null; // a grounded save keeps the native resolver
             var r = loading;
             if (w == null && r == null) return;
 #pragma warning disable CS0618
