@@ -47,7 +47,8 @@ namespace KingmakerFlight.Native
             }
             if (!FlightApi.Active || !ReferenceEquals(walk, unit.Commands.Move) || FlightApi.OwnedAltitude(unit) != quote.From)
                 return Refuse("the command changed during approval");
-            var motion = new VerticalMotion(FlightApi.Controller, body, quote, context.Source, context.Budget, speed);
+            var motion = new VerticalMotion(FlightApi.Controller, body, quote, context.Source, context.Budget, speed,
+                token => FlightApi.TakeoffSpeed(unit, token));
             RetireCourse(unit);
             if (walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
             {

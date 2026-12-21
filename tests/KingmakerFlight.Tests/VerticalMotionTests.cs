@@ -13,6 +13,7 @@ namespace KingmakerFlight.Tests
             public readonly FlightControls Controls;
             public ControlContext Context;
             public VerticalMotion Order;
+            public Func<string, float> TakeoffSpeed;
 
             public Flight(float? initial, float remaining = 18f, bool spell = false, bool combat = true)
             {
@@ -26,7 +27,7 @@ namespace KingmakerFlight.Tests
                     TakeoffClimbFactor = 2f,
                     BeginMotion = (body, quote, context) =>
                     {
-                        Order = new VerticalMotion(Controller, body, quote, context.Source, context.Budget, Budget.Speed);
+                        Order = new VerticalMotion(Controller, body, quote, context.Source, context.Budget, Budget.Speed, TakeoffSpeed);
                         return new ControlResult(quote.Action, null, quote.From, quote.From, mode: context.Mode, pending: true);
                     },
                 };
@@ -45,6 +46,47 @@ namespace KingmakerFlight.Tests
             }
 
             public float Used => Order.SpentSeconds * Budget.Speed;
+        }
+
+        public static void ADeferredTakeoffCannotChangeItsSourceOrIgnoreAChangedLoad()
+        {
+            foreach (bool combat in new[] { true, false })
+            foreach (float speed in new[] { 0f, 2f, 3f })
+            {
+                var f = new Flight(null, combat: combat);
+                f.Context.Source = "Wings#2";
+                f.TakeoffSpeed = token => token == "Wings#2" ? speed : 3f;
+                f.Fly(.5f);
+                f.Order.Tick(.1f);
+                if (speed == 3f)
+                {
+                    Assert.True(f.Order.Acquired && f.Body.NativeHeight > 0f, "active exact source");
+                    Assert.Equal("Wings#2", f.Controls.SourceOf(f.Body.Id), "generic Wings choice retained");
+                }
+                else
+                {
+                    Assert.True(f.Order.Finished && !f.Order.Acquired && f.Body.Grounded, "lost or slowed before acquisition");
+                    Assert.Equal(0, f.Budget.Spent.Count, "no payment on refusal");
+                }
+            }
+        }
+
+        public static void ExplicitFlySurvivesTheGroundedWingsSpeedOnTheFirstTick()
+        {
+            var f = new Flight(null, spell: true);
+            f.Context.Source = "Fly#7";
+            f.TakeoffSpeed = token => token == "Fly#7" ? 6f : 3f;
+            f.Budget.Speed = 6f;
+            f.Fly(.5f);
+            // The button's temporary spell preference has ended. The grounded
+            // generic speed would now come from Wings until the first placement.
+            f.Budget.Speed = 3f;
+            f.Order.Tick(.1f);
+            Assert.True(f.Body.NativeHeight > 0 && !f.Order.Finished, "pending Fly took its first step: " + f.Order.Reason);
+            f.Budget.Speed = 6f;
+            f.Complete(60);
+            Assert.Near(.5f / 6f, f.Order.SpentSeconds, "exact spell speed");
+            Assert.Equal("Fly#7", f.Controls.SourceOf(f.Body.Id), "selected effect");
         }
 
         // Diagnostic run only. Emit a new order on a synthetic turn for each case,

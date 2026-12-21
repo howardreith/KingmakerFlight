@@ -12,6 +12,10 @@ namespace KingmakerFlight.Core
         private readonly object turn;
         private readonly float from, to, seconds;
         private readonly string source;
+        private readonly Func<string, float> takeoffSpeed;
+        private readonly float initialSpeed;
+        public string Source => source;
+        public bool Acquired => TakingOff && serial.HasValue;
         private long? serial;
         private double elapsed;
         private bool stopped;
@@ -36,7 +40,7 @@ namespace KingmakerFlight.Core
         public bool CanRedirect => !writing && !Finished && !TouchingDown && Height >= controller.Limits.Minimum;
 
         public VerticalMotion(FlightController controller, IFlightBody body, FlightQuote quote,
-            string source, IMovementBudget budget, float speed)
+            string source, IMovementBudget budget, float speed, Func<string, float> takeoffSpeed = null)
         {
             if (!quote.Allowed || !(speed > 0) || quote.From == quote.To ||
                 (quote.Charged && (budget == null || !budget.IsActing(body.Id))))
@@ -45,6 +49,8 @@ namespace KingmakerFlight.Core
             this.body = body;
             this.budget = budget;
             this.source = source;
+            this.takeoffSpeed = takeoffSpeed;
+            initialSpeed = speed;
             Quote = quote;
             turn = quote.Charged ? budget.TurnIdentity(body.Id) : null;
             serial = controller.FlightSerial(body.Id);
@@ -172,8 +178,12 @@ namespace KingmakerFlight.Core
                 Finish("flight or turn changed");
                 return;
             }
-            if (Quote.Charged && (Math.Abs(budget.SpeedMetresPerSecond(body.Id) - Quote.SpeedMetresPerSecond) > 0.0001f
-                || budget.RemainingSeconds(body.Id) + BalanceTolerance < Quote.CostSeconds - SpentSeconds))
+            // Until the first write there is no airborne speed override yet.
+            // Query this order's exact effect even after a button preference has ended.
+            bool launching = TakingOff && !Acquired && takeoffSpeed != null;
+            float speed = launching ? takeoffSpeed(source) : Quote.Charged ? budget.SpeedMetresPerSecond(body.Id) : initialSpeed;
+            if (!(speed > 0f) || Math.Abs(speed - (Quote.Charged ? Quote.SpeedMetresPerSecond : initialSpeed)) > .0001f
+                || (Quote.Charged && budget.RemainingSeconds(body.Id) + BalanceTolerance < Quote.CostSeconds - SpentSeconds))
             {
                 Finish("movement changed");
                 return;

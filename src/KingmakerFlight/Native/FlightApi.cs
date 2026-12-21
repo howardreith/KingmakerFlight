@@ -1369,14 +1369,28 @@ namespace KingmakerFlight.Native
         {
             if (unit == null) return 0f;
             if (FlySpellSpeed(unit).HasValue) return unit.ModifiedSpeedMps;
-            if (Active && Controller != null && !Controller.OwnedAltitude(unit.UniqueId).HasValue && FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null)
-            {
-                float baseGround = unit.BaseSpeedMps;
-                float restrictions = baseGround > 0f ? unit.ModifiedSpeedMps / baseGround : 1f;
-                return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit)) * restrictions;
-            }
+            return Active && Controller != null && !Controller.OwnedAltitude(unit.UniqueId).HasValue
+                ? GroundedSpeed(unit, FlightSourceRegistry.ActiveSource(unit)) : unit.CurrentSpeedMps;
+        }
 
-            return unit.CurrentSpeedMps;
+        internal static float TakeoffSpeed(UnitEntityData unit, string token)
+        {
+            if (unit == null || !Active) return 0f;
+            if (token == null) return AllowUnsourcedFlight ? unit.CurrentSpeedMps : 0f;
+            if (!FlightSourceRegistry.IsActive(unit, token)) return 0f;
+            var source = FlightSourceRegistry.BuffFor(token);
+            if (source == null) return 0f;
+            if (FlySpell.SourceOf(source) != null && (FlyLoad.Overloaded(unit)
+                || !ReferenceEquals(FlightSourceRegistry.SpellEffect(unit, source), source))) return 0f;
+            return GroundedSpeed(unit, source);
+        }
+
+        private static float GroundedSpeed(UnitEntityData unit, Kingmaker.UnitLogic.Buffs.Buff source)
+        {
+            if (FlySpell.SourceOf(source) == null) return unit.CurrentSpeedMps;
+            float baseGround = unit.BaseSpeedMps;
+            float restrictions = baseGround > 0f ? unit.ModifiedSpeedMps / baseGround : 1f;
+            return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit)) * restrictions;
         }
 
         /// <summary>
