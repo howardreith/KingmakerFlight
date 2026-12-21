@@ -169,7 +169,10 @@ H is the horizontal distance and V the height change, in metres of movement.
 |---|---|---|
 | Fly spell, pilot off | H + 2V | H + V/2 |
 | Fly spell, pilot on | max(H, V) + V | max(H, V/2) |
-| Wings | Unchanged: their Sprint 8 prices, pilot off and on | |
+| Wings, pilot off | H + 2V | H + V |
+| Wings, pilot on | max(H, V) + V | max(H, V) |
+
+Sprint 15 revises the Wings climb with the pilot off. Both sources use game-time takeoff, ascent, descent and landing through player controls. A verified expiry or dispel during voluntary descent transfers the remaining distance to protected descent. The gameplay figures that follow describe the earlier tested builds.
 
 These rates price every height change on the spell:
 - the height keys and Shift step;

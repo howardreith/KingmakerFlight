@@ -105,7 +105,7 @@ four straight routes, the record within 5 cm of the harness's own displacement m
 refused only for the player's own orders: a flyer that is not under direct control (frightened, panicked, confused)
 moves as the game makes it, its compulsory flight from fear included (`s07-review-open`), and its flight is not counted as its own travel and does not set its heading. The game's click prediction (a
 temporary command list) and every move Flight issued (also one queued and run later) are never touched; the acting
-flyer's own command list is taken as its turn starts. With experimental destinations enabled, one selected airborne flyer can aim an approved route with either mouse or gamepad. The gamepad uses the same priced route and pilot checks. With that option off, the original gamepad scheme supports height and landing and the mouse uses Ctrl for horizontal flight. Nothing is moved or spent by a refused order. Native:
+flyer's own command list is taken as its turn starts. On this branch a pilot level click goes through the priced path with either mouse setting. Ctrl adjusts height. The destination option also supports gamepad aiming. A refused order moves and spends nothing. Earlier native checks follow.
 `s07-review-open` (three game move orders on a fresh stationary turn: no movement, no charge, no travel, no heading, still
 a hover check), `s07-pad-open` (the controller's message, nothing moved). A **five-foot step** (the turn's own step mode)
 goes through: it is the game's legal step, counts as flight (`s07-review-open`: the turn's end then needs slow flight),
@@ -190,32 +190,24 @@ horizontal length and V the absolute height change, before bend fees,
 | Flight | Pilot off | Pilot on | Pilot ascent check |
 |---|---:|---:|---|
 | Level | H | H | None |
-| Climb | H + V | max(H, V) + V | DC 20 if the rise exceeds H |
+| Climb | H + 2V | max(H, V) + V | DC 20 if the rise exceeds H |
 | Descent | H + V | max(H, V) | None |
 
 | Forward | Change in height | Pilot off | Pilot on | Pilot ascent check |
 |---|---:|---:|---:|---|
-| 4 m | +2 m | 6 m | 6 m | None |
-| 4 m | +4 m | 8 m | 8 m | None |
-| 2 m | +4 m | 6 m | 8 m | DC 20 |
-| 0 m | +4 m | 4 m | 8 m | DC 20 |
+| 4 m | +2 m | 8 m | 6 m | None |
+| 4 m | +4 m | 12 m | 8 m | None |
+| 2 m | +4 m | 10 m | 8 m | DC 20 |
+| 0 m | +4 m | 8 m | 8 m | DC 20 |
 | 4 m | −2 m | 6 m | 4 m | None |
 | 2 m | −4 m | 6 m | 4 m | None |
 
-(`ManeuverCost`, `ContinuousCostTests`.) The 4 m forward, 2 m up pilot example changed from Sprint 07's 8 m (route plus
-twice the rise, for separate legs) to 6 m; a 3 m walk with a 1 m climb costs 4 m under both settings before turns. The
-rise is compared unrounded with H, allowing only numerical noise at equality, and no second diagonal multiplier is
-applied. **Rules sources, kept apart:** the PF1 Fly skill (DCs for hovering, turning, reversing and steep ascents) is
-what the checks adapt; ordinary Wings ascend at half speed at 45° and descend at normal speed, which is what the price
-adapts (a climb no steeper than 45° costs its route plus its rise; a steeper one twice its rise; a descent no more than
-its route or its drop); perfect maneuverability adds +8 to Fly checks and gives no blanket exemption; the Fly spell's
-own descent benefits are not modelled (this build has no Fly spell). The aim label shows the breakdown, the check and
-its chance before the click.
+Sprint 15 applies twice the rise to Wings with the pilot off. A 3 m walk with a 1 m climb costs 5 m with it off and 4 m with it on before turns. The pilot compares unrounded rise with H and adds no second multiplier. Maneuverability changes the Fly check independently of price. For the spell substitute V/2 for V in the descent row. See [the full price table](CONTROLS.md#turn-based-prices) and [Fly](FLY-SPELL.md#height-prices).
 
 **Charging a continuous order in turn-based combat.** The confirming click fixes the route and its quote. Let H be the
 route length, h the fraction of it travelled, and v the fraction of the requested height change made. Before bend fees,
 the cost earned so far is H × h + (base − H) × v. Holding Wings pauses the height change while the native walk continues.
-With the pilot off, a flyer that travels 7 m and gains 2 m on the 8 m climb earns 9 m of its 12 m quote.
+With the pilot off, travelling 7 m and gaining 2 m toward an 8 m route with a 4 m rise earns 11 m of the 16 m quote.
 
 The game charges the walk as it happens. Flight charges the height component as it is earned and keeps part of the
 extra for settlement so it can absorb a late walk overrun: 0.05 s of travel at the order's speed, at least 10 cm (about
