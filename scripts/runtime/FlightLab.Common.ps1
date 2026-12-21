@@ -3783,13 +3783,15 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
     try {
         if ($Scenario -ceq 's15-dust-open') {
             $takes = Get-SpellArray $Record 'samples'
-            if ($Record.name -cne 'Glitterdust' -or $Record.guid -cnotmatch '^[a-f0-9]{32}$' -or (Read-FlightNumber $Record 'radius') -le 0 -or
+            if ($Record.name -cne 'Glitterdust' -or $Record.guid -cne 'ce7dad2b25acf85429b6c9550787b2d9' -or [math]::Abs((Read-FlightNumber $Record 'radius') - 3.048) -ge .001 -or
                 !$Record.subject -or !$Record.control -or $Record.subject -eq $Record.control -or $takes.Count -ne 5) { throw 'incomplete spell survey' }
             for ($k=0; $k -lt 5; $k++) {
                 $take = $takes[$k]
                 if ($take.case -cne @('floor','low','high','overhead','raised')[$k] -or $take.result -cne 'Success' -or
                     [math]::Abs((Read-FlightNumber $take 'height') - @(0,2,2.5,3.5,3.5)[$k]) -ge .001) { throw 'wrong cast or height' }
-                foreach ($key in 'requested','chosen','resolved') {
+                if ((Read-FlightNumber $take 'selections') -ne 1 -or $take.anchorUnit -isnot [bool] -or
+                    (Read-FlightNumber $take 'appliedFrame') -lt (Read-FlightNumber $take 'resolvedFrame')) { throw 'missing selector observation' }
+                foreach ($key in 'requested','chosen','contextTarget','resolved') {
                     $point = Get-SpellArray $take $key
                     if ($point.Count -ne 3) { throw "no $key origin" }
                     foreach ($axis in $point) {

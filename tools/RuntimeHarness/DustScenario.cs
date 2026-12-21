@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Harmony12;
 using Kingmaker;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
@@ -17,6 +18,7 @@ using Kingmaker.RuleSystem.Rules.Abilities;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
@@ -46,11 +48,26 @@ namespace KingmakerFlight.RuntimeHarness
 
             private bool Ours(AbilityExecutionContext context) => ReferenceEquals(context?.Ability, spell);
 
+            internal static DustEvents Listening;
+
+            // Passive prefix on the exact base-game selector for the duration of this
+            // scenario. Do not substitute a requested point for the actual area origin.
+            public static void ObserveAnchor(AbilityExecutionContext context, TargetWrapper anchor)
+            {
+                var observer = Listening;
+                if (observer == null || !observer.Ours(context) || anchor == null) return;
+                var data = observer.Receipt;
+                data["selections"] = ((int?)data["selections"] ?? 0) + 1;
+                data["anchorUnit"] = anchor.IsUnit;
+                data["resolved"] = DustPoint(anchor.IsUnit ? anchor.Unit.EyePosition : anchor.Point);
+                data["resolvedFrame"] = Time.frameCount;
+            }
+
             public void OnAbilityEffectApplied(AbilityExecutionContext context)
             {
                 if (!Ours(context)) return;
-                Receipt["resolved"] = DustPoint(context.MainTarget.Point);
-                Receipt["resolvedFrame"] = Time.frameCount;
+                Receipt["contextTarget"] = DustPoint(context.MainTarget.Point);
+                Receipt["appliedFrame"] = Time.frameCount;
             }
 
             public void OnTryToApplyAbilityEffect(AbilityExecutionContext context, TargetWrapper target)
@@ -111,6 +128,14 @@ namespace KingmakerFlight.RuntimeHarness
             bool prepared = book.Memorize(known);
             Check("dust setup: native prepared Wizard spell and unmodified targeting", prepared && !product.PilotEnabled
                 && !product.DestinationControls && !product.SpellFlightOption && book.CasterLevel == 3, data);
+            var selector = typeof(AbilityTargetsAround).GetMethod(nameof(AbilityTargetsAround.Select));
+            var hook = typeof(DustEvents).GetMethod(nameof(DustEvents.ObserveAnchor));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("dustObserver", () =>
+            {
+                DustEvents.Listening = null;
+                harmony.Unpatch(selector, hook);
+            }));
+            harmony.Patch(selector, new HarmonyMethod(hook), null);
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickWithSelectedAbilityHandler>();
             scenarioCleanups.Add(new KeyValuePair<string, Action>("dust", () => LandIfHeld(a, b)));
             foreach (string name in new[] { "floor", "low", "high", "overhead", "raised" })
@@ -155,11 +180,12 @@ namespace KingmakerFlight.RuntimeHarness
                 EventBus.Subscribe(events);
                 try
                 {
+                    DustEvents.Listening = events;
                     caster.Commands.Run(order);
                     for (float w = 0; w < 18f && !order.IsFinished; w += .1f) yield return Seconds(.1f);
                     yield return Seconds(.5f);
                 }
-                finally { EventBus.Unsubscribe(events); }
+                finally { DustEvents.Listening = null; EventBus.Unsubscribe(events); }
                 cell["result"] = order.Result.ToString();
                 foreach (JObject row in subjects)
                 {
