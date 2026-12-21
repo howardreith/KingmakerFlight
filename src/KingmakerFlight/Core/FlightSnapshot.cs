@@ -40,7 +40,7 @@ namespace KingmakerFlight.Core
             if (!sourceActive || string.IsNullOrEmpty(liveToken) || liveToken == FlightController.PreviewSource ||
                 current.Source != Source || current.EndTicks != EndTicks || current.Reference != Reference)
                 return "The original source is unavailable.";
-            if (SpellSources.ByBuffGuid(Source) != null || HasCast)
+            if (SpellSources.IsSpellBuff(Source) || HasCast)
             {
                 if (!loadedCast.HasValue) return FlySpellRules.SavedCastMissing;
                 string refusal = FlySpellRules.ResumeRefusal(this, loadedCast.Value, overloaded);

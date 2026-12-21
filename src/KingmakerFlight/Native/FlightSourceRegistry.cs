@@ -165,7 +165,7 @@ namespace KingmakerFlight.Native
                     {
                         SpellSource spell = FlySpell.SourceOf(buff);
                         if (spell != null) parts.Add("Fly (" + spell.Owner + "): " + (!buff.Active ? "inactive" : buff.IsSuppressed ? "suppressed" : "recognized, " + (int)buff.TimeLeft.TotalSeconds + " s left"));
-                        else if (SpellSources.ByBuffGuid(blueprint.AssetGuid) != null) parts.Add(blueprint.name + ": not applied by the Fly spell itself (not a flight source)");
+                        else if (SpellSources.IsSpellBuff(blueprint.AssetGuid)) parts.Add(blueprint.name + ": not applied by the Fly spell itself (not a flight source)");
                         else if (blueprint.name.IndexOf("Wings", StringComparison.OrdinalIgnoreCase) >= 0) parts.Add(blueprint.name + " (" + blueprint.AssetGuid + "): not a recognized flight source");
                         continue;
                     }
@@ -220,7 +220,7 @@ namespace KingmakerFlight.Native
             List<Buff> valid = ActiveSources(unit);
             // An explicit source action (the recipient's Fly command) takes off on exactly the effect it names, if it is valid.
             Buff preferred = Preferred;
-            if (preferred != null) return valid.Contains(preferred) ? preferred : null;
+            if (preferred != null) return valid.Any(b => ReferenceEquals(b, preferred)) ? preferred : null;
             // Generic commands (keys, aim, panel, controller): the Wings first, exactly as before Sprint 13; the Fly spell only
             // when no Wings source is active, and then the effect with the most time left (storage order on a tie). The Wings
             // action itself chooses among the Wings only (Codex R1-F4).
@@ -233,10 +233,14 @@ namespace KingmakerFlight.Native
                 return chosen < 0 ? null : wings[chosen];
             }
 
-            Buff best = null;
-            foreach (Buff fly in valid)
-                if (best == null || fly.TimeLeft > best.TimeLeft) best = fly;
-            return best;
+            return FlySpellRules.ChooseEffect(unit?.UniqueId, valid, FlySpell.CastFacts);
+        }
+
+        internal static Buff SpellEffect(UnitEntityData unit, Buff bound = null)
+        {
+            if (unit == null || !FlySpell.FlightAdmitted) return null;
+            return FlySpellRules.ChooseEffect(unit.UniqueId, SafeBuffs(unit).Where(b => FlySpell.SourceOf(b) != null),
+                FlySpell.CastFacts, bound);
         }
 
         [ThreadStatic] private static Buff preferred;
@@ -281,12 +285,18 @@ namespace KingmakerFlight.Native
             List<Buff> found = WingsSources(unit);
             try
             {
-                // Fly effects only where spell flight is admitted (Codex R1-F6: an authorized lab run until it is complete), and
-                // only an effect the valid-cast decision accepts, the same one a cold resume applies (stage D round 3): its own
-                // cast's positive caster level and resolving caster, active, unsuppressed and unexpired. The load is the
-                // takeoff's own refusal (an airborne flyer that becomes overloaded keeps its flight and its landing).
-                foreach (FlySpell.Effect effect in FlySpell.FlightAdmitted ? FlySpell.EffectsOn(unit) : Enumerable.Empty<FlySpell.Effect>())
-                    if (FlySpellRules.CastRefusal(FlySpell.CastFacts(effect.Buff)) == null) found.Add(effect.Buff);
+                // Recheck each recipient and caster independently. A later load change
+                // can refuse a new takeoff but must leave landing available.
+                if (FlySpell.FlightAdmitted)
+                    foreach (Buff buff in SafeBuffs(unit))
+                    {
+                        if (FlySpell.SourceOf(buff) == null) continue;
+                        try
+                        {
+                            if (FlySpellRules.EligibleFor(unit.UniqueId, FlySpell.CastFacts(buff))) found.Add(buff);
+                        }
+                        catch (Exception exception) { Fail(exception); }
+                    }
             }
             catch (Exception exception)
             {
@@ -361,7 +371,7 @@ namespace KingmakerFlight.Native
             if (!tokens.TryGetValue(token, out WeakReference reference) || !(reference.Target is Buff buff)) return false;
             try
             {
-                if (!SafeBuffs(unit).Contains(buff)) return false;
+                if (!SafeBuffs(unit).Any(b => ReferenceEquals(b, buff))) return false;
                 // A Fly spell effect: the same exact instance, still the recognized spell's, active and unsuppressed.
                 if (FlySpell.SourceOf(buff) != null) return FlySpell.FlightAdmitted && buff.Active && !buff.IsSuppressed;
                 BlueprintBuff blueprint = buff.Blueprint;

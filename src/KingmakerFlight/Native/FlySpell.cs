@@ -622,19 +622,20 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static SpellSource SourceOf(Buff buff)
         {
-            BlueprintBuff blueprint = buff?.Blueprint;
-            SpellSource source = null;
-            if (blueprint == null) return null;
-            if (Buff != null && ReferenceEquals(blueprint, Buff)) source = SpellSources.FlightFly;
-            else if (CallOfTheWildVerified && blueprint.AssetGuid == SpellSources.CallOfTheWildFly.BuffGuid
-                && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(SpellSources.CallOfTheWildFly.BuffGuid), blueprint))
-                source = SpellSources.CallOfTheWildFly;
-            if (source == null) return null;
-            BlueprintAbility spell;
-            try { spell = buff.Context?.SourceAbility; }
+            try
+            {
+                var blueprint = buff?.Blueprint;
+                if (blueprint == null || !SpellSources.IsSpellBuff(blueprint.AssetGuid) || !buff.IsFromSpell) return null;
+                BlueprintAbility spell = buff.Context?.SourceAbility;
+                SpellSource source = SpellSources.ByPair(spell?.AssetGuid, blueprint.AssetGuid);
+                if (source == null || !ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.AbilityGuid), spell)
+                    || !ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.BuffGuid), blueprint)) return null;
+                if (source == SpellSources.FlightFly && ReferenceEquals(blueprint, Buff) && ReferenceEquals(spell, Ability)) return source;
+                if (source == SpellSources.CallOfTheWildFly && CallOfTheWildVerified && ReferenceEquals(spell, VerifiedProvider)) return source;
+                // A survey entry is not proof of a successful, supported cast.
+                return null;
+            }
             catch (Exception) { return null; }
-            return spell != null && spell.AssetGuid == source.AbilityGuid
-                && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.AbilityGuid), spell) ? source : null;
         }
 
         /// <summary>

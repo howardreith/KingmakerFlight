@@ -1386,7 +1386,7 @@ namespace KingmakerFlight.Native
                 long? flight = Controller?.FlightSerial(unit.UniqueId);
                 Kingmaker.UnitLogic.Buffs.Buff source = flight.HasValue ? FlightSourceRegistry.BuffFor(SourcedFlightOf(unit)) : FlightSourceRegistry.ActiveSource(unit);
                 TurnBased.Controllers.TurnController turn = Kingmaker.Game.Instance?.TurnBasedCombatController?.CurrentTurn;
-                return FlightSpeedMps(unit).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|" + (source == null ? "none" : source.Blueprint?.name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(source).ToString(System.Globalization.CultureInfo.InvariantCulture)) + "|"
+                return FlightSpeedMps(unit).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|" + (source == null ? "none" : FlightSourceRegistry.TokenFor(source)) + "|"
                     + (flight.HasValue ? flight.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "ground") + "|"
                     + (turn != null && turn.Unit == unit ? TurnLifecycle.SerialOf(turn).ToString(System.Globalization.CultureInfo.InvariantCulture) : "-");
             }

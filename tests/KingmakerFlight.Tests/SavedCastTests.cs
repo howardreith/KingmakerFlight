@@ -21,7 +21,7 @@ namespace KingmakerFlight.Tests
         private static FlightSnapshot SpellRow(string unit, string reference, string caster, int level)
         {
             FlightSnapshot r = Row(unit, reference, SpellSources.FlightFly.BuffGuid);
-            r.SpellAbility = "ability";
+            r.SpellAbility = SpellSources.FlightFly.AbilityGuid;
             r.SpellCaster = caster;
             r.SpellRecipient = unit;
             r.SpellCasterLevel = level;
@@ -31,10 +31,10 @@ namespace KingmakerFlight.Tests
         private static FlyCastFacts Loaded(string recipient, string caster, int level) => new FlyCastFacts
         {
             Recognized = true, CasterLevel = level, CasterResolved = true, Active = true, Suppressed = false,
-            Remaining = TimeSpan.FromSeconds(290), Admitted = true, Ability = "ability", Caster = caster, Recipient = recipient,
+            Remaining = TimeSpan.FromSeconds(290), Admitted = true, Ability = SpellSources.FlightFly.AbilityGuid, Caster = caster, Recipient = recipient,
         };
 
-        private sealed class Body : IFlightBody
+        internal sealed class Body : IFlightBody
         {
             public Body(string id) { Id = id; }
             public string Id { get; }

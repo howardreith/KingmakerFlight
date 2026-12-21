@@ -82,7 +82,7 @@ namespace KingmakerFlight.Native
             lock (writes) stores = writes.Count(x => ReferenceEquals(unit, x));
             if (!FlightPersistence.IsCurrent(this)) return;
             bool active = FlightSourceRegistry.IsActive(unit, token);
-            bool magic = SpellSources.ByBuffGuid(r.Source) != null;
+            bool magic = SpellSources.IsSpellBuff(r.Source);
             bool overloaded = magic && FlyLoad.Overloaded(unit);
             FlyCastFacts? cast = magic ? FlySpell.CastFacts(buff) : (FlyCastFacts?)null;
             if (!FlightPersistence.IsCurrent(this)) return;

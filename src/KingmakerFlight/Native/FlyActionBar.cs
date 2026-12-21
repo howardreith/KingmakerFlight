@@ -190,11 +190,9 @@ namespace KingmakerFlight.Native
             if (unit == null) return null;
             string token = FlightApi.SourcedFlightOf(unit);
             Buff flying = token == null ? null : FlightSourceRegistry.BuffFor(token);
-            if (flying != null && FlySpell.SourceOf(flying) != null) return flying;
-            Buff best = null;
-            foreach (FlySpell.Effect effect in FlySpell.EffectsOn(unit))
-                if (effect.Active && !effect.Suppressed && (best == null || effect.TimeLeft > best.TimeLeft)) best = effect.Buff;
-            return best;
+            if (token != null && flying == null) return null;
+            return FlightSourceRegistry.SpellEffect(unit,
+                SpellSources.IsSpellBuff(flying?.Blueprint?.AssetGuid) ? flying : null);
         }
 
         /// <summary>The command shown for the character now, or null.</summary>
@@ -361,8 +359,7 @@ namespace KingmakerFlight.Native
             bool landing = FlightApi.LandingPending(unit);
             string transition = Transition(unit);
             Buff effect = slot.Effect;
-            bool active = effect != null && FlySpell.SourceOf(effect) != null && effect.Active && !effect.IsSuppressed
-                && unit.Descriptor.Buffs.Enumerable.Contains(effect);
+            bool active = effect != null && ReferenceEquals(FlightSourceRegistry.SpellEffect(unit, effect), effect);
             return new FlyClickState
             {
                 FlightActive = FlightApi.Active && FlightApi.Controls != null,
