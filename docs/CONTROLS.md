@@ -1,6 +1,6 @@
 # Flight controls (experimental)
 
-Kingmaker Flight 0.1.4 is an experimental prototype. A party character with active Wings can take off, hold a chosen
+Kingmaker Flight 0.1.5 is an experimental prototype. A party character with active Wings can take off, hold a chosen
 height while it moves along its ordinary ground route, change height and land. This also works with the
 rewritten Wings in Call of the Wild (1.14.4c-2.1). Flight recognizes the 13 toggled
 `BuffWings*` buffs and the mutagen's wings (`FLIGHT-SOURCE.md`). Red Draconic Wings is the one played end to end. The
@@ -15,7 +15,7 @@ On a disposable profile, keep a save from before learning the spell. Enable **Sp
 
 ## Direct flight in Sprint 15
 
-**Development build.** The actions below are the intended playtest on this branch. The native evidence from 0.1.4 predates these changes. Start in an isolated practice session with all three experimental options off.
+**Experimental playtest.** Version 0.1.5 changes how you aim. Hold Ctrl and move the mouse vertically to set height. The wheel stays available for zoom. The 0.1.4 game tests predate these changes. Start in an isolated practice session with all three experimental options off.
 
 | Gesture | Expected action |
 |---|---|
