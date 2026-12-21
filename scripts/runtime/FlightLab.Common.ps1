@@ -3931,8 +3931,50 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         }
         return $middle
     }
+    function Assert-OppositeEdits([bool] $Pad) {
+        $edits = Get-SpellArray $Record 'opposite'
+        if ($null -eq $edits -or $edits.Count -ne 2) { throw 'missing opposite edits' }
+        for ($i = 0; $i -lt 2; $i++) {
+            $r = $edits[$i]
+            $from = @(2,4)[$i]
+            $sign = @(1,-1)[$i]
+            $rate = @(2,1)[$i]
+            $back = @(1,2)[$i]
+            $shown = Read-FlightNumber $r 'shown'
+            $held = Read-FlightNumber $r 'held'
+            $target = Read-FlightNumber $r 'target'
+            $route = Read-FlightNumber $r 'route'
+            $offer = Read-FlightNumber $r 'approved'
+            $paid = Read-FlightNumber $r 'paid'
+            $walk = Read-FlightNumber $r 'walk'
+            foreach ($key in 'allowed','revised','sameFlight','sameTurn','landed','pilot','destination') {
+                $flag = Get-RawProperty $r $key
+                $expected = $key -ne 'pilot' -and ($key -ne 'destination' -or $Pad)
+                if ($flag -isnot [bool] -or $flag -ne $expected) { throw "wrong opposite edit $key" }
+            }
+            if ($r.owner -cne 'RiseOrDescent' -or (Read-FlightNumber $r 'turn') -lt 0 -or
+                (Read-FlightNumber $r 'from') -ne $from -or [math]::Abs((Read-FlightNumber $r 'outTarget') + $from - 6) -gt .001 -or
+                (Read-FlightNumber $r 'frame') -ge (Read-FlightNumber $r 'revisedFrame') -or
+                $sign*($shown-$from) -le .5 -or $sign*($held-$shown) -le .001 -or $sign*($held-$from) -ge 2 -or
+                $sign*($shown-$target) -le .5 -or [math]::Abs($route+$back*$sign*($shown-$target)-(Read-FlightNumber $r 'first')) -gt .005 -or
+                $offer -le $r.first+.001 -or [math]::Abs($route+$back*$sign*($held-$target)-$offer) -gt .005 -or
+                [math]::Abs((Read-FlightNumber $r 'partial')-$rate*$sign*($held-$from)) -gt .01 -or
+                (Read-FlightNumber $r 'readTime') -lt .19 -or [math]::Abs((Read-FlightNumber $r 'confirmed')-$held) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $r 'heldDebit')) -gt .001 -or (Read-FlightNumber $r 'earlySettlements') -ne 0 -or
+                (Read-FlightNumber $r 'handoffCount') -ne 1 -or (Read-FlightNumber $r 'settlements') -ne 2 -or
+                (Read-FlightNumber $r 'orders') -ne 2 -or (Read-FlightNumber $r 'rolls') -ne 0 -or
+                [math]::Abs((Read-FlightNumber $r 'height')-$target) -gt .001 -or (Read-FlightNumber $r 'miss') -ge .5 -or
+                $paid -gt $offer+.001 -or $paid -lt $offer-.01) { throw 'unreconciled opposite edit' }
+            if ($Pad) {
+                if ($r.input -cne 'D-pad' -or $route -ne 0 -or [math]::Abs($walk) -gt .001) { throw 'unexpected D-pad route' }
+            } elseif ($r.input -cne 'Ctrl' -or [math]::Abs($target-$from) -gt .001 -or [math]::Abs($route-3) -gt .2 -or
+                [math]::Abs($route-$walk) -gt .2 -or (Read-FlightNumber $r.request 'delay') -lt 1 -or
+                (Read-FlightNumber $r.confirm 'delay') -lt 1) { throw 'missing delayed Ctrl reversal' }
+        }
+    }
     try {
         if ($Scenario -ceq 's15-pad-open') {
+            Assert-OppositeEdits $true
             if ($Record.tier -cne 'injected-rewired-action-read' -or $null -ne $Record.hook -or (Read-FlightNumber $Record 'bytes') -le 0) { throw 'missing gamepad recording' }
             foreach ($mode in 'off','on') {
                 $cell = Get-RawProperty $Record $mode
@@ -4168,6 +4210,7 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $null -eq $path -or $path.Count -lt 2 -or (Read-FlightNumber $path[-1] 'height') -ne 0 -or
                     (Read-FlightNumber $path[-1] 'frame') -le (Read-FlightNumber $low.inside 'frame')) { throw 'unpaid low landing' }
             }
+            if (!$pilot -and !$spell) { Assert-OppositeEdits $false }
             $back = Get-RawProperty $Record 'reverse'
             $flags = @{ destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true }
             foreach ($flag in $flags.Keys) {

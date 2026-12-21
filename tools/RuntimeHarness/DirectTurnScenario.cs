@@ -174,7 +174,13 @@ namespace KingmakerFlight.RuntimeHarness
                     if (reversal != null)
                     {
                         yield return ReverseTurn(a, reversal, input, spell, pilot, record);
-                        if (LandedState(a)) yield return MovingTurn(a, reversal, spell, pilot, input, record, clip);
+                        if (!spell && !pilot && LandedState(a))
+                        {
+                            yield return VerticalReversals(a, reversal, input, record, clip);
+                            reversal = CurrentTurn;
+                        }
+                        if (reversal?.Unit == a && LandedState(a))
+                            yield return MovingTurn(a, reversal, spell, pilot, input, record, clip);
                     }
                 }
             }

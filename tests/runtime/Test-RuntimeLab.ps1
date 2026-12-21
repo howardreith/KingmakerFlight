@@ -3121,6 +3121,19 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+function New-OppositeEdits([bool] $Pad) {
+    $length = if ($Pad) { 0 } else { 3 }
+    $inputName = if ($Pad) { 'D-pad' } else { 'Ctrl' }
+    foreach ($i in 0,1) {
+        [pscustomobject]@{ input=$inputName; owner='RiseOrDescent'; turn=($i+1); from=@(2,4)[$i]; outTarget=@(4,2)[$i]
+            frame=10; revisedFrame=12; readTime=.21; shown=3; held=@(3.1,2.9)[$i]; confirmed=@(3.1,2.9)[$i]
+            first=($length+1+$i); approved=($length+1.1*($i+1)); paid=($length+1.1*($i+1)); route=$length; walk=$length
+            request=[pscustomobject]@{delay=1};confirm=[pscustomobject]@{delay=1}; allowed=$true; revised=$true; sameFlight=$true
+            sameTurn=$true; landed=$true; pilot=$false; destination=$Pad; partial=@(2.2,1.1)[$i]; heldDebit=0
+            earlySettlements=0;handoffCount=1;settlements=2;orders=2;rolls=0;height=@(2,4)[$i];target=@(2,4)[$i];miss=0 }
+    }
+}
+
 Test-Case 'Sprint 15 checks panel and destination controller motion, layer release and stick preview counts' {
     param($lab)
     function Pad-Samples($mid,$end) {
@@ -3160,9 +3173,12 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
             direction=@('up','down')[$_];shownLand=[pscustomobject]@{frame=10;height=$at};pressLand=[pscustomobject]@{frame=11;height=$at;game=10}
             preLandPaid=@(1,.5)[$_];totalPaid=@(3.5,2)[$_];landSettlements=2;end=[pscustomobject]@{height=0;game=11};landing=(Pad-Samples 1 0)}
     })
+    Add-Member -InputObject $record -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $true)
     $valid = @(Get-DirectMovementProblems 's15-pad-open' $record)
     Assert-That ($valid.Count -eq 0) "synthetic controller control failed $valid"
     foreach ($change in @({ $bad.off.closed=$false }, { $bad.off.landing[0].height=0 }, { $bad.on.rise[0].entity=0 },
+        { $bad.opposite[0].heldDebit=.01 }, { $bad.opposite[1].confirmed=2.8 }, { $bad.opposite[0].rolls=1 },
+        { $bad.opposite[0].approved=1 }, { $bad.opposite[1].partial=0 }, { $bad.opposite[1].sameFlight=$false },
         { $bad.on.redirects[0].requests=0 }, { $bad.on.redirects[0].reply.delay=0 }, { $bad.on.redirects[1].column=.6 },
         { $bad.on.redirects[1].oldActive=$false }, { $bad.on.redirects[2].orders=2 }, { $bad.on.redirects[0].markDrift=.6 },
         { $bad.combat[0].originRadius=0 }, { $bad.combat[1].debit=.2 }, { $bad.combat[1].pending=$false },
@@ -3362,6 +3378,9 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
                     drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
                 })
+                if (!$spell -and !$pilot) {
+                    Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
+                }
                 $start = 18
                 $from = 1.25
                 foreach ($target in 3.5,4,0) {
@@ -3430,6 +3449,15 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     $bad.moving.travel[0].balance=$ledger.swap.balance
                     $result=@(Get-DirectMovementProblems $scenario $bad)
                     if (($result.Count -eq 0) -ne ($factor -eq 1)) {throw "factor $factor incorrectly verified"}
+                }
+                if (!$spell -and !$pilot) {
+                    foreach ($change in @({ $bad.opposite[0].request.delay=0 }, { $bad.opposite[1].confirm.delay=0 },
+                        { $bad.opposite[0].walk=0 }, { $bad.opposite[1].paid+=.01 }, { $bad.opposite[0].earlySettlements=1 },
+                        { $bad.opposite[0].handoffCount=2 }, { $bad.opposite[1].settlements=1 }, { $bad.opposite[1].readTime=0 })) {
+                        $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+                        & $change
+                        Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"
+                    }
                 }
                 if ($pilot) {
                     $bent = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json

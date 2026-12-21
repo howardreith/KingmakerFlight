@@ -15,7 +15,7 @@ namespace KingmakerFlight.RuntimeHarness
     internal sealed partial class ElevationScenario
     {
         // Inspect the product's drawn values. No synthetic continuing-order flag.
-        private void DrawnPadOrigin(UnitEntityData a, JObject row)
+        private void ReadOrderOrigin(UnitEntityData a, JObject row)
         {
             var aim = product.Assembly.GetType("KingmakerFlight.Native.FlightAim")
                 .GetField("aim", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
@@ -75,7 +75,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["displayed"] = product.AimPreviewDrawn && product.AimAllowed;
                 row["target"] = product.AimTarget;
                 row["oldMiss"] = PadDistance(a, oldMark);
-                DrawnPadOrigin(a, row);
+                ReadOrderOrigin(a, row);
                 if (action == "column") yield return VirtualPad.Press(PadOk);
                 else
                 {
@@ -158,7 +158,7 @@ namespace KingmakerFlight.RuntimeHarness
                     float held = a.FlyHeight, balance = turn.GetRemainingTime();
                     yield return VirtualPad.Press(PadUp);
                     yield return new WaitForEndOfFrame();
-                    DrawnPadOrigin(a, row);
+                    ReadOrderOrigin(a, row);
                     row["shown"] = a.FlyHeight;
                     row["target"] = product.AimTarget;
                     row["allowed"] = product.AimAllowed && product.AimPreviewDrawn;
@@ -209,6 +209,7 @@ namespace KingmakerFlight.RuntimeHarness
                     (bool)row["sameTurn"] && (int)row["landSettlements"] == 2, row);
                 if (!(bool)row["released"]) yield break;
             }
+            yield return VerticalReversals(a, previous, null, data, clip);
         }
     }
 }
