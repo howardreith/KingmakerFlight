@@ -3371,6 +3371,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             foreach ($target in 1.37,2.65,4.2) {
                 $endpoint = if ($target -gt 4) { 3.6 } else { $target }
                 $row.vertical += [pscustomobject]@{ from = $from; destinations = $option; orders = 1; beforeClick = 0
+                    plainFree = $true; ctrlFree = $true; pinned = $from; afterWheel = $from
                     searches = 0; ready = $target; final = $endpoint; atStop = $endpoint; pauseDrift = 0
                     samples = @((New-DirectFrame 1 ($from + .2)),(New-DirectFrame 2 $endpoint)) }
                 $from = $endpoint
@@ -3379,6 +3380,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $problems = @(Get-DirectMovementProblems 's15-direct-open' $row)
         Assert-That ($problems.Count -eq 0) "valid synthetic flight failed $problems"
         foreach ($change in @({ $bad.sweep[3].searches = 1 }, { $bad.pointerBodies = 0 }, { $bad.vertical[1].samples = @() },
+            { $bad.vertical[4].plainFree=$false }, { $bad.vertical[2].ctrlFree=$false },
+            { $bad.vertical[1].pinned=.5 }, { $bad.vertical[5].afterWheel=3.65 },
         { $bad.nativeLevel.groundMoveMark=$true }, { $bad.nativeLevel.held=$false }, { $bad.nativeLevel.pausedOrders=1 },
         { $bad.nativeLevel.lines[3]=4 }, { $bad.nativeLevel.lines[9]=.05 }, { $bad.nativeLevel.lines[14]=1 },
             { $bad.above.drag = $false }, { $bad.below.held = 1 }, { $bad.above.pending = $true }, { $bad.above.changedSelection = $false },

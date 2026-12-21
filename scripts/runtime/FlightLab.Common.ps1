@@ -4229,6 +4229,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $target = @(1.37,2.65,4.20)[$i % 3]
             $from = @(.5,1.37,2.65)[$i % 3]
             if ($r.destinations -isnot [bool] -or $r.destinations -ne ($i -ge 3) -or
+                $r.plainFree -isnot [bool] -or !$r.plainFree -or $r.ctrlFree -isnot [bool] -or !$r.ctrlFree -or
+                [math]::Abs((Read-FlightNumber $r 'pinned') - (Read-FlightNumber $r 'from')) -ge .001 -or
+                [math]::Abs((Read-FlightNumber $r 'afterWheel') - (Read-FlightNumber $r 'from')) -ge .001 -or
                 (Read-FlightNumber $r 'orders') -ne 1 -or (Read-FlightNumber $r 'beforeClick') -ne 0 -or
                 (Read-FlightNumber $r 'searches') -ne 0 -or [math]::Abs((Read-FlightNumber $r 'ready') - $target) -ge .002 -or
                 [math]::Abs((Read-FlightNumber $r 'from') - $from) -gt .01 -or

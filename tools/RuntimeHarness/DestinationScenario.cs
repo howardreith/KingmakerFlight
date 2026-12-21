@@ -32,6 +32,16 @@ namespace KingmakerFlight.RuntimeHarness
             public TurnController TurnOnClick;
             public bool StepModeOnClick;
             public bool CameraAcceptedWheel, UiAcceptedSubmit;
+            public int WheelSamples;
+            internal static bool CameraUnclaimed()
+            {
+                var method = typeof(Kingmaker.View.CameraZoom).GetMethod("UpdateInputFromMouse", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (method == null) return false;
+                var hooks = Harmony12.HarmonyInstance.Create("howardreith.kingmaker.flight.runtimeharness.scenario");
+                if (!hooks.GetPatchedMethods().Contains(method)) return true;
+                var info = hooks.GetPatchInfo(method);
+                return info != null && !info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Any(p => p.owner == "KingmakerFlight");
+            }
 
             // Read the actual predicates installed on the game camera and UI module while this
             // sample is pending. This witnesses ownership at the hook, not hardware delivery.
@@ -52,7 +62,15 @@ namespace KingmakerFlight.RuntimeHarness
                     StepModeOnClick = TurnOnClick?.EnabledFiveFootStep == true;
                     MouseWasCaptured = product.AimCapturing;
                 }
-                if (Wheel != 0) CameraAcceptedWheel = GameHookAllows(product, "ZoomPrefix");
+                if (Wheel != 0)
+                {
+                    WheelSamples++;
+                    // Historical builds have a conditional prefix. Current Flight must
+                    // leave CameraZoom alone. Neither check measures physical zoom.
+                    var bindings = product.Assembly.GetType("KingmakerFlight.Native.DestinationBindings", true);
+                    CameraAcceptedWheel = bindings.GetMethod("ZoomPrefix", BindingFlags.NonPublic | BindingFlags.Static) != null
+                        ? GameHookAllows(product, "ZoomPrefix") : CameraUnclaimed();
+                }
                 if (Enter || Escape) UiAcceptedSubmit = GameHookAllows(product, "SubmitPrefix");
                 Wheel = Page = 0;
                 Mouse = Enter = Escape = false;

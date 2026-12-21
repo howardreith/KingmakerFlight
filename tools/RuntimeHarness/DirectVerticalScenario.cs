@@ -191,8 +191,17 @@ namespace KingmakerFlight.RuntimeHarness
                     int searches = product.AimRouteRequests, orders = product.AimOrdersCommitted;
                     float from = a.FlyHeight;
                     row["from"] = from;
+                    int wheel = input.WheelSamples;
+                    input.Wheel = 1;
+                    yield return Frames(3);
+                    row["plainFree"] = input.WheelSamples == wheel + 1 && input.CameraAcceptedWheel && DestinationSample.CameraUnclaimed() && !product.DestinationExplicit;
                     input.Ctrl = true;
                     yield return Frames(3);
+                    row["pinned"] = product.AimTarget;
+                    input.Wheel = 1;
+                    yield return Frames(3);
+                    row["ctrlFree"] = input.WheelSamples == wheel + 2 && input.CameraAcceptedWheel && DestinationSample.CameraUnclaimed() && product.DestinationExplicit;
+                    row["afterWheel"] = product.AimTarget;
                     float delta = target - from;
                     input.Y += (60f * delta + Math.Sign(delta) * 5f) * Screen.height / 1080f;
                     yield return Frames(4);
@@ -229,6 +238,9 @@ namespace KingmakerFlight.RuntimeHarness
                     row["searches"] = product.AimRouteRequests - searches;
                     row["orders"] = product.AimOrdersCommitted - orders;
                     bool ok = (int)row["beforeClick"] == 0 && (int)row["orders"] == 1 && (int)row["searches"] == 0
+                        && (bool)row["plainFree"] && (bool)row["ctrlFree"]
+                        && Math.Abs(((float?)row["pinned"] ?? -1) - from) < .001f
+                        && Math.Abs(((float?)row["afterWheel"] ?? -1) - from) < .001f
                         && Math.Abs(((float?)row["ready"] ?? -1) - target) < .002f && product.AimLegCount == 0
                         && heights.Any(h => (float)h["height"] > from + .01f && (float)h["height"] < target - .01f)
                         && heights.All(h => (float)h["drift"] <= .05f && Math.Abs((float)h["view"] - (float)h["entity"]) < .01f)
