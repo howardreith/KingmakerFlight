@@ -1,5 +1,7 @@
 # Sprint 14 candidate 3
 
+> [Candidate 4 corrections and focused qualification](CORRECTIONS.md) supersede this historical build.
+
 **Experimental, isolated play only, version 0.1.3.** While grounded, enable **Spell flight (experimental)** in Unity Mod Manager. Leave the pilot and destination options off for the first flight. A level 5 Wizard can learn, prepare and cast Fly on a wingless ally. A level 6 Sorcerer can cast it on themselves. Select the recipient and click their timed Fly command. Landing does not spend another spell. See the [rehearsal](PRACTICE.md).
 
 **Keep the pre-learning save.** Standalone Fly still requires Flight after landing or changing the option. Reinstall this build to load an untouched save, or go back to the pre-learning save. A later provider does not convert learned spells. No supported lossless removal for characters with Flight's own spell was demonstrated.

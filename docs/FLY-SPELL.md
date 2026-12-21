@@ -1,6 +1,6 @@
 # The Fly spell
 
-**Sprint 14, isolated experiment.** See the [current rules](#flights-own-fly-in-ordinary-play-sprint-14), [measurements](evidence/s14/CLOSEOUT.md) and [practice](evidence/s14/PRACTICE.md). Keep a separate save before learning. A standalone character needs Flight installed even when grounded and the option is off. The Stage A registration table below describes the earlier lab build.
+**Sprint 14, isolated experiment.** See the [current rules](#flights-own-fly-in-ordinary-play-sprint-14), [correction results](evidence/s14/CORRECTIONS.md) and [practice](evidence/s14/PRACTICE-4.md). Keep a separate save before learning. A standalone character needs Flight installed even when grounded and the option is off. The Stage A registration table below describes the earlier lab build.
 
 The goal is a character without Wings flying because a caster gave them *Fly*. This page records the rules Flight implements and where they come from, how the spell reaches a character, and what removing Flight does to a save that holds it. Sprint 13 is built in four dependent drafts:
 
@@ -107,12 +107,16 @@ Call of the Wild is optional. When no mod supplies a Fly, Flight supplies its ow
 | Concern | Rule | Why |
 |---|---|---|
 | Resolve saved references | Register the project ability and buff even with the option off, a verified provider, or an ambiguous Fly. Refuse a taken project ID. The isolated inventory explicitly suppresses registration. | Installed saves can refer to the original ID. Neither a provider change nor a new option setting converts the character. |
-| Offer a spell to learn | When enabled with no other Fly present, join the level 3 shared list and eligible class or specialist lists. With a verified provider keep Flight's own spell unlisted. An ambiguous Fly prevents offers. | Keep one choice and leave unrelated spells alone. |
-| Take off and resume | Require the option or an explicit lab request, compatible registration and a bound, recognized cast. The recipient retains the original source. | Disabling spell flight leaves learned spells intact. Ambiguity blocks this entry and leaves Wings independent. |
+| Offer a spell to learn | When Flight is active with spell flight chosen and no other Fly present, join the level 3 shared list and eligible class or specialist lists. With a verified provider keep Flight's own spell unlisted. An ambiguous Fly prevents offers. | Keep one choice and leave unrelated spells alone. |
+| Take off and resume | Require active Flight, the option or an explicit lab request, compatible registration and a bound, recognized cast. The recipient retains the original source. | Disabling spell flight leaves learned spells intact. Ambiguity blocks this entry and leaves Wings independent. |
 
 On the pinned standalone stack, Flight joins the shared Wizard list, Magus, the Transmutation specialist list and five Thassilonian schools (Abjuration, Conjuration, Evocation, Necromancy and Transmutation). The additional lists need class, archetype or feature ownership, only shared third-level spells, at least half of the shared third-level transmutations and no existing Fly. Armag's Blade has a spellbook of its own and no qualifying class. It receives no offer. A class feature can replace a spellbook, as the Thassilonian schools do.
 
 The option is off by default, saved with the mod's other options, and can be changed only with everyone on the ground and no flight order or takeoff under way.
+
+**Disabling Flight in Unity Mod Manager.** With everyone grounded, disabling Flight withdraws its own Fly from new level-up choices while keeping the preference and registered definitions. A successful unload withdraws those choices too. Re-enabling restores one offer per eligible list when the option is on. A provider's own spell remains available.
+
+**Adding Call of the Wild after learning Fly.** The original spell still works after a rest. A Wizard or Sorcerer can spend another choice on the provider's Fly at the next eligible level and end up knowing two spells named Fly. Check the existing book before selecting it again. The second choice does not replace the original spell or remove the dependency.
 
 **Removing Flight.** Landing does not clear known spells, preparations, shortcuts or active casts. Reinstall the tested version to recover the untouched standalone archive, or use the pre-learning save. Adding Call of the Wild later leaves the original dependency intact. A character that learned only the provider spell can keep that provider installed throughout the tested Flight removal, walk, resave, cold reload and return. No trial removes the provider itself.
 
@@ -120,7 +124,7 @@ The option is off by default, saved with the mod's other options, and can be cha
 
 A live Fly effect makes its recipient able to fly. The effect is the one Stage A recognizes: the stack's verified Fly buff, applied by that spell's own ability, with its caster and a positive caster level. Mass Fly, Overland Flight and any copy are not this spell, and a buff added without a cast is not recognized. The flight is bound to that exact effect instance. It never moves silently to another source: if the bound effect goes, the flight's source is gone (Stage C decides what happens then).
 
-**Only in an authorized lab run, or with the player's option (Sprint 14).** A Fly effect is a flight source only in a native lab run whose request Flight accepted, or while the experimental **Spell flight** option is on (`FlySpell.FlightAdmitted`, above). Otherwise the spell stays an ordinary spell: Call of the Wild's Fly is still verified, learned, prepared, cast and recognized, but Flight draws no command for it, does not take off on it and does not resume a flight on it. The Wings work as before. The `s13-fly-unrequested-open` negative control shows this on Call of the Wild with the defaults (from Sprint 14 it also records Flight's own Fly registered for saves but not offered, and the option off).
+**Only in an authorized lab run, or with the player's option (Sprint 14).** Flight must be active and either the authorized lab request or the experimental **Spell flight** option must be on (`FlySpell.FlightAdmitted`, above). Otherwise the spell stays an ordinary spell: Call of the Wild's Fly is still verified, learned, prepared, cast and recognized, but Flight draws no command for it, does not take off on it and does not resume a flight on it. The Wings work as before. The `s13-fly-unrequested-open` negative control shows this on Call of the Wild with the defaults (from Sprint 14 it also records Flight's own Fly registered for saves but not offered, and the option off).
 
 ### Which source a command uses
 
