@@ -3877,6 +3877,35 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         return $middle
     }
     try {
+        if ($Scenario -ceq 's15-pad-open') {
+            if ($Record.tier -cne 'injected-rewired-action-read' -or $null -ne $Record.hook -or (Read-FlightNumber $Record 'bytes') -le 0) { throw 'missing gamepad recording' }
+            foreach ($mode in 'off','on') {
+                $cell = Get-RawProperty $Record $mode
+                $enabled = $mode -ceq 'on'
+                $target = if ($enabled) { 2.47 } else { 2.37 }
+                if ($cell.destination -isnot [bool] -or $cell.destination -ne $enabled -or $cell.open -isnot [bool] -or !$cell.open -or
+                    $cell.closed -isnot [bool] -or !$cell.closed -or (Read-FlightNumber $cell 'legs') -ne 0 -or
+                    (Read-FlightNumber $cell 'orders') -ne [int]$enabled -or (Read-FlightNumber $cell 'requests') -ne 0 -or
+                    (Read-FlightNumber $cell 'verticalMoves') -ne 0) { throw "incorrect gamepad routing $mode" }
+                $expected = @{ planned=.5; risen=.5; initial=1.37; before=1.37; target=$target; arrived=$target; final=0 }
+                foreach ($key in $expected.Keys) {
+                    if ([math]::Abs((Read-FlightNumber $cell $key)-$expected[$key]) -ge .001) { throw "incorrect gamepad $key" }
+                }
+                if (!(Test-FlightFrameRange (Get-SpellArray $cell 'rise') 0 .5) -or
+                    !(Test-FlightFrameRange (Get-SpellArray $cell 'climb') 1.37 $target) -or
+                    !(Test-FlightFrameRange (Get-SpellArray $cell 'landing') $target 0)) { throw 'no controller transition' }
+                if (!$enabled) { continue }
+                if ((Read-FlightNumber $cell 'sweep') -ne 0 -or (Read-FlightNumber $cell 'stationary') -ne 1 -or
+                    (Read-FlightNumber $cell 'reads') -le 1 -or $cell.preview -isnot [bool] -or !$cell.preview -or
+                    (Read-FlightNumber $cell 'distance') -lt 3 -or (Read-FlightNumber $cell 'allOrders') -ne 2 -or
+                    (Read-FlightNumber $cell 'allRequests') -ne 2 -or (Read-FlightNumber $cell 'miss') -lt 0 -or
+                    (Read-FlightNumber $cell 'miss') -ge .5 -or (Read-FlightNumber $cell 'travel') -le 2 -or
+                    (Read-FlightNumber $cell 'continuous') -ne 0 -or [math]::Abs((Read-FlightNumber $cell 'height')-$target) -ge .001) {
+                    throw 'no level stick order or unexpected search'
+                }
+            }
+            return
+        }
         if ($Scenario -cin @('s15-hover-write','s15-hover-read')) {
             $writer = $Scenario -ceq 's15-hover-write'
             $requests = if ($writer) { 1 } else { 0 }
@@ -5413,6 +5442,12 @@ $script:RequiredChecks = @{
         'fly controls setup:' = 1; 'formation setup:' = 1
         'formation off:' = 1; 'formation on:' = 1; 'formation take:' = 1
     }
+    's15-pad-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1
+    }
     's15-direct-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -6542,7 +6577,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             $problems += @(Get-DirectMovementProblems $Scenario (Get-RawProperty $Result 'trial'))
         }
             elseif ($Scenario -like 's15-*') {
-                $stage = if ($Scenario -ceq 's15-dust-open') { 'dust' } elseif ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
+                $stage = if ($Scenario -ceq 's15-pad-open') { 'direct-pad' } elseif ($Scenario -ceq 's15-dust-open') { 'dust' } elseif ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
                 $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))
             }
             if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }

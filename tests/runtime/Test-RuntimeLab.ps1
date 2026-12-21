@@ -3121,6 +3121,34 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+Test-Case 'Sprint 15 checks panel and destination controller motion, layer release and stick preview counts' {
+    param($lab)
+    function Pad-Samples($mid,$end) {
+        @([pscustomobject]@{ frame=1; height=$mid; owner=$mid; entity=$mid; view=$mid; drift=0 },
+          [pscustomobject]@{ frame=2; height=$end; owner=$end; entity=$end; view=$end; drift=0 })
+    }
+    $record = [pscustomobject]@{tier='injected-rewired-action-read'; hook=$null; bytes=123}
+    foreach ($mode in 'off','on') {
+        $enabled = $mode -eq 'on'
+        $target = if ($enabled) { 2.47 } else { 2.37 }
+        Add-Member -InputObject $record -NotePropertyName $mode -NotePropertyValue ([pscustomobject]@{
+            destination=$enabled; open=$true; closed=$true; legs=0; orders=[int]$enabled; requests=0; verticalMoves=0
+            planned=.5; risen=.5; initial=1.37; before=1.37; target=$target; arrived=$target; final=0
+            rise=(Pad-Samples .25 .5); climb=(Pad-Samples 2 $target); landing=(Pad-Samples 1 0)
+            sweep=0; stationary=1; reads=12; preview=$true; distance=3.5; allOrders=2; allRequests=2; miss=.1; travel=3.4; continuous=0; height=$target
+        })
+    }
+    $valid = @(Get-DirectMovementProblems 's15-pad-open' $record)
+    Assert-That ($valid.Count -eq 0) "synthetic controller control failed $valid"
+    foreach ($change in @({ $bad.off.closed=$false }, { $bad.off.landing[0].height=0 }, { $bad.on.rise[0].entity=0 },
+        { $bad.on.target=2.37 }, { $bad.on.verticalMoves=1 }, { $bad.on.sweep=1 }, { $bad.on.stationary=2 }, { $bad.on.travel=0 },
+        { $bad.on.allOrders=3 }, { $bad.on.continuous=1 }, { $bad.on.height=2 }, { $bad.tier='physical' })) {
+        $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-DirectMovementProblems 's15-pad-open' $bad).Count -gt 0) "controller accepted $change"
+    }
+}
+
 Test-Case 'Sprint 15 distinguishes Glitterdust inclusion from a successful save and requires baseline effects' {
     param($lab)
     $record = [pscustomobject]@{ name='Glitterdust'; guid='ce7dad2b25acf85429b6c9550787b2d9'; radius=3.048; subject='a'; control='b'; samples=@() }
