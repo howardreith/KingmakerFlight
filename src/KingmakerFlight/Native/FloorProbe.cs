@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Kingmaker.Visual.LocalMap;
 using KingmakerFlight.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace KingmakerFlight.Native
 {
@@ -62,8 +64,74 @@ namespace KingmakerFlight.Native
             return false;
         }
 
-        private static bool Outdoor(Vector3 floor) =>
-            LocalMapArea.GetClosest(floor)?.AreaPart?.IsIndoor == false;
+        // Unity materializes names as strings. Keep only the last two
+        // scene identities for this synchronous check. Never reuse a
+        // contact, clearance or part selection between samples.
+        private struct SceneNames
+        {
+            private Scene map, surface;
+            private string mapName, surfaceName;
+
+            public AirspaceKey Key(string area, string part, Scene currentMap, Scene currentSurface)
+            {
+                if (mapName == null || map != currentMap)
+                {
+                    map = currentMap;
+                    mapName = map.name;
+                }
+                if (surfaceName == null || surface != currentSurface)
+                {
+                    surface = currentSurface;
+                    surfaceName = surface.name;
+                }
+                return new AirspaceKey(area, part, mapName, surfaceName);
+            }
+        }
+
+        // LocalMapArea resolves only X/Z. It identifies a part but cannot
+        // identify the floor. Keep the live low ray, area variant, map and
+        // support scenes together for every sample, including actual shifts.
+        private static AirColumn Column(RaycastHit low, float top, float radius, ref SceneNames names)
+        {
+            Vector3 p = low.point;
+            var area = Game.Instance?.CurrentlyLoadedArea;
+            LocalMapArea map = LocalMapArea.GetClosest(p);
+            var part = map?.AreaPart;
+            if (area == null || part == null || low.collider == null)
+                return new AirColumn(default(AirspaceKey), false, p.x, p.z, p.y, top);
+            bool outside = !part.IsIndoor && Contains(map.Bounds, p, radius);
+            if (outside)
+            {
+                // A mixed-map boundary touched by the body is not proof
+                // of sky. Include half a sample on either side of a crossing.
+                var maps = LocalMapArea.All;
+                float pad = radius + FloorSafety.Step * 0.5f;
+                for (int i = 0; i < maps.Count; i++)
+                {
+                    var m = maps[i];
+                    if (m == null || m == map || m.AreaPart?.IsIndoor == false) continue;
+                    Bounds box = m.Bounds;
+                    if (p.x + pad >= box.min.x && p.x - pad <= box.max.x
+                        && p.z + pad >= box.min.z && p.z - pad <= box.max.z) { outside = false; break; }
+                }
+            }
+
+            var key = names.Key(area.AssetGuid, part.AssetGuid, map.gameObject.scene, low.collider.gameObject.scene);
+            return new AirColumn(key, outside, p.x, p.z, p.y, top);
+        }
+
+        private static bool Contains(Bounds b, Vector3 p, float radius) =>
+            p.x - radius >= b.min.x && p.x + radius <= b.max.x && p.z - radius >= b.min.z && p.z + radius <= b.max.z;
+
+        // A read-only diagnostic used by the native survey. Same decision
+        // source as a live route. Never caches permission or moves a unit.
+        internal static Clearance InspectColumn(Vector3 floor, float top, float radius)
+        {
+            if (!Low(floor, floor.y, out RaycastHit low)) return new Clearance(AirspaceLimit.Invalid, null, float.NegativeInfinity);
+            var names = new SceneNames();
+            var col = Column(low, top, radius, ref names);
+            return RoomBook.Reviewed.Check(col, col, radius);
+        }
 
         // Standing placement starts at the verified low ray. It never uses
         // the high movement cast. Only the swept descent to this support
@@ -120,22 +188,28 @@ namespace KingmakerFlight.Native
                 Vector3 previous = start.point + Vector3.up * Mathf.Max(0.5f, from);
                 // Include both ends of a vertical sweep, even on a takeoff.
                 string unverified = null;
-                string Inspect(Vector3 floor, float altitude)
+                var names = new SceneNames();
+                AirColumn? prior = null;
+                string Inspect(RaycastHit sample, float altitude)
                 {
+                    Vector3 floor = sample.point;
                     float high = Mathf.Max(previous.y, floor.y + altitude) + 2f;
                     string reason = Contact(floor, high, out float lift);
                     if (reason != null) return reason;
                     Vector3 feet = floor + Vector3.up * (altitude + lift);
-                    string refusal = FloorSafety.Body(Outdoor(floor), altitude + lift + height,
-                        Obstructed(previous, feet, radius, height));
+                    if (Obstructed(previous, feet, radius, height)) return FloorSafety.Blocked;
+                    AirColumn next = Column(sample, feet.y + height, radius, ref names);
+                    var allowed = RoomBook.Reviewed.Check(prior ?? next, next, radius);
+                    string refusal = FloorSafety.Explain(allowed);
                     previous = feet;
+                    prior = next;
                     // Prefer a specific measured hazard further along the
                     // segment over the generic unverified-interior warning.
                     if (refusal == FloorSafety.Unknown) { unverified = refusal; return null; }
                     return refusal;
                 }
 
-                string refusalAtStart = Inspect(start.point, total > 0.001f ? from : target);
+                string refusalAtStart = Inspect(start, total > 0.001f ? from : target);
                 if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
                 last = start.point;
                 floorY = start.point.y;
@@ -152,7 +226,7 @@ namespace KingmakerFlight.Native
                         floorY = low.point.y;
                         float altitude = travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
                             : travel.Forecast(piece, point.x, point.z, from, held);
-                        string refusal = Inspect(low.point, altitude);
+                        string refusal = Inspect(low, altitude);
                         if (refusal != null) return refusal;
                     }
 
@@ -181,8 +255,11 @@ namespace KingmakerFlight.Native
             float radius = unit.Corpulence;
             float height = Mathf.Max(radius * 2f, 1.8f * unit.View.GetSizeScale());
             Vector3 feet = hit.point + Vector3.up * (unit.FlyHeight + lift);
-            return FloorSafety.Body(Outdoor(hit.point), height + unit.FlyHeight + lift,
-                Obstructed(here, feet, radius, height));
+            if (Obstructed(here, feet, radius, height)) return FloorSafety.Blocked;
+            if (!Low(here, body.Support.Value, out RaycastHit start)) return FloorSafety.Missing;
+            var names = new SceneNames();
+            return FloorSafety.Explain(RoomBook.Reviewed.Check(
+                Column(start, here.y + height, radius, ref names), Column(hit, feet.y + height, radius, ref names), radius));
         }
     }
 }
