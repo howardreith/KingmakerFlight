@@ -302,7 +302,10 @@ namespace KingmakerFlight.RuntimeHarness
                     probed = true;
                     CommandOutcome refused = Outcome(a, "ascend", into, "orderDuringDescent");
                     into["commandDuringDescent"] = product.FlyCommandShown(a);
-                    into["orderRefused"] = refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("drifting down");
+                    string click = product.ClickFlyCommand(a);
+                    into["descentClick"] = click;
+                    into["orderRefused"] = refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("drifting down")
+                        && (click ?? "").Contains("|Busy|") && click.Contains("drifting down") && product.FlyDescending(a);
                 }
 
                 if (descending && pauseMidway && !paused && h.HasValue && h.Value < top - 2.5f)

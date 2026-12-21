@@ -25,6 +25,10 @@ namespace KingmakerFlight.Core
     /// </summary>
     public static class MagicalDescent
     {
+        /// <summary>An ended effect can explain the descent only for the same flight.</summary>
+        public static bool OwnsDisplay(string token, long serial, string bound, long current) =>
+            token != null && serial == current && string.Equals(token, bound, StringComparison.Ordinal);
+
         /// <summary>
         /// Whether the descent's start stops the character's current move (Sprint 13 stage C, Codex R9-F1, R10): only a move
         /// Flight may cancel, by the ownership of the move running now: Flight's own leg command, or the player's own move (a

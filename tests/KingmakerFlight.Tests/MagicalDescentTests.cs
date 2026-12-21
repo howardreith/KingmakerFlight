@@ -25,6 +25,14 @@ namespace KingmakerFlight.Tests
             Assert.True(MagicalDescent.WithinGrace(9f) && MagicalDescent.GraceMetres > 18.28f, "the 1d6-round grace covers at least 60 ft, more than the 9 m envelope");
         }
 
+        public static void DescentDisplayCannotMoveToASiblingOrANewFlight()
+        {
+            Assert.True(MagicalDescent.OwnsDisplay("expired", 4, "expired", 4), "explain the bound effect");
+            Assert.True(!MagicalDescent.OwnsDisplay("expired", 4, "live", 4), "another source");
+            Assert.True(!MagicalDescent.OwnsDisplay("expired", 4, "expired", 5), "new flight");
+            Assert.True(!MagicalDescent.OwnsDisplay("expired", 4, null, -1), "grounded");
+        }
+
         public static void TheCommandNamesTheDescentAndOrdersNothing()
         {
             var state = new FlyClickState { FlightActive = true, PartyControllable = true, Airborne = true, OnThisEffect = true, Descending = true };

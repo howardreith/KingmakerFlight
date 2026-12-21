@@ -199,6 +199,7 @@ namespace KingmakerFlight.Native
         internal static FlyCommandSlot CommandFor(UnitEntityData unit)
         {
             if (unit == null || !FlightApi.Active || !FlySpell.FlightAdmitted || !FlightInput.PartyControllable(unit)) return null;
+            if (FlyDescent.Descending(unit)) return FlyDescent.DisplayFor(unit);
             Buff effect = EffectFor(unit);
             SpellSource spell = FlySpell.SourceOf(effect);
             if (spell == null) return null;
@@ -359,7 +360,7 @@ namespace KingmakerFlight.Native
             bool landing = FlightApi.LandingPending(unit);
             string transition = Transition(unit);
             Buff effect = slot.Effect;
-            bool active = effect != null && ReferenceEquals(FlightSourceRegistry.SpellEffect(unit, effect), effect);
+            bool active = !FlyDescent.Descending(unit) && effect != null && ReferenceEquals(FlightSourceRegistry.SpellEffect(unit, effect), effect);
             return new FlyClickState
             {
                 FlightActive = FlightApi.Active && FlightApi.Controls != null,
