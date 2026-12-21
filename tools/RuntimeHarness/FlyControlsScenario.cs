@@ -127,19 +127,47 @@ namespace KingmakerFlight.RuntimeHarness
             record["priceTable"] = rows;
             Func<float> available = () => turn.GetRemainingTime() * a.CurrentSpeedMps;
 
+            // The preceding handover just queued a native enemy click. Its
+            // turn can still be current while it ends. Never measure a quote
+            // against that controller or set up an enemy turn as the flyer.
+            IEnumerator PositionRow(float from, bool fresh)
+            {
+                if (fresh)
+                {
+                    var previous = CurrentTurn;
+                    if (previous?.Unit == a) yield return EndTurn(previous);
+                    else previous = null;
+                    int? prior = ForcedDice.Always;
+                    TurnController next = null;
+                    try
+                    {
+                        ForcedDice.Always = 20;
+                        yield return FlyerTurn(a, previous, t => next = t);
+                    }
+                    finally { ForcedDice.Always = prior; }
+                    if (next == null || next == previous) throw new InvalidOperationException("No fresh flyer turn for the price table");
+                    turn = next;
+                    Select(a);
+                    yield return Seconds(.7f);
+                }
+                else yield return FlyerTurnNow(a, t => turn = t);
+
+                if (turn?.Unit != a || turn != CurrentTurn) throw new InvalidOperationException("Price setup lost the flyer turn");
+                yield return CombatPosition(a, turn, home, from);
+                for (int i = 0; i < 40 && a.View.MovementAgent.IsReallyMoving; i++) yield return Seconds(.05f);
+                yield return Frames(3);
+                bool acting = turn.Status == TurnController.TurnStatus.Preparing || turn.Status == TurnController.TurnStatus.Acting;
+                if (!ScenarioChecks.PriceReady(turn == CurrentTurn && turn.Unit == a, acting && TurnBasedReady(),
+                    a.View.MovementAgent.IsReallyMoving, available()))
+                    throw new InvalidOperationException("Unsettled price setup: turn " + turn.Status + ", budget " + available());
+            }
+
             IEnumerator Row(string name, float from, int wheel, int page, float forward, bool carry)
             {
-                // The pointer off the ground and any preview cleared before the row is set up: a hover over the ground
-                // stays drawn whatever Escape does (run 20261218T225013Z: the level row's preview survived its cancel).
                 sample.Ctrl = false; sample.Wheel = 0; sample.Page = 0;
                 sample.Ui = true; sample.Ground = null;
                 yield return ClearPreview(sample);
-                yield return FlyerTurnNow(a, t => turn = t);
-                yield return CombatPosition(a, turn, home, from);
-                // The flyer settled where it now stands before any point is chosen from it (the native handover before the
-                // first row can leave a move finishing: that run's level row was aimed 7.6 m from where the flyer stood).
-                for (int i = 0; i < 40 && a.View.MovementAgent.IsReallyMoving; i++) yield return Seconds(0.05f);
-                yield return Frames(3);
+                yield return PositionRow(from, rows.Count == 0);
                 float start = product.OwnedAltitude(a) ?? -1f;
                 float budget = available();
                 int committed = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0], moves = MoveOrderCounter.Count;
@@ -167,11 +195,7 @@ namespace KingmakerFlight.RuntimeHarness
                             fellBack = true;
                             sample.Ui = true; sample.Ground = null;
                             yield return ClearPreview(sample);
-                            yield return EndTurn(turn);
-                            yield return FlyerTurnNow(a, t => turn = t);
-                            yield return CombatPosition(a, turn, home, from);
-                            for (int i = 0; i < 40 && a.View.MovementAgent.IsReallyMoving; i++) yield return Seconds(0.05f);
-                            yield return Frames(3);
+                            yield return PositionRow(from, true);
                             start = product.OwnedAltitude(a) ?? -1f;
                             budget = available();
                             committed = product.AimOrdersCommitted; rolls = product.PilotCheckCounts[0]; moves = MoveOrderCounter.Count;
@@ -206,7 +230,7 @@ namespace KingmakerFlight.RuntimeHarness
                             check["routeMetres"] = routed;
                             check["label"] = shown;
                             straight = Math.Abs(routed - distance) <= 0.01f && !bent;
-                            check["result"] = straight ? "straight" : bent ? "the route bends" : "the route is longer than the point's distance";
+                            check["result"] = straight ? "straight" : routed < 0f ? "no route preview" : bent ? "the route bends" : "the route differs from the point distance";
                             if (straight) break;
                             blockedReason = (string)check["result"];
                             if (pass == 0 && incoming != null) break;

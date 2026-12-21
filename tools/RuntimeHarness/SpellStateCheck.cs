@@ -10,6 +10,33 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class SpellStateCheck
     {
+        // The pinned Call of the Wild stack grants these eight facts to
+        // every fixture member. Measured independently from a new provider
+        // party and from a standalone party first loaded with the provider.
+        // Build the expected state from the saved one. Never filter the actual
+        // state or touch a character to make the comparison pass.
+        internal static string[] WithProviderGrants(string group, IEnumerable<string> original)
+        {
+            string[] additions;
+            switch (group)
+            {
+                case "features":
+                    additions = new[] { "291391f0e1f94c908b7e6afd42f51786", "4f46e00716d142e2aa3e2d3ada1c4dc7",
+                        "832d1e823bac492593272326244766e9", "b11206110fde4d8db12148284e4e8ede", "b885901f47a94a0286f59ba38696afc7" };
+                    break;
+                case "abilities":
+                    additions = new[] { "5b21f6f7f14347948a2b77e3ae7e1fc4", "ab00871bf2914b3ba492fdb2f1af8875" };
+                    break;
+                case "toggles": additions = new[] { "99ac2e97296b4cb8a616f2509ff84abc" }; break;
+                default: throw new ArgumentException("Unexpected grant group", nameof(group));
+            }
+
+            string[] saved = original.ToArray();
+            if (saved.Any(s => string.IsNullOrEmpty(s) || additions.Contains(s.Split('|')[0])))
+                throw new InvalidOperationException("Expected an unmodified standalone grant list");
+            return saved.Concat(additions).OrderBy(g => g, StringComparer.Ordinal).ToArray();
+        }
+
         /// <summary>One party member as recorded: its parts in a canonical text form (the harness's JSON, unindented).</summary>
         internal sealed class Member
         {

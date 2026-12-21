@@ -238,7 +238,7 @@ namespace KingmakerFlight.Native
                     UnitEntityData pressed = wings.Unit;
                     ActivatableAbility ability = wings.ActivatableAbility;
                     Press current = press;
-                    current.Shown = HeldPressCapture.Capture(() => Snapshot(pressed, ability), WingsAction.HoldsFlight, () => current.Held = FlightAim.HoldGlide(pressed));
+                    current.Shown = HeldPressCapture.Capture(() => Snapshot(pressed, ability), WingsAction.HoldsFlight, () => current.Held = FlightAim.HoldGlide(pressed, "the Wings action"));
                 }
 
                 // A press on a recipient's Fly command is bound the same way to the order it showed, and to its exact effect.
@@ -248,7 +248,7 @@ namespace KingmakerFlight.Native
                     press.Fly = fly;
                     UnitEntityData pressed = fly.Unit;
                     Press current = press;
-                    current.Shown = HeldPressCapture.Capture(() => FlyActionBar.Snapshot(fly), WingsAction.HoldsFlight, () => current.Held = FlightAim.HoldGlide(pressed));
+                    current.Shown = HeldPressCapture.Capture(() => FlyActionBar.Snapshot(fly), WingsAction.HoldsFlight, () => current.Held = FlightAim.HoldGlide(pressed, "the Fly command"));
                 }
             }
             catch (Exception)

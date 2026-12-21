@@ -223,7 +223,8 @@ namespace KingmakerFlight.RuntimeHarness
         /// applies): class, class mechanics, spellbook, attribute and skill points. When a spell is given, the level's spell
         /// selection must offer 3rd-level spells from a list holding it at level 3, and it is chosen there.
         /// </summary>
-        private static JObject LevelUp(UnitEntityData unit, BlueprintCharacterClass cls, BlueprintAbility spell)
+        private static JObject LevelUp(UnitEntityData unit, BlueprintCharacterClass cls, BlueprintAbility spell,
+            Action<LevelUpController, SpellSelectionData, int, JObject> challenge = null)
         {
             var json = new JObject { ["class"] = cls.name };
             try
@@ -238,6 +239,16 @@ namespace KingmakerFlight.RuntimeHarness
                 json["classLevel"] = unit.Descriptor.Progression.GetClassLevel(cls);
                 if (spell == null) return json;
                 SpellSelectionData selection = controller.State.SpellSelections.FirstOrDefault(s => s.Spellbook.CharacterClass == cls);
+                // Ask the level-up selection's actual menu list. An ability component can retain
+                // the old list metadata for learned characters even when that row has no offer.
+                if (selection != null)
+                {
+                    json["flyChoices"] = new JArray(selection.SpellList.GetSpells(3)
+                        .Where(x => x != null && (x.AssetGuid == FlightFlyAbilityGuid || x.AssetGuid == CotwFlyAbilityGuid))
+                        .Select(x => x.AssetGuid));
+                    json["thirdLevelRow"] = selection.LevelCount[3]?.SpellSelections?.Any(x => x == null) == true
+                        || (selection.ExtraMaxLevel >= 3 && selection.ExtraSelected?.Any(x => x == null) == true);
+                }
                 int level = selection?.SpellList.GetLevel(spell) ?? -1;
                 BlueprintAbility[] row = selection == null || level < 0 ? null
                     : selection.LevelCount[level]?.SpellSelections ?? (selection.ExtraMaxLevel >= level ? selection.ExtraSelected : null);
@@ -246,6 +257,11 @@ namespace KingmakerFlight.RuntimeHarness
                 json["list"] = selection?.SpellList.name;
                 json["offeredAtLevel3"] = level == 3 && row != null && index >= 0;
                 json["level3Choices"] = selection == null || level < 0 ? 0 : selection.SpellList.GetSpells(3).Count();
+                if (challenge != null)
+                {
+                    if (level == 3 && index >= 0) challenge(controller, selection, index, json);
+                    return json;
+                }
                 json["selected"] = index >= 0 && controller.SelectSpell(selection.Spellbook, selection.SpellList, level, spell, index);
             }
             catch (Exception exception)

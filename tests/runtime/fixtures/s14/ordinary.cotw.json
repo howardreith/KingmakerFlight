@@ -1,0 +1,75 @@
+{
+  "result": {
+    "openEnvironment": { "flyer": "Flight Tester" },
+    "flySpellRequest": null,
+    "flySpellSuppress": null
+  },
+  "record": {
+    "cast": {"result": "Success", "effects": ["CallOfTheWild|FlyBuff|u3|5|299.125|True|False|True|True|1"]},
+    "defaults": {
+      "request": null,
+      "suppress": null,
+      "option": false,
+      "admitted": false,
+      "registration": "RegisteredUnlisted",
+      "offered": false,
+      "existing": "Verified",
+      "status": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+      "wizard3": [
+        "e70ed627e4ea48ceb44bb9c314d99994"
+      ],
+      "flightOwnRegistered": true
+    },
+    "option": {
+      "input": "the mod manager option, set through its settings call (injected, not a physical click)",
+      "refusal": null,
+      "option": true,
+      "saved": true,
+      "admitted": true,
+      "registration": "RegisteredUnlisted",
+      "offered": false,
+      "lists": [],
+      "offerLists": [],
+      "listOwners": [],
+      "status": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+      "itemExcluded": true,
+      "wizard3": [
+        "e70ed627e4ea48ceb44bb9c314d99994"
+      ],
+      "abilityGuid": "e70ed627e4ea48ceb44bb9c314d99994",
+      "sorcererListHasIt": true,
+      "wizardListHasIt": true
+    },
+    "learned": {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+    },
+    "command": {
+      "shown": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:58 left.|False",
+      "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+      "airborne": 0.5,
+      "source": "FlyBuff",
+      "airborneRefusal": "land everyone first: spell flight can be changed only with everyone on the ground",
+      "held": true,
+      "land": "Flight Tester|Land|landed.",
+      "landed": true,
+      "again": "Flight Tester|TakeOff|flying at 0.5 m.",
+      "airborneAgain": 0.5,
+      "landAgain": "Flight Tester|Land|landed.",
+      "landedAgain": true
+    },
+    "optionRestored": "restored to False",
+    "offSaved": true,
+    "groundedAfterCast": true,
+    "effects": [
+      "CallOfTheWild|FlyBuff|u3|5|298.127|True|False|True|True|1"
+    ]
+  }
+}

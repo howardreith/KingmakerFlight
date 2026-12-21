@@ -100,13 +100,17 @@ namespace KingmakerFlight
         }
 
         /// <summary>The pilot option as written in the settings file (tests): true, false, or null when absent or unreadable.</summary>
-        internal static bool? PilotOptionInFile()
+        internal static bool? PilotOptionInFile() => SavedOption(nameof(FlightSettings.ManeuverabilityPilot));
+
+        internal static bool? SpellOptionInFile() => SavedOption(nameof(FlightSettings.SpellFlight));
+
+        private static bool? SavedOption(string name)
         {
             try
             {
                 string path = System.IO.Path.Combine(entry.Path, "Settings.xml");
                 if (!System.IO.File.Exists(path)) return null;
-                var match = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(path), "<ManeuverabilityPilot>(true|false)</ManeuverabilityPilot>");
+                var match = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(path), "<" + name + ">(true|false)</" + name + ">");
                 return match.Success ? match.Groups[1].Value == "true" : (bool?)null;
             }
             catch (System.Exception)
@@ -135,6 +139,39 @@ namespace KingmakerFlight
             bool pilot = UnityEngine.GUILayout.Toggle(FlightApi.PilotEnabled, " " + PilotOptionLabel);
             if (pilot != FlightApi.PilotEnabled) SetPilotOption(pilot);
             if (pilotOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + pilotOptionRefusal + ".");
+
+            bool spell = UnityEngine.GUILayout.Toggle(Settings.SpellFlight, " " + SpellFlightOptionLabel);
+            if (spell != Settings.SpellFlight) SetSpellFlightOption(spell);
+            if (FlySpell.Registration == FlySpellRegistration.Withheld || FlySpell.Registration == FlySpellRegistration.Refused
+                || FlySpell.Registration == FlySpellRegistration.ListUnavailable)
+                UnityEngine.GUILayout.Label("    " + FlySpell.Status);
+            if (spellOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + spellOptionRefusal + ".");
+        }
+
+        internal const string SpellFlightOptionLabel = "Spell flight (experimental): Flight offers its own Fly to Wizards and Sorcerers when no other mod "
+            + "supplies one, and a Fly spell lets its target take off from its own action bar. A character who learns Flight's Fly needs Flight "
+            + "installed to load that save. Keep a separate save before learning. Land everyone before changing this option.";
+
+        /// <summary>The last refusal of the spell-flight option, shown under it until the next change.</summary>
+        private static string spellOptionRefusal;
+
+        /// <summary>
+        /// The mod manager's spell-flight option (Sprint 14): saved at once; Flight's own Fly is offered or withdrawn in this
+        /// session (characters who learned it keep it). Refused, changing nothing, while anyone is airborne or an order or
+        /// takeoff is under way. Returns the refusal, or null.
+        /// </summary>
+        internal static string SetSpellFlightOption(bool on)
+        {
+            string refusal = on == Settings.SpellFlight ? null : FlightApi.FlightChangeRefusal("spell flight");
+            if (refusal == null && on != Settings.SpellFlight)
+            {
+                Settings.SpellFlight = on;
+                SaveSettings();
+                Log("Spell flight " + (on ? "on" : "off") + " (mod manager option): " + FlySpell.Reoffer());
+            }
+
+            spellOptionRefusal = refusal;
+            return refusal;
         }
 
         internal static void SetDestinationControls(bool enabled)
@@ -230,6 +267,8 @@ namespace KingmakerFlight
         {
             if (FlightApi.Active) return;
             FlightApi.Enable(Limits, TakeoffAltitude, Step);
+            // An already loaded library resolved in Install while Flight was still inactive.
+            FlySpell.Reoffer();
             if (areaWatcher == null)
             {
                 areaWatcher = new AreaWatcher();
@@ -242,6 +281,8 @@ namespace KingmakerFlight
         private static void Disable(ReleaseReason reason)
         {
             int pending = FlightApi.Disable(reason);
+            // Shared with unload. Only the learnable rows change, never the saved preference or spellbooks.
+            FlySpell.Reoffer();
             Log("Flight disabled (" + reason + ")" + (pending > 0 ? "; " + pending + " release(s) pending" : "") + ".");
         }
 

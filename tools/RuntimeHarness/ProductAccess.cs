@@ -102,6 +102,17 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string FlySpellRegistration => (string)Static("FlySpellRegistration");
 
+        public bool SpellFlightOption => (bool)Static("SpellFlightOption");
+        public bool? SpellOptionInFile => (bool?)api.GetProperty("SpellOptionInFile").GetValue(null, null);
+
+        public bool FlySpellOffered => (bool)Static("FlySpellOffered");
+
+        public string[] FlySpellOfferLists => (string[])Static("FlySpellOfferLists");
+
+        public string[] FlySpellListOwners => (string[])Static("FlySpellListOwners");
+
+        public string SetSpellFlightOption(bool on) => (string)Call("SetSpellFlightOption", on);
+
         public bool CallOfTheWildFlyVerified => (bool)Static("CallOfTheWildFlyVerified");
 
         public string[] FlySpellListed => (string[])Static("FlySpellListed");

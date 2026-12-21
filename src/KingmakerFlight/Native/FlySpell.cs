@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using Harmony12;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
@@ -34,15 +35,19 @@ namespace KingmakerFlight.Native
     /// 3 Sorcerer/Wizard transmutation whose one action applies its FlyBuff to the target for minutes per caster level from a
     /// dispellable spell, the buff carrying Call of the Wild's own AddFlying. Any other listed Fly, or that one with another
     /// graph, is incompatible: not recognized, and Flight adds no second Fly beside it.</item>
-    /// <item>Flight's own minimal Fly is registered only in a lab run that asks for it (<see cref="RequestFromLab"/>): a save
-    /// that learns or carries it needs Flight, with the same lab registration, to load (the Stage A missing-mod finding), so
-    /// it is never offered to ordinary play. It is shaped like the installed game's harmless-touch transmutations (Bull's
-    /// Strength): one standard action through the game's spell system, a timed spell buff of 1 minute per effective caster
-    /// level, dispellable. It joins the Sorcerer/Wizard list alone, and only when no other Fly is present.</item>
+    /// <item>Sprint 14 (<see cref="FlySpellRules.Resolve"/>): Flight's own minimal Fly is registered whenever Flight is
+    /// installed, so a save that learned or carries it resolves whatever the options (unless a project ID is occupied,
+    /// or left out in the lab's inventory run, <see cref="SuppressFromLab"/>). It is offered
+    /// (put on the lists) only when no other Fly is present and the player's experimental spell-flight option is on, or a
+    /// lab run asked for it (<see cref="RequestFromLab"/>); the option can be changed in a session (<see cref="Reoffer"/>).
+    /// A save that learned it still needs Flight to load (the Stage A missing-mod finding; documented, never stripped). It
+    /// is shaped like the installed game's harmless-touch transmutations (Bull's Strength): one standard action through the
+    /// game's spell system, a timed spell buff of 1 minute per effective caster level, dispellable. It joins the shared
+    /// Sorcerer/Wizard list and any list that is a transmutation subset of it at level 3.</item>
     /// </list>
     /// The library hook removes itself after its one pass; the localization hook is installed only when Flight's own Fly is
-    /// registered, so an ordinary session keeps no spell hook and its text pack is untouched. Unloading Flight removes both;
-    /// blueprints already registered in a lab run stay in the library, so references to them keep resolving there.
+    /// registered. Unloading Flight removes both; blueprints already registered stay in the library, so references to them
+    /// keep resolving there.
     /// </summary>
     internal static class FlySpell
     {
@@ -55,12 +60,15 @@ namespace KingmakerFlight.Native
         /// <summary>Set only by an accepted lab request (<see cref="RequestFromLab"/>) before the library loads.</summary>
         internal static bool LabRequested { get; private set; }
 
+        /// <summary>Set only by an accepted lab request to read the library without Flight's spell (the inventory run).</summary>
+        internal static bool LabSuppressed { get; private set; }
+
         /// <summary>
-        /// Whether a Fly effect may be a flight source in this process (Codex R1-F6). Until spell flight is complete (its end
-        /// in flight, its saves) it is admitted only in a native lab run whose request was accepted: in any other game a
-        /// recognized effect (Call of the Wild's included) is only recognized, never flown on, and no command is drawn for it.
+        /// Whether a Fly effect may be a flight source in this process (Codex R1-F6 of Sprint 13; Sprint 14): a native lab run
+        /// whose request was accepted, or the player's experimental spell-flight option (off by default). Otherwise a
+        /// recognized effect (a provider's included) is only recognized, never flown on, and no command is drawn for it.
         /// </summary>
-        internal static bool FlightAdmitted => LabRequested;
+        internal static bool FlightAdmitted => FlySpellRules.CanFly(Registration, LabRequested, Main.Settings?.SpellFlight ?? false, FlightApi.Active);
 
         /// <summary>The isolated test copy's own company identity (the native lab's profile isolation), and its request argument.</summary>
         private const string LabCompany = "KMFlightTest";
@@ -80,6 +88,20 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        /// <summary>
+        /// The native lab inventory's request to read the library without anything of Flight's spell (Sprint 14: Flight's
+        /// own Fly is otherwise registered whenever Flight is installed). Accepted only as <see cref="RequestFromLab"/> is.
+        /// </summary>
+        internal static string SuppressFromLab()
+        {
+            bool argument = Environment.GetCommandLineArgs().Any(a => a.StartsWith(LabRequestArgument, StringComparison.Ordinal));
+            if (!argument || Application.companyName != LabCompany) return "not a native lab run of the isolated copy";
+            if (attempted || ResourcesLibrary.LibraryObject != null) return "too late: the blueprint library has already loaded";
+            if (LabRequested) return "a lab request for Flight's Fly was already accepted";
+            LabSuppressed = true;
+            return null;
+        }
+
         public static string Status { get; private set; } = "not resolved yet: the blueprint library is not loaded";
 
         /// <summary>What happened to Flight's own Fly at library load.</summary>
@@ -90,6 +112,8 @@ namespace KingmakerFlight.Native
 
         /// <summary>Flight's own Fly ability and buff when registered (the exact objects it put in the library).</summary>
         internal static BlueprintAbility Ability { get; private set; }
+
+        internal static BlueprintAbility VerifiedProvider { get; private set; }
 
         internal static BlueprintBuff Buff { get; private set; }
 
@@ -102,7 +126,13 @@ namespace KingmakerFlight.Native
         /// <summary>The existing Fly's timing and duration-rank facts as read (diagnostics; null when there is none).</summary>
         public static string ExistingFacts { get; private set; }
 
-        /// <summary>The lists Flight's Fly joined at level 3 (names), and the lists it could not join with the reason.</summary>
+        /// <summary>The decision at library load (Sprint 14), with the lists Flight's Fly joins when offered.</summary>
+        public static FlyResolution Resolution { get; private set; } = new FlyResolution();
+
+        // The lists the resolution chose, as the library objects (for offering and withdrawing in a session).
+        private static readonly List<BlueprintSpellList> offerLists = new List<BlueprintSpellList>();
+
+        /// <summary>The lists Flight's Fly is on now at level 3 (names), and the candidate lists it does not join with the reason.</summary>
         public static string[] Listed { get; private set; } = new string[0];
 
         public static string[] Unlisted { get; private set; } = new string[0];
@@ -142,7 +172,7 @@ namespace KingmakerFlight.Native
 
                 if (ResourcesLibrary.LibraryObject != null) Resolve(ResourcesLibrary.LibraryObject);
                 // After every other mod's own library content (Call of the Wild builds its Fly in the same postfix slot).
-                else harmony.Patch(loadDictionary, null, new HarmonyMethod(libraryPostfix) { prioritiy = Priority.Last }, null);
+                if (!attempted) harmony.Patch(loadDictionary, null, new HarmonyMethod(libraryPostfix) { prioritiy = Priority.Last }, null);
             }
             catch (Exception exception)
             {
@@ -160,7 +190,7 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Fly spell: a hook could not be removed: " + exception.Message); }
             }
 
-            return !Owned(loadDictionary) && !Owned(loadPack);
+            return FlySelection.Remove(harmony) && !Owned(loadDictionary) && !Owned(loadPack);
         }
 
         // Asked only for a method that has patches: the loader's Harmony asked about a method never patched throws
@@ -200,35 +230,166 @@ namespace KingmakerFlight.Native
             attempted = true;
             Existing = ExistingFlyOf(library, out string problem);
             ExistingProblem = problem;
-            var list = library.BlueprintsByAssetId.TryGetValue(SpellSources.WizardSpellList, out BlueprintScriptableObject l) ? l as BlueprintSpellList : null;
-            int level = SpellSources.FlightFly.Level;
-            bool listAvailable = list != null && list.name == "WizardSpellList" && list.SpellsByLevel != null && list.SpellsByLevel.Length > level
-                && list.SpellsByLevel[level] != null && list.SpellsByLevel[level].SpellLevel == level && list.SpellsByLevel[level].Spells != null;
             bool taken = library.BlueprintsByAssetId.ContainsKey(SpellSources.FlightFly.AbilityGuid)
                 || library.BlueprintsByAssetId.ContainsKey(SpellSources.FlightFly.BuffGuid);
-            Registration = FlySpellRules.Plan(LabRequested, taken, Existing, listAvailable);
-            if (Registration == FlySpellRegistration.Listed || Registration == FlySpellRegistration.RegisteredUnlisted)
+            List<KeyValuePair<FlyListFacts, BlueprintSpellList>> candidates = CandidateLists(library);
+            Resolution = FlySpellRules.Resolve(new FlyResolveFacts
+            {
+                LabRequested = LabRequested,
+                LabSuppressed = LabSuppressed,
+                Option = Main.Settings?.SpellFlight ?? false,
+                GuidTaken = taken,
+                Existing = Existing,
+                Lists = candidates.Select(c => c.Key).ToList(),
+            }, FlightApi.Active);
+            Registration = Resolution.Registration;
+            offerLists.Clear();
+            // Display names need not be unique. Use the exact input object
+            // evaluated by the rule, including the spellbook ownership check.
+            if (Resolution.Lists.Length != 0)
+                offerLists.AddRange(candidates.Where(c => FlySpellRules.ListRefusal(c.Key) == null).Select(c => c.Value));
+            Unlisted = Resolution.Skipped;
+            if (Resolution.Registered)
             {
                 Register(library);
                 // The spell's text, only now that Flight's own Fly exists: in the current pack and in any pack loaded later.
                 AddStrings(LocalizationManager.CurrentPack);
                 harmony.Patch(loadPack, null, new HarmonyMethod(packPostfix), null);
-                if (Registration == FlySpellRegistration.Listed) List(list);
+                if (Resolution.Offered) Offer(true);
+                if (CallOfTheWildVerified) FlySelection.Install(harmony);
             }
 
+            Describe();
+        }
+
+        private static void Describe()
+        {
+            int level = SpellSources.FlightFly.Level;
             string existing = Existing == ExistingFly.Absent ? "no other Fly" : Existing == ExistingFly.Verified ? "Call of the Wild's Fly verified" : "an incompatible Fly is present (" + ExistingProblem + ")";
             string own;
             switch (Registration)
             {
-                case FlySpellRegistration.Off: own = "Flight's own Fly not registered (lab runs only)"; break;
+                case FlySpellRegistration.Off: own = "Flight's own Fly not registered (" + Resolution.Reason + ")"; break;
                 case FlySpellRegistration.Refused: own = "Flight's own Fly refused: a project GUID is already taken by another blueprint"; break;
-                case FlySpellRegistration.Withheld: own = "Flight's own Fly withheld beside the incompatible Fly"; break;
-                case FlySpellRegistration.ListUnavailable: own = "Flight's own Fly refused: the Sorcerer/Wizard list has no level " + level; break;
+                case FlySpellRegistration.Withheld: own = "Flight keeps its Fly for existing saves. New offers and spell flight are disabled"; break;
+                case FlySpellRegistration.ListUnavailable: own = "Flight's own Fly registered, not offered: the Sorcerer/Wizard list has no level " + level + " to join"; break;
                 case FlySpellRegistration.RegisteredUnlisted: own = "Flight's own Fly registered, not listed (a verified Fly is listed)"; break;
-                default: own = "Flight's own Fly registered on the Sorcerer/Wizard list at level " + level; break;
+                case FlySpellRegistration.RegisteredNotOffered: own = "Flight's own Fly registered, not offered (" + Resolution.Reason + ")"; break;
+                default: own = "Flight's own Fly registered on " + string.Join(", ", Listed) + " at level " + level; break;
             }
 
             Status = existing + "; " + own;
+        }
+
+        // Every native spell list whose level 3 row shares a spell with the Sorcerer/Wizard list's (and that list itself),
+        // with the facts the resolution decides on.
+        private static List<KeyValuePair<FlyListFacts, BlueprintSpellList>> CandidateLists(LibraryScriptableObject library)
+        {
+            int level = SpellSources.FlightFly.Level;
+            var found = new List<KeyValuePair<FlyListFacts, BlueprintSpellList>>();
+            var wizard = library.BlueprintsByAssetId.TryGetValue(SpellSources.WizardSpellList, out BlueprintScriptableObject w) ? w as BlueprintSpellList : null;
+            List<BlueprintAbility> wizardRow = Row(wizard, level);
+            var wizardSet = new HashSet<BlueprintAbility>(wizardRow ?? new List<BlueprintAbility>());
+            var wizardTransmutations = new HashSet<BlueprintAbility>(wizardSet.Where(IsTransmutation));
+            Dictionary<BlueprintSpellList, List<string>> users = ListUsers(library);
+            IEnumerable<BlueprintSpellList> all = library.GetAllBlueprints().OfType<BlueprintSpellList>();
+            foreach (BlueprintSpellList list in all)
+            {
+                bool shared = ReferenceEquals(list, wizard) && list.name == "WizardSpellList";
+                List<BlueprintAbility> row = Row(list, level);
+                if (!shared && (row == null || !row.Any(wizardSet.Contains))) continue;
+                List<BlueprintAbility> spells = (row ?? new List<BlueprintAbility>()).Where(x => x != null).ToList();
+                found.Add(new KeyValuePair<FlyListFacts, BlueprintSpellList>(new FlyListFacts
+                {
+                    Name = list.name,
+                    Guid = list.AssetGuid,
+                    SharedWizardList = shared,
+                    HasLevel = row != null,
+                    LevelSpells = spells.Count,
+                    LevelOnWizardList = spells.Count(wizardSet.Contains),
+                    LevelWizardTransmutations = spells.Count(wizardTransmutations.Contains),
+                    WizardTransmutations = wizardTransmutations.Count,
+                    HoldsFly = spells.Any(IsNamedFly),
+                    UsedBy = users.TryGetValue(list, out List<string> by) ? by.Distinct().ToArray() : new string[0],
+                }, list));
+            }
+
+            if (wizard == null) found.Add(new KeyValuePair<FlyListFacts, BlueprintSpellList>(new FlyListFacts { Name = "WizardSpellList", Guid = SpellSources.WizardSpellList, SharedWizardList = true }, null));
+            return found;
+        }
+
+        // What casts from each list: a spellbook's own list (class and archetype spellbooks alike, an archetype's replacement
+        // being a spellbook of its own), and a special list a class feature adds to a spellbook (the game's AddSpecialSpellList
+        // and AddSpecialSpellListForArchetype components, read by type name and field type, so nothing is assumed of their
+        // field names).
+        private static Dictionary<BlueprintSpellList, List<string>> ListUsers(LibraryScriptableObject library)
+        {
+            var users = new Dictionary<BlueprintSpellList, List<string>>();
+            void Add(BlueprintSpellList list, string user)
+            {
+                if (list == null) return;
+                if (!users.TryGetValue(list, out List<string> found)) users[list] = found = new List<string>();
+                found.Add(user);
+            }
+
+            foreach (BlueprintScriptableObject blueprint in library.GetAllBlueprints())
+            {
+                // Follow the class -> book relationship. Item books (observed on
+                // Armag's Blade) have real spell lists too, but no class owns them.
+                if (blueprint is BlueprintCharacterClass cls)
+                {
+                    if (cls.Spellbook != null) Add(cls.Spellbook.SpellList, cls.Spellbook.name);
+                    foreach (BlueprintArchetype archetype in cls.Archetypes ?? new BlueprintArchetype[0])
+                    {
+                        BlueprintSpellbook replacement = archetype?.ReplaceSpellbook;
+                        if (replacement != null) Add(replacement.SpellList, replacement.name);
+                    }
+                }
+
+                // A class feature can replace the book too (Thassilonian schools).
+                if (blueprint is BlueprintFeatureReplaceSpellbook feature && feature.Spellbook != null)
+                    Add(feature.Spellbook.SpellList, feature.Spellbook.name);
+
+                foreach (BlueprintComponent component in blueprint?.ComponentsArray ?? new BlueprintComponent[0])
+                {
+                    string type = component?.GetType().Name;
+                    if (type != "AddSpecialSpellList" && type != "AddSpecialSpellListForArchetype") continue;
+                    foreach (FieldInfo field in component.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                        if (typeof(BlueprintSpellList).IsAssignableFrom(field.FieldType)) Add(field.GetValue(component) as BlueprintSpellList, blueprint.name + " (special list)");
+                }
+            }
+
+            return users;
+        }
+
+        private static bool IsTransmutation(BlueprintAbility spell) =>
+            spell != null && (spell.ComponentsArray ?? new BlueprintComponent[0]).OfType<SpellComponent>().Any(c => c.School == SpellSchool.Transmutation);
+
+        // A list's spells at one level, or null when it has no such row.
+        private static List<BlueprintAbility> Row(BlueprintSpellList list, int level)
+        {
+            if (list?.SpellsByLevel == null || list.SpellsByLevel.Length <= level) return null;
+            SpellLevelList row = list.SpellsByLevel[level];
+            return row == null || row.SpellLevel != level || row.Spells == null ? null : row.Spells;
+        }
+
+        /// <summary>
+        /// Flight activation or the spell-flight option changed in a session (Sprint 14): Flight's own Fly, when it is registered and no
+        /// other Fly is present, is put on its lists or taken off them. Characters who already learned it keep it (nothing is
+        /// stripped); the change applies to new choices. Returns what was done.
+        /// </summary>
+        internal static string Reoffer()
+        {
+            if (Ability == null || !(Registration == FlySpellRegistration.Listed || Registration == FlySpellRegistration.RegisteredNotOffered))
+                return "not changed: " + Status;
+            bool offer = FlySpellRules.Admitted(LabRequested, Main.Settings.SpellFlight, FlightApi.Active);
+            Resolution.Reason = !FlightApi.Active ? "Flight is disabled" : offer ? "spell flight enabled" : "the spell-flight option is off";
+            Offer(offer);
+            Registration = offer ? FlySpellRegistration.Listed : FlySpellRegistration.RegisteredNotOffered;
+            Resolution.Registration = Registration;
+            Resolution.Offered = offer;
+            Describe();
+            return Status;
         }
 
         // The other Fly the library holds, if any: Call of the Wild's (verified or not), or any other ability on the
@@ -255,6 +416,7 @@ namespace KingmakerFlight.Native
                 + "; duration rank is the caster level " + facts.DurationRankIsCasterLevel + "; rank configs [" + string.Join(", ", facts.RankConfigs ?? new string[0]) + "]";
             problem = FlyGraph.Problem(facts, s.Level);
             if (problem == null && others.Count > 0) problem = "another Fly is listed beside it: " + string.Join(", ", others.ToArray());
+            if (problem == null) VerifiedProvider = ability;
             return problem == null ? ExistingFly.Verified : ExistingFly.Incompatible;
         }
 
@@ -412,14 +574,23 @@ namespace KingmakerFlight.Native
             Ability = ability;
         }
 
-        private static void List(BlueprintSpellList list)
+        // Puts Flight's own Fly on the chosen lists at level 3, or takes it off them.
+        private static void Offer(bool offer)
         {
-            SpellLevelList row = list.SpellsByLevel[SpellSources.FlightFly.Level];
-            if (!row.Spells.Contains(Ability)) row.Spells.Add(Ability);
-            // Rebuilt from Spells on next read.
-            typeof(SpellLevelList).GetField("m_SpellsFiltered", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(row, null);
-            Listed = new[] { list.name };
-            Unlisted = new string[0];
+            var listed = new List<string>();
+            foreach (BlueprintSpellList list in offerLists)
+            {
+                SpellLevelList row = list?.SpellsByLevel?[SpellSources.FlightFly.Level];
+                if (row?.Spells == null) continue;
+                // Do not disturb the ordering or ownership of any unrelated entry.
+                if (offer && !row.Spells.Contains(Ability)) row.Spells.Add(Ability);
+                if (!offer) row.Spells.RemoveAll(spell => spell == Ability);
+                // Rebuilt from Spells on next read.
+                typeof(SpellLevelList).GetField("m_SpellsFiltered", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(row, null);
+                if (row.Spells.Contains(Ability)) listed.Add(list.name);
+            }
+
+            Listed = listed.ToArray();
         }
 
         private static void Describe(Kingmaker.Blueprints.Facts.BlueprintUnitFact fact, Sprite icon)

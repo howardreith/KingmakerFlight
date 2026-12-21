@@ -1,0 +1,64 @@
+{
+  "WizardClass": {
+    "caster": "WizardClass",
+    "legacyKnown": true,
+    "providerKnown": false,
+    "rested": 2,
+    "target": "WizardClass",
+    "clean": true,
+    "result": "Success",
+    "after": 1,
+    "effect": "eae06c421c3247f0ac74878c44dd27ef",
+    "source": "WizardClass",
+    "next": {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 6,
+      "classLevel": 6,
+      "flyChoices": [
+        "e70ed627e4ea48ceb44bb9c314d99994"
+      ],
+      "thirdLevelRow": true,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+    },
+    "knownAfter": [
+      true,
+      true
+    ]
+  },
+  "SorcererClass": {
+    "caster": "SorcererClass",
+    "legacyKnown": true,
+    "providerKnown": false,
+    "rested": 4,
+    "target": "SorcererClass-target",
+    "clean": true,
+    "result": "Success",
+    "after": 3,
+    "effect": "eae06c421c3247f0ac74878c44dd27ef",
+    "source": "SorcererClass",
+    "next": {
+      "class": "SorcererClass",
+      "classSelected": true,
+      "characterLevel": 7,
+      "classLevel": 7,
+      "flyChoices": [
+        "e70ed627e4ea48ceb44bb9c314d99994"
+      ],
+      "thirdLevelRow": true,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+    },
+    "knownAfter": [
+      true,
+      true
+    ]
+  }
+}

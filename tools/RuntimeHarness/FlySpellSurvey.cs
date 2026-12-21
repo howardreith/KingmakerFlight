@@ -31,7 +31,19 @@ namespace KingmakerFlight.RuntimeHarness
         internal const string CotwFlyBuffGuid = "bc91b41bb7ff4e7b886dc96c171dd5fb";
         internal const string WizardListGuid = "ba0401fdeb4062f40a7aa95b6f07fe89";
 
-        private static readonly string[] FlightFlyListNames = { "WizardSpellList" };
+        // Sprint 14 on the pinned standalone stack. This is independent of the
+        // product's candidate list calculation and excludes item spellbooks.
+        private static readonly string[] FlightFlyListNames =
+        {
+            "MagusSpellList",
+            "ThassilonianAbjurationSpellList",
+            "ThassilonianConjurationSpellList",
+            "ThassilonianEvocationSpellList",
+            "ThassilonianNecromancySpellList",
+            "ThassilonianTransmutationSpellList",
+            "WizardSpellList",
+            "WizardTransmutationSpellList",
+        };
 
         private static readonly string[] VanillaWizardBooks = { "WizardSpellbook", "SorcererSpellbook", "SageSpellbook", "EmpyrealSpellbook", "EldritchScoundrelSpellbook" };
 
