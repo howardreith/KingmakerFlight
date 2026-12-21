@@ -162,7 +162,22 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!ok) break;
             }
             if (charges.Count == 3 && LandedState(a))
-                yield return MovingTurn(a, turn, spell, pilot, input, record, clip);
+            {
+                ObserveRouteCallbacks();
+                bool installed = InstallRouteAnswerDelay();
+                record["delayInstalled"] = installed;
+                if (installed)
+                {
+                    yield return EndTurn(turn);
+                    TurnController reversal = null;
+                    yield return FlyerTurn(a, turn, t => reversal = t);
+                    if (reversal != null)
+                    {
+                        yield return ReverseTurn(a, reversal, input, spell, pilot, record);
+                        if (LandedState(a)) yield return MovingTurn(a, reversal, spell, pilot, input, record, clip);
+                    }
+                }
+            }
             record["frames"] = clip.FrameCount;
             record["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "turn.gif"));
             Check("direct turn take: two charged climbs and a paid touchdown", charges.Count == 3 && (long)record["bytes"] > 0
@@ -230,7 +245,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("direct moving launch: specific source and time through first deferred write", acquired, row);
             if (!acquired) yield break;
 
-            row["delayInstalled"] = InstallRouteAnswerDelay();
+            row["delayInstalled"] = record["delayInstalled"];
             int orders = product.AimOrdersCommitted;
             settlements = product.Settlements;
             input.Ground = home;

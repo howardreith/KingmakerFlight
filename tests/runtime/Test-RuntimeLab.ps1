@@ -3337,6 +3337,13 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 $scenario = 's15-turn-' + $source + $(if ($pilot) { '-pilot' }) + '-open'
                 $spell = $source -eq 'spell'
                 $row = [pscustomobject]@{ spell = $spell; pilot = $pilot; bytes = 500; charges = @() }
+                $fees = 3.048 * [int]$pilot
+                Add-Member -InputObject $row -NotePropertyName reverse -NotePropertyValue ([pscustomobject]@{
+                    destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true
+                    outbound=2; shortOfOld=3.95; first=(4+$fees); approved=(4.05+$fees); charged=(4+$fees); returnFees=$fees; returnWalk=4
+                    request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
+                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
+                })
                 $start = 18
                 $from = 1.25
                 foreach ($target in 3.5,4,0) {
@@ -3387,6 +3394,10 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 $problems = @(Get-DirectMovementProblems $scenario $row)
                 Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
                 foreach ($change in @({ $bad.charges[2].settlements = 2 }, { $bad.charges[0].rolled++ },
+                    { $bad.reverse.oldActive=$false }, { $bad.reverse.shortOfOld=0 }, { $bad.reverse.earlyRolls=1 },
+                    { $bad.reverse.request.delay=0 }, { $bad.reverse.confirm.advance=.05 }, { $bad.reverse.orders=3 },
+                    { $bad.reverse.heldDebit=.02 }, { $bad.reverse.rolls++ }, { $bad.reverse.returnFees+=1.524 },
+                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.1; $bad.reverse.charged+=.1 },
                     { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
                     { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
                     { $bad.moving.budget.end.balance=5.5 }, { $bad.moving.budget.end.balance=4.4 },

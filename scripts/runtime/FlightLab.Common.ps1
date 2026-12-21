@@ -4085,6 +4085,29 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $charges = Get-SpellArray $Record 'charges'
             if ($null -eq $charges -or $charges.Count -ne 3 -or $Record.spell -isnot [bool] -or $Record.spell -ne $spell -or
                 $Record.pilot -isnot [bool] -or $Record.pilot -ne $pilot -or (Read-FlightNumber $Record 'bytes') -le 0) { throw 'missing or mismatched turn' }
+            $back = Get-RawProperty $Record 'reverse'
+            $flags = @{ destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true }
+            foreach ($flag in $flags.Keys) {
+                $value = Get-RawProperty $back $flag
+                if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "missing combat reversal $flag" }
+            }
+            $offer = Read-FlightNumber $back 'approved'
+            $paid = Read-FlightNumber $back 'charged'
+            $fees = Read-FlightNumber $back 'returnFees'
+            $walk = Read-FlightNumber $back 'returnWalk'
+            if ((Read-FlightNumber $back 'outbound') -lt 1 -or (Read-FlightNumber $back 'shortOfOld') -lt 1 -or
+                (Read-FlightNumber $back.request 'delay') -lt 1 -or (Read-FlightNumber $back.request 'advance') -le .001 -or
+                (Read-FlightNumber $back.confirm 'delay') -lt 1 -or (Read-FlightNumber $back.confirm 'advance') -gt .001 -or
+                (Read-FlightNumber $back 'first') -le 0 -or $offer -le $back.first + .001 -or
+                (Read-FlightNumber $back 'drift') -gt .001 -or [math]::Abs((Read-FlightNumber $back 'heldTime')) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $back 'heldDebit')) -gt .001 -or
+                (Read-FlightNumber $back 'earlyRolls') -ne 0 -or (Read-FlightNumber $back 'rolls') -ne [int]$pilot -or
+                ($pilot -and (Read-FlightNumber $back 'forwardDc') -ge (Read-FlightNumber $back 'dc')) -or
+                (Read-FlightNumber $back 'dc') -ne (21 * [int]$pilot - 1) -or
+                [math]::Abs($fees - 3.048 * [int]$pilot) -gt .001 -or $walk -lt 1 -or
+                [math]::Abs($paid - $walk - $fees) -gt .01 -or $paid -gt $offer + .001 -or $offer - $paid -ge .2 -or
+                (Read-FlightNumber $back 'beforeConfirm') -ne 1 -or (Read-FlightNumber $back 'orders') -ne 2 -or
+                (Read-FlightNumber $back 'miss') -ge .5 -or (Read-FlightNumber $back 'bytes') -le 0) { throw 'unverified combat reversal' }
             $landing = if ($spell) { 2 } else { 4 }
             for ($i = 0; $i -lt 3; $i++) {
                 $r = $charges[$i]
