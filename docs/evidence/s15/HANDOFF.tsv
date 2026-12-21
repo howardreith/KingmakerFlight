@@ -1,0 +1,34 @@
+measurement	reviewed	corrected
+product	a9fef9a2bc3318eedfa092a9056a3c6fbbfcc1e0da1d70ddbbdb736acbfcb988	3cf8b68507e6b9a245ab5d492bb6bc6ea1902a6ba5f1c133f32707e71c18dcd4
+R1 24 click 1 answer m	4.125000	4.125000
+R1 24 click 2 answer m	4.850000	4.125000
+R1 24 click 3 answer m	5.575000	no further click
+R1 24 click 4 answer m	6.300000	no further click
+R1 24 accepted within four	False	True
+R1 24 held after two seconds	False	False
+R2 24 requested frame (-1 absent)	-1	4
+R2 24 stick can confirm by 250 ms	False	True
+R2 24 exploration mouse requested	False	False
+R1 60 click 1 answer m	4.050000	4.050000
+R1 60 click 2 answer m	4.700000	4.050000
+R1 60 click 3 answer m	5.350000	no further click
+R1 60 click 4 answer m	6.000000	no further click
+R1 60 accepted within four	False	True
+R1 60 held after two seconds	False	False
+R2 60 requested frame (-1 absent)	-1	9
+R2 60 stick can confirm by 250 ms	False	True
+R2 60 exploration mouse requested	False	False
+R1 144 click 1 answer m	4.020833	4.020833
+R1 144 click 2 answer m	4.641667	4.020833
+R1 144 click 3 answer m	5.262500	no further click
+R1 144 click 4 answer m	5.883333	no further click
+R1 144 accepted within four	False	True
+R1 144 held after two seconds	False	False
+R2 144 requested frame (-1 absent)	-1	22
+R2 144 stick can confirm by 250 ms	False	True
+R2 144 exploration mouse requested	False	False
+R3 plan follows actor after stick then D-pad	True	False
+R3 edited altitude m	2.370000	2.370000
+R4 prediction consumes launch	absent	False
+R4 Stop consumes launch	absent	True
+R4 late recognition consumes launch again	absent	False

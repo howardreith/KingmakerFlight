@@ -3418,6 +3418,30 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 Add-Member -InputObject $row -NotePropertyName moving -NotePropertyValue $moving
                 $problems = @(Get-DirectMovementProblems $scenario $row)
                 Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
+                # Corrupt every corresponding balance coherently, including the overlap frame.
+                foreach ($factor in 0,1,2) {
+                    $bad = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                    $ledger=$bad.moving.budget
+                    $cost=3+$external+$factor*3.3
+                    $ledger.end.balance=6-$cost/6
+                    $ledger.chargedMetres=$cost
+                    $bad.moving.travel[1].balance=$ledger.end.balance
+                    $ledger.swap.balance=5.5-$factor*.02
+                    $bad.moving.travel[0].balance=$ledger.swap.balance
+                    $result=@(Get-DirectMovementProblems $scenario $bad)
+                    if (($result.Count -eq 0) -ne ($factor -eq 1)) {throw "factor $factor incorrectly verified"}
+                }
+                if ($pilot) {
+                    $bent = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                    foreach ($frame in @($bent.moving.budget.swap,$bent.moving.budget.end) + $bent.moving.travel) {
+                        $frame.bends=1.524
+                        $frame.balance-=1.524/6
+                    }
+                    $bent.moving.quoted+=1.524
+                    $bent.moving.budget.chargedMetres+=1.524
+                    $bent.moving.budget.expectedMetres+=1.524
+                    Assert-That (@(Get-DirectMovementProblems $scenario $bent).Count -eq 0) 'one bend at handoff counted twice'
+                }
                 foreach ($change in @({ $bad.charges[2].settlements = 2 }, { $bad.charges[0].rolled++ },
                     { $bad.reverse.oldActive=$false }, { $bad.reverse.shortOfOld=0 }, { $bad.reverse.earlyRolls=1 },
                     { $bad.reverse.request.delay=0 }, { $bad.reverse.confirm.advance=.05 }, { $bad.reverse.orders=3 },
