@@ -196,7 +196,7 @@ namespace KingmakerFlight.Core
         /// <summary>Whether the pilot applies to a flight on this source.</summary>
         public bool PilotApplies => Status != ProfileStatus.Unqualified;
 
-        /// <summary>How the source prices height (Wings: 0.1.2's one metre per metre; the Fly spell: see <see cref="FlightRates"/>).</summary>
+        /// <summary>Both Wings and Fly pay twice the rise. Descent uses the source's own share.</summary>
         public FlightRates Rates { get; private set; } = FlightRates.Wings;
 
         /// <summary>

@@ -181,8 +181,8 @@ namespace KingmakerFlight
             SaveSettings();
         }
 
-        internal const string PilotOptionLabel = "Maneuverability pilot (experimental): Fly checks, half-speed climbs and turn costs for Wings in turn-based combat. "
-            + "Change it out of combat with everyone on the ground.";
+        internal const string PilotOptionLabel = "Maneuverability pilot (experimental) adds Fly checks and turn costs in turn-based combat. "
+            + "Straight climbs cost twice the rise with either setting. Change this option out of combat with everyone grounded.";
 
         /// <summary>
         /// Switches the diagnostic panel option. Switched off, the panel is hidden in this same call (its plan dropped, a

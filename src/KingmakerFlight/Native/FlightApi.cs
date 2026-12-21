@@ -1223,8 +1223,8 @@ namespace KingmakerFlight.Native
                 DescentFactor = RatesOf(unit).DescentShare,
                 // The Fly spell cannot lift an overloaded character (only a grounded unit's takeoff is refused with it).
                 TakeoffRefusal = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)) : null,
-                // On the spell a takeoff above the minimum height also climbs at the spell's rate (Codex R1-F1).
-                TakeoffClimbFactor = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? RatesOf(unit).AscentFactor : 0f,
+                // Only the initial rise to minimum hover has the separate takeoff price.
+                TakeoffClimbFactor = RatesOf(unit).AscentFactor,
                 // After a five-foot step (or in its mode) no movement but a landing (owner review of candidate 2).
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).

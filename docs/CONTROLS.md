@@ -95,7 +95,7 @@ H is the horizontal route length in metres. V is the absolute change in altitude
 | Descend or land | H + D | max(H, D) |
 | Take off to minimum hover | 0.5 m | 0.5 m |
 
-Rising from 1.25 to 3.50 m costs 4.50 m. Stopping after a gain of 0.80 m earns 1.60 m. Landing from 4 m costs 4 m with Wings or 2 m with Fly. A 4 m route climbing 2 m costs 8 m with the pilot off and 6 m with it on before turns. A rise steeper than the horizontal distance can require a pilot check. Out of combat these actions still take game time and spend no turn movement.
+The first 0.5 m of a takeoff costs 0.5 m. A single order from the ground to 1.5 m costs 2.5 m, including the climb above minimum hover. Rising from 1.25 to 3.50 m costs 4.50 m. Stopping after a gain of 0.80 m earns 1.60 m. Landing from 4 m costs 4 m with Wings or 2 m with Fly. A 4 m route climbing 2 m costs 8 m with the pilot off and 6 m with it on before turns. A rise steeper than the horizontal distance can require a pilot check. Out of combat these actions still take game time and spend no turn movement.
 
 ## Normal play has no panel
 

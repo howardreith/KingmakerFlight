@@ -23,6 +23,7 @@ namespace KingmakerFlight.Tests
                 {
                     InCombat = combat, TurnBased = combat, PartyControllable = true, Budget = combat ? Budget : null,
                     Source = "source", SourceRequired = true, AscentFactor = 2f, DescentFactor = spell ? 0.5f : 1f,
+                    TakeoffClimbFactor = 2f,
                     BeginMotion = (body, quote, context) =>
                     {
                         Order = new VerticalMotion(Controller, body, quote, context.Source, context.Budget, Budget.Speed);
@@ -165,6 +166,28 @@ namespace KingmakerFlight.Tests
                 Assert.Near(0.5f, f.Body.NativeHeight, "minimum hover");
                 Assert.Near(combat ? 0.5f : 0f, f.Used, "separate price");
                 Assert.True(f.Budget.Spent.Count == 0 || combat, "no artificial movement");
+            }
+        }
+
+        public static void ACombinedRisePaysTheMinimumFirstAndOnlyThenTheClimb()
+        {
+            foreach (bool spell in new[] { false, true })
+            {
+                var f = new Flight(null, 2.5f, spell);
+                f.Fly(1.5f);
+                Assert.Near(2.5f, f.Order.Quote.Metres, "half a metre plus a metre at climbing rate");
+                f.Order.Tick(f.Order.Duration * .25f);
+                Assert.True(f.Order.Height > 0f && f.Order.Height < .5f, "rising through the minimum");
+                Assert.Near(f.Order.Height, f.Used, "initial rise is priced separately");
+                f.Order.Tick(f.Order.Duration * .25f);
+                Assert.Near(.75f, f.Body.NativeHeight, "at the first quarter metre of climb");
+                Assert.Near(1f, f.Used, "actual minimum and earned climb");
+                f.Order.Stop();
+                f.Order.Tick(1f);
+                Assert.Near(1f, f.Used, "no fee for the unflown remainder");
+                f.Fly(1.5f);
+                f.Complete(144);
+                Assert.Near(0f, f.Budget.Remaining, "exact remaining price");
             }
         }
 

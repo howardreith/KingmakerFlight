@@ -40,8 +40,8 @@ namespace KingmakerFlight.Core
         public bool SourceRequired;
 
         /// <summary>
-        /// How many metres of movement one metre of climb costs (Sprint 07): 2 under the maneuverability pilot (half-speed
-        /// ascent), otherwise 1 (0.1.2). Zero (the default) means 1. A takeoff to the minimum height is never multiplied.
+        /// The game supplies two metres of movement per metre climbed with either source.
+        /// Unspecified rates keep the generic control's unit price. Minimum takeoff is separate.
         /// </summary>
         public float AscentFactor;
 
@@ -61,9 +61,8 @@ namespace KingmakerFlight.Core
         public string TakeoffRefusal;
 
         /// <summary>
-        /// The Fly spell's takeoff (Sprint 13): above the minimum height a takeoff is the takeoff to that height, priced on
-        /// its own, plus the climb from there at this factor per metre. Zero (the Wings, as before): the takeoff costs its
-        /// height, metre for metre.
+        /// Rate for the part of a higher takeoff above the minimum. Zero retains
+        /// unit pricing for callers that have no separate climb component.
         /// </summary>
         public float TakeoffClimbFactor;
 
@@ -172,6 +171,9 @@ namespace KingmakerFlight.Core
 
         /// <summary>The size of the height change, in metres.</summary>
         public float Metres;
+
+        // Keep the split point in this quote so Stop can settle the actual rise.
+        internal float MinimumTakeoff;
 
         /// <summary>The combat situation the quote was decided in.</summary>
         public CombatMode Mode;
@@ -395,8 +397,7 @@ namespace KingmakerFlight.Core
             }
 
             if (target == current.Value) return Result(AlreadyAt(target));
-            // A climb costs ClimbFactor metres per metre (2 under the maneuverability pilot or for the Fly spell); a descent
-            // its source's share per metre (1, or 0.5 for the Fly spell).
+            // Apply the chosen source's rate once.
             float charged = target > current.Value ? (target - current.Value) * context.ClimbFactor : (target - current.Value) * context.DescentShare;
             Func<float, string> gate = target > current.Value ? context.PilotClimbGate : null;
             float rise = target - current.Value;
@@ -439,6 +440,7 @@ namespace KingmakerFlight.Core
                 From = current,
                 To = target,
                 Mode = context.Mode,
+                MinimumTakeoff = TakeoffAltitude,
             };
             if (body == null)
             {
@@ -447,8 +449,7 @@ namespace KingmakerFlight.Core
             }
 
             quote.Metres = !target.HasValue ? current.GetValueOrDefault() : current.HasValue ? Math.Abs(target.Value - current.Value) : TakeoffMetres(target.Value, context);
-            // A climb from the air costs ClimbFactor per metre (the pilot's half-speed ascent); a takeoff never. A descent or a
-            // landing costs the source's share per metre.
+            // Higher takeoff quotes already include their climb above the minimum.
             if (target.HasValue && current.HasValue && target.Value > current.Value) quote.Metres *= context.ClimbFactor;
             else if (current.HasValue && (!target.HasValue || target.Value < current.Value)) quote.Metres *= context.DescentShare;
             // The command's earlier refusals come first, before any budget is read.

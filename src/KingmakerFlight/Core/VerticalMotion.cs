@@ -138,7 +138,16 @@ namespace KingmakerFlight.Core
         private void PayProgress(float next)
         {
             if (!Quote.Charged || !SameTurn) return;
-            float earned = next == to ? Quote.CostSeconds : Quote.CostSeconds * ((next - from) / (to - from));
+            float earned;
+            if (next == to) earned = Quote.CostSeconds;
+            else if (TakingOff && to > Quote.MinimumTakeoff && Quote.MinimumTakeoff > 0f)
+            {
+                float minimum = Quote.MinimumTakeoff;
+                float initial = Math.Min(next, minimum);
+                float climb = (Quote.Metres - minimum) * ((next - initial) / (to - minimum));
+                earned = (initial + climb) / Quote.SpeedMetresPerSecond;
+            }
+            else earned = Quote.CostSeconds * ((next - from) / (to - from));
             float before = budget.RemainingSeconds(body.Id);
             float due = Math.Min(earned - progressSpent, before);
             if (!(due > 0f)) return;
