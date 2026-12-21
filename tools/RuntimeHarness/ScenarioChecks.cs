@@ -14,6 +14,13 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ScenarioChecks
     {
+        // A late clean endpoint cannot erase an airborne error. The near
+        // test uses the measured triangle in the same way as Crossing.
+        internal static bool ColdPassage(int samples, int nearLight, float peak, float corrected,
+            float maxOffset, bool continuous) =>
+            continuous && samples >= 5 && nearLight > 0 && peak >= 0 && peak <= HeightTolerance &&
+            corrected >= 0 && corrected <= HeightTolerance && maxOffset >= 0 && maxOffset <= .5f;
+
         public const float HeightTolerance = 0.05f;
         public const float GroundTolerance = 0.1f;
 
@@ -300,7 +307,45 @@ namespace KingmakerFlight.RuntimeHarness
         /// CRC-32) and header.json parses (<paramref name="readHeaderName"/>) to exactly the fixture's save name. Null when
         /// all hold, otherwise the reason. Stable file size is not completion; this is.
         /// </summary>
-        public static string FixtureArchiveProblem(byte[] zip, Func<string, string> readHeaderName)
+        public static string FixtureArchiveProblem(byte[] zip, Func<string, string> readHeaderName) =>
+            ArchiveProblem(zip, readHeaderName, FixtureSaveName);
+
+        public static string TrialArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected) =>
+            ArchiveProblem(zip, readHeaderName, expected);
+
+        public static Dictionary<string, byte[]> ReadTrial(byte[] zip)
+        {
+            var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            string issue = ArchiveProblem(zip, x => "trial", "trial", entries);
+            if (issue != null) throw new InvalidDataException(issue);
+            return entries;
+        }
+
+        public static bool CountedOnce(Dictionary<string, byte[]> before, Dictionary<string, byte[]> after)
+        {
+            if (before.Count != after.Count || !before.ContainsKey("header.json")) return false;
+            foreach (var pair in before)
+            {
+                if (!after.TryGetValue(pair.Key, out var current)) return false;
+                var expected = pair.Value;
+                if (pair.Key == "header.json")
+                {
+                    string json = Encoding.UTF8.GetString(expected);
+                    const string key = "\"LoadedTimes\":";
+                    int i = json.IndexOf(key, StringComparison.Ordinal);
+                    if (i < 0 || i != json.LastIndexOf(key, StringComparison.Ordinal)) return false;
+                    i += key.Length;
+                    int end = i;
+                    while (end < json.Length && json[end] >= '0' && json[end] <= '9') end++;
+                    if (!int.TryParse(json.Substring(i, end - i), out int count) || count == int.MaxValue) return false;
+                    expected = Encoding.UTF8.GetBytes(json.Remove(i, end - i).Insert(i, (count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+                if (!System.Linq.Enumerable.SequenceEqual(expected, current)) return false;
+            }
+            return true;
+        }
+
+        private static string ArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected, Dictionary<string, byte[]> copy = null)
         {
             if (zip == null || zip.Length < 22) return "not a zip archive: shorter than an end-of-central-directory record";
             int eocd = -1;
@@ -343,6 +388,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!entries.TryGetValue(required, out ZipEntryRecord entry)) return "missing entry " + required;
                 string problem = ReadEntry(zip, entry, offset, out byte[] data);
                 if (problem != null) return required + ": " + problem;
+                copy?.Add(required, data);
                 string text = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
                 if (required == "header.json") header = text;
                 else if (!NonEmptyJsonObject(text)) return required + ": the state payload is empty or not a JSON object";
@@ -353,14 +399,15 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (KeyValuePair<string, ZipEntryRecord> member in entries)
             {
                 if (Array.IndexOf(FixtureArchiveEntries, member.Key) >= 0) continue;
-                string problem = ReadEntry(zip, member.Value, offset, out byte[] _);
+                string problem = ReadEntry(zip, member.Value, offset, out byte[] data);
+                copy?.Add(member.Key, data);
                 if (problem != null) return member.Key + ": " + problem;
             }
 
             string saveName;
             try { saveName = readHeaderName(header); }
             catch (Exception exception) { return "header.json does not parse: " + exception.Message; }
-            return string.Equals(saveName, FixtureSaveName, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + FixtureSaveName;
+            return string.Equals(saveName, expected, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + expected;
         }
 
         /// <summary>A JSON object with at least one member (a structural check: braces around a "name": value pair).</summary>

@@ -63,6 +63,7 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 JObject isolation = ProfileIsolation.Apply(harmony, request.ProfileDir, request.RunId, request.EvidenceDir);
+                SaveBoundary.Install(harmony, request);
                 isolation["unityCompanyName"] = company;
                 result["isolation"] = isolation;
                 evidence.WriteJson("runtime-stage-isolated.json", result);

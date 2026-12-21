@@ -23,6 +23,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="Newtonsoft.Json"><HintPath>$(KingmakerManagedDir)\Newtonsoft.Json.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>$(KingmakerManagedDir)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(KingmakerManagedDir)\Assembly-CSharp-firstpass.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="0Harmony12"><HintPath>$(PinnedReferenceDir)\0Harmony12.dll</HintPath><Private>False</Private></Reference>

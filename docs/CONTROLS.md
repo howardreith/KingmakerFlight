@@ -378,11 +378,20 @@ To cross a low opening, order a descent where you are, then order level travel. 
   Unverified indoor space has a provisional 3 m limit to the **top of the body**. Try a low hover.
   A missing floor or blocked descent can prevent voluntary landing. Return to a verified clear patch
   and try again. These checks do not establish safe passage throughout the campaign.
-- **Land before saving.** The game saves each character's height with the character, but Flight does not save that
-  it owns that height. A save made while a character flies reloads with the character still raised, at a height
-  Flight does not own: PageUp refuses to take off over it, PageDown and End have nothing of Flight's to change, and
-  Flight does not clear it. Airborne save and reload is unsupported in this build: land every character before
-  saving, and test with disposable saves. Area changes land every flying character first.
+- **Land before saving in a valued campaign.** The [Sprint 12 experiment](evidence/s12/CANDIDATE-2.md)
+  covers disposable exploration saves with an active Red Draconic Wings source on verified ground.
+  Stop on a clear patch. Keep a separate good grounded save. If Flight declines a save, finish moving,
+  land everyone and try a new slot. Wait for landing to finish even after disabling Flight.
+  An area change can still finish when Flight declines its autosave. If that happens, stop and
+  save on clear ground once the next area is ready. Keep your earlier backup.
+- In the tested room, a stable flyer stays aloft during a save and resumes at the same height after a
+  restart. Both experimental options can stay off. Check the lit Wings slot and height before moving.
+  PageDown lowers by one metre. Click Wings to land. An actual area change still ends flight.
+- Loading the tested save without Flight leaves the character on its supporting floor. Keep any other
+  required mods in place. Walk and save again on the ground. Reinstalling Flight and loading that new
+  save leaves the character grounded. A missing or unverifiable source cannot start a new flight.
+  There is no repair for older saves made with an unowned height.
+  Use the [guarded practice](evidence/s12/PLAYTEST.md) to try this in isolation.
 - **Hover stance.** A flying humanoid holds a hover stance: legs relaxed, feet trailing, clear of the floor. It is
   presentation only and changes no height, reach or cost. Qualified on one human body (see `HOVER-POSE.md`).
 - **Other effects on a character's height win.** If anything else sets a flying character's height (a pit, a flight

@@ -90,6 +90,12 @@ namespace KingmakerFlight.RuntimeHarness
         public IEnumerator Run()
         {
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal))
+            {
+                yield return PersistenceTrial();
+                yield break;
+            }
+
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
@@ -697,6 +703,11 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             result["teardown"] = record;
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal))
+            {
+                yield return TrialCleanup(record);
+                yield break;
+            }
             try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }
             catch (Exception exception) { record["preObservation"] = "failed: " + exception.Message; }
 
