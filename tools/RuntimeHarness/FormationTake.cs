@@ -98,6 +98,8 @@ namespace KingmakerFlight.RuntimeHarness
             bool visible = false;
             ScriptPoint(input, corners[start], true);
             yield return clip.Record(.1f, 1);
+            scene["pressOrders"] = product.AimOrdersCommitted - before;
+            scene["movingAtPress"] = product.AimLegCount == 1 && wings.Commands.Move != null && !wings.Commands.Move.IsFinished;
             for (int i = 1; i <= 8; i++)
             {
                 ScriptPoint(input, Vector2.Lerp(corners[start], corners[start ^ 1], i / 8f), true);
@@ -106,11 +108,13 @@ namespace KingmakerFlight.RuntimeHarness
             }
             yield return clip.Record(.12f, 1);
             scene["box"] = visible && Game.Instance.UI.MultiSelection.HasActiveBox;
+            scene["heldOrders"] = product.AimOrdersCommitted - before;
             ScriptPoint(input, corners[start ^ 1], false);
             yield return clip.Record(.16f, 1);
             EndScript(input);
             Mark("selected");
             scene["dragOrders"] = product.AimOrdersCommitted - before;
+            scene["pendingAfterDrag"] = product.AimCommitPending;
             bool selected = party.All(u => selection.SelectedUnits.Contains(u));
             if (!selected)
             {

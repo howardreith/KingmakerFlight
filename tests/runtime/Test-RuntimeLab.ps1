@@ -3409,6 +3409,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             above = [pscustomobject]@{ pixels = 5; pressed = $true; released = $true; drag = $true; box = $false; beforeRelease = 0; held = 0; orders = 0; changedSelection = $true; pending = $false }
             wingsStop = @(0,1 | ForEach-Object { [pscustomobject]@{before=[bool]$_; after=[bool]$_; activationOwned=(!$_)
                 grounded=$true; finished=$true; released=$true; submitted=1; clicks=1; height=0; settlements=0 } })
+            redirects=[pscustomobject]@{hook=$true; continued=$true; waitingB=$true; waitingC=$true; settled=$true; paths=4; orders=2
+                refused=1; progress=.45; generationB=3; generationC=4; miss=.2; height=.5; bytes=100; acceptedC='discarded=2'; afterReplay='discarded=4'}
             sweep = @(1..36 | ForEach-Object { [pscustomobject]@{ drawn = $true; label = ''; state = 'neutral'; searches = 0; guide = @(.28,1,.39,.5,.28,1,.39,.5,.018,.018) } }); vertical = @()
             landOn = @((New-DirectFrame 1 1.4),(New-DirectFrame 2 0)); landOff = @((New-DirectFrame 1 1.6),(New-DirectFrame 2 0)) }
         foreach ($option in $false,$true) {
@@ -3426,6 +3428,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         Assert-That ($problems.Count -eq 0) "valid synthetic flight failed $problems"
         foreach ($change in @({ $bad.sweep[3].searches = 1 }, { $bad.pointerBodies = 0 }, { $bad.vertical[1].samples = @() },
             { $bad.wingsStop[0].after=$true }, { $bad.wingsStop[1].after=$false }, { $bad.wingsStop[0].submitted=0 },
+            { $bad.redirects.afterReplay='discarded=3' }, { $bad.redirects.progress=0 }, { $bad.redirects.generationC=3 },
+            { $bad.redirects.orders=3 }, { $bad.redirects.continued=$false }, { $bad.redirects.miss=2 },
             { $bad.sweep[4].guide[0]=.86 }, { $bad.sweep[3].guide[9]=.06 }, { $bad.sweep[3].guide=$null },
             { $bad.vertical[4].plainFree=$false }, { $bad.vertical[2].ctrlFree=$false },
             { $bad.vertical[1].pinned=.5 }, { $bad.vertical[5].afterWheel=3.65 },
@@ -3460,11 +3464,12 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     [pscustomobject]@{id='c';height=0;owner=$null;x=$i;z=2}) }
         })
         $row = [pscustomobject]@{ wings = 'a'; recipient = 'b'; caster = 'c'; wingSource = 'w'; spellSource = 'f'
-            take=[pscustomobject]@{ box=$true; dragOrders=0; bytes=100; frames=10; trail=$trail }
+            take=[pscustomobject]@{ box=$true; movingAtPress=$true; pressOrders=0; heldOrders=0; pendingAfterDrag=$false; dragOrders=0; bytes=100; frames=10; trail=$trail }
             effects = @('test|buff|c|5|290|True|False|True|True|instance'); off = $sample; on = $sample }
         $problems = @(Get-DirectMovementProblems 's15-formation-open' $row)
         Assert-That ($problems.Count -eq 0) "valid synthetic formation failed $problems"
         foreach ($change in @({ $bad.on.travel = @(1,2) }, { $bad.on.travel[2] = 0 }, { $bad.off.orders = 5 },
+            { $bad.take.heldOrders=1 }, { $bad.take.pressOrders=1 }, { $bad.take.pendingAfterDrag=$true }, { $bad.take.movingAtPress=$false },
             { $bad.take.trail[2].positions[2].x=1 }, { $bad.take.trail[1].selected=@('a') }, { $bad.take.trail[3].orders=5 },
             { $bad.take.trail[0].positions[1].id='a' }, { $bad.take.box=$false }, { $bad.take.dragOrders=1 },
             { $bad.take.trail[8].positions[0].height=4 }, { $bad.take.trail[5].clip=1 }, { $bad.take.trail[9].positions[1].owner=$null },

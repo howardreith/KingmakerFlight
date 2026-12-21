@@ -173,6 +173,8 @@ namespace KingmakerFlight.RuntimeHarness
             data["frames"] = clip.FrameCount;
             data["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "direct.gif"));
             data["trace"] = new JArray(product.AimTrace);
+            if (ReachedStep(a, .5f) && product.AimLegCount == 0)
+                yield return DelayedCourses(a, input, home, far, data);
             yield return VerticalPlay(a, input, data);
             if (LandedState(a) && wing != null)
                 yield return StopWingsBeforeRise(a, walker, wing, data);
@@ -189,6 +191,97 @@ namespace KingmakerFlight.RuntimeHarness
             Check("direct reversal: a moving flyer returned before the outbound order arrived", (int)data["orders"] == 2
                 && (int)data["legAtReversal"] == 1 && (float)data["outbound"] > 0.75f && (float)data["returnMiss"] < 0.4f
                 && (bool)data["arrivedBeforeVertical"] && (long)data["bytes"] > 0 && clip.Failure == null, data);
+        }
+
+        // Intercept only in the private harness. Claim each path until every replay is over.
+        private IEnumerator DelayedCourses(UnitEntityData unit, DestinationSample input, Vector3 home, Vector3 far, JObject data)
+        {
+            ObserveRouteCallbacks();
+            var row = new JObject { ["input"] = "game ground clicks, controlled path delivery, one synthetic null result" };
+            data["redirects"] = row;
+            row["hook"] = InstallRouteAnswerDelay();
+            if (!(bool)row["hook"]) { Check("direct replay: no delay hook", false, row); yield break; }
+            var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
+            var clip = new ClipRecorder(720, .8f);
+            var paths = new List<Pathfinding.Path>();
+            var replies = new List<Delegate>();
+            int orders = product.AimOrdersCommitted;
+            int refused = product.AimOrdersRefused;
+            IEnumerator Request(Vector3 point)
+            {
+                int count = paths.Count;
+                input.X += 40f;
+                input.Ground = point;
+                yield return Frames(2);
+                RouteReplay.Callback = null;
+                RouteAnswer.Withheld = true;
+                RouteAnswer.Capture = answer =>
+                {
+                    if (paths.Count != count || answer == null || answer.error || RouteReplay.Callback == null ||
+                        answer.CompleteState != PathCompleteState.Complete || answer.vectorPath == null || answer.vectorPath.Count < 2) return;
+                    answer.Claim(row);
+                    paths.Add(answer);
+                    replies.Add(RouteReplay.Callback);
+                };
+                handler.OnClick(null, point, 0, false, false);
+                float limit = Time.realtimeSinceStartup + .8f;
+                while (paths.Count == count && Time.realtimeSinceStartup < limit) yield return null;
+                RouteAnswer.Capture = null;
+                RouteAnswer.Withheld = false;
+            }
+            try
+            {
+                // A is valid. A failed answer must leave it moving.
+                yield return Request(far);
+                if (paths.Count != 1) yield break;
+                replies[0].DynamicInvoke(paths[0]);
+                float end = Time.realtimeSinceStartup + 1.5f;
+                while ((unit.Position - home).To2D().magnitude < 1.35f && Time.realtimeSinceStartup < end)
+                    yield return clip.Record(.1f);
+                var moving = unit.Commands.Move;
+                var from = unit.Position;
+                yield return Request(home);
+                if (paths.Count != 2) yield break;
+                replies[1].DynamicInvoke(new object[] { null });
+                yield return clip.Record(.14f);
+                row["continued"] = moving != null && !moving.IsFinished && ReferenceEquals(moving, unit.Commands.Move)
+                    && product.AimOrdersCommitted == orders + 1;
+                row["progress"] = (unit.Position - from).To2D().magnitude;
+                row["refused"] = product.AimOrdersRefused - refused;
+                // Withhold B. Deliver C, then replay the real callbacks of B and A in reverse.
+                yield return Request(Node(Vector3.Lerp(home, far, .84f)));
+                if (paths.Count != 3) yield break;
+                row["waitingB"] = product.AimCommitPending;
+                row["generationB"] = product.DestinationGeneration;
+                yield return Request(home);
+                if (paths.Count != 4) yield break;
+                row["generationC"] = product.DestinationGeneration;
+                row["waitingC"] = product.AimCommitPending && product.AimLegCount == 1 && product.AimOrdersCommitted == orders + 1;
+                replies[3].DynamicInvoke(paths[3]);
+                row["acceptedC"] = product.AimRouteState;
+                replies[2].DynamicInvoke(paths[2]);
+                replies[0].DynamicInvoke(paths[0]);
+                row["afterReplay"] = product.AimRouteState;
+                yield return Frames(3);
+                for (end = Time.realtimeSinceStartup + 6f; product.AimLegCount > 0 && Time.realtimeSinceStartup < end;)
+                    yield return clip.Record(.15f);
+                yield return Frames(8);
+                row["miss"] = (unit.Position - home).To2D().magnitude;
+                row["height"] = unit.FlyHeight;
+                row["orders"] = product.AimOrdersCommitted - orders;
+                row["settled"] = !product.AimCommitPending && product.AimLegCount == 0;
+                row["trace"] = new JArray(product.AimTrace);
+            }
+            finally
+            {
+                RouteAnswer.Capture = null;
+                RouteAnswer.Withheld = false;
+                foreach (var path in paths) path.Release(row);
+                row["paths"] = paths.Count;
+                row["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "redirects.gif"));
+                Check("direct replay: only A and C ran, failed replacement left A in motion", clip.Failure == null
+                    && (int?)row["orders"] == 2 && (bool?)row["continued"] == true && (float?)row["miss"] < .4f, row);
+            }
         }
 
         private IEnumerator NativeLevelReversal(UnitEntityData unit, DestinationSample input, Vector3 home, Vector3 far, JObject data)

@@ -124,21 +124,29 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        private void ObserveRouteCallbacks()
+        {
+            var requestRoute = product.Assembly.GetType("KingmakerFlight.Native.FlightAim", true)
+                .GetMethod("RequestRoute", BindingFlags.Static | BindingFlags.NonPublic);
+            harmony.Patch(requestRoute, null, null, new Harmony12.HarmonyMethod(typeof(RouteReplay).GetMethod(nameof(RouteReplay.Observe))));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("stopRouteReplay", () =>
+            {
+                harmony.Unpatch(requestRoute, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
+                RouteReplay.Callback = null;
+            }));
+        }
+
         private void StartDestinationInput()
         {
             StartInjector();
             var poll = product.Assembly.GetType("KingmakerFlight.Native.FlightInput", true)
                 .GetMethod("Poll", BindingFlags.Static | BindingFlags.NonPublic);
             harmony.Patch(poll, null, null, new Harmony12.HarmonyMethod(typeof(PageKeys).GetMethod(nameof(PageKeys.UseSample))));
-            var requestRoute = product.Assembly.GetType("KingmakerFlight.Native.FlightAim", true)
-                .GetMethod("RequestRoute", BindingFlags.Static | BindingFlags.NonPublic);
-            harmony.Patch(requestRoute, null, null, new Harmony12.HarmonyMethod(typeof(RouteReplay).GetMethod(nameof(RouteReplay.Observe))));
+            ObserveRouteCallbacks();
             bool previouslyEnabled = product.DestinationControls;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDestinationInput", () =>
             {
                 harmony.Unpatch(poll, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
-                harmony.Unpatch(requestRoute, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
-                RouteReplay.Callback = null;
                 AimInjector.Destination = null;
                 product.SetDestinationControls(previouslyEnabled);
             }));

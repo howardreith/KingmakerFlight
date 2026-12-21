@@ -4212,6 +4212,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $take = Get-RawProperty $Record 'take'
             $trail = Get-SpellArray $take 'trail'
             $phases = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
+            if ($take.movingAtPress -isnot [bool] -or !$take.movingAtPress -or $take.pendingAfterDrag -isnot [bool] -or $take.pendingAfterDrag -or
+                (Read-FlightNumber $take 'pressOrders') -ne 0 -or (Read-FlightNumber $take 'heldOrders') -ne 0) { throw 'selection started stationary or issued movement' }
             if ($take.box -isnot [bool] -or !$take.box -or (Read-FlightNumber $take 'dragOrders') -ne 0 -or
                 (Read-FlightNumber $take 'bytes') -le 0 -or $null -eq $trail -or $trail.Count -ne $phases.Count) { throw 'missing party take' }
             $actors = @($Record.wings,$Record.recipient,$Record.caster)
@@ -4264,6 +4266,19 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             return
         }
         if ($Scenario -cne 's15-direct-open') { throw 'unknown scenario' }
+        $redirect = Get-RawProperty $Record 'redirects'
+        foreach ($flag in 'hook','continued','waitingB','waitingC','settled') {
+            $value = Get-RawProperty $redirect $flag
+            if ($value -isnot [bool] -or !$value) { throw "missing redirect $flag" }
+        }
+        if ($redirect.acceptedC -cnotmatch 'discarded=(\d+)') { throw 'missing callback count at C' }
+        $discarded = [int]$Matches[1]
+        if ($redirect.afterReplay -cnotmatch 'discarded=(\d+)' -or [int]$Matches[1] -ne $discarded + 2 -or
+            (Read-FlightNumber $redirect 'paths') -ne 4 -or (Read-FlightNumber $redirect 'orders') -ne 2 -or
+            (Read-FlightNumber $redirect 'refused') -ne 1 -or (Read-FlightNumber $redirect 'progress') -le .05 -or
+            (Read-FlightNumber $redirect 'generationB') -ge (Read-FlightNumber $redirect 'generationC') -or
+            (Read-FlightNumber $redirect 'miss') -ge .4 -or [math]::Abs((Read-FlightNumber $redirect 'height') - .5) -gt .001 -or
+            (Read-FlightNumber $redirect 'bytes') -le 0) { throw 'stale or unverified redirect' }
         $stops = Get-SpellArray $Record 'wingsStop'
         if ($null -eq $stops -or $stops.Count -ne 2) { throw 'missing Wings pre-acquisition stop' }
         for ($i = 0; $i -lt 2; $i++) {
