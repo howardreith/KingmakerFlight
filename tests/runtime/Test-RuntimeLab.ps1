@@ -3372,6 +3372,13 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     $from = $target
                     $start -= $cost
                 }
+                if (!$spell) {
+                    Add-Member -InputObject $row -NotePropertyName low -NotePropertyValue ([pscustomobject]@{
+                        sameTurn=$true;land=$true;grounded=$true;changeSpeed=$pilot;inside=(New-TurnHeight 1 .25);partial=.25
+                        before=(.5+5*[int]$pilot);left=(5*[int]$pilot);external=(.05*[int](!$pilot));speed=3;changed=(3+.5*[int]$pilot)
+                        settlements=1;walk=0;path=@((New-TurnHeight 2 .25),(New-TurnHeight 3 0))
+                    })
+                }
                 $external = .1 * [int]($spell -and !$pilot)
                 $moving = [pscustomobject]@{
                     wings=$true; exact=$true; sameTurn=$true; sameSource=$true; delayInstalled=$true; shown=$true; land=$true; grounded=$true
@@ -3415,6 +3422,9 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { $bad.reverse.oldActive=$false }, { $bad.reverse.shortOfOld=0 }, { $bad.reverse.earlyRolls=1 },
                     { $bad.reverse.request.delay=0 }, { $bad.reverse.confirm.advance=.05 }, { $bad.reverse.orders=3 },
                     { $bad.reverse.heldDebit=.02 }, { $bad.reverse.rolls++ }, { $bad.reverse.returnFees+=1.524 },
+                    { if (!$spell) { $bad.low.left+=.2 } else { $bad.moving.budget.end=$null } },
+                    { if (!$spell) { $bad.low.external=.2 } else { $bad.moving.budget.swap.turn++ } },
+                    { if (!$spell) { $bad.low.path[1].height=.2 } else { $bad.moving.budget.end.speed++ } },
                     { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.1; $bad.reverse.charged+=.1 },
                     { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
                     { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },

@@ -4148,6 +4148,26 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $charges = Get-SpellArray $Record 'charges'
             if ($null -eq $charges -or $charges.Count -ne 3 -or $Record.spell -isnot [bool] -or $Record.spell -ne $spell -or
                 $Record.pilot -isnot [bool] -or $Record.pilot -ne $pilot -or (Read-FlightNumber $Record 'bytes') -le 0) { throw 'missing or mismatched turn' }
+            if (!$spell) {
+                $low = Get-RawProperty $Record 'low'
+                foreach ($flag in 'sameTurn','land','grounded','changeSpeed') {
+                    $value = Get-RawProperty $low $flag
+                    if ($value -isnot [bool] -or $value -ne ($pilot -or $flag -ne 'changeSpeed')) { throw "invalid low landing $flag" }
+                }
+                $path = Get-SpellArray $low 'path'
+                $at = Read-FlightNumber $low.inside 'height'
+                $before = Read-FlightNumber $low 'before'
+                $left = Read-FlightNumber $low 'left'
+                $external = Read-FlightNumber $low 'external'
+                $difference = (Read-FlightNumber $low 'changed') - (Read-FlightNumber $low 'speed')
+                if ($at -le .05 -or $at -ge .5 -or [math]::Abs((Read-FlightNumber $low 'partial') + $at - .5) -gt .005 -or
+                    [math]::Abs($external - .05 * [int](!$pilot)) -gt .001 -or ($pilot -and $difference -le 0) -or
+                    (!$pilot -and ([math]::Abs($difference) -gt .001 -or [math]::Abs($left) -gt .005)) -or
+                    ($pilot -and $left -le 0) -or [math]::Abs($before - $left - .5) -gt .005 -or
+                    (Read-FlightNumber $low 'settlements') -ne 1 -or (Read-FlightNumber $low 'walk') -ne 0 -or
+                    $null -eq $path -or $path.Count -lt 2 -or (Read-FlightNumber $path[-1] 'height') -ne 0 -or
+                    (Read-FlightNumber $path[-1] 'frame') -le (Read-FlightNumber $low.inside 'frame')) { throw 'unpaid low landing' }
+            }
             $back = Get-RawProperty $Record 'reverse'
             $flags = @{ destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true }
             foreach ($flag in $flags.Keys) {

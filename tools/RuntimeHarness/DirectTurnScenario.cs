@@ -438,6 +438,71 @@ namespace KingmakerFlight.RuntimeHarness
             }
             row["grounded"] = LandedState(a);
             Check("direct moving turn: voluntary landing preserves Wings", LandedState(a) && wings.IsOn, row);
+            if (!spell && LandedState(a)) yield return LowLanding(a, turn, pilot, record, clip);
+        }
+
+        private IEnumerator LowLanding(UnitEntityData a, TurnController previous, bool changeSpeed, JObject record, ClipRecorder clip)
+        {
+            yield return EndTurn(previous);
+            TurnController turn = null;
+            yield return FlyerTurn(a, previous, t => turn = t);
+            var row = new JObject { ["changeSpeed"] = changeSpeed };
+            record["low"] = row;
+            if (turn == null) { Check("low landing: no turn", false, row); yield break; }
+            Select(a);
+            Focus(a);
+            yield return Seconds(.4f);
+            Outcome(a, "ascend", row, "launch");
+            yield return Seconds(1f);
+            if (!ReachedStep(a, .5f)) { Check("low landing: no hover", false, row); yield break; }
+            float speed = product.FlightSpeedOf(a);
+            if (!changeSpeed) SetRemainingMetres(a, turn, .5f);
+            var ground = GroundOf(a);
+            float before = turn.GetRemainingTime(), moved = turn.TimeMoved;
+            int settlements = product.Settlements;
+            row["before"] = before * speed;
+            row["speed"] = speed;
+            row["land"] = Outcome(a, "land")?.Accepted == true;
+            float limit = Time.realtimeSinceStartup + 2f;
+            do { yield return new WaitForEndOfFrame(); }
+            while (Time.realtimeSinceStartup < limit && a.FlyHeight > .35f);
+            row["inside"] = SampleHeight(a, ground);
+            row["partial"] = (before - turn.GetRemainingTime()) * speed;
+            if (a.FlyHeight <= .05f || a.FlyHeight >= .5f || !ReferenceEquals(CurrentTurn, turn))
+            {
+                Check("low landing: missed interruption", false, row);
+                yield break;
+            }
+            float prior = turn.GetRemainingTime();
+            ModifiableValue.Modifier modifier = null;
+            try
+            {
+                if (changeSpeed) modifier = a.Stats.Speed.AddModifier(5, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
+                else
+                {
+                    a.CombatState.Cooldown.MoveAction += .05f / speed;
+                    turn.ActionsStates.UpdateMoveDistance();
+                }
+                row["external"] = (prior - turn.GetRemainingTime()) * speed;
+                row["changed"] = product.FlightSpeedOf(a);
+                var path = new JArray();
+                row["path"] = path;
+                do
+                {
+                    yield return new WaitForEndOfFrame();
+                    path.Add(SampleHeight(a, ground));
+                } while (product.AimLegCount > 0 && Time.realtimeSinceStartup < limit);
+                row["sameTurn"] = ReferenceEquals(CurrentTurn, turn) && turn.Unit == a;
+                row["left"] = turn.GetRemainingTime() * speed;
+                row["walk"] = turn.TimeMoved - moved;
+                row["settlements"] = product.Settlements - settlements;
+                row["receipt"] = product.LastSettlement;
+                row["grounded"] = LandedState(a) && product.AimLegCount == 0;
+                yield return clip.Capture();
+            }
+            finally { if (modifier != null) a.Stats.Speed.RemoveModifier(modifier); }
+            Check("low landing: recover and charge the original balance", (bool)row["sameTurn"] && (bool)row["grounded"]
+                && (int)row["settlements"] == 1 && Mathf.Abs((float)row["before"] - (float)row["left"] - .5f) < .005f, row);
         }
 
         private IEnumerator TimedKeyReceipts(UnitEntityData a, TurnController turn, JObject into)
