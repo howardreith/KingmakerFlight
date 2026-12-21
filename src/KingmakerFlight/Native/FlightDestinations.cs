@@ -327,6 +327,7 @@ namespace KingmakerFlight.Native
                 aim.CtrlReleasedSinceClick = !ctrl;
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 aim.Refreshes = 0;
+                aim.Search.Recheck(aim.ApprovedOwner, Time.realtimeSinceStartup);
                 RememberCommands(flyer);
                 if (!aim.VerticalOnly && !GamePaused()) RequestNewRoute();
                 else aim.ResumeSearch = !aim.VerticalOnly;
@@ -380,12 +381,14 @@ namespace KingmakerFlight.Native
                 {
                     state.Approval = null;
                     state.Destination.OfferTerms();
+                    ReviewRedirect(state);
                     state.QuoteShown = true;
                     Draw();
                     FlightInput.ShowMessage("Check the movement cost and click again to fly.");
                     return;
                 }
                 if (!needsTerms) state.Approval = null;
+                state.Search.EndReview();
                 Commit(input.Pointer);
                 return;
             }
@@ -402,6 +405,7 @@ namespace KingmakerFlight.Native
             PreviewRouteWhenStill(state);
             FollowFlyer(state);
             state.Quote = Quote(from);
+            if (!state.Quote.Allowed) state.Search.EndReview();
             Draw();
             state.QuoteShown = state.Quote.Allowed;
         }

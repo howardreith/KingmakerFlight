@@ -11,7 +11,33 @@ namespace KingmakerFlight.Core
         public RouteWindow(float now) { Motion(now); }
 
         // Cursor and height edits postpone the first preview without expiring a usable path.
-        public void Motion(float now) => earliest = now + Dwell;
+        public void Motion(float now)
+        {
+            EndReview();
+            earliest = now + Dwell;
+        }
+
+        // Only a deliberate order which returned reviewable terms can hold a walk.
+        // A preview alone must never immobilize the actor. Real time bounds both
+        // the decision and the one subsequent verification, independently of pause.
+        private object reviewedWalk;
+        private float reviewUntil;
+        public void Offer(object walk, float now)
+        {
+            reviewedWalk = walk;
+            reviewUntil = now + 1.5f;
+        }
+
+        public bool Reviewing(object walk, float now) =>
+            walk != null && ReferenceEquals(walk, reviewedWalk) && now < reviewUntil;
+
+        public void Recheck(object walk, float now)
+        {
+            if (Reviewing(walk, now)) Offer(walk, now);
+            else EndReview();
+        }
+
+        public void EndReview() => reviewedWalk = null;
 
         public void StartMoved(float now, bool sameCourse = false)
         {

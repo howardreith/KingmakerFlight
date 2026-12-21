@@ -4,6 +4,32 @@ namespace KingmakerFlight.Tests
 {
     public static class RouteWindowTests
     {
+        public static void RecedingRouteCanBeConfirmedOnSecondClickWithoutRaisingTheCeiling()
+        {
+            var walk = new object();
+            var window = new RouteWindow(0);
+            AimQuote Price(float metres) => AimPlan.Quote(1, 1, metres, null, CombatMode.TurnBased, true, 18);
+            Assert.True(!window.Reviewing(walk, .2f), "passive quote");
+            var first = AimApproval.Of(Price(4));
+            var answer = Price(4.05f);
+            Assert.True(first.RedirectRefusal(answer, 1, false, true, true) != null, "one delayed tick increased cost");
+            window.Offer(walk, .22f);
+            Assert.True(!window.Reviewing(new object(), .25f), "different walk");
+            window.Recheck(walk, 1.7f);
+            float price = window.Reviewing(walk, 1.74f) ? 4.05f : 4.1f;
+            var second = AimApproval.Of(answer);
+            Assert.Null(second.RedirectRefusal(Price(price), 1, false, true, true), "current price accepted");
+            Assert.True(second.RedirectRefusal(Price(4.1f), 1, false, true, true) != null, "ceiling preserved");
+            window.EndReview();
+            Assert.True(!window.Reviewing(walk, 1.75f), "validation failed or cancelled");
+            window.Offer(walk, 2);
+            window.Recheck(walk, 3.6f);
+            Assert.True(!window.Reviewing(walk, 3.7f), "expired quote cannot renew a hold");
+            window.Offer(walk, 4);
+            window.Motion(4.1f);
+            Assert.True(!window.Reviewing(walk, 4.11f), "fresh aim");
+        }
+
         public static void CursorDwellSurvivesAnAdvancingOrder()
         {
             var route = new RouteWindow(0f);

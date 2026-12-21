@@ -26,6 +26,25 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        private static void ReviewRedirect(AimState state)
+        {
+            state.Search.EndReview();
+            if (state.Mode == CombatMode.TurnBased && state.Destination != null && state.Quote.Allowed
+                && MovingOwner(state) is PendingLeg walk)
+                state.Search.Offer(walk, Time.realtimeSinceStartup);
+        }
+
+        // Called after the normal floor check, before the native movement debit.
+        // Do not interrupt the command, alter the path or consume a turn.
+        internal static bool ReviewingWalk(Kingmaker.EntitySystem.Entities.UnitEntityData unit)
+        {
+            var state = aim;
+            return state != null && ReferenceEquals(unit, state.Unit) && state.Superseded == null
+                && !state.HeightInstructed && legs.TryGetValue(unit.UniqueId, out var leg)
+                && state.Search.Reviewing(leg, Time.realtimeSinceStartup)
+                && ReferenceEquals(MovingOwner(state), leg);
+        }
+
         private static float MovementTime() => Game.Instance?.TurnBasedCombatController?.CurrentTurn?.TimeMoved ?? 0f;
 
         private static bool Continuing(AimState state)

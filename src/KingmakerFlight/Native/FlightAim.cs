@@ -732,6 +732,8 @@ namespace KingmakerFlight.Native
                 {
                     OrdersRefused++;
                     string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
+                    aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    ReviewRedirect(aim);
                     string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
                     LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
                     FlightInput.ShowMessage(refusedText);
@@ -741,7 +743,6 @@ namespace KingmakerFlight.Native
                         aim.RouteProblem = AimRoute.AgentBusy;
                     }
 
-                    aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
                     Draw();
                     ReleaseUnlessHeld(input);
                     return;
@@ -792,6 +793,7 @@ namespace KingmakerFlight.Native
                 // order is the new one and is not carried out on a click that never saw it (Commit).
                 aim.ApprovedOwner = shownOwner;
                 aim.ApprovedMovement = shownMovement;
+                aim.Search.Recheck(shownOwner, Time.realtimeSinceStartup);
                 aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
                 AimTraceNote(aim, "click on " + AimPlan.Shown(wasShown ? onScreen : aim.Quote).ToString().ToLowerInvariant() + (wasShown ? "" : " (not yet on screen)"));
                 // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
@@ -1669,6 +1671,8 @@ namespace KingmakerFlight.Native
 
             if (changed != null || !quote.Allowed || !Replaceable(unit) || !FlightInput.InOrdinaryPlay())
             {
+                state.Search.EndReview();
+                if (state.Pad && changed != null && quote.Allowed) ReviewRedirect(state);
                 OrdersRefused++;
                 string reason = changed ?? (!quote.Allowed ? quote.Refusal : !Replaceable(unit) ? AimPlan.Busy : "the game left ordinary play");
                 string refused = unit.CharacterName + ": cannot fly there: " + reason + ".";
@@ -2011,6 +2015,12 @@ namespace KingmakerFlight.Native
             // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
             // while the same order run again over it starts (the harness's control walk): with no motion after 0.3 s it is
             // ordered again, without interrupting, at most twice.
+            if (ReviewingWalk(pending.Unit))
+            {
+                pending.StillFrames = 0;
+                pending.WatchUntil = Time.realtimeSinceStartup + .3f;
+                return true;
+            }
             if (sameFlight && pending.Move != null && !pending.Move.IsFinished && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
             {
                 bool movedYet = (pending.Unit.Position - pending.WatchFrom).To2D().magnitude > 0.05f

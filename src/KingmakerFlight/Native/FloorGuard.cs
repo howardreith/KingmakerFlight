@@ -125,9 +125,9 @@ namespace KingmakerFlight.Native
         private static bool BeforeTick(UnitMovementAgent __instance)
         {
             UnitFlightBody body = Owner(__instance.Unit);
-            if (body == null || !__instance.IsReallyMoving) return true;
-            string refusal = Recheck(body, __instance);
-            if (refusal == null) return true;
+            if (body == null) return true;
+            string refusal = __instance.IsReallyMoving ? Recheck(body, __instance) : null;
+            if (refusal == null) return !FlightAim.ReviewingWalk(body.Unit);
             body.StopReason = refusal;
             return false;
         }
