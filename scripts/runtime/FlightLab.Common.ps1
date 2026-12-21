@@ -4821,6 +4821,12 @@ $script:RequiredChecks = @{
         'aim steady film:' = 1
         'aim steady invalid:' = 1
     }
+    's15-formation-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'formation setup:' = 1
+        'formation off:' = 1; 'formation on:' = 1
+    }
     's15-direct-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
