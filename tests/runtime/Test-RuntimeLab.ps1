@@ -3061,6 +3061,33 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (@(Get-ChildItem -LiteralPath $saves -File).Count -eq 1) 'a refused master was staged'
     }
 
+    Test-Case 'whole-mod activation preserves definitions, other spells and matching filtered rows' {
+        param($lab)
+        # Native measurements 20261221T001157Z and 20261221T001313Z. Equal sequences of other spells share a token.
+        foreach ($stack in 'solo','cotw') {
+            $provider = $stack -eq 'cotw'
+            $json = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "fixtures/s14/lifecycle.$stack.json")
+            $good = @(Get-FlyLifecycleProblems ($json | ConvertFrom-Json) $provider $true)
+            Assert-That ($good.Count -eq 0) "$stack activation failed: $good"
+            foreach ($edit in @(
+                { param($o) $o.inactiveAtMenu.admitted = $true },
+                { param($o) $o.stages[0].record.off1.rows[0].filtered = 1 },
+                { param($o) $o.stages[0].record.off2.rows[0].raw = 1 },
+                { param($o) $o.stages[0].record.on2.rows[0].raw = 2 },
+                { param($o) $o.stages[0].record.off1.rows[0].others = 'lost' },
+                { param($o) $o.stages[0].record.on1.saved = $false },
+                { param($o) $o.stages[0].record.unloaded.definitions = $false },
+                { param($o) $o.stages[0].record.unloaded.rows[0].raw = 1 },
+                { param($o) $o.stages[0].record.WizardClass.flyChoices = @('extra') },
+                { param($o) $o.stages[0].record.SorcererClass.selected = !$provider }
+            )) {
+                $bad = $json | ConvertFrom-Json
+                & $edit $bad
+                Assert-That (@(Get-FlyLifecycleProblems $bad $provider $true).Count -gt 0) "$stack accepted $edit"
+            }
+        }
+    }
+
     Test-Case 'landing replay distinguishes a real refused click, a drag-off and an affordable hold on each source' {
         param($lab)
         # Reduced native measurements, 20261221T002245Z and 20261221T002457Z.
