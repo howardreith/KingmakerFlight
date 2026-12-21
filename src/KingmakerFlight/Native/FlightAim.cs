@@ -603,15 +603,25 @@ namespace KingmakerFlight.Native
             bool padFrame = GamepadFlightInput.DestinationFrame == Time.frameCount && GamepadFlightInput.DestinationLayer;
             UnitEntityData landing = null;
             bool landPressed = padFrame && ReadPadLanding(out landing);
-            TickPendingLegs(ref landing);
+            // A displayed price can change when the current tick settles a bend or the
+            // native walk. Hold only the approved flyer while observing that progress.
+            object press = landing == null ? null : HoldGlide(landing, "controller landing");
+            try { TickPendingLegs(); }
+            finally { ReleaseGlide(landing, press); }
             TickFormation();
             TickOrderMarker();
             if (landPressed)
             {
                 if (landing != null && GamepadFlightInput.DestinationLayer && PadContextMatches(landing))
                 {
-                    EndPadAim();
-                    GamepadFlightInput.Handle(PadButton.Land, "gamepad");
+                    FlightQuote live = FlightApi.Quote(landing, null);
+                    if (FlightPanel.PadLandingMatches(landing, live))
+                    {
+                        // BeginVertical is the only place that may retire a valid course.
+                        EndPadAim();
+                        GamepadFlightInput.Handle(PadButton.Land, "gamepad");
+                    }
+                    else RefusePadLanding(live);
                 }
                 return;
             }
@@ -1816,7 +1826,7 @@ namespace KingmakerFlight.Native
             return move;
         }
 
-        private static void TickPendingLegs(ref UnitEntityData landing)
+        private static void TickPendingLegs()
         {
             if (legs.Count == 0) return;
             foreach (KeyValuePair<string, PendingLeg> entry in legs.ToList())
@@ -1824,7 +1834,7 @@ namespace KingmakerFlight.Native
                 bool keep;
                 try
                 {
-                    keep = TickLeg(entry.Value, ref landing);
+                    keep = TickLeg(entry.Value);
                 }
                 catch (Exception exception)
                 {
@@ -1896,9 +1906,8 @@ namespace KingmakerFlight.Native
             : "the rest of the move was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
-        private static bool TickLeg(PendingLeg pending, ref UnitEntityData landingUnit)
+        private static bool TickLeg(PendingLeg pending)
         {
-            bool landing = landingUnit != null && ReferenceEquals(landingUnit, pending.Unit);
             // The order is the player's current instruction only until something else is asked of the character (the game's
             // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
             // any stage (the delayed move, a retry, the next segment, the height change on arrival), and its own move, if
@@ -1928,9 +1937,6 @@ namespace KingmakerFlight.Native
             }
 
             // A combined order's height follows the flight's own progress, every frame it is carried out (Sprint 08).
-            // A validated landing ends height control before this tick. The same
-            // travel tracker still accounts for genuine movement up to the press.
-            if (landing && sameFlight) pending.Travel?.EndHeightControl();
             string glideEnded = FollowGlide(pending, sameFlight);
             if (glideEnded != null)
             {
@@ -1942,7 +1948,7 @@ namespace KingmakerFlight.Native
             // While the game is paused or the flyer cannot move, nothing of a combined order is completed either: no corner
             // and no arrival is processed, so no height is written there (review of S08-B on DESKTOP: a move that finished just
             // before the hold reached the corner or arrival writer on a held frame). They are processed once it resumes.
-            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return !landing;
+            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return true;
 
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
@@ -1963,17 +1969,6 @@ namespace KingmakerFlight.Native
                     Report(pending.Unit, pending.Sequence, startRefusal + "; the order ended after the movement already made.");
                     return false;
                 }
-            }
-
-            // A turn at the start can become payable on this very poll. Check
-            // the displayed landing again before stopping an otherwise legal
-            // walk. A refusal still supersedes the planned change of height.
-            if (landing)
-            {
-                FlightQuote live = FlightApi.Quote(landingUnit, null);
-                if (FlightPanel.PadLandingMatches(landingUnit, live)) return false;
-                RefusePadLanding(landingUnit, live);
-                landingUnit = null;
             }
 
             // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
@@ -2147,12 +2142,9 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static object HoldGlide(UnitEntityData unit, string holder)
         {
-            if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return null;
-            if (unit != null && vertical.TryGetValue(unit.UniqueId, out var rise) && rise.Motion.CanRedirect)
-            {
-                rise.Held = true;
-                return rise;
-            }
+            if (unit == null) return null;
+            if (vertical.TryGetValue(unit.UniqueId, out var rise) && rise.Motion.Hold()) return rise;
+            if (!legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null || pending.GlideHeld) return null;
             SetGlideHold(unit, true);
             pending.GlideHolder = holder;
             return pending;
@@ -2165,8 +2157,13 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static void ReleaseGlide(UnitEntityData unit, object held)
         {
-            if (unit == null || held == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || !ReferenceEquals(pending, held)) return;
-            if (held is RiseOrDescent rise) { rise.Held = false; return; }
+            if (unit == null || held == null) return;
+            if (held is RiseOrDescent rise)
+            {
+                if (rise.Unit == unit) rise.Motion.Resume();
+                return;
+            }
+            if (!legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || !ReferenceEquals(pending, held)) return;
             SetGlideHold(unit, false);
         }
 

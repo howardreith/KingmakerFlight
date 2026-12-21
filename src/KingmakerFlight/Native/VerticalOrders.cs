@@ -17,7 +17,6 @@ namespace KingmakerFlight.Native
             internal UnitEntityData Unit;
             internal VerticalMotion Motion;
             internal Vector3 Anchor;
-            internal bool Held;
             internal int Started;
         }
 
@@ -101,7 +100,7 @@ namespace KingmakerFlight.Native
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
                     || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;
                 if (interrupted) motion.Stop();
-                if (!motion.Finished && !order.Held) motion.Tick(seconds);
+                if (!motion.Finished) motion.Tick(seconds);
                 if (motion.Finished)
                 {
                     FinishVertical(pair.Key, order);

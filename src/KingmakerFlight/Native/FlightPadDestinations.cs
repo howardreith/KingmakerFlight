@@ -86,20 +86,13 @@ namespace KingmakerFlight.Native
             if (!player.GetButtonDown((int)RewiredActionType.Func02) || player.GetButtonDown((int)RewiredActionType.Decline)) return false;
             FlightQuote quote = FlightApi.Quote(padUnit, null);
             if (FlightPanel.PadLandingMatches(padUnit, quote)) landing = padUnit;
-            else RefusePadLanding(padUnit, quote);
+            else RefusePadLanding(quote);
             return true;
         }
 
-        // Quote alone never notifies the order machinery. Retire the same
-        // flyer's approval before a delayed answer can resume it, and stop a
-        // running climb at its written height without abandoning its walk.
-        private static void RefusePadLanding(UnitEntityData flyer, FlightQuote quote)
-        {
+        // A refused landing has no authority over a previous click, climb or glide.
+        private static void RefusePadLanding(FlightQuote quote) =>
             FlightInput.ShowMessage(quote.Refusal ?? "Landing changed. Check the height and cost and press again.");
-            HeightInstructed(flyer);
-            if (aim != null && ReferenceEquals(aim.Unit, flyer) && aim.CommitRequested && aim.HeightInstructed)
-                CancelSupersededApproval();
-        }
 
         private static bool PreparePad(ref AimInput input)
         {

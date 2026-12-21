@@ -15,6 +15,7 @@ namespace KingmakerFlight.Core
         private long? serial;
         private double elapsed;
         private bool stopped;
+        private bool held;
         private bool writing;
 
         public FlightQuote Quote { get; }
@@ -50,6 +51,16 @@ namespace KingmakerFlight.Core
 
         private bool SameTurn => !Quote.Charged || (turn != null && ReferenceEquals(turn, budget.TurnIdentity(body.Id))
             && budget.IsActing(body.Id));
+
+        // A press owns the interval only while this exact order still exists. Keep checking
+        // authority and available movement during the hold. Do not advance the easing clock.
+        public bool Hold()
+        {
+            if (held || !CanRedirect) return false;
+            return held = true;
+        }
+
+        public void Resume() => held = false;
 
         public void Stop()
         {
@@ -87,6 +98,7 @@ namespace KingmakerFlight.Core
                 return;
             }
             if (Landing && controller.LandPrecheck(body) != null) { Finish("landing blocked"); return; }
+            if (held) return;
             elapsed += gameSeconds;
             double t = Math.Min(1d, elapsed / seconds);
             double eased = t * t * (3d - 2d * t);

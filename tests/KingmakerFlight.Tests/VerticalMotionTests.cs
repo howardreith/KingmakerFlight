@@ -118,6 +118,40 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void AHeldPressFreezesOneClimbAndARefusedLandingPreservesTheOrder()
+        {
+            var f = new Flight(4f, 2f);
+            f.Fly(5f);
+            var order = f.Order;
+            order.Tick(order.Duration / 2f);
+            Assert.True(order.Hold() && !order.Hold(), "only one holder");
+            order.Tick(8f);
+            Assert.Near(4.5f, f.Body.NativeHeight, "held at actual height");
+            Assert.Near(1f, f.Used, "no charge during hold");
+            var landing = f.Controls.Execute(f.Body, FlightCommand.Land, f.Context);
+            Assert.True(!landing.Accepted && ReferenceEquals(order, f.Order), "unaffordable landing cannot take over");
+            order.Resume();
+            f.Complete(60);
+            Assert.Near(5f, f.Body.NativeHeight, "old order resumes");
+            Assert.Near(2f, f.Used, "one price");
+            Assert.True(!order.Hold(), "completed order cannot be held");
+        }
+
+        public static void HoldingAnOrderCannotHideTurnLossOrACompetingDebit()
+        {
+            var f = new Flight(4f, 4f);
+            f.Fly(null);
+            f.Order.Tick(f.Order.Duration / 2f);
+            Assert.True(f.Order.Hold(), "valid hover");
+            f.Budget.Spend(f.Body.Id, .1f);
+            f.Order.Tick(.1f);
+            Assert.True(f.Order.Finished, "end a now-unaffordable landing");
+            f.Order.Resume();
+            f.Order.Tick(10f);
+            Assert.Near(2f, f.Body.NativeHeight, "no late drop");
+            Assert.Near(2f, f.Used, "only earned cost");
+        }
+
         public static void PageUpRisesFromGroundAndExplorationCreatesNoBudget()
         {
             foreach (bool combat in new[] { false, true })
