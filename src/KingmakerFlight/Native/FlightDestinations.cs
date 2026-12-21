@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
 using KingmakerFlight.Core;
 using UnityEngine;
@@ -13,13 +15,15 @@ namespace KingmakerFlight.Native
         internal static bool DestinationReady => DestinationPlan.Available(Ready, DestinationBindings.Ready);
         internal static bool DestinationMode => Main.Settings.DestinationControls && DestinationReady;
         internal static bool DestinationExplicit => aim?.Destination?.Explicit == true;
+        internal static bool DestinationDecision => aim?.Destination?.NeedsDecision == true;
         private static long nextDestinationGeneration;
         private static bool needNeutral;
         private static bool waitForIntent;
         private static Vector2 recoveryPointer;
+        private static readonly HeightRepeat pageRepeat = new HeightRepeat();
         private static readonly DestinationPress enterPress = new DestinationPress();
+        private static readonly CtrlClick ctrlClick = new CtrlClick();
         private static readonly DestinationPress escapePress = new DestinationPress();
-        private static readonly DestinationPress mousePress = new DestinationPress();
 
         internal static UnitEntityData DestinationFlyer()
         {
@@ -32,7 +36,7 @@ namespace KingmakerFlight.Native
         }
 
         private static bool DestinationContext(AimInput input) =>
-            DestinationMode && FlightApi.Active && input.Focused && !GamepadMode() && PointerModeDefault()
+            Ready && FlightApi.Active && input.Focused && !GamepadMode() && PointerModeDefault()
             && FlightInput.InOrdinaryPlay() && !FlightInput.TextFieldFocused() && !ModManagerWindowOpen();
 
         private static bool MatchesDestination(UnitEntityData unit) =>
@@ -46,12 +50,13 @@ namespace KingmakerFlight.Native
             input.EnterHeld = Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter);
             input.EscapeHeld = Input.GetKey(KeyCode.Escape);
             input.PageSteps = Input.GetKeyDown(FlightInput.AscendKey) ? 1 : Input.GetKeyDown(FlightInput.DescendKey) ? -1 : 0;
-            input.PageHeld = Input.GetKey(FlightInput.AscendKey) || Input.GetKey(FlightInput.DescendKey);
+            bool up = Input.GetKey(FlightInput.AscendKey), down = Input.GetKey(FlightInput.DescendKey);
+            input.PageHeld = up || down;
+            input.PageDirection = up == down ? 0 : up ? 1 : -1;
             input.Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            input.OtherClick = Input.GetMouseButtonDown(1);
-            input.WheelSteps = DestinationPlan.WheelSteps(Input.mouseScrollDelta.y);
+            input.OtherClick = Input.GetMouseButton(1);
             input.Ground = null;
-            if (!input.OverUi && DestinationContext(input) && DestinationFlyer() != null)
+            if (!input.OverUi && DestinationContext(input) && MouseFlyer() != null)
                 input.Ground = MovementGroundAt(input.Pointer);
         }
 
@@ -67,7 +72,6 @@ namespace KingmakerFlight.Native
         private static void ReadOwnedEdges(ref AimInput input)
         {
             int frame = Time.frameCount;
-            input.ConfirmPressed = mousePress.FreshDown(frame, input.ConfirmPressed, input.ConfirmHeld);
             input.EnterDown = enterPress.FreshDown(frame, input.EnterDown, input.EnterHeld);
             input.CancelPressed = escapePress.FreshDown(frame, input.CancelPressed, input.EscapeHeld);
         }
@@ -79,50 +83,38 @@ namespace KingmakerFlight.Native
             if (key != KeyCode.Escape && key != KeyCode.Return && key != KeyCode.KeypadEnter) return false;
             bool escape = key == KeyCode.Escape;
             if ((escape ? escapePress : enterPress).Owns(Time.frameCount)) return true;
-            if (!DestinationMode || (!HasInjectedFrame && !Input.GetKeyDown(key))) return false;
+            if ((!escape && !DestinationMode) || (!HasInjectedFrame && !Input.GetKeyDown(key))) return false;
             AimInput input = Peek();
             if (!(escape ? input.CancelPressed : input.EnterDown) || !DestinationContext(input) || needNeutral
-                || !MatchesDestination(DestinationFlyer())) return false;
+                || !MatchesDestination(MouseFlyer())) return false;
             return escape ? aim.Destination.OwnsCancel(aim.CommitRequested) : aim.Destination.Explicit;
         }
 
         internal static bool OwnsDestinationSubmit() => OwnsDestinationKey(KeyCode.Return) || OwnsDestinationKey(KeyCode.KeypadEnter) || OwnsDestinationKey(KeyCode.Escape);
-
-        internal static bool OwnsDestinationWheel()
-        {
-            if (!DestinationMode || (!HasInjectedFrame && Input.mouseScrollDelta.y == 0f)) return false;
-            var input = Peek();
-            return !needNeutral && DestinationPlan.HeightWheel(input.ModifierHeld, input.WheelSteps, input.Ground.HasValue, input.OverUi, input.Shift)
-                && DestinationContext(input) && DestinationFlyer() != null;
-        }
-
-        private static bool DestinationCapturesMouse()
-        {
-            if (!HasInjectedFrame && !Input.GetMouseButtonDown(0)) return false;
-            AimInput input = Peek();
-            return input.ConfirmPressed && DestinationPlan.WorldMove(input.Ground.HasValue, input.OverUi, input.Shift, NativeStepSelected())
-                && DestinationContext(input) && DestinationFlyer() != null;
-        }
 
         private static bool NativeStepSelected() => Game.Instance?.TurnBasedCombatController?.CurrentTurn?.EnabledFiveFootStep == true;
 
         internal static void ChangeDestinationMode()
         {
             EndPadAim();
+            pageRepeat.Reset();
             Clear(null);
             // Changing the option invalidates the plan. An already-consumed physical key or button
             // stays ours through release even if the owner switches back to the legacy scheme.
             needNeutral = true;
             waitForIntent = false;
             lastModifier = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-            heldAfterConfirm = admitted = false;
+            ctrlClick.Release();
+            heldAfterConfirm = editingBlocked = false;
         }
 
         private static void ResetDestinationInput()
         {
             needNeutral = true;
             waitForIntent = false;
-            mousePress.Reset();
+            pressedSelection = null;
+            editingBlocked = false;
+            ctrlClick.Release();
             enterPress.Reset();
             escapePress.Reset();
         }
@@ -132,91 +124,315 @@ namespace KingmakerFlight.Native
 
         private static void RecoverDestination(AimInput input)
         {
+            pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
             recoveryPointer = input.Pointer;
             Clear(null);
         }
-
-        // Supplies only the endpoint, height and confirmation to the existing aim/approval pipeline.
-        private static bool PrepareDestination(ref AimInput input)
+        // The room book is a cheap upper bound. A route still needs a full physical sweep.
+        private static AltitudeLimits EndpointLimits(UnitEntityData unit, Vector3 ground)
         {
-            UnitEntityData flyer = DestinationContext(input) ? DestinationFlyer() : null;
-            bool movementClick = flyer != null && input.ConfirmPressed
-                && DestinationPlan.WorldMove(input.Ground.HasValue, input.OverUi, input.Shift, NativeStepSelected());
-            if (movementClick) mousePress.Claim(Time.frameCount);
-            if (flyer == null || (aim != null && !MatchesDestination(flyer)))
+            var limits = Main.Limits;
+            if (unit.View == null) return limits;
+            float radius = unit.Corpulence;
+            float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
+            var column = FloorProbe.InspectColumn(ground, ground.y + body + limits.Maximum, radius);
+            float highest = limits.Maximum + column.Remaining;
+            return highest >= limits.Minimum && highest < limits.Maximum
+                ? new AltitudeLimits(limits.Minimum, highest) : limits;
+        }
+
+
+        // Native Tick resolves the press, drag duration, selection rectangle, UI and button-up.
+        // Observe the owner at press only. The ground handler is the first unambiguous move.
+        private static string pressedSelection;
+        private static int pressedFrame;
+        private static bool editingBlocked;
+
+        private static void PointerTickPrefix()
+        {
+            if (!Ready || !FlightApi.Active || GamepadMode()) return;
+            if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
             {
+                pressedSelection = SelectionKey();
+                pressedFrame = Time.frameCount;
+            }
+            else if (!Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0)
+                && !Input.GetMouseButton(1) && !Input.GetMouseButtonUp(1)) pressedSelection = null;
+        }
+
+        private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
+        {
+            __state = null;
+            if (button != 0 || simulate || !Ready || !FlightApi.Active || GamepadMode()) return true;
+            var input = Peek();
+            if (!DestinationContext(input) || !DestinationPlan.WorldMove(true, input.OverUi, input.Shift, NativeStepSelected())) return true;
+            if (pressedSelection != null && pressedFrame <= Time.frameCount && pressedSelection != SelectionKey()) return true;
+            var flyer = MouseFlyer();
+            if (flyer == null) return true;
+            if (input.ModifierHeld && (editingBlocked || needNeutral)) return true;
+            if (aim != null && !MatchesDestination(flyer)) return true;
+            bool edit = MatchesDestination(flyer) && aim.Destination.NeedsDecision && !aim.CommitRequested;
+            bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
+            if (!GroupSelected && !DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
+                && aim?.CommitRequested != true && !slots.ContainsKey(flyer.UniqueId))
+            {
+                // Turn-based movement without the pilot keeps the game's path price,
+                // step selection and cursor action. A native exploration move can
+                // start immediately from rest. Validate a redirect before replacing it.
+                if (FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat)
+                {
+                    // Observe only an ordinary acting-turn click from rest.
+                    // Kingmaker still decides whether to run it and how to walk.
+                    var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                    if (turn != null && turn.Unit == flyer && FlightInput.CurrentCombatMode() == CombatMode.TurnBased
+                        && flyer.Commands.Empty && flyer.Commands.Queue.Count == 0 && !flyer.Commands.HasAiCommand())
+                        __state = new NativeWalk(flyer, turn);
+                    return true;
+                }
+                if (!GamePaused() && flyer.Commands.Empty && flyer.Commands.Queue.Count == 0 && flyer.Descriptor.State.CanMove)
+                {
+                    __result = false;
+                    NativeLevel(flyer, worldPosition);
+                    return false;
+                }
+            }
+            __result = false; // no duplicate ground confirmation
+            if (ctrlClick.Duplicate(input.ModifierHeld, SelectionKey())) return false;
+            input.Ground = worldPosition;
+            input.ConfirmPressed = true;
+            PrepareMouse(input, true);
+            return false;
+        }
+
+        private static void NativeLevel(UnitEntityData unit, Vector3 point)
+        {
+            // The stock OnMovementStarted projects onto the floor. Keep the game's
+            // formation helper, command and pathfinder, replacing its two ground marks.
+            long flight = FlightApi.FlightSerialOf(unit);
+            Game.Instance.UI.Common.UISound.Play(Kingmaker.UI.UISoundType.AddPoint);
+            ClickGroundHandler.MoveSelectedUnitsToPoint(point, showTargetMarker: false);
+            var move = unit.Commands.Move ?? unit.Commands.Queue.OfType<UnitMoveTo>().FirstOrDefault();
+            float? height = FlightApi.OwnedAltitude(unit);
+            if (!height.HasValue || flight != FlightApi.FlightSerialOf(unit) || move == null || move.IsFinished
+                || !move.CreatedByPlayer || move.ShowTargetMarker || !FloorProbe.Low(move.Target, move.Target.y, out var floor)) return;
+            ShowOrderMarker(unit, floor.point, height.Value, false);
+        }
+
+        private static bool PrepareMouse(AimInput input, bool resolved)
+        {
+            bool ctrl = input.ModifierHeld;
+            bool pin = ctrl && !lastModifier;
+            lastModifier = ctrl;
+            if (!ctrl)
+            {
+                ctrlClick.Release();
+                heldAfterConfirm = editingBlocked = false;
+                if (aim != null) aim.CtrlReleasedSinceClick = true;
+            }
+            UnitEntityData flyer = DestinationContext(input) ? MouseFlyer() : null;
+            if (flyer == null || (aim != null && (!MatchesDestination(flyer) || SelectionKey() != aim.Selection)))
+            {
+                editingBlocked = ctrl;
                 RecoverDestination(input);
                 return false;
             }
             if (needNeutral)
             {
-                if (GestureHeld(input)) return false;
+                if (GestureHeld(input) && !resolved) return false;
                 needNeutral = false;
             }
-            if (waitForIntent)
+            if (input.CancelPressed || input.Shift || input.OtherClick || NativeStepSelected())
             {
-                if (input.PageSteps == 0 && !(input.ModifierHeld && input.WheelSteps != 0) && !input.ConfirmPressed
-                    && (recoveryPointer - input.Pointer).sqrMagnitude <= DestinationPlan.RetargetPixels * DestinationPlan.RetargetPixels) return false;
-                waitForIntent = false;
-            }
-            if (input.Shift || input.OtherClick || (input.ConfirmPressed && !DestinationPlan.WorldMove(input.Ground.HasValue, input.OverUi, input.Shift, NativeStepSelected())))
-            {
-                Clear(null);
-                return false;
-            }
-
-            bool world = !input.OverUi && input.Ground.HasValue;
-            if (aim != null && input.CancelPressed && aim.Destination.OwnsCancel(aim.CommitRequested))
-            {
-                escapePress.Claim(Time.frameCount);
+                if (input.CancelPressed && aim?.Destination?.OwnsCancel(aim.CommitRequested) == true)
+                    escapePress.Claim(Time.frameCount);
                 RecoverDestination(input);
                 return false;
             }
-            if (input.CancelPressed) { Clear(null); return false; }
-            if (input.EnterDown && aim?.Destination?.Explicit == true) enterPress.Claim(Time.frameCount);
-            if (aim?.CommitRequested == true) return true;
-
+            if (aim?.CommitRequested == true && !resolved && !pin) return true;
+            if (heldAfterConfirm && ctrlClick.Duplicate(ctrl, SelectionKey())) return false;
+            if (waitForIntent && !resolved && !pin && input.PageSteps == 0
+                && (recoveryPointer - input.Pointer).sqrMagnitude <= DestinationPlan.RetargetPixels * DestinationPlan.RetargetPixels) return false;
+            waitForIntent = false;
+            if (aim?.CommitRequested == true) Clear(null);
+            bool world = !input.OverUi && input.Ground.HasValue;
+            if (pin && !world) editingBlocked = true;
+            if (editingBlocked) return false;
+            if (!DestinationMode || GroupSelected || ctrl || resolved)
+            {
+                input.PageSteps = 0;
+                pageRepeat.Reset();
+            }
+            float nudge = pageRepeat.Read(input.PageSteps, input.PageDirection, Time.unscaledDeltaTime);
+            bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
+            if (!GroupSelected && !DestinationMode && !pilot && !pin && !resolved && !DestinationDecision) { Clear(null); return false; }
             float height = FlightApi.OwnedAltitude(flyer).Value;
-            DestinationPlan plan = aim?.Destination ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn());
-            bool wheel = DestinationPlan.HeightWheel(input.ModifierHeld, input.WheelSteps, input.Ground.HasValue, input.OverUi, input.Shift);
-            int steps = input.PageSteps != 0 ? input.PageSteps : wheel ? input.WheelSteps : 0;
-            bool startHere = plan.StartOverFlyer(input.PageSteps != 0);
-            bool firstWheel = wheel && !plan.Explicit;
-            bool edit = steps != 0;
-            bool track = plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, edit);
-            if (edit) plan.EditHeight(height, steps, Main.Limits);
+            var plan = aim?.Destination ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn());
+            bool startHere = plan.StartOverFlyer(nudge != 0f);
+            bool released = plan.Pinned && !ctrl;
+            if (released) plan.Release(input.Pointer.x, input.Pointer.y);
+            bool follow = !released && !plan.Pinned && plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, nudge != 0f);
+            if (pin && world)
+            {
+                follow |= plan.OverFlyer;
+                plan.Pin(height, input.Pointer.x, input.Pointer.y);
+            }
+            if (plan.Pinned) plan.Adjust(input.Pointer.y, Screen.height, Time.unscaledDeltaTime,
+                GroupSelected ? Main.Limits : EndpointLimits(flyer, pin && follow ? input.Ground.Value : aim?.Ground ?? input.Ground.Value));
+            if (nudge != 0f)
+            {
+                Vector3 column = startHere || plan.OverFlyer ? flyer.Position - Vector3.up * height : aim.Ground;
+                plan.Nudge(height, nudge, EndpointLimits(flyer, column));
+            }
             if (!world && !plan.Explicit) { Clear(null); return false; }
-
-            Vector3? point = startHere ? flyer.Position - Vector3.up * height : world ? input.Ground : null;
-            // Resolve the first detent again even at an identical raw hit.
-            // Only the passive hover has the 2 cm tolerance. Further edits
-            // stay pinned until a deliberate retarget.
-            bool resolve = aim == null || startHere || (track && point.HasValue
-                && (firstWheel || (aim.DestinationPoint - point.Value).To2D().magnitude > 0.02f
-                    || plan.NeedsColumnRefresh(aim.VerticalOnly, (aim.SnappedPoint - flyer.Position).To2D().magnitude)));
-            if (resolve)
+            Vector3 foot = flyer.Position - Vector3.up * height;
+            bool retarget = follow || (resolved && !plan.Explicit);
+            Vector3? point = startHere ? foot : retarget ? input.Ground : aim?.DestinationPoint;
+            bool changed = point.HasValue && (aim == null || (aim.DestinationPoint - point.Value).sqrMagnitude > .0001f);
+            if (aim == null || startHere || changed || plan.NeedsColumnRefresh(aim.VerticalOnly,
+                (aim.SnappedPoint - foot).To2D().magnitude, aim.SnappedPoint.y - foot.y))
             {
                 if (!point.HasValue) return false;
-                Start(flyer, point.Value, input.Pointer.y, plan, startHere, firstWheel && !startHere);
+                if (changed) plan.ChangePoint();
+                Start(flyer, point.Value, plan, startHere);
             }
-            else if (!plan.Explicit && aim.VerticalOnly)
+            // Only an unretargeted Page edit follows a moving footprint. A Ctrl
+            // pin retains its original hit, even if the old course moves away.
+            if (plan.OverFlyer) aim.SnappedPoint = aim.DestinationPoint = foot;
+            if (aim.VerticalOnly) aim.Ground = foot;
+            float target = plan.Explicit ? plan.Height : height;
+            bool changedHeight = target != aim.Target && (plan.Explicit || MovingOwner(aim) == null);
+            if (changedHeight || (input.Pointer - aim.Pointer).sqrMagnitude > 0.01f)
             {
-                // Still inside the same column. Follow the flyer without a
-                // search or a new generation. Explicit pins stay where aimed.
-                aim.Ground = flyer.Position - Vector3.up * height;
-                aim.RouteFrom = flyer.Position;
+                aim.Search.Motion(Time.unscaledTime);
+                aim.Pointer = input.Pointer;
             }
-            if (aim == null) return false;
-            bool enter = input.EnterDown && plan.AcceptsEnter(aim.QuoteShown && aim.Quote.Allowed, edit || resolve);
-            if (edit) aim.QuoteShown = false;
-            aim.Target = plan.Explicit ? plan.Height : height;
-            // The world press is already owned through release. Editing on
-            // this sample cannot confirm a height the player has not seen.
-            input.ConfirmPressed = !edit && ((input.ConfirmPressed && world) || enter);
-            if (enter) input.OverUi = false; // Keyboard confirmation does not use the hovered UI element.
+            if (changedHeight) aim.QuoteShown = false;
+            aim.Target = target;
+            aim.Offset = plan.Offset;
+            if (DestinationMode && input.EnterDown && plan.Explicit)
+            {
+                enterPress.Claim(Time.frameCount);
+                bool ready = aim.QuoteShown && aim.Quote.Allowed;
+                bool deferred = aim.Mode == CombatMode.OutOfCombat && (GroupSelected || aim.RouteProblem == AimRoute.Pending);
+                resolved = plan.AcceptsEnter(ready || deferred, nudge != 0f);
+            }
+            if (resolved)
+            {
+                if (ctrl) ctrlClick.Consume(SelectionKey());
+                if (GroupSelected)
+                {
+                    OrderFormation(aim, input.Pointer);
+                    return false;
+                }
+                slots.Remove(flyer.UniqueId);
+                aim.Approval = aim.QuoteShown && aim.Quote.Allowed ? AimApproval.Of(aim.Quote) : (AimApproval?)null;
+                aim.ApprovedOwner = aim.DrawnOwner;
+                aim.ApprovedMovement = aim.DrawnMovement;
+                aim.ShownRoute = aim.DrawnRoute;
+                aim.ShownFoundRoute = aim.DrawnFoundRoute;
+                aim.ShownFrom = aim.DrawnFrom;
+                aim.CommitRequested = true;
+                aim.CtrlReleasedSinceClick = !ctrl;
+                aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
+                aim.Refreshes = 0;
+                aim.Search.Recheck(aim.ApprovedOwner, Time.realtimeSinceStartup);
+                RememberCommands(flyer);
+                if (!aim.VerticalOnly && !GamePaused()) RequestNewRoute();
+                else aim.ResumeSearch = !aim.VerticalOnly;
+                Draw();
+            }
             return true;
+        }
+
+        private static void PollMouse(AimInput input)
+        {
+            if (!PrepareMouse(input, false) || aim == null) return;
+            string invalid = Invalidated();
+            if (invalid != null) { Clear(invalid); return; }
+            AimState state = aim;
+            float from = FlightApi.OwnedAltitude(state.Unit).Value;
+            if (state.CommitRequested)
+            {
+                if (state.HeightInstructed) { CancelSupersededApproval(); return; }
+                if (state.Superseded != null) { Clear(null); return; }
+                if (state.VerticalOnly)
+                {
+                    if (GamePaused()) return;
+                }
+                else
+                {
+                    if (AwaitVerification(state)) return;
+                    if (state.Route != null) FollowFlyer(state);
+                }
+                state.Target = state.Destination.AtHandoff(from);
+                state.CommitRequested = false;
+                state.Quote = Quote(from);
+                bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
+                if (needsTerms && state.Quote.Allowed && (!state.Approval.HasValue ||
+                    ApprovalProblem(state, state.Quote, from) != null ||
+                    (!state.VerticalOnly && !SameApprovedPath(state))))
+                {
+                    state.Approval = null;
+                    state.Destination.OfferTerms();
+                    ReviewRedirect(state);
+                    state.QuoteShown = true;
+                    Draw();
+                    FlightInput.ShowMessage("Check the movement cost and click again to fly.");
+                    return;
+                }
+                if (!needsTerms) state.Approval = null;
+                state.Search.EndReview();
+                Commit(input.Pointer);
+                return;
+            }
+
+            // Tracking a pointer never competes with the native agent. Only a stationary
+            // combat preview needs a speculative route. Height edits reuse its polyline.
+            if (GroupSelected)
+            {
+                // The anchor is not a member's slot. Never paint its personal quote across the party.
+                state.Quote = default(AimQuote);
+                Draw();
+                return;
+            }
+            PreviewRouteWhenStill(state);
+            FollowFlyer(state);
+            state.Quote = Quote(from);
+            if (!state.Quote.Allowed) state.Search.EndReview();
+            Draw();
+            state.QuoteShown = state.Quote.Allowed;
+        }
+
+        private static bool Replaceable(UnitEntityData unit)
+        {
+            if (vertical.TryGetValue(unit.UniqueId, out var rise) && !rise.Motion.CanRedirect) return false;
+            var move = unit.Commands.Move;
+            if (!legs.TryGetValue(unit.UniqueId, out var previous))
+                return move == null || move.IsFinished || (move.CreatedByPlayer && !unit.Commands.HasAiCommand());
+            return previous.Cancelled == null && previous.FlightSerial == FlightApi.FlightSerialOf(unit)
+                && ReferenceEquals(previous.Turn, CurrentTurn()) && previous.Mode == FlightInput.CurrentCombatMode()
+                && FlightPilot.PlayerDirected(unit) && (move == null || ReferenceEquals(move, previous.Move));
+        }
+
+        internal static float InterruptionDue(UnitEntityData unit)
+        {
+            if (!legs.TryGetValue(unit.UniqueId, out var old) || old.Charge == null || old.GlideSettled || old.GlideArrived) return 0f;
+            return old.Charge.DueOnInterruption(old.Travel, out float _);
+        }
+
+        private static void RetireCourse(UnitEntityData unit)
+        {
+            if (ReferenceEquals(nativeWalk?.Unit, unit)) nativeWalk = null;
+            slots.Remove(unit.UniqueId);
+            EndSlotMarker(unit.UniqueId);
+            StopVertical(unit.UniqueId, false);
+            if (!legs.TryGetValue(unit.UniqueId, out var old)) return;
+            legs.Remove(unit.UniqueId);
+            issuing++;
+            try { Abandon(old); }
+            finally { issuing--; }
         }
     }
 }

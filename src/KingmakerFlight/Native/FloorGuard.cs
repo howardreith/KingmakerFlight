@@ -17,6 +17,7 @@ namespace KingmakerFlight.Native
     {
         private static readonly CarrierHookLifecycle lifecycle = new CarrierHookLifecycle();
         private static readonly FieldInfo index = typeof(UnitMovementAgent).GetField("m_NextPointIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo forceMode = typeof(UnitMovementAgent).GetField("m_IsInForceMode", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly MethodInfo tick = typeof(UnitMovementAgent).GetMethod("TickMovement", new[] { typeof(float) });
         private static readonly MethodInfo move = typeof(UnitMovementAgentBase).GetMethod("Move", new[] { typeof(Vector3) });
         private static readonly MethodInfo check = typeof(UnitMovementAgentBase).GetMethod("MoveChecked", new[] { typeof(Vector3) });
@@ -125,9 +126,15 @@ namespace KingmakerFlight.Native
         private static bool BeforeTick(UnitMovementAgent __instance)
         {
             UnitFlightBody body = Owner(__instance.Unit);
-            if (body == null || !__instance.IsReallyMoving) return true;
-            string refusal = Recheck(body, __instance);
-            if (refusal == null) return true;
+            if (body == null) return true;
+            string refusal = __instance.IsReallyMoving ? Recheck(body, __instance) : null;
+            if (refusal == null)
+            {
+                if (FlightAim.ReviewingWalk(body.Unit) && ReferenceEquals(__instance, body.Unit.View?.AgentASP)
+                    && forceMode?.GetValue(__instance) is bool forced && !forced) return false;
+                FlightAim.WalkTick(body.Unit, true);
+                return true;
+            }
             body.StopReason = refusal;
             return false;
         }
@@ -143,7 +150,9 @@ namespace KingmakerFlight.Native
         private static void AfterTick(UnitMovementAgent __instance)
         {
             UnitFlightBody body = Owner(__instance.Unit);
-            if (body?.StopReason == null) return;
+            if (body == null) return;
+            FlightAim.WalkTick(body.Unit, false);
+            if (body.StopReason == null) return;
             string why = body.StopReason;
             body.StopReason = null;
             // Stop only outside the tick. A shift can be followed by more

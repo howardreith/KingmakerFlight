@@ -3,20 +3,19 @@ using UnityModManagerNet;
 namespace KingmakerFlight.Native
 {
     /// <summary>
-    /// The mod's saved options (Unity Mod Manager keeps them beside the mod). One option so far: the diagnostic flight
-    /// panel for mouse and keyboard, off by default (<see cref="KingmakerFlight.Core.PanelDisplay"/>).
+    /// Unity Mod Manager stores these options beside the mod. They all default to off.
     /// </summary>
     public sealed class FlightSettings : UnityModManager.ModSettings
     {
         public bool DiagnosticPanel;
 
         /// <summary>
-        /// The maneuverability pilot (Sprint 07, experimental): Fly checks, half-speed climbs and turn costs for Wings in
-        /// turn-based combat. Off by default; switched only out of combat with everyone on the ground (FlightApi.SetPilot).
+        /// The pilot adds Fly checks, maneuver costs and the combined route price.
+        /// Change it only out of combat with everyone on the ground.
         /// </summary>
         public bool ManeuverabilityPilot;
 
-        /// <summary>Experimental destination previews for one airborne mouse/keyboard flyer.</summary>
+        /// <summary>Optional destination previews, Page key planning and gamepad aiming.</summary>
         public bool DestinationControls;
 
         /// <summary>

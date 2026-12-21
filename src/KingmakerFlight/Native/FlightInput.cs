@@ -24,6 +24,7 @@ namespace KingmakerFlight.Native
         private const float MessageSeconds = 4f;
         private static string message;
         private static float messageUntil;
+        private static List<string> keyLines;
 
         /// <summary>Total key commands handled (diagnostics for native tests).</summary>
         internal static int HandledKeys { get; private set; }
@@ -59,14 +60,36 @@ namespace KingmakerFlight.Native
                 return;
             }
 
+            // A group height nudge adjusts only flyers. Takeoff is an individual action
+            // for walkers in a mixed formation, even if one also has an available source.
+            if (selected.Count > 1 && selected.Any(FlightApi.IsHeldAirborne))
+                selected.RemoveAll(u => !FlightApi.IsHeldAirborne(u));
             var lines = new List<string>();
             foreach (UnitEntityData unit in selected)
             {
                 ControlResult result = FlightApi.Execute(unit, command);
-                lines.Add(unit.CharacterName + ": " + FlightPilot.WithCheck(unit, DescribeWithSpent(result)));
+                int index = lines.Count;
+                string name = unit.CharacterName + ": ";
+                lines.Add(name + FlightPilot.WithCheck(unit, DescribeWithSpent(result)));
+                if (result.Accepted && result.Pending)
+                {
+                    FlightAim.BindKeyReceipt(unit, motion =>
+                    {
+                        // A newer command owns the display. Older completions must stay silent.
+                        if (!ReferenceEquals(keyLines, lines)) return;
+                        lines[index] = name + FlightPanelText.KeyMessage(motion);
+                        ShowKeys(lines);
+                    });
+                }
             }
 
+            ShowKeys(lines);
+        }
+
+        private static void ShowKeys(List<string> lines)
+        {
             Show(string.Join("\n", lines.ToArray()));
+            keyLines = lines;
         }
 
         /// <summary>Altitude readout and the latest control message, drawn over the game.</summary>
@@ -78,23 +101,32 @@ namespace KingmakerFlight.Native
         {
             if (Game.Instance?.Player == null || !InOrdinaryPlay()) return;
             var lines = new List<string>();
+            if (FlySpell.MassRequested)
+            {
+                string recipients = MassFlyArea.Preview();
+                if (recipients != null) lines.Add(recipients);
+            }
             foreach (UnitEntityData unit in keyHints ? SelectedUnits() : new List<UnitEntityData>())
             {
                 float? altitude = FlightApi.OwnedAltitude(unit);
                 // The mouse gesture is named in the line of the character it would aim for, and while aiming the readout
                 // says how to finish or cancel. (These hints were drawn above the game's bar and lay across its
                 // turn-based movement and action bar: owner review of Sprint 06.)
-                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + (keyHints && FlightAim.DestinationMode && FlightAim.AimsFor(unit)
-                    ? "(PgUp/PgDn preview · Ctrl + wheel height · End land)" : AimGesture.ReadoutKeys(FlightAim.AimsFor(unit))));
+                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.00") + " m  " + (keyHints && FlightAim.DestinationMode && FlightAim.AimsFor(unit)
+                    ? "(PgUp/PgDn preview · Ctrl + mouse height · End land)" : AimGesture.ReadoutKeys(FlightAim.AimsFor(unit))));
             }
 
             if (keyHints && FlightAim.AwaitingRoute)
             {
                 lines.Add(AimGesture.HintWaiting);
             }
+            else if (keyHints && FlightAim.DestinationDecision && !FlightAim.DestinationExplicit)
+            {
+                lines.Add("Check the current price · Click to fly · Esc to cancel");
+            }
             else if (keyHints && FlightAim.DestinationMode && FlightAim.Aiming)
             {
-                lines.Add(FlightAim.DestinationExplicit ? "Click or Enter to fly · Esc to cancel" : "Click to fly · Ctrl + wheel to set height");
+                lines.Add(FlightAim.DestinationExplicit ? "Click or Enter to fly · Esc to cancel" : "Click to fly · Ctrl + mouse to set height");
             }
             else if (keyHints && FlightAim.Aiming)
             {
@@ -230,6 +262,7 @@ namespace KingmakerFlight.Native
 
         internal static void ClearFeedback()
         {
+            keyLines = null;
             message = pinned = pinnedRoll = null;
             messageUntil = pinnedUntil = 0;
             messageFrame = -10;
@@ -249,6 +282,7 @@ namespace KingmakerFlight.Native
             }
 
             if (message.EndsWith(text, StringComparison.Ordinal)) return;
+            keyLines?.Add(text);
             message = message + "\n" + text;
             messageUntil = Time.realtimeSinceStartup + MessageSeconds;
             Main.Log(text);
@@ -288,6 +322,7 @@ namespace KingmakerFlight.Native
 
         private static void Show(string text)
         {
+            keyLines = null;
             if (pinned != null && Time.realtimeSinceStartup < pinnedUntil && text != null && !text.Contains(pinned) && (pinnedRoll == null || !text.Contains(pinnedRoll)))
                 text = pinned + "\n" + text;
             message = text;

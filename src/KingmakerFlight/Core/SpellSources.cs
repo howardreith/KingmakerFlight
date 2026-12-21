@@ -42,12 +42,8 @@ namespace KingmakerFlight.Core
         public int Level { get; }
     }
 
-    /// <summary>
-    /// The magical flight spells Flight recognizes, kept apart from the Wings sources (<see cref="FlightSources"/>, whose
-    /// validators are unchanged). The installed game has no Fly spell (Sprint 03 survey). Call of the Wild 1.14.4c adds a
-    /// genuine one; Flight carries its own minimal Fly for the stack without it. Both are PF1 Fly (Core Rulebook p. 284): an
-    /// ordinary level 3 transmutation, harmless touch, 1 minute per caster level, dispellable, no concentration.
-    /// </summary>
+    /// <summary>Identity catalog for the flight spells, separate from Wings. Native eligibility
+    /// also requires registration, an admitted graph and a valid cast on the right unit.</summary>
     public static class SpellSources
     {
         /// <summary>Flight's own Fly: project-owned GUIDs, never reused for anything else.</summary>
@@ -60,9 +56,37 @@ namespace KingmakerFlight.Core
             "FlyAbility", "e70ed627e4ea48ceb44bb9c314d99994",
             "FlyBuff", "bc91b41bb7ff4e7b886dc96c171dd5fb", 3);
 
-        public static readonly IReadOnlyList<SpellSource> All = new ReadOnlyCollection<SpellSource>(new[] { FlightFly, CallOfTheWildFly });
+        public static readonly SpellSource FlightMass = new SpellSource(SpellOwner.Flight,
+            "KingmakerFlightMassFlyAbility", "e0b0e5601bd3402fb2025ba9935c2fb6",
+            "KingmakerFlightMassFlyBuff", "4b06cfe9f2484ec0973658834ffd4a2c", 7);
 
-        public static SpellSource ByBuffGuid(string guid) => All.FirstOrDefault(s => string.Equals(s.BuffGuid, guid, StringComparison.Ordinal));
+        // The catalog identifies possible parents. A native graph and its actual object
+        // references must also be verified before any effect can be used for flight.
+        public static readonly SpellSource CallOfTheWildMass = new SpellSource(SpellOwner.CallOfTheWild,
+            "FlyMassAbility", "fc8b00640b5d409abce2f12678e9a9ac", "FlyBuff", CallOfTheWildFly.BuffGuid, 7);
+
+        public static readonly IReadOnlyList<SpellSource> All =
+            new ReadOnlyCollection<SpellSource>(new[] { FlightFly, CallOfTheWildFly, FlightMass, CallOfTheWildMass });
+
+        public static bool IsSpellBuff(string guid) => All.Any(s => s.BuffGuid == guid);
+
+        public static SpellSource ByBuffGuid(string guid)
+        {
+            SpellSource match = null;
+            foreach (var spell in All)
+            {
+                if (spell.BuffGuid != guid) continue;
+                if (match != null) return null;
+                match = spell;
+            }
+            return match;
+        }
+
+        public static SpellSource ByPair(string ability, string buff)
+        {
+            var spell = ByAbilityGuid(ability);
+            return spell != null && spell.BuffGuid == buff ? spell : null;
+        }
 
         public static SpellSource ByAbilityGuid(string guid) => All.FirstOrDefault(s => string.Equals(s.AbilityGuid, guid, StringComparison.Ordinal));
 
@@ -303,20 +327,28 @@ namespace KingmakerFlight.Core
         /// <summary>Null when the facts are those of a harmless-touch level <paramref name="level"/> Fly; otherwise the first problem.</summary>
         public static string Problem(FlyGraphFacts f, int level)
         {
+            string why = EffectProblem(f, level, "Minutes", true);
+            if (why != null) return why;
+            if (!f.TouchRange || !f.TargetsFriends || !f.TargetsSelf || f.TargetsEnemies || f.TargetsPoint)
+                return "the ability is not a harmless touch on self or an ally";
+            return null;
+        }
+
+        internal static string EffectProblem(FlyGraphFacts f, int level, string rate, bool provider)
+        {
             if (!f.AbilityIdentity) return "the ability is not the expected one";
             if (!f.BuffIdentity) return "the buff is not the expected one";
             if (!f.IsSpell) return "the ability is not a spell";
             if (!f.StandardAction) return "the spell is not cast as one standard action";
-            if (!f.TouchRange || !f.TargetsFriends || !f.TargetsSelf || f.TargetsEnemies || f.TargetsPoint) return "the ability is not a harmless touch on self or an ally";
             if (!f.Transmutation) return "not a transmutation";
             if (f.ListComponentLevel != level) return "not a level " + level + " Sorcerer/Wizard spell";
             if (!f.Listed) return "not on the Sorcerer/Wizard list at level " + level;
             if (f.RunActions != 1 || f.Actions != 1 || !f.AppliesTheBuff) return "its effect is not one application of its buff";
             if (f.ToCaster) return "its buff goes to the caster, not the target";
-            if (f.Permanent || f.FixedSeconds || f.DurationRate != "Minutes" || !f.DurationScalesWithCasterLevel || !f.DurationRankIsCasterLevel)
-                return "its duration is not minutes per caster level";
+            if (f.Permanent || f.FixedSeconds || f.DurationRate != rate || !f.DurationScalesWithCasterLevel || !f.DurationRankIsCasterLevel)
+                return "its duration is not " + (rate == "Minutes" ? "minutes" : "ten minutes") + " per caster level";
             if (!f.FromSpell || f.NotDispelable) return "its buff is not a dispellable spell effect";
-            if (!f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
+            if (provider && !f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
             return null;
         }
     }
@@ -494,6 +526,30 @@ namespace KingmakerFlight.Core
             return null;
         }
 
+        public static bool EligibleFor(string recipient, FlyCastFacts cast) =>
+            !string.IsNullOrEmpty(recipient) && recipient == cast.Recipient && !string.IsNullOrEmpty(cast.Caster)
+            && !string.IsNullOrEmpty(cast.Ability) && CastRefusal(cast) == null;
+
+        // A held effect remains bound to its recipient even if another cast lasts
+        // longer. Caller supplies actual object identity, never a time or a hash.
+        public static T ChooseEffect<T>(string recipient, IEnumerable<T> effects, Func<T, FlyCastFacts> inspect, T bound = null)
+            where T : class
+        {
+            T selected = null;
+            TimeSpan best = TimeSpan.Zero;
+            foreach (T effect in effects)
+            {
+                if (effect == null || (bound != null && !ReferenceEquals(effect, bound))) continue;
+                FlyCastFacts cast;
+                try { cast = inspect(effect); }
+                catch (Exception) { continue; } // a broken sibling must not displace a usable effect
+                if (!EligibleFor(recipient, cast) || cast.Remaining <= best) continue;
+                best = cast.Remaining;
+                selected = effect;
+            }
+            return selected;
+        }
+
         /// <summary>
         /// A cold resume on the spell: the valid-cast decision, then the load (an overloaded recipient is not resumed in the
         /// air; the save's grounded projection leaves it on the ground). Null when the resume may proceed.
@@ -512,7 +568,9 @@ namespace KingmakerFlight.Core
         public static string SavedCastRefusal(FlightSnapshot saved, FlyCastFacts loaded)
         {
             if (saved == null || !saved.HasCast) return SavedCastMissing;
-            if (saved.SpellAbility != loaded.Ability || saved.SpellCaster != loaded.Caster || saved.SpellRecipient != loaded.Recipient
+            if (SpellSources.ByPair(saved.SpellAbility, saved.Source) == null || string.IsNullOrEmpty(saved.SpellCaster)
+                || string.IsNullOrEmpty(saved.Unit) || saved.Unit != saved.SpellRecipient
+                || saved.SpellAbility != loaded.Ability || saved.SpellCaster != loaded.Caster || saved.SpellRecipient != loaded.Recipient
                 || saved.SpellCasterLevel != loaded.CasterLevel)
                 return SavedCastChanged;
             return null;

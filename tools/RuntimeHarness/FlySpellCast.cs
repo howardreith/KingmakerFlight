@@ -256,6 +256,9 @@ namespace KingmakerFlight.RuntimeHarness
                 json["listLevel"] = level;
                 json["list"] = selection?.SpellList.name;
                 json["offeredAtLevel3"] = level == 3 && row != null && index >= 0;
+                if (level == 7)
+                    json["massChoices"] = new JArray(selection.SpellList.GetSpells(7)
+                        .Where(x => x != null && (x.AssetGuid == OwnMass || x.AssetGuid == ProviderMass)).Select(x => x.AssetGuid));
                 json["level3Choices"] = selection == null || level < 0 ? 0 : selection.SpellList.GetSpells(3).Count();
                 if (challenge != null)
                 {

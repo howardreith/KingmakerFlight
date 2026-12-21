@@ -7,17 +7,40 @@ namespace KingmakerFlight.Core
     {
         public const float RetargetPixels = 6f;
 
-        public static bool InOwnColumn(float distanceToSnappedPoint) =>
-            distanceToSnappedPoint <= AimPlan.VerticalOnlyRadius;
+        public static bool InOwnColumn(float distanceToSnappedPoint, float floorDelta = 0f) =>
+            distanceToSnappedPoint <= AimPlan.VerticalOnlyRadius && Math.Abs(floorDelta) <= FloorSafety.Rise;
 
-        /// <summary>Only passive mouse hover follows a change of column under a stationary pointer.</summary>
-        public bool NeedsColumnRefresh(bool vertical, float distanceToSnappedPoint) =>
-            !Explicit && vertical != InOwnColumn(distanceToSnappedPoint);
+        public bool NeedsColumnRefresh(bool vertical, float distanceToSnappedPoint, float floorDelta = 0f) =>
+            !OverFlyer && vertical != InOwnColumn(distanceToSnappedPoint, floorDelta);
+
+        // A level redirect samples the actual altitude when the path is accepted.
+        // An explicit height is a snapshot. Later changes to the editor cannot alter a sibling.
+        public float AtHandoff(float current) => Explicit ? Height : current;
+
+        public DestinationPlan ForMember(float current, long serial, string token, object memberTurn) =>
+            new DestinationPlan(AtHandoff(current), serial, token, memberTurn) { Explicit = Explicit };
 
         public static bool Available(bool aimReady, bool bindingsReady) => aimReady && bindingsReady;
         private bool sampled;
         private float pointerX, pointerY;
         public bool Explicit { get; private set; }
+        public bool OverFlyer { get; private set; }
+        private bool stickMark;
+
+        // Stick input selects a floor mark even when it lands within the
+        // current column. Subsequent height input must not unpin that mark.
+        public void MarkWithStick()
+        {
+            stickMark = true;
+            OverFlyer = false;
+        }
+
+        // A quick combat click can return a price for a level redirect. It needs a
+        // second click even in the default mouse mode. This never pins a height.
+        private bool offered;
+        public bool NeedsDecision => Explicit || offered;
+        public void OfferTerms() => offered = true;
+        public void ChangePoint() => offered = false;
         public float Height { get; private set; }
 
         private readonly long flight;
@@ -38,11 +61,15 @@ namespace KingmakerFlight.Core
         /// <summary>A Page key with no explicit plan always starts at the flyer's column.</summary>
         public bool StartOverFlyer(bool pageKey) => pageKey && !Explicit;
 
-        public void EditHeight(float current, int steps, AltitudeLimits limits)
+        public void EditHeight(float current, int steps, AltitudeLimits limits) =>
+            Nudge(current, steps * FlightDefaults.Step, limits);
+
+        public void Nudge(float current, float metres, AltitudeLimits limits)
         {
-            if (steps == 0) return;
+            if (metres == 0f) return;
+            if (!Explicit) OverFlyer = !stickMark;
             Height = Math.Max(limits.Minimum, Math.Min(limits.Maximum,
-                (Explicit ? Height : current) + steps * FlightDefaults.Step));
+                (Explicit ? Height : current) + metres));
             Explicit = true;
         }
 
@@ -61,6 +88,7 @@ namespace KingmakerFlight.Core
                 float dx = x - pointerX, dy = y - pointerY;
                 follow = dx * dx + dy * dy > RetargetPixels * RetargetPixels;
             }
+            if (follow) OverFlyer = false;
             if (!sampled || follow || editing)
             {
                 pointerX = x;
@@ -75,17 +103,52 @@ namespace KingmakerFlight.Core
         public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>
             floor && !ui && !shift && !nativeStep;
 
-        public static int WheelSteps(float delta) => delta == 0f ? 0 :
-            Math.Sign(delta) * Math.Max(1, (int)Math.Round(Math.Abs(delta), MidpointRounding.AwayFromZero));
+        public bool Pinned { get; private set; }
+        private float initial, lastY, offset;
+        public float Offset => offset;
 
-        public static bool HeightWheel(bool ctrl, int steps, bool floor, bool ui, bool shift) =>
-            ctrl && steps != 0 && floor && !ui && !shift;
+        public void Pin(float current, float x, float y)
+        {
+            OverFlyer = false;
+            initial = Explicit ? Height : current;
+            Height = initial;
+            Explicit = Pinned = sampled = true;
+            pointerX = x;
+            pointerY = lastY = y;
+            offset = 0;
+        }
 
-        public bool OwnsCancel(bool pending) => Explicit || pending;
+        public void Adjust(float y, float screenHeight, float seconds, AltitudeLimits limits)
+        {
+            if (!Pinned) return;
+            offset = AimGesture.Advance(offset, y - lastY, y, screenHeight, seconds, initial, limits);
+            lastY = y;
+            Height = AimGesture.TargetHeight(initial, offset, limits);
+        }
+
+        public void Release(float x, float y)
+        {
+            Pinned = false;
+            pointerX = x;
+            pointerY = y;
+            sampled = true;
+        }
+
+        public bool OwnsCancel(bool pending) => NeedsDecision || pending;
         public bool AcceptsEnter(bool shownAllowed, bool editedThisPoll) => Explicit && shownAllowed && !editedThisPoll;
     }
 
     /// <summary>A press claimed by Flight belongs to it until the end of its release frame.</summary>
+    public sealed class CtrlClick
+    {
+        private string submitted;
+        public bool Duplicate(bool held, string selection) =>
+            held && submitted != null && string.Equals(selection, submitted, StringComparison.Ordinal);
+        public void Consume(string selection) => submitted = selection;
+        public void Release() => submitted = null;
+    }
+
+    /// <summary>Key edges claimed by Flight remain owned through the release frame.</summary>
     public sealed class DestinationPress
     {
         private int lastFrame = -1;

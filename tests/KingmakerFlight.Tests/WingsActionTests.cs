@@ -5,6 +5,19 @@ namespace KingmakerFlight.Tests
     /// <summary>The action bar's Wings icon: one click decides take off, turn the Wings on and take off, land, busy or refuse.</summary>
     public static class WingsActionTests
     {
+        public static void StopBeforeRecognitionConsumesOnlyTheRealUnsubmittedLaunch()
+        {
+            object real = new object(), sibling = new object(), prediction = new object();
+            var launch = new WingsLaunch(real);
+            var other = new WingsLaunch(sibling);
+            Assert.True(!launch.Claim(prediction), "temporary prediction interrupted");
+            Assert.True(!launch.Claim(sibling), "other character moved");
+            Assert.True(launch.Claim(real), "Stop owns rollback");
+            Assert.True(!launch.Claim(real), "late recognition cannot submit");
+            Assert.True(other.Claim(sibling), "sibling can submit");
+            Assert.True(!other.Claim(sibling), "submitted once");
+        }
+
         private static WingsClickState Grounded(bool sourceActive = true, bool toggleOn = true) => new WingsClickState
         {
             FlightActive = true, PartyControllable = true, Airborne = false, SourceActive = sourceActive, ToggleOn = toggleOn,

@@ -1,0 +1,102 @@
+namespace KingmakerFlight.Core
+{
+    /// <summary>Horizontal continuity of one accepted exploration walk.</summary>
+    public sealed class WalkTrace
+    {
+        private float x, z;
+        private bool broken, measuring;
+        public float Metres { get; private set; }
+
+        public WalkTrace(float x, float z) { this.x = x; this.z = z; }
+        private float Gap(float px, float pz) =>
+            (float)System.Math.Sqrt((px - x) * (px - x) + (pz - z) * (pz - z));
+
+        public bool At(float px, float pz) => !broken && Gap(px, pz) <= .001f;
+
+        public void Begin(float px, float pz, bool ownsMove)
+        {
+            measuring = ownsMove && At(px, pz);
+            if (!At(px, pz)) broken = true;
+        }
+
+        public void End(float px, float pz, float limit)
+        {
+            float step = Gap(px, pz);
+            if (measuring && step <= limit)
+            {
+                Metres += step;
+                x = px;
+                z = pz;
+            }
+            else if (!At(px, pz)) broken = true;
+            measuring = false;
+        }
+    }
+
+    /// <summary>One horizontal destination. Only a new endpoint or a displaced
+    /// start can earn another stationary preview. A click never waits for it.</summary>
+    public sealed class RouteWindow
+    {
+        private const float Dwell = .15f;
+        private float earliest;
+        private bool offered;
+        public int Generation { get; private set; }
+        public RouteWindow(float now) { Motion(now); }
+
+        // Cursor and height edits postpone the first preview without expiring a usable path.
+        public void Motion(float now)
+        {
+            EndReview();
+            earliest = now + Dwell;
+        }
+
+        // Only a deliberate order which returned reviewable terms can hold an order.
+        // A preview alone must never immobilize the actor. Real time bounds both
+        // the decision and the one subsequent verification, independently of pause.
+        private object reviewedOrder;
+        private float reviewUntil;
+        public void Offer(object order, float now)
+        {
+            reviewedOrder = order;
+            reviewUntil = now + 1.5f;
+        }
+
+        public bool Reviewing(object order, float now) =>
+            order != null && ReferenceEquals(order, reviewedOrder) && now < reviewUntil;
+
+        public void Recheck(object order, float now)
+        {
+            if (Reviewing(order, now)) Offer(order, now);
+            else EndReview();
+        }
+
+        public void EndReview() => reviewedOrder = null;
+
+        public void StartMoved(float now, bool sameCourse = false)
+        {
+            Generation++;
+            offered = false;
+            // A stationary pointer or stick has already earned the dwell, even
+            // when the unit is still following the player's earlier order.
+            if (!sameCourse) Motion(now);
+        }
+
+        // A callback can run between polls, including after a long frame.
+        // A completed answer and an agent retry have the same cut-off.
+        public static bool Expired(float now, float deadline, float answeredAt) =>
+            now >= deadline || answeredAt > deadline;
+
+        public bool PreviewDue(float now, bool horizontal, bool needsPreview) =>
+            horizontal && needsPreview && !offered && now >= earliest;
+
+        // Stamp before the agent call. An answer may arrive synchronously.
+        public int Begin()
+        {
+            offered = true;
+            return ++Generation;
+        }
+
+        public bool Accepts(int generation, bool stillOwned, bool waiting) =>
+            stillOwned && waiting && generation > 0 && generation == Generation;
+    }
+}

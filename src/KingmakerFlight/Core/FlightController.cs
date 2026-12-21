@@ -599,13 +599,19 @@ namespace KingmakerFlight.Core
         /// <summary>A takeoff on a flight source (recorded on the flight; see <see cref="OnSourceLost"/>).</summary>
         public string TryTakeOff(IFlightBody body, float altitude, string source) => Command(() => TakeOff(body, altitude, source), NestedCommand);
 
-        private string TakeOff(IFlightBody body, float altitude, string source)
+        // Only a timed takeoff can acquire the carrier below hover height. Validate its
+        // complete destination and the first step before publishing ownership.
+        internal string BeginRise(IFlightBody body, float target, float first, string source) =>
+            Command(() => TakeOff(body, first, source, target), NestedCommand);
+
+        private string TakeOff(IFlightBody body, float altitude, string source, float? risingTo = null)
         {
             if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
             if (owned.TryGetValue(body.Id, out FlightRecord existing))
                 return existing.ForeignWriteSeen.HasValue ? "another writer holds the unit's height; Flight's control is ending"
                     : existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
-            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (!Limits.Contains(risingTo ?? altitude) || !(altitude > 0f) || altitude > (risingTo ?? altitude))
+                return OutsideLimits(altitude);
             float baseline;
             // From the first carrier read until the flight is owned, any write on this unit is observed (Codex rounds 15
             // and 16): a hook in any of the reads or lookups below that writes a height stops the takeoff.
@@ -621,7 +627,8 @@ namespace KingmakerFlight.Core
                 // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
                 // writer's height (and NaN is never ground).
                 if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
-                string floorRefusal = (body as IFloorClearance)?.CheckHeight(altitude);
+                string floorRefusal = (body as IFloorClearance)?.CheckHeight(risingTo ?? altitude);
+                if (risingTo.HasValue && floorRefusal == null) floorRefusal = (body as IFloorClearance)?.CheckHeight(altitude);
                 if (floorRefusal != null) return floorRefusal;
                 // The exact source this takeoff was granted for, re-checked after the carrier read (and any hook in it).
                 if (source != null && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
@@ -686,9 +693,8 @@ namespace KingmakerFlight.Core
         public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, false), NestedCommand);
 
         /// <summary>
-        /// The owner's height write for a magical descent (Sprint 13 stage C): as <see cref="TrySetAltitude"/>, with every
-        /// guard (ownership, the source, the floor, another writer), except that it may go below the player's minimum height,
-        /// down to the ground, so the descent is continuous to contact. Never used for an order or a key.
+        /// The guarded transitional write during takeoff, touchdown or protected descent.
+        /// Only a moving transition may cross the minimum. A stable hover uses TrySetAltitude.
         /// </summary>
         public string TryDescendTo(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, true), NestedCommand);
 

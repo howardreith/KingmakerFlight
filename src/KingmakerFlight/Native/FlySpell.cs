@@ -49,7 +49,7 @@ namespace KingmakerFlight.Native
     /// registered. Unloading Flight removes both; blueprints already registered stay in the library, so references to them
     /// keep resolving there.
     /// </summary>
-    internal static class FlySpell
+    internal static partial class FlySpell
     {
         private static readonly MethodInfo libraryPostfix = typeof(FlySpell).GetMethod(nameof(LibraryLoaded), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo packPostfix = typeof(FlySpell).GetMethod(nameof(PackLoaded), BindingFlags.NonPublic | BindingFlags.Static);
@@ -251,12 +251,13 @@ namespace KingmakerFlight.Native
             Unlisted = Resolution.Skipped;
             if (Resolution.Registered)
             {
-                Register(library);
+                Register(library, SpellSources.FlightFly);
+                if (MassRequested) ResolveMass(library);
                 // The spell's text, only now that Flight's own Fly exists: in the current pack and in any pack loaded later.
                 AddStrings(LocalizationManager.CurrentPack);
                 harmony.Patch(loadPack, null, new HarmonyMethod(packPostfix), null);
                 if (Resolution.Offered) Offer(true);
-                if (CallOfTheWildVerified) FlySelection.Install(harmony);
+                if (CallOfTheWildVerified || MassProvider != null) FlySelection.Install(harmony);
             }
 
             Describe();
@@ -283,9 +284,8 @@ namespace KingmakerFlight.Native
 
         // Every native spell list whose level 3 row shares a spell with the Sorcerer/Wizard list's (and that list itself),
         // with the facts the resolution decides on.
-        private static List<KeyValuePair<FlyListFacts, BlueprintSpellList>> CandidateLists(LibraryScriptableObject library)
+        private static List<KeyValuePair<FlyListFacts, BlueprintSpellList>> CandidateLists(LibraryScriptableObject library, int level = 3)
         {
-            int level = SpellSources.FlightFly.Level;
             var found = new List<KeyValuePair<FlyListFacts, BlueprintSpellList>>();
             var wizard = library.BlueprintsByAssetId.TryGetValue(SpellSources.WizardSpellList, out BlueprintScriptableObject w) ? w as BlueprintSpellList : null;
             List<BlueprintAbility> wizardRow = Row(wizard, level);
@@ -309,7 +309,7 @@ namespace KingmakerFlight.Native
                     LevelOnWizardList = spells.Count(wizardSet.Contains),
                     LevelWizardTransmutations = spells.Count(wizardTransmutations.Contains),
                     WizardTransmutations = wizardTransmutations.Count,
-                    HoldsFly = spells.Any(IsNamedFly),
+                    HoldsFly = level == 7 ? spells.Any(IsNamedMass) : spells.Any(IsNamedFly),
                     UsedBy = users.TryGetValue(list, out List<string> by) ? by.Distinct().ToArray() : new string[0],
                 }, list));
             }
@@ -380,6 +380,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static string Reoffer()
         {
+            if (MassRequested) ReofferMass();
             if (Ability == null || !(Registration == FlySpellRegistration.Listed || Registration == FlySpellRegistration.RegisteredNotOffered))
                 return "not changed: " + Status;
             bool offer = FlySpellRules.Admitted(LabRequested, Main.Settings.SpellFlight, FlightApi.Active);
@@ -495,9 +496,9 @@ namespace KingmakerFlight.Native
             return f;
         }
 
-        private static void Register(LibraryScriptableObject library)
+        private static void Register(LibraryScriptableObject library, SpellSource s)
         {
-            SpellSource s = SpellSources.FlightFly;
+            bool mass = s == SpellSources.FlightMass;
             library.BlueprintsByAssetId.TryGetValue(TemplateGuid, out BlueprintScriptableObject t);
             library.BlueprintsByAssetId.TryGetValue(IconGuid, out BlueprintScriptableObject i);
             var template = t as BlueprintAbility;
@@ -514,7 +515,7 @@ namespace KingmakerFlight.Native
             buff.FxOnStart = new Kingmaker.ResourceLinks.PrefabLink();
             buff.FxOnRemove = new Kingmaker.ResourceLinks.PrefabLink();
             SetField(typeof(BlueprintBuff), buff, "m_Flags", Enum.ToObject(typeof(BlueprintBuff).GetNestedType("Flags", BindingFlags.NonPublic), 1)); // IsFromSpell
-            Describe(buff, icon);
+            Describe(buff, icon, mass);
             buff.ComponentsArray = new BlueprintComponent[0];
 
             var apply = ScriptableObject.CreateInstance<ContextActionApplyBuff>();
@@ -528,7 +529,7 @@ namespace KingmakerFlight.Native
             apply.AsChild = false;
             apply.DurationValue = new ContextDurationValue
             {
-                Rate = DurationRate.Minutes,
+                Rate = mass ? DurationRate.TenMinutes : DurationRate.Minutes,
                 DiceType = DiceType.Zero,
                 DiceCountValue = new ContextValue { ValueType = ContextValueType.Simple, Value = 0 },
                 BonusValue = new ContextValue { ValueType = ContextValueType.Rank, ValueRank = AbilityRankType.Default },
@@ -550,28 +551,37 @@ namespace KingmakerFlight.Native
             ability.name = s.AbilityName;
             ability.AssetGuid = s.AbilityGuid;
             ability.Type = AbilityType.Spell;
-            ability.Range = AbilityRange.Touch;
-            ability.CanTargetSelf = true;
-            ability.CanTargetFriends = true;
+            ability.Range = mass ? AbilityRange.Close : AbilityRange.Touch;
+            ability.CanTargetSelf = !mass;
+            ability.CanTargetFriends = !mass;
             ability.CanTargetEnemies = false;
-            ability.CanTargetPoint = false;
+            ability.CanTargetPoint = mass;
             ability.SpellResistance = false;
-            ability.Animation = UnitAnimationActionCastSpell.CastAnimationStyle.Touch;
+            ability.Animation = mass ? UnitAnimationActionCastSpell.CastAnimationStyle.Point : UnitAnimationActionCastSpell.CastAnimationStyle.Touch;
             ability.ActionType = UnitCommand.CommandType.Standard;
             ability.AvailableMetamagic = template != null ? template.AvailableMetamagic : 0;
-            ability.LocalizedDuration = template?.LocalizedDuration ?? new LocalizedString();
+            ability.LocalizedDuration = mass ? Localized(MassDurationKey) : template?.LocalizedDuration ?? new LocalizedString();
             ability.LocalizedSavingThrow = Localized(SavingThrowKey);
-            Describe(ability, icon);
-            ability.ComponentsArray = listed.SpellList == null
-                ? new BlueprintComponent[] { school, run }
-                : new BlueprintComponent[] { school, listed, run };
+            Describe(ability, icon, mass);
+            var components = new List<BlueprintComponent> { school };
+            if (listed.SpellList != null) components.Add(listed);
+            components.Add(run);
+            if (mass)
+            {
+                var area = ScriptableObject.CreateInstance<MassFlyArea>();
+                area.name = "$MassFlyArea$" + s.AbilityGuid;
+                SetField(typeof(AbilityTargetsAround), area, "m_Radius", new Kingmaker.Utility.Feet(30));
+                SetField(typeof(AbilityTargetsAround), area, "m_TargetType", TargetType.Ally);
+                components.Add(area);
+            }
+            ability.ComponentsArray = components.ToArray();
 
             library.BlueprintsByAssetId[s.BuffGuid] = buff;
             library.GetAllBlueprints().Add(buff);
             library.BlueprintsByAssetId[s.AbilityGuid] = ability;
             library.GetAllBlueprints().Add(ability);
-            Buff = buff;
-            Ability = ability;
+            if (mass) { MassBuff = buff; MassAbility = ability; }
+            else { Buff = buff; Ability = ability; }
         }
 
         // Puts Flight's own Fly on the chosen lists at level 3, or takes it off them.
@@ -593,10 +603,10 @@ namespace KingmakerFlight.Native
             Listed = listed.ToArray();
         }
 
-        private static void Describe(Kingmaker.Blueprints.Facts.BlueprintUnitFact fact, Sprite icon)
+        private static void Describe(Kingmaker.Blueprints.Facts.BlueprintUnitFact fact, Sprite icon, bool mass)
         {
-            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_DisplayName", Localized(NameKey));
-            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Description", Localized(DescriptionKey));
+            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_DisplayName", Localized(mass ? MassNameKey : NameKey));
+            SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Description", Localized(mass ? MassDescriptionKey : DescriptionKey));
             if (icon != null) SetField(typeof(Kingmaker.Blueprints.Facts.BlueprintUnitFact), fact, "m_Icon", icon);
         }
 
@@ -622,19 +632,25 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static SpellSource SourceOf(Buff buff)
         {
-            BlueprintBuff blueprint = buff?.Blueprint;
-            SpellSource source = null;
-            if (blueprint == null) return null;
-            if (Buff != null && ReferenceEquals(blueprint, Buff)) source = SpellSources.FlightFly;
-            else if (CallOfTheWildVerified && blueprint.AssetGuid == SpellSources.CallOfTheWildFly.BuffGuid
-                && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(SpellSources.CallOfTheWildFly.BuffGuid), blueprint))
-                source = SpellSources.CallOfTheWildFly;
-            if (source == null) return null;
-            BlueprintAbility spell;
-            try { spell = buff.Context?.SourceAbility; }
+            try
+            {
+                var blueprint = buff?.Blueprint;
+                if (blueprint == null || !SpellSources.IsSpellBuff(blueprint.AssetGuid) || !buff.IsFromSpell) return null;
+                BlueprintAbility spell = buff.Context?.SourceAbility;
+                SpellSource source = SpellSources.ByPair(spell?.AssetGuid, blueprint.AssetGuid);
+                if (source == null || !ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.AbilityGuid), spell)
+                    || !ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.BuffGuid), blueprint)) return null;
+                if (source == SpellSources.FlightFly && ReferenceEquals(blueprint, Buff) && ReferenceEquals(spell, Ability)) return source;
+                if (source == SpellSources.CallOfTheWildFly && CallOfTheWildVerified && ReferenceEquals(spell, VerifiedProvider)) return source;
+                if (MassRequested && MassGraphReady)
+                {
+                    if (source == SpellSources.FlightMass && ReferenceEquals(blueprint, MassBuff) && ReferenceEquals(spell, MassAbility)) return source;
+                    if (source == SpellSources.CallOfTheWildMass && ReferenceEquals(spell, MassProvider)
+                        && ReferenceEquals(blueprint, MassProviderBuff)) return source;
+                }
+                return null;
+            }
             catch (Exception) { return null; }
-            return spell != null && spell.AssetGuid == source.AbilityGuid
-                && ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.AbilityGuid), spell) ? source : null;
         }
 
         /// <summary>

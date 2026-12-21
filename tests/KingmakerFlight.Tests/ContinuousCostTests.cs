@@ -21,10 +21,10 @@ namespace KingmakerFlight.Tests
 
         public static void TheMissionTableRowForRow()
         {
-            Row(4f, 2f, 6f, 6f, false);
-            Row(4f, 4f, 8f, 8f, false);
-            Row(2f, 4f, 6f, 8f, true);
-            Row(0f, 4f, 4f, 8f, true);
+            Row(4f, 2f, 8f, 6f, false);
+            Row(4f, 4f, 12f, 8f, false);
+            Row(2f, 4f, 10f, 8f, true);
+            Row(0f, 4f, 8f, 8f, true);
             Row(4f, -2f, 6f, 4f, false);
             Row(2f, -4f, 6f, 4f, false);
         }
@@ -34,9 +34,9 @@ namespace KingmakerFlight.Tests
             Row(5f, 0f, 5f, 5f, false);
         }
 
-        public static void AThreeMetreWalkWithAOneMetreClimbCostsFourMetresUnderBothSettings()
+        public static void AShallowClimbCombinesWithForwardTravelOnlyUnderThePilot()
         {
-            Row(3f, 1f, 4f, 4f, false);
+            Row(3f, 1f, 5f, 4f, false);
         }
 
         public static void ExactlyFortyFiveDegreesIsNotSteep()

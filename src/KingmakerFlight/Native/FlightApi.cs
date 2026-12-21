@@ -65,6 +65,7 @@ namespace KingmakerFlight.Native
                 var gameObject = new GameObject("KingmakerFlight");
                 UnityEngine.Object.DontDestroyOnLoad(gameObject);
                 host = gameObject.AddComponent<FlightHost>();
+                gameObject.AddComponent<FlightPoseReset>();
                 gameObject.AddComponent<HoverPoseHost>();
             }
 
@@ -266,6 +267,11 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static string RequestFlySpellForLab() => FlySpell.RequestFromLab();
 
+        /// <summary>Only the isolated shared-cast experiment can request the unqualified definitions.</summary>
+        public static string RequestMassFlyForLab() => FlySpell.RequestMassFromLab();
+        public static string MassFlyStatus => FlySpell.MassStatus;
+        public static string MassFlyGuid => (FlySpell.MassProvider ?? FlySpell.MassAbility)?.AssetGuid;
+
         /// <summary>The native lab inventory's request to read the library without Flight's spell (Sprint 14); null when accepted.</summary>
         public static string SuppressFlySpellForLab() => FlySpell.SuppressFromLab();
 
@@ -423,7 +429,8 @@ namespace KingmakerFlight.Native
         internal static bool PlacementPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.PlacementPending ?? false);
 
         /// <summary>Whether the unit's landing has begun and not yet completed.</summary>
-        internal static bool LandingPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.Releasing.HasValue ?? false);
+        internal static bool LandingPending(UnitEntityData unit) => unit != null &&
+            (FlightAim.Landing(unit) || (Controller?.Find(unit.UniqueId)?.Releasing.HasValue ?? false));
 
         /// <summary>Whether the action bar's Wings icon is Flight's (its slot patches installed).</summary>
         public static bool WingsActionReady => WingsActionBar.Ready;
@@ -623,6 +630,7 @@ namespace KingmakerFlight.Native
 
         /// <summary>Route searches the aim has asked the game for since load (every request, first or repeated).</summary>
         public static int AimRouteRequests => FlightAim.RouteRequests;
+        public static int AimPreviewRequests => FlightAim.PreviewRequests;
 
         /// <summary>How the aim's last route search was answered (diagnostics), and the counts by kind since load.</summary>
         public static string AimRouteDelivery => FlightAim.LastRouteDelivery;
@@ -663,6 +671,7 @@ namespace KingmakerFlight.Native
         public static string AimLastOrder => FlightAim.LastOrder;
 
         public static int AimOrdersCommitted => FlightAim.OrdersCommitted;
+        public static int FormationSubmissions => FlightAim.FormationSubmissions;
 
         public static int AimOrdersRefused => FlightAim.OrdersRefused;
 
@@ -726,10 +735,12 @@ namespace KingmakerFlight.Native
 
         /// <summary>
         /// The preview's and the confirmation's markers as their line renderers draw them now: five point counts
-        /// (footprint, vertical, ring, two diamonds; 0 when not drawn), then the footprint's centre, the endpoint ring's
+        /// (footprint, vertical, ring and two reserved zeros), then the footprint's centre, the endpoint ring's
         /// centre and the vertical cue's two ends; null when the marker does not exist. And the route line's drawn points.
         /// </summary>
         public static float[] AimPreviewLive => FlightAim.PreviewLive;
+
+        public static float[] AimPreviewGuide => FlightAim.PreviewGuide;
 
         public static float[] AimOrderMarkerLive => FlightAim.OrderMarkerLive;
 
@@ -963,7 +974,7 @@ namespace KingmakerFlight.Native
                         () => Controller.TrySetAltitude(Find(unit), altitude), out float _);
                 }
                 // Carried out or refused, as for the player's commands (Prepared).
-                if (unit != null) FlightAim.HeightInstructed(unit);
+                if (refusal == null && unit != null) FlightAim.HeightInstructed(unit);
                 return refusal;
             });
 
@@ -1093,7 +1104,7 @@ namespace KingmakerFlight.Native
                 }
 
                 return result;
-            }, supersedeOnRefusal: !toolbarLanding);
+            });
         }
 
         /// <summary>
@@ -1153,7 +1164,7 @@ namespace KingmakerFlight.Native
             return controls.Quote(body, target, context);
         }
 
-        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run, bool supersedeOnRefusal = true) =>
+        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
             Guarded(() =>
             {
                 // The command's whole preparation is inside a lifecycle guard: an unload requested from a hook during it is
@@ -1178,12 +1189,8 @@ namespace KingmakerFlight.Native
                     bool preview = FlightPilot.LastWasPreview;
                     FlightPilot.LastWasPreview = false;
                     if (preview) return result;
-                    // A height command is the newest instruction about the character's height, carried out or refused
-                    // (Page Up at the ceiling is still "not lower"): an aimed order approved before it does not go on to
-                    // change the height (FlightAim ignores its own orders' legs).
-                    // Refusing a toolbar landing leaves the paid climb intact, even if
-                    // the price changed during preparation. Keys still supersede on refusal.
-                    if (result.Accepted || supersedeOnRefusal) FlightAim.HeightInstructed(unit);
+                    // A refusal leaves the last accepted course intact.
+                    if (result.Accepted) FlightAim.HeightInstructed(unit);
                     return result;
                 }
                 finally
@@ -1212,14 +1219,15 @@ namespace KingmakerFlight.Native
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
                 Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
-                // The pilot's half-speed ascent, otherwise the source's own climb rate (the Fly spell: 2; the Wings: 1, as 0.1.2);
+                BeginMotion = preview ? null : (Func<IFlightBody, FlightQuote, ControlContext, ControlResult>)FlightAim.BeginVertical,
+                OutstandingMetres = unit == null ? 0f : FlightAim.InterruptionDue(unit),
                 // a descent at the source's share (the Fly spell: half).
                 AscentFactor = PilotAppliesTo(unit, mode) ? 2f : RatesOf(unit).AscentFactor,
                 DescentFactor = RatesOf(unit).DescentShare,
                 // The Fly spell cannot lift an overloaded character (only a grounded unit's takeoff is refused with it).
                 TakeoffRefusal = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)) : null,
-                // On the spell a takeoff above the minimum height also climbs at the spell's rate (Codex R1-F1).
-                TakeoffClimbFactor = FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null ? RatesOf(unit).AscentFactor : 0f,
+                // Only the initial rise to minimum hover has the separate takeoff price.
+                TakeoffClimbFactor = RatesOf(unit).AscentFactor,
                 // After a five-foot step (or in its mode) no movement but a landing (owner review of candidate 2).
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
@@ -1363,14 +1371,28 @@ namespace KingmakerFlight.Native
         {
             if (unit == null) return 0f;
             if (FlySpellSpeed(unit).HasValue) return unit.ModifiedSpeedMps;
-            if (Active && Controller != null && !Controller.OwnedAltitude(unit.UniqueId).HasValue && FlySpell.SourceOf(FlightSourceRegistry.ActiveSource(unit)) != null)
-            {
-                float baseGround = unit.BaseSpeedMps;
-                float restrictions = baseGround > 0f ? unit.ModifiedSpeedMps / baseGround : 1f;
-                return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit)) * restrictions;
-            }
+            return Active && Controller != null && !Controller.OwnedAltitude(unit.UniqueId).HasValue
+                ? GroundedSpeed(unit, FlightSourceRegistry.ActiveSource(unit)) : unit.CurrentSpeedMps;
+        }
 
-            return unit.CurrentSpeedMps;
+        internal static float TakeoffSpeed(UnitEntityData unit, string token)
+        {
+            if (unit == null || !Active) return 0f;
+            if (token == null) return AllowUnsourcedFlight ? unit.CurrentSpeedMps : 0f;
+            if (!FlightSourceRegistry.IsActive(unit, token)) return 0f;
+            var source = FlightSourceRegistry.BuffFor(token);
+            if (source == null) return 0f;
+            if (FlySpell.SourceOf(source) != null && (FlyLoad.Overloaded(unit)
+                || !ReferenceEquals(FlightSourceRegistry.SpellEffect(unit, source), source))) return 0f;
+            return GroundedSpeed(unit, source);
+        }
+
+        private static float GroundedSpeed(UnitEntityData unit, Kingmaker.UnitLogic.Buffs.Buff source)
+        {
+            if (FlySpell.SourceOf(source) == null) return unit.CurrentSpeedMps;
+            float baseGround = unit.BaseSpeedMps;
+            float restrictions = baseGround > 0f ? unit.ModifiedSpeedMps / baseGround : 1f;
+            return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit)) * restrictions;
         }
 
         /// <summary>
@@ -1387,7 +1409,7 @@ namespace KingmakerFlight.Native
                 long? flight = Controller?.FlightSerial(unit.UniqueId);
                 Kingmaker.UnitLogic.Buffs.Buff source = flight.HasValue ? FlightSourceRegistry.BuffFor(SourcedFlightOf(unit)) : FlightSourceRegistry.ActiveSource(unit);
                 TurnBased.Controllers.TurnController turn = Kingmaker.Game.Instance?.TurnBasedCombatController?.CurrentTurn;
-                return FlightSpeedMps(unit).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|" + (source == null ? "none" : source.Blueprint?.name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(source).ToString(System.Globalization.CultureInfo.InvariantCulture)) + "|"
+                return FlightSpeedMps(unit).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|" + (source == null ? "none" : FlightSourceRegistry.TokenFor(source)) + "|"
                     + (flight.HasValue ? flight.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "ground") + "|"
                     + (turn != null && turn.Unit == unit ? TurnLifecycle.SerialOf(turn).ToString(System.Globalization.CultureInfo.InvariantCulture) : "-");
             }
@@ -1567,6 +1589,7 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Fly descent failed: " + exception.Message); }
             CheckSources();
             Controller?.Tick();
+            if (Active) FlightAim.TickVertical();
             return true;
         });
 

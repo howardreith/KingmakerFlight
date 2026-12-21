@@ -34,6 +34,9 @@ namespace KingmakerFlight.RuntimeHarness
         internal const string Rule = "archive-v1";
 
         internal static JObject Read(byte[] zip, string flyerId, string buffGuid, string abilityGuid, params string[] unitIds)
+            => ReadLevel(zip, flyerId, buffGuid, abilityGuid, 3, unitIds);
+
+        internal static JObject ReadLevel(byte[] zip, string flyerId, string buffGuid, string abilityGuid, int spellLevel, params string[] unitIds)
         {
             var state = new JObject { ["rule"] = Rule };
             try
@@ -83,7 +86,9 @@ namespace KingmakerFlight.RuntimeHarness
                     if (parameters == null || parameters.Type != JTokenType.Object) parameters = Deref(context?["m_Params"]);
                     effects.Add(new JObject
                     {
-                        ["caster"] = context?["m_CasterReference"]?["m_UniqueId"], ["casterLevel"] = (parameters as JObject)?["CasterLevel"],
+                    ["reference"] = (string)b["$id"],
+                    ["ability"] = Deref(context?["ParentContext"])?["AssociatedBlueprint"],
+                    ["caster"] = Deref(context?["m_CasterReference"])?["m_UniqueId"], ["casterLevel"] = (parameters as JObject)?["CasterLevel"],
                         ["endTime"] = b["m_EndTime"]?.ToString(), ["active"] = b["Active"], ["suppressed"] = b["IsSuppressed"], ["fromSpell"] = b["IsFromSpell"],
                     });
                 }
@@ -93,14 +98,14 @@ namespace KingmakerFlight.RuntimeHarness
                 JObject casterUnit = caster == null ? null : Unit(caster);
                 JToken casterDescriptor = casterUnit == null ? null : Deref(casterUnit["Descriptor"]);
                 JObject book = casterDescriptor == null ? null : all.FirstOrDefault(o => o["m_KnownSpells"] != null && ReferenceEquals(Deref(o["Owner"]), casterDescriptor)
-                    && Known(Deref(o["m_KnownSpells"]), abilityGuid, Deref) > 0);
+                    && Known(Deref(o["m_KnownSpells"]), abilityGuid, Deref, spellLevel) > 0);
                 if (book != null)
                 {
-                    var slots = ((Deref(book["m_MemorizedSpells"]) as JArray)?.ElementAtOrDefault(3) as JArray)?.Select(Deref)
+                    var slots = ((Deref(book["m_MemorizedSpells"]) as JArray)?.ElementAtOrDefault(spellLevel) as JArray)?.Select(Deref)
                         .Where(s => (string)(Deref(s?["Spell"]) as JObject)?["Blueprint"] == abilityGuid).ToList() ?? new List<JToken>();
                     state["spellbook"] = new JObject
                     {
-                        ["owner"] = caster, ["known"] = Known(Deref(book["m_KnownSpells"]), abilityGuid, Deref),
+                        ["owner"] = caster, ["known"] = Known(Deref(book["m_KnownSpells"]), abilityGuid, Deref, spellLevel),
                         ["slots"] = slots.Count, ["available"] = slots.Count(s => (bool?)s["Available"] == true),
                     };
                 }
@@ -114,8 +119,8 @@ namespace KingmakerFlight.RuntimeHarness
             return state;
         }
 
-        private static int Known(JToken known, string abilityGuid, Func<JToken, JToken> deref) =>
-            (known as JArray)?.ElementAtOrDefault(3) is JArray level ? level.Select(deref).Count(a => (string)a?["Blueprint"] == abilityGuid) : 0;
+        private static int Known(JToken known, string abilityGuid, Func<JToken, JToken> deref, int spellLevel) =>
+            (known as JArray)?.ElementAtOrDefault(spellLevel) is JArray level ? level.Select(deref).Count(a => (string)a?["Blueprint"] == abilityGuid) : 0;
 
         private static JToken Parse(byte[] bytes)
         {
@@ -232,14 +237,14 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>A caster's Fly spellbook live: Fly known (level 3), its Fly slots and how many are still available.</summary>
-        internal static JObject Spellbook(UnitEntityData caster, string abilityGuid)
+        internal static JObject Spellbook(UnitEntityData caster, string abilityGuid, int level = 3)
         {
-            Spellbook book = caster?.Descriptor.Spellbooks.FirstOrDefault(b => b.GetKnownSpells(3).Any(k => k.Blueprint?.AssetGuid == abilityGuid));
+            Spellbook book = caster?.Descriptor.Spellbooks.FirstOrDefault(b => b.GetKnownSpells(level).Any(k => k.Blueprint?.AssetGuid == abilityGuid));
             if (book == null) return null;
-            var slots = book.GetMemorizedSpells(3).Where(s => s.Spell?.Blueprint?.AssetGuid == abilityGuid).ToList();
+            var slots = book.GetMemorizedSpells(level).Where(s => s.Spell?.Blueprint?.AssetGuid == abilityGuid).ToList();
             return new JObject
             {
-                ["owner"] = caster.UniqueId, ["known"] = book.GetKnownSpells(3).Count(k => k.Blueprint?.AssetGuid == abilityGuid),
+                ["owner"] = caster.UniqueId, ["known"] = book.GetKnownSpells(level).Count(k => k.Blueprint?.AssetGuid == abilityGuid),
                 ["slots"] = slots.Count, ["available"] = slots.Count(s => s.Available),
             };
         }

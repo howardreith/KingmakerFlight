@@ -1,0 +1,15 @@
+measurement	reviewed	corrected
+runner	851fb1d08a32f32bb3d3bb76588f2709845d6fd9ad0c2d615061d5b999850200	851fb1d08a32f32bb3d3bb76588f2709845d6fd9ad0c2d615061d5b999850200
+product	234b7b614c9e53b20e97b4ba0cb54d641e511dd80511b85f0d3699aea5180e75	a9fef9a2bc3318eedfa092a9056a3c6fbbfcc1e0da1d70ddbbdb736acbfcb988
+F1 preview at 200ms	False	True
+F1 climb approved	False	True
+F1 nearer approved	False	True
+F1 dearer approved	False	False
+F1 foreign approved	False	False
+F3 height at 100ms (m)	0.000000	0.063100
+F3 final (m)	0.000000	0.500000
+F3 billed (s)	0.000000	0.083333
+F4 up price holds	False	True
+F4 down price holds	False	True
+F5 competing spend paid (m)	0.250000	0.450000
+F5 speed change paid (m)	0.250000	0.500000

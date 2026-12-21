@@ -4,6 +4,95 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void PadHeightTracksTheFlyerUntilTheStickSelectsAFloorMark()
+        {
+            var fromHeight = new DestinationPlan(1.37f);
+            fromHeight.Nudge(1.37f, 1, FlightDefaults.Limits);
+            Assert.True(fromHeight.OverFlyer && !fromHeight.NeedsColumnRefresh(true, .6f), "follow beyond half a metre");
+            fromHeight.MarkWithStick();
+            Assert.True(!fromHeight.OverFlyer && fromHeight.NeedsColumnRefresh(true, .6f), "explicit point remains fixed");
+            var fromStick = new DestinationPlan(1.37f);
+            fromStick.MarkWithStick();
+            fromStick.Nudge(1.37f, 1, FlightDefaults.Limits);
+            Assert.True(!fromStick.OverFlyer && fromStick.NeedsColumnRefresh(false, .3f), "stick before D-pad stays fixed");
+            Assert.Near(2.37f, fromStick.Height, "fractional height retained");
+        }
+
+        public static void OnlyTheConsumedControlPressAndSelectionSuppressASecondClick()
+        {
+            var click = new CtrlClick();
+            foreach (string group in new[] { "wings,walker", "wings,fly,walker" })
+            {
+                Assert.True(!click.Duplicate(true, group), "fresh A");
+                click.Consume(group);
+                Assert.True(click.Duplicate(true, group), "held duplicate");
+                Assert.True(!click.Duplicate(true, "fly"), "another selection");
+                click.Release();
+                Assert.True(!click.Duplicate(true, group), "fresh B while A is still queued");
+                click.Consume(group);
+                Assert.True(!click.Duplicate(false, group), "plain click");
+                click.Release();
+            }
+        }
+
+        public static void AnUnseenLevelRedirectPriceNeedsAnotherClickWithoutPinningTheOldAltitude()
+        {
+            var plan = new DestinationPlan(1.37f);
+            Assert.True(!plan.NeedsDecision && !plan.OwnsCancel(false), "default native level move");
+            plan.OfferTerms();
+            Assert.True(plan.NeedsDecision && plan.OwnsCancel(false), "price survives until confirmed or cancelled");
+            Assert.True(!plan.Explicit && !plan.AcceptsEnter(true, false), "the offer never enables experimental editing");
+            Assert.Near(1.61f, plan.AtHandoff(1.61f), "live height from the earlier climb");
+            Assert.True(!plan.ForMember(3.5f, 1, "fly", null).NeedsDecision, "no shared approval");
+            plan.ChangePoint();
+            Assert.True(!plan.NeedsDecision && !plan.OwnsCancel(false), "unrelated clicks return to native movement");
+            plan.Pin(1.61f, 200, 300);
+            plan.Release(200, 300);
+            plan.OfferTerms();
+            plan.ChangePoint();
+            Assert.True(plan.NeedsDecision && plan.Explicit && plan.OwnsCancel(false), "a real edit still follows the cursor");
+        }
+
+        public static void SustainedEditorInputPreservesTheFractionAndNeedsItsOwnPress()
+        {
+            var repeat = new HeightRepeat();
+            var editor = new DestinationPlan(1.37f);
+            Assert.Near(0, repeat.Read(0, 1, 5f), "a takeoff held into a new edit cannot repeat");
+            editor.Nudge(1.37f, repeat.Read(1, 1, .01f), FlightDefaults.Limits);
+            Assert.Near(2.37f, editor.Height, "initial metre");
+            for (int i = 0; i < 4; i++) Assert.Near(0, repeat.Read(0, 1, .1f), "delay");
+            editor.Nudge(1.37f, repeat.Read(0, 1, .05f), FlightDefaults.Limits);
+            Assert.Near(2.47f, editor.Height, "fine nudge");
+            Assert.Near(0, repeat.Read(0, 0, .1f), "release");
+            Assert.Near(0, repeat.Read(0, 1, .1f), "no fresh press");
+            editor.Nudge(1.37f, repeat.Read(-1, -1, .01f), FlightDefaults.Limits);
+            Assert.Near(1.47f, editor.Height, "reverse without snapping");
+            repeat.Reset();
+            Assert.Near(0, repeat.Read(0, -1, 9f), "mode change");
+        }
+
+        public static void FormationSlotsUseTheirOwnLiveHeightOrAnIndependentSnapshotOfTheSharedEdit()
+        {
+            var editor = new DestinationPlan(1.37f, 1, "wings");
+            var other = editor.ForMember(3.50f, 2, "spell", null);
+            Assert.True(other.Matches(2, "spell", null) && !other.Matches(1, "wings", null), "independent command owner");
+            Assert.True(other.AtHandoff(3.22f) == 3.22f && editor.AtHandoff(1.37f) == 1.37f, "level follows actual handoff");
+            editor.Pin(1.37f, 0f, 350f);
+            editor.Adjust(431.8f, 1080, 0.02f, FlightDefaults.Limits);
+            var a = editor.ForMember(1.37f, 1, "wings", null);
+            var b = editor.ForMember(3.50f, 2, "spell", null);
+            editor.EditHeight(1.37f, 1, FlightDefaults.Limits);
+            Assert.True(System.Math.Abs(a.AtHandoff(1.53f) - 2.65f) < .0001f && a.Height == b.AtHandoff(3.7f), "independent explicit height");
+            Assert.True(!b.Matches(2, "recast", null) && !b.Matches(3, "spell", null), "late answer after recast or retakeoff");
+            Assert.True(!b.Matches(2, "spell", new object()), "turn change");
+        }
+
+        public static void StackedFloorsCannotBecomeVerticalShortcuts()
+        {
+            Assert.True(!DestinationPlan.InOwnColumn(0f, 3f) && !DestinationPlan.InOwnColumn(.3f, -2f), "other floor");
+            Assert.True(DestinationPlan.InOwnColumn(.45f, .12f), "same support on a gentle rise");
+        }
+
         public static void AnUnchangedHoverOnlyNeedsANewPlanWhenTheFlyerCrossesTheColumn()
         {
             var plan = new DestinationPlan(0.5f);
@@ -17,12 +106,31 @@ namespace KingmakerFlight.Tests
             Assert.True(!plan.NeedsColumnRefresh(true, 0.48f), "no repeated refresh");
         }
 
-        public static void MotionDoesNotReclassifyAnExplicitDestination()
+        public static void PageEditsStayOverTheMovingFlyerUntilAWorldPointIsChosen()
         {
             var plan = new DestinationPlan(0.5f);
             plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
             Assert.True(!plan.NeedsColumnRefresh(true, 3.2435f), "a vertical pin stays vertical");
-            Assert.True(!plan.NeedsColumnRefresh(false, 0.48f), "a horizontal pin keeps its target");
+            Assert.True(!plan.NeedsColumnRefresh(false, 0.48f), "the key edit stays over the flyer");
+            Assert.True(plan.OverFlyer, "PageUp follows the moving footprint");
+            plan.TrackPointer(true, 110, 310, true);
+            Assert.True(!plan.TrackPointer(true, 111, 311, false) && plan.OverFlyer, "ignore incidental mouse motion");
+            Assert.True(plan.TrackPointer(true, 130, 330, false) && !plan.OverFlyer, "deliberately switch to a ground point");
+            Assert.True(plan.NeedsColumnRefresh(false, .45f), "arrived under the edited destination");
+        }
+
+        public static void MovingAwayFromAPinnedPointRequiresAPathBackToThatPoint()
+        {
+            var plan = new DestinationPlan(1.37f);
+            plan.Pin(1.37f, 240, 300);
+            plan.Adjust(381.8f, 1080f, .01f, FlightDefaults.Limits);
+            Assert.True(plan.NeedsColumnRefresh(true, .501f), "the earlier order moved out from under the pin");
+            Assert.True(!plan.NeedsColumnRefresh(true, .499f), "still in place");
+            Assert.True(plan.NeedsColumnRefresh(true, .01f, 3f), "no vertical shortcut to another floor");
+            plan.Release(320, 382);
+            Assert.True(plan.NeedsColumnRefresh(false, .499f), "return under the pin retires the horizontal route");
+            Assert.True(!plan.NeedsColumnRefresh(false, .7f), "no fresh search for a pure height edit");
+            Assert.Near(2.65f, plan.AtHandoff(2.05f), "keep the edited height through the change");
         }
 
         public static void TheFirstDetentUsesTheCurrentDistanceToTheSnappedColumn()
@@ -64,7 +172,7 @@ namespace KingmakerFlight.Tests
             var here = AimPlan.Quote(0.5f, 0.5f, 0f, null, CombatMode.OutOfCombat, false, 0f);
             Assert.True(AimPlan.Label(here).Contains(AimPlan.CurrentHeightHint), "legacy drag hint");
             string hint = AimPlan.Label(here, true);
-            Assert.True(hint.Contains("PageUp") && hint.Contains("Ctrl + wheel") && !hint.Contains("mouse up"), "destination height edits");
+            Assert.True(hint.Contains("PageUp") && hint.Contains("Ctrl + mouse") && !hint.Contains("mouse up"), "destination height edits");
         }
 
         public static void APageKeyOverTheToolbarStartsAtTheFlyerAndEnterNeedsTheShownPlan()
@@ -116,8 +224,8 @@ namespace KingmakerFlight.Tests
             var up = AimPlan.Quote(0.5f, plan.Height, 0f, null, CombatMode.TurnBased, true, 12f);
             var combined = AimPlan.Quote(0.5f, plan.Height, 8f, null, CombatMode.TurnBased, true, 12f);
             Assert.True(up.Sequence == AimSequence.VerticalOnly && combined.Sequence == AimSequence.Diagonal, "planner chooses the order");
-            Assert.Near(1f, up.CostMetres, "only ascent");
-            Assert.Near(9f, combined.CostMetres, "same travel and ascent price");
+            Assert.Near(2f, up.CostMetres, "only ascent");
+            Assert.Near(10f, combined.CostMetres, "same travel and ascent price");
         }
 
         public static void OnlyNativeGroundMovementCanConfirmADestinationClick()
@@ -129,14 +237,21 @@ namespace KingmakerFlight.Tests
             Assert.True(!DestinationPlan.WorldMove(true, false, false, true), "step mode without Shift");
         }
 
-        public static void PlainWheelAndUIWheelKeepTheirOriginalOwner()
+        public static void CtrlPinsThenReleaseMotionRetargetsWithoutDroppingTheFraction()
         {
-            Assert.True(DestinationPlan.WheelSteps(0.25f) == 1 && DestinationPlan.WheelSteps(-0.25f) == -1 && DestinationPlan.WheelSteps(2f) == 2, "fractional wheel input and batched detents");
-            Assert.True(DestinationPlan.HeightWheel(true, -1, true, false, false), "Ctrl wheel on a ground destination");
-            Assert.True(!DestinationPlan.HeightWheel(false, 1, true, false, false), "plain wheel zoom");
-            Assert.True(!DestinationPlan.HeightWheel(true, 1, true, true, false), "toolbar scrolling");
-            Assert.True(!DestinationPlan.HeightWheel(true, 1, false, false, false), "non-movement target");
-            Assert.True(!DestinationPlan.HeightWheel(true, 1, true, false, true), "Shift retains its native meaning");
+            var plan = new DestinationPlan(1.37f);
+            var bounds = new AltitudeLimits(0.5f, 9f);
+            plan.Pin(1.37f, 200, 300);
+            plan.Adjust(381.8f, 1080, 0.016f, bounds);
+            Assert.Near(2.65f, plan.Height, "continuous");
+            plan.Release(303, 382);
+            Assert.True(!plan.TrackPointer(true, 304, 384, false), "release jitter");
+            Assert.True(plan.TrackPointer(true, 320, 384, false), "move under pointer");
+            plan.Pin(1.40f, 320, 384);
+            plan.Adjust(482, 1080, 0.016f, bounds);
+            Assert.Near(4.2f, plan.Height, "refinement starts at edit");
+            plan.EditHeight(1.37f, -1, bounds);
+            Assert.Near(3.2f, plan.Height, "keyboard retains fraction");
         }
 
         public static void AConsumedPressSurvivesPlanTeardownUntilItsReleaseFrameEnds()

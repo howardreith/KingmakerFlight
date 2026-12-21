@@ -120,6 +120,8 @@ namespace KingmakerFlight.RuntimeHarness
         public string[] FlySpellUnlisted => (string[])Static("FlySpellUnlisted");
 
         public string FlySpellAbilityGuid => (string)Static("FlySpellAbilityGuid");
+        public string MassFlyStatus => (string)Static("MassFlyStatus");
+        public string MassFlyGuid => (string)Static("MassFlyGuid");
 
         public string FlySpellHooks => (string)Static("FlySpellHooks");
 
@@ -570,6 +572,7 @@ namespace KingmakerFlight.RuntimeHarness
         public string AimLastOrder => (string)api.GetProperty("AimLastOrder").GetValue(null, null);
 
         public int AimOrdersCommitted => (int)api.GetProperty("AimOrdersCommitted").GetValue(null, null);
+        public int FormationSubmissions => (int)api.GetProperty("FormationSubmissions").GetValue(null, null);
 
         public int AimOrdersRefused => (int)api.GetProperty("AimOrdersRefused").GetValue(null, null);
 
@@ -583,6 +586,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Route searches the aim has asked of the game since load (FlightAim.RouteRequests).</summary>
         public int AimRouteRequests => (int)api.GetProperty("AimRouteRequests").GetValue(null, null);
+        public int AimPreviewRequests => (int)api.GetProperty("AimPreviewRequests").GetValue(null, null);
 
         public string AimLastMoveState => (string)api.GetProperty("AimLastMoveState").GetValue(null, null);
 
@@ -708,6 +712,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The markers and the route line as their line renderers draw them now (FlightApi.AimPreviewLive and its siblings).</summary>
         public float[] AimPreviewLive => (float[])api.GetProperty("AimPreviewLive").GetValue(null, null);
+        public float[] AimPreviewGuide => (float[])Static("AimPreviewGuide");
 
         public float[] AimOrderMarkerLive => (float[])api.GetProperty("AimOrderMarkerLive").GetValue(null, null);
 

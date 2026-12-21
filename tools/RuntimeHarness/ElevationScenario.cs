@@ -127,9 +127,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
             if ((request.Scenario.StartsWith("s13-fly-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
                 || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
+                || request.Scenario.StartsWith("s15-mass-", StringComparison.Ordinal)
+                || request.Scenario == "s15-pose-open" || request.Scenario == "s15-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
                 || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write")
                 ChooseSpellFlight();
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            if (MassSave || HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return PersistenceTrial();
                 yield break;
@@ -317,7 +319,7 @@ namespace KingmakerFlight.RuntimeHarness
             NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
-            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad") EnterGamepadMode();
+            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad" || scenario == "s15-pad") EnterGamepadMode();
             if (IsOpenVariant(request.Scenario))
             {
                 yield return EnterOpenArea(flyer, ally, false);
@@ -493,6 +495,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s15-pad")
+            {
+                yield return WithSourceWatch(DirectPad(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-floor" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
             {
                 yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot" || scenario == "s09-pad-fee", scenario), flyer, ally);
@@ -526,6 +534,42 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s08-combat" || scenario == "s08-combat-off")
             {
                 yield return WithSourceWatch(CombatGlide(flyer, ally, scenario == "s08-combat"), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s15-dust")
+            {
+                yield return WithSourceWatch(DustProbe(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario.StartsWith("s15-mass", StringComparison.Ordinal))
+            {
+                yield return SharedCast(flyer, ally, scenario == "s15-mass-baseline", scenario == "s15-mass-dispel");
+                yield break;
+            }
+
+            if (scenario == "s15-pose")
+            {
+                yield return DirectPose(flyer, ally);
+                yield break;
+            }
+
+            if (scenario.StartsWith("s15-turn-", StringComparison.Ordinal))
+            {
+                yield return DirectTurn(flyer, ally, scenario.Contains("-spell"), scenario.EndsWith("-pilot", StringComparison.Ordinal));
+                yield break;
+            }
+
+            if (scenario == "s15-formation")
+            {
+                yield return DirectFormation(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s15-direct")
+            {
+                yield return WithSourceWatch(DirectFlight(flyer, ally), flyer, ally);
                 yield break;
             }
 
@@ -852,7 +896,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             result["teardown"] = record;
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            if (MassSave || HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return TrialCleanup(record);
                 RestoreSpellFlight(record);

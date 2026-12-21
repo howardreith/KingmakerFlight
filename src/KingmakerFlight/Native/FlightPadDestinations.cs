@@ -4,6 +4,7 @@ using Kingmaker.Blueprints.Console;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI._ConsoleUI;
 using Kingmaker.UI._ConsoleUI.InputLayers.InGameLayer;
+using Kingmaker.Utility;
 using KingmakerFlight.Core;
 using UnityEngine;
 
@@ -11,6 +12,7 @@ namespace KingmakerFlight.Native
 {
     internal static partial class FlightAim
     {
+        private static readonly HeightRepeat padRepeat = new HeightRepeat();
         private static readonly PadDestinationInput pad = new PadDestinationInput();
         private static UnitEntityData padUnit;
         private static DestinationPlan padSession;
@@ -26,6 +28,7 @@ namespace KingmakerFlight.Native
 
         private static void CancelPadPlan()
         {
+            padRepeat.Reset();
             if (aim?.Pad == true) Clear(null);
             offFloorPlan = null;
         }
@@ -78,28 +81,35 @@ namespace KingmakerFlight.Native
         private static bool PadOrdinary() => PointerModeDefault() && FlightInput.InOrdinaryPlay() && Application.isFocused
             && !ModManagerWindowOpen() && !FlightInput.TextFieldFocused() && !GamePad.Instance.CursorEnabled;
 
+        private static bool PadLandPressed()
+        {
+            if (!pad.CanLand || !PadOrdinary() || !PadContextMatches(padUnit)) return false;
+            var player = GamePad.Instance.Player;
+            return player.GetButtonDown((int)RewiredActionType.Func02) && !player.GetButtonDown((int)RewiredActionType.Decline);
+        }
+
+        // Rewired's Down state belongs to the whole frame. Look ahead before TickVertical
+        // changes the displayed price. Poll still owns input dispatch and final revalidation.
+        private static bool KeepLandingPrice(UnitEntityData unit)
+        {
+            if (!ReferenceEquals(padUnit, unit)) return false;
+            try { return GamepadFlightInput.DestinationLayer && PadLandPressed(); }
+            catch (System.Exception) { return false; } // loss of the input layer must not abort a flight
+        }
+
         private static bool ReadPadLanding(out UnitEntityData landing)
         {
             landing = null;
-            if (!pad.CanLand || !PadOrdinary() || !PadContextMatches(padUnit)) return false;
-            var player = GamePad.Instance.Player;
-            if (!player.GetButtonDown((int)RewiredActionType.Func02) || player.GetButtonDown((int)RewiredActionType.Decline)) return false;
+            if (!PadLandPressed()) return false;
             FlightQuote quote = FlightApi.Quote(padUnit, null);
             if (FlightPanel.PadLandingMatches(padUnit, quote)) landing = padUnit;
-            else RefusePadLanding(padUnit, quote);
+            else RefusePadLanding(quote);
             return true;
         }
 
-        // Quote alone never notifies the order machinery. Retire the same
-        // flyer's approval before a delayed answer can resume it, and stop a
-        // running climb at its written height without abandoning its walk.
-        private static void RefusePadLanding(UnitEntityData flyer, FlightQuote quote)
-        {
+        // A refused landing has no authority over a previous click, climb or glide.
+        private static void RefusePadLanding(FlightQuote quote) =>
             FlightInput.ShowMessage(quote.Refusal ?? "Landing changed. Check the height and cost and press again.");
-            HeightInstructed(flyer);
-            if (aim != null && ReferenceEquals(aim.Unit, flyer) && aim.CommitRequested && aim.HeightInstructed)
-                CancelSupersededApproval();
-        }
 
         private static bool PreparePad(ref AimInput input)
         {
@@ -139,13 +149,17 @@ namespace KingmakerFlight.Native
             }
             if (right.magnitude > PadDestinationInput.DeadZone)
                 InGameInputLayer.OnMoveCamera(default(Rewired.InputActionEventData), right);
-            if (CommitPending) return true;
-            if (aim == null && !OffFloor && !pad.Retarget && pad.HeightSteps == 0) return false;
+            if (CommitPending) { padRepeat.Reset(); return true; }
+            bool up = Held(RewiredActionType.DPadUp), down = Held(RewiredActionType.DPadDown);
+            float nudge = padRepeat.Read(pad.HeightSteps, up == down ? 0 : up ? 1 : -1, Time.unscaledDeltaTime);
+            if (aim == null && !OffFloor && !pad.Retarget && nudge == 0f) return false;
 
             DestinationPlan plan = aim?.Destination ?? offFloorPlan ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer),
                 FlightApi.SourcedFlightOf(flyer), CurrentTurn());
             if (pad.Retarget)
             {
+                bool wasFollowing = plan.OverFlyer;
+                plan.MarkWithStick();
                 Vector3? hit = MovePadCursor(flyer, left, height);
                 if (!hit.HasValue)
                 {
@@ -156,30 +170,37 @@ namespace KingmakerFlight.Native
                 else
                 {
                     offFloorPlan = null;
-                    if (aim == null || (aim.DestinationPoint - hit.Value).sqrMagnitude > 0.0001f)
-                        Start(flyer, hit.Value, 0f, plan);
+                    if (aim == null || wasFollowing || (aim.DestinationPoint - hit.Value).sqrMagnitude > 0.0001f)
+                        Start(flyer, hit.Value, plan);
+                    aim.Search.Motion(Time.unscaledTime);
                 }
             }
             // A miss retains one editable plan. It has no executable endpoint,
             // even if a height key arrives on the same frame or while stationary.
             if (OffFloor)
             {
-                plan.EditHeight(height, pad.HeightSteps, Main.Limits);
+                plan.Nudge(height, nudge, Main.Limits);
                 return false;
             }
-            if (pad.HeightSteps != 0)
+            if (nudge != 0f)
             {
                 if (aim == null)
                 {
-                    Start(flyer, flyer.Position - Vector3.up * height, 0f, plan, true);
+                    Start(flyer, flyer.Position - Vector3.up * height, plan, true);
                 }
-                plan.EditHeight(height, pad.HeightSteps, Main.Limits);
+                plan.Nudge(height, nudge, Main.Limits);
+                aim.Search.Motion(Time.unscaledTime);
                 aim.QuoteShown = false;
             }
             if (aim == null) return false;
+            Vector3 foot = flyer.Position - Vector3.up * height;
+            if (plan.OverFlyer) aim.Ground = aim.SnappedPoint = aim.DestinationPoint = foot;
+            else if (plan.NeedsColumnRefresh(aim.VerticalOnly,
+                (aim.SnappedPoint - foot).To2D().magnitude, aim.SnappedPoint.y - foot.y))
+                Start(flyer, aim.DestinationPoint, plan);
             aim.Pad = true;
             aim.Target = plan.Explicit ? plan.Height : height;
-            input.ConfirmPressed = pad.Confirm;
+            input.ConfirmPressed = pad.Confirm && nudge == 0f;
             return true;
         }
 

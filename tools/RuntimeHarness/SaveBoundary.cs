@@ -26,6 +26,7 @@ namespace KingmakerFlight.RuntimeHarness
         internal static bool Writer => new[] { "s12-indoor-write", "s12-absent-write", "s12-open-write",
             "s12-party-write", "s12-ground-write", "s12-slots", "s12-quick-write", "s12-exit-write", "s12-late-write",
             "s13-learn-write", "s13-learn-absent-write", "s13-learn-pair-off-write", "s13-learn-pair-on-write",
+            "s15-hover-write", "s15-mass-pair-write", "s15-mass-one-write",
             "s13-air-write", "s13-air-absent-write", "s13-air-retry-write" }.Contains(run.Scenario);
 
         internal static void Install(HarmonyInstance harmony, HarnessRequest request)
@@ -78,7 +79,10 @@ namespace KingmakerFlight.RuntimeHarness
         internal static string ManualName => Slots ? "FLIGHT_S12_PAIR" : Late ? "FLIGHT_S12_LATE" : run.Scenario == "s12-absent-write" ? "FLIGHT_S12_RETURN"
             : run.Scenario == "s13-learn-write" ? "FLIGHT_S13" : run.Scenario == "s13-learn-absent-write" ? "FLIGHT_S13_RETURN"
             : run.Scenario == "s13-learn-pair-off-write" ? "FLIGHT_S13_PAIR_OFF"
+            : run.Scenario == "s15-mass-pair-write" ? "FLIGHT_S15_PAIR"
+            : run.Scenario == "s15-mass-one-write" ? "FLIGHT_S15_ONE"
             : run.Scenario == "s13-learn-pair-on-write" ? "FLIGHT_S13_PAIR_ON"
+            : run.Scenario == "s15-hover-write" ? "FLIGHT_S15_HOVER"
             : run.Scenario == "s13-air-write" ? "FLIGHT_S13_AIR" : run.Scenario == "s13-air-absent-write" ? "FLIGHT_S13_AIR_RETURN"
             : run.Scenario == "s13-air-retry-write" ? "FLIGHT_S13_RETRY" : "FLIGHT_S12";
         private static SaveInfo.SaveType Operation => Automatic ? SaveInfo.SaveType.Auto : Quick ? SaveInfo.SaveType.Quick : SaveInfo.SaveType.Manual;

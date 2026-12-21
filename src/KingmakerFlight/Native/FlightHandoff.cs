@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using KingmakerFlight.Core;
+using UnityEngine;
+
+namespace KingmakerFlight.Native
+{
+    internal static partial class FlightAim
+    {
+        // There is at most one acting turn. A player-created command alone
+        // is insufficient provenance (prediction uses a temporary list too).
+        private sealed class NativeWalk
+        {
+            internal readonly UnitEntityData Unit;
+            internal readonly UnitCommands Commands;
+            private readonly object turn;
+            private readonly long flight;
+            internal UnitMoveTo Move;
+
+            internal NativeWalk(UnitEntityData unit, object acting)
+            {
+                Unit = unit;
+                Commands = unit.Commands;
+                turn = acting;
+                flight = FlightApi.FlightSerialOf(unit);
+            }
+
+            internal bool Current => Unit != null && !Unit.Destroyed && ReferenceEquals(turn, CurrentTurn())
+                && flight == FlightApi.FlightSerialOf(Unit) && ReferenceEquals(Commands, Unit.Commands)
+                && Move != null && Move.CreatedByPlayer && !Move.IsFinished && Move.ForcedPath == null
+                && ReferenceEquals(Move, Commands.Move) && !Commands.HasAiCommand();
+        }
+
+        private static NativeWalk nativeWalk;
+
+        private static void GroundClickPostfix(NativeWalk __state)
+        {
+            if (__state == null) return;
+            __state.Move = __state.Commands.Move;
+            nativeWalk = __state.Current ? __state : null;
+        }
+
+        // Capture the running order with the displayed quote, before an
+        // asynchronous validation can advance the unit or replace the command.
+        private static object MovingOwner(AimState state)
+        {
+            var unit = state.Unit;
+            if (state.Mode == CombatMode.RealTime || !ReferenceEquals(state.Turn, CurrentTurn())
+                || !Replaceable(unit)) return null;
+            if (vertical.TryGetValue(unit.UniqueId, out var rise) && rise.Unit == unit && rise.Motion.CanRedirect
+                && rise.Motion.Height == FlightApi.OwnedAltitude(unit) && (unit.Position - rise.Anchor).To2D().magnitude <= .05f)
+                return rise;
+            if (legs.TryGetValue(unit.UniqueId, out var leg) && ReferenceEquals(leg.Unit, unit)
+                && leg.Move != null && !leg.Move.IsFinished && ReferenceEquals(leg.Move, unit.Commands.Move)
+                && (leg.Exploration == null || leg.Exploration.At(unit.Position.x, unit.Position.z))
+                && !leg.HeightInstructed && !leg.BlockedAt.HasValue && !leg.GlideHeld) return leg;
+            if (state.Mode == CombatMode.TurnBased && !state.Pad && state.Destination?.Explicit == true
+                && !DestinationMode && !FlightApi.PilotEnabled && !NativeStepSelected()
+                && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Current && nativeWalk.Move.IsRunning
+                && FlightPilot.PlayerDirected(unit)) return nativeWalk;
+            return null;
+        }
+
+        private static void ReviewRedirect(AimState state)
+        {
+            state.Search.EndReview();
+            if (state.Mode != CombatMode.TurnBased || state.Destination == null || !state.Quote.Allowed) return;
+            object order = MovingOwner(state);
+            if (order != null) state.Search.Offer(order, Time.realtimeSinceStartup);
+        }
+
+        // Each tick checks the exact order. Ending this review cannot resume an
+        // independent UI hold or stop a replacement on the same character.
+        private static bool Reviewing(UnitEntityData unit, object order)
+        {
+            var state = aim;
+            return state != null && ReferenceEquals(unit, state.Unit) && state.Superseded == null
+                && !state.HeightInstructed && state.Search.Reviewing(order, Time.realtimeSinceStartup)
+                && MatchesDestination(unit) && FlightSourceRegistry.IsActive(unit, FlightApi.SourcedFlightOf(unit))
+                && ReferenceEquals(MovingOwner(state), order);
+        }
+
+        internal static bool ReviewingWalk(UnitEntityData unit) =>
+            legs.TryGetValue(unit.UniqueId, out var leg) ? Reviewing(unit, leg) : Reviewing(unit, nativeWalk);
+
+        // Exploration has no TimeMoved. Measure only steps made inside the
+        // actual agent tick on this command. A teleport between ticks, an
+        // oversized step or a command replacement breaks this continuity.
+        internal static void WalkTick(UnitEntityData unit, bool before)
+        {
+            if (!legs.TryGetValue(unit.UniqueId, out var leg) || leg.Exploration == null
+                || !ReferenceEquals(leg.Unit, unit) || leg.Move == null) return;
+            var at = unit.Position;
+            if (before)
+                leg.Exploration.Begin(at.x, at.z, ReferenceEquals(unit.Commands.Move, leg.Move)
+                    && !leg.Move.IsFinished && leg.Cancelled == null);
+            else leg.Exploration.End(at.x, at.z, StepAllowanceMetres(leg));
+        }
+
+        private static float MovementSample(object owner) =>
+            (owner as PendingLeg)?.Exploration?.Metres
+            ?? Game.Instance?.TurnBasedCombatController?.CurrentTurn?.TimeMoved ?? 0f;
+
+        private static bool Continuing(AimState state)
+        {
+            if (state.ApprovedOwner == null || !ReferenceEquals(state.ApprovedOwner, MovingOwner(state))) return false;
+            float distance = (state.Unit.Position - state.ShownFrom).To2D().magnitude;
+            if (state.ApprovedOwner is RiseOrDescent) return distance <= .05f;
+            float elapsed = MovementSample(state.ApprovedOwner) - state.ApprovedMovement;
+            if (state.Mode == CombatMode.OutOfCombat) return elapsed >= 0f && distance <= elapsed + .01f;
+            return elapsed >= 0f && distance <= FlightTravel.DisplacementSlackMetres + elapsed * state.Unit.CurrentSpeedMps;
+        }
+
+        private static string ApprovalProblem(AimState state, AimQuote quote, float? height)
+        {
+            var approval = state.Approval.Value;
+            if (state.Destination == null) return approval.Refusal(quote, height, state.HeightInstructed);
+            bool advancing = Continuing(state);
+            if (!advancing && (state.ApprovedOwner != null ||
+                (state.VerticalOnly && (state.Unit.Position - state.ShownFrom).To2D().magnitude > .05f)))
+                return AimApproval.OrderChanged;
+            return approval.RedirectRefusal(quote, height, state.HeightInstructed, advancing, !state.Destination.Explicit);
+        }
+
+        private static bool SameApprovedPath(AimState state)
+        {
+            if (!Continuing(state))
+                return (state.Unit.Position - state.ShownFrom).To2D().magnitude <= .1f
+                    && SameRoute(state.FoundRoute, state.ShownFoundRoute);
+            if (state.ShownRoute == null || state.ShownRoute.Count < 2 || state.Route == null) return false;
+            var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
+            // A new search still has to match every remaining piece. Only the
+            // initial connector can shorten while following the approved path.
+            if (!ConnectorOnRoute(start, state.ShownRoute[1], state.ShownRoute)
+                && !(state.ShownRoute.Count == 2 && DirectStickRoute(state, start))) return false;
+            var shown = new List<Vector3>(state.ShownRoute) { [0] = start };
+            var fresh = new List<Vector3>(state.Route) { [0] = start };
+            return SameRegion(state.Unit, state.GroundNode) && SameRoute(fresh, shown);
+        }
+
+        // A reversal can carry a moving start outside the old segment even
+        // when there is no bend. Only a measured exploration walk may extend
+        // this single segment. Check the full line from the current footprint.
+        private static bool DirectStickRoute(AimState state, Vector3 start) =>
+            state.Pad && state.Mode == CombatMode.OutOfCombat && state.Route.Count == 2
+            && MovingOwner(state) is PendingLeg && SameRegion(state.Unit, state.GroundNode)
+            && (ObstacleAnalyzer.TraceAlongNavmesh(start, state.Route[1]) - state.Route[1]).sqrMagnitude < .000001f;
+
+        private static bool Reconnect(AimState state)
+        {
+            if (state.Route == null || state.Route.Count < 2) return false;
+            var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
+            Vector3 next = state.Route[1];
+            if (!DirectStickRoute(state, start) && (!SameRegion(state.Unit, state.GroundNode)
+                || (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude >= .000001f
+                || !ConnectorOnRoute(start, next, state.Route))) return false;
+            state.RouteFrom = state.Unit.Position;
+            return true;
+        }
+    }
+}

@@ -1,6 +1,14 @@
 # Hover stance (charter 1.2)
 
-## What it is
+## Sprint 15 travel pose
+
+This is a visual experiment awaiting native comparison. Horizontal velocity comes from the unit's actual X/Z displacement in game time. A 75 ms filter, a short speed dead band and eased travel weight bridge a brief stall. Heading rotates at up to 360 degrees per second. The lean reaches 66 degrees from vertical and the bank is bounded at 16 degrees. The legs trail in a frame pitched up to 54 degrees. A vertical move supplies no horizontal speed. A discontinuity discards the previous samples.
+
+On a supported humanoid the overlay steadies the spine and clavicles, raises the gaze along travel and aims the arms back with a slight elbow bend. It yields the upper body to attacks, spellcasting, equipment changes, hits and other non-locomotion actions. It leaves unknown upper rigs to native animation. The leg overlay still checks the complete feet for clearance. The rig preserves the animated pose of the torso locator read by the game's soft collider and restores its own rotations before simulation. The root, carrier and pelvis remain native.
+
+Review side and three-quarter views on the same body, camera and route. Check low hover, robe and weapon clearance, a reversal, arrival, attack or cast and the first frame after release. A filter test cannot establish the quality of those frames.
+
+## Earlier hover stance and evidence
 
 At any airborne height, a humanoid Flight holds in the air lets its legs hang beneath its hips instead of standing or
 walking (Sprint 06; it replaces the Sprint 03 stance, whose 45° knees and folded legs the owner read as sitting):

@@ -216,6 +216,7 @@ namespace KingmakerFlight.Core
         {
             if (!result.Accepted) return "cannot " + (result.Action == "altitude" ? "change altitude" : result.Action) + ": " + result.Refusal + ".";
             if (result.Action == "land") return result.Pending ? "landing..." : "landed.";
+            if (result.Pending) return result.Action == "takeoff" ? "taking off..." : "changing altitude...";
             return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
         }
 
@@ -234,6 +235,18 @@ namespace KingmakerFlight.Core
             if (!receipt.Due) return text;
             string body = text.EndsWith("...", StringComparison.Ordinal) ? text : text.EndsWith(".", StringComparison.Ordinal) ? text.Substring(0, text.Length - 1) : text;
             return body + " (" + Feet(receipt.DueMetres) + " of movement is spent when it completes this turn).";
+        }
+
+        /// <summary>A timed key command reports only what its own motion actually earned.</summary>
+        public static string KeyMessage(VerticalMotion motion)
+        {
+            string text = motion.Reason == "arrived"
+                ? (motion.Landing ? "landed." : "flying at " + Height(motion.Height) + ".")
+                : (motion.Reason == "transferred" ? "flight interrupted" : motion.Reason) + ".";
+            if (!(motion.SpentMetres > 0f)) return text;
+            float? remaining = motion.RemainingMetres;
+            return remaining.HasValue ? WithSpent(text, motion.SpentMetres, remaining.Value)
+                : text.TrimEnd('.') + " (" + Feet(motion.SpentMetres) + " of movement spent).";
         }
 
         /// <summary>The cost line: what the order spends, or why it would be refused.</summary>

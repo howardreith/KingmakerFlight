@@ -47,6 +47,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (request.Scenario == "s13-spell-inventory") result["flySpellSuppress"] = CallFlySpellApi("SuppressFlySpellForLab", "suppressed");
             else if (request.Scenario == "s13-spell-survey")
                 result["flySpellRequest"] = RequestFlySpell();
+            else if (request.Scenario == "s15-mass-open" || request.Scenario == "s15-mass-dispel-open"
+                || request.Scenario == "s15-mass-turn-open" || request.Scenario == "s15-mass-formation-open"
+                || ElevationScenario.SharedSaveScenario(request.Scenario))
+                result["massRequest"] = CallFlySpellApi("RequestMassFlyForLab", "requested");
             if (request.Scenario == "s14-fly-delayed-open")
             {
                 if (Application.companyName != ProfileIsolation.TestCompany || Kingmaker.Blueprints.ResourcesLibrary.LibraryObject != null)

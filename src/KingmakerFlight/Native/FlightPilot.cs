@@ -25,7 +25,7 @@ namespace KingmakerFlight.Native
     /// <item>A climb by key needs a second press within <see cref="ConfirmSeconds"/>: the first shows the check, its
     /// chance and how to confirm, and changes nothing (it is not a height instruction).</item>
     /// <item>The game's own move order for an airborne flyer on its turn is stopped at once: under the pilot horizontal
-    /// flight is ordered with Ctrl and the mouse, where each order is priced and checked.</item>
+    /// flight uses a priced ground click. Ctrl also edits height.</item>
     /// <item>When the flyer's turn ends (TurnController.End), what staying aloft needs is settled on the next frame, while
     /// turn-based combat goes on (no travel: hover DC 15; up to half a normal move: slow flight DC 10; more: nothing),
     /// once per turn, for the flight it ended with. On a failure, or if the check cannot be made, the flyer makes a
@@ -39,7 +39,7 @@ namespace KingmakerFlight.Native
         public const float ConfirmSeconds = 5f;
 
         /// <summary>The message shown when the game's own move order is stopped under the pilot.</summary>
-        public const string NativeMoveStopped = "with the maneuverability pilot on, fly with Ctrl and the mouse (each flight order is priced and checked); the move was stopped";
+        public const string NativeMoveStopped = "click a flight destination to check the movement cost before flying";
 
         private sealed class PendingConfirmation
         {
@@ -505,9 +505,9 @@ namespace KingmakerFlight.Native
         internal static string NativeMoveRefusal() => Game.Instance != null && Game.Instance.IsControllerGamepad
             ? (FlightAim.DestinationMode
                 ? "select one unlinked flyer and hold D-pad right to aim and confirm a priced flight"
-                : "with the maneuverability pilot on, a controller can change height and land; horizontal flight is ordered with the mouse (Ctrl and click), where each order is priced and checked. Nothing was moved or spent")
+                : "use a ground click to check the flight price or enable destination controls to aim with a controller. Nothing was moved or spent")
             : FlightAim.DestinationMode ? "click a displayed flight destination to use its approved route"
-            : "with the maneuverability pilot on, fly with Ctrl and the mouse (each flight order is priced and checked). Nothing was moved or spent";
+            : NativeMoveStopped + ". Nothing was moved or spent";
 
         // The game's own move order for the acting airborne flyer under the pilot is stopped (its route is neither priced
         // nor checked); Flight's own orders are not touched. A backstop: such orders are refused before they start.

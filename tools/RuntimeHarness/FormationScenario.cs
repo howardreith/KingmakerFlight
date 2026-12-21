@@ -1,0 +1,193 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Formations;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    internal sealed partial class ElevationScenario
+    {
+        // A real level-five cast, an activated Wings source, and the caster walking.
+        // Selection and resolved clicks are injected. No claim about hardware arbitration.
+        private IEnumerator DirectFormation(UnitEntityData spell, UnitEntityData wings)
+        {
+            var record = new JObject { ["input"] = "selection manager, injected cursor, native ground handler" };
+            stages.Add(new JObject { ["label"] = "formation", ["record"] = record });
+            yield return FlySpellSetup(spell, record);
+            if (flySpellBuff == null) yield break;
+            var walker = Game.Instance.Player.Party.Single(u => u.UniqueId == (string)record["caster"]);
+            bool initial = product.DestinationControls;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("formation", () =>
+            {
+                AimInjector.Destination = null;
+                Game.Instance.IsPaused = false;
+                Game.Instance.UI.SelectionManager.Stop();
+                LandIfHeld(spell, wings);
+                product.SetDestinationControls(initial);
+            }));
+            Select(spell);
+            yield return Seconds(.4f);
+            record["flyClick"] = product.ClickFlyCommand(spell);
+            yield return Seconds(1.4f);
+            var ability = GrantWingsAbility(wings, DiagnoseWings[0][2], "wings");
+            if (ability != null && !ability.IsOn) ability.IsOn = true;
+            Select(wings);
+            yield return Seconds(.8f);
+            Outcome(wings, "ascend", record, "takeoff");
+            yield return Seconds(1.4f);
+            string wingSource = product.SourcedFlightOf(wings);
+            string spellSource = product.SourcedFlightOf(spell);
+            record["wings"] = wings.UniqueId;
+            record["wingSource"] = wingSource;
+            record["spellSource"] = spellSource;
+            bool ready = !initial && !product.PilotEnabled && wingSource != null && spellSource != null && wingSource != spellSource
+                && walker != wings && walker != spell && product.OwnedCount == 2 && !product.OwnedAltitude(walker).HasValue;
+            Check("formation setup: two distinct active sources and one grounded caster", ready, record);
+            if (!ready) yield break;
+
+            var group = new[] { wings, spell, walker };
+            var input = new DestinationSample { Y = Screen.height * .5f };
+            StartInjector();
+            AimInjector.Destination = input;
+            Focus(wings);
+            var dir = AwayFromCamera(wings);
+            var home = GroundOf(wings);
+            var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
+            var selection = Game.Instance.UI.SelectionManager;
+            foreach (bool enabled in new[] { false, true })
+            {
+                string name = enabled ? "on" : "off";
+                var cell = new JObject();
+                record[name] = cell;
+                product.SetDestinationControls(enabled);
+                // Direct setup only. Both orders below take the game's actual ground-click path.
+                cell["setWings"] = product.TrySetAltitude(wings, 1.37f);
+                cell["setSpell"] = product.TrySetAltitude(spell, 3.50f);
+                Select(wings);
+                selection.SelectUnit(spell.View, false, true, false);
+                selection.SelectUnit(walker.View, false, true, false);
+                input.X += 50;
+                input.Y = Screen.height * .5f;
+                var outbound = Node(home + dir * 9f);
+                input.Ground = outbound;
+                yield return Seconds(.5f);
+                var starts = group.Select(u => u.Position).ToArray();
+                int orders = product.AimOrdersCommitted;
+                int selected = selection.SelectedUnits.Count;
+                bool setup = ReachedStep(wings, 1.37f) && ReachedStep(spell, 3.50f);
+                var clip = new ClipRecorder(720, .8f);
+                ClipRecorder.CloseHoverTooltips();
+                handler.OnClick(null, outbound, 0, false, false);
+                yield return clip.Record(1.05f);
+                var travel = group.Select((u, i) => (starts[i] - u.Position).To2D().magnitude).ToArray();
+                cell["travel"] = new JArray(travel);
+                cell["outboundWings"] = wings.FlyHeight;
+                cell["outboundSpell"] = spell.FlyHeight;
+                cell["legs"] = product.AimLegCount;
+                cell["selected"] = selected;
+                bool level = ReachedStep(wings, 1.37f) && ReachedStep(spell, 3.50f) && product.AimLegCount == 2;
+                var target = Node(home - dir * 3f);
+                input.X += 80;
+                input.Ground = target;
+                input.Ctrl = true;
+                yield return clip.Record(.16f);
+                float? initialHeight = product.AimTarget;
+                float change = 2.65f - initialHeight.GetValueOrDefault();
+                input.Y += (60f * change + Math.Sign(change) * 5f) * Screen.height / 1080f;
+                yield return clip.Record(.16f);
+                cell["edited"] = product.AimTarget;
+                var expected = ExpectedFormation(group, target);
+                Game.Instance.IsPaused = true;
+                yield return null;
+                var beforePause = group.Select(u => u.Position).ToArray();
+                var moving = group.Select(u => u.Commands.Move).ToArray();
+                int beforeOrders = product.AimOrdersCommitted, searches = product.AimRouteRequests;
+                int submitted = product.FormationSubmissions;
+                handler.OnClick(null, target, 0, false, false);
+                yield return Frames(2);
+                cell["queuedA"] = product.FormationSubmissions - submitted;
+                handler.OnClick(null, outbound, 0, false, false);
+                yield return Frames(2);
+                cell["heldA"] = product.FormationSubmissions - submitted;
+                input.Ctrl = false;
+                yield return Frames(3);
+                target = Node(home - dir * 5f);
+                input.X += 60;
+                input.Ground = target;
+                input.Ctrl = true;
+                yield return Frames(3);
+                float again = 2.65f - product.AimTarget.GetValueOrDefault();
+                input.Y += (60f * again + Math.Sign(again) * 5f) * Screen.height / 1080f;
+                yield return Frames(3);
+                expected = ExpectedFormation(group, target);
+                cell["editedB"] = product.AimTarget;
+                handler.OnClick(null, target, 0, false, false);
+                yield return Frames(2);
+                cell["queuedB"] = product.FormationSubmissions - submitted;
+                float drift = 0f;
+                int changed = 0;
+                for (int frame = 0; frame < 8; frame++)
+                {
+                    yield return null;
+                    for (int i = 0; i < group.Length; i++)
+                    {
+                        drift = Math.Max(drift, (beforePause[i] - group[i].Position).magnitude);
+                        if (!ReferenceEquals(moving[i], group[i].Commands.Move)) changed++;
+                    }
+                }
+                cell["pausedPending"] = Game.Instance.IsPaused && product.AimCommitPending;
+                cell["pausedDrift"] = drift;
+                cell["pausedReplacements"] = changed;
+                cell["pausedOrders"] = product.AimOrdersCommitted - beforeOrders;
+                cell["pausedSearches"] = product.AimRouteRequests - searches;
+                bool frozen = (bool)cell["pausedPending"] && drift < .001f && changed == 0
+                    && (int)cell["queuedA"] == 1 && (int)cell["heldA"] == 1 && (int)cell["queuedB"] == 2
+                    && beforeOrders == product.AimOrdersCommitted && searches == product.AimRouteRequests;
+                Game.Instance.IsPaused = false;
+                yield return clip.Record(.22f);
+                input.Ctrl = false;
+                Select(walker);
+                yield return clip.Record(5.5f);
+                var misses = group.Select((u, i) => (expected[i] - u.Position).To2D().magnitude).ToArray();
+                cell["misses"] = new JArray(misses);
+                cell["orders"] = product.AimOrdersCommitted - orders;
+                cell["wings"] = wings.FlyHeight;
+                cell["spell"] = spell.FlyHeight;
+                cell["walker"] = walker.FlyHeight;
+                cell["frames"] = clip.FrameCount;
+                cell["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "formation-" + name + ".gif"));
+                cell["trace"] = new JArray(product.AimTrace);
+                bool ok = setup && frozen && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
+                    && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
+                    && (int)cell["orders"] == 4 && product.AimLegCount == 0 && misses.All(m => m < .5f)
+                    && ReachedStep(wings, 2.65f) && ReachedStep(spell, 2.65f) && walker.FlyHeight == 0f
+                    && !product.OwnedAltitude(walker).HasValue && product.SourcedFlightOf(wings) == wingSource
+                    && product.SourcedFlightOf(spell) == spellSource && (long)cell["bytes"] > 0 && clip.Failure == null;
+                Check("formation " + name + ": level travel then airborne redirect and native ground slots after selection swap", ok, cell);
+                evidence.WriteJson("formation-" + name, cell);
+                Select(wings);
+                selection.SelectUnit(spell.View, false, true, false);
+                selection.SelectUnit(walker.View, false, true, false);
+                selection.Stop();
+                yield return Seconds(.3f);
+            }
+            yield return FormationTake(group, input, record);
+        }
+
+        private static Vector3[] ExpectedFormation(UnitEntityData[] group, Vector3 anchor)
+        {
+            var party = Game.Instance.Player.ControllableCharacters.Where(u => u.IsDirectlyControllable).ToList();
+            PartyFormationHelper.FillFormationPositions(anchor, FormationAnchor.Front, ClickGroundHandler.GetDefaultDirection(anchor),
+                party, Game.Instance.UI.SelectionManager.SelectedUnits);
+            return group.Select(u => PartyFormationHelper.ResultPositions[party.IndexOf(u)]).ToArray();
+        }
+    }
+}

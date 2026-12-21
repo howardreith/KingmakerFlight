@@ -2795,7 +2795,7 @@ function Get-FlyPairProblems([string] $Scenario, $Trial) {
 }
 
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
-    if ($Scenario -cnotlike 's13-*' -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+    if (($Scenario -cnotlike 's13-*' -and $Scenario -cnotlike 's15-mass-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
     $p = @()
     $choice = Get-RawProperty $Result 'playerOption'
@@ -3653,6 +3653,990 @@ function Get-FlyCrossingProblems($Result) {
     }
 }
 
+function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
+    function Number($Row, [string] $Key) {
+        $v = Get-RawProperty $Row $Key
+        if (($v -isnot [int] -and $v -isnot [long] -and $v -isnot [single] -and $v -isnot [double] -and $v -isnot [decimal]) -or
+            [double]::IsNaN($v) -or [double]::IsInfinity($v)) { throw "missing or invalid $Key" }
+        return $v
+    }
+    function Require-Flag($Row, [string] $Key, [bool] $Expected) {
+        $v = Get-RawProperty $Row $Key
+        if ($v -isnot [bool] -or $v -ne $Expected) { throw "wrong $Key" }
+    }
+    try {
+        $baseline = $Scenario -ceq 's15-mass-baseline-open'
+        $dispel = $Scenario -ceq 's15-mass-dispel-open'
+        $ability = if ($Provider) { 'fc8b00640b5d409abce2f12678e9a9ac' } else { 'e0b0e5601bd3402fb2025ba9935c2fb6' }
+        $buff = if ($Provider) { 'bc91b41bb7ff4e7b886dc96c171dd5fb' } else { '4b06cfe9f2484ec0973658834ffd4a2c' }
+        Require-Flag $Record 'provider' $Provider
+        Require-Flag $Record 'baseline' $baseline
+        Require-Flag $Record 'override' $false
+        Require-Flag $Record 'prepared' $true
+        Require-Flag $Record 'cancelActed' $false
+        if ($baseline) {
+            if (!$Provider -or $null -ne $Record.request) { throw 'provider baseline must not request integration' }
+        } elseif ($Record.request -cne 'requested') { throw 'missing isolated experiment request' }
+        if ($Record.ability -cne $ability -or $Record.action -cne 'Standard' -or $Record.targets -cne 'Ally' -or
+            (Number $Record 'radius') -ne 30 -or $Record.range -cne 'Close') { throw 'wrong graph' }
+        foreach ($book in 'wizard','sorcerer') {
+            $levels = Get-SpellArray $Record $book
+            $last = $levels[-1]
+            Require-Flag $last 'selected' $true
+            if ((Number $last 'listLevel') -ne 7 -or ((Get-SpellArray $last 'massChoices') -join ',') -cne $ability) { throw "wrong $book offer" }
+        }
+        if ((Number $Record 'level') -ne 13 -or (Number $Record 'spontaneousLevel') -ne 14 -or
+            (Number $Record 'spontaneousUses') -lt 1 -or (Number $Record 'before') -ne 1 -or
+            (Number $Record 'afterCancel') -ne 1 -or (Number $Record 'after') -ne 0 -or $Record.result -cne 'Success' -or
+            (Number $Record 'initialEffects') -ne 0 -or (Number $Record 'cancelEffects') -ne 0) { throw 'cast or cancellation resource mismatch' }
+        $actors = Get-SpellArray $Record 'actors'
+        $all = Get-SpellArray $Record 'recipients'
+        if ($actors.Count -ne 2 -or !$actors[0] -or !$actors[1] -or $actors[0] -eq $actors[1] -or
+            !$Record.caster -or !$Record.excluded -or $Record.caster -eq $Record.excluded -or (Number $Record 'excludedMetres') -le 10 -or
+            $all.Count -lt 2 -or (!$Provider -and $all.Count -gt 13)) { throw 'missing actors, exclusion or recipients' }
+        $seen = @{}
+        $instances = @()
+        foreach ($u in $all) {
+            $id = $u.id
+            $instance = Number $u 'instance'
+            $seconds = Number $u 'seconds'
+            if (!$id -or $seen.ContainsKey($id) -or $instance -le 0 -or $instances -contains $instance -or $id -eq $Record.excluded -or
+                $u.owner -cne $id -or $u.ability -cne $ability -or $u.buff -cne $buff -or $u.caster -cne $Record.caster -or
+                (Number $u 'level') -ne 13 -or (Number $u 'end') -le 0 -or $seconds -le 7780 -or $seconds -gt 7800 -or
+                !$u.stacking -or [bool]$u.bar -eq $baseline) { throw 'wrong recipient, spell clock or binding' }
+            foreach ($key in 'active','spell','dispel','grounded') { Require-Flag $u $key $true }
+            Require-Flag $u 'recognized' (!$baseline)
+            if (!$Provider) {
+                foreach ($v in (@($seen.Values) + @([pscustomobject]@{ x=0; y=0; z=0 }))) {
+                    $square = 0
+                    foreach ($axis in 'x','y','z') { $square += [math]::Pow(([double](Number $u $axis) - (Number $v $axis)), 2) }
+                    if ($square -gt [math]::Pow(9.144, 2)) { throw 'outside standalone spacing' }
+                }
+            }
+            $seen[$id] = $u
+            $instances += $instance
+        }
+        foreach ($id in $actors) { if (!$seen.ContainsKey($id)) { throw 'missing flyer' } }
+        if ($baseline) { return }
+        $steps = Get-SpellArray $Record 'steps'
+        if ($steps.Count -ne 4) { throw 'missing independent play' }
+        for ($i = 0; $i -lt 4; $i++) {
+            $s = $steps[$i]
+            $kind = if ($i -eq 2) { 'Land' } else { 'TakeOff' }
+            if ($s.id -cne $actors[@(0,1,0,0)[$i]] -or $s.click -cnotlike "*|$kind|*" -or !$s.bar0 -or !$s.bar1) { throw 'wrong bar or command' }
+            foreach ($j in 0,1) {
+                $h = if ($j -eq 0) { @(1.5,1.5,0,1.5)[$i] } else { @(0,3.5,3.5,3.5)[$i] }
+                $binding = if ($h -gt 0) { $seen[$actors[$j]].instance } else { 0 }
+                if ([math]::Abs((Number $s @('a','b')[$j]) - $h) -ge .001 -or (Number $s "bound$j") -ne $binding) { throw 'wrong height or substituted effect' }
+            }
+        }
+        if ($Scenario -ceq 's15-mass-pair-write') { return }
+        if ($Scenario -ceq 's15-mass-formation-open') {
+            function Distance($p,$q) {
+                return [math]::Sqrt([math]::Pow((Number $p 'x')-(Number $q 'x'),2)+[math]::Pow((Number $p 'z')-(Number $q 'z'),2))
+            }
+            $ids = @($actors[0],$actors[1],$Record.caster)
+            if (@($ids | Sort-Object -Unique).Count -ne 3) { throw 'missing grounded companion' }
+            foreach ($option in 'off','on') {
+                $cell = Get-RawProperty $Record $option
+                Require-Flag $cell 'destination' ($option -eq 'on')
+                $steps = Get-SpellArray $cell 'stages'
+                $slots = Get-SpellArray $cell 'slots'
+                if ((Number $cell 'bytes') -le 0 -or $steps.Count -ne 6 -or $slots.Count -ne 3) { throw 'missing group observations' }
+                $last = -1
+                foreach ($i in 0..5) {
+                    $row = $steps[$i]
+                    $frame = Number $row 'frame'
+                    $members = Get-SpellArray $row 'members'
+                    $selected = Get-SpellArray $row 'selected'
+                    $want = if ($i -eq 2) { $Record.caster } else { ($ids | Sort-Object) -join ',' }
+                    Require-Flag $row 'waiting' $false
+                    if ($frame -le $last -or $members.Count -ne 3 -or (($selected | Sort-Object) -join ',') -cne $want -or
+                        $row.stage -cne @('ready','outbound','redirect','stop','still','recovered')[$i] -or
+                        (Number $row 'orders') -ne @(0,2,4,4,4,6)[$i] -or (Number $row 'legs') -ne @(0,2,2,0,0,0)[$i]) { throw "shared selection or orders $i" }
+                    $last = $frame
+                    foreach ($j in 0..2) {
+                        $member = $members[$j]
+                        $h = @(1.5,3.5,0)[$j]
+                        $effect = if ($j -eq 2) { 0 } else { $seen[$ids[$j]].instance }
+                        if ($member.id -cne $ids[$j] -or (Number $member 'binding') -ne $effect -or
+                            [math]::Abs((Number $member 'height')-$h) -ge .001 -or
+                            ($j -lt 2 -and (!$member.bar -or [math]::Abs((Number $member 'owner')-$h) -ge .001)) -or
+                            ($j -eq 2 -and $null -ne $member.owner)) { throw 'lost or substituted group member' }
+                    }
+                }
+                foreach ($j in 0..2) {
+                    $initial = $steps[0].members[$j]
+                    $out = $steps[1].members[$j]
+                    $back = $steps[2].members[$j]
+                    $stopped = $steps[3].members[$j]
+                    $still = $steps[4].members[$j]
+                    $final = $steps[5].members[$j]
+                    $dot = 0
+                    foreach ($axis in 'x','z') { $dot += ((Number $out $axis)-(Number $initial $axis))*((Number $back $axis)-(Number $out $axis)) }
+                    if ($dot -ge 0 -or (Distance $initial $out) -le .4 -or (Distance $back $out) -le .4 -or
+                        (Distance $stopped $still) -ge .05 -or (Distance $still $final) -le .4 -or (Distance $final $slots[$j]) -ge .5) {
+                        throw 'missing reversal, Stop or recovery'
+                    }
+                    Require-Flag $still 'walking' $false
+                    foreach ($k in 0..2) {
+                        if ($k -ne $j -and (Distance $slots[$j] $slots[$k]) -lt .1) { throw 'duplicated slot' }
+                    }
+                }
+            }
+            return
+        }
+        if ($Scenario -ceq 's15-mass-turn-open') {
+            $rows = Get-SpellArray $Record 'turns'
+            if ($rows.Count -ne 3 -or (Number $Record 'bytes') -le 0) { throw 'missing turns or take' }
+            $usedTurns = @()
+            foreach ($i in 0..2) {
+                $r = $rows[$i]
+                $cut = $i -eq 1
+                $index = @(1,0,1)[$i]
+                $from = @(3.5,1.5,4.5)[$i]
+                $to = @(4.5,0,3.5)[$i]
+                $other = @(1.5,4.5,0)[$i]
+                $peer = @(0,1,0)[$i]
+                $id = $actors[$index]
+                $sibling = $actors[$peer]
+                $pre = $r.before
+                $post = $r.after
+                $turn = Number $pre 'turn'
+                $speed = Number $r 'speed'
+                $settlements = Number $pre 'settlements'
+                $a = $seen[$actors[0]].instance
+                $b = $seen[$actors[1]].instance
+                $peerEffect = if ($i -eq 2) { 0 } else { $seen[$sibling].instance }
+                $afterA = if ($i -eq 0) { $a } else { 0 }
+                Require-Flag $r 'accepted' $true
+                if ($speed -le 0 -or $r.id -cne $id -or $r.other -cne $sibling -or (Number $r 'effect') -ne $seen[$id].instance -or
+                    $r.command -cne @('ascend','land','descend')[$i] -or $turn -le 0 -or $usedTurns -contains $turn -or
+                    (Number $post 'settlements') -ne ($settlements+1) -or (Number $r 'legs') -ne 0 -or
+                    [math]::Abs((Number $r 'from')-$from) -ge .001 -or [math]::Abs((Number $r 'final')-$to) -ge .001 -or
+                    [math]::Abs((Number $r 'peerBefore')-$other) -ge .001 -or [math]::Abs((Number $r 'otherFinal')-$other) -ge .001 -or
+                    (Number $r 'afterA') -ne $afterA -or (Number $r 'afterB') -ne $b -or [bool]$r.barA -ne ($i -eq 0) -or !$r.barB) {
+                    throw "turn $i identity, price receipt or final state"
+                }
+                $usedTurns += $turn
+                $loss = 0
+                $readings = @($pre,$post)
+                if ($cut) {
+                    $readings += @($r.beforeLoss,$r.atSettlement)
+                    $loss = Number $r 'atLoss'
+                    $when = Number $r 'lossFrame'
+                    $rules = Get-SpellArray $r 'rules'
+                    Require-Flag $r 'drifting' $true
+                    Require-Flag $r 'orderRefused' $true
+                    if ($rules.Count -ne 1 -or (Number $rules[0] 'instance') -ne $a -or $rules[0].initiator -cne $Record.caster -or
+                        $rules[0].target -cne $id -or (Number $rules[0] 'frame') -ne $when -or $r.report -cnotlike '*|Dispelled|*' -or
+                        (Number $r.beforeLoss 'settlements') -ne $settlements -or (Number $r.atSettlement 'settlements') -ne ($settlements+1) -or
+                        !$r.atSettlement.lastSettlement -or $r.atSettlement.lastSettlement -cne $post.lastSettlement -or
+                        $loss -le .55 -or $loss -ge 1.16 -or [math]::Abs((Number $r 'sameFrame')-$loss) -ge .001) { throw 'wrong interruption' }
+                    Require-Flag $rules[0] 'resolved' $true
+                    Require-Flag $rules[0] 'success' $true
+                    foreach ($k in 'moveCooldown','remainingSeconds') {
+                        foreach ($sample in $r.beforeLoss,$r.atSettlement) {
+                            if ([math]::Abs((Number $sample $k)-(Number $post $k)) -ge .0005) { throw 'additional descent charge' }
+                        }
+                    }
+                }
+                foreach ($reading in $readings) {
+                    Require-Flag $reading 'sameTurn' $true
+                    Require-Flag $reading 'ownTurn' $true
+                    Require-Flag $reading 'standard' $true
+                    if ((Number $reading 'turn') -ne $turn -or (Number $reading 'remainingSeconds') -lt 0) { throw 'turn changed' }
+                }
+                $price = @(2,((1.5-$loss)*.5),.5)[$i]
+                $initial = Number $pre 'remainingSeconds'
+                $spent = ($initial-(Number $post 'remainingSeconds'))*$speed
+                if ([math]::Abs($spent-$price) -ge .005 -or
+                    [math]::Abs(((Number $post 'moveCooldown')-(Number $pre 'moveCooldown'))*$speed-$price) -ge .005) { throw "wrong paid movement $i" }
+                $frame = -1
+                $last = $from
+                $earned = $floatDown = $atRemoval = $false
+                foreach ($sample in (Get-SpellArray $r 'samples')) {
+                    $h = Number $sample 'height'
+                    $next = Number $sample 'frame'
+                    if ($next -le $frame -or (Number $sample 'delta') -lt 0 -or (Number $sample 'drift') -gt .05 -or
+                        [math]::Abs((Number $sample 'entity')-(Number $sample 'view')) -ge .01 -or
+                        [math]::Abs((Number $sample 'other')-$other) -ge .001 -or (Number $sample 'peerEffect') -ne $peerEffect -or
+                        ($h -gt .01 -and [math]::Abs((Number $sample 'owner')-$h) -ge .001) -or
+                        ($i -eq 0 -and $h -lt $last-.001) -or ($i -gt 0 -and $h -gt $last+.001)) { throw "discontinuous sample $i" }
+                    $amount = ($initial-(Number $sample 'remaining'))*$speed
+                    $due = if ($cut -and $next -gt $when) { $price } elseif ($i -eq 0) { ($h-$from)*2 } else { ($from-$h)*.5 }
+                    if ([math]::Abs($amount-$due) -ge .005) { throw 'progress mismatch' }
+                    if ($amount -gt .01 -and $amount -lt $price-.01) { $earned = $true }
+                    if ($cut -and $next -eq $when -and [math]::Abs($h-$loss) -lt .001) { $atRemoval = $true }
+                    if ($cut -and $next -gt $when -and $h -gt .01 -and $h -lt $loss-.01) {
+                        Require-Flag $sample 'protected' $true
+                        $floatDown = $true
+                    } elseif (!$cut -or $next -le $when) { Require-Flag $sample 'protected' $false }
+                    $last = $h
+                    $frame = $next
+                }
+                if (!$earned -or ($cut -and (!$floatDown -or !$atRemoval))) { throw 'missing actual progress or protected descent' }
+            }
+            return
+        }
+        $loss = Get-SpellArray $Record 'loss'
+        if ($loss.Count -lt 3 -or (Number $Record 'afterA') -ne 0 -or $null -ne $Record.barA) { throw 'failed source loss' }
+        $midA = $midB = $false
+        $frame = -1
+        foreach ($sample in $loss) {
+            if ($sample.Count -ne 5 -or $sample[0] -le $frame -or $sample[3] -isnot [bool] -or $sample[4] -isnot [bool]) { throw 'invalid loss sample' }
+            $frame = $sample[0]
+            if ($sample[3] -and $sample[1] -gt 0 -and $sample[1] -lt 1.49) { $midA = $true }
+            if ($sample[4] -and $sample[2] -gt 0 -and $sample[2] -lt 3.49) { $midB = $true }
+            if ($dispel -and ([math]::Abs($sample[2] - 3.5) -ge .001 -or $sample[4])) { throw 'selective dispel disturbed sibling' }
+        }
+        if (!$midA -or $loss[-1][1] -ne 0) { throw 'missing A descent' }
+        if ($dispel) {
+            Require-Flag $Record 'diceInstalled' $true
+            if ((Number $Record 'forced') -lt 1) { throw 'missing dispel roll' }
+            $attempts = Get-SpellArray $Record 'attempts'
+            $rule = $attempts[-1].boundRule
+            Require-Flag $rule 'resolved' $true
+            Require-Flag $rule 'success' $true
+            if ($rule.target -cne $actors[0] -or $rule.initiator -cne $Record.caster -or (Number $rule 'instance') -ne $seen[$actors[0]].instance -or
+                (Number $Record 'afterB') -ne $seen[$actors[1]].instance -or !$Record.barB) { throw 'wrong dispelled effect or sibling' }
+        } else {
+            Require-Flag $Record 'shortened' $true
+            if (!$midB -or $loss[-1][2] -ne 0 -or (Number $Record 'afterB') -ne 0 -or $null -ne $Record.barB) { throw 'missing B descent' }
+        }
+    } catch { "Sprint 15 shared cast: $($_.Exception.Message)" }
+}
+
+# Read the numbers back from each Sprint 15 run. Missing/null data and strings
+# that PowerShell could otherwise coerce to zero are not measurements.
+function Get-DirectMovementProblems([string] $Scenario, $Record) {
+    function Read-FlightNumber($Row, [string] $Key) {
+        $value = Get-RawProperty $Row $Key
+        if (($value -isnot [int] -and $value -isnot [long] -and $value -isnot [single] -and $value -isnot [double] -and $value -isnot [decimal]) -or
+            [double]::IsNaN($value) -or [double]::IsInfinity($value)) { throw "missing or invalid $Key" }
+        return [double]$value
+    }
+    function Test-FlightFrameRange($Rows, [double] $From, [double] $To) {
+        if ($null -eq $Rows -or $Rows.Count -lt 2) { return $false }
+        $frame = -1
+        $middle = $false
+        foreach ($r in $Rows) {
+            $h = Read-FlightNumber $r 'height'
+            $next = Read-FlightNumber $r 'frame'
+            if ($next -le $frame -or (Read-FlightNumber $r 'drift') -gt .05 -or
+                [math]::Abs((Read-FlightNumber $r 'view') - (Read-FlightNumber $r 'entity')) -ge .01) { return $false }
+            if ($h -gt .01 -and [math]::Abs((Read-FlightNumber $r 'owner') - $h) -gt .001) { return $false }
+            if ($h -gt [math]::Min($From,$To) + .01 -and $h -lt [math]::Max($From,$To) - .01) { $middle = $true }
+            $frame = $next
+        }
+        return $middle
+    }
+    function Assert-OppositeEdits([bool] $Pad) {
+        $edits = Get-SpellArray $Record 'opposite'
+        if ($null -eq $edits -or $edits.Count -ne 2) { throw 'missing opposite edits' }
+        for ($i = 0; $i -lt 2; $i++) {
+            $r = $edits[$i]
+            $from = @(2,4)[$i]
+            $sign = @(1,-1)[$i]
+            $rate = @(2,1)[$i]
+            $back = @(1,2)[$i]
+            $shown = Read-FlightNumber $r 'shown'
+            $held = Read-FlightNumber $r 'held'
+            $target = Read-FlightNumber $r 'target'
+            $route = Read-FlightNumber $r 'route'
+            $offer = Read-FlightNumber $r 'approved'
+            $paid = Read-FlightNumber $r 'paid'
+            $walk = Read-FlightNumber $r 'walk'
+            foreach ($key in 'allowed','revised','sameFlight','sameTurn','landed','pilot','destination') {
+                $flag = Get-RawProperty $r $key
+                $expected = $key -ne 'pilot' -and ($key -ne 'destination' -or $Pad)
+                if ($flag -isnot [bool] -or $flag -ne $expected) { throw "wrong opposite edit $key" }
+            }
+            if ($r.owner -cne 'RiseOrDescent' -or (Read-FlightNumber $r 'turn') -lt 0 -or
+                (Read-FlightNumber $r 'from') -ne $from -or [math]::Abs((Read-FlightNumber $r 'outTarget') + $from - 6) -gt .001 -or
+                (Read-FlightNumber $r 'frame') -ge (Read-FlightNumber $r 'revisedFrame') -or
+                $sign*($shown-$from) -le .5 -or $sign*($held-$shown) -le .001 -or $sign*($held-$from) -ge 2 -or
+                $sign*($shown-$target) -le .5 -or [math]::Abs($route+$back*$sign*($shown-$target)-(Read-FlightNumber $r 'first')) -gt .005 -or
+                $offer -le $r.first+.001 -or [math]::Abs($route+$back*$sign*($held-$target)-$offer) -gt .005 -or
+                [math]::Abs((Read-FlightNumber $r 'partial')-$rate*$sign*($held-$from)) -gt .01 -or
+                (Read-FlightNumber $r 'readTime') -lt .19 -or [math]::Abs((Read-FlightNumber $r 'confirmed')-$held) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $r 'heldDebit')) -gt .001 -or (Read-FlightNumber $r 'earlySettlements') -ne 0 -or
+                (Read-FlightNumber $r 'handoffCount') -ne 1 -or (Read-FlightNumber $r 'settlements') -ne 2 -or
+                (Read-FlightNumber $r 'orders') -ne 2 -or (Read-FlightNumber $r 'rolls') -ne 0 -or
+                [math]::Abs((Read-FlightNumber $r 'height')-$target) -gt .001 -or (Read-FlightNumber $r 'miss') -ge .5 -or
+                $paid -gt $offer+.001 -or $paid -lt $offer-.01) { throw 'unreconciled opposite edit' }
+            if ($Pad) {
+                if ($r.input -cne 'D-pad' -or $route -ne 0 -or [math]::Abs($walk) -gt .001) { throw 'unexpected D-pad route' }
+            } elseif ($r.input -cne 'Ctrl' -or [math]::Abs($target-$from) -gt .001 -or [math]::Abs($route-3) -gt .2 -or
+                [math]::Abs($route-$walk) -gt .2 -or (Read-FlightNumber $r.request 'delay') -lt 1 -or
+                (Read-FlightNumber $r.confirm 'delay') -lt 1) { throw 'missing delayed Ctrl reversal' }
+        }
+    }
+    try {
+        if ($Scenario -ceq 's15-pad-open') {
+            Assert-OppositeEdits $true
+            if ($Record.tier -cne 'injected-rewired-action-read' -or $null -ne $Record.hook -or (Read-FlightNumber $Record 'bytes') -le 0) { throw 'missing gamepad recording' }
+            foreach ($mode in 'off','on') {
+                $cell = Get-RawProperty $Record $mode
+                $enabled = $mode -ceq 'on'
+                $target = if ($enabled) { 2.47 } else { 2.37 }
+                if ($cell.destination -isnot [bool] -or $cell.destination -ne $enabled -or $cell.open -isnot [bool] -or !$cell.open -or
+                    $cell.closed -isnot [bool] -or !$cell.closed -or (Read-FlightNumber $cell 'legs') -ne 0 -or
+                    (Read-FlightNumber $cell 'orders') -ne [int]$enabled -or (Read-FlightNumber $cell 'requests') -ne 0 -or
+                    (Read-FlightNumber $cell 'verticalMoves') -ne 0) { throw "incorrect gamepad routing $mode" }
+                $expected = @{ planned=.5; risen=.5; initial=1.37; before=1.37; target=$target; arrived=$target; final=0 }
+                foreach ($key in $expected.Keys) {
+                    if ([math]::Abs((Read-FlightNumber $cell $key)-$expected[$key]) -ge .001) { throw "incorrect gamepad $key" }
+                }
+                if (!(Test-FlightFrameRange (Get-SpellArray $cell 'rise') 0 .5) -or
+                    !(Test-FlightFrameRange (Get-SpellArray $cell 'climb') 1.37 $target) -or
+                    !(Test-FlightFrameRange (Get-SpellArray $cell 'landing') $target 0)) { throw 'no controller transition' }
+                if (!$enabled) { continue }
+                if ((Read-FlightNumber $cell 'sweep') -ne 0 -or (Read-FlightNumber $cell 'stationary') -ne 1 -or
+                    (Read-FlightNumber $cell 'reads') -le 1 -or $cell.preview -isnot [bool] -or !$cell.preview -or
+                    (Read-FlightNumber $cell 'distance') -lt 3 -or (Read-FlightNumber $cell 'allOrders') -ne 2 -or
+                    (Read-FlightNumber $cell 'allRequests') -ne 2 -or (Read-FlightNumber $cell 'miss') -lt 0 -or
+                    (Read-FlightNumber $cell 'miss') -ge .5 -or (Read-FlightNumber $cell 'travel') -le 2 -or
+                    (Read-FlightNumber $cell 'continuous') -ne 0 -or [math]::Abs((Read-FlightNumber $cell 'height')-$target) -ge .001) {
+                    throw 'no level stick order or unexpected search'
+                }
+                foreach ($name in 'upLand','downLand') {
+                    $trial = Get-RawProperty $cell $name
+                    $at = Read-FlightNumber $trial.shown 'height'
+                    $sign = if ($name -ceq 'upLand') { 1 } else { -1 }
+                    $advance = $sign * ($at - 2.5)
+                    foreach ($flag in 'open','launch','command','released') {
+                        $value = Get-RawProperty $trial $flag
+                        if ($value -isnot [bool] -or !$value) { throw "missing moving Land $flag" }
+                    }
+                    if ($advance -lt .3 -or $advance -ge .95 -or [math]::Abs((Read-FlightNumber $trial 'from') - 2.5) -gt .001 -or
+                        (Read-FlightNumber $trial.press 'frame') -ne (Read-FlightNumber $trial.shown 'frame') + 1 -or
+                        [math]::Abs((Read-FlightNumber $trial.press 'height') - $at) -gt .001 -or
+                        (Read-FlightNumber $trial.end 'game') -le (Read-FlightNumber $trial.press 'game') -or
+                        (Read-FlightNumber $trial.end 'height') -ne 0 -or
+                        !(Test-FlightFrameRange (Get-SpellArray $trial 'path') $at 0)) { throw "no moving Land $name" }
+                }
+            }
+            $trials = Get-SpellArray $Record.on 'redirects'
+            if ($Record.on.delayInstalled -isnot [bool] -or !$Record.on.delayInstalled -or $null -eq $trials -or $trials.Count -ne 3) {
+                throw 'missing moving controller trials'
+            }
+            for ($i = 0; $i -lt 3; $i++) {
+                $r = $trials[$i]
+                foreach ($flag in 'oldActive','displayed','finished') {
+                    $v = Get-RawProperty $r $flag
+                    if ($v -isnot [bool] -or !$v) { throw "missing moving stick $flag" }
+                }
+                $seconds = Read-FlightNumber $r 'seconds'
+                $column = $i -eq 1
+                $expected = if ($column) { 3.47 } else { 2.47 }
+                if ($r.action -cne @('reverse','column','stop')[$i] -or $seconds -lt .2 -or $seconds -gt .3 -or
+                    (Read-FlightNumber $r 'sweep') -ne 0 -or (Read-FlightNumber $r 'requests') -ne [int](!$column) -or
+                    (Read-FlightNumber $r 'advance') -le .5 -or (Read-FlightNumber $r 'oldMiss') -lt 1 -or
+                    $r.owner -cne 'PendingLeg' -or (Read-FlightNumber $r 'movement') -le .5 -or
+                    (Read-FlightNumber $r 'orders') -ne @(2,2,1)[$i] -or
+                    [math]::Abs((Read-FlightNumber $r 'target') - $expected) -gt .001 -or
+                    [math]::Abs((Read-FlightNumber $r 'height') - $expected) -gt .001) { throw "bad moving stick trial $i" }
+                if ($column) {
+                    if ([math]::Abs((Read-FlightNumber $r 'column')) -gt .05) { throw 'vertical mark left behind' }
+                } elseif ((Read-FlightNumber $r.reply 'delay') -lt 1 -or (Read-FlightNumber $r.reply 'advance') -le 0 -or
+                    [math]::Abs((Read-FlightNumber $r 'markDrift')) -gt .001 -or
+                    ($i -eq 0 -and [math]::Abs((Read-FlightNumber $r 'miss')) -ge .5) -or
+                    ($i -eq 2 -and (Read-FlightNumber $r 'miss') -lt 1)) { throw 'missing delayed pad handoff or stale arrival' }
+            }
+            $paidPad = Get-SpellArray $Record 'combat'
+            if ($null -eq $paidPad -or $paidPad.Count -ne 2) { throw 'missing controller turns' }
+            for ($i = 0; $i -lt 2; $i++) {
+                $r = $paidPad[$i]
+                foreach ($flag in 'launch','key','allowed','next','sameTurn','released','paused','pending') {
+                    $value = Get-RawProperty $r $flag
+                    $expected = $i -eq 1 -or $flag -notin @('paused','pending')
+                    if ($value -isnot [bool] -or $value -ne $expected) { throw "bad combat pad $flag" }
+                }
+                $shown = Read-FlightNumber $r 'shown'
+                $top = Read-FlightNumber $r 'top'
+                $press = Read-FlightNumber $r 'press'
+                if ((Read-FlightNumber $r 'turn') -lt 0 -or $r.owner -cne 'RiseOrDescent' -or
+                    (Read-FlightNumber $r 'originRadius') -lt 1 -or [math]::Abs((Read-FlightNumber $r 'offset')) -gt .05 -or
+                    [math]::Abs((Read-FlightNumber $r 'column')) -gt .05 -or (Read-FlightNumber $r 'movement') -lt 0 -or
+                    [math]::Abs((Read-FlightNumber $r 'start') - .5) -gt .001 -or $shown -le .5 -or $press -ge 1.5 -or
+                    ($i -eq 0 -and $press -le $shown) -or ($i -eq 1 -and
+                    ([math]::Abs((Read-FlightNumber $r 'drift')) -gt .001 -or [math]::Abs((Read-FlightNumber $r 'debit')) -gt .001)) -or
+                    $top -le 1.5 -or [math]::Abs($top - (Read-FlightNumber $r 'target')) -gt .001 -or
+                    [math]::Abs((Read-FlightNumber $r 'spent') - 2*($top-.5)) -gt .01 -or
+                    (Read-FlightNumber $r 'orders') -ne 1 -or (Read-FlightNumber $r 'settlements') -ne 2 -or
+                    (Read-FlightNumber $r 'rolls') -ne 0 -or !(Test-FlightFrameRange (Get-SpellArray $r 'path') $press $top)) {
+                    throw 'controller vertical edit lost its origin or price'
+                }
+                $at = Read-FlightNumber $r.shownLand 'height'
+                $delta = ($at - $top) * @(1,-1)[$i]
+                $partial = $delta * @(2,1)[$i]
+                if ($r.direction -cne @('up','down')[$i] -or $delta -lt .3 -or $delta -ge .95 -or
+                    (Read-FlightNumber $r.pressLand 'frame') -ne (Read-FlightNumber $r.shownLand 'frame')+1 -or
+                    [math]::Abs((Read-FlightNumber $r.pressLand 'height') - $at) -gt .001 -or
+                    [math]::Abs((Read-FlightNumber $r 'preLandPaid') - $partial) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $r 'totalPaid') - $partial - $at) -gt .01 -or
+                    (Read-FlightNumber $r 'landSettlements') -ne 2 -or (Read-FlightNumber $r.end 'height') -ne 0 -or
+                    (Read-FlightNumber $r.end 'game') -le (Read-FlightNumber $r.pressLand 'game') -or
+                    !(Test-FlightFrameRange (Get-SpellArray $r 'landing') $at 0)) { throw 'missing paid moving Y' }
+            }
+            return
+        }
+        if ($Scenario -cin @('s15-hover-write','s15-hover-read')) {
+            $writer = $Scenario -ceq 's15-hover-write'
+            $requests = if ($writer) { 1 } else { 0 }
+            foreach ($key in 'prepared','requests') { if ((Read-FlightNumber $Record $key) -ne $requests) { throw "wrong $key" } }
+            if ((Read-FlightNumber $Record 'denied') -ne 0) { throw 'unexpected save attempt' }
+            $names = if ($writer) { 'before','after' } else { 'first','idle' }
+            $saved = $null
+            foreach ($name in $names) {
+                $snapshot = Get-RawProperty $Record $name
+                $height = Read-FlightNumber $snapshot 'owned'
+                $bits = [BitConverter]::ToInt32([BitConverter]::GetBytes([single]$height),0)
+                if (!$snapshot.unit -or $snapshot.active -cne 'BuffWingsDraconicRed' -or
+                    [math]::Abs($height-1.37) -ge .001 -or [math]::Abs((Read-FlightNumber $snapshot 'carrier')-$height) -ge .001 -or
+                    (Read-FlightNumber $snapshot 'heightBits') -ne $bits -or
+                    ($saved -and ($saved.unit -cne $snapshot.unit -or $saved.heightBits -ne $bits))) { throw "unstable fractional hover $name" }
+                $saved = $snapshot
+            }
+            $steps = if ($writer) { 'fraction' } else { 'high','low' }
+            foreach ($step in $steps) {
+                $order = Get-RawProperty $Record $step
+                $from = @{ fraction=.5; high=1.37; low=5.5 }[$step]
+                $to = @{ fraction=1.37; high=5.5; low=.5 }[$step]
+                if ((Read-FlightNumber $order 'orders') -ne 1 -or (Read-FlightNumber $order 'searches') -ne 0 -or
+                    [math]::Abs((Read-FlightNumber $order 'from')-$from) -ge .001 -or
+                    [math]::Abs((Read-FlightNumber $order 'target')-$to) -ge .001 -or [math]::Abs((Read-FlightNumber $order 'end')-$to) -ge .001 -or
+                    !(Test-FlightFrameRange (Get-SpellArray $order 'samples') $from $to)) { throw "wrong vertical order $step" }
+            }
+            if ($writer) {
+                if ($Record.archive.file -cne 'Manual_2_FLIGHT_S15_HOVER.zks' -or $Record.archive.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'unexpected archive' }
+                return
+            }
+            $b = $Record.blocked
+            foreach ($field in 'orders','settlements','rolls','previews') {
+                if ((Read-FlightNumber $b $field) -ne 0) { throw "refusal $field" }
+            }
+            if ($b.red -isnot [bool] -or !$b.red -or $b.reason -notmatch 'chandelier' -or (Read-FlightNumber $b 'drift') -ge .002 -or
+                (Read-FlightNumber $b 'paths') -lt 1 -or [math]::Abs((Read-FlightNumber $b 'height')-5.5) -ge .001 -or
+                (Read-FlightNumber $b.middle 'remaining') -ge 0) { throw 'missing indoor refusal' }
+            foreach ($key in 'airMove','walk') {
+                $move = Get-RawProperty $Record $key
+                if ($move.unit -cne $saved.unit -or (Read-FlightNumber $move 'distance') -le 1 -or
+                    (Read-FlightNumber $move 'endError') -gt .05 -or $move.finished -isnot [bool] -or !$move.finished) { throw "missing $key" }
+            }
+            $p = $Record.passage
+            if ((Read-FlightNumber $Record.airMove 'ordersSinceClick') -ne 1 -or [math]::Abs((Read-FlightNumber $Record.airMove 'owned')-.5) -ge .001 -or
+                $p.continuous -isnot [bool] -or !$p.continuous -or (Read-FlightNumber $p 'nearLight') -le 0 -or
+                (Read-FlightNumber $p 'peak') -gt .05 -or (Read-FlightNumber $p 'corrected') -gt .05 -or (Read-FlightNumber $p 'offset') -gt .5 -or
+                (Read-FlightNumber $Record.walk 'carrier') -ne 0 -or (Read-FlightNumber $Record.landed 'carrier') -ne 0) { throw 'incomplete crossing' }
+            return
+        }
+        if ($Scenario -ceq 's15-dust-open') {
+            $takes = Get-SpellArray $Record 'samples'
+            if ($Record.name -cne 'Glitterdust' -or $Record.guid -cne 'ce7dad2b25acf85429b6c9550787b2d9' -or [math]::Abs((Read-FlightNumber $Record 'radius') - 3.048) -ge .001 -or
+                !$Record.subject -or !$Record.control -or $Record.subject -eq $Record.control -or $takes.Count -ne 5) { throw 'incomplete spell survey' }
+            for ($k=0; $k -lt 5; $k++) {
+                $take = $takes[$k]
+                if ($take.case -cne @('floor','low','high','overhead','raised')[$k] -or $take.result -cne 'Success' -or
+                    [math]::Abs((Read-FlightNumber $take 'height') - @(0,2,2.5,3.5,3.5)[$k]) -ge .001) { throw 'wrong cast or height' }
+                if ((Read-FlightNumber $take 'selections') -ne 1 -or $take.anchorUnit -isnot [bool] -or
+                    (Read-FlightNumber $take 'appliedFrame') -lt (Read-FlightNumber $take 'resolvedFrame')) { throw 'missing selector observation' }
+                foreach ($key in 'requested','chosen','contextTarget','resolved') {
+                    $point = Get-SpellArray $take $key
+                    if ($point.Count -ne 3) { throw "no $key origin" }
+                    foreach ($axis in $point) {
+                        if ($axis -isnot [ValueType] -or $axis -is [bool] -or [double]::IsNaN($axis) -or [double]::IsInfinity($axis)) { throw 'invalid origin' }
+                    }
+                }
+                foreach ($key in 'attempted','applied','saves','buffs') {
+                    if ($null -eq (Get-SpellArray $take $key)) { throw "missing $key observation" }
+                }
+                $units = Get-SpellArray $take 'units'
+                if ($units.Count -ne 2 -or $units[0].id -cne $Record.subject -or $units[1].id -cne $Record.control) { throw 'wrong subjects' }
+                foreach ($unit in $units) {
+                    foreach ($key in 'preview','los','beforeBlind','afterBlind') {
+                        if ((Get-RawProperty $unit $key) -isnot [bool]) { throw "unmeasured $key" }
+                    }
+                    if ((Read-FlightNumber $unit 'corpulence') -le 0 -or (Read-FlightNumber $unit 'space') -lt 0 -or
+                        (Read-FlightNumber $unit 'mechanics') -lt 0 -or $null -eq (Get-SpellArray $unit 'effects') -or
+                        (Get-SpellArray $unit 'feet').Count -ne 3 -or (Get-SpellArray $unit 'eye').Count -ne 3 -or
+                        (Get-SpellArray $unit 'afterFeet').Count -ne 3) { throw 'missing geometry or effects' }
+                }
+                if ($k -eq 0 -and ($take.applied -cnotcontains $Record.subject -or $take.attempted -cnotcontains $Record.subject -or
+                    $units[0].effects.Count -lt 1)) { throw 'ground control lacks a hit' }
+            }
+            return
+        }
+        if ($Scenario -ceq 's15-pose-open') {
+            $takes = Get-SpellArray $Record 'takes'
+            if ($null -eq $takes -or $takes.Count -ne 4 -or (Read-FlightNumber $Record 'castBytes') -le 0 -or
+                $Record.sawCast -isnot [bool] -or !$Record.sawCast -or $Record.castWhileAirborne -cne 'Success') { throw 'missing views or cast' }
+            foreach ($body in 'melee','wizard') {
+                foreach ($angle in 'side','oblique') {
+                    $match = @($takes | Where-Object { $_.body -ceq $body -and $_.angle -ceq $angle })
+                    if ($match.Count -ne 1 -or (Read-FlightNumber $match[0] 'bytes') -le 0) { throw "missing $body $angle" }
+                    $frames = Get-SpellArray $match[0] 'samples'
+                    if ($null -eq $frames -or $frames.Count -ne (Read-FlightNumber $match[0] 'frames') -or
+                        @($frames | Where-Object { $_.phase -eq 'travel' -and $_.step -gt .001 -and $_.inclination -ge 45 }).Count -lt 3 -or
+                        $frames[-1].phase -ne 'stop' -or (Read-FlightNumber $frames[-1] 'inclination') -ge 25) { throw 'missing travel or upright stop' }
+                }
+            }
+            return
+        }
+        if ($Scenario -clike 's15-turn-*') {
+            $spell = $Scenario -clike 's15-turn-spell*'
+            $pilot = $Scenario -clike '*-pilot-open'
+            $charges = Get-SpellArray $Record 'charges'
+            if ($null -eq $charges -or $charges.Count -ne 3 -or $Record.spell -isnot [bool] -or $Record.spell -ne $spell -or
+                $Record.pilot -isnot [bool] -or $Record.pilot -ne $pilot -or (Read-FlightNumber $Record 'bytes') -le 0) { throw 'missing or mismatched turn' }
+            if (!$spell) {
+                $low = Get-RawProperty $Record 'low'
+                foreach ($flag in 'sameTurn','land','grounded','changeSpeed') {
+                    $value = Get-RawProperty $low $flag
+                    if ($value -isnot [bool] -or $value -ne ($pilot -or $flag -ne 'changeSpeed')) { throw "invalid low landing $flag" }
+                }
+                $path = Get-SpellArray $low 'path'
+                $at = Read-FlightNumber $low.inside 'height'
+                $before = Read-FlightNumber $low 'before'
+                $left = Read-FlightNumber $low 'left'
+                $external = Read-FlightNumber $low 'external'
+                $difference = (Read-FlightNumber $low 'changed') - (Read-FlightNumber $low 'speed')
+                if ($at -le .05 -or $at -ge .5 -or [math]::Abs((Read-FlightNumber $low 'partial') + $at - .5) -gt .005 -or
+                    [math]::Abs($external - .05 * [int](!$pilot)) -gt .001 -or ($pilot -and $difference -le 0) -or
+                    (!$pilot -and ([math]::Abs($difference) -gt .001 -or [math]::Abs($left) -gt .005)) -or
+                    ($pilot -and $left -le 0) -or [math]::Abs($before - $left - .5) -gt .005 -or
+                    (Read-FlightNumber $low 'settlements') -ne 1 -or (Read-FlightNumber $low 'walk') -ne 0 -or
+                    $null -eq $path -or $path.Count -lt 2 -or (Read-FlightNumber $path[-1] 'height') -ne 0 -or
+                    (Read-FlightNumber $path[-1] 'frame') -le (Read-FlightNumber $low.inside 'frame')) { throw 'unpaid low landing' }
+            }
+            if (!$pilot -and !$spell) {
+                Assert-OppositeEdits $false
+                foreach ($name in 'inTime','late','untaken') {
+                    $r = Get-RawProperty $Record $name
+                    $expired = $name -ne 'inTime'
+                    $flags = @{ destination=$false; pilot=$false; outboundCtrl=$false; outboundPlayer=$true
+                        shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true }
+                    if ($expired) {
+                        $flags += @{ waiting=$true; pending=$false; resumeCommand=$true; complete=($name -eq 'late') }
+                        if ($name -eq 'untaken') { $flags.retryEligible=$true }
+                    }
+                    foreach ($flag in $flags.Keys) {
+                        $value = Get-RawProperty $r $flag
+                        if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "native outbound $name missing $flag" }
+                    }
+                    $walk = Read-FlightNumber $r 'returnWalk'
+                    $paid = Read-FlightNumber $r 'charged'
+                    $price = Read-FlightNumber $r 'approved'
+                    if ($r.owner -cne 'NativeWalk' -or (Read-FlightNumber $r 'outboundLegs') -ne 0 -or
+                        (Read-FlightNumber $r 'outbound') -lt 1 -or (Read-FlightNumber $r 'shortOfOld') -lt 1 -or
+                        (Read-FlightNumber $r 'beforeConfirm') -ne 0 -or (Read-FlightNumber $r 'earlyRolls') -ne 0 -or
+                        (Read-FlightNumber $r 'rolls') -ne 0 -or (Read-FlightNumber $r 'returnFees') -ne 0 -or
+                        [math]::Abs((Read-FlightNumber $r 'target')-1.5) -gt .001 -or
+                        (Read-FlightNumber $r 'first') -le 2 -or $price -le $r.first+.001 -or
+                        (Read-FlightNumber $r.request 'delay') -lt 1 -or (Read-FlightNumber $r.request 'advance') -le .001 -or
+                        (Read-FlightNumber $r.confirm 'delay') -lt 1 -or (Read-FlightNumber $r.confirm 'advance') -gt .001 -or
+                        (Read-FlightNumber $r 'drift') -gt .001 -or [math]::Abs((Read-FlightNumber $r 'heldTime')) -gt .001 -or
+                        [math]::Abs((Read-FlightNumber $r 'heldDebit')) -gt .001 -or (Read-FlightNumber $r 'bytes') -le 0 -or
+                        (Read-FlightNumber $r 'miss') -ge .5 -or $walk -lt 1 -or
+                        (Read-FlightNumber $r 'orders') -ne [int](!$expired) -or (Read-FlightNumber $r 'settlements') -ne [int](!$expired)) {
+                        throw "unverified native outbound $name"
+                    }
+                    if ($expired) {
+                        $answer = Read-FlightNumber $r 'answer'
+                        $deadline = Read-FlightNumber $r 'deadline'
+                        if (($name -eq 'late' -and $answer -le $deadline) -or ($name -eq 'untaken' -and $answer -ne 0) -or
+                            (Read-FlightNumber $r 'requests') -ne 1 -or (Read-FlightNumber $r 'refusals') -ne 1 -or
+                            (Read-FlightNumber $r 'resumed') -lt .05 -or [math]::Abs((Read-FlightNumber $r 'height')-.5) -gt .001 -or
+                            [math]::Abs($paid-$walk) -gt .01) { throw "expired $name changed course or retried" }
+                    } elseif ([math]::Abs((Read-FlightNumber $r 'height')-1.5) -gt .001 -or [math]::Abs($walk+2-$price) -gt .2 -or
+                        $paid -gt $price+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
+                }
+            }
+            $back = Get-RawProperty $Record 'reverse'
+            $flags = @{ destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true }
+            foreach ($flag in $flags.Keys) {
+                $value = Get-RawProperty $back $flag
+                if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "missing combat reversal $flag" }
+            }
+            $offer = Read-FlightNumber $back 'approved'
+            $paid = Read-FlightNumber $back 'charged'
+            $fees = Read-FlightNumber $back 'returnFees'
+            $walk = Read-FlightNumber $back 'returnWalk'
+            if ((Read-FlightNumber $back 'outbound') -lt 1 -or (Read-FlightNumber $back 'shortOfOld') -lt 1 -or
+                (Read-FlightNumber $back.request 'delay') -lt 1 -or (Read-FlightNumber $back.request 'advance') -le .001 -or
+                (Read-FlightNumber $back.confirm 'delay') -lt 1 -or (Read-FlightNumber $back.confirm 'advance') -gt .001 -or
+                (Read-FlightNumber $back 'first') -le 0 -or $offer -le $back.first + .001 -or
+                (Read-FlightNumber $back 'drift') -gt .001 -or [math]::Abs((Read-FlightNumber $back 'heldTime')) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $back 'heldDebit')) -gt .001 -or
+                (Read-FlightNumber $back 'earlyRolls') -ne 0 -or (Read-FlightNumber $back 'rolls') -ne [int]$pilot -or
+                ($pilot -and (Read-FlightNumber $back 'forwardDc') -ge (Read-FlightNumber $back 'dc')) -or
+                (Read-FlightNumber $back 'dc') -ne (21 * [int]$pilot - 1) -or
+                [math]::Abs($fees - 3.048 * [int]$pilot) -gt .001 -or $walk -lt 1 -or
+                [math]::Abs($paid - $walk - $fees) -gt .01 -or $paid -gt $offer + .001 -or $offer - $paid -ge .2 -or
+                (Read-FlightNumber $back 'beforeConfirm') -ne 1 -or (Read-FlightNumber $back 'orders') -ne 2 -or
+                (Read-FlightNumber $back 'miss') -ge .5 -or (Read-FlightNumber $back 'bytes') -le 0) { throw 'unverified combat reversal' }
+            $landing = if ($spell) { 2 } else { 4 }
+            for ($i = 0; $i -lt 3; $i++) {
+                $r = $charges[$i]
+                $from = @(1.25, 3.5, 4)[$i]
+                $to = @(3.5, 4, 0)[$i]
+                $price = @(4.5, 1, $landing)[$i]
+                $rolls = if ($pilot -and $to -gt 0) { 1 } else { 0 }
+                if ($r.sameTurn -isnot [bool] -or !$r.sameTurn -or (Read-FlightNumber $r 'searches') -ne 0 -or
+                    (Read-FlightNumber $r 'rolled') -ne $rolls -or (Read-FlightNumber $r 'settlements') -ne 1 -or
+                    [math]::Abs((Read-FlightNumber $r 'from') - $from) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $r 'final') - $to) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $r 'before') - (Read-FlightNumber $r 'after') - $price) -ge .005 -or
+                    ($i -lt 2 -and [math]::Abs((Read-FlightNumber $r 'quote') - $price) -ge .001) -or
+                    !(Test-FlightFrameRange (Get-SpellArray $r 'samples') $from $to)) { throw "invalid turn price $i" }
+                if ($i -gt 0 -and [math]::Abs((Read-FlightNumber $charges[$i-1] 'after') - (Read-FlightNumber $r 'before')) -ge .005) { throw 'changed balance between orders' }
+            }
+            $m = Get-RawProperty $Record 'moving'
+            foreach ($flag in 'wings','exact','sameTurn','sameSource','delayInstalled','shown','land','grounded') {
+                $value = Get-RawProperty $m $flag
+                if ($value -isnot [bool] -or !$value) { throw "moving turn missing $flag" }
+            }
+            $speed = Read-FlightNumber $m 'speed'
+            $generic = Read-FlightNumber $m 'genericSpeed'
+            $first = Read-FlightNumber $m 'first'
+            if ($m.spell -isnot [bool] -or $m.spell -ne $spell -or !$m.bound -or $m.click -cnotmatch '\|TakeOff\|' -or
+                $speed -le 0 -or $generic -le 0 -or ($spell -and ($generic -ge $speed -or (Read-FlightNumber $m 'spellFeet') -ne 60)) -or
+                $first -le 0 -or $first -ge .5 -or (Read-FlightNumber $m 'takeoffSettlements') -ne 1 -or
+                [math]::Abs((Read-FlightNumber $m 'takeoffTime') * $speed - .5) -ge .005 -or
+                [math]::Abs((Read-FlightNumber $m 'height') - .5) -gt .001 -or
+                !(Test-FlightFrameRange (Get-SpellArray $m 'launch') 0 .5)) { throw 'missing exact deferred launch' }
+            $handoff = Read-FlightNumber $m 'handoff'
+            $shown = Read-FlightNumber $m 'shownHeight'
+            $release = Read-FlightNumber $m 'releasedHeight'
+            $delayed = Read-FlightNumber $m 'delayHeight'
+            $rolls = Read-FlightNumber $m 'redirectRolls'
+            if ($shown -le .5 -or $delayed -lt $shown -or $release -le $delayed -or $handoff -lt $release -or $handoff -ge 4.49 -or
+                (Read-FlightNumber $m 'withheld') -lt 1 -or (Read-FlightNumber $m 'quoted') -le 0 -or
+                ($pilot -and (Read-FlightNumber $m 'previews') -lt 1) -or
+                [math]::Abs((Read-FlightNumber $m 'target') - 4.5) -gt .002 -or
+                [math]::Abs((Read-FlightNumber $m 'verticalPaid') - 2 * ($handoff - .5)) -gt .01 -or
+                $rolls -lt 0 -or $rolls -gt [int]$pilot -or (Read-FlightNumber $m 'orders') -ne 2 -or
+                (Read-FlightNumber $m 'settlements') -ne 1 -or $m.order -cnotmatch '\|MoveOnly\|' -or
+                (Read-FlightNumber $m 'miss') -ge .5 -or [math]::Abs((Read-FlightNumber $m 'final') - $handoff) -gt .001) {
+                throw 'missing or stale moving climb handoff'
+            }
+            $travel = Get-SpellArray $m 'travel'
+            if ($null -eq $travel -or $travel.Count -lt 2 -or (Read-FlightNumber $travel[0] 'miss') -lt 2) { throw 'missing redirect travel' }
+            $ledger = Get-RawProperty $m 'budget'
+            $start = Get-RawProperty $ledger 'start'
+            $swap = Get-RawProperty $ledger 'swap'
+            $end = Get-RawProperty $ledger 'end'
+            $turn = Read-FlightNumber $start 'turn'
+            $flight = Read-FlightNumber $start 'flight'
+            $external = Read-FlightNumber $ledger 'external'
+            if ($turn -lt 0 -or $flight -lt 0 -or [math]::Abs($external - .1 * [int]($spell -and !$pilot)) -gt .001) {
+                throw 'missing redirect identity or independent debit'
+            }
+            $prev = $null
+            $seenSwap = $false
+            foreach ($frame in @($start) + $travel + @($end)) {
+                $index = Read-FlightNumber $frame 'frame'
+                $height = Read-FlightNumber $frame 'height'
+                $left = Read-FlightNumber $frame 'balance'
+                $time = Read-FlightNumber $frame 'moved'
+                $bends = Read-FlightNumber $frame 'bends'
+                if ((Read-FlightNumber $frame 'turn') -ne $turn -or (Read-FlightNumber $frame 'flight') -ne $flight -or
+                    $frame.source -cne $m.bound -or [math]::Abs((Read-FlightNumber $frame 'speed') - $speed) -gt .001 -or
+                    $left -lt -.001 -or $time -lt 0 -or $bends -lt 0 -or ($prev -and
+                      ($index -le $prev.frame -or $left -gt $prev.balance+.001 -or $time -lt $prev.moved -or $bends -lt $prev.bends))) {
+                    throw 'discontinuous redirect readings'
+                }
+                if ($index -eq (Read-FlightNumber $swap 'frame')) {
+                    foreach ($name in 'frame','turn','flight','speed','balance','moved','bends','height') {
+                        if ((Read-FlightNumber $swap $name) -ne (Read-FlightNumber $frame $name)) { throw "incorrect handoff $name" }
+                    }
+                    if ($swap.source -cne $m.bound -or $index -ge $end.frame) { throw 'invalid handoff frame' }
+                    $seenSwap = $true
+                }
+                if ($height -gt $handoff + .001 -or ($seenSwap -and [math]::Abs($height - $handoff) -gt .001)) {
+                    throw 'climb continued after handoff'
+                }
+                $prev = $frame
+            }
+            $rise = 2 * ($handoff - $start.height)
+            $walk = ($end.moved - $start.moved) * $speed
+            $fees = $end.bends - $start.bends
+            $total = ($start.balance - $end.balance) * $speed
+            $expected = $rise + $walk + $fees + $external
+            # Subtract overlap once at the swap. Compute the total independently from the two outer samples.
+            $overlap = ($swap.moved - $start.moved) * $speed + ($swap.bends - $start.bends)
+            if (!$seenSwap -or [math]::Abs($start.height - .5) -gt .001 -or $walk -le 0 -or (!$pilot -and $fees -ne 0) -or
+                [math]::Abs(($start.balance - $swap.balance) * $speed - $overlap - $rise) -gt .01 -or
+                [math]::Abs($total - $expected) -gt .01 -or [math]::Abs($walk + $fees - $m.quoted) -ge .2 -or
+                [math]::Abs((Read-FlightNumber $ledger 'walkMetres') - $walk) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $ledger 'chargedMetres') - $total) -gt .001 -or
+                [math]::Abs((Read-FlightNumber $ledger 'expectedMetres') - $expected) -gt .001) {
+                throw 'unreconciled redirect movement'
+            }
+            if ($spell) {
+                $loss = Get-RawProperty $m 'loss'
+                foreach ($flag in 'sameTurn','success','released') {
+                    $value = Get-RawProperty $loss $flag
+                    if ($value -isnot [bool] -or !$value) { throw "missing spell loss $flag" }
+                }
+                $at = Read-FlightNumber $loss 'at'
+                $paid = Read-FlightNumber $loss 'paid'
+                if ($pilot) {
+                    if ($loss.click -cnotmatch '\|TakeOff\|' -or (Read-FlightNumber $loss 'submitted') -ne 1 -or
+                        $at -ne 0 -or (Read-FlightNumber $loss 'peak') -ne 0 -or $paid -ne 0) { throw 'pre-launch dispel switched source or charged' }
+                } else {
+                    $during = Read-FlightNumber $loss 'during'
+                    if ($loss.bound -cne $m.bound -or $loss.descending -isnot [bool] -or !$loss.descending -or
+                        $loss.slot.iconIsSpells -isnot [bool] -or !$loss.slot.iconIsSpells -or $loss.slot.type -cne 'FlyCommandSlot' -or
+                        $loss.shown -cnotmatch 'drifting down' -or $loss.click -cnotmatch '\|Busy\|.*drifting down' -or $null -ne $loss.after -or
+                        $paid -le 0 -or $at -le $during -or $during -le 0 -or (Read-FlightNumber $loss 'settlements') -ne 1 -or
+                        [math]::Abs((Read-FlightNumber $loss 'finalPaid') - $paid) -gt .001 -or
+                        [math]::Abs(((Read-FlightNumber $loss 'from') - $at) / 2 - $paid) -gt .005 -or
+                        !(Test-FlightFrameRange (Get-SpellArray $loss 'path') $at 0)) { throw 'paid landing did not transfer to free protected descent' }
+                }
+            }
+            if (!$pilot) {
+                $keys = Get-SpellArray $m 'keys'
+                if ($null -eq $keys -or $keys.Count -ne 3) { throw 'missing timed keys' }
+                for ($i = 0; $i -lt 3; $i++) {
+                    $key = $keys[$i]
+                    $paid = Read-FlightNumber $key 'paid'
+                    $delta = (Read-FlightNumber $key 'end') - (Read-FlightNumber $key 'from')
+                    if ($key.case -cne @('complete','newer','stop')[$i] -or $key.sameTurn -isnot [bool] -or !$key.sameTurn -or
+                    [math]::Abs((Read-FlightNumber $key 'external') - .1 * [int]($i -eq 2)) -gt .001 -or
+                        (Read-FlightNumber $key 'settlements') -ne 1 -or $paid -le 0 -or (Read-FlightNumber $key 'left') -lt 0) { throw 'invalid timed key' }
+                    if ($i -eq 1) {
+                        if ($key.later -cne $key.message -or $key.message -cnotmatch 'already on the way' -or $delta -ge 0) { throw 'overwritten feedback' }
+                    } elseif ($key.message -cnotmatch 'ft of movement spent; .+ ft left this turn' -or
+                        [math]::Abs($paid - 2 * $delta) -gt .005 -or ($i -eq 0 -and [math]::Abs($paid - 2) -gt .005) -or
+                        ($i -eq 2 -and $paid -ge 2)) { throw 'missing key completion receipt' }
+                }
+            }
+            return
+        }
+        if ($Scenario -ceq 's15-formation-open') {
+            $ids = @('wings', 'recipient', 'caster' | ForEach-Object { [string](Get-RawProperty $Record $_) } | Where-Object { $_ } | Sort-Object -Unique)
+            if ($ids.Count -ne 3 -or -not $Record.wingSource -or -not $Record.spellSource -or $Record.wingSource -ceq $Record.spellSource) { throw 'missing member or source' }
+            $effects = Get-SpellArray $Record 'effects'
+            if ($null -eq $effects -or $effects.Count -ne 1) { throw 'missing cast' }
+            $effect = Get-SpellEffect $effects[0]
+            if ($null -eq $effect -or $effect.caster -cne $Record.caster -or $effect.level -ne 5 -or $effect.fromSpell -cne 'True' -or -not $effect.instance) { throw 'wrong effect' }
+            foreach ($option in 'off','on') {
+                $cell = Get-RawProperty $Record $option
+                if ((Read-FlightNumber $cell 'queuedA') -ne 1 -or (Read-FlightNumber $cell 'heldA') -ne 1 -or
+                    (Read-FlightNumber $cell 'queuedB') -ne 2 -or [math]::Abs((Read-FlightNumber $cell 'editedB') - 2.65) -ge .01) {
+                    throw "$option paused duplicate or lost replacement"
+                }
+                if ($cell.pausedPending -isnot [bool] -or !$cell.pausedPending -or
+                    (Read-FlightNumber $cell 'pausedReplacements') -ne 0 -or (Read-FlightNumber $cell 'pausedOrders') -ne 0 -or
+                    (Read-FlightNumber $cell 'pausedSearches') -ne 0 -or (Read-FlightNumber $cell 'pausedDrift') -lt 0 -or
+                    (Read-FlightNumber $cell 'pausedDrift') -ge .001) { throw "$option changed course during pause" }
+                foreach ($key in 'travel','misses') {
+                    $values = Get-SpellArray $cell $key
+                    if ($null -eq $values -or $values.Count -ne 3) { throw "$option missing $key" }
+                    foreach ($n in $values) {
+                        $distance = Read-FlightNumber ([pscustomobject]@{ metres = $n }) 'metres'
+                        if (($key -eq 'travel' -and $distance -le .4) -or ($key -eq 'misses' -and ($distance -lt 0 -or $distance -ge .5))) { throw "$option invalid $key" }
+                    }
+                }
+                if ((Read-FlightNumber $cell 'selected') -ne 3 -or (Read-FlightNumber $cell 'legs') -ne 2 -or (Read-FlightNumber $cell 'orders') -ne 4 -or
+                    (Read-FlightNumber $cell 'walker') -ne 0 -or (Read-FlightNumber $cell 'bytes') -le 0 -or
+                    [math]::Abs((Read-FlightNumber $cell 'outboundWings') - 1.37) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $cell 'outboundSpell') - 3.5) -gt .01) { throw "$option wrong party movement" }
+                foreach ($key in 'wings','spell','edited') {
+                    if ([math]::Abs((Read-FlightNumber $cell $key) - 2.65) -ge .01) { throw "$option wrong $key height" }
+                }
+            }
+            $take = Get-RawProperty $Record 'take'
+            $trail = Get-SpellArray $take 'trail'
+            $phases = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
+            if ($take.movingAtPress -isnot [bool] -or !$take.movingAtPress -or $take.pendingAfterDrag -isnot [bool] -or $take.pendingAfterDrag -or
+                (Read-FlightNumber $take 'pressOrders') -ne 0 -or (Read-FlightNumber $take 'heldOrders') -ne 0) { throw 'selection started stationary or issued movement' }
+            if ($take.box -isnot [bool] -or !$take.box -or (Read-FlightNumber $take 'dragOrders') -ne 0 -or
+                (Read-FlightNumber $take 'bytes') -le 0 -or $null -eq $trail -or $trail.Count -ne $phases.Count) { throw 'missing party take' }
+            $actors = @($Record.wings,$Record.recipient,$Record.caster)
+            $previous = -1
+            $previousClip = -1
+            $orderStart = Read-FlightNumber $trail[0] 'orders'
+            $wingsHeights = @()
+            $spellHeights = @()
+            for ($k=0; $k -lt $phases.Count; $k++) {
+                $stage = $trail[$k]
+                $frame = Read-FlightNumber $stage 'frame'
+                $film = Read-FlightNumber $stage 'clip'
+                $add = @(0,0,2,4,6,8,8,9,9,9)[$k]
+                if ($stage.stage -cne $phases[$k] -or $frame -le $previous -or $film -le $previousClip -or
+                    $film -gt (Read-FlightNumber $take 'frames') -or (Read-FlightNumber $stage 'orders') -ne ($orderStart + $add)) {
+                    throw "wrong party sequence at $k"
+                }
+                $previous = $frame
+                $previousClip = $film
+                $selected = Get-SpellArray $stage 'selected'
+                $members = Get-SpellArray $stage 'positions'
+                if (!$selected -or $selected -cnotcontains $actors[0] -or $null -eq $members -or $members.Count -ne 3) { throw 'missing member' }
+                if ($k -ge 1 -and $k -le 5) {
+                    if ($selected -cnotcontains $actors[1] -or $selected -cnotcontains $actors[2]) { throw 'box selection changed' }
+                } elseif ($selected.Count -ne 1) { throw 'wrong individual selection' }
+                for ($u=0; $u -lt 3; $u++) {
+                    $member = $members[$u]
+                    $height = Read-FlightNumber $member 'height'
+                    if ($member.id -cne $actors[$u]) { throw 'swapped actors' }
+                    if ($u -eq 2 -or ($u -eq 0 -and $k -eq 9)) {
+                        if ($height -ne 0 -or $null -ne $member.owner) { throw 'not grounded' }
+                    } elseif ($height -lt .5 -or [math]::Abs((Read-FlightNumber $member 'owner') - $height) -ge .001) { throw 'height ownership' }
+                    if ($k -eq 2 -or ($k -eq 1 -and $u -eq 0)) {
+                        $earlier = $trail[$k-1].positions[$u]
+                        $dx = (Read-FlightNumber $member 'x') - (Read-FlightNumber $earlier 'x')
+                        $dz = (Read-FlightNumber $member 'z') - (Read-FlightNumber $earlier 'z')
+                        if ($dx*$dx + $dz*$dz -le .04) { throw 'stationary member' }
+                    }
+                }
+                $wingsHeights += $members[0].height
+                $spellHeights += $members[1].height
+                if ($k -lt 4 -and ([math]::Abs($wingsHeights[$k]-1.37) -ge .01 -or [math]::Abs($spellHeights[$k]-3.5) -ge .01)) { throw 'lost level height' }
+                if ($k -ge 2 -and $k -le 5 -and (Read-FlightNumber $stage 'legs') -ne 2) { throw 'early arrival or lost leg' }
+            }
+            if ($wingsHeights[4] -le 1.37 -or $wingsHeights[4] -ge 2.65 -or $spellHeights[4] -ge 3.5 -or $spellHeights[4] -le 2.65 -or
+                [math]::Abs($wingsHeights[5]-$wingsHeights[6]) -ge .01 -or
+                $wingsHeights[7] -le $wingsHeights[6] -or $wingsHeights[7] -ge 5.65 -or
+                [math]::Abs($wingsHeights[7]-$wingsHeights[8]) -ge .001 -or
+                [math]::Abs($spellHeights[5]-$spellHeights[9]) -ge .01) { throw 'wrong change of course, Stop or landing' }
+            return
+        }
+        if ($Scenario -cne 's15-direct-open') { throw 'unknown scenario' }
+        $redirect = Get-RawProperty $Record 'redirects'
+        foreach ($flag in 'hook','continued','waitingB','waitingC','settled') {
+            $value = Get-RawProperty $redirect $flag
+            if ($value -isnot [bool] -or !$value) { throw "missing redirect $flag" }
+        }
+        if ($redirect.acceptedC -cnotmatch 'discarded=(\d+)') { throw 'missing callback count at C' }
+        $discarded = [int]$Matches[1]
+        if ($redirect.afterReplay -cnotmatch 'discarded=(\d+)' -or [int]$Matches[1] -ne $discarded + 2 -or
+            (Read-FlightNumber $redirect 'paths') -ne 4 -or (Read-FlightNumber $redirect 'orders') -ne 2 -or
+            (Read-FlightNumber $redirect 'refused') -ne 1 -or (Read-FlightNumber $redirect 'progress') -le .05 -or
+            (Read-FlightNumber $redirect 'generationB') -ge (Read-FlightNumber $redirect 'generationC') -or
+            (Read-FlightNumber $redirect 'miss') -ge .4 -or [math]::Abs((Read-FlightNumber $redirect 'height') - .5) -gt .001 -or
+            (Read-FlightNumber $redirect 'bytes') -le 0) { throw 'stale or unverified redirect' }
+        $stops = Get-SpellArray $Record 'wingsStop'
+        if ($null -eq $stops -or $stops.Count -ne 2) { throw 'missing Wings pre-acquisition stop' }
+        for ($i = 0; $i -lt 2; $i++) {
+            $r = $stops[$i]
+            $flags = @{ before=[bool]$i; after=[bool]$i; activationOwned=(!$i); grounded=$true; finished=$true; released=$true }
+            foreach ($flag in $flags.Keys) {
+                $value = Get-RawProperty $r $flag
+                if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "incorrect Wings stop $flag" }
+            }
+            if ((Read-FlightNumber $r 'submitted') -ne 1 -or (Read-FlightNumber $r 'clicks') -ne 1 -or
+                (Read-FlightNumber $r 'height') -ne 0 -or (Read-FlightNumber $r 'settlements') -ne 0) { throw 'late or duplicate Wings stop' }
+        }
+        $early = Get-SpellArray $Record 'recognition'
+        if ($null -eq $early -or $early.Count -ne 3) { throw 'missing Wings recognition window' }
+        for ($i=0; $i -lt 3; $i++) {
+            $r = $early[$i]
+            $acquire = $i -eq 2
+            foreach ($flag in 'release','activated','pending','temporary','restored','grounded','finished','before','after') {
+                $value = Get-RawProperty $r $flag
+                $expected = $flag -ne 'before' -and ($flag -ne 'after' -or $acquire)
+                if ($value -isnot [bool] -or $value -ne $expected) { throw "incorrect early Wings $flag" }
+            }
+            if ($r.action -cne @('stop','walk','acquire')[$i] -or (Read-FlightNumber $r 'elapsed') -ge 1.5 -or
+                (Read-FlightNumber $r 'hidden') -lt 2 -or (Read-FlightNumber $r 'clicks') -ne 1 -or
+                (Read-FlightNumber $r 'submitted') -ne 0 -or (Read-FlightNumber $r 'height') -ne 0 -or
+                (Read-FlightNumber $r 'settlements') -ne 0 -or (Read-FlightNumber $r 'miss') -ge .5 -or
+                ($i -eq 1 -and (Read-FlightNumber $r 'distance') -lt 2) -or
+                (Read-FlightNumber $r 'launches') -ne [int]$acquire -or
+                [math]::Abs((Read-FlightNumber $r 'peak') - .5 * [int]$acquire) -gt .001 -or
+                ($acquire -and ($r.acquired -isnot [bool] -or !$r.acquired))) { throw "early Wings launch $i failed" }
+        }
+        $native = Get-RawProperty $Record 'nativeLevel'
+        foreach ($key in 'native','optionsOff','held','groundMoveMark','groundClickMark') {
+            $value = Get-RawProperty $native $key
+            if ($value -isnot [bool] -or $value -ne ($key -cnotlike 'ground*')) { throw "native level $key" }
+        }
+        foreach ($key in 'orders','searches','pausedOrders','pausedSearches') {
+            if ((Read-FlightNumber $native $key) -ne 0) { throw "unexpected native $key" }
+        }
+        if ((Read-FlightNumber $native 'marks') -ne 1 -or (Read-FlightNumber $native 'bytes') -le 0 -or
+            (Read-FlightNumber $native 'returnOrders') -ne 1 -or (Read-FlightNumber $native 'returnSearches') -lt 1 -or
+            (Read-FlightNumber $native 'outbound') -le .75 -or (Read-FlightNumber $native 'miss') -ge .4 -or
+            (Read-FlightNumber $native 'pauseDrift') -ge .001 -or [math]::Abs((Read-FlightNumber $native 'before')-.5) -ge .001 -or
+            [math]::Abs((Read-FlightNumber $native 'after')-.5) -ge .001) { throw 'invalid native level reversal' }
+        $lines = Get-SpellArray $native 'lines'
+        if ($lines.Count -ne 17) { throw 'missing native endpoint' }
+        foreach ($n in $lines) { $null = Read-FlightNumber ([pscustomobject]@{ n=$n }) 'n' }
+        if ($lines[0] -lt 3 -or $lines[1] -ne 2 -or $lines[2] -lt 3 -or $lines[3] -ne 0 -or $lines[4] -ne 0 -or
+            [math]::Abs($lines[9]-$lines[6]-.45) -ge .001) { throw 'wrong native marker count or altitude' }
+        foreach ($axis in 0..2) {
+            if ([math]::Abs($lines[5+$axis]-$lines[11+$axis]) -ge .001 -or
+                [math]::Abs($lines[8+$axis]-$lines[14+$axis]) -ge .001 -or
+                ($axis -ne 1 -and [math]::Abs($lines[5+$axis]-$lines[8+$axis]) -ge .001)) { throw 'displaced marker' }
+        }
+        foreach ($key in 'red','pendingCaptions','sweepSearches','afterPause','ordersDuringDrag','pointerTicksSuppressed') {
+            if ((Read-FlightNumber $Record $key) -ne 0) { throw "unexpected $key" }
+        }
+        foreach ($key in 'bytes','sweepBytes','verticalBytes') { if ((Read-FlightNumber $Record $key) -le 0) { throw "missing $key" } }
+        if ((Read-FlightNumber $Record 'pointerEntries') -lt 2 -or (Read-FlightNumber $Record 'pointerBodies') -ne $Record.pointerEntries -or
+            $Record.downClaimed -isnot [bool] -or $Record.downClaimed) { throw 'original pointer did not run' }
+        if ((Read-FlightNumber $Record 'previews') -ne 0 -or (Read-FlightNumber $Record 'executionSearches') -lt 2) { throw 'unexpected path search' }
+        foreach ($name in 'below','above') {
+            $edge = Get-RawProperty $Record $name
+            $drag = $name -ceq 'above'
+            $pixels = if ($drag) { 5 } else { 3 }
+            $orders = if ($drag) { 0 } else { 1 }
+            foreach ($flag in 'pressed','drag','box','released') { if ((Get-RawProperty $edge $flag) -isnot [bool]) { throw "missing $flag" } }
+            if (!$edge.pressed -or !$edge.released -or $edge.box -or $edge.drag -ne $drag -or
+                [math]::Abs((Read-FlightNumber $edge 'pixels') - $pixels) -ge .01 -or
+                (Read-FlightNumber $edge 'beforeRelease') -ne 0 -or (Read-FlightNumber $edge 'held') -ne 0 -or
+                (Read-FlightNumber $edge 'orders') -ne $orders) { throw "wrong native resolution $name" }
+            if ($drag -and ($edge.changedSelection -isnot [bool] -or !$edge.changedSelection -or $edge.pending -isnot [bool] -or $edge.pending)) { throw 'selection loss' }
+        }
+        $sweep = Get-SpellArray $Record 'sweep'
+        if ($null -eq $sweep -or $sweep.Count -ne 36) { throw 'incomplete sweep' }
+        foreach ($tick in $sweep) {
+            if ($tick.drawn -isnot [bool] -or !$tick.drawn -or $tick.state -cne 'neutral' -or $tick.label -match 'finding|checking the route' -or
+                (Read-FlightNumber $tick 'searches') -ne 0) { throw 'unstable sweep' }
+            $guide = Get-SpellArray $tick 'guide'
+            if ($null -eq $guide -or $guide.Count -ne 10) { throw 'missing altitude guide' }
+            foreach ($i in 0..9) {
+                $sample = [pscustomobject]@{ channel = $guide[$i] }
+                $value = Read-FlightNumber $sample 'channel'
+                $low = @(0,.90,0,.10,0,.90,0,.10,.01,.01)[$i]
+                $high = @(.45,1,.50,1,.45,1,.50,1,.022,.022)[$i]
+                if ($value -lt $low -or $value -gt $high) { throw 'altitude guide is not thin and green' }
+            }
+        }
+        if ((Read-FlightNumber $Record 'orders') -ne 2 -or (Read-FlightNumber $Record 'legAtReversal') -ne 1 -or
+            (Read-FlightNumber $Record 'outbound') -le .75 -or (Read-FlightNumber $Record 'returnMiss') -ge .4) { throw 'missing reversal' }
+        if (!(Test-FlightFrameRange (Get-SpellArray $Record 'rise') 0 .5)) { throw 'missing rise' }
+        $rows = Get-SpellArray $Record 'vertical'
+        if ($null -eq $rows -or $rows.Count -ne 6) { throw 'missing orders' }
+        for ($i = 0; $i -lt 6; $i++) {
+            $r = $rows[$i]
+            $target = @(1.37,2.65,4.20)[$i % 3]
+            $from = @(.5,1.37,2.65)[$i % 3]
+            if ($r.destinations -isnot [bool] -or $r.destinations -ne ($i -ge 3) -or
+                $r.plainFree -isnot [bool] -or !$r.plainFree -or $r.ctrlFree -isnot [bool] -or !$r.ctrlFree -or
+                [math]::Abs((Read-FlightNumber $r 'pinned') - (Read-FlightNumber $r 'from')) -ge .001 -or
+                [math]::Abs((Read-FlightNumber $r 'afterWheel') - (Read-FlightNumber $r 'from')) -ge .001 -or
+                (Read-FlightNumber $r 'orders') -ne 1 -or (Read-FlightNumber $r 'beforeClick') -ne 0 -or
+                (Read-FlightNumber $r 'searches') -ne 0 -or [math]::Abs((Read-FlightNumber $r 'ready') - $target) -ge .002 -or
+                [math]::Abs((Read-FlightNumber $r 'from') - $from) -gt .01 -or
+                !(Test-FlightFrameRange (Get-SpellArray $r 'samples') $from $target)) { throw "invalid order $i" }
+            $height = Read-FlightNumber $r 'final'
+            if ($target -lt 4) {
+                if ([math]::Abs($height - $target) -gt .01) { throw 'wrong arrival' }
+            } else {
+                if ($height -le $from -or $height -ge $target - .01 -or [math]::Abs($height - (Read-FlightNumber $r 'atStop')) -ge .001 -or
+                    (Read-FlightNumber $r 'pauseDrift') -ge .001) { throw 'pause or Stop failed' }
+                $land = if ($r.destinations) { 'landOn' } else { 'landOff' }
+                $samples = Get-SpellArray $Record $land
+                if (!(Test-FlightFrameRange $samples $height 0) -or (Read-FlightNumber $samples[-1] 'height') -ne 0) { throw 'missing touchdown' }
+            }
+        }
+    } catch { "Sprint 15 evidence: $($_.Exception.Message)" }
+}
+
 function Get-SpellProblems([string] $Scenario, $Result) {
     $problems = @()
     $requested = @(Get-OptionalValue $Result @('modStack', 'requestedMods') | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_ })
@@ -4390,6 +5374,17 @@ $script:RequiredChecks = @{
         'save: independent party' = 1
         'save: settled archive' = 1
     }
+    's15-hover-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: sourced takeoff' = 1; 'save: in-place fraction' = 1; 'save: legal before request' = 1
+        'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's15-hover-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: light on' = 1; 'save: in-place high' = 1; 'save: high route blocked' = 1; 'save: in-place low' = 1
+        'save: under chandelier' = 1; 'save: resumed control' = 1; 'save: controlled landing' = 1; 'save: light off' = 1
+        'save: walk away' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
     's12-indoor-write' = [ordered]@{
         'save: sourced takeoff' = 1
         'save: roster and process' = 1
@@ -4820,6 +5815,120 @@ $script:RequiredChecks = @{
         'aim steady sampling:' = 1
         'aim steady film:' = 1
         'aim steady invalid:' = 1
+    }
+    's15-mass-baseline-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+    }
+    's15-mass-pair-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1; 'flight source:' = 1; 'mass step:' = 4
+        'save: shared site' = 1; 'save: shared airborne pair' = 1
+        'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: independent party' = 1
+        'save: shared reference before' = 1; 'save: shared reference other' = 1
+    }
+    's15-mass-pair-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
+        'save: shared move' = 2; 'save: shared land and walk' = 2
+    }
+    's15-mass-one-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
+        'save: removed just one' = 1
+        'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: independent party' = 1
+        'save: shared reference before' = 1; 'save: shared reference other' = 1
+    }
+    's15-mass-one-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
+        'save: shared move' = 1; 'save: shared land and walk' = 1
+    }
+    's15-mass-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
+    }
+    's15-mass-formation-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'shared formation:' = 2
+    }
+    's15-mass-turn-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'shared turn setup:' = 1; 'shared turn actor:' = 3; 'shared turn take:' = 1
+    }
+    's15-mass-dispel-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
+    }
+    's15-dust-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'dust setup:' = 1; 'dust cast:' = 5; 'dust end:' = 5
+    }
+    's15-pose-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'pose cast setup:' = 1; 'pose body:' = 2; 'pose view:' = 4; 'pose casting:' = 1; 'pose release:' = 2
+    }
+    's15-turn-wings-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's15-turn-wings-pilot-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's15-turn-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's15-turn-spell-pilot-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's15-formation-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'formation setup:' = 1
+        'formation off:' = 1; 'formation on:' = 1; 'formation take:' = 1
+    }
+    's15-pad-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1
+    }
+    's15-direct-open' = [ordered]@{
+        'native level:' = 1
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'vertical order:' = 6; 'vertical land:' = 2
+        'direct setup:' = 1; 'direct sweep:' = 1; 'direct press:' = 1; 'direct reversal:' = 1
     }
     's08-diagonal-open' = [ordered]@{
         'flight source:' = 1
@@ -5894,7 +7003,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
-        if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*') { $problems += @(Get-TrialTeardownProblems $Result) }
+    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or ($Scenario -like 's15-*' -and $Scenario -cin $script:SaveTrials)) { $problems += @(Get-TrialTeardownProblems $Result) }
         if ($Scenario -like 's13-air-*') { $problems += @(Get-TeardownRound4Problems $Result) }
         if ($Scenario -eq 's01a-teardown') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
@@ -5922,13 +7031,30 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
+            if ($Scenario -clike 's15-mass-*') {
+                $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
+            if ($Scenario -cin $script:SaveTrials) {
+                try { Assert-SharedSave $Scenario (Get-RawProperty $Result 'trial') $provider (Get-StageRecord $Result 'mass-cast') }
+                catch { $problems += "Shared save: $($_.Exception.Message)" }
+            }
+            if ($Scenario -cnotin $script:SaveTrials -or $Scenario -ceq 's15-mass-pair-write') {
+                $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
+            }
+            }
+        elseif ($Scenario -clike 's15-hover-*') {
+            $problems += @(Get-DirectMovementProblems $Scenario (Get-RawProperty $Result 'trial'))
+        }
+            elseif ($Scenario -like 's15-*') {
+                $stage = if ($Scenario -ceq 's15-pad-open') { 'direct-pad' } elseif ($Scenario -ceq 's15-dust-open') { 'dust' } elseif ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
+                $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))
+            }
             if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }
         # The frozen S13 upgrade inputs predate the settings field. Their
         # exact archive, commit, receipt and binaries are pinned separately.

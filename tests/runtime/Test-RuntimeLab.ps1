@@ -3121,6 +3121,597 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+function New-OppositeEdits([bool] $Pad) {
+    $length = if ($Pad) { 0 } else { 3 }
+    $inputName = if ($Pad) { 'D-pad' } else { 'Ctrl' }
+    foreach ($i in 0,1) {
+        [pscustomobject]@{ input=$inputName; owner='RiseOrDescent'; turn=($i+1); from=@(2,4)[$i]; outTarget=@(4,2)[$i]
+            frame=10; revisedFrame=12; readTime=.21; shown=3; held=@(3.1,2.9)[$i]; confirmed=@(3.1,2.9)[$i]
+            first=($length+1+$i); approved=($length+1.1*($i+1)); paid=($length+1.1*($i+1)); route=$length; walk=$length
+            request=[pscustomobject]@{delay=1};confirm=[pscustomobject]@{delay=1}; allowed=$true; revised=$true; sameFlight=$true
+            sameTurn=$true; landed=$true; pilot=$false; destination=$Pad; partial=@(2.2,1.1)[$i]; heldDebit=0
+            earlySettlements=0;handoffCount=1;settlements=2;orders=2;rolls=0;height=@(2,4)[$i];target=@(2,4)[$i];miss=0 }
+    }
+}
+
+Test-Case 'Sprint 15 checks panel and destination controller motion, layer release and stick preview counts' {
+    param($lab)
+    function Pad-Samples($mid,$end) {
+        @([pscustomobject]@{ frame=1; height=$mid; owner=$mid; entity=$mid; view=$mid; drift=0 },
+          [pscustomobject]@{ frame=2; height=$end; owner=$end; entity=$end; view=$end; drift=0 })
+    }
+    $record = [pscustomobject]@{tier='injected-rewired-action-read'; hook=$null; bytes=123}
+    foreach ($mode in 'off','on') {
+        $enabled = $mode -eq 'on'
+        $target = if ($enabled) { 2.47 } else { 2.37 }
+        Add-Member -InputObject $record -NotePropertyName $mode -NotePropertyValue ([pscustomobject]@{
+            destination=$enabled; open=$true; closed=$true; legs=0; orders=[int]$enabled; requests=0; verticalMoves=0
+            planned=.5; risen=.5; initial=1.37; before=1.37; target=$target; arrived=$target; final=0
+            rise=(Pad-Samples .25 .5); climb=(Pad-Samples 2 $target); landing=(Pad-Samples 1 0)
+            sweep=0; stationary=1; reads=12; preview=$true; distance=3.5; allOrders=2; allRequests=2; miss=.1; travel=3.4; continuous=0; height=$target
+        })
+    }
+        foreach ($name in 'upLand','downLand') {
+            $at = if ($name -ceq 'upLand') { 3 } else { 2 }
+            Add-Member -InputObject $record.on -NotePropertyName $name -NotePropertyValue ([pscustomobject]@{
+                open=$true; launch=$true; command=$true; released=$true; from=2.5
+                shown=[pscustomobject]@{frame=7; height=$at}; press=[pscustomobject]@{frame=8; height=$at; game=1}
+                end=[pscustomobject]@{height=0; game=2}; path=(Pad-Samples 1 0)
+            })
+        }
+    Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
+    Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
+        [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=.25
+            sweep=0;requests=@(1,0,1)[$_];advance=.75;oldMiss=4;owner='PendingLeg';movement=2;orders=@(2,2,1)[$_]
+            target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=0;markDrift=0;miss=@(.1,.75,4)[$_]
+            reply=[pscustomobject]@{delay=1;advance=.05}} })
+    Add-Member -InputObject $record -NotePropertyName combat -NotePropertyValue @(0,1 | ForEach-Object {
+        $at = @(2.5,1.5)[$_]
+        [pscustomobject]@{turn=($_+2);launch=$true;key=$true;allowed=$true;next=$true;sameTurn=$true;released=$true
+            paused=[bool]$_;pending=[bool]$_;owner='RiseOrDescent';originRadius=20;offset=0;column=0;movement=0
+            start=.5;shown=1;press=@(1.05,1)[$_];top=2;target=2;drift=0;debit=0;spent=3;orders=1;settlements=2;rolls=0;path=(Pad-Samples 1.5 2)
+            direction=@('up','down')[$_];shownLand=[pscustomobject]@{frame=10;height=$at};pressLand=[pscustomobject]@{frame=11;height=$at;game=10}
+            preLandPaid=@(1,.5)[$_];totalPaid=@(3.5,2)[$_];landSettlements=2;end=[pscustomobject]@{height=0;game=11};landing=(Pad-Samples 1 0)}
+    })
+    Add-Member -InputObject $record -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $true)
+    $valid = @(Get-DirectMovementProblems 's15-pad-open' $record)
+    Assert-That ($valid.Count -eq 0) "synthetic controller control failed $valid"
+    foreach ($change in @({ $bad.off.closed=$false }, { $bad.off.landing[0].height=0 }, { $bad.on.rise[0].entity=0 },
+        { $bad.opposite[0].heldDebit=.01 }, { $bad.opposite[1].confirmed=2.8 }, { $bad.opposite[0].rolls=1 },
+        { $bad.opposite[0].approved=1 }, { $bad.opposite[1].partial=0 }, { $bad.opposite[1].sameFlight=$false },
+        { $bad.on.redirects[0].requests=0 }, { $bad.on.redirects[0].reply.delay=0 }, { $bad.on.redirects[1].column=.6 },
+        { $bad.on.redirects[1].oldActive=$false }, { $bad.on.redirects[2].orders=2 }, { $bad.on.redirects[0].markDrift=.6 },
+        { $bad.combat[0].originRadius=0 }, { $bad.combat[1].debit=.2 }, { $bad.combat[1].pending=$false },
+        { $bad.combat[0].landSettlements=1 }, { $bad.combat[0].preLandPaid=0 }, { $bad.combat[1].totalPaid=3 },
+            { $bad.on.upLand.press.height=3.1 }, { $bad.on.downLand.released=$false }, { $bad.on.upLand.shown.frame=8 },
+        { $bad.on.target=2.37 }, { $bad.on.verticalMoves=1 }, { $bad.on.sweep=1 }, { $bad.on.stationary=2 }, { $bad.on.travel=0 },
+        { $bad.on.allOrders=3 }, { $bad.on.continuous=1 }, { $bad.on.height=2 }, { $bad.tier='physical' })) {
+        $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-DirectMovementProblems 's15-pad-open' $bad).Count -gt 0) "controller accepted $change"
+    }
+}
+
+Test-Case 'Sprint 15 distinguishes Glitterdust inclusion from a successful save and requires baseline effects' {
+    param($lab)
+    $record = [pscustomobject]@{ name='Glitterdust'; guid='ce7dad2b25acf85429b6c9550787b2d9'; radius=3.048; subject='a'; control='b'; samples=@() }
+    foreach ($k in 0..4) {
+        $take = [pscustomobject]@{ case=@('floor','low','high','overhead','raised')[$k]; result='Success'; height=@(0,2,2.5,3.5,3.5)[$k]
+            selections=1; anchorUnit=$false; appliedFrame=6; resolvedFrame=5; contextTarget=@(1,0,2)
+            requested=@(1,0,2); chosen=@(1,0,2); resolved=@(1,0,2); attempted=@('a'); applied=@('a'); buffs=@('dust')
+            saves=@([pscustomobject]@{ who='a'; passed=$true }); units=@() }
+        foreach ($id in 'a','b') {
+            $take.units += [pscustomobject]@{ id=$id; feet=@(3,0,2); eye=@(3,1,2); afterFeet=@(3,0,2); corpulence=.5
+                space=2; mechanics=2; preview=$true; los=$true; beforeBlind=$false; afterBlind=$false; effects=@('dust') }
+        }
+        $record.samples += $take
+    }
+    $valid = @(Get-DirectMovementProblems 's15-dust-open' $record)
+    Assert-That ($valid.Count -eq 0) "successful save was misclassified $valid"
+    foreach ($change in @({ $bad.samples[0].units[0].effects=@() }, { $bad.samples[2].resolved=$null }, { $bad.samples[4].selections=0 },
+        { $bad.samples[1].saves=$null }, { $bad.samples[4].units[0].preview=$null }, { $bad.samples[3].height=0 })) {
+        $bad = $record | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-DirectMovementProblems 's15-dust-open' $bad).Count -gt 0) "accepted $change"
+    }
+}
+
+Test-Case 'Sprint 15 checks each real cast receipt against its resources, sibling bindings and loss samples' {
+    param($lab)
+    $ability = 'e0b0e5601bd3402fb2025ba9935c2fb6'
+    $learn = [pscustomobject]@{ selected=$true; listLevel=7; massChoices=@($ability) }
+    $record = [pscustomobject]@{
+        provider=$false; baseline=$false; override=$false; prepared=$true; cancelActed=$false; request='requested'
+        ability=$ability; action='Standard'; targets='Ally'; radius=30; range='Close'; wizard=@($learn); sorcerer=@($learn)
+        level=13; spontaneousLevel=14; spontaneousUses=2; before=1; afterCancel=1; after=0; result='Success'; initialEffects=0; cancelEffects=0
+        actors=@('a','b'); caster='w'; excluded='c'; excludedMetres=15; recipients=@(); steps=@(); diceInstalled=$true; forced=2
+        loss=@(@(1,1.5,3.5,$false,$false),@(2,1,3,$true,$true),@(3,0,0,$false,$false))
+        afterA=0; afterB=0; barA=$null; barB=$null; shortened=$true
+    }
+    foreach ($i in 0,1) {
+        $id = $record.actors[$i]
+        $record.recipients += [pscustomobject]@{ id=$id; owner=$id; ability=$ability; caster='w'; level=13; instance=($i+1)
+            seconds=7799; end=8000; stacking='Replace'; buff='4b06cfe9f2484ec0973658834ffd4a2c'; active=$true; spell=$true
+            dispel=$true; grounded=$true; recognized=$true; bar='Fly'; x=($i*2); y=0; z=0 }
+    }
+    foreach ($i in 0..3) {
+        $record.steps += [pscustomobject]@{ id=@('a','b','a','a')[$i]; click=@('a|TakeOff|','b|TakeOff|','a|Land|','a|TakeOff|')[$i]
+            a=@(1.5,1.5,0,1.5)[$i]; b=@(0,3.5,3.5,3.5)[$i]; bound0=@(1,1,0,1)[$i]; bound1=@(0,2,2,2)[$i]; bar0='Fly'; bar1='Fly' }
+    }
+    $valid = @(Get-SharedCastProblems 's15-mass-open' $record $false)
+    Assert-That ($valid.Count -eq 0) "synthetic control failed $valid"
+    foreach ($change in @({ $bad.after=-1 }, { $bad.steps[1].b=1.5 }, { $bad.steps[2].a=1.5 }, { $bad.recipients[1].owner='a' },
+        { $bad.recipients[1].seconds=0 }, { $bad.steps[3].bound0=9 }, { $bad.recipients=$bad.recipients[0..0] },
+        { $bad.loss[1][4]=$false }, { $bad.recipients[0].x=-7.2 }, { $bad.afterCancel=0 }, { $bad.recipients[0].instance=2 })) {
+        $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-SharedCastProblems 's15-mass-open' $bad $false).Count -gt 0) "accepted $change"
+    }
+    $group = $record | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+    foreach ($mode in 'off','on') {
+        $cell = [pscustomobject]@{ destination=($mode -eq 'on'); bytes=100; stages=@(); slots=@() }
+        Add-Member -InputObject $group -NotePropertyName $mode -NotePropertyValue $cell
+        foreach ($j in 0..2) { $cell.slots += [pscustomobject]@{x=5; z=$j} }
+        foreach ($i in 0..5) {
+            $row = [pscustomobject]@{
+                stage=@('ready','outbound','redirect','stop','still','recovered')[$i]; frame=$i+1
+                orders=@(0,2,4,4,4,6)[$i]; legs=@(0,2,2,0,0,0)[$i]; waiting=$false; members=@(); selected=@('a','b','w')
+            }
+            if ($i -eq 2) { $row.selected=@('w') }
+            foreach ($j in 0..2) {
+                $row.members += [pscustomobject]@{
+                    id=@('a','b','w')[$j]; x=@(0,2,1,1,1,5)[$i]; z=$j; height=@(1.5,3.5,0)[$j]
+                    owner=@(1.5,3.5,$null)[$j]; binding=@(1,2,0)[$j]; bar='Fly'; walking=$false
+                }
+            }
+            $cell.stages += $row
+        }
+    }
+    $valid = @(Get-SharedCastProblems 's15-mass-formation-open' $group $false)
+    Assert-That ($valid.Count -eq 0) "synthetic group control failed $valid"
+    foreach ($change in @({ $bad.on.stages[2].members[1].x=3 }, { $bad.off.stages[1].members[2].x=0 },
+        { $bad.off.stages[2].selected=@('a','b','w') }, { $bad.on.stages[4].members[1].binding=1 },
+        { $bad.on.stages[5].members[1].height=1.5 }, { $bad.off.stages[4].members[0].x=2 },
+        { $bad.on.stages[4].members[2].walking=$true }, { $bad.off.stages[3].legs=1 },
+        { $bad.on.slots[2].z=1; $bad.on.stages[5].members[2].z=1 })) {
+        $bad = $group | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-SharedCastProblems 's15-mass-formation-open' $bad $false).Count -gt 0) "accepted $change"
+    }
+    $priced = $record | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+    Add-Member -InputObject $priced -NotePropertyName bytes -NotePropertyValue 2000
+    Add-Member -InputObject $priced -NotePropertyName turns -NotePropertyValue @()
+    function Turn-State($turn,$spent,$count) {
+        [pscustomobject]@{ turn=$turn; ownTurn=$true; sameTurn=$true; standard=$true
+            settlements=$count; remainingSeconds=(6-$spent/3); moveCooldown=($spent/3); lastSettlement='movement' }
+    }
+    foreach ($i in 0..2) {
+        $actor = @(1,0,1)[$i]
+        $other = @(1.5,4.5,0)[$i]
+        $from = @(3.5,1.5,4.5)[$i]
+        $end = @(4.5,0,3.5)[$i]
+        $r = [pscustomobject]@{
+            id=$record.actors[$actor]; other=$record.actors[1-$actor]; from=$from; final=$end; peerBefore=$other; otherFinal=$other
+            speed=3; effect=($actor+1); command=@('ascend','land','descend')[$i]; legs=0; afterB=2; accepted=$true
+            before=(Turn-State ($i+1) 0 $i); after=(Turn-State ($i+1) @(2,.25,.5)[$i] ($i+1)); samples=@()
+            barA=($i -eq 0); barB='Fly'; afterA=@(1,0,0)[$i]
+        }
+        $heights = if ($i -eq 0) { 4,4.5 } elseif ($i -eq 1) { 1.2,1,.5,0 } else { 4,3.5 }
+        foreach ($h in $heights) {
+            $spent = if ($i -eq 0) { ($h-$from)*2 } elseif ($i -eq 1) { [math]::Min(.25,($from-$h)*.5) } else { ($from-$h)*.5 }
+            $r.samples += [pscustomobject]@{ frame=($r.samples.Count+1); delta=.02; height=$h; owner=$h; view=$h; entity=$h; drift=0
+                other=$other; peerEffect=@(1,2,0)[$i]; remaining=(6-$spent/3); protected=($i -eq 1 -and $h -lt 1) }
+        }
+        $priced.turns += $r
+    }
+    Add-Member -InputObject $priced.turns[1] -NotePropertyMembers @{
+        drifting=$true; orderRefused=$true; report='A|Dispelled|'; atLoss=1; lossFrame=2; sameFrame=1
+        beforeLoss=(Turn-State 2 .25 1); atSettlement=(Turn-State 2 .25 2)
+        rules=@([pscustomobject]@{ instance=1; initiator='w'; target='a'; frame=2; resolved=$true; success=$true })
+    }
+    $valid = @(Get-SharedCastProblems 's15-mass-turn-open' $priced $false)
+    Assert-That ($valid.Count -eq 0) "shared turn control failed $valid"
+    foreach ($change in @({ $bad.turns[0].after.settlements=2 }, { $bad.turns[2].before.turn=1 },
+        { $bad.turns[1].after.remainingSeconds=4 }, { $bad.turns[1].rules[0].instance=2 }, { $bad.turns[1].sameFrame=0 },
+        { $bad.turns[1].samples[2].protected=$false }, { $bad.turns[1].samples[1].other=0 }, { $bad.turns[1].afterB=1 },
+        { $bad.turns[2].after.moveCooldown=0 }, { $bad.turns[0].samples[0].remaining=6 }, { $bad.turns[1].atSettlement.lastSettlement='' })) {
+        $bad = $priced | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-SharedCastProblems 's15-mass-turn-open' $bad $false).Count -gt 0) "turn verdict accepted $change"
+    }
+    $record.provider = $true
+    $record.ability = 'fc8b00640b5d409abce2f12678e9a9ac'
+    $learn.massChoices = @($record.ability)
+    foreach ($u in $record.recipients) { $u.ability=$record.ability; $u.buff='bc91b41bb7ff4e7b886dc96c171dd5fb' }
+    $record.loss = @(@(1,1.5,3.5,$false,$false),@(2,1,3.5,$true,$false),@(3,0,3.5,$false,$false))
+    $record.afterB = 2
+    $record.barB = 'Fly'
+    $rule = [pscustomobject]@{ resolved=$true; success=$true; instance=1; target='a'; initiator='w' }
+    Add-Member -InputObject $record -NotePropertyName attempts -NotePropertyValue @([pscustomobject]@{ boundRule=$rule })
+    $valid = @(Get-SharedCastProblems 's15-mass-dispel-open' $record $true)
+    Assert-That ($valid.Count -eq 0) "synthetic provider failed $valid"
+    $rule.instance = 2
+    Assert-That (@(Get-SharedCastProblems 's15-mass-dispel-open' $record $true).Count -gt 0) 'accepted a dispel of B'
+    $record.request = $null
+    $record.baseline = $true
+    foreach ($u in $record.recipients) { $u.bar=$null; $u.recognized=$false }
+    $valid = @(Get-SharedCastProblems 's15-mass-baseline-open' $record $true)
+    Assert-That ($valid.Count -eq 0) "synthetic baseline failed $valid"
+    $record.recipients[0].recognized = $true
+    Assert-That (@(Get-SharedCastProblems 's15-mass-baseline-open' $record $true).Count -gt 0) 'credited a baseline that grants flight'
+}
+
+    Test-Case 'Sprint 15 reads different bodies and views and requires a rendered change of posture' {
+        param($lab)
+        $record = [pscustomobject]@{ takes = @(); castBytes = 555; sawCast = $true; castWhileAirborne = 'Success' }
+        foreach ($body in 'melee','wizard') {
+            foreach ($angle in 'side','oblique') {
+                $frames = @(1..3 | ForEach-Object { [pscustomobject]@{ phase = 'travel'; step = .05; inclination = 62 } })
+                $frames += [pscustomobject]@{ phase = 'stop'; step = 0; inclination = 6 }
+                $record.takes += [pscustomobject]@{ body = $body; angle = $angle; samples = $frames; frames = 4; bytes = 100 }
+            }
+        }
+        $problems = @(Get-DirectMovementProblems 's15-pose-open' $record)
+        Assert-That ($problems.Count -eq 0) "valid synthetic views failed $problems"
+        foreach ($change in @({ $bad.takes[0].angle = 'oblique' }, { $bad.takes[3].samples[0].inclination = 3 },
+            { $bad.sawCast = $false }, { $bad.takes[1].samples[3].inclination = 68 })) {
+            $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-pose-open' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
+    Test-Case 'Sprint 15 compares a complete turn with the requested source prices and roll counts' {
+        param($lab)
+        function New-TurnHeight($index,$h) {
+            [pscustomobject]@{ frame = $index; height = $h; owner = $h; view = $h; entity = $h; drift = 0 }
+        }
+        foreach ($source in 'wings','spell') {
+            foreach ($pilot in $true,$false) {
+                $scenario = 's15-turn-' + $source + $(if ($pilot) { '-pilot' }) + '-open'
+                $spell = $source -eq 'spell'
+                $row = [pscustomobject]@{ spell = $spell; pilot = $pilot; bytes = 500; charges = @() }
+                $fees = 3.048 * [int]$pilot
+                Add-Member -InputObject $row -NotePropertyName reverse -NotePropertyValue ([pscustomobject]@{
+                    destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true
+                    outbound=2; shortOfOld=3.95; first=(4+$fees); approved=(4.05+$fees); charged=(4+$fees); returnFees=$fees; returnWalk=4
+                    request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
+                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
+                })
+                if (!$spell -and !$pilot) {
+                    Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
+                    foreach ($sample in 'inTime','late','untaken') {
+                        $accept = $sample -eq 'inTime'
+                        Add-Member -InputObject $row -NotePropertyName $sample -NotePropertyValue ([pscustomobject]@{
+                            owner='NativeWalk';destination=$false;pilot=$false;outboundCtrl=$false;outboundPlayer=$true;outboundLegs=0
+                            shown=$true;oldActive=$true;revised=$true;sameTurn=$true;landed=$true;outbound=2;shortOfOld=5.95
+                            waiting=$true; pending=$false;resumeCommand=$true;complete=($sample -eq 'late');retryEligible=$true
+                            request=[pscustomobject]@{delay=1;advance=.05};confirm=[pscustomobject]@{delay=1;advance=0}
+                            first=4;approved=4.05;target=1.5;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0
+                            orders=[int]$accept;settlements=[int]$accept;miss=.05;bytes=190;returnFees=0;returnWalk=2;charged=(2+2.05*[int]$accept)
+                            deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept)
+                        })
+                    }
+                }
+                $start = 18
+                $from = 1.25
+                foreach ($target in 3.5,4,0) {
+                    $cost = if ($target -gt 0) { 2 * ($target - $from) } elseif ($spell) { 2 } else { 4 }
+                    $row.charges += [pscustomobject]@{ from = $from; final = $target; searches = 0; settlements = 1; sameTurn = $true
+                        rolled = [int]($target -gt 0 -and $pilot); before = $start; after = $start - $cost; quote = $cost
+                        samples = @((New-TurnHeight 1 (($from + $target) / 2)), (New-TurnHeight 2 $target)) }
+                    $from = $target
+                    $start -= $cost
+                }
+                if (!$spell) {
+                    Add-Member -InputObject $row -NotePropertyName low -NotePropertyValue ([pscustomobject]@{
+                        sameTurn=$true;land=$true;grounded=$true;changeSpeed=$pilot;inside=(New-TurnHeight 1 .25);partial=.25
+                        before=(.5+5*[int]$pilot);left=(5*[int]$pilot);external=(.05*[int](!$pilot));speed=3;changed=(3+.5*[int]$pilot)
+                        settlements=1;walk=0;path=@((New-TurnHeight 2 .25),(New-TurnHeight 3 0))
+                    })
+                }
+                $external = .1 * [int]($spell -and !$pilot)
+                $moving = [pscustomobject]@{
+                    wings=$true; exact=$true; sameTurn=$true; sameSource=$true; delayInstalled=$true; shown=$true; land=$true; grounded=$true
+                    speed=6; genericSpeed=3; spellFeet=60; first=.1; spell=$spell; bound='one'; click='a|TakeOff|OK'
+                    takeoffTime=(.5/6); takeoffSettlements=1; height=.5; launch=@((New-TurnHeight 1 .1),(New-TurnHeight 2 .5))
+                    handoff=2; shownHeight=1.5; releasedHeight=1.8; delayHeight=1.6; redirectRolls=0; withheld=1; quoted=3.4
+                    previews=1; target=4.5; verticalPaid=3; settlements=1; orders=2; order='a|MoveOnly|moving'; miss=.1; final=2
+                    budget=[pscustomobject]@{
+                        external=$external;walkMetres=3.3;chargedMetres=(6.3+$external);expectedMetres=(6.3+$external)
+                        start=[pscustomobject]@{frame=1;turn=21;flight=4;source='one';speed=6;balance=6;moved=0;bends=0;height=.5}
+                        swap=[pscustomobject]@{frame=2;turn=21;flight=4;source='one';speed=6;balance=5.48;moved=.02;bends=0;height=2}
+                        end=[pscustomobject]@{frame=8;turn=21;flight=4;source='one';speed=6;balance=(4.95-$external/6);moved=.55;bends=0;height=2}
+                    }
+                    travel=@()
+                    keys=@()
+                }
+                $moving.travel = @($moving.budget.swap.PSObject.Copy(),$moving.budget.end.PSObject.Copy())
+                $moving.travel[1].frame=7
+                Add-Member -InputObject $moving.travel[0] -NotePropertyName miss -NotePropertyValue 3.4
+                Add-Member -InputObject $moving.travel[1] -NotePropertyName miss -NotePropertyValue .1
+                foreach ($case in 'complete','newer','stop') {
+                    $delta = @{complete=1;newer=-1;stop=.5}[$case]
+                    $message = if ($case -eq 'newer') { 'already on the way' } else { '6.6 ft of movement spent; 9.9 ft left this turn' }
+                    $moving.keys += [pscustomobject]@{ case=$case; external=(.1 * [int]($case -eq 'stop')); from=2; end=(2+$delta); paid=[math]::Abs(2*$delta); left=3; sameTurn=$true
+                        settlements=1; later=$message; message=$message }
+                }
+                if ($spell) {
+                    $loss = if ($pilot) {
+                        [pscustomobject]@{ sameTurn=$true; success=$true; released=$true; click='A|TakeOff|ok'; submitted=1; at=0; peak=0; paid=0 }
+                    } else {
+                        [pscustomobject]@{ sameTurn=$true; success=$true; released=$true; bound='one'; descending=$true; at=1.2; during=1; from=2
+                            slot=[pscustomobject]@{iconIsSpells=$true;type='FlyCommandSlot'}; shown='drifting down'; click='A|Busy|drifting down'; after=$null
+                            settlements=1; paid=.4; finalPaid=.4; path=@((New-TurnHeight 1 .5),(New-TurnHeight 2 0)) }
+                    }
+                    Add-Member -InputObject $moving -NotePropertyName loss -NotePropertyValue $loss
+                }
+                Add-Member -InputObject $row -NotePropertyName moving -NotePropertyValue $moving
+                $problems = @(Get-DirectMovementProblems $scenario $row)
+                Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
+                # Corrupt every corresponding balance coherently, including the overlap frame.
+                foreach ($factor in 0,1,2) {
+                    $bad = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                    $ledger=$bad.moving.budget
+                    $cost=3+$external+$factor*3.3
+                    $ledger.end.balance=6-$cost/6
+                    $ledger.chargedMetres=$cost
+                    $bad.moving.travel[1].balance=$ledger.end.balance
+                    $ledger.swap.balance=5.5-$factor*.02
+                    $bad.moving.travel[0].balance=$ledger.swap.balance
+                    $result=@(Get-DirectMovementProblems $scenario $bad)
+                    if (($result.Count -eq 0) -ne ($factor -eq 1)) {throw "factor $factor incorrectly verified"}
+                }
+                if (!$spell -and !$pilot) {
+                    foreach ($change in @({ $bad.opposite[0].request.delay=0 }, { $bad.opposite[1].confirm.delay=0 },
+                        { $bad.inTime.outboundCtrl=$true }, { $bad.inTime.outboundLegs=1 }, { $bad.inTime.owner='PendingLeg' },
+                        { $bad.inTime.charged+=.01 }, { $bad.inTime.height=.5 }, { $bad.late.orders=1 },
+                        { $bad.late.complete=$false }, { $bad.late.answer=1.49 }, { $bad.late.rolls=1 },
+                        { $bad.late.resumed=0 }, { $bad.untaken.requests=2 }, { $bad.untaken.retryEligible=$false },
+                        { $bad.untaken.pending=$true }, { $bad.untaken.resumeCommand=$false },
+                        { $bad.opposite[0].walk=0 }, { $bad.opposite[1].paid+=.01 }, { $bad.opposite[0].earlySettlements=1 },
+                        { $bad.opposite[0].handoffCount=2 }, { $bad.opposite[1].settlements=1 }, { $bad.opposite[1].readTime=0 })) {
+                        $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+                        & $change
+                        Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"
+                    }
+                }
+                if ($pilot) {
+                    $bent = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                    foreach ($frame in @($bent.moving.budget.swap,$bent.moving.budget.end) + $bent.moving.travel) {
+                        $frame.bends=1.524
+                        $frame.balance-=1.524/6
+                    }
+                    $bent.moving.quoted+=1.524
+                    $bent.moving.budget.chargedMetres+=1.524
+                    $bent.moving.budget.expectedMetres+=1.524
+                    Assert-That (@(Get-DirectMovementProblems $scenario $bent).Count -eq 0) 'one bend at handoff counted twice'
+                }
+                foreach ($change in @({ $bad.charges[2].settlements = 2 }, { $bad.charges[0].rolled++ },
+                    { $bad.reverse.oldActive=$false }, { $bad.reverse.shortOfOld=0 }, { $bad.reverse.earlyRolls=1 },
+                    { $bad.reverse.request.delay=0 }, { $bad.reverse.confirm.advance=.05 }, { $bad.reverse.orders=3 },
+                    { $bad.reverse.heldDebit=.02 }, { $bad.reverse.rolls++ }, { $bad.reverse.returnFees+=1.524 },
+                    { if (!$spell) { $bad.low.left+=.2 } else { $bad.moving.budget.end=$null } },
+                    { if (!$spell) { $bad.low.external=.2 } else { $bad.moving.budget.swap.turn++ } },
+                    { if (!$spell) { $bad.low.path[1].height=.2 } else { $bad.moving.budget.end.speed++ } },
+                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.1; $bad.reverse.charged+=.1 },
+                    { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
+                    { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
+                    { $bad.moving.budget.end.balance=5.5 }, { $bad.moving.budget.end.balance=4.4 },
+                    { $bad.moving.budget.end=$null }, { $bad.moving.budget.end.turn++ }, { $bad.moving.budget.end.moved=0 },
+                    { $bad.moving.budget.swap.source='two' }, { $bad.moving.travel[1].speed=3 }, { $bad.moving.travel[1].flight++ },
+                    { $bad.moving.budget.swap.moved=0 }, { $bad.moving.budget.external=.2 }, { $bad.moving.budget.end.bends+=1.524 },
+                    { $bad.moving.budget.start.frame=2 }, { $bad.moving.travel[1].balance=5.6 }, { $bad.moving.quoted=4 },
+                    { $bad.moving.travel[1].height=4.5 }, { $bad.moving.sameSource=$false }, { $bad.moving.withheld=0 },
+                    { $bad.moving.releasedHeight=$bad.moving.delayHeight },
+                    { if (!$spell) { $bad.moving.orders=3 } elseif ($pilot) { $bad.moving.loss.paid=.01 } else { $bad.moving.loss.finalPaid=1 } },
+                    { if (!$spell) { $bad.moving.settlements=0 } elseif ($pilot) { $bad.moving.loss.peak=.5 } else { $bad.moving.loss.click=$null } },
+                    { if ($pilot) { $bad.moving.previews=0 } else { $bad.moving.keys[1].message='earlier' } },
+                    { if ($pilot) { $bad.moving.miss=2 } else { $bad.moving.keys[2].paid=2 } },
+                    { $bad.charges[1].before++ }, { $bad.charges[2].after-- }, { $bad.charges[0].sameTurn = $false })) {
+                    $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+                    & $change
+                    Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"
+                }
+            }
+        }
+    }
+
+    Test-Case 'Sprint 15 replays the pointer, sweep, fractional orders, stop height and touchdown measurements' {
+        param($lab)
+        function New-DirectFrame($i,$h) {
+            [pscustomobject]@{ frame = $i; height = $h; owner = $h; view = $h; entity = $h; drift = 0 }
+        }
+        $row = [pscustomobject]@{ red = 0; pendingCaptions = 0; sweepSearches = 0; afterPause = 0; ordersDuringDrag = 0
+            pointerTicksSuppressed = 0; bytes = 600; sweepBytes = 400; verticalBytes = 100; pointerEntries = 10; pointerBodies = 10; downClaimed = $false
+            orders = 2; legAtReversal = 1; outbound = 2; returnMiss = .3; rise = @((New-DirectFrame 1 .25),(New-DirectFrame 2 .5))
+        nativeLevel = [pscustomobject]@{ optionsOff=$true; native=$true; held=$true; groundMoveMark=$false; groundClickMark=$false
+            orders=0; searches=0; marks=1; bytes=44; pausedOrders=0; pausedSearches=0; returnOrders=1; returnSearches=1
+            outbound=1.8; miss=.3; pauseDrift=0; before=.5; after=.5; lines=@(24,2,24,0,0,2,.05,4,2,.5,4,2,.05,4,2,.5,4) }
+            previews = 0; executionSearches = 2
+            below = [pscustomobject]@{ pixels = 3; pressed = $true; released = $true; drag = $false; box = $false; beforeRelease = 0; held = 0; orders = 1 }
+            above = [pscustomobject]@{ pixels = 5; pressed = $true; released = $true; drag = $true; box = $false; beforeRelease = 0; held = 0; orders = 0; changedSelection = $true; pending = $false }
+            recognition = @('stop','walk','acquire' | ForEach-Object { [pscustomobject]@{action=$_;before=$false;release=$true;hidden=3;activated=$true
+                pending=$true;temporary=$true;restored=$true;elapsed=.2;clicks=1;submitted=0;height=0;settlements=0;miss=.1;distance=2.9
+                launches=[int]($_ -eq 'acquire');peak=(.5*[int]($_ -eq 'acquire'));after=($_ -eq 'acquire');acquired=$true;grounded=$true;finished=$true} })
+            wingsStop = @(0,1 | ForEach-Object { [pscustomobject]@{before=[bool]$_; after=[bool]$_; activationOwned=(!$_)
+                grounded=$true; finished=$true; released=$true; submitted=1; clicks=1; height=0; settlements=0 } })
+            redirects=[pscustomobject]@{hook=$true; continued=$true; waitingB=$true; waitingC=$true; settled=$true; paths=4; orders=2
+                refused=1; progress=.45; generationB=3; generationC=4; miss=.2; height=.5; bytes=100; acceptedC='discarded=2'; afterReplay='discarded=4'}
+            sweep = @(1..36 | ForEach-Object { [pscustomobject]@{ drawn = $true; label = ''; state = 'neutral'; searches = 0; guide = @(.28,1,.39,.5,.28,1,.39,.5,.018,.018) } }); vertical = @()
+            landOn = @((New-DirectFrame 1 1.4),(New-DirectFrame 2 0)); landOff = @((New-DirectFrame 1 1.6),(New-DirectFrame 2 0)) }
+        foreach ($option in $false,$true) {
+            $from = .5
+            foreach ($target in 1.37,2.65,4.2) {
+                $endpoint = if ($target -gt 4) { 3.6 } else { $target }
+                $row.vertical += [pscustomobject]@{ from = $from; destinations = $option; orders = 1; beforeClick = 0
+                    plainFree = $true; ctrlFree = $true; pinned = $from; afterWheel = $from
+                    searches = 0; ready = $target; final = $endpoint; atStop = $endpoint; pauseDrift = 0
+                    samples = @((New-DirectFrame 1 ($from + .2)),(New-DirectFrame 2 $endpoint)) }
+                $from = $endpoint
+            }
+        }
+        $problems = @(Get-DirectMovementProblems 's15-direct-open' $row)
+        Assert-That ($problems.Count -eq 0) "valid synthetic flight failed $problems"
+        foreach ($change in @({ $bad.sweep[3].searches = 1 }, { $bad.pointerBodies = 0 }, { $bad.vertical[1].samples = @() },
+            { $bad.recognition[0].peak=.1 }, { $bad.recognition[0].submitted=1 }, { $bad.recognition[1].after=$true },
+            { $bad.recognition[1].distance=0 }, { $bad.recognition[2].launches=2 }, { $bad.recognition[2].restored=$false },
+            { $bad.wingsStop[0].after=$true }, { $bad.wingsStop[1].after=$false }, { $bad.wingsStop[0].submitted=0 },
+            { $bad.redirects.afterReplay='discarded=3' }, { $bad.redirects.progress=0 }, { $bad.redirects.generationC=3 },
+            { $bad.redirects.orders=3 }, { $bad.redirects.continued=$false }, { $bad.redirects.miss=2 },
+            { $bad.sweep[4].guide[0]=.86 }, { $bad.sweep[3].guide[9]=.06 }, { $bad.sweep[3].guide=$null },
+            { $bad.vertical[4].plainFree=$false }, { $bad.vertical[2].ctrlFree=$false },
+            { $bad.vertical[1].pinned=.5 }, { $bad.vertical[5].afterWheel=3.65 },
+        { $bad.nativeLevel.groundMoveMark=$true }, { $bad.nativeLevel.held=$false }, { $bad.nativeLevel.pausedOrders=1 },
+        { $bad.nativeLevel.lines[3]=4 }, { $bad.nativeLevel.lines[9]=.05 }, { $bad.nativeLevel.lines[14]=1 },
+            { $bad.above.drag = $false }, { $bad.below.held = 1 }, { $bad.above.pending = $true }, { $bad.above.changedSelection = $false },
+            { $bad.above.pixels = 3 }, { $bad.previews = 1 }, { $bad.executionSearches = 1 }, { $bad.sweep[3].state = 'allowed' },
+            { $bad.vertical[2].pauseDrift = .02 }, { $bad.vertical[5].atStop = 4.2 }, { $bad.vertical[3].orders = 2 },
+            { $bad.vertical[1].samples[1].view = 7 }, { $bad.landOn[-1].height = .5 }, { $bad.landOff = $null })) {
+            $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-direct-open' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
+    Test-Case 'Sprint 15 rejects missing, immobile, duplicated or incorrectly copied formation members' {
+        param($lab)
+        $sample = [pscustomobject]@{ travel = @(1,2,3); misses = @(.1,.1,.1); walker = 0; selected = 3; legs = 2; orders = 4
+                queuedA = 1; heldA = 1; queuedB = 2; editedB = 2.65
+        pausedPending = $true; pausedReplacements = 0; pausedOrders = 0; pausedSearches = 0; pausedDrift = 0
+            wings = 2.65; spell = 2.65; edited = 2.65; outboundWings = 1.37; outboundSpell = 3.50; bytes = 100 }
+        $names = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
+        $trail = @(for ($i=0; $i -lt 10; $i++) {
+            $a = @(1.37,1.37,1.37,1.37,1.50,1.60,1.60,3.6,3.6,0)[$i]
+            $b = @(3.5,3.5,3.5,3.5,3.4,3.3,3.3,3.3,3.3,3.3)[$i]
+            $owned = if ($i -lt 9) { $a } else { $null }
+            $selected = if ($i -ge 1 -and $i -le 5) { 'a','b','c' } else { 'a' }
+            [pscustomobject]@{ stage=$names[$i]; frame=10*$i; clip=$i; legs=2; selected=@($selected)
+                orders=@(0,0,2,4,6,8,8,9,9,9)[$i]
+                positions=@([pscustomobject]@{id='a';height=$a;owner=$owned;x=$i;z=0},
+                    [pscustomobject]@{id='b';height=$b;owner=$b;x=$i;z=1},
+                    [pscustomobject]@{id='c';height=0;owner=$null;x=$i;z=2}) }
+        })
+        $row = [pscustomobject]@{ wings = 'a'; recipient = 'b'; caster = 'c'; wingSource = 'w'; spellSource = 'f'
+            take=[pscustomobject]@{ box=$true; movingAtPress=$true; pressOrders=0; heldOrders=0; pendingAfterDrag=$false; dragOrders=0; bytes=100; frames=10; trail=$trail }
+            effects = @('test|buff|c|5|290|True|False|True|True|instance'); off = $sample; on = $sample }
+        $problems = @(Get-DirectMovementProblems 's15-formation-open' $row)
+        Assert-That ($problems.Count -eq 0) "valid synthetic formation failed $problems"
+        foreach ($change in @({ $bad.on.travel = @(1,2) }, { $bad.on.travel[2] = 0 }, { $bad.off.orders = 5 },
+            { $bad.take.heldOrders=1 }, { $bad.take.pressOrders=1 }, { $bad.take.pendingAfterDrag=$true }, { $bad.take.movingAtPress=$false },
+            { $bad.take.trail[2].positions[2].x=1 }, { $bad.take.trail[1].selected=@('a') }, { $bad.take.trail[3].orders=5 },
+            { $bad.take.trail[0].positions[1].id='a' }, { $bad.take.box=$false }, { $bad.take.dragOrders=1 },
+            { $bad.take.trail[8].positions[0].height=4 }, { $bad.take.trail[5].clip=1 }, { $bad.take.trail[9].positions[1].owner=$null },
+            { $bad.off.heldA = 2 }, { $bad.on.queuedB = 1 }, { $bad.off.queuedA = 0 }, { $bad.on.editedB = 1.37 },
+        { $bad.off.pausedReplacements = 1 }, { $bad.on.pausedPending = $false }, { $bad.on.pausedDrift = .002 },
+        { $bad.on.pausedSearches = 1 }, { $bad.off.pausedOrders = 1 },
+            { $bad.on.outboundSpell = 1.37 }, { $bad.wings = 'b' }, { $bad.off.spell = $null }, { $bad.effects = @() })) {
+            $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-formation-open' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
+    Test-Case 'Sprint 15 verifies the fractional writer, separate cold input, chandelier refusal and same-aisle retry' {
+        param($lab)
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        $id = '20261221T000000Z-s15-hover-write'
+        Assert-TransferPair 's15-hover-write' '' $seed
+        Assert-TransferPair 's15-hover-read' $id $seed
+        Assert-That ('s15-hover-read' -cnotin $script:SaveWriters) 'cold input allowed a save'
+        Assert-Throws { Assert-TransferPair 's15-hover-read' '20261221T000000Z-s12-indoor-write' $seed } 'writer' 'older writer'
+        Assert-Throws { Assert-TransferPair 's15-hover-write' $id $seed } 'cannot take' 'reused writer'
+        function New-HoverStep($from,$to) {
+            $mid = ($from + $to)/2
+            [pscustomobject]@{ orders=1; searches=0; from=$from; target=$to; end=$to
+                samples=@([pscustomobject]@{frame=1;height=$mid;owner=$mid;view=$mid;entity=$mid;drift=0},
+                    [pscustomobject]@{frame=2;height=$to;owner=$to;view=$to;entity=$to;drift=0}) }
+        }
+        $at = [pscustomobject]@{ unit='a'; active='BuffWingsDraconicRed'; owned=1.37; carrier=1.37
+            heightBits=[BitConverter]::ToInt32([BitConverter]::GetBytes([single]1.37),0) }
+        $w = [pscustomobject]@{ requests=1; prepared=1; denied=0; before=$at; after=$at; fraction=(New-HoverStep .5 1.37)
+            archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S15_HOVER.zks'; sha256=('a'*64) } }
+        $r = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=$at; idle=$at; high=(New-HoverStep 1.37 5.5); low=(New-HoverStep 5.5 .5)
+            blocked=[pscustomobject]@{red=$true;reason='chandelier';drift=0;orders=0;previews=0;settlements=0;rolls=0;paths=1;height=5.5;middle=[pscustomobject]@{remaining=-.1}}
+            airMove=[pscustomobject]@{unit='a';distance=6;endError=.01;finished=$true;ordersSinceClick=1;owned=.5}
+            passage=[pscustomobject]@{continuous=$true;nearLight=1;peak=.04;corrected=.02;offset=.1}
+            landed=[pscustomobject]@{carrier=0}
+            walk=[pscustomobject]@{unit='a';distance=1.5;endError=.02;finished=$true;carrier=0} }
+        $problems = @(Get-DirectMovementProblems 's15-hover-write' $w) + @(Get-DirectMovementProblems 's15-hover-read' $r)
+        Assert-That ($problems.Count -eq 0) "valid synthetic save chain failed $problems"
+        $w.after = $null
+        Assert-That (@(Get-DirectMovementProblems 's15-hover-write' $w).Count -gt 0) 'missing writer state'
+        foreach ($change in @({ $bad.first.owned=1.5 }, { $bad.idle.heightBits++ }, { $bad.high.orders=2 }, { $bad.blocked.red=$false },
+            { $bad.blocked.settlements=1 }, { $bad.blocked.middle.remaining=.1 }, { $bad.airMove.distance=.1 },
+            { $bad.low.samples=@() }, { $bad.passage.nearLight=0 }, { $bad.walk.carrier=.5 }, { $bad.requests=1 })) {
+            $bad = $r | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-hover-read' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
+    Test-Case 'Sprint 15 shared saves keep recipient identity, spent slots and the right survivor across process boundaries' {
+        param($lab)
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        $pair = '20261221T000000Z-s15-mass-pair-write'
+        $one = '20261221T000001Z-s15-mass-one-write'
+        Assert-Throws { Assert-TransferPair 's15-mass-one-read' $pair $seed } 'writer' 'pre-dispel archive'
+        Assert-Throws { Assert-TransferPair 's15-mass-pair-read' $one $seed } 'writer' 'post-dispel archive'
+        Assert-That ('s15-mass-pair-read' -cnotin $script:SaveWriters -and 's15-mass-one-read' -cnotin $script:SaveWriters) 'unbounded save'
+        function New-SharedRow($id,$height,$serial) {
+            $bits = if ($height) { [BitConverter]::ToInt32([BitConverter]::GetBytes([single]$height),0) }
+            $state = [pscustomobject]@{ unit=$id; heightBits=$bits; owned=$null; carrier=$height
+                mass=[pscustomobject]@{instance=0;bound=0;owner=$null;caster=$null;level=$null;ability=$null;buff=$null;end=$null;admitted=$false;bar=$null}
+                archive=[pscustomobject]@{ units=@([pscustomobject]@{unit=$id;flyHeight=0}); effects=@(); spellbook=$null } }
+            if (!$height) { return $state }
+            $state.owned = $height
+            $book = [pscustomobject]@{owner='wizard';known=1;slots=1;available=0}
+            $state.archive.spellbook = $book
+            $state.archive.effects = @([pscustomobject]@{reference="ref-$id";ability=$ability;caster='wizard';casterLevel=13})
+            $state.mass = [pscustomobject]@{ instance=$serial;bound=$serial;owner=$id;caster='wizard';level=13;ability=$ability;buff=$buff
+                end=78001000000L;clock=1000000;seconds=7800;admitted=$true;bar='9|Fly|desc|True';book=$book }
+            return $state
+        }
+        foreach ($provider in $false,$true) {
+            $ability = if ($provider) { 'fc8b00640b5d409abce2f12678e9a9ac' } else { 'e0b0e5601bd3402fb2025ba9935c2fb6' }
+            $buff = if ($provider) { 'bc91b41bb7ff4e7b886dc96c171dd5fb' } else { '4b06cfe9f2484ec0973658834ffd4a2c' }
+            $a = New-SharedRow 'a' 1.5 17
+            $b = New-SharedRow 'b' 3.5 18
+            $ground = New-SharedRow 'a' 0 0
+            $c = [pscustomobject]@{ actors=@('a','b'); recipients=@([pscustomobject]@{id='a';instance=17;end=$a.mass.end;caster='wizard'},
+                [pscustomobject]@{id='b';instance=18;end=$b.mass.end;caster='wizard'}) }
+            $w = [pscustomobject]@{ writer='';before=$a;after=$a;other=$b;afterOther=$b }
+            Assert-SharedSave 's15-mass-pair-write' $w $provider $c
+            $a2 = New-SharedRow 'a' 1.5 41
+            $b2 = New-SharedRow 'b' 3.5 42
+            Assert-SharedTransfer $a $a2
+            Assert-SharedTransfer $b $b2
+            $moves = @([pscustomobject]@{id='a';bound=41;from=1.5;arrival=1.5;other=3.5;metres=2;miss=.1;walk=1.5;land='0|Land|ok';bar='9|Fly|desc|False'},
+                [pscustomobject]@{id='b';bound=42;from=3.5;arrival=3.5;other=0;metres=2;miss=.1;walk=1.5;land='0|Land|ok';bar='9|Fly|desc|False'})
+            $r = [pscustomobject]@{ writer=$pair;first=$a2;companion=$b2;moves=$moves }
+            Assert-SharedSave 's15-mass-pair-read' $r $provider $null
+            $rule = [pscustomobject]@{success=$true;resolved=$true;target='a';initiator='wizard';instance=41}
+            $cut = [pscustomobject]@{writer=$pair;first=$a2;companion=$b2;before=$ground;after=$ground;other=$b2;afterOther=$b2
+                diceInstalled=$true; forced=2; attempts=@([pscustomobject]@{boundRule=$rule})}
+            Assert-SharedSave 's15-mass-one-write' $cut $provider $null
+            $last = [pscustomobject]@{writer=$one;first=$ground;companion=$b2;moves=@($moves[1])}
+            Assert-SharedSave 's15-mass-one-read' $last $provider $null
+            foreach ($change in @({ $bad.first.mass.owner='b' }, { $bad.first.mass.ability='wrong' }, { $bad.first.mass.book.available=1 },
+                { $bad.first.mass.end++ ; $bad.first.mass.seconds=300 }, { $bad.companion.archive.effects[0].reference='ref-a' },
+                { $bad.companion.owned=1.5 }, { $bad.moves[0].metres=0 }, { $bad.moves[0].other=0 }, { $bad.moves[1].bound=41 })) {
+                $bad = $r | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                & $change
+                Assert-Throws { Assert-SharedSave 's15-mass-pair-read' $bad $provider $null } '.' "accepted $change"
+            }
+            $rule.target = 'b'
+            Assert-Throws { Assert-SharedSave 's15-mass-one-write' $cut $provider $null } 'dispel' 'wrong dispel target'
+            $last.first = $a2
+            Assert-Throws { Assert-SharedSave 's15-mass-one-read' $last $provider $null } 'recipient' 'effect returned'
+            $b2.archive.effects[0].reference = 'other-ref'
+            Assert-Throws { Assert-SharedTransfer $b $b2 } 'references' 'reference changed'
+        }
+    }
+
     Test-Case 'the wrong-icon verdict (Pro''s W1) reads each climb''s heights, arrival, click and source, not only the labels' {
         param($lab)
         # The positive fixtures are the scenario's native records on Stage D's final build, both stacks

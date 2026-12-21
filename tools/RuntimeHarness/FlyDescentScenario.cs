@@ -59,7 +59,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
-        private static Buff FlyBuffOn(UnitEntityData unit) => unit.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.AssetGuid == FlightFlyBuffGuid || b.Blueprint.AssetGuid == CotwFlyBuffGuid);
+        private static Buff FlyBuffOn(UnitEntityData unit) => unit.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.AssetGuid == FlightFlyBuffGuid || b.Blueprint.AssetGuid == CotwFlyBuffGuid || b.Blueprint.AssetGuid == OwnMassBuff);
 
         /// <summary>
         /// An effect instance's identity: blueprint name and instance hash, the form of the product's effect lines (their
@@ -302,7 +302,11 @@ namespace KingmakerFlight.RuntimeHarness
                     probed = true;
                     CommandOutcome refused = Outcome(a, "ascend", into, "orderDuringDescent");
                     into["commandDuringDescent"] = product.FlyCommandShown(a);
-                    into["orderRefused"] = refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("drifting down");
+                    into["renderedCommand"] = FlyUiState(FlyUiSlot(a));
+                    string click = product.ClickFlyCommand(a);
+                    into["descentClick"] = click;
+                    into["orderRefused"] = refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("drifting down")
+                        && (click ?? "").Contains("|Busy|") && click.Contains("drifting down") && product.FlyDescending(a);
                 }
 
                 if (descending && pauseMidway && !paused && h.HasValue && h.Value < top - 2.5f)
@@ -468,6 +472,7 @@ namespace KingmakerFlight.RuntimeHarness
                     Rules.Add(new KeyValuePair<RuleDispelMagic, JObject>(evt, new JObject
                     {
                         ["frame"] = Time.frameCount, ["initiator"] = evt.Initiator?.UniqueId, ["target"] = evt.Target?.UniqueId,
+                        ["instance"] = InstanceOfEffect(evt.Buff),
                         ["buff"] = TokenOf(evt.Buff), ["check"] = evt.Check.ToString(), ["resolved"] = false,
                     }));
                 }
@@ -597,13 +602,13 @@ namespace KingmakerFlight.RuntimeHarness
             StartDemoClip("Fly at 6 m | Dispel Magic | forced rolls 1 and 20");
             try
             {
-                yield return WatchDescent(a, dispel, false, DispelAttempts(a, wizard, attempts));
+                yield return WatchDescent(a, dispel, true, DispelAttempts(a, wizard, attempts));
                 DemoCaption.Text = "After dispel | check the landing and the Fly icon";
                 yield return Seconds(0.6f);
             }
             finally { StopDemoClip("s13-demo-dispel", dispel); }
             Check("fly descent dispel: a failed Dispel Magic rule on the bound effect leaves the flight as it was (its token and height); the successful one, classified Dispelled for that exact effect, starts the same descent to the ground",
-                DispelHeld(dispel, a, wizard) && TraceHeld(dispel, "Dispelled"), dispel);
+                DispelHeld(dispel, a, wizard) && TraceHeld(dispel, "Dispelled") && (bool?)dispel["orderRefused"] == true, dispel);
 
             // 4. A recast while airborne.
             var recast = new JObject();
@@ -673,13 +678,13 @@ namespace KingmakerFlight.RuntimeHarness
             wingsCase["tokenBefore"] = product.SourcedFlightOf(a);
             wingsCase["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             wingsCase["shortened"] = false;
-            yield return WatchDescent(a, wingsCase, false, Shorten(a, wingsCase, 1f));
+            yield return WatchDescent(a, wingsCase, true, Shorten(a, wingsCase, 1f));
             wingsCase["wingsStillOn"] = wings != null && wings.IsOn;
             CommandOutcome onWings = Outcome(a, "ascend", wingsCase, "wingsTakeoff");
             yield return Seconds(1.2f);
             wingsCase["wingsSource"] = product.SourcedFlightOf(a);
             Check("fly descent wings: with Wings on as well, the Fly flight's expiry descends on the spell (never moved onto the Wings); the Wings stay on and take off afterwards",
-                (bool)wingsCase["shortened"] && TraceHeld(wingsCase, "Expired") && (bool)wingsCase["wingsStillOn"] && onWings != null && onWings.Accepted
+                (bool)wingsCase["shortened"] && TraceHeld(wingsCase, "Expired") && (bool?)wingsCase["orderRefused"] == true && (bool)wingsCase["wingsStillOn"] && onWings != null && onWings.Accepted
                 && ((string)wingsCase["wingsSource"] ?? "").StartsWith("BuffWings", StringComparison.Ordinal), wingsCase);
             Outcome(a, "land", wingsCase, "wingsLand");
             yield return Seconds(1.5f);
@@ -1290,6 +1295,7 @@ namespace KingmakerFlight.RuntimeHarness
                 int[] dice = { 1, 20 };
                 for (int i = 0; i < dice.Length && product.FlyingOnSpell(a) && !product.FlyDescending(a); i++)
                 {
+                    Buff boundEffect = product.BoundSourceBuff(a) as Buff;
                     var attempt = new JObject
                     {
                         ["forcedDie"] = dice[i], ["boundBefore"] = product.SourcedFlightOf(a), ["effectBefore"] = TokenOf(FlyBuffOn(a)), ["heightBefore"] = product.OwnedAltitude(a),
@@ -1304,7 +1310,8 @@ namespace KingmakerFlight.RuntimeHarness
                     ForcedDice.Always = null;
                     var rules = new JArray(log.Rules.Skip(before).Select(r => r.Value));
                     attempt["rules"] = rules;
-                    JObject bound = rules.OfType<JObject>().FirstOrDefault(r => (string)r["buff"] == (string)attempt["effectBefore"]);
+                    JObject bound = boundEffect == null ? null : log.Rules.Skip(before)
+                        .Where(r => ReferenceEquals(r.Key.Buff, boundEffect)).Select(r => r.Value).FirstOrDefault();
                     attempt["boundRule"] = bound;
                     attempt["success"] = bound != null && (bool?)bound["success"] == true;
                     attempt["descendingAfter"] = product.FlyDescending(a);

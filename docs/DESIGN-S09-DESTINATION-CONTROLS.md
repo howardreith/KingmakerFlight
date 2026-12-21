@@ -1,5 +1,7 @@
 # Sprint 09A destination controls
 
+> Historical Sprint 09 design. Use the [Sprint 15 controls](CONTROLS.md#direct-flight-in-sprint-15) for current playtesting. The wheel now stays with the camera and release retains a Ctrl edit.
+
 This experimental mouse and keyboard option gives one selected, player-controlled airborne flyer a destination and an optional destination height. It defaults to off, separately from the maneuverability pilot. The owner’s isometric flight and swimming research favors familiar horizontal movement, a stable destination while editing height, and a vertical-only shortcut.
 
 | Input | Intended result |

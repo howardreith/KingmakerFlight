@@ -106,7 +106,7 @@ namespace KingmakerFlight.Native
         // the actual deserialized object. A missing/ambiguous link leaves just that spell grounded.
         internal static void ReadCasts(string party, List<FlightSnapshot> rows)
         {
-            var spells = rows.Where(r => SpellSources.ByBuffGuid(r.Source) != null).ToList();
+            var spells = rows.Where(r => SpellSources.IsSpellBuff(r.Source)).ToList();
             if (spells.Count == 0) return;
             JObject root;
             using (var reader = new JsonTextReader(new StringReader(party)) { DateParseHandling = DateParseHandling.None, MaxDepth = 512 })
@@ -136,7 +136,7 @@ namespace KingmakerFlight.Native
                 if (descriptor == null || !ReferenceEquals(descriptor, Resolve(buff?["Owner"])) ||
                     !ReferenceEquals(descriptor, Resolve(context?["m_OwnerDescriptor"])) ||
                     Text(buff?["Blueprint"]) != row.Source || Text(context?["AssociatedBlueprint"]) != row.Source ||
-                    SpellSources.ByBuffGuid(row.Source).AbilityGuid != ability ||
+                    SpellSources.ByPair(ability, row.Source) == null ||
                     string.IsNullOrEmpty(caster) || Unique(units[caster]) == null ||
                     caster != Text(Resolve(cast?["m_CasterReference"])?["m_UniqueId"]) ||
                     parameters == null || !ReferenceEquals(parameters, Resolve(cast?["Params"])) ||

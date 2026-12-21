@@ -1,5 +1,7 @@
 # The Fly spell
 
+**Sprint 15 development branch.** Ordinary Fly and Wings use the [revised movement controls](CONTROLS.md#direct-flight-in-sprint-15). A paid landing spends the descent share on actual progress. Only the unpaid final portion follows a pending ground write. A later turn cannot pay it. An expiry or confirmed dispel during the voluntary descent hands off at the current height to the existing protected descent. The [shared Mass Fly trial](evidence/s15/INVENTORY.md#mass-fly) is restricted to an explicit isolated harness request. Keep a separate save before learning standalone spells. A learned spell still needs its defining build after landing or turning an option off.
+
 **Sprint 14, isolated experiment.** See the [current rules](#flights-own-fly-in-ordinary-play-sprint-14), [candidate 5 results](evidence/s14/F4.md) and [level-up practice](evidence/s14/PRACTICE-5.md). The [candidate 4 flight practice](evidence/s14/PRACTICE-4.md) uses its own build and saves. Keep a separate save before learning. A character who learns standalone Fly needs Flight installed even when grounded and the option is off. The Stage A registration table below describes the earlier lab build.
 
 The goal is a character without Wings flying because a caster gave them *Fly*. This page records the rules Flight implements and where they come from, how the spell reaches a character, and what removing Flight does to a save that holds it. Sprint 13 is built in four dependent drafts:
@@ -169,7 +171,10 @@ H is the horizontal distance and V the height change, in metres of movement.
 |---|---|---|
 | Fly spell, pilot off | H + 2V | H + V/2 |
 | Fly spell, pilot on | max(H, V) + V | max(H, V/2) |
-| Wings | Unchanged: their Sprint 8 prices, pilot off and on | |
+| Wings, pilot off | H + 2V | H + V |
+| Wings, pilot on | max(H, V) + V | max(H, V) |
+
+Sprint 15 revises the Wings climb with the pilot off. Both sources use game-time takeoff, ascent, descent and landing through player controls. A verified expiry or dispel during voluntary descent transfers the remaining distance to protected descent. The gameplay figures that follow describe the earlier tested builds.
 
 These rates price every height change on the spell:
 - the height keys and Shift step;

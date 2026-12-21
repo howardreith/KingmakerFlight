@@ -9,15 +9,20 @@ namespace KingmakerFlight.Tests
     {
         private static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
 
-        public static void VerticalMotionStepsWholeMetresAfterADeadZone()
+        public static void VerticalMotionIsContinuousAndResolutionAware()
         {
-            Assert.Equal(3f, AimGesture.TargetHeight(3f, 0f, Limits), "no motion");
-            Assert.Equal(3f, AimGesture.TargetHeight(3f, 12f, Limits), "inside the dead zone");
-            Assert.Equal(3f, AimGesture.TargetHeight(3f, -11f, Limits), "inside the dead zone, down");
-            Assert.Equal(4f, AimGesture.TargetHeight(3f, 13f, Limits), "just past it: one metre up");
-            Assert.Equal(4f, AimGesture.TargetHeight(3f, 51f, Limits), "still one metre (stable steps)");
-            Assert.Equal(5f, AimGesture.TargetHeight(3f, 53f, Limits), "two metres");
-            Assert.Equal(2f, AimGesture.TargetHeight(3f, -13f, Limits), "down lowers");
+            Assert.Equal(3f, AimGesture.TargetHeight(3f, 5f, Limits), "dead zone");
+            Assert.Equal(3f, AimGesture.TargetHeight(3f, -5f, Limits), "down dead zone");
+            Assert.Near(3f + 1f / 60, AimGesture.TargetHeight(3f, 6f, Limits), "first pixel");
+            foreach (float height in new[] { 1.37f, 2.65f, 4.20f })
+            foreach (float lines in new[] { 720f, 1080f, 2160f })
+            {
+                float pixels = (height * 60f + 5f) * lines / 1080f;
+                float motion = AimGesture.Advance(0, pixels, lines / 2, lines, 0, 0.5f, Limits);
+                Assert.Near(height + 0.5f, AimGesture.TargetHeight(0.5f, motion, Limits), "scale");
+                Assert.Near(height, AimGesture.TargetHeight(0.5f, motion - 30, Limits), "no rounding");
+            }
+            Assert.Near(1.37f, AimGesture.TargetHeight(2.65f, -81.8f, Limits), "fractional descent");
         }
 
         public static void TheTargetStaysWithinTheAltitudeLimits()
@@ -36,24 +41,20 @@ namespace KingmakerFlight.Tests
 
         public static void APointPinnedNearTheTopEdgeStillReachesTheCeiling()
         {
-            // The owner review's example: a 1080 px screen, Ctrl down at y = 1000 while flying at 3 m. The pointer can rise
-            // only to y = 1079: 79 px, which is two steps (5 m).
             float offset = AimGesture.Advance(0f, 79f, 1079f, 1080f, 0f, 3f, Limits);
-            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "the pointer's own travel reaches 5 m");
-            // Pushed against the top edge, the motion keeps accumulating: the ceiling is reached, and no farther.
-            offset = Hold(offset, 1079f, 1080f, 3f, 3f);
+            Assert.Near(3f + 74f / 60f, AimGesture.TargetHeight(3f, offset, Limits), "edge");
+            offset = Hold(offset, 1079f, 1080f, 3f, 4f);
             Assert.Equal(9f, AimGesture.TargetHeight(3f, offset, Limits), "held at the top edge: 9 m");
             // Moving back down responds at once: the motion never ran past the ceiling's reach.
             float back = AimGesture.Advance(offset, -20f, 1059f, 1080f, 1f / 60f, 3f, Limits);
-            Assert.Equal(8f, AimGesture.TargetHeight(3f, back, Limits), "20 px back down: one metre lower at once");
+            Assert.Near(9f - 20f / 60, AimGesture.TargetHeight(3f, back, Limits), "no stored overrun");
         }
 
         public static void APointPinnedNearTheBottomEdgeStillReachesTheLowestHeight()
         {
-            // Ctrl down at y = 60 while flying at 9 m: the pointer can fall only 60 px (two steps, 7 m).
             float offset = AimGesture.Advance(0f, -60f, 0f, 1080f, 0f, 9f, Limits);
-            Assert.Equal(7f, AimGesture.TargetHeight(9f, offset, Limits), "the pointer's own travel reaches 7 m");
-            offset = Hold(offset, 0f, 1080f, 9f, 5f);
+            Assert.Near(9f - 55f / 60, AimGesture.TargetHeight(9f, offset, Limits), "down");
+            offset = Hold(offset, 0f, 1080f, 9f, 6f);
             Assert.Equal(0.5f, AimGesture.TargetHeight(9f, offset, Limits), "held at the bottom edge: the lowest airborne height");
         }
 
@@ -62,7 +63,7 @@ namespace KingmakerFlight.Tests
             float offset = AimGesture.Advance(0f, 53f, 353f, 1080f, 1f / 60f, 3f, Limits);
             Assert.Equal(53f, offset, "the pointer's motion, as before");
             Assert.Equal(53f, Hold(offset, 353f, 1080f, 3f, 5f), "holding still in mid-screen changes nothing");
-            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "two steps");
+            Assert.Near(3.8f, AimGesture.TargetHeight(3f, offset, Limits), "fraction");
             // A long frame never jumps: the edge's push is capped at a tenth of a second per frame.
             float jump = AimGesture.Advance(0f, 0f, 1079f, 1080f, 5f, 3f, Limits);
             Assert.True(jump <= 8.01f, "one long frame at the edge adds at most 8 px: " + jump);
@@ -135,18 +136,18 @@ namespace KingmakerFlight.Tests
             Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, elsewhere, LowerFloorNode, LowerFloorNode, 0f, Pinned, out route), "a path that ends half a metre from the pinned point");
         }
 
-        public static void TheOwnersExampleQuotesSixMetresAndNeedsAllOfThem()
+        public static void TheOwnersExampleQuotesEightMetresAndNeedsAllOfThem()
         {
             // A 4 m ordinary route and a climb from 3 m to 5 m, on the flyer's own turn.
             AimQuote five = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5f);
-            Assert.Equal(6f, five.CostMetres, "route plus the climb");
+            Assert.Equal(8f, five.CostMetres, "route plus twice the climb");
             Assert.True(!five.Allowed && five.Refusal.Contains("not enough movement left"), "5 m left: refused before either leg: " + five.Refusal);
-            Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5.995f).Allowed, "no slack: 5.995 m does not cover 6 m");
-            AimQuote six = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 6f);
-            Assert.True(six.Allowed, "6 m left: allowed");
+            Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 7.995f).Allowed, "no slack: 7.995 m does not cover 8 m");
+            AimQuote eight = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 8f);
+            Assert.True(eight.Allowed, "8 m left: allowed");
             // Sprint 08 (revised): in turn-based combat too the climb is flown along the way; no "(climbs on arrival)".
-            Assert.Equal(AimSequence.Diagonal, six.Sequence, "in turn-based combat one continuous flight");
-            Assert.Equal("5.0 m · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label without a leg order");
+            Assert.Equal(AimSequence.Diagonal, eight.Sequence, "in turn-based combat one continuous flight");
+            Assert.Equal("5.0 m · costs 26.2 ft of 26.2 ft left", AimPlan.Label(eight), "label without a leg order");
             // Sprint 08: out of combat the climb is flown along the route (one continuous flight), no longer first.
             Assert.Equal(AimSequence.Diagonal, AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f).Sequence, "out of combat one continuous flight");
         }
@@ -159,7 +160,7 @@ namespace KingmakerFlight.Tests
             Assert.Equal(AimSequence.Diagonal, AimPlan.SequenceFor(4f, 5f, 3f, true), "turn-based: also along the way");
             Assert.Equal(AimSequence.MoveOnly, AimPlan.SequenceFor(4f, 3f, 3f), "level move");
             Assert.Equal(AimSequence.VerticalOnly, AimPlan.SequenceFor(0f, 3f, 6f), "above its own ground point");
-            Assert.Equal(3f, AimPlan.Quote(3f, 6f, 0f, null, CombatMode.TurnBased, true, 10f).CostMetres, "a vertical-only order costs its height");
+            Assert.Equal(6f, AimPlan.Quote(3f, 6f, 0f, null, CombatMode.TurnBased, true, 10f).CostMetres, "a vertical-only order costs twice its rise");
         }
 
         public static void OutOfCombatIsFreeAndOtherTurnsOrBadRoutesAreRefused()
@@ -381,21 +382,21 @@ namespace KingmakerFlight.Tests
             // the old route length kept the climb would be lost after the move.
             var route = new List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 3f) };
             Assert.Near(3f, AimRoute.Length(route), "as approved");
-            AimQuote shown = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            AimQuote shown = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 5f);
             Assert.True(shown.Allowed, "exactly affordable");
             AimApproval approval = AimApproval.Of(shown);
             AimRoute.StartAt(route, new RoutePoint(0f, 7f, -0.09f));
             Assert.Near(3.09f, AimRoute.Length(route), "the first piece is measured from the flyer as it stands");
             Assert.Equal(0f, route[0].Y, "the route's own height on the navmesh is kept");
-            AimQuote now = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            AimQuote now = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 5f);
             Assert.True(!now.Allowed && now.Refusal.Contains("not enough movement left"), "with exactly the quote left the order is refused before anything moves: " + now.Refusal);
             // With movement to spare it is still not the cost that was approved.
             AimQuote spare = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 9f);
             string refusal = approval.Refusal(spare, 1.5f, false);
-            Assert.True(spare.Allowed && refusal != null && refusal.Contains("13.4 ft") && refusal.Contains("shown 13.1 ft"), "and needs approval again at its new cost: " + refusal);
+            Assert.True(spare.Allowed && refusal != null && refusal.Contains("16.7 ft") && refusal.Contains("shown 16.4 ft"), "and needs approval again at its new cost: " + refusal);
             // Drifted towards the destination the order costs less and goes ahead, settled against what it now is.
             AimRoute.StartAt(route, new RoutePoint(0f, 0f, 0.09f));
-            AimQuote nearer = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            AimQuote nearer = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 5f);
             Assert.Null(approval.Refusal(nearer, 1.5f, false), "a nearer start is within the approval");
             Assert.Near(2.91f, nearer.RouteMetres, "and the reservation is made for the route that is walked");
         }

@@ -132,6 +132,41 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
 
+            // Supplement the spell scan with direct creature facts. Blueprint availability only.
+            // Retain every identity, including same-named variants, on each stack.
+            var creatures = new JArray();
+            var unreadableCreatures = new JArray();
+            int creaturesScanned = 0;
+            var castGrants = new HashSet<string>(granting.OfType<JObject>().Select(g => (string)g["abilityGuid"]));
+            var trait = ResourcesLibrary.TryGetBlueprint(AirborneFeatureGuid);
+            foreach (var unit in ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintUnit>())
+            {
+                creaturesScanned++;
+                var facts = SafeAddFacts(unit);
+                if (facts == null) { unreadableCreatures.Add(unit.AssetGuid); continue; }
+                bool innate = trait != null && facts.Any(f => ReferenceEquals(f, trait));
+                var direct = facts.OfType<BlueprintAbility>().ToArray();
+                var casts = direct.Where(a => castGrants.Contains(a.AssetGuid)).ToArray();
+                var toggles = facts.OfType<BlueprintActivatableAbility>()
+                    .Where(t => t.Buff != null && FliesBuff(t.Buff, wingsGuids)).ToArray();
+                var effects = facts.OfType<BlueprintBuff>().Where(b => FliesBuff(b, wingsGuids)).ToArray();
+                if (!innate && casts.Length == 0 && toggles.Length == 0 && effects.Length == 0) continue;
+                creatures.Add(new JObject
+                {
+                    ["unit"] = unit.name, ["guid"] = unit.AssetGuid, ["type"] = SafeType(unit), ["innate"] = innate,
+                    ["abilities"] = new JArray(direct.Select(a => a.AssetGuid)),
+                    ["directFlightCasts"] = new JArray(casts.Select(a => a.AssetGuid)),
+                    ["toggles"] = new JArray(toggles.Select(t => t.AssetGuid)),
+                    ["effects"] = new JArray(effects.Select(b => b.AssetGuid)),
+                });
+            }
+            result["creatureSurvey"] = new JObject
+            {
+                ["scanned"] = creaturesScanned, ["trait"] = trait?.AssetGuid, ["records"] = creatures,
+                ["unreadable"] = unreadableCreatures, ["scope"] = "direct blueprint facts, no encounter inference",
+            };
+            evidence.WriteJson("creature-survey.json", (JObject)result["creatureSurvey"]);
+
             var listedGranting = granting.OfType<JObject>().Where(g => ((JArray)g["lists"]).Count > 0).ToList();
             var onWizard3 = listedGranting.Where(g => ((JArray)g["lists"]).Any(l => (string)l == "WizardSpellList@3")).Select(g => (string)g["ability"]).ToList();
             bool expected = WithCallOfTheWild ? onWizard3.SequenceEqual(new[] { "FlyAbility" }) : listedGranting.Count == 0;

@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Utility;
+using KingmakerFlight.Core;
+using UnityEngine;
+
+namespace KingmakerFlight.Native
+{
+    internal static partial class FlightAim
+    {
+        private sealed class RiseOrDescent
+        {
+            internal UnitEntityData Unit;
+            internal VerticalMotion Motion;
+            internal Vector3 Anchor;
+            internal int Started;
+            internal Action<VerticalMotion> KeyReceipt;
+        }
+
+        private static readonly Dictionary<string, RiseOrDescent> vertical = new Dictionary<string, RiseOrDescent>();
+        internal static bool Landing(UnitEntityData unit) => unit != null && vertical.TryGetValue(unit.UniqueId, out var v)
+            && !v.Motion.Finished && v.Motion.Landing;
+
+        internal static VerticalMotion VerticalFor(UnitEntityData unit) =>
+            unit != null && vertical.TryGetValue(unit.UniqueId, out var order) && ReferenceEquals(unit, order.Unit)
+                ? order.Motion : null;
+
+        internal static void BindKeyReceipt(UnitEntityData unit, Action<VerticalMotion> receipt)
+        {
+            if (vertical.TryGetValue(unit.UniqueId, out var order) && ReferenceEquals(unit, order.Unit))
+                order.KeyReceipt = receipt;
+        }
+
+        internal static ControlResult BeginVertical(IFlightBody body, FlightQuote quote, ControlContext context)
+        {
+            var unit = ((UnitFlightBody)body).Unit;
+            string id = body.Id;
+            ControlResult Refuse(string why) => new ControlResult(quote.Action, why, quote.From, quote.From, 0f, quote.Mode);
+            if (!FlightInput.InOrdinaryPlay() || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove)
+                return Refuse("the character cannot move now");
+            if (!Replaceable(unit)) return Refuse("wait for a safe height");
+            if (vertical.TryGetValue(id, out var old) && old.Motion.Quote.To == quote.To)
+                return Refuse("already on the way");
+            var walk = unit.Commands.Move;
+            if (walk != null && !walk.IsFinished && !IsOwnLegMove(unit, walk) && (!walk.CreatedByPlayer || unit.Commands.HasAiCommand()))
+                return Refuse("another movement is controlling this character");
+            float speed = FlightApi.FlightSpeedMps(unit);
+            if (!(speed > 0f)) return Refuse("no movement speed");
+            float climb = quote.To.GetValueOrDefault() - (quote.From ?? Main.TakeoffAltitude);
+            if (climb > 0f && context.PilotClimbGate != null)
+            {
+                string refusal = context.PilotClimbGate(climb);
+                if (refusal != null) return Refuse(refusal);
+            }
+            if (!FlightApi.Active || !ReferenceEquals(walk, unit.Commands.Move) || FlightApi.OwnedAltitude(unit) != quote.From)
+                return Refuse("the command changed during approval");
+            var motion = new VerticalMotion(FlightApi.Controller, body, quote, context.Source, context.Budget, speed,
+                token => FlightApi.TakeoffSpeed(unit, token));
+            RetireCourse(unit);
+            if (walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
+            {
+                issuing++;
+                try { walk.Interrupt(false); }
+                finally { issuing--; }
+            }
+            RememberCommands(unit);
+            vertical[id] = new RiseOrDescent { Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount };
+            return new ControlResult(quote.Action, null, quote.From, quote.From, 0f, quote.Mode, pending: true);
+        }
+
+        private static void FinishVertical(string id, RiseOrDescent order)
+        {
+            if (order.Motion.Writing || !vertical.TryGetValue(id, out var current) || current != order) return;
+            vertical.Remove(id);
+            var motion = order.Motion;
+            if (motion.Quote.Charged)
+                FlightApi.RecordContinuousSettlement("vertical=" + motion.Quote.Action + " quote=" + motion.Quote.Metres.ToString("0.0000")
+                    + " charged=" + (motion.SpentSeconds * motion.Quote.SpeedMetresPerSecond).ToString("0.0000")
+                    + " height=" + motion.Height.ToString("0.0000") + " outcome=" + motion.Reason);
+            if (orderMarker != null && orderMarker.Unit == order.Unit) ClearOrderMarker("vertical order ended");
+            order.KeyReceipt?.Invoke(motion);
+        }
+
+        private static void StopVertical(string id, bool transfer)
+        {
+            if (!vertical.TryGetValue(id, out var order)) return;
+            if (transfer) order.Motion.Transfer();
+            else order.Motion.Stop();
+            if (order.Motion.Finished) FinishVertical(id, order);
+        }
+
+        internal static void TickVertical()
+        {
+            if (vertical.Count == 0 || GamePaused()) return;
+            float seconds = Game.Instance?.TimeController?.GameDeltaTime ?? 0f;
+            foreach (var pair in vertical.ToArray())
+            {
+                var order = pair.Value;
+                var unit = order.Unit;
+                var motion = order.Motion;
+                if (motion.Finished) { FinishVertical(pair.Key, order); continue; }
+                if (order.Started == Time.frameCount) continue;
+                if (unit == null || unit.Destroyed || FlyDescent.Descending(unit))
+                {
+                    StopVertical(pair.Key, true);
+                    continue;
+                }
+                bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
+                    || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
+                    || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;
+                try
+                {
+                    if (interrupted) motion.Stop();
+                    if (!motion.Finished) motion.Tick(seconds, KeepLandingPrice(unit) || Reviewing(unit, order));
+                }
+                catch (Exception exception)
+                {
+                    // The controller owns recovery of a faulted write. Do not advance
+                    // that motion again or skip the other members of the formation.
+                    Main.Log("Vertical flight interrupted: " + exception.Message);
+                    motion.Fault();
+                }
+                if (motion.Finished)
+                {
+                    FinishVertical(pair.Key, order);
+                    if (order.KeyReceipt == null && motion.Reason != "arrived" && motion.Reason != "transferred" && motion.Reason != "stopped")
+                        FlightInput.ShowMessage(unit.CharacterName + ": " + motion.Reason + ".");
+                }
+            }
+        }
+    }
+}

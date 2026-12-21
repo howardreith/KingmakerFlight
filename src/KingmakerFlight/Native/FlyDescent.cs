@@ -37,6 +37,7 @@ namespace KingmakerFlight.Native
             public string UnitId;
             public UnitEntityData Unit;
             public string Token;
+            public FlyCommandSlot Display;
             public long Serial;
             public SpellEnd Cause;
             public float From;
@@ -120,6 +121,11 @@ namespace KingmakerFlight.Native
         /// <summary>Whether the unit is drifting down now (its orders are refused).</summary>
         internal static bool Descending(UnitEntityData unit) => unit != null && descents.ContainsKey(unit.UniqueId);
 
+        internal static FlyCommandSlot DisplayFor(UnitEntityData unit) =>
+            unit != null && descents.TryGetValue(unit.UniqueId, out Descent d) && ReferenceEquals(unit, d.Unit)
+            && MagicalDescent.OwnsDisplay(d.Token, d.Serial, FlightApi.SourcedFlightOf(unit), FlightApi.FlightSerialOf(unit))
+                ? d.Display : null;
+
         /// <summary>The flight <paramref name="serial"/> of the character <paramref name="unitId"/> is in a descent.</summary>
         internal static bool DescendingId(string unitId, long serial) => unitId != null && descents.TryGetValue(unitId, out Descent d) && d.Serial == serial;
 
@@ -170,7 +176,9 @@ namespace KingmakerFlight.Native
 
         private static void Removed(Buff buff)
         {
-            if (!FlightApi.Active || FlySpell.SourceOf(buff) == null) return;
+            if (!FlightApi.Active) return;
+            SpellSource spell = FlySpell.SourceOf(buff);
+            if (spell == null) return;
             UnitEntityData unit = buff.Owner?.Unit;
             string token = FlightApi.SourcedFlightOf(unit);
             if (token == null || !ReferenceEquals(FlightSourceRegistry.BuffFor(token), buff)) return; // not the effect a flight is bound to
@@ -184,7 +192,7 @@ namespace KingmakerFlight.Native
             else OtherEnds++;
             float? height = FlightApi.OwnedAltitude(unit);
             long? serial = FlightApi.Controller?.FlightSerial(unit.UniqueId);
-            if (!MagicalDescent.Descends(cause) || !height.HasValue || !serial.HasValue || FlightApi.LandingPending(unit))
+            if (!MagicalDescent.Descends(cause) || !height.HasValue || !serial.HasValue || (FlightApi.LandingPending(unit) && !FlightAim.Landing(unit)))
             {
                 Last = unit.CharacterName + "|" + cause + "|released (no descent)";
                 return;
@@ -193,6 +201,7 @@ namespace KingmakerFlight.Native
             descents[unit.UniqueId] = new Descent
             {
                 UnitId = unit.UniqueId, Unit = unit, Token = token, Serial = serial.Value, Cause = cause, From = height.Value,
+                Display = new FlyCommandSlot(unit, buff, spell),
                 StartGameSeconds = Game.Instance.TimeController.GameTime.TotalSeconds, StartFrame = UnityEngine.Time.frameCount,
             };
             // The order ends now; whatever it earned is settled once by its own accounting. A move Flight may cancel (its own
