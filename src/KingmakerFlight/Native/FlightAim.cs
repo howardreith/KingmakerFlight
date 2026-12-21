@@ -36,7 +36,7 @@ namespace KingmakerFlight.Native
         private static readonly MethodInfo interruptPrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo edgeScrollPostfix = typeof(FlightAim).GetMethod(nameof(EdgeScrollPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
-        private static MethodInfo pointerTick, groundClick;
+        private static MethodInfo pointerTick, groundClick, groundDrag;
 
         // The camera's reading of the pointer at the screen's edge (CameraRig.GetCameraScrollShiftByMouse). The gesture
         // sets the height by pushing the pointer against the screen's top or bottom edge, which is also where the game's
@@ -56,6 +56,8 @@ namespace KingmakerFlight.Native
             if (pointerTick != null) yield return new KeyValuePair<MethodInfo, MethodInfo>(pointerTick, tickPrefix);
             if (groundClick != null) yield return new KeyValuePair<MethodInfo, MethodInfo>(groundClick,
                 typeof(FlightAim).GetMethod(nameof(GroundClickPrefix), BindingFlags.NonPublic | BindingFlags.Static));
+            if (groundDrag != null) yield return new KeyValuePair<MethodInfo, MethodInfo>(groundDrag,
+                typeof(FlightAim).GetMethod(nameof(GroundDragPrefix), BindingFlags.NonPublic | BindingFlags.Static));
             foreach (MethodInfo run in commandRuns) yield return new KeyValuePair<MethodInfo, MethodInfo>(run, runPrefix);
             foreach (MethodInfo interrupt in commandInterrupts) yield return new KeyValuePair<MethodInfo, MethodInfo>(interrupt, interruptPrefix);
         }
@@ -75,6 +77,8 @@ namespace KingmakerFlight.Native
             pointerTick = typeof(PointerController).GetMethod("Tick", any, null, Type.EmptyTypes, null);
             groundClick = typeof(Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler).GetMethod("OnClick", any, null,
                 new[] { typeof(GameObject), typeof(Vector3), typeof(int), typeof(bool), typeof(bool) }, null);
+            groundDrag = typeof(Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler).GetMethod("OnClick", any, null,
+                new[] { typeof(GameObject), typeof(Vector3), typeof(Vector3) }, null);
             MethodInfo[] commands = typeof(UnitCommands).GetMethods(any | BindingFlags.DeclaredOnly);
             commandRuns = commands.Where(m => (m.Name == "Run" || m.Name == "AddToQueue" || m.Name == "AddToQueueFirst") && m.GetParameters().Length >= 1
                 && m.GetParameters()[0].ParameterType == typeof(UnitCommand) && m.GetParameters()[0].Name == "cmd").ToList();
@@ -357,7 +361,7 @@ namespace KingmakerFlight.Native
             public bool CancelPressed;
             public bool OverUi;
             public bool EnterDown, EnterHeld, EscapeHeld, PageHeld, Shift, OtherClick, Focused;
-            public int PageSteps, WheelSteps;
+            public int PageSteps, PageDirection, WheelSteps;
 
             /// <summary>The world point under the pointer: the game's own pointer position (what a click would use).</summary>
             public Vector3? Ground;

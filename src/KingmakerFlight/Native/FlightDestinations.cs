@@ -17,6 +17,7 @@ namespace KingmakerFlight.Native
         private static bool needNeutral;
         private static bool waitForIntent;
         private static Vector2 recoveryPointer;
+        private static readonly HeightRepeat pageRepeat = new HeightRepeat();
         private static readonly DestinationPress enterPress = new DestinationPress();
         private static readonly DestinationPress escapePress = new DestinationPress();
 
@@ -45,9 +46,11 @@ namespace KingmakerFlight.Native
             input.EnterHeld = Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter);
             input.EscapeHeld = Input.GetKey(KeyCode.Escape);
             input.PageSteps = Input.GetKeyDown(FlightInput.AscendKey) ? 1 : Input.GetKeyDown(FlightInput.DescendKey) ? -1 : 0;
-            input.PageHeld = Input.GetKey(FlightInput.AscendKey) || Input.GetKey(FlightInput.DescendKey);
+            bool up = Input.GetKey(FlightInput.AscendKey), down = Input.GetKey(FlightInput.DescendKey);
+            input.PageHeld = up || down;
+            input.PageDirection = up == down ? 0 : up ? 1 : -1;
             input.Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            input.OtherClick = Input.GetMouseButtonDown(1);
+            input.OtherClick = Input.GetMouseButton(1);
             input.Ground = null;
             if (!input.OverUi && DestinationContext(input) && MouseFlyer() != null)
                 input.Ground = MovementGroundAt(input.Pointer);
@@ -90,6 +93,7 @@ namespace KingmakerFlight.Native
         internal static void ChangeDestinationMode()
         {
             EndPadAim();
+            pageRepeat.Reset();
             Clear(null);
             // Changing the option invalidates the plan. An already-consumed physical key or button
             // stays ours through release even if the owner switches back to the legacy scheme.
@@ -114,6 +118,7 @@ namespace KingmakerFlight.Native
 
         private static void RecoverDestination(AimInput input)
         {
+            pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
             recoveryPointer = input.Pointer;
@@ -142,12 +147,13 @@ namespace KingmakerFlight.Native
         private static void PointerTickPrefix()
         {
             if (!Ready || !FlightApi.Active || GamepadMode()) return;
-            if (Input.GetMouseButtonDown(0))
+            if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
             {
                 pressedSelection = SelectionKey();
                 pressedFrame = Time.frameCount;
             }
-            else if (!Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0)) pressedSelection = null;
+            else if (!Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0)
+                && !Input.GetMouseButton(1) && !Input.GetMouseButtonUp(1)) pressedSelection = null;
         }
 
         private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result)
@@ -210,19 +216,28 @@ namespace KingmakerFlight.Native
             bool world = !input.OverUi && input.Ground.HasValue;
             if (pin && !world) editingBlocked = true;
             if (editingBlocked) return false;
-            if (!DestinationMode || GroupSelected) input.PageSteps = 0;
+            if (!DestinationMode || GroupSelected || ctrl || resolved)
+            {
+                input.PageSteps = 0;
+                pageRepeat.Reset();
+            }
+            float nudge = pageRepeat.Read(input.PageSteps, input.PageDirection, Time.unscaledDeltaTime);
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
             if (!GroupSelected && !DestinationMode && !pilot && !pin && !resolved && !DestinationExplicit) { Clear(null); return false; }
             float height = FlightApi.OwnedAltitude(flyer).Value;
             var plan = aim?.Destination ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn());
-            bool startHere = plan.StartOverFlyer(input.PageSteps != 0);
+            bool startHere = plan.StartOverFlyer(nudge != 0f);
             bool released = plan.Pinned && !ctrl;
             if (released) plan.Release(input.Pointer.x, input.Pointer.y);
-            bool follow = !released && !plan.Pinned && plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, input.PageSteps != 0);
+            bool follow = !released && !plan.Pinned && plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, nudge != 0f);
             if (pin && world) plan.Pin(height, input.Pointer.x, input.Pointer.y);
             if (plan.Pinned) plan.Adjust(input.Pointer.y, Screen.height, Time.unscaledDeltaTime,
                 GroupSelected ? Main.Limits : EndpointLimits(flyer, pin && follow ? input.Ground.Value : aim?.Ground ?? input.Ground.Value));
-            if (input.PageSteps != 0) plan.EditHeight(height, input.PageSteps, Main.Limits);
+            if (nudge != 0f)
+            {
+                Vector3 column = startHere ? flyer.Position - Vector3.up * height : aim.Ground;
+                plan.Nudge(height, nudge, EndpointLimits(flyer, column));
+            }
             if (!world && !plan.Explicit) { Clear(null); return false; }
             Vector3? point = startHere ? flyer.Position - Vector3.up * height : input.Ground;
             bool retarget = (follow || (resolved && !plan.Explicit)) && point.HasValue;
@@ -245,7 +260,9 @@ namespace KingmakerFlight.Native
             if (DestinationMode && input.EnterDown && plan.Explicit)
             {
                 enterPress.Claim(Time.frameCount);
-                resolved = plan.AcceptsEnter(aim.QuoteShown && aim.Quote.Allowed, input.PageSteps != 0);
+                bool ready = aim.QuoteShown && aim.Quote.Allowed;
+                bool deferred = aim.Mode == CombatMode.OutOfCombat && (GroupSelected || aim.RouteProblem == AimRoute.Pending);
+                resolved = plan.AcceptsEnter(ready || deferred, nudge != 0f);
             }
             if (resolved)
             {
@@ -310,6 +327,7 @@ namespace KingmakerFlight.Native
                 state.Quote = Quote(from);
                 bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
                 if (needsTerms && state.Quote.Allowed && (!state.Approval.HasValue ||
+                    state.Approval.Value.Refusal(state.Quote, from, state.HeightInstructed, true) != null ||
                     (!state.VerticalOnly && !SameRoute(state.FoundRoute, state.ShownFoundRoute))))
                 {
                     state.Approval = null;

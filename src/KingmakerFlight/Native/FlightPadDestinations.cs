@@ -11,6 +11,7 @@ namespace KingmakerFlight.Native
 {
     internal static partial class FlightAim
     {
+        private static readonly HeightRepeat padRepeat = new HeightRepeat();
         private static readonly PadDestinationInput pad = new PadDestinationInput();
         private static UnitEntityData padUnit;
         private static DestinationPlan padSession;
@@ -26,6 +27,7 @@ namespace KingmakerFlight.Native
 
         private static void CancelPadPlan()
         {
+            padRepeat.Reset();
             if (aim?.Pad == true) Clear(null);
             offFloorPlan = null;
         }
@@ -132,8 +134,10 @@ namespace KingmakerFlight.Native
             }
             if (right.magnitude > PadDestinationInput.DeadZone)
                 InGameInputLayer.OnMoveCamera(default(Rewired.InputActionEventData), right);
-            if (CommitPending) return true;
-            if (aim == null && !OffFloor && !pad.Retarget && pad.HeightSteps == 0) return false;
+            if (CommitPending) { padRepeat.Reset(); return true; }
+            bool up = Held(RewiredActionType.DPadUp), down = Held(RewiredActionType.DPadDown);
+            float nudge = padRepeat.Read(pad.HeightSteps, up == down ? 0 : up ? 1 : -1, Time.unscaledDeltaTime);
+            if (aim == null && !OffFloor && !pad.Retarget && nudge == 0f) return false;
 
             DestinationPlan plan = aim?.Destination ?? offFloorPlan ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer),
                 FlightApi.SourcedFlightOf(flyer), CurrentTurn());
@@ -157,22 +161,22 @@ namespace KingmakerFlight.Native
             // even if a height key arrives on the same frame or while stationary.
             if (OffFloor)
             {
-                plan.EditHeight(height, pad.HeightSteps, Main.Limits);
+                plan.Nudge(height, nudge, Main.Limits);
                 return false;
             }
-            if (pad.HeightSteps != 0)
+            if (nudge != 0f)
             {
                 if (aim == null)
                 {
                     Start(flyer, flyer.Position - Vector3.up * height, 0f, plan, true);
                 }
-                plan.EditHeight(height, pad.HeightSteps, Main.Limits);
+                plan.Nudge(height, nudge, Main.Limits);
                 aim.QuoteShown = false;
             }
             if (aim == null) return false;
             aim.Pad = true;
             aim.Target = plan.Explicit ? plan.Height : height;
-            input.ConfirmPressed = pad.Confirm;
+            input.ConfirmPressed = pad.Confirm && nudge == 0f;
             return true;
         }
 

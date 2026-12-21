@@ -61,10 +61,30 @@ namespace KingmakerFlight.Native
         private static bool SearchOwned(AimState state) => ReferenceEquals(aim, state)
             || (slots.TryGetValue(state.Unit.UniqueId, out var slot) && ReferenceEquals(slot.Order, state));
 
-        private static void OrderFormation(AimState anchor, Vector2 pointer)
+        // Kingmaker calls this overload only at the end of a right-button formation
+        // drag. Preserve its latest accepted direction, including its short-drag fallback.
+        private static readonly FieldInfo formationDirection = typeof(ClickGroundHandler).GetField("s_Direction",
+            BindingFlags.Static | BindingFlags.NonPublic);
+
+        private static bool GroundDragPrefix(Vector3 startDrag, ref bool __result)
         {
-            Vector3 point = anchor.DestinationPoint;
-            Vector3 direction = ClickGroundHandler.GetDefaultDirection(point);
+            if (!Ready || !FlightApi.Active || GamepadMode() || !GroupSelected || formationDirection == null) return true;
+            var input = Peek();
+            if (!DestinationContext(input) || input.OverUi || input.Shift || input.ModifierHeld
+                || (pressedSelection != null && pressedSelection != SelectionKey())) return true;
+            var flyer = MouseFlyer();
+            if (flyer == null || !(formationDirection.GetValue(null) is Vector3 direction)) return true;
+            var level = new DestinationPlan(FlightApi.OwnedAltitude(flyer).Value);
+            __result = false;
+            OrderFormation(startDrag, direction, level, input.Pointer);
+            return false;
+        }
+
+        private static void OrderFormation(AimState anchor, Vector2 pointer) =>
+            OrderFormation(anchor.DestinationPoint, ClickGroundHandler.GetDefaultDirection(anchor.DestinationPoint), anchor.Destination, pointer);
+
+        private static void OrderFormation(Vector3 point, Vector3 direction, DestinationPlan edit, Vector2 pointer)
+        {
             if (walkSlot == null)
             {
                 var method = typeof(ClickGroundHandler).GetMethod("RunCommand", BindingFlags.NonPublic | BindingFlags.Static);
@@ -100,7 +120,7 @@ namespace KingmakerFlight.Native
                     continue;
                 }
                 float current = FlightApi.OwnedAltitude(unit).Value;
-                var plan = anchor.Destination.ForMember(current, FlightApi.FlightSerialOf(unit), FlightApi.SourcedFlightOf(unit), CurrentTurn());
+                var plan = edit.ForMember(current, FlightApi.FlightSerialOf(unit), FlightApi.SourcedFlightOf(unit), CurrentTurn());
                 var state = BuildAim(unit, slot.Ground, plan, false);
                 state.Target = plan.Height;
                 state.CommitRequested = true;

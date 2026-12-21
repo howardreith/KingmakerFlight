@@ -32,7 +32,7 @@ Keep using normal camera zoom, portrait selection and Shift steps. The wheel nev
 
 ## Experimental mouse and keyboard destinations
 
-**Experimental destination controls (mouse, keyboard and gamepad)** defaults to off. Both mouse settings use the same Ctrl gesture. With it off a safe level click keeps native movement, and PageUp and PageDown issue direct orders. With it on a single airborne character previews level travel over the floor. PageUp or PageDown starts a height preview at the flyer, including over the action bar. A further press adjusts the current plan. Click to submit it. Enter can confirm an explicit plan with a displayed legal quote. See [Gamepad](#gamepad) for stick input.
+**Experimental destination controls (mouse, keyboard and gamepad)** defaults to off. Both mouse settings use the same Ctrl gesture. With it off a safe level click keeps native movement, and PageUp and PageDown issue direct orders. With it on a single airborne character previews level travel over the floor. PageUp or PageDown starts a height preview at the flyer, including over the action bar. A further press adjusts the current plan. Hold a Page key for 0.1 m changes after the first metre. Click to submit it. Enter can confirm an explicit plan with a displayed legal quote. See [Gamepad](#gamepad) for stick input.
 
 ### Reading a destination
 
@@ -80,7 +80,7 @@ The icon, the mouse, the keys, the controller and the diagnostic panel all use t
 2. Without pressing a button move vertically. At 1080 lines there is a five-pixel dead zone followed by 60 pixels per metre. Hold at the top or bottom edge for continued adjustment. The normal range is 0.5 to 9 m. A known ceiling may lower the limit. Full clearance and route checks still apply.
 3. Try **1.37 m**, release Ctrl, move to a new point and click. Aim again during travel for **2.65 m**, then reverse before arrival. A plain redirect uses the altitude reached at handoff. A refusal should leave a valid course intact.
 4. Aim directly over the same footprint on the same floor for **4.20 m**. Stop halfway through the climb. Check the height, then land. Below the minimum hover a landing finishes touchdown.
-5. In exploration add a second flyer and a walker. The cursor anchors the native formation. A level move keeps each flyer's own altitude. A Ctrl edit gives both flyers the same height over their own floors. The walker keeps its ground slot. A blocked member needs its own safe destination. In combat command only the acting character.
+5. In exploration add a second flyer and a walker. The cursor anchors the native formation. Right-drag to turn a level formation. A level move keeps each flyer's own altitude. A Ctrl edit gives both flyers the same height over their own floors. The walker keeps its ground slot. A blocked member needs its own safe destination. In combat command only the acting character.
 
 A new selection or mode clears an edit. Escape cancels a preview. A held source icon can pause the active order's height until release. Dragging off the icon resumes it. A new legal order starts from the actual position and balance. The game charges horizontal movement. Flight settles height earned to date and does not refund movement already made.
 
@@ -156,7 +156,7 @@ Hold D-pad right for half a second to open Flight. On the ground use D-pad up an
 | Control | While airborne in Flight |
 |---|---|
 | Left stick | Aim at bare floor. Release to hold the proposed point. The first aim starts below the flyer. A later aim starts from the existing mark. |
-| D-pad up or down | Edit the target height in one-metre steps, within the usual limits. Without a chosen point the mark starts directly above the flyer. |
+| D-pad up or down | Tap for a metre or hold for 0.1 m adjustments after the first metre, within the usual limits. Without a chosen point the mark starts directly above the flyer. |
 | Right stick | Move the camera. An existing mark stays at its world position. |
 | A / Cross | With the left stick at rest, confirm the previously displayed green quote. Editing and confirming together only updates the preview. Check the new quote and press again. |
 | B / Circle | Cancel the preview or waiting route for free. Press again to close. If the left stick is still deflected, the closing prompt stays up until you release it. No third press is needed. |

@@ -44,11 +44,14 @@ namespace KingmakerFlight.Core
         /// <summary>A Page key with no explicit plan always starts at the flyer's column.</summary>
         public bool StartOverFlyer(bool pageKey) => pageKey && !Explicit;
 
-        public void EditHeight(float current, int steps, AltitudeLimits limits)
+        public void EditHeight(float current, int steps, AltitudeLimits limits) =>
+            Nudge(current, steps * FlightDefaults.Step, limits);
+
+        public void Nudge(float current, float metres, AltitudeLimits limits)
         {
-            if (steps == 0) return;
+            if (metres == 0f) return;
             Height = Math.Max(limits.Minimum, Math.Min(limits.Maximum,
-                (Explicit ? Height : current) + steps * FlightDefaults.Step));
+                (Explicit ? Height : current) + metres));
             Explicit = true;
         }
 

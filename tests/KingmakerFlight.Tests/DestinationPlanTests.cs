@@ -4,6 +4,24 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void SustainedEditorInputPreservesTheFractionAndNeedsItsOwnPress()
+        {
+            var repeat = new HeightRepeat();
+            var editor = new DestinationPlan(1.37f);
+            Assert.Near(0, repeat.Read(0, 1, 5f), "a takeoff held into a new edit cannot repeat");
+            editor.Nudge(1.37f, repeat.Read(1, 1, .01f), FlightDefaults.Limits);
+            Assert.Near(2.37f, editor.Height, "initial metre");
+            for (int i = 0; i < 4; i++) Assert.Near(0, repeat.Read(0, 1, .1f), "delay");
+            editor.Nudge(1.37f, repeat.Read(0, 1, .05f), FlightDefaults.Limits);
+            Assert.Near(2.47f, editor.Height, "fine nudge");
+            Assert.Near(0, repeat.Read(0, 0, .1f), "release");
+            Assert.Near(0, repeat.Read(0, 1, .1f), "no fresh press");
+            editor.Nudge(1.37f, repeat.Read(-1, -1, .01f), FlightDefaults.Limits);
+            Assert.Near(1.47f, editor.Height, "reverse without snapping");
+            repeat.Reset();
+            Assert.Near(0, repeat.Read(0, -1, 9f), "mode change");
+        }
+
         public static void FormationSlotsUseTheirOwnLiveHeightOrAnIndependentSnapshotOfTheSharedEdit()
         {
             var editor = new DestinationPlan(1.37f, 1, "wings");
