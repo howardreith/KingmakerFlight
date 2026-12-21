@@ -1738,6 +1738,227 @@ function Get-LoadDiagnosticProblems($Trial) {
     return $problems
 }
 
+# Stage B (Codex R1-F9): the play, budget and unrequested scenarios' own record (their stage record, complete at the end),
+# read measurement by measurement for the stack the run staged.
+function Get-StageRecord($Result, [string] $Label) {
+    $stage = @(Get-SpellItems $Result 'stages' | Where-Object { [string] (Get-RawProperty $_ 'label') -ceq $Label })
+    if ($stage.Count -ne 1) { return $null }
+    return Get-RawProperty $stage[0] 'record'
+}
+
+# The elements of a present array field (none when absent), to enumerate (Get-SpellArray keeps the array whole).
+function Get-SpellItems($Object, [string] $Name) {
+    $array = Get-SpellArray $Object $Name
+    if ($null -eq $array) { return @() }
+    return $array
+}
+
+function Test-Near($Value, [double] $Expected, [double] $Tolerance) {
+    return ($Value -is [double] -or $Value -is [int] -or $Value -is [long] -or $Value -is [decimal] -or $Value -is [single]) -and [Math]::Abs([double] $Value - $Expected) -le $Tolerance
+}
+
+function Get-FlyPlayProblems($Record, [bool] $Cotw) {
+    if ($null -eq $Record) { return @('play: the scenario''s record is missing') }
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $p = @()
+    $bar = Get-RawProperty $Record 'bar'
+    $recipient = [string] (Get-RawProperty $bar 'recipient')
+    if ($recipient -notmatch '\A[0-9]+\|Fly\|Click to take off to 0\.5 m on the Fly spell\..* left\.\|False\z' -or -not (Test-SpellField $bar 'caster') -or $null -ne (Get-RawProperty $bar 'caster')) { $p += 'play: the recipient''s command (and none on the caster) was not observed' }
+    if ([string] (Get-RawProperty $bar 'storedAs') -cne 'MechanicActionBarSlotEmpty' -or (Get-RawProperty $bar 'storesRefused') -ne 1 -or -not (Get-RawProperty $bar 'afterStore')) { $p += 'play: the refused store was not observed' }
+    $ui = Get-RawProperty $Record 'ui'
+    $slot = Get-RawProperty $ui 'slot'; $hover = Get-RawProperty $ui 'hover'
+    if ([string] (Get-RawProperty $slot 'type') -cne 'FlyCommandSlot' -or [string] (Get-RawProperty $slot 'title') -cne 'Fly' -or (Get-RawProperty $slot 'iconIsSpells') -ne $true -or (Get-RawProperty $slot 'lit') -ne $false -or
+        -not ([string] (Get-RawProperty $hover 'hint')).Contains('Click to take off to 0.5 m on the Fly spell') -or [string] (Get-RawProperty $hover 'drawn') -cne [string] (Get-RawProperty $hover 'hint')) { $p += 'play: the UI slot, its icon, light and drawn hover text were not observed' }
+    $up = Get-RawProperty $ui 'takeoff'; $down = Get-RawProperty $ui 'landing'
+    if ((Get-RawProperty $up 'pressHandled') -ne $true -or (Get-RawProperty $up 'released') -ne $true -or -not ([string] (Get-RawProperty $up 'flyClick')).Contains('|TakeOff|') -or (Get-RawProperty $up 'onSpell') -ne $true -or
+        (Get-RawProperty (Get-RawProperty $up 'after') 'lit') -ne $true -or -not ([string] (Get-RawProperty $down 'flyClick')).Contains('|Land|') -or (Get-RawProperty $down 'grounded') -ne $true -or (Get-RawProperty (Get-RawProperty $down 'after') 'lit') -ne $false) {
+        $p += 'play: the UI press and release (takeoff lit, landing unlit) were not observed'
+    }
+    $holds = Get-RawProperty $ui 'holds'
+    $order = Get-RawProperty $holds 'orderChange'; $selection = Get-RawProperty $holds 'selectionChange'; $effect = Get-RawProperty $holds 'effectChange'
+    if (-not ([string] (Get-RawProperty $order 'click')).Contains('changed while it was held') -or -not (Test-Near (Get-RawProperty $order 'heightAfter') ([double] (Get-RawProperty $order 'heightBefore')) 0.001) -or
+        -not ([string] (Get-RawProperty $selection 'click')).Contains('changed while it was held') -or (Get-RawProperty $selection 'grounded') -ne $true -or
+        (Get-RawProperty $effect 'replaced') -ne $true -or (Get-RawProperty $effect 'grounded') -ne $true) { $p += 'play: the holds across an order, selection and effect change were not observed doing nothing' }
+    # Every click the UI cells read is the recipient's own (its name first, as the product reports it), on the recipient's
+    # own drawn slot, whose drawn active mark follows the flight.
+    $actor = [string] (Get-RawProperty $ui 'actor')
+    if (-not $actor -or [string] (Get-RawProperty $slot 'unit') -cne $actor -or [string] (Get-RawProperty (Get-RawProperty $up 'after') 'unit') -cne $actor -or [string] (Get-RawProperty (Get-RawProperty $down 'after') 'unit') -cne $actor -or
+        (Get-RawProperty $slot 'activeMarkShown') -ne $false -or (Get-RawProperty (Get-RawProperty $up 'after') 'activeMarkShown') -ne $true -or (Get-RawProperty (Get-RawProperty $down 'after') 'activeMarkShown') -ne $false) {
+        $p += 'play: the recipient''s own drawn slot and its drawn active mark (off, on in flight, off landed) were not observed'
+    }
+    $clicks = @((Get-RawProperty $up 'flyClick'), (Get-RawProperty $down 'flyClick'), (Get-RawProperty $order 'click'), (Get-RawProperty (Get-RawProperty $ui 'fullBar') 'click'))
+    if (-not $actor -or @($clicks | Where-Object { -not ([string] $_).StartsWith($actor + '|') }).Count -gt 0) { $p += 'play: the UI cells'' clicks were not all the recipient''s' }
+    $panel = Get-RawProperty $holds 'panel'
+    if ((Get-RawProperty $panel 'visible') -ne $true -or (Get-RawProperty $panel 'pressed') -ne $true -or (Get-RawProperty $panel 'replaced') -ne $true -or (Get-RawProperty $panel 'released') -ne $true -or
+        -not ([string] (Get-RawProperty $panel 'staleAction')).Contains('speed, source or turn changed while the button was held') -or (Get-RawProperty $panel 'staleGrounded') -ne $true -or
+        (Get-RawProperty $panel 'freshReleased') -ne $true -or (Get-RawProperty $panel 'freshOnSpell') -ne $true -or [string] (Get-RawProperty $panel 'freshSource') -cne $buff -or
+        -not ([string] (Get-RawProperty $panel 'landing')).StartsWith($actor + '|Land|')) { $p += 'play: the panel Confirm held across a recast and redraw was not observed doing nothing, then a fresh press taking off' }
+    $drag = Get-RawProperty $ui 'drag'
+    $before = Get-SpellArray $ui 'shortcutsBefore'; $after = Get-SpellArray $drag 'shortcutsAfter'
+    if ((Get-RawProperty $drag 'manager') -ne $true -or (Get-RawProperty $drag 'dragStarted') -ne $false -or $null -eq $before -or $null -eq $after -or $before.Count -lt 1 -or (($before -join ';') -cne ($after -join ';')) -or @($after | Where-Object { -not ([string] $_).EndsWith('|ok') }).Count -gt 0) {
+        $p += 'play: the drag refusal and the unchanged, usable unrelated shortcuts were not observed'
+    }
+    $full = Get-RawProperty $ui 'fullBar'
+    if ((Get-RawProperty $full 'oneFree') -ne (Get-RawProperty $full 'free') -or (Get-RawProperty $full 'oneFreeOverlay') -ne $false -or (Get-RawProperty $full 'full') -ne 139 -or (Get-RawProperty $full 'fullOverlay') -ne $true -or
+        -not ([string] (Get-RawProperty $full 'click')).Contains('|TakeOff|') -or (Get-RawProperty $full 'onSpell') -ne $true -or (Get-RawProperty $full 'storedUnchanged') -ne $true -or (Get-RawProperty $full 'lastSlotStillStored') -ne $true) {
+        $p += 'play: the one-free and full bar placements were not observed'
+    }
+    $generic = Get-RawProperty $Record 'generic'
+    if ((Get-RawProperty (Get-RawProperty $generic 'takeoff') 'accepted') -ne $true -or (Get-RawProperty $generic 'onSpell') -ne $true -or -not ([string] (Get-RawProperty $generic 'lit')).EndsWith('|True') -or -not ([string] (Get-RawProperty $generic 'landClick')).Contains('|Land|')) { $p += 'play: the generic ascend on the spell was not observed' }
+    $both = Get-RawProperty $Record 'both'
+    $sources = @(Get-SpellItems $both 'sources' | ForEach-Object { [string] $_ })
+    if ($sources -cnotcontains 'BuffWingsDraconicRed' -or $sources -cnotcontains $buff -or -not ([string] (Get-RawProperty $both 'genericSource')).StartsWith('BuffWings') -or -not ([string] (Get-RawProperty $both 'commandWhileOnWings')).Contains('|Refuse|') -or
+        (Get-RawProperty $both 'stillOnWings') -ne $true -or -not ([string] (Get-RawProperty $both 'commandSource')).StartsWith($buff + '#') -or (Get-RawProperty $both 'onSpell') -ne $true) { $p += "play: Wings beside the stack's Fly ($buff) was not observed" }
+    $w = Get-RawProperty $Record 'wingsToolbar'
+    if (-not ([string] (Get-RawProperty $w 'source')).StartsWith('BuffWings') -or (Get-RawProperty $w 'onSpell') -ne $false -or (Get-RawProperty $w 'wingsLit') -ne $true -or (Get-RawProperty $w 'flyLit') -ne $false -or
+        -not ([string] (Get-RawProperty (Get-RawProperty $w 'hoverOnSpell') 'hint')).Contains('Fly spell') -or -not ([string] (Get-RawProperty (Get-RawProperty $w 'refusedClick') 'wingsClick')).Contains('Fly spell') -or
+        (Get-RawProperty $w 'stillOnSpell') -ne $true -or (Get-RawProperty $w 'wingsLitOnSpell') -ne $false -or (Get-RawProperty $w 'flyLitOnSpell') -ne $true) { $p += 'play: the Wings toolbar beside the spell was not observed' }
+    if ((Get-RawProperty (Get-RawProperty $w 'wingsState') 'activeMarkShown') -ne $true -or (Get-RawProperty (Get-RawProperty $w 'flyState') 'activeMarkShown') -ne $false -or
+        (Get-RawProperty (Get-RawProperty $w 'wingsStateOnSpell') 'activeMarkShown') -ne $false -or (Get-RawProperty (Get-RawProperty $w 'flyStateOnSpell') 'activeMarkShown') -ne $true -or
+        @('wingsState', 'flyState', 'wingsStateOnSpell', 'flyStateOnSpell' | Where-Object { [string] (Get-RawProperty (Get-RawProperty $w $_) 'unit') -cne $actor }).Count -gt 0) { $p += 'play: the drawn active marks of the Wings and the Fly command beside each other were not observed' }
+    $second = Get-RawProperty $Record 'second'
+    $tokens = @(Get-SpellItems $second 'tokens' | ForEach-Object { [string] $_ }); $speeds = @(Get-SpellItems $second 'airSpeeds')
+    if ($tokens.Count -ne 2 -or @($tokens | Where-Object { -not $_.StartsWith($buff + '#') }).Count -gt 0 -or $tokens[0] -ceq $tokens[1] -or $speeds.Count -ne 2 -or @($speeds | Where-Object { -not (Test-Near $_ 6.096 0.01) }).Count -gt 0) { $p += 'play: the second, independent spell flyer was not observed' }
+    $cast = Get-RawProperty $Record 'airborneCast'
+    $wizardEffects = @(Get-SpellItems $cast 'wizardEffects' | ForEach-Object { [string] $_ })
+    if ((Get-RawProperty $cast 'usesAfter') -ne ([int] (Get-RawProperty $cast 'usesBefore')) - 1 -or -not ((Get-RawProperty $cast 'heightBefore') -gt 0) -or -not (Test-Near (Get-RawProperty $cast 'heightAfter') ([double] (Get-RawProperty $cast 'heightBefore')) 0.01) -or
+        $wizardEffects.Count -ne 1 -or ($wizardEffects[0] -split '\|')[1] -cne $buff -or ($wizardEffects[0] -split '\|')[3] -cne '6') { $p += 'play: the airborne cast was not observed' }
+    $landed = Get-RawProperty $Record 'landed'
+    $ga = @(Get-SpellItems $landed 'groundA'); $gs = @(Get-SpellItems $landed 'groundS')
+    if ($ga.Count -ne 2 -or $gs.Count -ne 2 -or -not (Test-Near $ga[1] ([double] $ga[0]) 0.01) -or -not (Test-Near $gs[1] ([double] $gs[0]) 0.01)) { $p += 'play: the landings back to each ground speed were not observed' }
+    return $p
+}
+
+function Get-FlyBudgetProblems($Record, [bool] $Cotw, [bool] $Pilot) {
+    if ($null -eq $Record) { return @('budget: the scenario''s record is missing') }
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $p = @()
+    if ((Get-RawProperty $Record 'airFeet') -ne 60 -or -not (Test-Near (Get-RawProperty $Record 'airSpeed') 6.096 0.01) -or -not ([string] (Get-RawProperty $Record 'takeoffClick')).Contains('|TakeOff|')) { $p += 'budget: the takeoff at 60 ft was not observed' }
+    if ($Pilot -and [string] (Get-RawProperty $Record 'pilotSwitch') -cne 'ok') { $p += 'budget: the pilot was not on in the pilot run' }
+    if (-not $Pilot -and (Test-SpellField $Record 'pilotSwitch') -and [string] (Get-RawProperty $Record 'pilotSwitch') -ceq 'ok') { $p += 'budget: the pilot was on in the pilot-off run' }
+    $keys = Get-RawProperty $Record 'keys'
+    if ([string] (Get-RawProperty $keys 'up') -cne 'ok' -or [string] (Get-RawProperty $keys 'down') -cne 'ok' -or -not (Test-Near (Get-RawProperty $keys 'upSpent') 2.0 0.02) -or -not (Test-Near (Get-RawProperty $keys 'downSpent') 0.5 0.02)) { $p += 'budget: the height keys at the spell''s rates were not observed' }
+    $roll = [string] (Get-RawProperty $keys 'roll')
+    $firstUp = [string] (Get-RawProperty (Get-RawProperty $keys 'upCommand') 'refusal')
+    if ($Pilot -and (-not $roll.Contains('Fly d20') -or -not $firstUp.Contains('Fly +8'))) { $p += 'budget: the pilot''s Fly check (+8 at CL 5) and its roll were not observed' }
+    if (-not $Pilot -and $roll) { $p += 'budget: a pilot roll in the pilot-off run' }
+    $load = Get-RawProperty $Record 'load'
+    if ((Get-RawProperty $load 'feetLoaded') -ne 40 -or (Get-RawProperty $load 'feetLight') -ne 60 -or -not (Test-Near (Get-RawProperty $load 'speedLoaded') 4.064 0.01)) { $p += 'budget: the load''s 40 ft (the engine''s 4.064 m/s) was not observed' }
+    $cases = @(Get-SpellItems $Record 'cases')
+    $rate = if ($Pilot) { 1.0 } else { 2.0 }
+    foreach ($f in 60, 40) {
+        $exact = @($cases | Where-Object { (Get-RawProperty $_ 'feet') -eq $f -and [string] (Get-RawProperty $_ 'kind') -ceq 'exact' })
+        $short = @($cases | Where-Object { (Get-RawProperty $_ 'feet') -eq $f -and [string] (Get-RawProperty $_ 'kind') -ceq 'short' })
+        $fresh = @($cases | Where-Object { (Get-RawProperty $_ 'feet') -eq $f -and [string] (Get-RawProperty $_ 'kind') -ceq 'fresh3s' })
+        $speed = if ($f -eq 60) { 6.096 } else { 4.064 }
+        $priced = if ($exact.Count -eq 1) { [double] (Get-RawProperty (Get-RawProperty $exact[0] 'probe') 'routeMetres') + $rate * [double] (Get-RawProperty $exact[0] 'rise') } else { -1.0 }
+        if ($exact.Count -ne 1 -or (Get-RawProperty $exact[0] 'committed') -ne 1 -or -not (Test-Near (Get-RawProperty $exact[0] 'speedMps') $speed 0.01) -or
+            -not (Test-Near (Get-RawProperty $exact[0] 'displayedTotalMetres') $priced 0.05) -or
+            -not (Test-Near (Get-RawProperty $exact[0] 'spentMetres') ([double] (Get-RawProperty $exact[0] 'displayedTotalMetres')) 0.15) -or
+            -not (Test-Near (Get-RawProperty $exact[0] 'availableBeforeConfirmMetres') ([double] (Get-RawProperty $exact[0] 'displayedTotalMetres')) 0.01) -or
+            (Get-RawProperty $exact[0] 'atPoint') -ne $true -or (Get-RawProperty $exact[0] 'atHeight') -ne $true) { $p += "budget: the exact order at $f ft at the spell's rates (exactly its total available, arriving) was not observed" }
+        if ($short.Count -ne 1 -or (Get-RawProperty $short[0] 'committed') -ne 0 -or (Get-RawProperty $short[0] 'previewAllowed') -ne $false -or -not (Test-Near (Get-RawProperty $short[0] 'spentMetres') 0 0.001) -or
+            -not (Test-Near (Get-RawProperty $short[0] 'availableBeforeConfirmMetres') ([double] (Get-RawProperty $short[0] 'displayedTotalMetres') - 0.1) 0.01) -or (Get-RawProperty $short[0] 'atPoint') -ne $false -or -not (Test-Near (Get-RawProperty $short[0] 'speedMps') $speed 0.01)) { $p += "budget: the 10 cm short refusal at $f ft was not observed" }
+        if ($fresh.Count -ne 1 -or -not (Test-Near (Get-RawProperty $fresh[0] 'budgetMetres') (3 * $speed) 0.02) -or -not ((Get-RawProperty $fresh[0] 'travelled') -gt 9.4)) { $p += "budget: the fresh move at $f ft was not observed" }
+    }
+    $cycle = Get-RawProperty $Record 'cycle'
+    $eb = @(Get-SpellItems $cycle 'effectsBefore' | ForEach-Object { [string] $_ }); $ea = @(Get-SpellItems $cycle 'effectsAfter' | ForEach-Object { [string] $_ })
+    if ($eb.Count -ne 1 -or $ea.Count -ne 1 -or ($eb[0] -split '\|')[1] -cne $buff -or ($eb[0] -split '\|')[9] -cne ($ea[0] -split '\|')[9] -or [double]::Parse(($ea[0] -split '\|')[4], [Globalization.CultureInfo]::InvariantCulture) -gt [double]::Parse(($eb[0] -split '\|')[4], [Globalization.CultureInfo]::InvariantCulture) -or
+        -not (Test-Near (Get-RawProperty $cycle 'landSpentMetres') (0.5 * [double] (Get-RawProperty $cycle 'from')) 0.03) -or -not (Test-Near (Get-RawProperty $cycle 'flightSpeed') 4.064 0.01) -or
+        -not (Test-Near ([double] (Get-RawProperty $cycle 'againSpentSeconds') * 4.064) 0.5 0.03) -or (Get-RawProperty $Record 'wizardSlotsLeft') -ne 0 -or (Get-RawProperty (Get-RawProperty $Record 'cast') 'slotsLeft') -ne 0) { $p += "budget: the landing and second takeoff on the same $buff instance (no fresh cast) were not observed" }
+    $eg = @(Get-SpellItems $cycle 'effectsAgain' | ForEach-Object { [string] $_ })
+    # The cycle's clicks are the recipient's own (its name first, as the product reports it).
+    $actor = [string] (Get-RawProperty $Record 'actor')
+    if (-not $actor -or @((Get-RawProperty $Record 'takeoffClick'), (Get-RawProperty $cycle 'landClick'), (Get-RawProperty $cycle 'againClick') | Where-Object { -not ([string] $_).StartsWith($actor + '|') }).Count -gt 0) {
+        $p += 'budget: the takeoff, the landing and the second takeoff were not all the recipient''s own clicks'
+    }
+    # The cast's own effect, through the landing and the second takeoff: its blueprint, caster, caster level, instance, live.
+    $ec = @(Get-SpellItems (Get-RawProperty $Record 'cast') 'effects' | ForEach-Object { [string] $_ })
+    $castFields = @(); if ($ec.Count -eq 1) { $castFields = @($ec[0] -split '\|') }
+    $live = { param($f) $f.Count -ge 10 -and [string] $f[2] -ne '' -and [string] $f[9] -ne '' -and $f[5] -ceq 'True' -and $f[6] -ceq 'False' -and [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture) -gt 0 }
+    if (-not (& $live $castFields)) { $p += 'budget: the cast''s effect was not read live (active, not suppressed, time left, a caster)' }
+    foreach ($e in @($eb) + @($ea) + @($eg)) {
+        $f = ([string] $e) -split '\|'
+        if (-not (& $live $f) -or $castFields.Count -lt 10 -or $f[1] -cne $buff -or $f[1] -cne $castFields[1] -or $f[2] -cne $castFields[2] -or $f[3] -cne $castFields[3] -or $f[9] -cne $castFields[9] -or
+            [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture) -gt [double]::Parse($castFields[4], [Globalization.CultureInfo]::InvariantCulture)) { $p += 'budget: an effect of the cycle is not the cast''s own (blueprint, caster, caster level, instance, live, time not reset)'; break }
+    }
+    if ($ea.Count -ne 1 -or $eg.Count -ne 1 -or ($eg[0] -split '\|')[1] -cne $buff -or ($eg[0] -split '\|')[9] -cne ($ea[0] -split '\|')[9] -or (Get-RawProperty $cycle 'sameEffectAgain') -ne $true -or
+        [double]::Parse(($eg[0] -split '\|')[4], [Globalization.CultureInfo]::InvariantCulture) -gt [double]::Parse(($ea[0] -split '\|')[4], [Globalization.CultureInfo]::InvariantCulture) -or
+        (Get-RawProperty $cycle 'wizardSlotsLeft') -ne 0) { $p += 'budget: after the second takeoff the caster''s uses and the same effect (read again) were not observed' }
+    $r2 = Get-RawProperty $Record 'round2'
+    $approval = Get-RawProperty $r2 'approval'
+    if ((Get-RawProperty (Get-RawProperty $approval 'stale') 'committed') -ne 0 -or -not ([string] (Get-RawProperty (Get-RawProperty $approval 'stale') 'lastOrder')).Contains('speed, source or turn changed') -or
+        -not (Test-Near (Get-RawProperty $approval 'staleSpentSeconds') 0 0.001) -or -not ((Get-RawProperty $approval 'staleMoved') -lt 0.05) -or (Get-RawProperty $approval 'staleRolled') -ne 0 -or
+        -not (Test-Near (Get-RawProperty $approval 'speedShown') 6.096 0.01) -or -not (Test-Near (Get-RawProperty $approval 'engineSpeed') 3.048 0.01) -or -not (Test-Near (Get-RawProperty $approval 'speedAtClick') 3.048 0.01) -or
+        [string] (Get-RawProperty $approval 'termsShown') -ceq [string] (Get-RawProperty $approval 'termsAtClick') -or (Get-RawProperty (Get-RawProperty $approval 'freshCommit') 'committed') -ne 1 -or (Get-RawProperty $approval 'restricted') -ne $true -or
+        -not (Test-Near (Get-RawProperty $approval 'freshTravelled') 3.0 0.2) -or -not (Test-Near (Get-RawProperty $approval 'freshSpentSeconds') ([double] (Get-RawProperty $approval 'freshTotalMetres') / 3.048) (0.2 / 3.048)) -or
+        -not (Test-Near (Get-RawProperty $approval 'unrestrictedSpeed') 6.096 0.01)) { $p += 'budget: the stale approval after the speed restriction, and the fresh order charged at the restricted speed, were not observed' }
+    if ($Pilot -and -not (Test-Near (Get-RawProperty $approval 'restrictedTurnNormalMove') 9.144 0.05)) { $p += 'budget: the threshold of a turn begun under the restriction was not observed' }
+    foreach ($pair in @(@('full60', 6.096), @('full40', 4.064))) {
+        $m = Get-RawProperty $r2 $pair[0]
+        $before = Get-RawProperty $m 'before'; $after = Get-RawProperty $m 'after'
+        if ((Get-RawProperty $m 'observed') -ne $true -or -not (Test-Near (Get-RawProperty $m 'speedMps') $pair[1] 0.01) -or -not (Test-Near (Get-RawProperty $m 'budgetMetres') (3 * $pair[1]) 0.01) -or
+            -not (Test-Near (Get-RawProperty $m 'orderMetres') ([double] (Get-RawProperty $m 'budgetMetres')) 0.002) -or -not (Test-Near (Get-RawProperty $m 'requestedMetres') ([double] (Get-RawProperty $m 'budgetMetres')) 0.05) -or
+            -not (Test-Near (Get-RawProperty $m 'travelled') ([double] (Get-RawProperty $m 'requestedMetres')) 0.2) -or -not ((Get-RawProperty $m 'leftMetres') -lt 0.2) -or -not ((Get-RawProperty $m 'leftMetres') -gt -0.01) -or
+            (Get-RawProperty $before 'ownTurn') -ne $true -or (Get-RawProperty $after 'ownTurn') -ne $true -or -not ((Get-RawProperty $m 'timeMovedSeconds') -gt 2.9)) { $p += "budget: the full move ($($pair[0])) over the whole budget was not observed" }
+    }
+    $stop = Get-RawProperty $r2 'stop'
+    if ((Get-RawProperty (Get-RawProperty $stop 'commit') 'committed') -ne 1 -or -not ((Get-RawProperty $stop 'movedAfterStop') -lt 0.3) -or (Get-RawProperty $stop 'legsAfter') -ne 0 -or -not (Test-Near (Get-RawProperty $stop 'spentLater') ([double] (Get-RawProperty $stop 'spentMetres')) 0.001)) { $p += 'budget: the stopped order was not observed' }
+    $t = Get-RawProperty $r2 'takeoff'
+    $takeoffSeconds = 0.5 / 6.096
+    if ((Get-RawProperty $t 'grounded') -ne $true -or -not (Test-Near (Get-RawProperty $t 'flightSpeed') 6.096 0.01) -or -not (Test-Near (Get-RawProperty $t 'exactSpentSeconds') $takeoffSeconds 0.002) -or
+        -not (Test-Near (Get-RawProperty $t 'genericSpentSeconds') $takeoffSeconds 0.002) -or -not (Test-Near (Get-RawProperty $t 'shortSpentSeconds') 0 0.0005) -or -not (Test-Near (Get-RawProperty $t 'overloadSpentSeconds') 0 0.0005) -or
+        -not (Test-Near (Get-RawProperty $t 'highSpentSeconds') (2.5 / 6.096) 0.003) -or (Get-RawProperty $t 'overloadGrounded') -ne $true -or (Get-RawProperty $t 'shortGrounded') -ne $true) { $p += 'budget: the ground-start takeoffs (exact, generic, short, overload, 1.5 m) were not observed' }
+    if ($Pilot -and -not (Test-Near (Get-RawProperty $t 'flightNormalMove') 18.288 0.05)) { $p += 'budget: the flight''s threshold at the spell''s speed was not observed' }
+    $ah = Get-RawProperty $t 'afterHigh'
+    if ((Get-RawProperty $t 'exactRolled') -ne 0 -or (Get-RawProperty $t 'highRolled') -ne $(if ($Pilot) { 1 } else { 0 }) -or ($Pilot -and -not ([string] (Get-RawProperty $t 'highCheck')).Contains('vs DC 20: success')) -or (-not $Pilot -and $null -ne (Get-RawProperty $t 'highCheck'))) { $p += 'budget: the takeoffs'' checks (none for the minimum, the climb''s DC 20 above it under the pilot) were not observed' }
+    if ($Pilot -and ((Get-RawProperty $ah 'failedRolled') -ne 1 -or -not ([string] (Get-RawProperty $ah 'failedCheck')).Contains('vs DC 20: failure') -or -not (Test-Near (Get-RawProperty $ah 'failedSpentSeconds') 0 0.0005) -or (Get-RawProperty $ah 'failedGrounded') -ne $true -or
+        (Get-RawProperty $ah 'retryRolled') -ne 0 -or -not ([string] (Get-RawProperty $ah 'retry')).Contains('cannot be tried again') -or -not (Test-Near (Get-RawProperty $ah 'retrySpentSeconds') 0 0.0005) -or (Get-RawProperty $ah 'retryGrounded') -ne $true -or
+        (Get-RawProperty $ah 'minimumAgainRolled') -ne 0)) { $p += 'budget: the failed higher takeoff and the refused retry were not observed' }
+    if ((Get-RawProperty $ah 'restrictedGroundedFirst') -ne $true -or -not (Test-Near (Get-RawProperty $ah 'restrictedFlightSpeed') 3.048 0.01) -or -not ([string] (Get-RawProperty $ah 'restrictedClick')).Contains('|TakeOff|') -or
+        (Get-RawProperty $ah 'restrictedOnSpell') -ne $true -or -not (Test-Near (Get-RawProperty $ah 'restrictedSpentSeconds') (0.5 / 3.048) 0.003)) { $p += 'budget: the takeoff under the speed restriction was not observed' }
+    $hold = Get-RawProperty $t 'holdAcrossTurn'
+    if (-not ((Get-RawProperty $hold 'newClick') -eq $false -or ([string] (Get-RawProperty $hold 'click')).Contains('changed while it was held')) -or (Get-RawProperty $hold 'pressed') -ne $true -or
+        $null -eq (Get-RawProperty $hold 'heightBefore') -or -not (Test-Near (Get-RawProperty $hold 'heightAfter') ([double] (Get-RawProperty $hold 'heightBefore')) 0.001)) { $p += 'budget: the hold across a turn was not observed doing nothing' }
+    if ($Pilot) {
+        $corner = Get-RawProperty $r2 'corner'
+        $cornerRoll = [string] (Get-RawProperty $corner 'lastCheck')
+        if ((Get-RawProperty (Get-RawProperty $corner 'cornerCommit') 'committed') -ne 1 -or -not ((Get-RawProperty $corner 'displayedTotalMetres') -gt ([double] (Get-RawProperty $corner 'routeMetres') + 0.05)) -or (Get-RawProperty $corner 'checksRolled') -ne 1 -or
+            -not $cornerRoll.Contains('vs DC 15') -or @(Get-SpellItems $corner 'readout' | Where-Object { @(([string] $_) -split "`n") -ccontains $cornerRoll }).Count -ne 1 -or -not ((Get-RawProperty $corner 'readoutFrame') -gt 0)) { $p += 'budget: the priced corner and its drawn roll were not observed' }
+        $sustain = Get-RawProperty $t 'sustain'
+        $sustainRoll = [string] (Get-RawProperty $sustain 'lastCheck')
+        if (-not ([string] (Get-RawProperty $sustain 'label')).Contains('Slow flight') -or (Get-RawProperty $sustain 'sustainChecks') -ne 1 -or -not $sustainRoll.Contains('vs DC 10') -or
+            @(Get-SpellItems $sustain 'readout' | Where-Object { @(([string] $_) -split "`n") -ccontains $sustainRoll }).Count -ne 1 -or -not ((Get-RawProperty $sustain 'readoutFrame') -gt 0)) { $p += 'budget: the ground-start turn''s slow-flight forecast and its drawn check were not observed' }
+        $mixed = Get-RawProperty $r2 'mixedSources'
+        $own = [double] (Get-RawProperty $mixed 'ownSpeed') * 3
+        if ((Get-RawProperty $mixed 'observed') -ne $true -or (Get-RawProperty $mixed 'freshTurn') -ne $true -or -not (Test-Near (Get-RawProperty $mixed 'turnStartNormalMove') 18.288 0.05) -or -not (Test-Near (Get-RawProperty $mixed 'startSpeed') 6.096 0.01) -or (Get-RawProperty $mixed 'startOnSpell') -ne $true -or [string] (Get-RawProperty $mixed 'takeoff') -cne 'ok' -or -not ([string] (Get-RawProperty $mixed 'takeoffSource')).StartsWith('BuffWings') -or
+            -not (Test-Near (Get-RawProperty $mixed 'takeoffSpentMetres') 1.5 0.03) -or (Get-RawProperty $mixed 'takeoffRolled') -ne 0 -or (Get-RawProperty $mixed 'takeoffFailed') -ne 0 -or
+            -not (Test-Near (Get-RawProperty $mixed 'normalMove') $own 0.05) -or -not ($own -lt 17.288) -or -not ((Get-RawProperty $mixed 'airborneMetres') -gt $own / 2) -or -not ((Get-RawProperty $mixed 'airborneMetres') -lt 9.144) -or
+            [string] (Get-RawProperty $mixed 'sustain') -cne 'Routine flight' -or (Get-RawProperty $mixed 'sustainChecks') -ne 0 -or (Get-RawProperty $mixed 'stillAloft') -ne $true) { $p += 'budget: the Wings after the spell in one turn (their takeoff unchecked, their own threshold) were not observed' }
+        $stale = Get-RawProperty $keys 'staleTerms'
+        if ((Get-RawProperty (Get-RawProperty $stale 'preview') 'accepted') -ne $false -or [string] (Get-RawProperty $stale 'termsPreview') -ceq [string] (Get-RawProperty $stale 'termsChanged') -or
+            (Get-RawProperty (Get-RawProperty $stale 'afterSpeedChange') 'accepted') -ne $false -or -not ([string] (Get-RawProperty (Get-RawProperty $stale 'afterSpeedChange') 'refusal')).Contains('Press again') -or
+            -not (Test-Near (Get-RawProperty $stale 'secondSpentSeconds') 0 0.0005) -or (Get-RawProperty $stale 'secondRolled') -ne 0 -or (Get-RawProperty (Get-RawProperty $stale 'fresh') 'accepted') -ne $true -or (Get-RawProperty $stale 'freshRolled') -ne 1 -or
+            -not (Test-Near (Get-RawProperty $stale 'freshSpeed') 3.048 0.01) -or -not (Test-Near (Get-RawProperty $stale 'freshSpentSeconds') (2 / 3.048) 0.01) -or -not (Test-Near (Get-RawProperty $stale 'speedAfter') 6.096 0.01)) { $p += 'budget: the climb key''s confirmation across a speed change was not observed' }
+    }
+    elseif ($null -ne (Get-RawProperty $r2 'corner')) { $p += 'budget: a pilot corner in the pilot-off run' }
+    return $p
+}
+
+function Get-FlyUnrequestedProblems($Record, [bool] $Cotw) {
+    if ($null -eq $Record) { return @('unrequested: the scenario''s record is missing') }
+    $p = @()
+    if (-not $Cotw) { $p += 'unrequested: the negative control runs on the Call of the Wild stack' }
+    $effects = @(Get-SpellItems $Record 'effects' | ForEach-Object { [string] $_ })
+    if ((Test-SpellField $Record 'request') -and $null -ne (Get-RawProperty $Record 'request')) { $p += 'unrequested: a lab request was made' }
+    if ((Get-RawProperty $Record 'admitted') -ne $false -or [string] (Get-RawProperty $Record 'existing') -cne 'Verified' -or [string] (Get-RawProperty $Record 'registration') -cne 'Off') { $p += 'unrequested: the boundary (not admitted; that mod''s Fly verified; Flight''s own off) was not observed' }
+    if ($effects.Count -ne 1 -or ($effects[0] -split '\|')[0] -cne 'CallOfTheWild' -or ($effects[0] -split '\|')[1] -cne 'FlyBuff') { $p += 'unrequested: that mod''s cast effect was not observed' }
+    if (-not (Test-SpellField $Record 'command') -or $null -ne (Get-RawProperty $Record 'command') -or $null -ne (Get-RawProperty $Record 'activeSource') -or (Get-RawProperty (Get-RawProperty $Record 'ascend') 'accepted') -ne $false -or
+        -not (Get-RawProperty $Record 'direct') -or (Get-RawProperty $Record 'grounded') -ne $true) { $p += 'unrequested: no command, no source and refused takeoffs were not observed' }
+    if (-not ([string] (Get-RawProperty (Get-RawProperty $Record 'wings') 'source')).StartsWith('BuffWings')) { $p += 'unrequested: the Wings flight was not observed' }
+    return $p
+}
+
 function Get-SpellProblems([string] $Scenario, $Result) {
     $problems = @()
     $requested = @(Get-OptionalValue $Result @('modStack', 'requestedMods') | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_ })
@@ -1817,8 +2038,10 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             $sLast = @(Get-OptionalValue $sl @('levels'))[-1]
             if ((Get-RawProperty $sl 'casterLevel') -ne 6 -or [string] (Get-RawProperty $sLast 'class') -cne 'SorcererClass' -or (Get-RawProperty $sLast 'classLevel') -ne 6 -or
                 (Get-RawProperty $sLast 'offeredAtLevel3') -ne $true -or (Get-RawProperty $sLast 'selected') -ne $true) { $problems += 'cast: the Sorcerer''s level-up selection of Fly was not measured' }
-            $grounded = Get-SpellCheckData $Result 'fly cast: the effect gives no flight'
-            if (-not (Test-SpellField $grounded 'activeSource') -or $null -ne (Get-RawProperty $grounded 'activeSource') -or (Get-RawProperty $grounded 'flyHeight') -ne 0) { $problems += 'cast: the grounded control was not measured' }
+            # Stage B: the effect is the recipient's flight source (the stack's Fly buff), and the cast alone lifts no one.
+            $grounded = Get-SpellCheckData $Result 'fly cast: the effect is a flight source'
+            $flyBuff = if ($cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+            if ([string] (Get-RawProperty $grounded 'activeSource') -cne $flyBuff -or (Get-RawProperty $grounded 'flyHeight') -ne 0) { $problems += 'cast: the effect as a grounded flight source was not measured' }
             $control = Get-SpellCheckData $Result 'fly cast: negative control'
             if ((Get-RawProperty $control 'injected') -ne $true -or (Get-RawProperty $control 'recognized') -ne $false) { $problems += 'cast: the injection control was not measured' }
             $prep = Get-SpellCheckData $Result 'fly cast: the Wizard prepares Fly'
@@ -1848,6 +2071,10 @@ function Get-SpellProblems([string] $Scenario, $Result) {
                 $problems += 'cast: the dispel (one successful exact rule, its failed rolls, the target grounded) was not measured'
             }
         }
+        's13-fly-play-open' { $problems += @(Get-FlyPlayProblems (Get-StageRecord $Result 'fly-play') $cotw) }
+        's13-fly-budget-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $false) }
+        's13-fly-budget-pilot-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $true) }
+        's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
         's13-learn-*' {
             $trial = Get-OptionalValue $Result @('trial')
             $outcome = [string] (Get-OptionalValue $trial @('outcome'))
@@ -2582,6 +2809,7 @@ $script:RequiredChecks = @{
         'travel key: a height key from the air under the pilot costs twice the rise' = 1
         'travel record: the airborne horizontal distance this turn is the four straight routes as the harness measured them' = 1
         'travel next turn: the flyer''s next turn starts with no travel and no heading' = 1
+        'travel wings retakeoff' = 1
         'travel: every gesture frame was an injected read of the product''s own input' = 1
     }
     's07-checks-open' = [ordered]@{
@@ -3346,13 +3574,45 @@ $script:RequiredChecks = @{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
+    's13-fly-play-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly play: the recipient''s bar shows the Fly command' = 1; 'fly play: the command is never stored' = 1; 'fly play: with no Wings the player''s ascend' = 1
+        'fly play: with Wings and Fly both on' = 1; 'fly play: a second character''s own Fly' = 1; 'fly play: the airborne Sorcerer casts Fly' = 1; 'fly play: both land on their commands' = 1
+        'fly ui: the game''s bar draws' = 1; 'fly ui: an injected press' = 1; 'fly ui: a hold whose order' = 1; 'fly ui: the command cannot be dragged' = 1
+        'fly ui: with one free slot' = 1; 'fly ui: with the Wings off and Fly on' = 1; 'fly ui: on the spell with the Wings also on' = 1
+        'fly ui panel: a Confirm press held' = 1
+    }
+    's13-fly-unrequested-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly unrequested: no lab request' = 1; 'fly unrequested: the ordinary spell' = 1; 'fly unrequested: the Wings still' = 1
+    }
+    's13-fly-budget-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly budget setup' = 1; 'fly budget speed' = 1; 'fly budget turn' = 1; 'fly budget height' = 1; 'fly budget exact' = 1; 'fly budget short' = 1
+        'fly budget fresh move' = 1; 'fly budget load' = 1; 'fly budget landing' = 1; 'fly budget again' = 1
+        'fly budget approval' = 1; 'fly budget stop' = 1; 'fly budget takeoff' = 1; 'fly budget hold' = 1; 'fly budget full move' = 1
+        'fly budget restricted takeoff' = 1; 'fly budget rolled takeoff: with the pilot off' = 1
+    }
+    's13-fly-budget-pilot-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly budget setup' = 1; 'fly budget speed' = 1; 'fly budget turn' = 1; 'fly budget height' = 1; 'fly budget exact' = 1; 'fly budget short' = 1
+        'fly budget fresh move' = 1; 'fly budget load' = 1; 'fly budget landing' = 1; 'fly budget again' = 1
+        'fly budget approval' = 1; 'fly budget stop' = 1; 'fly budget takeoff' = 1; 'fly budget threshold' = 1; 'fly budget hold' = 1; 'fly budget full move' = 1
+        'fly budget corner' = 1; 'fly budget sustain' = 1
+        'fly budget restricted takeoff' = 1; 'fly budget restricted threshold' = 1; 'fly budget rolled takeoff: the minimum' = 1; 'fly budget key confirmation' = 1
+        'fly budget mixed sources' = 1
+    }
     's13-spell-cast' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly cast setup: the stack''s Fly, Wizard and Sorcerer classes and a caster body resolved' = 1
         'fly cast: a Wizard learns Fly through level-up' = 1; 'fly cast: the Wizard prepares Fly in a 3rd-level slot' = 1
         'fly cast: a cancelled cast spends nothing and applies nothing' = 1
         'fly cast: the Wizard''s cast spends one prepared slot and applies Fly for 5 minutes at caster level 5' = 1
-        'fly cast: the effect gives no flight in this stage and the target stays on the ground' = 1
+        'fly cast: the effect is a flight source and the target stays on the ground until it takes off' = 1
         'fly cast: a Sorcerer learns Fly through level-up' = 1
         'fly cast: the Sorcerer''s self cast spends one 3rd-level use and applies Fly for 6 minutes at caster level 6' = 1
         'fly cast: negative control: the buff added without a cast is not recognized' = 1

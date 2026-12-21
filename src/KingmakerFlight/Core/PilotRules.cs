@@ -692,14 +692,23 @@ namespace KingmakerFlight.Core
         /// The pilot's cost of an order (Sprint 08, the continuous-flight adaptation): a climb max(H, V) + V, a descent
         /// max(H, V), level travel H, plus turn charges. No second diagonal multiplier is applied.
         /// </summary>
-        public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, BendPlan plan)
+        public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, BendPlan plan) => Of(routeMetres, fromHeight, toHeight, plan, 1f);
+
+        /// <summary>
+        /// The pilot's cost with the source's descent share (Sprint 13: the Fly spell descends at double speed, so a descent
+        /// costs max(H, V/2) and its share beyond the route max(0, V/2 − H)); 1 is the Wings' max(H, V).
+        /// </summary>
+        public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, BendPlan plan, float descentShare)
         {
-            ManeuverCost cost = Of(routeMetres, fromHeight, toHeight, plan?.Bends);
-            return new ManeuverCost(cost.RouteMetres, cost.AscentMetres, cost.DescentMetres, cost.Bends, cost.Climb, cost.Reasons, plan?.Tail, plan?.TailMetresToEnd ?? 0f, plan?.Reached);
+            ManeuverCost cost = Of(routeMetres, fromHeight, toHeight, plan?.Bends, descentShare);
+            return new ManeuverCost(cost.RouteMetres, cost.AscentMetres, cost.DescentMetres, cost.Bends, cost.Climb, cost.Reasons, plan?.Tail, plan?.TailMetresToEnd ?? 0f, plan?.Reached) { DescentShare = cost.DescentShare };
         }
 
-        public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, IList<RouteBend> bends)
+        public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, IList<RouteBend> bends) => Of(routeMetres, fromHeight, toHeight, bends, 1f);
+
+        public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, IList<RouteBend> bends, float descentShare)
         {
+            float share = descentShare > 0f ? descentShare : 1f;
             float rise = toHeight - fromHeight;
             ClimbKind climb = PilotRules.Climb(fromHeight, toHeight, routeMetres);
             var reasons = new List<ManeuverReason>();
@@ -721,9 +730,12 @@ namespace KingmakerFlight.Core
             if (climb == ClimbKind.SteepAscent) reasons.Add(new ManeuverReason(routeMetres > PilotRules.ZeroLengthMetres ? "steep climb" : "vertical climb", FlyRules.SteepAscentDc, "steep climb"));
             float h = Math.Max(0f, routeMetres);
             float ascent = rise > 0f ? Math.Max(h, rise) + rise - h : 0f;
-            float descent = rise < 0f ? Math.Max(0f, -rise - h) : 0f;
-            return new ManeuverCost(h, ascent, descent, bends, climb, reasons);
+            float descent = rise < 0f ? Math.Max(0f, -rise * share - h) : 0f;
+            return new ManeuverCost(h, ascent, descent, bends, climb, reasons) { DescentShare = share };
         }
+
+        /// <summary>The source's descent share the cost was made with (1: the Wings; 0.5: the Fly spell's double-speed descent).</summary>
+        public float DescentShare { get; private set; } = 1f;
 
         /// <summary>The cost with the pilot off (0.1.2): route plus one metre per metre of height, no checks.</summary>
         public static float Ordinary(float routeMetres, float fromHeight, float toHeight) => Math.Max(0f, routeMetres) + Math.Abs(toHeight - fromHeight);
@@ -734,7 +746,7 @@ namespace KingmakerFlight.Core
             var parts = new List<string>();
             if (RouteMetres > 0f) parts.Add("move " + FlightPanelText.Feet(RouteMetres));
             if (AscentMetres > 0f) parts.Add("climb " + FlightPanelText.Feet(AscentMetres) + " (half speed)");
-            if (DescentMetres > 0f) parts.Add("descend " + FlightPanelText.Feet(DescentMetres));
+            if (DescentMetres > 0f) parts.Add("descend " + FlightPanelText.Feet(DescentMetres) + (DescentShare < 1f ? " (double speed)" : ""));
             foreach (RouteBend bend in Bends) parts.Add(bend + " " + FlightPanelText.Feet(bend.FeeMetres));
             return string.Join(" + ", parts.ToArray()) + " = " + FlightPanelText.Feet(TotalMetres);
         }

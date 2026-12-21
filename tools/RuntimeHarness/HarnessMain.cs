@@ -41,7 +41,7 @@ namespace KingmakerFlight.RuntimeHarness
             result = new JObject { ["runId"] = request.RunId, ["scenario"] = request.Scenario, ["requestPath"] = requestPath, ["status"] = "running" };
             harmony = HarmonyInstance.Create("howardreith.kingmaker.flight.runtimeharness");
             // The inventory reads the library as the game and its mods built it: no request.
-            if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal) && request.Scenario != "s13-spell-inventory")
+            if (request.Scenario != null && request.Scenario.StartsWith("s13-", StringComparison.Ordinal) && request.Scenario != "s13-spell-inventory" && request.Scenario != "s13-fly-unrequested-open")
                 result["flySpellRequest"] = RequestFlySpell();
             modEntry.OnUpdate = OnUpdate;
             modEntry.Logger.Log("Harness run " + request.RunId + " armed.");

@@ -136,14 +136,39 @@ namespace KingmakerFlight.Native
         public const float MoveActionSeconds = 3f;
 
         /// <summary>
-        /// One normal move, in metres: the unit's current effective speed (UnitEntityData.CurrentSpeedMps, which reflects
-        /// conditions such as entanglement) over one move action. For an unhindered unit it equals the Speed stat.
+        /// One normal move, in metres: the unit's current effective flight speed over one move action. For the Wings that is
+        /// UnitEntityData.CurrentSpeedMps (which reflects conditions such as entanglement; for an unhindered unit the Speed
+        /// stat); airborne on the Fly spell, or about to take off on it, the spell's 60 or 40 ft (Codex R1-F2).
         /// </summary>
+        /// <summary>
+        /// The unit's own normal move, without the Fly spell (the Wings' threshold, Codex R3-F1): its current speed, as before
+        /// Sprint 13; while airborne on the spell (whose speed replaces the base) its own speed stat with the same restrictions.
+        /// </summary>
+        public static float? OwnNormalMoveMetres(UnitEntityData unit)
+        {
+            try
+            {
+                float speed = unit.CurrentSpeedMps;
+                if (FlightApi.FlySpellSpeed(unit).HasValue)
+                {
+                    float baseSpeed = unit.BaseSpeedMps;
+                    speed = unit.Stats.Speed.Mps * (baseSpeed > 0f ? unit.ModifiedSpeedMps / baseSpeed : 1f);
+                }
+
+                float metres = speed * MoveActionSeconds;
+                return metres > 0f ? metres : (float?)null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         public static float? NormalMoveMetres(UnitEntityData unit)
         {
             try
             {
-                float metres = unit.CurrentSpeedMps * MoveActionSeconds;
+                float metres = FlightApi.FlightSpeedMps(unit) * MoveActionSeconds;
                 return metres > 0f ? metres : (float?)null;
             }
             catch (Exception)

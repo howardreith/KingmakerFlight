@@ -230,6 +230,18 @@ namespace KingmakerFlight.Core
         /// <summary>PF1 Fly lasts 1 minute per caster level (an effective caster level below 1 counts as 1).</summary>
         public static TimeSpan Duration(int casterLevel) => TimeSpan.FromMinutes(Math.Max(1, casterLevel));
 
+        /// <summary>The spell's fly speed in feet: 60, or 40 with medium or heavy armor or a medium or heavy load (applied once).</summary>
+        public static int FlySpeedFeet(bool mediumOrHeavyArmor, bool mediumOrHeavyLoad) => mediumOrHeavyArmor || mediumOrHeavyLoad ? 40 : 60;
+
+        /// <summary>
+        /// Metres per second for a speed in feet, at the game's own scale: one normal move (3 s of movement) covers the speed
+        /// (60 ft: 18.288 m in 3 s, 6.096 m/s; 40 ft: 12.192 m, 4.064 m/s).
+        /// </summary>
+        public static float MetresPerSecond(int feet) => feet * 0.3048f / 3f;
+
+        /// <summary>Why the spell cannot carry the character, or null: an overloaded character cannot fly.</summary>
+        public static string LoadRefusal(bool overloaded) => overloaded ? "too heavily loaded to fly: Fly carries at most a heavy load" : null;
+
         /// <summary>
         /// Whether a live effect's remaining lifetime is consistent with a fresh cast at this caster level: no longer than the
         /// full duration (with the Extend metamagic, twice it), and positive. Used to check a real cast, not to grant one.

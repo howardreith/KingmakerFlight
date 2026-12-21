@@ -49,6 +49,28 @@ namespace KingmakerFlight.Core
         public float ClimbFactor => AscentFactor > 1f ? AscentFactor : 1f;
 
         /// <summary>
+        /// Movement per metre of descent, from the flight's source (Sprint 13): 1 for the Wings, 0.5 for the Fly spell's
+        /// double-speed descent. Zero (the default) means 1. It prices every voluntary descent and a turn-based landing.
+        /// </summary>
+        public float DescentFactor;
+
+        /// <summary>
+        /// Why the chosen source cannot carry the character off the ground now (Sprint 13: an overload on the Fly spell), or
+        /// null: a takeoff is refused with it, nothing else is.
+        /// </summary>
+        public string TakeoffRefusal;
+
+        /// <summary>
+        /// The Fly spell's takeoff (Sprint 13): above the minimum height a takeoff is the takeoff to that height, priced on
+        /// its own, plus the climb from there at this factor per metre. Zero (the Wings, as before): the takeoff costs its
+        /// height, metre for metre.
+        /// </summary>
+        public float TakeoffClimbFactor;
+
+        /// <summary>The descent cost factor in effect (1 when unset).</summary>
+        public float DescentShare => DescentFactor > 0f ? DescentFactor : 1f;
+
+        /// <summary>
         /// The maneuverability pilot's check for a climb from the air (Sprint 07), or null when none applies: given the
         /// rise in metres, it returns null to let the climb go on, or why it does not (a confirmation still to come, a
         /// check that cannot be made, a failed check). It is asked only once the climb is otherwise possible (in range,
@@ -201,7 +223,7 @@ namespace KingmakerFlight.Core
         private const string EndedByAnotherEffect = FlightController.AnotherEffectEnded;
 
         /// <summary>The refusal of a takeoff without an active flight source.</summary>
-        public const string NoSource = "no flight source: this character needs active wings to fly";
+        public const string NoSource = "no flight source: this character needs active wings or a Fly spell to fly";
 
         /// <summary>The flight source a held flight took off with (on the controller's own record), or null.</summary>
         public string SourceOf(string unitId) => Controller.Find(unitId)?.Source;
@@ -243,9 +265,11 @@ namespace KingmakerFlight.Core
                     // and is what the landing's receipt reports (owner review of Sprint 06).
                     float speed = context.Budget.SpeedMetresPerSecond(body.Id);
                     float remaining = context.Budget.RemainingSeconds(body.Id);
-                    unaffordable = CombatMovement.Affordability(current.Value, speed, remaining);
+                    // The descent to the ground at the source's rate (the Fly spell descends at double speed: half the drop).
+                    float drop = current.Value * context.DescentShare;
+                    unaffordable = CombatMovement.Affordability(drop, speed, remaining, current.Value);
                     if (unaffordable != null) return Result(unaffordable);
-                    charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, speed));
+                    charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(drop, speed));
                     landingSpeed = speed;
                     landingRemaining = remaining;
                 }
@@ -334,13 +358,31 @@ namespace KingmakerFlight.Core
             if (!current.HasValue)
             {
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
-                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, target, () => Controller.TryTakeOff(body, target, context.Source), out float takeoffSpent, out MovementReceipt takeoffReceipt);
+                if (context.TakeoffRefusal != null) return Result(context.TakeoffRefusal);
+                // Above the minimum height a takeoff on the Fly spell is also a climb: under the pilot it meets the climb's rules
+                // (its check, DC 20 for a vertical climb, and a failure's block), after the controller's own read-only check,
+                // before any charge (Codex R2-F3). The minimum takeoff never rolls, and a takeoff on Wings keeps its own rules
+                // (Codex R3-F2): the spell is the source exactly when its takeoff climb factor is set.
+                Func<float, string> takeoffGate = target > TakeoffAltitude && context.TakeoffClimbFactor > 0f ? context.PilotClimbGate : null;
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffMetres(target, context), () =>
+                {
+                    if (takeoffGate != null)
+                    {
+                        string pre = Controller.TakeOffPrecheck(body, target, context.Source);
+                        if (pre != null) return pre;
+                        string refused = takeoffGate(target - TakeoffAltitude);
+                        if (refused != null) return refused;
+                    }
+
+                    return Controller.TryTakeOff(body, target, context.Source);
+                }, out float takeoffSpent, out MovementReceipt takeoffReceipt, target);
                 return Result(refusal, takeoffSpent, takeoffReceipt);
             }
 
             if (target == current.Value) return Result(AlreadyAt(target));
-            // A climb costs ClimbFactor metres per metre (2 under the maneuverability pilot); a descent one per metre.
-            float charged = target > current.Value ? (target - current.Value) * context.ClimbFactor : target - current.Value;
+            // A climb costs ClimbFactor metres per metre (2 under the maneuverability pilot or for the Fly spell); a descent
+            // its source's share per metre (1, or 0.5 for the Fly spell).
+            float charged = target > current.Value ? (target - current.Value) * context.ClimbFactor : (target - current.Value) * context.DescentShare;
             Func<float, string> gate = target > current.Value ? context.PilotClimbGate : null;
             float rise = target - current.Value;
             string change = CombatMovement.Apply(mode, context.Budget, body.Id, charged, () =>
@@ -361,6 +403,10 @@ namespace KingmakerFlight.Core
         }
 
         private static string AlreadyAt(float altitude) => "already flying at " + altitude.ToString("0.0") + " m";
+
+        /// <summary>The movement a takeoff to <paramref name="target"/> costs (see <see cref="ControlContext.TakeoffClimbFactor"/>).</summary>
+        private float TakeoffMetres(float target, ControlContext context) =>
+            context.TakeoffClimbFactor <= 0f || target <= TakeoffAltitude ? target : TakeoffAltitude + (target - TakeoffAltitude) * context.TakeoffClimbFactor;
 
         /// <summary>
         /// What <see cref="ExecuteTo"/> would do with <paramref name="target"/> now (null lands), and what it would cost,
@@ -385,9 +431,11 @@ namespace KingmakerFlight.Core
                 return quote;
             }
 
-            quote.Metres = !target.HasValue ? current.GetValueOrDefault() : Math.Abs(target.Value - current.GetValueOrDefault());
-            // A climb from the air costs ClimbFactor per metre (the pilot's half-speed ascent); a takeoff never.
+            quote.Metres = !target.HasValue ? current.GetValueOrDefault() : current.HasValue ? Math.Abs(target.Value - current.Value) : TakeoffMetres(target.Value, context);
+            // A climb from the air costs ClimbFactor per metre (the pilot's half-speed ascent); a takeoff never. A descent or a
+            // landing costs the source's share per metre.
             if (target.HasValue && current.HasValue && target.Value > current.Value) quote.Metres *= context.ClimbFactor;
+            else if (current.HasValue && (!target.HasValue || target.Value < current.Value)) quote.Metres *= context.DescentShare;
             // The command's earlier refusals come first, before any budget is read.
             // Under the pilot after a five-foot step no height change is offered (a landing still is).
             string early = !target.HasValue ? LandRefusal(body, current) : context.PilotMovementRefusal ?? ChangeRefusal(current, target.Value, context);
@@ -409,7 +457,7 @@ namespace KingmakerFlight.Core
                     quote.RemainingSeconds = context.Budget.RemainingSeconds(body.Id);
                     quote.CostSeconds = CombatMovement.CostSeconds(quote.Metres, quote.SpeedMetresPerSecond);
                     movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds,
-                        target.HasValue && current.HasValue ? target.Value - current.Value : (float?)null);
+                        !target.HasValue ? current : current.HasValue ? target.Value - current.Value : target.Value);
                 }
                 else
                 {
@@ -440,7 +488,7 @@ namespace KingmakerFlight.Core
         private static string ChangeRefusal(float? current, float target, ControlContext context)
         {
             if (!context.PartyControllable) return NotControllable;
-            if (!current.HasValue) return context.SourceRequired && context.Source == null ? NoSource : null;
+            if (!current.HasValue) return context.SourceRequired && context.Source == null ? NoSource : context.TakeoffRefusal;
             return target == current.Value ? AlreadyAt(target) : null;
         }
 

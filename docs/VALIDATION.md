@@ -506,3 +506,46 @@ An absent field fails; a present empty one is read as a value. The fast-start fi
 - a refused load may not write.
 
 The Flight-absent pair stages the harness with its dedicated manifest, as `s12-absent-write` does.
+
+## Sprint 13 · Fly spell, stage B
+
+Rules: [FLY-SPELL.md](FLY-SPELL.md) (Flying on the spell). Results: [STAGE-B.md](evidence/s13/STAGE-B.md).
+
+**Setup.** As stage A: Flight alone with the lab's registration, or the pinned Call of the Wild build with that mod's Fly. A Wizard recruit learns, prepares and casts Fly on the main character through the game's own operations. The main character's armor and off-hand shield are removed first, so 60 ft is the unencumbered case; medium armor and a medium load are put back where a row needs 40 ft (test setup). Turn-based rows enter the game's own turn-based combat against one inactive enemy and act on the flyer's turn.
+
+**Input.** The recipient's Fly command is clicked through its bar slot (`OnClick`). The height keys and orders go through the player's command path (`Outcome`), and aimed orders through the injected aiming input as in Sprint 8. None of this is physical input.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-spell-cast` | Stage A's cast, with one change: the effect is now the recipient's flight source (the stack's Fly buff), and the cast alone lifts no one |
+| `s13-fly-play-open` | Out of combat:<br>• the recipient's bar shows the Fly command with its next order and time left; the caster's bar does not;<br>• a store of it keeps an empty slot and it still shows;<br>• with no Wings, the player's ascend takes off on the spell and climbs, the command is lit, and it lands with the spell going on;<br>• with Wings and Fly both on, the generic ascend takes the Wings, the Fly command refuses that flight, and after landing the command takes off on the spell;<br>• a second character's own Fly takes off on its own command at the same time, both at 60 ft;<br>• the airborne Sorcerer casts Fly on the Wizard (one use spent) and stays up;<br>• both land on their commands and move at the ground speed each had just before its takeoff |
+| `s13-fly-budget-open`, `s13-fly-budget-pilot-open` | Pilot off, then on (forced dice, the roll shown):<br>• the command takes off at 0.5 m; airborne the speed is 60 ft (6.096 m/s);<br>• on the flyer's turn, 1 m up costs 2 m and 1 m down 0.5 m (pilot on: the vertical climb's Fly check and its modifier shown);<br>• with a medium load 40 ft, light again 60 ft;<br>• a 3 m move with a 1 m climb approved with exactly its displayed total, charged that total within 15 cm, at 60 and 40 ft (medium armor);<br>• 10 cm short of that total, refused before the click with nothing spent;<br>• a fresh 3 s budget (18.288 m at 60 ft, 12.192 m at 40 ft): a level 10 m order travels and leaves the rest;<br>• the command lands for half the drop, the spell going on (same instance), and takes off again with no slot spent |
+
+| `s13-fly-unrequested-open` | Call of the Wild only, with no lab request: that mod's Fly verified and recognized when cast, Flight's own off, spell flight not admitted; no command, no source, the ascend and the direct takeoff refused; the Wings still fly |
+
+**Rounds 2 and 3 (Codex R1-F1..F11, R2-F1..F4).** `s13-fly-play-open` also observes the command through the game's UI (drawn UI: injected UGUI pointer events on the drawn slot or button):
+- the slot the bar draws, the spell's own sprite, its light and drawn hover text;
+- UGUI press and release, every click the recipient's own;
+- holds across an order, selection or effect change;
+- the diagnostic panel's Confirm held on a grounded plan across a same-price recast and the panel's redraw, then a fresh press;
+- the drag refused, the unrelated shortcuts kept;
+- the Wings icon beside the spell.
+
+A one-free and a full bar are measured through the product's placement and the command's own click (not the drawn bar: the game draws only the bar's visible page).
+
+The budget scenarios also measure (command path, with the game's own turn budget read):
+- from a turn begun on the ground: the takeoff at the spell's speed (exact, short, overload, explicit and generic, 1.5 m), the 0.5 m takeoff without a roll, and under the pilot the 1.5 m takeoff's DC 20 climb check, a forced failure and its refused retry; the threshold and the slow-flight check drawn in the readout (pilot);
+- a hold across a turn;
+- a stale approval: the game's Slowed condition (test setup) applied on the click's own frame; a fresh order with it still on, charged at the restricted speed; the next turn's threshold under it (pilot); a takeoff under it;
+- under the pilot, a climb key's confirmation across that speed change;
+- the whole move at 60 and 40 ft (the budget less 1 mm), with the acting turn's last readings, and a stopped order;
+- under the pilot, a priced right-angle corner with its roll drawn in the readout;
+- after the second takeoff, the effect and the caster's uses read again.
+
+`s07-travel-open` adds a Wings landing and retakeoff after a 30 to 40 ft change in the same turn: the turn's threshold, forecast and distance flown are kept. The pilot budget adds a turn with both sources: the Fly command lands, the Wings take off to 1.5 m (their price, no check), and 7 m on them is judged at the turn's own threshold.
+
+**Verdicts.** `Get-FlyPlayProblems`, `Get-FlyBudgetProblems` and `Get-FlyUnrequestedProblems` read each scenario's own record for its stack, including the actor, the engine's speeds, the budgets available before each order, arrival, the drawn rolls and the fresh readings. Round 4 adds the recipient's own drawn slot and active mark, the Wings toolbar's drawn marks and the cast's own effect through the second takeoff. Round 5 adds the cast and the cycle's effects live and the cycle's clicks bound to the recipient. Their positive fixtures are Stage B's round-5 native records (`tests/runtime/fixtures/s13b`), and their negatives go through `Get-RunVerdict`.
+
+**Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, `s07-travel-open`, on both stacks.
+
+**Gate fixtures.** Stage B's cast records replace stage A's two cast fixtures (`tests/runtime/fixtures/s13`), sanitized by the same rule.
