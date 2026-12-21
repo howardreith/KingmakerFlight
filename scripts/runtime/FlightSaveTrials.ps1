@@ -1,9 +1,12 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
+$script:SaveWriters = @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
 # Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
 $script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-reload','s13-learn-absent-write','s13-air-absent-write')
 $script:SaveReaders = @{
+    's15-mass-pair-read' = 's15-mass-pair-write'
+    's15-mass-one-write' = 's15-mass-pair-write'
+    's15-mass-one-read' = 's15-mass-one-write'
     's15-hover-read' = 's15-hover-write'
     's12-practice' = 's12-indoor-write'
     's12-quick-read' = 's12-quick-write'
@@ -75,6 +78,8 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
     if ($Scenario -ceq 's13-air-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR\.zks\z' }
     if ($Scenario -ceq 's13-air-absent-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR_RETURN\.zks\z' }
     if ($Scenario -ceq 's13-air-retry-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_RETRY\.zks\z' }
+    if ($Scenario -ceq 's15-mass-pair-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S15_PAIR\.zks\z' }
+    if ($Scenario -ceq 's15-mass-one-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S15_ONE\.zks\z' }
     if ($Scenario -ceq 's15-hover-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S15_HOVER\.zks\z' }
     if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
     $path = Join-Path $Root $file
@@ -88,7 +93,7 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
         foreach ($name in @('header.json','player.json','party.json','statistic.json')) {
             if ($names -cnotcontains $name -or $zip.GetEntry($name).Length -lt 2) { throw "Absent member $name" }
         }
-        $air = $Scenario -cin @('s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write','s13-air-write')
+        $air = $Scenario -cin @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write','s13-air-write')
         if (($names -ccontains 'kmflight.resume') -ne $air) { throw 'Wrong optional record state.' }
         foreach ($entry in $zip.Entries) {
             if ($entry.FullName -cnotmatch '\A[a-zA-Z0-9._ -]+\z' -or $entry.FullName -in @('.', '..')) { throw 'Unexpected member path.' }
@@ -139,6 +144,11 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
         }
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
         if ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
+        if ($Summary.scenario -cin @('s15-mass-pair-read','s15-mass-one-write','s15-mass-one-read')) {
+            Assert-ColdPosition $Summary.other $Result.trial.companion
+            Assert-SharedTransfer $Summary.saved $Result.trial.first
+            Assert-SharedTransfer $Summary.other $Result.trial.companion
+        }
         if ($Summary.scenario -ceq 's15-hover-read') {
             if (!$Summary.saved.heightBits -or $Result.trial.first.heightBits -ne $Summary.saved.heightBits) { throw 'Changed fractional hover.' }
             Assert-ColdPosition $Summary.other $Result.trial.companion
@@ -155,6 +165,112 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     }
     $names = @(Get-ChildItem -LiteralPath $folder -Force | ForEach-Object { $_.Name })
     if (Compare-Object $names $expected -CaseSensitive) { throw 'Unexpected save folder contents.' }
+}
+
+# An instance number is process-local. The exact held save member and the native
+# effect reference, caster, owner, spell and end clock travel between processes.
+function Assert-SharedTransfer($Before,$After) {
+    if (!$Before.unit -or $Before.unit -cne $After.unit -or $Before.heightBits -ne $After.heightBits) { throw 'Shared save recipient or height changed.' }
+    $old = $Before.mass
+    $new = $After.mass
+    foreach ($name in 'caster','owner','level','ability','buff','end','admitted') {
+        if ($old.$name -cne $new.$name) { throw "Shared effect changed $name" }
+    }
+    if ((ConvertTo-Json -InputObject $Before.archive -Depth 12 -Compress) -cne
+        (ConvertTo-Json -InputObject $After.archive -Depth 12 -Compress)) { throw 'Shared saved references changed.' }
+    if ($old.end -and ($new.seconds -le 0 -or $new.seconds -gt $old.seconds + .001 -or
+        [math]::Abs(($old.seconds-$new.seconds) - (($new.clock-$old.clock)/10000000.0)) -gt .001)) { throw 'Shared effect clock changed.' }
+}
+
+function Assert-SharedSave([string] $Scenario,$Trial,[bool] $Provider,$Cast) {
+    $ability = if ($Provider) { 'fc8b00640b5d409abce2f12678e9a9ac' } else { 'e0b0e5601bd3402fb2025ba9935c2fb6' }
+    $buff = if ($Provider) { 'bc91b41bb7ff4e7b886dc96c171dd5fb' } else { '4b06cfe9f2484ec0973658834ffd4a2c' }
+    $writes = $Scenario -cin @('s15-mass-pair-write','s15-mass-one-write')
+    $cold = $Scenario -cne 's15-mass-pair-write'
+    $single = $Scenario -ceq 's15-mass-one-read'
+    $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+    if ($Scenario -cnotin $script:SaveTrials -or $Scenario -cnotlike 's15-mass-*') { throw 'Unknown shared save.' }
+    Assert-TransferPair $Scenario ([string]$Trial.writer) $seed
+    function Measure-Shared($Row, $Key) {
+        $v = Get-RawProperty $Row $Key
+        if (($v -isnot [int] -and $v -isnot [long] -and $v -isnot [single] -and $v -isnot [double] -and $v -isnot [decimal]) -or
+            [double]::IsNaN($v) -or [double]::IsInfinity($v)) { throw "Missing or invalid $Key" }
+        return $v
+    }
+    function Confirm-Member($row, $height) {
+        $s = $row.mass
+        $refs = Get-SpellArray $row.archive 'effects'
+        $units = Get-SpellArray $row.archive 'units'
+        if (!$row.unit -or $null -eq $refs -or $units.Count -ne 1 -or $units[0].unit -cne $row.unit -or
+            (Measure-Shared $units[0] 'flyHeight') -ne 0 -or [math]::Abs((Measure-Shared $row 'carrier')-$height) -gt .001 -or
+            $s.admitted -isnot [bool] -or $s.admitted -ne ($height -gt 0)) { throw 'Wrong recipient or archive height.' }
+        if ($height -eq 0) {
+            if ($null -ne $row.owned -or $s.bar -or $s.ability -or $refs.Count -ne 0 -or
+                (Measure-Shared $s 'instance') -ne 0 -or (Measure-Shared $s 'bound') -ne 0) { throw 'Removed effect returned.' }
+            return
+        }
+        if ([math]::Abs((Measure-Shared $row 'owned')-$height) -gt .001 -or
+            (Measure-Shared $row 'heightBits') -ne [BitConverter]::ToInt32([BitConverter]::GetBytes([single]$row.owned),0) -or
+            !$s.caster -or $s.owner -cne $row.unit -or $s.ability -cne $ability -or $s.buff -cne $buff -or
+            (Measure-Shared $s 'level') -ne 13 -or (Measure-Shared $s 'bound') -le 0 -or
+            (Measure-Shared $s 'instance') -ne $s.bound -or $s.bar -cnotlike '*|Fly|*|True' -or
+            (Measure-Shared $s 'seconds') -le 0 -or (Measure-Shared $s 'seconds') -gt 7800.001 -or
+            [math]::Abs(((Measure-Shared $s 'end')-(Measure-Shared $s 'clock'))/10000000.0-$s.seconds) -gt .001 -or
+            $refs.Count -ne 1 -or !$refs[0].reference -or $refs[0].ability -cne $ability -or
+            $refs[0].caster -cne $s.caster -or (Measure-Shared $refs[0] 'casterLevel') -ne 13) { throw 'Stale or unbound shared effect.' }
+        foreach ($book in @($s.book,$row.archive.spellbook)) {
+            if ($book.owner -cne $s.caster -or (Measure-Shared $book 'known') -ne 1 -or
+                (Measure-Shared $book 'slots') -ne 1 -or (Measure-Shared $book 'available') -ne 0) { throw 'Changed shared spell slot.' }
+        }
+    }
+    function Confirm-Pair($a,$b,$alone) {
+        if ($a.unit -ceq $b.unit) { throw 'Same recipient twice.' }
+        Confirm-Member $a $(if ($alone) { 0 } else { 1.5 })
+        Confirm-Member $b 3.5
+        if (!$alone -and ($a.mass.instance -eq $b.mass.instance -or $a.mass.caster -cne $b.mass.caster -or
+            $a.archive.effects[0].reference -ceq $b.archive.effects[0].reference)) { throw 'Missing distinct shared effects.' }
+    }
+    if ($cold) { Confirm-Pair $Trial.first $Trial.companion $single }
+    if ($writes) {
+        Confirm-Pair $Trial.before $Trial.other $cold
+        foreach ($pair in @(@($Trial.before,$Trial.after),@($Trial.other,$Trial.afterOther))) {
+            if ($pair[0].unit -cne $pair[1].unit -or $pair[0].heightBits -ne $pair[1].heightBits -or
+                $pair[0].mass.instance -ne $pair[1].mass.instance) { throw 'Changed during save.' }
+        }
+        if (!$cold) {
+            $actors = Get-SpellArray $Cast 'actors'
+            if ($actors[0] -cne $Trial.before.unit -or $actors[1] -cne $Trial.other.unit) { throw 'Changed cast actors.' }
+            foreach ($row in @($Trial.before,$Trial.other)) {
+                $effect = @(Get-SpellItems $Cast 'recipients' | Where-Object { $_.id -ceq $row.unit })
+                if ($effect.Count -ne 1 -or $effect[0].instance -ne $row.mass.instance -or $effect[0].end -ne $row.mass.end -or
+                    $effect[0].caster -cne $row.mass.caster) { throw 'Lost original recipient.' }
+            }
+        } else {
+            $rule = $Trial.attempts[-1].boundRule
+            if ($rule.success -isnot [bool] -or !$rule.success -or $rule.resolved -isnot [bool] -or !$rule.resolved -or
+                $rule.target -cne $Trial.first.unit -or $rule.instance -ne $Trial.first.mass.instance -or
+                $rule.initiator -cne $Trial.first.mass.caster -or $Trial.before.unit -cne $Trial.first.unit -or
+                $Trial.other.unit -cne $Trial.companion.unit -or $Trial.other.mass.end -ne $Trial.companion.mass.end -or
+                $Trial.other.mass.instance -ne $Trial.companion.mass.instance) { throw 'Misdirected dispel or sibling changed.' }
+        }
+        return
+    }
+    $moves = Get-SpellArray $Trial 'moves'
+    $actors = if ($single) { ,@($Trial.companion) } else { ,@($Trial.first,$Trial.companion) }
+    if ($moves.Count -ne $actors.Count) { throw 'Missing shared movement.' }
+    for ($i=0; $i -lt $moves.Count; $i++) {
+        $step = $moves[$i]
+        $row = $actors[$i]
+        $other = if ($row.unit -ceq $Trial.first.unit) { 3.5 } else { 0 }
+        if ($step.id -cne $row.unit -or (Measure-Shared $step 'bound') -ne $row.mass.instance -or
+            [math]::Abs((Measure-Shared $step 'from')-$row.owned) -gt .001 -or
+            [math]::Abs((Measure-Shared $step 'arrival')-$row.owned) -gt .001 -or
+            [math]::Abs((Measure-Shared $step 'other')-$other) -gt .001 -or
+            (Measure-Shared $step 'metres') -le 1 -or (Measure-Shared $step 'miss') -ge .4 -or
+            (Measure-Shared $step 'walk') -le 1 -or $step.land -cnotlike '*|Land|*' -or $step.bar -cnotlike '*|Fly|*|False') {
+            throw 'Independent move, landing or walk missing.'
+        }
+    }
 }
 
 # Two read-only experiments. The upgrade accepts ONLY the two frozen

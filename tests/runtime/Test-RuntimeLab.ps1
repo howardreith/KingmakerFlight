@@ -3359,6 +3359,68 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
     }
 
+    Test-Case 'Sprint 15 shared saves keep recipient identity, spent slots and the right survivor across process boundaries' {
+        param($lab)
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        $pair = '20261221T000000Z-s15-mass-pair-write'
+        $one = '20261221T000001Z-s15-mass-one-write'
+        Assert-Throws { Assert-TransferPair 's15-mass-one-read' $pair $seed } 'writer' 'pre-dispel archive'
+        Assert-Throws { Assert-TransferPair 's15-mass-pair-read' $one $seed } 'writer' 'post-dispel archive'
+        Assert-That ('s15-mass-pair-read' -cnotin $script:SaveWriters -and 's15-mass-one-read' -cnotin $script:SaveWriters) 'unbounded save'
+        function New-SharedRow($id,$height,$serial) {
+            $bits = if ($height) { [BitConverter]::ToInt32([BitConverter]::GetBytes([single]$height),0) }
+            $state = [pscustomobject]@{ unit=$id; heightBits=$bits; owned=$null; carrier=$height
+                mass=[pscustomobject]@{instance=0;bound=0;owner=$null;caster=$null;level=$null;ability=$null;buff=$null;end=$null;admitted=$false;bar=$null}
+                archive=[pscustomobject]@{ units=@([pscustomobject]@{unit=$id;flyHeight=0}); effects=@(); spellbook=$null } }
+            if (!$height) { return $state }
+            $state.owned = $height
+            $book = [pscustomobject]@{owner='wizard';known=1;slots=1;available=0}
+            $state.archive.spellbook = $book
+            $state.archive.effects = @([pscustomobject]@{reference="ref-$id";ability=$ability;caster='wizard';casterLevel=13})
+            $state.mass = [pscustomobject]@{ instance=$serial;bound=$serial;owner=$id;caster='wizard';level=13;ability=$ability;buff=$buff
+                end=78001000000L;clock=1000000;seconds=7800;admitted=$true;bar='9|Fly|desc|True';book=$book }
+            return $state
+        }
+        foreach ($provider in $false,$true) {
+            $ability = if ($provider) { 'fc8b00640b5d409abce2f12678e9a9ac' } else { 'e0b0e5601bd3402fb2025ba9935c2fb6' }
+            $buff = if ($provider) { 'bc91b41bb7ff4e7b886dc96c171dd5fb' } else { '4b06cfe9f2484ec0973658834ffd4a2c' }
+            $a = New-SharedRow 'a' 1.5 17
+            $b = New-SharedRow 'b' 3.5 18
+            $ground = New-SharedRow 'a' 0 0
+            $c = [pscustomobject]@{ actors=@('a','b'); recipients=@([pscustomobject]@{id='a';instance=17;end=$a.mass.end;caster='wizard'},
+                [pscustomobject]@{id='b';instance=18;end=$b.mass.end;caster='wizard'}) }
+            $w = [pscustomobject]@{ writer='';before=$a;after=$a;other=$b;afterOther=$b }
+            Assert-SharedSave 's15-mass-pair-write' $w $provider $c
+            $a2 = New-SharedRow 'a' 1.5 41
+            $b2 = New-SharedRow 'b' 3.5 42
+            Assert-SharedTransfer $a $a2
+            Assert-SharedTransfer $b $b2
+            $moves = @([pscustomobject]@{id='a';bound=41;from=1.5;arrival=1.5;other=3.5;metres=2;miss=.1;walk=1.5;land='0|Land|ok';bar='9|Fly|desc|False'},
+                [pscustomobject]@{id='b';bound=42;from=3.5;arrival=3.5;other=0;metres=2;miss=.1;walk=1.5;land='0|Land|ok';bar='9|Fly|desc|False'})
+            $r = [pscustomobject]@{ writer=$pair;first=$a2;companion=$b2;moves=$moves }
+            Assert-SharedSave 's15-mass-pair-read' $r $provider $null
+            $rule = [pscustomobject]@{success=$true;resolved=$true;target='a';initiator='wizard';instance=41}
+            $cut = [pscustomobject]@{writer=$pair;first=$a2;companion=$b2;before=$ground;after=$ground;other=$b2;afterOther=$b2
+                attempts=@([pscustomobject]@{boundRule=$rule})}
+            Assert-SharedSave 's15-mass-one-write' $cut $provider $null
+            $last = [pscustomobject]@{writer=$one;first=$ground;companion=$b2;moves=@($moves[1])}
+            Assert-SharedSave 's15-mass-one-read' $last $provider $null
+            foreach ($change in @({ $bad.first.mass.owner='b' }, { $bad.first.mass.ability='wrong' }, { $bad.first.mass.book.available=1 },
+                { $bad.first.mass.end++ ; $bad.first.mass.seconds=300 }, { $bad.companion.archive.effects[0].reference='ref-a' },
+                { $bad.companion.owned=1.5 }, { $bad.moves[0].metres=0 }, { $bad.moves[0].other=0 }, { $bad.moves[1].bound=41 })) {
+                $bad = $r | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                & $change
+                Assert-Throws { Assert-SharedSave 's15-mass-pair-read' $bad $provider $null } '.' "accepted $change"
+            }
+            $rule.target = 'b'
+            Assert-Throws { Assert-SharedSave 's15-mass-one-write' $cut $provider $null } 'dispel' 'wrong dispel target'
+            $last.first = $a2
+            Assert-Throws { Assert-SharedSave 's15-mass-one-read' $last $provider $null } 'recipient' 'effect returned'
+            $b2.archive.effects[0].reference = 'other-ref'
+            Assert-Throws { Assert-SharedTransfer $b $b2 } 'references' 'reference changed'
+        }
+    }
+
     Test-Case 'the wrong-icon verdict (Pro''s W1) reads each climb''s heights, arrival, click and source, not only the labels' {
         param($lab)
         # The positive fixtures are the scenario's native records on Stage D's final build, both stacks

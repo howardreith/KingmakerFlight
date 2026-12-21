@@ -158,9 +158,10 @@ namespace KingmakerFlight.RuntimeHarness
             Check("mass cast: one slot and distinct native recipients with expected eligibility", cast, record);
             yield return Shot("s15-mass-cast");
             if (!cast || baseline) yield break;
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("mass", () => LandIfHeld(a, b)));
+            if (!MassSave) scenarioCleanups.Add(new KeyValuePair<string, Action>("mass", () => LandIfHeld(a, b)));
             yield return WithSourceWatch(MassTakeoff(subjects, effects, record), a, b, () => effects[0].Blueprint.name);
             if (!ReachedStep(a, 1.5f) || !ReachedStep(b, 3.5f)) yield break;
+            if (MassSave) yield break;
             if (dispel)
             {
                 var attempts = new JArray();

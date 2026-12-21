@@ -3730,6 +3730,7 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
                 if ([math]::Abs((Number $s @('a','b')[$j]) - $h) -ge .001 -or (Number $s "bound$j") -ne $binding) { throw 'wrong height or substituted effect' }
             }
         }
+        if ($Scenario -ceq 's15-mass-pair-write') { return }
         $loss = Get-SpellArray $Record 'loss'
         if ($loss.Count -lt 3 -or (Number $Record 'afterA') -ne 0 -or $null -ne $Record.barA) { throw 'failed source loss' }
         $midA = $midB = $false
@@ -5228,6 +5229,35 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
     }
+    's15-mass-pair-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1; 'flight source:' = 1; 'mass step:' = 4
+        'save: shared site' = 1; 'save: shared airborne pair' = 1
+        'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: independent party' = 1
+        'save: shared reference before' = 1; 'save: shared reference other' = 1
+    }
+    's15-mass-pair-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
+        'save: shared move' = 2; 'save: shared land and walk' = 2
+    }
+    's15-mass-one-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
+        'save: removed just one' = 1
+        'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: independent party' = 1
+        'save: shared reference before' = 1; 'save: shared reference other' = 1
+    }
+    's15-mass-one-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: shared stack' = 1
+        'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
+        'save: shared move' = 1; 'save: shared land and walk' = 1
+    }
     's15-mass-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -6362,7 +6392,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
-    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or $Scenario -like 's15-hover-*') { $problems += @(Get-TrialTeardownProblems $Result) }
+    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or ($Scenario -like 's15-*' -and $Scenario -cin $script:SaveTrials)) { $problems += @(Get-TrialTeardownProblems $Result) }
         if ($Scenario -like 's13-air-*') { $problems += @(Get-TeardownRound4Problems $Result) }
         if ($Scenario -eq 's01a-teardown') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
@@ -6399,7 +6429,13 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
             if ($Scenario -clike 's15-mass-*') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
+            if ($Scenario -cin $script:SaveTrials) {
+                try { Assert-SharedSave $Scenario (Get-RawProperty $Result 'trial') $provider (Get-StageRecord $Result 'mass-cast') }
+                catch { $problems += "Shared save: $($_.Exception.Message)" }
+            }
+            if ($Scenario -cnotin $script:SaveTrials -or $Scenario -ceq 's15-mass-pair-write') {
                 $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
+            }
             }
         elseif ($Scenario -clike 's15-hover-*') {
             $problems += @(Get-DirectMovementProblems $Scenario (Get-RawProperty $Result 'trial'))

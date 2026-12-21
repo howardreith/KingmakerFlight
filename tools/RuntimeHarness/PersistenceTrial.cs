@@ -80,14 +80,15 @@ namespace KingmakerFlight.RuntimeHarness
 
             var party = Game.Instance.Player.Party;
             flyer = Game.Instance.Player.MainCharacter.Value;
-            second = PairTrial && Cold
+            second = (PairTrial || MassSave) && Cold
                 ? party.Single(a => a != flyer && product.OwnedAltitude(a).HasValue)
                 : party.First(a => a != flyer && a.View != null);
             float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read" && request.Scenario != "s13-air-return-read"
                 ? (OpenTrial ? .5f : HoverTrial ? 1.37f : 2.5f) : 0;
+            if (MassSave && Cold) first = SingleMassReader ? 0f : 1.5f;
             var initial = Snapshot(flyer, first);
             trial["first"] = initial;
-            trial["companion"] = Snapshot(second, PairTrial && Cold ? 1.5f : 0);
+            trial["companion"] = Snapshot(second, Cold && MassSave ? 3.5f : PairTrial && Cold ? 1.5f : 0);
             if ((PairTrial || FlyTrial) && Cold)
             {
                 var grounded = party.Single(u => u != flyer && u != second && u.View != null);
@@ -98,14 +99,16 @@ namespace KingmakerFlight.RuntimeHarness
             SaveBoundary.CheckLoad(path, original);
             trial["countedHash"] = SaveBoundary.LoadedHash;
             RequireSave("first control", (bool)initial["ok"] && (bool)trial["companion"]["ok"] &&
-                (product == null || product.AimOrdersCommitted == 0 && !product.AimCapturing && product.OwnedCount == (first == 0 ? 0 : PairTrial ? 2 : 1)), initial);
+                (product == null || product.AimOrdersCommitted == 0 && !product.AimCapturing &&
+                    product.OwnedCount == (Cold && MassSave ? (SingleMassReader ? 1 : 2) : first == 0 ? 0 : PairTrial ? 2 : 1)), initial);
             yield return Frames(10);
             trial["idle"] = Snapshot(flyer, first);
             RequireSave("stable before input", (bool)trial["idle"]["ok"] && Unchanged(initial, (JObject)trial["idle"]));
             // A cold Fly reader: what its input archive holds (the writer's save, byte-identical to the writer's archive by the
             // transfer rules) and the same facts live right after the load (Codex R1-F3 of stage D).
             if (Cold && FlyTrial) RecordFlyState("inputState", "loadedAt", File.ReadAllBytes(path));
-            if (request.Scenario == "s12-practice") yield return ColdPractice();
+            if (MassSave) yield return SharedSavePlay(path);
+            else if (request.Scenario == "s12-practice") yield return ColdPractice();
             else if (request.Scenario == "s13-air-practice") yield return FlyPractice();
             else if (SaveBoundary.Slots) yield return CycleSlots(path);
             else
@@ -136,7 +139,8 @@ namespace KingmakerFlight.RuntimeHarness
             string source = product?.SourcedFlightOf(a);
             string active = product?.ActiveFlightSource(a);
             // The flight's own source: the Wings, or for the Fly trial's main character its spell's effect.
-            string expected = FlyTrial && ReferenceEquals(a, flyer) ? FlyBuffName : "BuffWingsDraconicRed";
+            string expected = MassSave ? (WithCallOfTheWild ? "FlyBuff" : "KingmakerFlightMassFlyBuff")
+                : FlyTrial && ReferenceEquals(a, flyer) ? FlyBuffName : "BuffWingsDraconicRed";
             bool ownership = height == 0 ? !owned.HasValue && source == null :
                 owned.HasValue && Mathf.Abs(owned.Value - height) <= .001f && !string.IsNullOrEmpty(source) &&
                 active == expected && source.StartsWith(active, StringComparison.Ordinal);
@@ -148,6 +152,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["x"] = p.x, ["y"] = p.y, ["z"] = p.z, ["view"] = NativeProbe.V(v), ["carrier"] = a.FlyHeight,
                 ["support"] = floor ? (float?)hit.point.y : null, ["scene"] = hit.collider?.gameObject.scene.name,
                 ["surface"] = hit.collider?.gameObject.name, ["active"] = active, ["source"] = source,
+                ["mass"] = MassSave ? SharedBinding(a) : null,
                 ["heightBits"] = owned.HasValue ? (int?)BitConverter.ToInt32(BitConverter.GetBytes(owned.Value), 0) : null,
                 ["owned"] = owned, ["serial"] = product?.FlightSerialOf(a), ["orders"] = product?.AimOrdersCommitted,
                 ["checks"] = product == null ? null : new JArray(product.PilotCheckCounts),
@@ -234,7 +239,7 @@ namespace KingmakerFlight.RuntimeHarness
             string[] existing = Directory.GetFiles(dir);
             JObject before = Snapshot(flyer, height);
             trial["before"] = before;
-            trial["other"] = Snapshot(second, PairTrial || LateTrial ? 1.5f : 0);
+            trial["other"] = Snapshot(second, MassSave ? 3.5f : PairTrial || LateTrial ? 1.5f : 0);
             if (PairTrial || FlyTrial)
             {
                 var control = Game.Instance.Player.Party.Single(u => u != flyer && u != second);
@@ -289,8 +294,8 @@ namespace KingmakerFlight.RuntimeHarness
             trial["after"] = after;
             trial["frames"] = frames;
             trial["settled"] = settled;
-            var other = Snapshot(second, PairTrial || LateTrial ? 1.5f : 0);
-            if (LateTrial)
+            var other = Snapshot(second, MassSave ? 3.5f : PairTrial || LateTrial ? 1.5f : 0);
+            if (LateTrial || MassSave)
             {
                 trial["afterOther"] = other;
                 RequireSave("independent party", (bool)other["ok"] && Unchanged((JObject)trial["other"], other), other);
@@ -320,6 +325,7 @@ namespace KingmakerFlight.RuntimeHarness
             trial["archive"] = new JObject { ["file"] = Path.GetFileName(path), ["sha256"] = Evidence.Sha256(path),
                 ["bytes"] = bytes.Length, ["problem"] = error, ["frame"] = Time.frameCount };
             RequireSave("settled archive", error == null, trial["archive"]);
+            if (MassSave) RecordSharedReferences(bytes, "before", "other");
             if (FlyTrial) RecordFlyState("savedState", null, bytes);
             if (SaveBoundary.Slots)
             {
@@ -553,7 +559,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private IEnumerator TrialCleanup(JObject record)
         {
-            if (HoverTrial)
+            if (HoverTrial || MassSave)
             {
                 AimInjector.Destination = null;
                 foreach (var cleanup in scenarioCleanups) Attempt(record, cleanup.Key, cleanup.Value);
