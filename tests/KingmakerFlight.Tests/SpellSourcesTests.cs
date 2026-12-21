@@ -45,6 +45,26 @@ namespace KingmakerFlight.Tests
             new FlyResolveFacts { LabRequested = lab, Option = option, Existing = existing, GuidTaken = taken, LabSuppressed = suppressed,
                 Lists = lists.Length == 0 ? new List<FlyListFacts> { WizardList() } : lists.ToList() };
 
+        public static void InactiveFlightRetainsDefinitionsAndEligibleListsWithoutAdmittingEitherSource()
+        {
+            foreach (var facts in new[] { Facts(option: true), Facts(lab: true) })
+            {
+                var beforeEnable = FlySpellRules.Resolve(facts, active: false);
+                Assert.Equal(FlySpellRegistration.RegisteredNotOffered, beforeEnable.Registration, "library loads while inactive");
+                Assert.True(beforeEnable.Registered && !beforeEnable.Offered, "definitions retained");
+                Assert.Equal("WizardSpellList", string.Join(",", beforeEnable.Lists), "eligible lists retained for Enable");
+                foreach (bool active in new[] { true, false, true, false })
+                {
+                    Assert.Equal(active, FlySpellRules.Admitted(facts.LabRequested, facts.Option, active), "activation controls the offer");
+                    Assert.Equal(active, FlySpellRules.CanFly(FlySpellRegistration.RegisteredUnlisted, facts.LabRequested, facts.Option, active), "provider control");
+                    Assert.Equal(active, FlySpellRules.CanFly(FlySpellRegistration.Listed, facts.LabRequested, facts.Option, active), "standalone control");
+                }
+            }
+
+            var provider = FlySpellRules.Resolve(Facts(option: true, existing: ExistingFly.Verified), active: false);
+            Assert.True(provider.Registered && !provider.Offered && provider.Lists.Length == 0, "no second Fly on re-enable");
+        }
+
         public static void FlightsOwnFlyIsAlwaysResolvableButOfferedOnlyAloneAndWhenChosen()
         {
             // Sprint 14: registration (saves resolve) is separate from offering (a caster can learn it) and from admission.

@@ -167,7 +167,7 @@ namespace KingmakerFlight
             {
                 Settings.SpellFlight = on;
                 SaveSettings();
-                Log("Spell flight " + (on ? "on" : "off") + " (mod manager option): " + FlySpell.Reoffer(on));
+                Log("Spell flight " + (on ? "on" : "off") + " (mod manager option): " + FlySpell.Reoffer());
             }
 
             spellOptionRefusal = refusal;
@@ -267,6 +267,8 @@ namespace KingmakerFlight
         {
             if (FlightApi.Active) return;
             FlightApi.Enable(Limits, TakeoffAltitude, Step);
+            // An already loaded library resolved in Install while Flight was still inactive.
+            FlySpell.Reoffer();
             if (areaWatcher == null)
             {
                 areaWatcher = new AreaWatcher();
@@ -279,6 +281,8 @@ namespace KingmakerFlight
         private static void Disable(ReleaseReason reason)
         {
             int pending = FlightApi.Disable(reason);
+            // Shared with unload. Only the learnable rows change, never the saved preference or spellbooks.
+            FlySpell.Reoffer();
             Log("Flight disabled (" + reason + ")" + (pending > 0 ? "; " + pending + " release(s) pending" : "") + ".");
         }
 

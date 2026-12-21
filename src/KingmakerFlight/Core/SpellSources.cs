@@ -338,7 +338,7 @@ namespace KingmakerFlight.Core
         /// <item>Flight on the spell is <see cref="Admitted"/>, decided separately.</item>
         /// </list>
         /// </summary>
-        public static FlyResolution Resolve(FlyResolveFacts f)
+        public static FlyResolution Resolve(FlyResolveFacts f, bool active = true)
         {
             var r = new FlyResolution();
             if (f.LabSuppressed)
@@ -398,10 +398,10 @@ namespace KingmakerFlight.Core
                 return r;
             }
 
-            if (!(f.LabRequested || f.Option))
+            if (!Admitted(f.LabRequested, f.Option, active))
             {
                 r.Registration = FlySpellRegistration.RegisteredNotOffered;
-                r.Reason = "the spell-flight option is off";
+                r.Reason = active ? "the spell-flight option is off" : "Flight is disabled";
                 return r;
             }
 
@@ -435,11 +435,11 @@ namespace KingmakerFlight.Core
         /// option (Sprint 14, experimental, off by default). Separate from registration and offering: a provider's Fly is
         /// flown on under the same rule.
         /// </summary>
-        public static bool Admitted(bool labRequested, bool option) => labRequested || option;
+        public static bool Admitted(bool labRequested, bool option, bool active = true) => active && (labRequested || option);
 
-        public static bool CanFly(FlySpellRegistration registration, bool labRequested, bool option)
+        public static bool CanFly(FlySpellRegistration registration, bool labRequested, bool option, bool active = true)
         {
-            if (!Admitted(labRequested, option)) return false;
+            if (!Admitted(labRequested, option, active)) return false;
             return registration == FlySpellRegistration.Listed || registration == FlySpellRegistration.RegisteredUnlisted
                 || registration == FlySpellRegistration.ListUnavailable;
         }

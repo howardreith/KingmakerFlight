@@ -68,7 +68,7 @@ namespace KingmakerFlight.Native
         /// whose request was accepted, or the player's experimental spell-flight option (off by default). Otherwise a
         /// recognized effect (a provider's included) is only recognized, never flown on, and no command is drawn for it.
         /// </summary>
-        internal static bool FlightAdmitted => FlySpellRules.CanFly(Registration, LabRequested, Main.Settings?.SpellFlight ?? false);
+        internal static bool FlightAdmitted => FlySpellRules.CanFly(Registration, LabRequested, Main.Settings?.SpellFlight ?? false, FlightApi.Active);
 
         /// <summary>The isolated test copy's own company identity (the native lab's profile isolation), and its request argument.</summary>
         private const string LabCompany = "KMFlightTest";
@@ -170,7 +170,7 @@ namespace KingmakerFlight.Native
 
                 if (ResourcesLibrary.LibraryObject != null) Resolve(ResourcesLibrary.LibraryObject);
                 // After every other mod's own library content (Call of the Wild builds its Fly in the same postfix slot).
-                else harmony.Patch(loadDictionary, null, new HarmonyMethod(libraryPostfix) { prioritiy = Priority.Last }, null);
+                if (!attempted) harmony.Patch(loadDictionary, null, new HarmonyMethod(libraryPostfix) { prioritiy = Priority.Last }, null);
             }
             catch (Exception exception)
             {
@@ -239,7 +239,7 @@ namespace KingmakerFlight.Native
                 GuidTaken = taken,
                 Existing = Existing,
                 Lists = candidates.Select(c => c.Key).ToList(),
-            });
+            }, FlightApi.Active);
             Registration = Resolution.Registration;
             offerLists.Clear();
             // Display names need not be unique. Use the exact input object
@@ -271,7 +271,7 @@ namespace KingmakerFlight.Native
                 case FlySpellRegistration.Withheld: own = "Flight keeps its Fly for existing saves. New offers and spell flight are disabled"; break;
                 case FlySpellRegistration.ListUnavailable: own = "Flight's own Fly registered, not offered: the Sorcerer/Wizard list has no level " + level + " to join"; break;
                 case FlySpellRegistration.RegisteredUnlisted: own = "Flight's own Fly registered, not listed (a verified Fly is listed)"; break;
-                case FlySpellRegistration.RegisteredNotOffered: own = "Flight's own Fly registered, not offered (the spell-flight option is off)"; break;
+                case FlySpellRegistration.RegisteredNotOffered: own = "Flight's own Fly registered, not offered (" + Resolution.Reason + ")"; break;
                 default: own = "Flight's own Fly registered on " + string.Join(", ", Listed) + " at level " + level; break;
             }
 
@@ -371,15 +371,16 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// The player's spell-flight option changed in a session (Sprint 14): Flight's own Fly, when it is registered and no
+        /// Flight activation or the spell-flight option changed in a session (Sprint 14): Flight's own Fly, when it is registered and no
         /// other Fly is present, is put on its lists or taken off them. Characters who already learned it keep it (nothing is
         /// stripped); the change applies to new choices. Returns what was done.
         /// </summary>
-        internal static string Reoffer(bool option)
+        internal static string Reoffer()
         {
             if (Ability == null || !(Registration == FlySpellRegistration.Listed || Registration == FlySpellRegistration.RegisteredNotOffered))
                 return "not changed: " + Status;
-            bool offer = LabRequested || option;
+            bool offer = FlySpellRules.Admitted(LabRequested, Main.Settings.SpellFlight, FlightApi.Active);
+            Resolution.Reason = !FlightApi.Active ? "Flight is disabled" : offer ? "spell flight enabled" : "the spell-flight option is off";
             Offer(offer);
             Registration = offer ? FlySpellRegistration.Listed : FlySpellRegistration.RegisteredNotOffered;
             Resolution.Registration = Registration;
@@ -577,8 +578,9 @@ namespace KingmakerFlight.Native
             {
                 SpellLevelList row = list?.SpellsByLevel?[SpellSources.FlightFly.Level];
                 if (row?.Spells == null) continue;
+                // Do not disturb the ordering or ownership of any unrelated entry.
                 if (offer && !row.Spells.Contains(Ability)) row.Spells.Add(Ability);
-                if (!offer) row.Spells.Remove(Ability);
+                if (!offer) row.Spells.RemoveAll(spell => spell == Ability);
                 // Rebuilt from Spells on next read.
                 typeof(SpellLevelList).GetField("m_SpellsFiltered", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(row, null);
                 if (row.Spells.Contains(Ability)) listed.Add(list.name);
