@@ -10,14 +10,14 @@ namespace KingmakerFlight.Tests
     {
         public static void TheSpellsAreTheirOwnIdentitiesApartFromWings()
         {
-            Assert.Equal(3, SpellSources.All.Count, "two ordinary identities and the surveyed provider Mass Fly");
+            Assert.Equal(4, SpellSources.All.Count, "two ordinary and two mass spell identities");
             Assert.True(!(SpellSources.All is SpellSource[]) && (!(SpellSources.All is IList<SpellSource> l) || l.IsReadOnly), "read-only");
             Assert.Equal(14, FlightSources.Supported.Count, "the Wings sources are unchanged");
             foreach (SpellSource spell in SpellSources.All)
             {
                 Assert.Null(FlightSources.ByBuffGuid(spell.BuffGuid), spell.BuffName + " is not a Wings source");
                 Assert.True(FlightSources.Supported.All(w => w.AbilityGuid != spell.AbilityGuid), spell.AbilityName + " is no Wings toggle");
-                Assert.Equal(spell == SpellSources.CallOfTheWildMass ? 7 : 3, spell.Level, spell.AbilityName + " list level");
+                Assert.Equal(spell == SpellSources.CallOfTheWildMass || spell == SpellSources.FlightMass ? 7 : 3, spell.Level, spell.AbilityName + " list level");
                 Assert.True(spell.AbilityGuid.Length == 32 && spell.BuffGuid.Length == 32 && spell.AbilityGuid != spell.BuffGuid, "32-digit GUIDs");
                 Assert.True(spell.AbilityGuid.All(Uri.IsHexDigit) && spell.BuffGuid.All(Uri.IsHexDigit) && spell.AbilityGuid == spell.AbilityGuid.ToLowerInvariant(), "lower-case hex");
             }

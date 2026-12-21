@@ -56,13 +56,17 @@ namespace KingmakerFlight.Core
             "FlyAbility", "e70ed627e4ea48ceb44bb9c314d99994",
             "FlyBuff", "bc91b41bb7ff4e7b886dc96c171dd5fb", 3);
 
+        public static readonly SpellSource FlightMass = new SpellSource(SpellOwner.Flight,
+            "KingmakerFlightMassFlyAbility", "e0b0e5601bd3402fb2025ba9935c2fb6",
+            "KingmakerFlightMassFlyBuff", "4b06cfe9f2484ec0973658834ffd4a2c", 7);
+
         // The catalog identifies possible parents. A native graph and its actual object
         // references must also be verified before any effect can be used for flight.
         public static readonly SpellSource CallOfTheWildMass = new SpellSource(SpellOwner.CallOfTheWild,
             "FlyMassAbility", "fc8b00640b5d409abce2f12678e9a9ac", "FlyBuff", CallOfTheWildFly.BuffGuid, 7);
 
         public static readonly IReadOnlyList<SpellSource> All =
-            new ReadOnlyCollection<SpellSource>(new[] { FlightFly, CallOfTheWildFly, CallOfTheWildMass });
+            new ReadOnlyCollection<SpellSource>(new[] { FlightFly, CallOfTheWildFly, FlightMass, CallOfTheWildMass });
 
         public static bool IsSpellBuff(string guid) => All.Any(s => s.BuffGuid == guid);
 
@@ -323,20 +327,28 @@ namespace KingmakerFlight.Core
         /// <summary>Null when the facts are those of a harmless-touch level <paramref name="level"/> Fly; otherwise the first problem.</summary>
         public static string Problem(FlyGraphFacts f, int level)
         {
+            string why = EffectProblem(f, level, "Minutes", true);
+            if (why != null) return why;
+            if (!f.TouchRange || !f.TargetsFriends || !f.TargetsSelf || f.TargetsEnemies || f.TargetsPoint)
+                return "the ability is not a harmless touch on self or an ally";
+            return null;
+        }
+
+        internal static string EffectProblem(FlyGraphFacts f, int level, string rate, bool provider)
+        {
             if (!f.AbilityIdentity) return "the ability is not the expected one";
             if (!f.BuffIdentity) return "the buff is not the expected one";
             if (!f.IsSpell) return "the ability is not a spell";
             if (!f.StandardAction) return "the spell is not cast as one standard action";
-            if (!f.TouchRange || !f.TargetsFriends || !f.TargetsSelf || f.TargetsEnemies || f.TargetsPoint) return "the ability is not a harmless touch on self or an ally";
             if (!f.Transmutation) return "not a transmutation";
             if (f.ListComponentLevel != level) return "not a level " + level + " Sorcerer/Wizard spell";
             if (!f.Listed) return "not on the Sorcerer/Wizard list at level " + level;
             if (f.RunActions != 1 || f.Actions != 1 || !f.AppliesTheBuff) return "its effect is not one application of its buff";
             if (f.ToCaster) return "its buff goes to the caster, not the target";
-            if (f.Permanent || f.FixedSeconds || f.DurationRate != "Minutes" || !f.DurationScalesWithCasterLevel || !f.DurationRankIsCasterLevel)
-                return "its duration is not minutes per caster level";
+            if (f.Permanent || f.FixedSeconds || f.DurationRate != rate || !f.DurationScalesWithCasterLevel || !f.DurationRankIsCasterLevel)
+                return "its duration is not " + (rate == "Minutes" ? "minutes" : "ten minutes") + " per caster level";
             if (!f.FromSpell || f.NotDispelable) return "its buff is not a dispellable spell effect";
-            if (!f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
+            if (provider && !f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
             return null;
         }
     }
