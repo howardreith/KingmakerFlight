@@ -255,6 +255,65 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void PaidReversalKeepsOnlyTheRevisedPriceUntilTheSecondAnswer()
+        {
+            foreach (int fps in new[] { 24, 60, 144 })
+            foreach (float from in new[] { 2f, 4f })
+            foreach (float distance in new[] { 0f, 3f })
+            {
+                var f = new Flight(from);
+                f.Fly(6f - from);
+                var old = f.Order;
+                var review = new RouteWindow(0);
+                AimQuote Price() => AimPlan.Quote(old.Height, from, distance, null, CombatMode.TurnBased, true, 18);
+                old.Tick(old.Duration / 2f);
+                var first = AimApproval.Of(Price());
+                old.Tick(1f / fps);
+                var revised = Price();
+                Assert.True(first.RedirectRefusal(revised, old.Height, false, true, false) != null, "higher price refused");
+                float partial = old.SpentMetres, height = old.Height;
+                review.Offer(old, .1f);
+                old.Tick(.2f, review.Reviewing(old, .3f));
+                review.Recheck(old, .3f);
+                old.Tick(1f / fps, review.Reviewing(old, .3f + 1f / fps));
+                Assert.Near(height, old.Height, "read and verify");
+                Assert.Near(partial, old.SpentMetres, "no review debit");
+                Assert.Null(AimApproval.Of(revised).RedirectRefusal(Price(), old.Height, false, true, false), "second confirmation");
+                old.Stop();
+                review.EndReview();
+                f.Fly(from);
+                f.Complete(fps);
+                old.Tick(1f);
+                Assert.Near(from, f.Body.NativeHeight, "reversed");
+                Assert.Near(partial + revised.CostMetres - distance, 18 - f.Budget.Remaining * 3, "two vertical debits only");
+            }
+        }
+
+        public static void EndingAReviewCannotReleaseAnotherHoldOrAdvanceTheEasingClock()
+        {
+            var f = new Flight(2f);
+            var other = new Flight(2f);
+            f.Fly(4f);
+            other.Fly(4f);
+            var review = new RouteWindow(0);
+            review.Offer(f.Order, 0);
+            f.Order.Tick(.4f, review.Reviewing(f.Order, .4f));
+            other.Order.Tick(.1f, review.Reviewing(other.Order, .1f));
+            Assert.True(other.Order.Height > 2f, "unrelated flyer");
+            Assert.True(f.Order.Hold(), "independent UI hold");
+            review.EndReview();
+            f.Order.Tick(.2f, review.Reviewing(f.Order, .6f));
+            Assert.Near(2f, f.Order.Height, "still held");
+            f.Order.Resume();
+            review.Offer(f.Order, 1f);
+            f.Order.Tick(.1f, review.Reviewing(f.Order, 2.6f));
+            Assert.Near(other.Order.Height, f.Order.Height, "no catch-up");
+            review.Offer(f.Order, 3f);
+            f.Budget.NextTurn(f.Body.Id);
+            f.Order.Tick(.1f, review.Reviewing(f.Order, 3.1f));
+            Assert.True(f.Order.Finished, "turn change interrupts even under review");
+        }
+
         public static void ControllerLandKeepsTheRenderedPriceForThePressFrame()
         {
             foreach (bool combat in new[] { true, false })

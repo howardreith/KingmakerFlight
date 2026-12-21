@@ -50,27 +50,27 @@ namespace KingmakerFlight.Core
             earliest = now + Dwell;
         }
 
-        // Only a deliberate order which returned reviewable terms can hold a walk.
+        // Only a deliberate order which returned reviewable terms can hold an order.
         // A preview alone must never immobilize the actor. Real time bounds both
         // the decision and the one subsequent verification, independently of pause.
-        private object reviewedWalk;
+        private object reviewedOrder;
         private float reviewUntil;
-        public void Offer(object walk, float now)
+        public void Offer(object order, float now)
         {
-            reviewedWalk = walk;
+            reviewedOrder = order;
             reviewUntil = now + 1.5f;
         }
 
-        public bool Reviewing(object walk, float now) =>
-            walk != null && ReferenceEquals(walk, reviewedWalk) && now < reviewUntil;
+        public bool Reviewing(object order, float now) =>
+            order != null && ReferenceEquals(order, reviewedOrder) && now < reviewUntil;
 
-        public void Recheck(object walk, float now)
+        public void Recheck(object order, float now)
         {
-            if (Reviewing(walk, now)) Offer(walk, now);
+            if (Reviewing(order, now)) Offer(order, now);
             else EndReview();
         }
 
-        public void EndReview() => reviewedWalk = null;
+        public void EndReview() => reviewedOrder = null;
 
         public void StartMoved(float now, bool sameCourse = false)
         {

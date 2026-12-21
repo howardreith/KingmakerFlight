@@ -31,21 +31,24 @@ namespace KingmakerFlight.Native
         private static void ReviewRedirect(AimState state)
         {
             state.Search.EndReview();
-            if (state.Mode == CombatMode.TurnBased && state.Destination != null && state.Quote.Allowed
-                && MovingOwner(state) is PendingLeg walk)
-                state.Search.Offer(walk, Time.realtimeSinceStartup);
+            if (state.Mode != CombatMode.TurnBased || state.Destination == null || !state.Quote.Allowed) return;
+            object order = MovingOwner(state);
+            if (order != null) state.Search.Offer(order, Time.realtimeSinceStartup);
         }
 
-        // Called after the normal floor check, before the native movement debit.
-        // Do not interrupt the command, alter the path or consume a turn.
-        internal static bool ReviewingWalk(UnitEntityData unit)
+        // Each tick checks the exact order. Ending this review cannot resume an
+        // independent UI hold or stop a replacement on the same character.
+        private static bool Reviewing(UnitEntityData unit, object order)
         {
             var state = aim;
             return state != null && ReferenceEquals(unit, state.Unit) && state.Superseded == null
-                && !state.HeightInstructed && legs.TryGetValue(unit.UniqueId, out var leg)
-                && state.Search.Reviewing(leg, Time.realtimeSinceStartup)
-                && ReferenceEquals(MovingOwner(state), leg);
+                && !state.HeightInstructed && state.Search.Reviewing(order, Time.realtimeSinceStartup)
+                && MatchesDestination(unit) && FlightSourceRegistry.IsActive(unit, FlightApi.SourcedFlightOf(unit))
+                && ReferenceEquals(MovingOwner(state), order);
         }
+
+        internal static bool ReviewingWalk(UnitEntityData unit) =>
+            legs.TryGetValue(unit.UniqueId, out var leg) && Reviewing(unit, leg);
 
         // Exploration has no TimeMoved. Measure only steps made inside the
         // actual agent tick on this command. A teleport between ticks, an

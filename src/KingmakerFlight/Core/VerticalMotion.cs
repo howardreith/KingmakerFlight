@@ -196,8 +196,8 @@ namespace KingmakerFlight.Core
                 if (Height >= controller.Limits.Minimum) Finish("landing blocked");
                 return;
             }
-            // The landing price was rendered after the previous step. Keep it stable only
-            // for this order's press frame, after the ordinary ownership and budget checks.
+            // A one-frame price hold (Land or a reviewed redirect) never changes
+            // the UI hold. Validate first and advance neither time nor spend.
             if (held || (landingPress && CanRedirect)) return;
             elapsed += gameSeconds;
             double t = Math.Min(1d, elapsed / seconds);
