@@ -3048,6 +3048,34 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (@(Get-ChildItem -LiteralPath $saves -File).Count -eq 1) 'a refused master was staged'
     }
 
+    Test-Case 'landing replay distinguishes a real refused click, a drag-off and an affordable hold on each source' {
+        param($lab)
+        # Reduced native measurements, 20261221T002245Z and 20261221T002457Z.
+        foreach ($stack in 'solo','cotw') {
+            $provider = $stack -eq 'cotw'
+            $json = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "fixtures/landing.$stack.json")
+            $good = @(Get-FlyLandingProblems ($json | ConvertFrom-Json) $provider)
+            Assert-That ($good.Count -eq 0) "$stack landing failed: $good"
+            foreach ($source in 'spell','wings') {
+                foreach ($edit in @(
+                    { param($c) $c."$source-click".handled = 0 },
+                    { param($c) $c."$source-click".supersessions = 1 },
+                    { param($c) $c."$source-click".click = 'Other|Land|cannot land: not enough movement' },
+                    { param($c) $c."$source-cancel".heightAtArrival = 8.0 },
+                    { param($c) $c."$source-cancel".heightAfter = 0 },
+                    { param($c) $c."$source-cancel".settlements = 2 },
+                    { param($c) $c."$source-plain".spentMetres = 0 },
+                    { param($c) $c."$source-hold".available = 0 },
+                    { param($c) $c."$source-hold".heightAfter = 8.5 }
+                )) {
+                    $bad = $json | ConvertFrom-Json
+                    & $edit $bad
+                    Assert-That (@(Get-FlyLandingProblems $bad $provider).Count -gt 0) "$stack $source accepted $edit"
+                }
+            }
+        }
+    }
+
     Test-Case 'the wrong-icon verdict (Pro''s W1) reads each climb''s heights, arrival, click and source, not only the labels' {
         param($lab)
         # The positive fixtures are the scenario's native records on Stage D's final build, both stacks
