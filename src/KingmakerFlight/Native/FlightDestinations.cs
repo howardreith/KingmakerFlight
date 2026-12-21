@@ -347,29 +347,14 @@ namespace KingmakerFlight.Native
             {
                 if (state.HeightInstructed) { CancelSupersededApproval(); return; }
                 if (state.Superseded != null) { Clear(null); return; }
-                if (GamePaused())
+                if (state.VerticalOnly)
                 {
-                    state.ResumeSearch = !state.VerticalOnly;
-                    state.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
-                    return;
+                    if (GamePaused()) return;
                 }
-                if (state.ResumeSearch)
+                else
                 {
-                    state.ResumeSearch = false;
-                    RequestNewRoute();
-                }
-                ServeRouteSearch();
-                if (state.Waiting && Time.realtimeSinceStartup < state.CommitDeadline) return;
-                if (state.Waiting)
-                {
-                    state.Waiting = false;
-                    state.Pending = null;
-                    state.RouteProblem = "the route could not be verified";
-                }
-                if (!state.VerticalOnly && state.Route != null)
-                {
-                    if (RefreshMovingStart(state)) return;
-                    FollowFlyer(state);
+                    if (AwaitVerification(state)) return;
+                    if (state.Route != null) FollowFlyer(state);
                 }
                 state.Target = state.Destination.AtHandoff(from);
                 state.CommitRequested = false;

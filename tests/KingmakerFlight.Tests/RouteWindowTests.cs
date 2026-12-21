@@ -4,6 +4,24 @@ namespace KingmakerFlight.Tests
 {
     public static class RouteWindowTests
     {
+        public static void VerificationDeadlineCoversBothAnAnsweredClickAndAnAgentRetry()
+        {
+            var window = new RouteWindow(0);
+            var owner = new object();
+            window.Offer(owner, 0f);
+            int request = window.Begin();
+            Assert.True(window.Accepts(request, true, true), "callback matches the click");
+            Assert.True(RouteWindow.Expired(1.52f, 1.5f, 1.51f), "late callback cleared waiting");
+            Assert.True(RouteWindow.Expired(1.49f, 1.5f, 1.51f), "answer timestamp is independently checked");
+            Assert.True(RouteWindow.Expired(1.52f, 1.5f, 1.49f), "late poll cannot act on an expired click");
+            Assert.True(AimRoute.RepeatNotTaken(0) && RouteWindow.Expired(1.5f, 1.5f, 0f), "no retry at deadline");
+            window.StartMoved(1.52f);
+            Assert.True(!window.Reviewing(owner, 1.52f), "review released");
+            window.Begin();
+            Assert.True(!window.Accepts(request, true, true), "late callback cannot answer a new click");
+            Assert.True(!RouteWindow.Expired(1.6f, 3.02f, 1.59f), "fresh click and in-time answer");
+        }
+
         public static void ExplorationDwellUsesMeasuredStepsAndRejectsMovementOutsideTheWalk()
         {
             var trace = new WalkTrace(20, -12);

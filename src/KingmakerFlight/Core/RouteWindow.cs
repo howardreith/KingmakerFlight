@@ -81,6 +81,11 @@ namespace KingmakerFlight.Core
             if (!sameCourse) Motion(now);
         }
 
+        // A callback can run between polls, including after a long frame.
+        // A completed answer and an agent retry have the same cut-off.
+        public static bool Expired(float now, float deadline, float answeredAt) =>
+            now >= deadline || answeredAt > deadline;
+
         public bool PreviewDue(float now, bool horizontal, bool needsPreview) =>
             horizontal && needsPreview && !offered && now >= earliest;
 

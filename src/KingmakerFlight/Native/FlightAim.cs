@@ -526,8 +526,6 @@ namespace KingmakerFlight.Native
             /// <summary>The quote has been drawn at least once (a click approves what was on screen: AimApproval).</summary>
             public bool QuoteShown;
 
-            /// <summary>A click's route check timed out: once refused, the route is unknown again (AgentBusy) and asked again.</summary>
-            public bool RouteRetryAfterRefusal;
 
             /// <summary>The route as last drawn (with where it was found from, and the pathfinder's own route): what a click approves.</summary>
             public List<Vector3> DrawnRoute, DrawnFoundRoute;
@@ -682,27 +680,16 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
-                if (GamePaused())
-                {
-                    aim.ResumeSearch = !aim.VerticalOnly;
-                    return;
-                }
+                if (!aim.VerticalOnly && AwaitVerification(aim)) return;
                 if (aim.VerticalOnly)
                 {
+                    if (GamePaused()) return;
                     aim.CommitRequested = false;
                     if (aim.Destination?.OverFlyer == true)
                         aim.Ground = aim.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
                     Commit(input.Pointer);
                     return;
                 }
-                if (aim.ResumeSearch)
-                {
-                    aim.ResumeSearch = false;
-                    aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
-                    RequestNewRoute();
-                }
-                // A click whose time is up asks for nothing more either: its last search is left alone.
-                if (Time.realtimeSinceStartup < aim.CommitDeadline) ServeRouteSearch();
             }
             else
             {
@@ -714,23 +701,9 @@ namespace KingmakerFlight.Native
 
             if (aim.CommitRequested)
             {
-                if (aim.Waiting && Time.realtimeSinceStartup < aim.CommitDeadline) return;
                 if (aim.Destination != null)
                     aim.Target = aim.Destination.AtHandoff(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
-                if (!aim.Waiting && aim.Route != null && RefreshMovingStart(aim)) return;
                 aim.CommitRequested = false;
-                // An answer that came after the click's time (a long frame) is not acted on either.
-                if (aim.Waiting || aim.RouteAnsweredAt > aim.CommitDeadline)
-                {
-                    aim.Waiting = false;
-                    aim.Pending = null;
-                    aim.Route = null;
-                    aim.RouteProblem = "the route could not be checked again; try again";
-                    // Refused below; afterwards the route is unknown, not refused (review round 2): drawn neutral and asked
-                    // again while Ctrl is held.
-                    aim.RouteRetryAfterRefusal = true;
-                }
-
                 if (aim.Route == null || !SameApprovedPath(aim))
                 {
                     OrdersRefused++;
@@ -741,12 +714,6 @@ namespace KingmakerFlight.Native
                     string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
                     LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
                     FlightInput.ShowMessage(refusedText);
-                    if (aim.RouteRetryAfterRefusal)
-                    {
-                        aim.RouteRetryAfterRefusal = false;
-                        aim.RouteProblem = AimRoute.AgentBusy;
-                    }
-
                     Draw();
                     ReleaseUnlessHeld(input);
                     return;
@@ -842,10 +809,50 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // One frame of an aim's route search that has not been answered: the agent's callback (with its path
-        // post-processing) takes precedence; a request the agent did not take is repeated, and a search whose place was
-        // taken on the agent is asked again (AcceptUnanswered). Called only for an aim that is still the player's
-        // current word (Poll): never for one that was cancelled, replaced or has run out of time in this frame.
+        private static bool VerificationExpired(AimState state) =>
+            RouteWindow.Expired(Time.realtimeSinceStartup, state.CommitDeadline, state.RouteAnsweredAt);
+
+        // Mouse and pad both confirm the last rendered offer. An expired click
+        // cannot borrow a fresh search or become another offer after a stall.
+        private static bool AwaitVerification(AimState state)
+        {
+            if (state.ResumeSearch)
+            {
+                if (GamePaused()) return true;
+                state.ResumeSearch = false;
+                state.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
+                RequestNewRoute();
+            }
+            if (!VerificationExpired(state))
+            {
+                if (GamePaused()) { state.ResumeSearch = true; return true; }
+                ServeRouteSearch(state);
+                if (!VerificationExpired(state))
+                {
+                    if (state.Waiting) return true;
+                    if (state.Route != null && RefreshMovingStart(state)) return true;
+                    if (!VerificationExpired(state)) return false;
+                }
+            }
+
+            state.Search.StartMoved(Time.unscaledTime);
+            state.CommitRequested = state.Waiting = state.QuoteShown = false;
+            state.Pending = null;
+            state.Route = state.FoundRoute = null;
+            state.Approval = null;
+            state.ApprovedOwner = null;
+            state.RouteProblem = AimRoute.AgentBusy;
+            state.Quote = Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
+            OrdersRefused++;
+            string reason = state.Unit.CharacterName + ": the route check timed out. Confirm again to fly.";
+            LastOrder = state.Unit.CharacterName + "|" + state.Quote.Sequence + "|" + reason;
+            FlightInput.ShowMessage(reason);
+            Draw();
+            return true;
+        }
+
+        // The agent's callback gets first chance. Only retry searches the
+        // agent did not take or replaced with another search.
         private static void ServeRouteSearch(AimState state = null)
         {
             state = state ?? aim;
@@ -962,6 +969,8 @@ namespace KingmakerFlight.Native
         private static void RequestRoute(AimState state = null)
         {
             state = state ?? aim;
+            if (state.CommitRequested && !state.VerticalOnly && VerificationExpired(state)) return;
+            state.RouteAnsweredAt = 0f;
             state.RouteFrom = state.Unit.Position;
             int request = state.Search.Begin();
             state.Waiting = false;

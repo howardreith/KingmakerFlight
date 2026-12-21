@@ -180,20 +180,32 @@ namespace KingmakerFlight.Native
                         slots.Remove(pair.Key);
                         continue;
                     }
-                    if (GamePaused())
+                if (state.VerticalOnly)
+                {
+                    if (GamePaused()) continue;
+                }
+                else
+                {
+                    if (state.ResumeSearch || state.RouteRequest == 0)
                     {
-                        state.ResumeSearch = !state.VerticalOnly;
-                        state.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
-                        continue;
-                    }
-                    if (state.ResumeSearch || (!state.VerticalOnly && state.RouteRequest == 0))
-                    {
+                        if (GamePaused()) continue;
                         state.ResumeSearch = false;
+                        state.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                         RequestRoute(state);
                     }
-                    ServeRouteSearch(state);
-                    if (state.Waiting && Time.realtimeSinceStartup < state.CommitDeadline) continue;
-                    if (RefreshMovingStart(state)) continue;
+                    if (!VerificationExpired(state))
+                    {
+                        if (GamePaused()) { state.ResumeSearch = true; continue; }
+                        ServeRouteSearch(state);
+                    }
+                    if (VerificationExpired(state))
+                    {
+                        slots.Remove(pair.Key);
+                        BlockedSlot(unit, "route check timed out");
+                        continue;
+                    }
+                    if (state.Waiting || RefreshMovingStart(state)) continue;
+                }
                     slots.Remove(pair.Key);
                     float from = FlightApi.OwnedAltitude(unit).Value;
                     state.Target = state.Destination.AtHandoff(from);
