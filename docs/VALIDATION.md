@@ -422,3 +422,12 @@ elevation and restoration criteria rest on the native API scenarios, not on keyb
 
 A check that did not run is reported as not run. Source inspection and offline tests never substitute for a native
 acceptance criterion.
+
+## Sprint 11 · candidate 2
+
+Use `Invoke-NativeGate.ps1` with the DESKTOP fast-start fixture as in [the practice sheet](evidence/s11/PLAYTEST.md). Repeat unattended trials with `-WithMods CallOfTheWild`. Retain every verdict and check the actual restoration record. The practice session is a setup and cleanup test only.
+
+- `r01-throne-survey` requires the complete support, placement and overhead grids plus a real obstruction at the centre. `r01-galleries` requires both palace grids, the closed door, a western atrium hover and rejection of the withdrawn high target. Both it and `r01-arch-audit` keep collection and admission separate.
+- `r01-throne-crossing` uses the same continuous input sequence as `r01-crossing` and `r01-watchtower`. Inspect both height checks independently of arrival. Each high click must visibly refuse, with no order or roll. Ground setup precedes the first takeoff. There is no reset between legs.
+- `r01-walk-replay` uses a fresh, never-flown actor and the measured release points. A `control` check proves that the requested observation occurred. Its separate `pair` check requires the 5 cm endpoint and vertical standards. Keep failures even where ordinary ground movement also misses.
+- [Candidate inventory and results](evidence/s11/FINAL.md) identify the exact shipping DLL and the different harness builds. The support observations concern these locations and the tested body only.
