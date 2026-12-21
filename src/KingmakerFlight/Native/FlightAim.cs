@@ -735,6 +735,7 @@ namespace KingmakerFlight.Native
                 {
                     OrdersRefused++;
                     string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
+                    FollowFlyer(aim);
                     aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
                     ReviewRedirect(aim);
                     string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
@@ -785,6 +786,7 @@ namespace KingmakerFlight.Native
             float shownMovement = aim.DrawnMovement;
             FollowFlyer(aim);
             aim.Quote = Quote(from);
+            if (!aim.Quote.Allowed) aim.Search.EndReview();
             Draw();
             aim.QuoteShown = true;
             if (input.ConfirmPressed)

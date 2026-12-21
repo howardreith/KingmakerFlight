@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using KingmakerFlight.Core;
@@ -37,7 +38,7 @@ namespace KingmakerFlight.Native
 
         // Called after the normal floor check, before the native movement debit.
         // Do not interrupt the command, alter the path or consume a turn.
-        internal static bool ReviewingWalk(Kingmaker.EntitySystem.Entities.UnitEntityData unit)
+        internal static bool ReviewingWalk(UnitEntityData unit)
         {
             var state = aim;
             return state != null && ReferenceEquals(unit, state.Unit) && state.Superseded == null
@@ -49,7 +50,7 @@ namespace KingmakerFlight.Native
         // Exploration has no TimeMoved. Measure only steps made inside the
         // actual agent tick on this command. A teleport between ticks, an
         // oversized step or a command replacement breaks this continuity.
-        internal static void WalkTick(Kingmaker.EntitySystem.Entities.UnitEntityData unit, bool before)
+        internal static void WalkTick(UnitEntityData unit, bool before)
         {
             if (!legs.TryGetValue(unit.UniqueId, out var leg) || leg.Exploration == null
                 || !ReferenceEquals(leg.Unit, unit) || leg.Move == null) return;
@@ -94,20 +95,29 @@ namespace KingmakerFlight.Native
             var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
             // A new search still has to match every remaining piece. Only the
             // initial connector can shorten while following the approved path.
-            if (!ConnectorOnRoute(start, state.ShownRoute[1], state.ShownRoute)) return false;
+            if (!ConnectorOnRoute(start, state.ShownRoute[1], state.ShownRoute)
+                && !(state.ShownRoute.Count == 2 && DirectStickRoute(state, start))) return false;
             var shown = new List<Vector3>(state.ShownRoute) { [0] = start };
             var fresh = new List<Vector3>(state.Route) { [0] = start };
             return SameRegion(state.Unit, state.GroundNode) && SameRoute(fresh, shown);
         }
+
+        // A reversal can carry a moving start outside the old segment even
+        // when there is no bend. Only a measured exploration walk may extend
+        // this single segment. Check the full line from the current footprint.
+        private static bool DirectStickRoute(AimState state, Vector3 start) =>
+            state.Pad && state.Mode == CombatMode.OutOfCombat && state.Route.Count == 2
+            && MovingOwner(state) is PendingLeg && SameRegion(state.Unit, state.GroundNode)
+            && (ObstacleAnalyzer.TraceAlongNavmesh(start, state.Route[1]) - state.Route[1]).sqrMagnitude < .000001f;
 
         private static bool Reconnect(AimState state)
         {
             if (state.Route == null || state.Route.Count < 2) return false;
             var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
             Vector3 next = state.Route[1];
-            if (!SameRegion(state.Unit, state.GroundNode)
+            if (!DirectStickRoute(state, start) && (!SameRegion(state.Unit, state.GroundNode)
                 || (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude >= .000001f
-                || !ConnectorOnRoute(start, next, state.Route)) return false;
+                || !ConnectorOnRoute(start, next, state.Route))) return false;
             state.RouteFrom = state.Unit.Position;
             return true;
         }
