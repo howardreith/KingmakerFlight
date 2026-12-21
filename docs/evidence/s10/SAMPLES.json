@@ -1,0 +1,3370 @@
+[
+  {
+    "run": "20261216T222420Z-r01-floor-pairs",
+    "source": "bdf00ff34dfbf739b8bac9e51b6a8907a6986ab6",
+    "stack": "Flight",
+    "checks": "13/20",
+    "legs": {
+      "seam-air": {
+        "start": [
+          -9.3,
+          0.1815,
+          0.5
+        ],
+        "target": [
+          -11.1478,
+          0.1815,
+          1.2654
+        ],
+        "height": 9.0,
+        "speed": 3.048,
+        "heading": 292.5,
+        "hold": 1.43051147e-06,
+        "valid": true,
+        "completed": false,
+        "natural": 0.122006416,
+        "distance": 2.0297873,
+        "miss": 0.225619182,
+        "footprint": 0.157410145,
+        "drift": 0.232181013,
+        "released": true,
+        "releaseError": 4.76837158e-07,
+        "release": [
+          -11.0776,
+          0.0288,
+          1.4798
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3",
+          "wooden_fort_base13:square_path_way"
+        ],
+        "travelSamples": 114,
+        "lowRange": [
+          0.0288186073,
+          0.18147707
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 52,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 2427,
+          "x": -10.9851933,
+          "z": 1.25697911,
+          "low": 0.03861046,
+          "y": 9.160617,
+          "view": 9.160617,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 0.122006416,
+          "relief": 0.151125431
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 2532,
+          "x": -11.0776386,
+          "z": 1.47981334,
+          "low": 0.0288186073,
+          "y": 9.064681,
+          "view": 9.064681,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 0.0358624458,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 2427,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -10.9852,
+              11.1675,
+              1.257
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.03861046,
+            "distance": 11.1288862
+          },
+          {
+            "frame": 2427,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -10.9852,
+              0.6886,
+              1.257
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "wooden_fort_base13:square_path_way",
+            "y": 0.170610055,
+            "distance": 0.127994448
+          }
+        ],
+        "releaseContact": {
+          "frame": 2532,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -11.0776,
+            10.0647,
+            1.4798
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "staglord_fort_01_chunk2_1_3",
+          "y": 0.0288186073,
+          "distance": 10.035861
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 2532,
+          "x": -11.0776386,
+          "z": 1.47981334,
+          "low": 0.0288186073,
+          "y": 0.0288190842,
+          "view": 0.0288190842,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 4.76837158e-07,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 2540,
+          "x": -11.0776386,
+          "z": 1.47981334,
+          "low": 0.0288186073,
+          "y": 0.0288190842,
+          "view": 0.0288190842,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 4.76837158e-07,
+          "relief": 0.0
+        }
+      },
+      "seam-ground": {
+        "start": [
+          -9.3,
+          0.1815,
+          0.5
+        ],
+        "target": [
+          -11.1478,
+          0.1815,
+          1.2654
+        ],
+        "height": 0.0,
+        "speed": 3.048,
+        "heading": 292.5,
+        "hold": 0.0,
+        "valid": true,
+        "completed": false,
+        "natural": 0.117827177,
+        "distance": 2.01409364,
+        "miss": 0.196385682,
+        "footprint": 0.156507969,
+        "drift": 0.232735321,
+        "released": true,
+        "releaseError": 0.0590392947,
+        "release": [
+          -11.0768,
+          0.0893,
+          1.4485
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3",
+          "wooden_fort_base13:square_path_way"
+        ],
+        "travelSamples": 114,
+        "lowRange": [
+          0.0295696259,
+          0.18147707
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 48,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 2244,
+          "x": -10.9133329,
+          "z": 1.21555936,
+          "low": 0.04619026,
+          "y": 0.164017439,
+          "view": 0.164017439,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.117827177,
+          "relief": 0.1426096
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 2351,
+          "x": -11.0767832,
+          "z": 1.44847858,
+          "low": 0.0303072929,
+          "y": 0.08934659,
+          "view": 0.08934659,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0590392947,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 2244,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -10.9133,
+              2.1682,
+              1.2156
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "wooden_fort_base13:square_path_way",
+            "y": 0.04619026,
+            "distance": 2.12199831
+          },
+          {
+            "frame": 2244,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -10.9133,
+              0.6962,
+              1.2156
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "wooden_fort_base13:square_path_way",
+            "y": 0.170586243,
+            "distance": 0.132172942
+          }
+        ],
+        "releaseContact": null,
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 2351,
+          "x": -11.0767832,
+          "z": 1.44847858,
+          "low": 0.0303072929,
+          "y": 0.08934659,
+          "view": 0.08934659,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0590392947,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 2359,
+          "x": -11.0767832,
+          "z": 1.44847858,
+          "low": 0.0303072929,
+          "y": 0.08934659,
+          "view": 0.08934659,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0590392947,
+          "relief": 0.0
+        }
+      },
+      "sky-air": {
+        "start": [
+          -6.8056,
+          0.0839,
+          -1.1667
+        ],
+        "target": [
+          -6.8056,
+          0.0839,
+          0.8333
+        ],
+        "height": 9.0,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 9.536743e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 5.67436218e-05,
+        "distance": 1.9582727,
+        "miss": 0.0417273045,
+        "footprint": 0.006360054,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": -4.76837158e-07,
+        "release": [
+          -6.8056,
+          0.0962,
+          0.7916
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3"
+        ],
+        "travelSamples": 21,
+        "lowRange": [
+          0.08246899,
+          0.09616327
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 42,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 2157,
+          "x": -6.805589,
+          "z": 0.7915628,
+          "low": 0.09616327,
+          "y": 9.09622,
+          "view": 9.09622,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.67436218e-05,
+          "relief": 0.006360054
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 2169,
+          "x": -6.805589,
+          "z": 0.7915628,
+          "low": 0.09616327,
+          "y": 9.09622,
+          "view": 9.09622,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.67436218e-05,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 2157,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -6.8056,
+              11.0952,
+              0.7916
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09616327,
+            "distance": 10.999011
+          },
+          {
+            "frame": 2157,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -6.8056,
+              0.7462,
+              0.7916
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09627428,
+            "distance": 0.249944925
+          }
+        ],
+        "releaseContact": {
+          "frame": 2169,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -6.8056,
+            10.0962,
+            0.7916
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "staglord_fort_01_chunk2_1_3",
+          "y": 0.09616327,
+          "distance": 10.0000553
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 2169,
+          "x": -6.805589,
+          "z": 0.7915628,
+          "low": 0.09616327,
+          "y": 0.096162796,
+          "view": 0.096162796,
+          "owned": null,
+          "carrier": 0.0,
+          "error": -4.76837158e-07,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 2177,
+          "x": -6.805589,
+          "z": 0.7915628,
+          "low": 0.09616327,
+          "y": 0.096162796,
+          "view": 0.096162796,
+          "owned": null,
+          "carrier": 0.0,
+          "error": -4.76837158e-07,
+          "relief": 0.0
+        }
+      },
+      "sky-ground": {
+        "start": [
+          -6.8056,
+          0.0839,
+          -1.1667
+        ],
+        "target": [
+          -6.8056,
+          0.0839,
+          0.8333
+        ],
+        "height": 0.0,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 0.0,
+        "valid": true,
+        "completed": true,
+        "natural": 5.55366278e-05,
+        "distance": 1.9633081,
+        "miss": 0.0366919041,
+        "footprint": 0.006360054,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 5.55366278e-05,
+        "release": [
+          -6.8056,
+          0.0963,
+          0.7966
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3"
+        ],
+        "travelSamples": 20,
+        "lowRange": [
+          0.08260679,
+          0.09624338
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 38,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 2069,
+          "x": -6.805589,
+          "z": 0.7965982,
+          "low": 0.09624338,
+          "y": 0.09629892,
+          "view": 0.09629892,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.55366278e-05,
+          "relief": 0.006360054
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 2081,
+          "x": -6.805589,
+          "z": 0.7965982,
+          "low": 0.09624338,
+          "y": 0.09629892,
+          "view": 0.09629892,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.55366278e-05,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 2069,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -6.8056,
+              2.0952,
+              0.7966
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09624338,
+            "distance": 1.99891734
+          },
+          {
+            "frame": 2069,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -6.8056,
+              0.7462,
+              0.7966
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09635434,
+            "distance": 0.249944359
+          }
+        ],
+        "releaseContact": null,
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 2081,
+          "x": -6.805589,
+          "z": 0.7965982,
+          "low": 0.09624338,
+          "y": 0.09629892,
+          "view": 0.09629892,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.55366278e-05,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 2089,
+          "x": -6.805589,
+          "z": 0.7965982,
+          "low": 0.09624338,
+          "y": 0.09629892,
+          "view": 0.09629892,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.55366278e-05,
+          "relief": 0.0
+        }
+      },
+      "TR2-idle": {
+        "start": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "target": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "height": 9.0,
+        "speed": 3.048,
+        "hold": 5.96046448e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 5.96046448e-07,
+        "distance": 0.0,
+        "miss": 0.0,
+        "footprint": 0.0,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 7.652059,
+        "release": [
+          27.5,
+          9.0347,
+          4.5
+        ],
+        "supports": [
+          "Floor",
+          "luster_04"
+        ],
+        "travelSamples": 0,
+        "lowRange": [
+          1.38266218,
+          1.38266218
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 2,
+        "peakFrame": {
+          "phase": "takeoff",
+          "frame": 1442,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 10.3826628,
+          "view": 10.3826628,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.96046448e-07,
+          "relief": 0.0
+        },
+        "end": {
+          "phase": "hold",
+          "frame": 1466,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 10.3826628,
+          "view": 10.3826628,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.96046448e-07,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1442,
+            "phase": "takeoff",
+            "writer": "place",
+            "cast": "ray",
+            "origin": [
+              27.5,
+              2.3827,
+              4.5
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.38266218,
+            "distance": 1.00000024
+          }
+        ],
+        "releaseContact": {
+          "frame": 1466,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            27.5,
+            11.3827,
+            4.5
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "luster_04",
+          "y": 9.034721,
+          "distance": 2.3479414
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1466,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 9.034721,
+          "view": 9.034721,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 7.652059,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1474,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 9.034721,
+          "view": 9.034721,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 7.652059,
+          "relief": 0.0
+        }
+      },
+      "TR2-induced": {
+        "start": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "target": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "height": 9.0,
+        "speed": 3.048,
+        "hold": 5.96046448e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 5.96046448e-07,
+        "induced": 7.652059,
+        "distance": 0.0,
+        "miss": 0.0,
+        "footprint": 0.0,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 7.652059,
+        "release": [
+          27.5,
+          9.0347,
+          4.5
+        ],
+        "supports": [
+          "Floor",
+          "luster_04"
+        ],
+        "travelSamples": 0,
+        "lowRange": [
+          1.38266218,
+          1.38266218
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 3,
+        "peakFrame": {
+          "phase": "takeoff",
+          "frame": 1587,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 10.3826628,
+          "view": 10.3826628,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.96046448e-07,
+          "relief": 0.0
+        },
+        "end": {
+          "phase": "hold",
+          "frame": 1611,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 10.3826628,
+          "view": 10.3826628,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.96046448e-07,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1587,
+            "phase": "takeoff",
+            "writer": "place",
+            "cast": "ray",
+            "origin": [
+              27.5,
+              2.3827,
+              4.5
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.38266218,
+            "distance": 1.00000024
+          }
+        ],
+        "releaseContact": {
+          "frame": 1611,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            27.5,
+            19.0347,
+            4.5
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "luster_04",
+          "y": 9.034721,
+          "distance": 10.0
+        },
+        "inducedContact": {
+          "frame": 1611,
+          "phase": "induced",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            27.5,
+            11.3827,
+            4.5
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "luster_04",
+          "y": 9.034721,
+          "distance": 2.3479414
+        },
+        "landing": {
+          "phase": "landing",
+          "frame": 1611,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 9.034721,
+          "view": 9.034721,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 7.652059,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1619,
+          "x": 27.5,
+          "z": 4.5,
+          "low": 1.38266218,
+          "y": 9.034721,
+          "view": 9.034721,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 7.652059,
+          "relief": 0.0
+        }
+      },
+      "TR2-low": {
+        "start": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "target": [
+          25.5,
+          1.3827,
+          4.5
+        ],
+        "height": 0.5,
+        "speed": 3.048,
+        "heading": 270.0,
+        "hold": 1.1920929e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 1.31130219e-06,
+        "distance": 1.98613739,
+        "miss": 0.0138627021,
+        "footprint": 0.0215777159,
+        "drift": 0.005279541,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          25.5139,
+          1.3822,
+          4.4999
+        ],
+        "walkBackMiss": 0.0488052368,
+        "walkBackTarget": [
+          26.5,
+          1.3827,
+          4.5
+        ],
+        "supports": [
+          "Floor"
+        ],
+        "travelSamples": 22,
+        "lowRange": [
+          1.38153887,
+          1.38266218
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 64,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1671,
+          "x": 27.19525,
+          "z": 4.49486,
+          "low": 1.38200486,
+          "y": 1.88200617,
+          "view": 1.88200617,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 1.31130219e-06,
+          "relief": 0.0211346149
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1701,
+          "x": 25.5138626,
+          "z": 4.49994946,
+          "low": 1.38221133,
+          "y": 1.88221169,
+          "view": 1.88221169,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 3.57627869e-07,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1671,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              27.1952,
+              3.8823,
+              4.4949
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.38200486,
+            "distance": 2.50026751
+          },
+          {
+            "frame": 1671,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              27.1952,
+              2.032,
+              4.4949
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.38200736,
+            "distance": 0.249998733
+          }
+        ],
+        "releaseContact": {
+          "frame": 1701,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            25.5139,
+            2.8822,
+            4.4999
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "Floor",
+          "y": 1.38221133,
+          "distance": 1.50000036
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1701,
+          "x": 25.5138626,
+          "z": 4.49994946,
+          "low": 1.38221133,
+          "y": 1.38221133,
+          "view": 1.38221133,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "walkAway",
+          "frame": 1772,
+          "x": 26.4511948,
+          "z": 4.499999,
+          "low": 1.38153887,
+          "y": 1.381539,
+          "view": 1.381539,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 1.1920929e-07,
+          "relief": 0.0
+        }
+      },
+      "TR2-travel": {
+        "start": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "target": [
+          25.5,
+          1.3827,
+          4.5
+        ],
+        "height": 9.0,
+        "speed": 3.048,
+        "heading": 270.0,
+        "hold": 5.96046448e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 7.780931,
+        "distance": 1.986721,
+        "miss": 0.0132790385,
+        "footprint": 0.021577,
+        "drift": 0.00492334366,
+        "released": true,
+        "releaseError": -1.1920929e-07,
+        "release": [
+          25.5133,
+          1.3822,
+          4.5
+        ],
+        "supports": [
+          "Floor",
+          "luster_04"
+        ],
+        "travelSamples": 22,
+        "lowRange": [
+          1.38153887,
+          1.38266218
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 44,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1524,
+          "x": 27.4094276,
+          "z": 4.497241,
+          "low": 1.3824755,
+          "y": 18.1634064,
+          "view": 18.1634064,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 7.780931,
+          "relief": 0.021577
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1556,
+          "x": 25.513279,
+          "z": 4.4999547,
+          "low": 1.3822118,
+          "y": 10.3822126,
+          "view": 10.3822126,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 8.34465e-07,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1524,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              27.4094,
+              12.3827,
+              4.4972
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "luster_04",
+            "y": 9.04847,
+            "distance": 3.33419251
+          },
+          {
+            "frame": 1524,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              27.4094,
+              9.6985,
+              4.4972
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "luster_04",
+            "y": 9.163973,
+            "distance": 0.135065943
+          }
+        ],
+        "releaseContact": {
+          "frame": 1556,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            25.5133,
+            11.3822,
+            4.5
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "Floor",
+          "y": 1.3822118,
+          "distance": 10.0
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1556,
+          "x": 25.513279,
+          "z": 4.4999547,
+          "low": 1.3822118,
+          "y": 1.38221169,
+          "view": 1.38221169,
+          "owned": null,
+          "carrier": 0.0,
+          "error": -1.1920929e-07,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1564,
+          "x": 25.513279,
+          "z": 4.4999547,
+          "low": 1.3822118,
+          "y": 1.38221169,
+          "view": 1.38221169,
+          "owned": null,
+          "carrier": 0.0,
+          "error": -1.1920929e-07,
+          "relief": 0.0
+        }
+      },
+      "VT6-induced": {
+        "start": [
+          -5.5,
+          -1.9792,
+          -61.9
+        ],
+        "target": [
+          -5.5,
+          -1.9792,
+          -61.9
+        ],
+        "height": 5.0,
+        "speed": 3.048,
+        "hold": 4.76837158e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 4.76837158e-07,
+        "induced": 4.76837158e-07,
+        "distance": 0.0,
+        "miss": 0.0,
+        "footprint": 0.0,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          -5.5,
+          -1.9792,
+          -61.9
+        ],
+        "supports": [
+          "cave_floor_01"
+        ],
+        "travelSamples": 0,
+        "lowRange": [
+          -1.97916365,
+          -1.97916365
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 3,
+        "peakFrame": {
+          "phase": "takeoff",
+          "frame": 1003,
+          "x": -5.5,
+          "z": -61.9,
+          "low": -1.97916365,
+          "y": 3.02083683,
+          "view": 3.02083683,
+          "owned": 5.0,
+          "carrier": 5.00000048,
+          "error": 4.76837158e-07,
+          "relief": 0.0
+        },
+        "end": {
+          "phase": "hold",
+          "frame": 1027,
+          "x": -5.5,
+          "z": -61.9,
+          "low": -1.97916365,
+          "y": 3.02083683,
+          "view": 3.02083683,
+          "owned": 5.0,
+          "carrier": 5.00000048,
+          "error": 4.76837158e-07,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1003,
+            "phase": "takeoff",
+            "writer": "place",
+            "cast": "ray",
+            "origin": [
+              -5.5,
+              -0.9792,
+              -61.9
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "cave_floor_01",
+            "y": -1.97916365,
+            "distance": 1.0
+          }
+        ],
+        "releaseContact": {
+          "frame": 1027,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -5.5,
+            4.0208,
+            -61.9
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "cave_floor_01",
+          "y": -1.97916365,
+          "distance": 6.00000143
+        },
+        "inducedContact": {
+          "frame": 1027,
+          "phase": "induced",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -5.5,
+            4.0208,
+            -61.9
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "cave_floor_01",
+          "y": -1.97916365,
+          "distance": 6.00000143
+        },
+        "landing": {
+          "phase": "landing",
+          "frame": 1027,
+          "x": -5.5,
+          "z": -61.9,
+          "low": -1.97916365,
+          "y": -1.97916365,
+          "view": -1.97916365,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1035,
+          "x": -5.5,
+          "z": -61.9,
+          "low": -1.97916365,
+          "y": -1.97916365,
+          "view": -1.97916365,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        }
+      },
+      "VT6-low": {
+        "start": [
+          -5.5,
+          -1.8971,
+          -61.5
+        ],
+        "target": [
+          -5.5,
+          -1.8971,
+          -59.5
+        ],
+        "height": 0.5,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 1.1920929e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 0.01353538,
+        "distance": 1.96331024,
+        "miss": 0.03668976,
+        "footprint": 0.08657718,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          -5.5,
+          -2.0176,
+          -59.5367
+        ],
+        "walkBackMiss": 0.0412254333,
+        "walkBackTarget": [
+          -5.5,
+          -1.8971,
+          -60.5
+        ],
+        "supports": [
+          "cave_floor_01"
+        ],
+        "travelSamples": 27,
+        "lowRange": [
+          -2.01763868,
+          -1.89589763
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 78,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1091,
+          "x": -5.5,
+          "z": -61.3152122,
+          "low": -1.92751038,
+          "y": -1.413975,
+          "view": -1.413975,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 0.01353538,
+          "relief": 0.05777049
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1126,
+          "x": -5.5,
+          "z": -59.5366936,
+          "low": -2.01763868,
+          "y": -1.51338625,
+          "view": -1.51338625,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 0.004252434,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1091,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -5.5,
+              0.5931,
+              -61.3152
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "cave_floor_01",
+            "y": -1.92751038,
+            "distance": 2.520607
+          },
+          {
+            "frame": 1091,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -5.5,
+              -1.2775,
+              -61.3152
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "cave_floor_01",
+            "y": -1.90088272,
+            "distance": 0.236464888
+          }
+        ],
+        "releaseContact": {
+          "frame": 1126,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -5.5,
+            -0.5134,
+            -59.5367
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "cave_floor_01",
+          "y": -2.01763868,
+          "distance": 1.50425255
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1126,
+          "x": -5.5,
+          "z": -59.5366936,
+          "low": -2.01763868,
+          "y": -2.01763868,
+          "view": -2.01763868,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "walkAway",
+          "frame": 1208,
+          "x": -5.5,
+          "z": -60.45878,
+          "low": -2.00006223,
+          "y": -1.99981308,
+          "view": -1.99981308,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.000249147415,
+          "relief": 0.0
+        }
+      },
+      "VT6-travel": {
+        "start": [
+          -5.5,
+          -1.9792,
+          -61.9
+        ],
+        "target": [
+          -5.5,
+          -1.9792,
+          -59.9
+        ],
+        "height": 5.0,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 4.76837158e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 6.04578972,
+        "distance": 1.96130371,
+        "miss": 0.03869629,
+        "footprint": 0.08741295,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 5.89575958,
+        "release": [
+          -5.5,
+          3.8911,
+          -59.9387
+        ],
+        "supports": [
+          "Black_Plane",
+          "cave_floor_01"
+        ],
+        "travelSamples": 27,
+        "lowRange": [
+          -2.00466037,
+          -1.89942074
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 54,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 936,
+          "x": -5.5,
+          "z": -60.79682,
+          "low": -1.9864465,
+          "y": 9.059343,
+          "view": 9.059343,
+          "owned": 5.0,
+          "carrier": 5.00000048,
+          "error": 6.04578972,
+          "relief": 0.04164374
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 959,
+          "x": -5.5,
+          "z": -59.9386978,
+          "low": -2.00466037,
+          "y": 8.899971,
+          "view": 8.899971,
+          "owned": 5.0,
+          "carrier": 5.00000048,
+          "error": 5.90463161,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 936,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -5.5,
+              11.0593,
+              -60.7968
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Black_Plane",
+            "y": 4.05934334,
+            "distance": 7.000001
+          },
+          {
+            "frame": 936,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -5.5,
+              4.7093,
+              -60.7968
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Black_Plane",
+            "y": 4.05934334,
+            "distance": 0.249999076
+          }
+        ],
+        "releaseContact": {
+          "frame": 959,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -5.5,
+            9.9,
+            -59.9387
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "Black_Plane",
+          "y": 3.89109874,
+          "distance": 6.00887251
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 959,
+          "x": -5.5,
+          "z": -59.9386978,
+          "low": -2.00466037,
+          "y": 3.891099,
+          "view": 3.891099,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.89575958,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 967,
+          "x": -5.5,
+          "z": -59.9386978,
+          "low": -2.00466037,
+          "y": 3.891099,
+          "view": 3.891099,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.89575958,
+          "relief": 0.0
+        }
+      }
+    },
+    "observations": {
+      "floor pair: sky": {
+        "passed": true,
+        "observed": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      "floor pair: seam": {
+        "passed": false,
+        "observed": {
+          "start": [
+            -9.3,
+            0.1815,
+            0.5
+          ],
+          "target": [
+            -11.1478,
+            0.1815,
+            1.2654
+          ]
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T224749Z-s10-floor-turn-open",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "Flight",
+    "checks": "11/11",
+    "legs": {},
+    "observations": {
+      "floor turn: fresh": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: travel": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.297589,
+          "heightAtTrigger": 1.15108347,
+          "trigger": true,
+          "distance": 2.051325,
+          "gain": 0.651083469,
+          "paid": 2.7024107,
+          "left": 9.297589,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: stop": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.368928,
+          "heightAtTrigger": 1.12894821,
+          "trigger": true,
+          "distance": 2.122427,
+          "gain": 0.6289482,
+          "paid": 2.751377,
+          "left": 9.248623,
+          "lateTravel": 0.120305508,
+          "lateWalkDebit": 0.120305523,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "destination loss": {
+        "passed": true,
+        "observed": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.047799,
+          "height": 1.15007854,
+          "before": 9.302121,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0481033325,
+          "landed": true,
+          "writesToRelease": 18,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.180201,
+          "orders": 1,
+          "moves": 1
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T224936Z-r01-floor-guard",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "Flight",
+    "checks": "15/15",
+    "legs": {
+      "sky-air": {
+        "start": [
+          -6.8056,
+          0.0839,
+          -1.1667
+        ],
+        "target": [
+          -6.8056,
+          0.0839,
+          0.8333
+        ],
+        "height": 9.0,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 9.536743e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 5.67436218e-05,
+        "distance": 1.95742214,
+        "miss": 0.0425778627,
+        "footprint": 0.006360054,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          -6.8056,
+          0.0961,
+          0.7907
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3"
+        ],
+        "travelSamples": 20,
+        "lowRange": [
+          0.08252621,
+          0.09614992
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 40,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1916,
+          "x": -6.805589,
+          "z": 0.790712237,
+          "low": 0.09614992,
+          "y": 9.096207,
+          "view": 9.096207,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.67436218e-05,
+          "relief": 0.006360054
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1928,
+          "x": -6.805589,
+          "z": 0.790712237,
+          "low": 0.09614992,
+          "y": 9.096207,
+          "view": 9.096207,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.67436218e-05,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1916,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -6.8056,
+              11.0951,
+              0.7907
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09614992,
+            "distance": 10.9989061
+          },
+          {
+            "frame": 1916,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -6.8056,
+              0.7462,
+              0.7907
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.0962607563,
+            "distance": 0.2499451
+          }
+        ],
+        "releaseContact": {
+          "frame": 1928,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -6.8056,
+            0.6461,
+            0.7907
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "staglord_fort_01_chunk2_1_3",
+          "y": 0.09614992,
+          "distance": 0.5500004
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1928,
+          "x": -6.805589,
+          "z": 0.790712237,
+          "low": 0.09614992,
+          "y": 0.09614992,
+          "view": 0.09614992,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1936,
+          "x": -6.805589,
+          "z": 0.790712237,
+          "low": 0.09614992,
+          "y": 0.09614992,
+          "view": 0.09614992,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        }
+      },
+      "sky-ground": {
+        "start": [
+          -6.8056,
+          0.0839,
+          -1.1667
+        ],
+        "target": [
+          -6.8056,
+          0.0839,
+          0.8333
+        ],
+        "height": 0.0,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 0.0,
+        "valid": true,
+        "completed": true,
+        "natural": 5.568564e-05,
+        "distance": 1.986322,
+        "miss": 0.0136779547,
+        "footprint": 0.006360054,
+        "drift": 4.76837158e-07,
+        "released": true,
+        "releaseError": 5.568564e-05,
+        "release": [
+          -6.8056,
+          0.0967,
+          0.8196
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3"
+        ],
+        "travelSamples": 20,
+        "lowRange": [
+          0.0825309753,
+          0.0966091156
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 38,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1830,
+          "x": -6.80558968,
+          "z": 0.819612145,
+          "low": 0.0966091156,
+          "y": 0.0966648,
+          "view": 0.0966648,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.568564e-05,
+          "relief": 0.006360054
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1842,
+          "x": -6.80558968,
+          "z": 0.819612145,
+          "low": 0.0966091156,
+          "y": 0.0966648,
+          "view": 0.0966648,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.568564e-05,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1830,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -6.8056,
+              2.0955,
+              0.8196
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.0966091156,
+            "distance": 1.9988538
+          },
+          {
+            "frame": 1830,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -6.8056,
+              0.7466,
+              0.8196
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09672026,
+            "distance": 0.2499445
+          }
+        ],
+        "releaseContact": null,
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1842,
+          "x": -6.80558968,
+          "z": 0.819612145,
+          "low": 0.0966091156,
+          "y": 0.0966648,
+          "view": 0.0966648,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.568564e-05,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1850,
+          "x": -6.80558968,
+          "z": 0.819612145,
+          "low": 0.0966091156,
+          "y": 0.0966648,
+          "view": 0.0966648,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.568564e-05,
+          "relief": 0.0
+        }
+      },
+      "TR2-low": {
+        "start": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "target": [
+          25.5,
+          1.3827,
+          4.5
+        ],
+        "height": 0.5,
+        "speed": 3.048,
+        "heading": 270.0,
+        "hold": 1.1920929e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 1.66893e-06,
+        "distance": 1.99179077,
+        "miss": 0.008209289,
+        "footprint": 0.0215773582,
+        "drift": 0.00539016724,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          25.5082,
+          1.3822,
+          4.5
+        ],
+        "walkBackMiss": 0.0385284424,
+        "walkBackTarget": [
+          26.5,
+          1.3827,
+          4.5
+        ],
+        "rawWalkTarget": [
+          26.5,
+          1.3827,
+          4.5
+        ],
+        "walkSnap": 0.0,
+        "supports": [
+          "Floor"
+        ],
+        "travelSamples": 21,
+        "lowRange": [
+          1.38153887,
+          1.38266218
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 62,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1444,
+          "x": 27.1836319,
+          "z": 4.494741,
+          "low": 1.38197541,
+          "y": 1.88197708,
+          "view": 1.88197708,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 1.66893e-06,
+          "relief": 0.0211297274
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1473,
+          "x": 25.50821,
+          "z": 4.49996853,
+          "low": 1.38221574,
+          "y": 1.882216,
+          "view": 1.882216,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 2.38418579e-07,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1444,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              27.1836,
+              3.8822,
+              4.4947
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.38197541,
+            "distance": 2.5002563
+          },
+          {
+            "frame": 1444,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              27.1836,
+              2.032,
+              4.4947
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.381978,
+            "distance": 0.24999845
+          }
+        ],
+        "releaseContact": {
+          "frame": 1473,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            25.5082,
+            1.9322,
+            4.5
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "Floor",
+          "y": 1.38221574,
+          "distance": 0.549999952
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1473,
+          "x": 25.50821,
+          "z": 4.49996853,
+          "low": 1.38221574,
+          "y": 1.38221574,
+          "view": 1.38221574,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "walkAway",
+          "frame": 1539,
+          "x": 26.4614716,
+          "z": 4.5,
+          "low": 1.38153887,
+          "y": 1.38153911,
+          "view": 1.38153911,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 2.38418579e-07,
+          "relief": 0.0
+        }
+      },
+      "VT6-low": {
+        "start": [
+          -5.5,
+          -1.8971,
+          -61.5
+        ],
+        "target": [
+          -5.5,
+          -1.8971,
+          -59.5
+        ],
+        "height": 0.5,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 1.1920929e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 0.0135352612,
+        "distance": 1.95967484,
+        "miss": 0.0403251648,
+        "footprint": 0.08588517,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          -5.5,
+          -2.0172,
+          -59.5403
+        ],
+        "walkBackMiss": 0.0454101563,
+        "walkBackTarget": [
+          -5.5,
+          -1.8971,
+          -60.5
+        ],
+        "rawWalkTarget": [
+          -5.5,
+          -1.8971,
+          -60.5
+        ],
+        "walkSnap": 0.0,
+        "supports": [
+          "cave_floor_01"
+        ],
+        "travelSamples": 27,
+        "lowRange": [
+          -2.01717424,
+          -1.8957696
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 78,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1046,
+          "x": -5.5,
+          "z": -61.3133926,
+          "low": -1.92790294,
+          "y": -1.41436768,
+          "view": -1.41436768,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 0.0135352612,
+          "relief": 0.0573420525
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1081,
+          "x": -5.5,
+          "z": -59.54033,
+          "low": -2.01717424,
+          "y": -1.5131731,
+          "view": -1.5131731,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 0.00400114059,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1046,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -5.5,
+              0.5924,
+              -61.3134
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "cave_floor_01",
+            "y": -1.92790294,
+            "distance": 2.52027917
+          },
+          {
+            "frame": 1046,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -5.5,
+              -1.2779,
+              -61.3134
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "cave_floor_01",
+            "y": -1.9012754,
+            "distance": 0.23646462
+          }
+        ],
+        "releaseContact": {
+          "frame": 1081,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -5.5,
+            -1.4672,
+            -59.5403
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "cave_floor_01",
+          "y": -2.01717424,
+          "distance": 0.549999952
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1081,
+          "x": -5.5,
+          "z": -59.54033,
+          "low": -2.01717424,
+          "y": -2.01717424,
+          "view": -2.01717424,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "walkAway",
+          "frame": 1158,
+          "x": -5.5,
+          "z": -60.4545937,
+          "low": -2.000085,
+          "y": -1.99983609,
+          "view": -1.99983609,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0002490282,
+          "relief": 0.0
+        }
+      }
+    },
+    "observations": {
+      "floor refusal: VT6": {
+        "passed": true,
+        "observed": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      "floor aimed: VT6": {
+        "passed": true,
+        "observed": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      "floor refusal: TR2": {
+        "passed": true,
+        "observed": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      "floor pair: sky": {
+        "passed": true,
+        "observed": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T225121Z-r01-floor-guard",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "CotW",
+    "checks": "15/15",
+    "legs": {
+      "sky-air": {
+        "start": [
+          -6.8056,
+          0.0839,
+          -1.1667
+        ],
+        "target": [
+          -6.8056,
+          0.0839,
+          0.8333
+        ],
+        "height": 9.0,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 9.536743e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 5.62667847e-05,
+        "distance": 1.969394,
+        "miss": 0.0306060314,
+        "footprint": 0.006360054,
+        "drift": 4.76837158e-07,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          -6.8056,
+          0.0963,
+          0.8027
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3"
+        ],
+        "travelSamples": 19,
+        "lowRange": [
+          0.08250761,
+          0.09634018
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 38,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1921,
+          "x": -6.805589,
+          "z": 0.716068864,
+          "low": 0.0949630737,
+          "y": 9.095019,
+          "view": 9.095019,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.62667847e-05,
+          "relief": 0.006360054
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1934,
+          "x": -6.80558968,
+          "z": 0.802684069,
+          "low": 0.09634018,
+          "y": 9.096396,
+          "view": 9.096396,
+          "owned": 9.0,
+          "carrier": 9.000001,
+          "error": 5.62667847e-05,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1921,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -6.8056,
+              11.0935,
+              0.7161
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.0949630737,
+            "distance": 10.9985819
+          },
+          {
+            "frame": 1921,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -6.8056,
+              0.745,
+              0.7161
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09507394,
+            "distance": 0.249945551
+          }
+        ],
+        "releaseContact": {
+          "frame": 1934,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -6.8056,
+            0.6463,
+            0.8027
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "staglord_fort_01_chunk2_1_3",
+          "y": 0.09634018,
+          "distance": 0.5500003
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1934,
+          "x": -6.80558968,
+          "z": 0.802684069,
+          "low": 0.09634018,
+          "y": 0.09634018,
+          "view": 0.09634018,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1942,
+          "x": -6.80558968,
+          "z": 0.802684069,
+          "low": 0.09634018,
+          "y": 0.09634018,
+          "view": 0.09634018,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        }
+      },
+      "sky-ground": {
+        "start": [
+          -6.8056,
+          0.0839,
+          -1.1667
+        ],
+        "target": [
+          -6.8056,
+          0.0839,
+          0.8333
+        ],
+        "height": 0.0,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 0.0,
+        "valid": true,
+        "completed": true,
+        "natural": 5.60283661e-05,
+        "distance": 1.957496,
+        "miss": 0.042503953,
+        "footprint": 0.006360054,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 5.55962324e-05,
+        "release": [
+          -6.8056,
+          0.0962,
+          0.7908
+        ],
+        "supports": [
+          "staglord_fort_01_chunk2_1_3"
+        ],
+        "travelSamples": 19,
+        "lowRange": [
+          0.08251715,
+          0.0961508751
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 36,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1836,
+          "x": -6.805589,
+          "z": 0.7149377,
+          "low": 0.09494448,
+          "y": 0.0950005054,
+          "view": 0.0950005054,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.60283661e-05,
+          "relief": 0.006360054
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1849,
+          "x": -6.805589,
+          "z": 0.790786147,
+          "low": 0.0961508751,
+          "y": 0.09620647,
+          "view": 0.09620647,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.55962324e-05,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1836,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -6.8056,
+              2.0935,
+              0.7149
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09494448,
+            "distance": 1.99858654
+          },
+          {
+            "frame": 1836,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -6.8056,
+              0.7449,
+              0.7149
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "staglord_fort_01_chunk2_1_3",
+            "y": 0.09505595,
+            "distance": 0.249944583
+          }
+        ],
+        "releaseContact": null,
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1849,
+          "x": -6.805589,
+          "z": 0.790786147,
+          "low": 0.0961508751,
+          "y": 0.09620647,
+          "view": 0.09620647,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.55962324e-05,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "released",
+          "frame": 1857,
+          "x": -6.805589,
+          "z": 0.790786147,
+          "low": 0.0961508751,
+          "y": 0.09620647,
+          "view": 0.09620647,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 5.55962324e-05,
+          "relief": 0.0
+        }
+      },
+      "TR2-low": {
+        "start": [
+          27.5,
+          1.3827,
+          4.5
+        ],
+        "target": [
+          25.5,
+          1.3827,
+          4.5
+        ],
+        "height": 0.5,
+        "speed": 3.048,
+        "heading": 270.0,
+        "hold": 1.1920929e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 1.43051147e-06,
+        "distance": 1.98941231,
+        "miss": 0.0105877677,
+        "footprint": 0.0215774775,
+        "drift": 0.005373478,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          25.5106,
+          1.3822,
+          4.5
+        ],
+        "walkBackMiss": 0.04692459,
+        "walkBackTarget": [
+          26.5,
+          1.3827,
+          4.5
+        ],
+        "rawWalkTarget": [
+          26.5,
+          1.3827,
+          4.5
+        ],
+        "walkSnap": 0.0,
+        "supports": [
+          "Floor"
+        ],
+        "travelSamples": 21,
+        "lowRange": [
+          1.38153887,
+          1.38266218
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 62,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1457,
+          "x": 27.1958,
+          "z": 4.494775,
+          "low": 1.38200617,
+          "y": 1.8820076,
+          "view": 1.8820076,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 1.43051147e-06,
+          "relief": 0.0211347342
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1486,
+          "x": 25.5105877,
+          "z": 4.49996,
+          "low": 1.38221383,
+          "y": 1.88221407,
+          "view": 1.88221407,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 2.38418579e-07,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1457,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              27.1958,
+              3.8822,
+              4.4948
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.38200617,
+            "distance": 2.50022244
+          },
+          {
+            "frame": 1457,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              27.1958,
+              2.032,
+              4.4948
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "Floor",
+            "y": 1.38200867,
+            "distance": 0.249998286
+          }
+        ],
+        "releaseContact": {
+          "frame": 1486,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            25.5106,
+            1.9322,
+            4.5
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "Floor",
+          "y": 1.38221383,
+          "distance": 0.549999833
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1486,
+          "x": 25.5105877,
+          "z": 4.49996,
+          "low": 1.38221383,
+          "y": 1.38221383,
+          "view": 1.38221383,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "walkAway",
+          "frame": 1552,
+          "x": 26.4530754,
+          "z": 4.49999952,
+          "low": 1.38153887,
+          "y": 1.381539,
+          "view": 1.381539,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 1.1920929e-07,
+          "relief": 0.0
+        }
+      },
+      "VT6-low": {
+        "start": [
+          -5.5,
+          -1.8971,
+          -61.5
+        ],
+        "target": [
+          -5.5,
+          -1.8971,
+          -59.5
+        ],
+        "height": 0.5,
+        "speed": 3.048,
+        "heading": 0.0,
+        "hold": 1.1920929e-07,
+        "valid": true,
+        "completed": true,
+        "natural": 0.0135352612,
+        "distance": 1.97650909,
+        "miss": 0.0234909058,
+        "footprint": 0.0847820044,
+        "drift": 0.0,
+        "released": true,
+        "releaseError": 0.0,
+        "release": [
+          -5.5,
+          -2.0193,
+          -59.5235
+        ],
+        "walkBackMiss": 0.0336837769,
+        "walkBackTarget": [
+          -5.5,
+          -1.8971,
+          -60.5
+        ],
+        "rawWalkTarget": [
+          -5.5,
+          -1.8971,
+          -60.5
+        ],
+        "walkSnap": 0.0,
+        "supports": [
+          "cave_floor_01"
+        ],
+        "travelSamples": 27,
+        "lowRange": [
+          -2.01932573,
+          -1.89574027
+        ],
+        "maxViewError": 0.0,
+        "totalCasts": 78,
+        "peakFrame": {
+          "phase": "travel",
+          "frame": 1063,
+          "x": -5.5,
+          "z": -61.30815,
+          "low": -1.929034,
+          "y": -1.41549873,
+          "view": -1.41549873,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 0.0135352612,
+          "relief": 0.05610752
+        },
+        "end": {
+          "phase": "arrival",
+          "frame": 1098,
+          "x": -5.5,
+          "z": -59.5234947,
+          "low": -2.01932573,
+          "y": -1.51444006,
+          "view": -1.51444006,
+          "owned": 0.5,
+          "carrier": 0.50000006,
+          "error": 0.00488567352,
+          "relief": 0.0
+        },
+        "peakContact": [
+          {
+            "frame": 1063,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "ray",
+            "origin": [
+              -5.5,
+              0.5922,
+              -61.3082
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "cave_floor_01",
+            "y": -1.929034,
+            "distance": 2.52124166
+          },
+          {
+            "frame": 1063,
+            "phase": "travel",
+            "writer": "move",
+            "cast": "sphere",
+            "origin": [
+              -5.5,
+              -1.279,
+              -61.3082
+            ],
+            "mask": 2097409,
+            "hit": true,
+            "surface": "cave_floor_01",
+            "y": -1.90240645,
+            "distance": 0.236465111
+          }
+        ],
+        "releaseContact": {
+          "frame": 1098,
+          "phase": "landing",
+          "writer": "place",
+          "cast": "ray",
+          "origin": [
+            -5.5,
+            -1.4693,
+            -59.5235
+          ],
+          "mask": 2097409,
+          "hit": true,
+          "surface": "cave_floor_01",
+          "y": -2.01932573,
+          "distance": 0.549999833
+        },
+        "inducedContact": null,
+        "landing": {
+          "phase": "landing",
+          "frame": 1098,
+          "x": -5.5,
+          "z": -59.5234947,
+          "low": -2.01932573,
+          "y": -2.01932573,
+          "view": -2.01932573,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0,
+          "relief": 0.0
+        },
+        "last": {
+          "phase": "walkAway",
+          "frame": 1175,
+          "x": -5.5,
+          "z": -60.46632,
+          "low": -2.00002074,
+          "y": -1.99977171,
+          "view": -1.99977171,
+          "owned": null,
+          "carrier": 0.0,
+          "error": 0.0002490282,
+          "relief": 0.0
+        }
+      }
+    },
+    "observations": {
+      "floor refusal: VT6": {
+        "passed": true,
+        "observed": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      "floor aimed: VT6": {
+        "passed": true,
+        "observed": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      "floor refusal: TR2": {
+        "passed": true,
+        "observed": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      "floor pair: sky": {
+        "passed": true,
+        "observed": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T225328Z-s10-floor-turn-open",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "CotW",
+    "checks": "11/11",
+    "legs": {},
+    "observations": {
+      "floor turn: fresh": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: travel": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.213568,
+          "heightAtTrigger": 1.16612768,
+          "trigger": true,
+          "distance": 2.120303,
+          "gain": 0.6661277,
+          "paid": 2.78643227,
+          "left": 9.213568,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: stop": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.282155,
+          "heightAtTrigger": 1.14898109,
+          "trigger": true,
+          "distance": 2.11962175,
+          "gain": 0.6489811,
+          "paid": 2.76860332,
+          "left": 9.231397,
+          "lateTravel": 0.05075866,
+          "lateWalkDebit": 0.05075853,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "destination loss": {
+        "passed": true,
+        "observed": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.05073881,
+          "height": 1.14388669,
+          "before": 9.305372,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0397872925,
+          "landed": true,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.209691,
+          "orders": 1,
+          "moves": 1
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T225536Z-s09-pad-floor-open",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "Flight",
+    "checks": "20/20",
+    "legs": {},
+    "observations": {
+      "floor pad": {
+        "passed": true,
+        "observed": {
+          "label": "1.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 1.5,
+          "remaining": 12.0,
+          "opened": true,
+          "roofRefused": true,
+          "orders": 0
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T225728Z-s09-pad-floor-open",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "CotW",
+    "checks": "20/20",
+    "legs": {},
+    "observations": {
+      "floor pad": {
+        "passed": true,
+        "observed": {
+          "label": "1.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 1.5,
+          "remaining": 12.0,
+          "opened": true,
+          "roofRefused": true,
+          "orders": 0
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T225942Z-s09-destinations-preview-open",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "Flight",
+    "checks": "18/18",
+    "legs": {},
+    "observations": {}
+  },
+  {
+    "run": "20261216T230315Z-s09-destinations-preview-open",
+    "source": "dc5d6c9071693711038bc41c965af22929990b43",
+    "stack": "CotW",
+    "checks": "18/18",
+    "legs": {},
+    "observations": {}
+  },
+  {
+    "run": "20261216T231128Z-s10-floor-turn-open",
+    "source": "14ef12eab4bfa65968651f588ad78e384d31cb3e",
+    "stack": "Flight",
+    "checks": "12/12",
+    "legs": {},
+    "observations": {
+      "floor turn: fresh": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: travel": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.285167,
+          "heightAtTrigger": 1.14822793,
+          "trigger": true,
+          "distance": 2.06660366,
+          "gain": 0.64822793,
+          "paid": 2.71483421,
+          "left": 9.285166,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: stop": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.258006,
+          "heightAtTrigger": 1.15501809,
+          "trigger": true,
+          "distance": 2.20098066,
+          "gain": 0.6550181,
+          "paid": 2.856,
+          "left": 9.144,
+          "lateTravel": 0.1140061,
+          "lateWalkDebit": 0.114006124,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "destination loss": {
+        "passed": true,
+        "observed": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.09997129,
+          "height": 1.1593504,
+          "before": 9.240676,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0290527344,
+          "landed": true,
+          "releaseDistance": 2.165434,
+          "releaseLeft": 9.175214,
+          "writesToRelease": 18,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.175214,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.165434,
+          "extraTravel": 0.06546253,
+          "extraWalkDebit": 0.0654625744,
+          "speed": 3.048,
+          "extraSpent": 0.06546211,
+          "paid": 2.82478619,
+          "earned": 2.82478428,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      }
+    }
+  },
+  {
+    "run": "20261216T231315Z-s10-floor-turn-open",
+    "source": "14ef12eab4bfa65968651f588ad78e384d31cb3e",
+    "stack": "CotW",
+    "checks": "12/12",
+    "legs": {},
+    "observations": {
+      "floor turn: fresh": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: travel": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.255154,
+          "heightAtTrigger": 1.15609527,
+          "trigger": true,
+          "distance": 2.08875,
+          "gain": 0.656095266,
+          "paid": 2.74484634,
+          "left": 9.255154,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "floor turn: stop": {
+        "passed": true,
+        "observed": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.301067,
+          "heightAtTrigger": 1.14452732,
+          "trigger": true,
+          "distance": 2.14824033,
+          "gain": 0.6445273,
+          "paid": 2.79276848,
+          "left": 9.20723152,
+          "lateTravel": 0.09383574,
+          "lateWalkDebit": 0.0938358456,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      "destination loss": {
+        "passed": true,
+        "observed": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.07634115,
+          "height": 1.15147376,
+          "before": 9.272182,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0413818359,
+          "landed": true,
+          "releaseDistance": 2.18020773,
+          "releaseLeft": 9.168317,
+          "writesToRelease": 18,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.168317,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.18020773,
+          "extraTravel": 0.1038664,
+          "extraWalkDebit": 0.10386648,
+          "speed": 3.048,
+          "extraSpent": 0.103865623,
+          "paid": 2.83168316,
+          "earned": 2.83168149,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      }
+    }
+  }
+]

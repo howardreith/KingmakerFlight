@@ -1455,6 +1455,12 @@ namespace KingmakerFlight.Native
             // the returned route immediately before any roll or first dispatch.
             if (other == null && PilotRules.CheckStep(pilot != null, state.Destination != null, state.VerticalOnly))
                 other = FlightPilot.StepRefusal(state.Unit);
+            if (other == null && (state.VerticalOnly || state.Route != null))
+            {
+                var body = FloorGuard.Body(state.Unit);
+                other = body == null ? FloorSafety.Missing
+                    : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route);
+            }
             AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
@@ -1922,6 +1928,33 @@ namespace KingmakerFlight.Native
             }
         }
 
+        internal static string CheckRemaining(UnitFlightBody body, List<Vector3> path, int first)
+        {
+            float current = body.NativeHeight;
+            if (legs.TryGetValue(body.Id, out PendingLeg leg) && leg.Travel != null
+                && ReferenceEquals(leg.Unit, body.Unit) && FlightApi.Controller.Find(body.Id)?.Serial == leg.FlightSerial)
+                return FloorProbe.Route(body, current, current, path, first, leg.Travel,
+                    leg.Segmented ? leg.SegmentIndex : leg.Travel.PointCount - 1, leg.GlideHeld);
+            return FloorProbe.Route(body, current, current, path, first);
+        }
+
+        internal static void FloorStop(UnitEntityData unit, string why)
+        {
+            if (legs.TryGetValue(unit.UniqueId, out PendingLeg pending))
+            {
+                legs.Remove(unit.UniqueId);
+                Abandon(pending);
+                Report(unit, pending.Sequence, why + ". " + Rest(pending) + ".");
+            }
+            else
+            {
+                unit.Commands.InterruptMove();
+                FlightInput.ShowMessage(unit.CharacterName + ": " + why + ".");
+            }
+
+            if (orderMarker?.Unit == unit) ClearOrderMarker(why);
+        }
+
         // An order that is over supervises nothing, so nothing of it may still be running: its own native move, if not
         // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
         // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
@@ -2328,6 +2361,22 @@ namespace KingmakerFlight.Native
             {
                 NoteGlideState(pending);
                 return null;
+            }
+
+            // A new obstacle can appear after movement has advanced but
+            // before this frame's height poll. Keep the earned walk above,
+            // and leave the last written climb intact on refusal.
+            if (own)
+            {
+                UnitFlightBody body = FloorGuard.Body(pending.Unit);
+                string why = body == null ? FloorSafety.Missing : FloorGuard.Recheck(body, pending.Unit.View.AgentASP);
+                if (why != null)
+                {
+                    // Interrupting the command alone leaves one native
+                    // movement tick queued. We still own this moving leg.
+                    pending.Unit.View.AgentASP?.Stop();
+                    return why;
+                }
             }
 
             return ChargeAndWrite(pending, glide.Altitude);
