@@ -96,6 +96,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario.StartsWith("s13-learn-", StringComparison.Ordinal))
+            {
+                yield return SpellTrial();
+                yield break;
+            }
+
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
@@ -222,6 +228,24 @@ namespace KingmakerFlight.RuntimeHarness
             if (request.Scenario == "s04-gamepad-probe")
             {
                 yield return GamepadProbe(flyer, ally);
+                yield break;
+            }
+
+            if (request.Scenario == "s13-spell-cast")
+            {
+                yield return FlySpellCast(flyer);
+                yield break;
+            }
+
+            if (request.Scenario == "s13-spell-inventory")
+            {
+                yield return FlySpellInventory(flyer);
+                yield break;
+            }
+
+            if (request.Scenario == "s13-spell-survey")
+            {
+                yield return FlySpellSurvey(flyer);
                 yield break;
             }
 
@@ -706,6 +730,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal))
             {
                 yield return TrialCleanup(record);
+                yield break;
+            }
+
+            if (request.Scenario.StartsWith("s13-learn-", StringComparison.Ordinal))
+            {
+                yield return SpellTrialCleanup(record);
                 yield break;
             }
             try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }

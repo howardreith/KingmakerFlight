@@ -1,0 +1,354 @@
+{
+ "scenario": "s13-spell-survey",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [
+   "CallOfTheWild"
+  ],
+  "loadedMods": [
+   "CallOfTheWild",
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [
+   {
+    "id": "CallOfTheWild",
+    "version": "1.14.4c-2.1",
+    "active": true,
+    "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedLocation": "<path>",
+    "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedMvid": "u7",
+    "stagedMvid": "u7",
+    "matchesReceipt": true
+   }
+  ],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+  "active": true,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "fly survey: requested before the library load",
+   "passed": true,
+   "data": {
+    "request": "requested",
+    "existing": "Verified"
+   }
+  },
+  {
+   "name": "fly survey: registration",
+   "passed": true,
+   "data": {
+    "registration": "RegisteredUnlisted",
+    "expected": "RegisteredUnlisted",
+    "callOfTheWildVerified": true,
+    "status": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "listed": [],
+    "unlisted": [],
+    "abilityGuid": "e70ed627e4ea48ceb44bb9c314d99994"
+   }
+  },
+  {
+   "name": "fly survey: library scanned",
+   "passed": true,
+   "data": {
+    "blueprints": 104394
+   }
+  },
+  {
+   "name": "fly survey: one object per Flight GUID",
+   "passed": true,
+   "data": {
+    "ability": [
+     "KingmakerFlightFlyAbility|Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility"
+    ],
+    "buff": [
+     "KingmakerFlightFlyBuff|Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff"
+    ]
+   }
+  },
+  {
+   "name": "fly survey: graph",
+   "passed": true,
+   "data": {
+    "matches": true,
+    "type": "Spell",
+    "range": "Touch",
+    "action": "Standard",
+    "components": [
+     "SpellComponent",
+     "SpellListComponent",
+     "AbilityEffectRunAction"
+    ],
+    "school": "Transmutation",
+    "list": "WizardSpellList@3",
+    "durationRate": "Minutes",
+    "fromSpell": true,
+    "dispellable": true,
+    "buffStacking": "Replace",
+    "buffFxLinks": true,
+    "buffFromSpellFlag": true,
+    "buffComponents": 0,
+    "metamagic": "268469308"
+   }
+  },
+  {
+   "name": "fly survey: lists",
+   "passed": true,
+   "data": {
+    "lists": [],
+    "expected": [],
+    "duplicates": 0,
+    "entries": 0
+   }
+  },
+  {
+   "name": "fly survey: text",
+   "passed": true,
+   "data": {
+    "name": "Fly",
+    "description": "The touched creature gains the ability to fly. It stays on the ground until it chooses to take off, then hovers, climbs, travels and lands at will while the magic lasts: 60 feet per move, or 40 feet in medium or heavy armor or with a medium or heavy load, with good maneuverability. Climbing is slow and descending is quick. Landing does not end the spell. When the spell ends or is dispelled, the creature drifts safely down to the ground.",
+    "duration": "1 minute/level",
+    "save": "Will negates (harmless)",
+    "icon": true
+   }
+  },
+  {
+   "name": "fly survey: wizard-list spellbooks",
+   "passed": true,
+   "data": {
+    "spellbooks": [
+     "ArcanistMemorizationSpellbook",
+     "ArcanistSpellbook",
+     "CrossbloodedSorcererSpellbook",
+     "EldritchScoundrelSpellbook",
+     "EmpyrealSpellbook",
+     "SageSpellbook",
+     "SorcererSpellbook",
+     "WizardSpellbook"
+    ]
+   }
+  },
+  {
+   "name": "fly survey: genuine Fly",
+   "passed": true,
+   "data": {
+    "wizardLevel3": [
+     "FlyAbility|e70ed627e4ea48ceb44bb9c314d99994"
+    ],
+    "expected": [
+     "FlyAbility|e70ed627e4ea48ceb44bb9c314d99994"
+    ],
+    "named": [
+     "FlyTest|BlueprintAbility|cdcf060b81ff7344db1d93e0dfb6aa2f",
+     "FlyTrampleTest|BlueprintAbility|f0b622ab2d18ef7439feb8aa5680d6e5",
+     "WyvernInFlight|BlueprintBuff|ad06fa795a9e7124a88878446c675aaa",
+     "ChainsOfLight|BlueprintAbility|f8cea58227f59c64399044a82c9735c4",
+     "ChainsOfLightBuff|BlueprintBuff|22bd98f652e9ca14d9930392023d6463",
+     "FlyBuff|BlueprintBuff|bc91b41bb7ff4e7b886dc96c171dd5fb",
+     "FlyAbility|BlueprintAbility|e70ed627e4ea48ceb44bb9c314d99994",
+     "FlyMassAbility|BlueprintAbility|fc8b00640b5d409abce2f12678e9a9ac",
+     "OverlandFlightAbility|BlueprintAbility|3433e2f772c647df9bf0ac09d0a483d9",
+     "AirWalkBuff|BlueprintBuff|6ff39964ae1c4cd885ceb6923e30a2dd",
+     "AirWalkAbility|BlueprintAbility|1959d602338c4378a11e318234f4ef8b",
+     "AirWalkCommunalAbility|BlueprintAbility|d6e663dfe6384fc2b1e5a85470f55ed7",
+     "WindWalkBuff|BlueprintBuff|3b0dc4b789284225ab1db9eb52173560",
+     "WindWalkAbility|BlueprintAbility|0e73dead46d64232a61cb23b73a6b305",
+     "FlightEvolutionFeatureBuff|BlueprintBuff|3f0ba1ed1975407ea4111d07c84b1a34",
+     "TwinnedEidolonFlyAbility|BlueprintAbility|28f9d83389b20cf0364c94b68ab87e7b",
+     "TwinnedEidolonOverlandFlightAbility|BlueprintAbility|fbc4ece31f9e03e119f7817c4ec56436",
+     "EvolutionSurgeLesserFlightEvolutionFeatureBuffAbility|BlueprintAbility|f3a471bc96db4f4588a522e303f1cc4b",
+     "EvolutionSurgeFlightEvolutionFeatureBuffAbility|BlueprintAbility|661105799cad4bf29fcbc1027cfb628f",
+     "RemainingEvolutionSurgeGreaterFlightEvolutionFeatureBuffAbility|BlueprintAbility|8b106b757fb14a16b2952ed695ea077c",
+     "EvolutionSurgeGreaterFlightEvolutionFeatureBuffAbility|BlueprintAbility|f9685af6545c4b518739f6cd46513e12",
+     "PrimalSurgePrimalCompanionFlightEvolutionFeatureBuffAbility|BlueprintAbility|58222f190b8245bf876b8b19de1726ef",
+     "KineticInvocationWindWalkAbility|BlueprintAbility|b224c31277f14051bfda048d0e4b4528",
+     "SkaldSpellKenningWizardClassFlyAbility|BlueprintAbility|262d420758ec0dd22d84830e2e060757",
+     "SkaldSpellKenningClericClassAirWalkAbility|BlueprintAbility|fc8fe9a959a609c22e7a933b22f878c2",
+     "SkaldSpellKenningClericClassAirWalkCommunalAbility|BlueprintAbility|d621a3c0914a0cd6120b67f5c6fb720f",
+     "SkaldSpellKenningWizardClassOverlandFlightAbility|BlueprintAbility|7469e9c88de20de207891449e622ee46",
+     "SkaldSpellKenningClericClassChainsOfLight|BlueprintAbility|a0bfb0ad9f1dd32982d5fd03597698eb",
+     "SkaldSpellKenningClericClassWindWalkAbility|BlueprintAbility|5602cb82fe3e0d7f1d590b9006471e2a",
+     "SkaldSpellKenningWizardClassChainsOfLight|BlueprintAbility|7d94dbc77f68dbeca772fd9b7fe547a6",
+     "ShamanLoreManifestationWish3FlyAbility|BlueprintAbility|e0d49f1bebaf0f0f2c1bbf8f836b015b",
+     "ShamanLoreManifestationWish4AirWalkAbility|BlueprintAbility|0e0850ae6eff04bf2244d9b3bd943d0b",
+     "ShamanLoreManifestationWish4ChainsOfLight|BlueprintAbility|ef9f232e7a86dba3bacaac99a5f7e744",
+     "ShamanLoreManifestationWish5OverlandFlightAbility|BlueprintAbility|5c6ac66afedd00033842b324e671f247",
+     "ShamanLoreManifestationWish5AirWalkCommunalAbility|BlueprintAbility|bebf47426a23081e1257b77946202f49",
+     "ShamanLoreManifestationWish6WindWalkAbility|BlueprintAbility|b049449beb470f9b2cf1ab9d48d775a4",
+     "ShamanLoreManifestationWish7FlyMassAbility|BlueprintAbility|dccf7781e6ca0d1216720fa0ffaee108",
+     "SpellRecollection3FlyAbilityBuff|BlueprintBuff|7f76c1229b5842fca790d4eab2438d10",
+     "SpellRecollection3FlyAbility|BlueprintAbility|7d5140ec4e8b443bb0690b05279c6abe",
+     "SpellRecollection5OverlandFlightAbilityBuff|BlueprintBuff|eadcb4ddf82e40d2b7c7ed3bc88652ae",
+     "SpellRecollection5OverlandFlightAbility|BlueprintAbility|330e8930539c464e9a6b09ad764aa057",
+     "SpellRecollection7FlyMassAbilityBuff|BlueprintBuff|a9949ef3ce2a435fb95d2989c9115e2b",
+     "SpellRecollection7FlyMassAbility|BlueprintAbility|cabf304f5d5d4b599bd48ea8dd9eafaf",
+     "OccultistImplementFlyAbility|BlueprintAbility|a26d6ccaf77e4c3bad2f0b16b6724f3b",
+     "RelicHunterImplementFlyAbility|BlueprintAbility|f94bd31217064dfe9afcb4e446ad709f",
+     "MonkFlyingKickBuff|BlueprintBuff|3db3eea5f7c942d0a338305f180f9220",
+     "SpiritWhispererLoreManifestationWish3FlyAbility|BlueprintAbility|be4af07892280b9b2139b320c9ca2a9c",
+     "SpiritWhispererLoreManifestationWish4AirWalkAbility|BlueprintAbility|a97bfe3ead930ecf1c716a87f8801618",
+     "SpiritWhispererLoreManifestationWish4ChainsOfLight|BlueprintAbility|48ec8dbeb9ead1d384ff1fade0e3cc57",
+     "SpiritWhispererLoreManifestationWish5OverlandFlightAbility|BlueprintAbility|f15cccdd96210ed415395402a208ac34",
+     "SpiritWhispererLoreManifestationWish5AirWalkCommunalAbility|BlueprintAbility|13894df502df06c93f2c505f0259713a",
+     "SpiritWhispererLoreManifestationWish6WindWalkAbility|BlueprintAbility|3d3a72c9a6fc0568012a8ea2a296b04b",
+     "SpiritWhispererLoreManifestationWish7FlyMassAbility|BlueprintAbility|d7ab9d46b9e4006d2d1247fa909be0b4",
+     "NinjaMonkFlyingKickBuff|BlueprintBuff|8f3bf20aa82906eb0317ace5a3f967a6",
+     "NinjaMonkFlyingKickBuffToggleAbility|BlueprintAbility|1ae752ad72c20da0312a001574954e8a",
+     "ShadowConjurationGreaterChainsOfLight|BlueprintAbility|9f4ecaff3bebda04b619f082522572e3",
+     "ShadesChainsOfLight|BlueprintAbility|2818b0d5f1f5dbc783b44a339d4192ca",
+     "KingmakerFlightFlyBuff|BlueprintBuff|eae06c421c3247f0ac74878c44dd27ef",
+     "KingmakerFlightFlyAbility|BlueprintAbility|5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "debugJumpsPresentAndExcluded": true
+   }
+  },
+  {
+   "name": "fly survey: Wings sources unchanged",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "recognized 14 of 14 Wings sources by identity and verified graph (14 Call of the Wild 1.14.4c)",
+    "recognized": 14
+   }
+  },
+  {
+   "name": "fly survey: Flight's spell hooks and text, and none of its spell hooks after the unload",
+   "passed": true,
+   "data": {
+    "before": "localization",
+    "textPresent": true,
+    "productReports": "localization",
+    "unloadReturned": true,
+    "after": ""
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 1.40839732,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": 16.39715,
+   "overheadClearanceAnyLayer": 16.39715,
+   "overheadFirstCollider": "restov_throne_room (layer 0)",
+   "navAnchor": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "modelBoundsMinY": 1.27043307,
+   "modelBoundsMaxY": 3.28226471,
+   "modelLowestAboveSurface": -0.137964249
+  },
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 0,
+   "partyHitPointsRestored": 0
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": true,
+  "unloadAttempted": true,
+  "restoreProductActivation": "skipped: the product was unloaded",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "finalProductActive": false,
+  "finalHostRunning": false,
+  "finalCarrierHookReady": false,
+  "finalCarrierHookStatus": "removed (Flight's prefix confirmed absent)",
+  "verifyUnloadedState": "done",
+  "paused": false,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 1.40839732,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": 16.39715,
+   "overheadClearanceAnyLayer": 16.39715,
+   "overheadFirstCollider": "restov_throne_room (layer 0)",
+   "navAnchor": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "modelBoundsMinY": 1.27043307,
+   "modelBoundsMaxY": 3.28226471,
+   "modelLowestAboveSurface": -0.137964249
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": []
+ }
+}

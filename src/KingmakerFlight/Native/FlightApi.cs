@@ -234,6 +234,60 @@ namespace KingmakerFlight.Native
             return FlightSourceRegistry.CandidateFailures != failuresBefore ? "lookup failed" : "none";
         }
 
+        /// <summary>The Fly spell's state at library load (Sprint 13): Call of the Wild's Fly verdict and Flight's own registration.</summary>
+        public static string FlySpellStatus => FlySpell.Status;
+
+        /// <summary>Flight's own Fly registration: Off, Listed, RegisteredUnlisted or Refused.</summary>
+        public static string FlySpellRegistration => FlySpell.Registration.ToString();
+
+        public static bool CallOfTheWildFlyVerified => FlySpell.CallOfTheWildVerified;
+
+        /// <summary>The lists Flight's own Fly joined, and those it could not join with the reason.</summary>
+        public static string[] FlySpellListed => (string[])FlySpell.Listed.Clone();
+
+        public static string[] FlySpellUnlisted => (string[])FlySpell.Unlisted.Clone();
+
+        /// <summary>The recognized Fly ability's GUID on this stack (Call of the Wild's when verified, else Flight's own when registered), or null.</summary>
+        public static string FlySpellAbilityGuid =>
+            FlySpell.CallOfTheWildVerified ? SpellSources.CallOfTheWildFly.AbilityGuid
+            : FlySpell.Ability != null ? SpellSources.FlightFly.AbilityGuid : null;
+
+        /// <summary>
+        /// For the native lab only, before the blueprint library loads: registers Flight's own Fly for this run. Accepted only
+        /// in a process the lab launched in its isolated copy (FlySpell.RequestFromLab); returns null when accepted, else why not.
+        /// </summary>
+        public static string RequestFlySpellForLab() => FlySpell.RequestFromLab();
+
+        /// <summary>Flight's Fly spell hooks installed now: "library", "localization", both or "" (tests).</summary>
+        public static string FlySpellHooks => FlySpell.HooksInstalled;
+
+        /// <summary>Whether the current text pack holds Flight's Fly text (tests: untouched unless Flight's own Fly is registered).</summary>
+        public static bool FlySpellTextPresent => Kingmaker.Localization.LocalizationManager.CurrentPack?.Strings?.ContainsKey("KingmakerFlight.Fly.Name") ?? false;
+
+        /// <summary>The existing Fly verdict: Absent, Verified or Incompatible, and why not verified.</summary>
+        public static string ExistingFly => FlySpell.Existing + (FlySpell.ExistingProblem == null ? "" : ": " + FlySpell.ExistingProblem);
+
+        /// <summary>The existing Fly's timing and duration-rank facts as the product read them (null when there is none).</summary>
+        public static string ExistingFlyFacts => FlySpell.ExistingFacts;
+
+        /// <summary>
+        /// The recognized Fly effects on the unit, one line each:
+        /// "owner|buffName|caster uniqueId|caster level|seconds left|active|suppressed|fromSpell|dispellable|instance".
+        /// The instance is the buff's identity in this session (a reference hash), to tell two casts apart.
+        /// </summary>
+        public static string[] FlyEffects(UnitEntityData unit) =>
+            FlySpell.EffectsOn(unit).Select(e =>
+                e.Source.Owner + "|" + e.Buff.Blueprint.name + "|" + (e.Caster?.UniqueId ?? "") + "|" + e.CasterLevel + "|"
+                + e.TimeLeft.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + e.Active + "|" + e.Suppressed + "|"
+                + e.FromSpell + "|" + e.Dispellable + "|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.Buff)).ToArray();
+
+        /// <summary>Whether the unit's active flight source is a Fly effect: never in Sprint 13 stage A (a Fly effect is not a source yet).</summary>
+        public static bool FlyEffectIsFlightSource(UnitEntityData unit)
+        {
+            var source = FlightSourceRegistry.ActiveSource(unit);
+            return source != null && FlySpell.SourceOf(source) != null;
+        }
+
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
         public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;
 

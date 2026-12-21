@@ -1,0 +1,139 @@
+{
+  "B": "bc533af4ccc6a0fea5b4256b12794cdfd3981085",
+  "H": "4705f5fc43a24d645479a9070f2fc87abd595273",
+  "M": "bc533af4ccc6a0fea5b4256b12794cdfd3981085",
+  "amendment_revision": null,
+  "amendment_sha256": "none",
+  "checkpoint_id": "final",
+  "checkpoint_type": "final",
+  "fatal": false,
+  "guidance_revision": null,
+  "guidance_sha256": "none",
+  "invocation": {
+    "completed": true,
+    "duration_s": 203.1,
+    "errors": [],
+    "exit_code": 0,
+    "failed": false,
+    "observed": {
+      "approval_policy": "never",
+      "cli_version": "0.177.4",
+      "network": "restricted",
+      "observed_effort": "max",
+      "observed_model": "gpt-6.3-astra",
+      "plan_type": "pro",
+      "rollout_found": true,
+      "sandbox": "read-only",
+      "source": "Codex session rollout (CLI-recorded thread settings; not model-authored)",
+      "subagent_suspected": false,
+      "turn_efforts": [
+        "max"
+      ],
+      "turn_models": [
+        "gpt-6.3-astra"
+      ],
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 1623071,
+        "input_tokens": 1746085,
+        "output_tokens": 7263,
+        "reasoning_output_tokens": 1313,
+        "total_tokens": 1753348
+      }
+    },
+    "requested": {
+      "effort": "max",
+      "model": "gpt-6.3-astra",
+      "sandbox": "read-only"
+    },
+    "thread_id": "01a287d3-11c7-74d0-b5e6-183057d5034e",
+    "timed_out": false
+  },
+  "mission": {
+    "id": "a-spell",
+    "sha256": "b13c6fae4cb7d2ad7d1ac19d88294b856c8e1ebb19b518ce8fc202be8ed7444e"
+  },
+  "ok": true,
+  "path": "~\\.agent-review\\state\\kingmaker-flight-claude-flight-s13-spell-20261217214137-e640\\rounds\\r07\\envelope-1.json",
+  "pr": 36,
+  "project_sha256": "233826d972f3de96520428ee9f91a1b69ca8572b57e48969d5117c6f4e7541af",
+  "protocol": "agent-review.v1",
+  "publication": "r07-review",
+  "published": [
+    {
+      "comment_id": 7832336721,
+      "of": 1,
+      "part": 1,
+      "url": "https://github.com/howardreith/KingmakerFlight/pull/36#issuecomment-7832336721"
+    }
+  ],
+  "raw_result_if_rejected": null,
+  "reasons": [],
+  "repository": "howardreith/KingmakerFlight",
+  "request_id": "kingmaker-flight-claude-flight-s13-spell-20261217214137-e640-r07-e8d42a",
+  "response_sha256": "f085181572e80e0a0d4366319675a682b3cc2443ef8e4ca6ad6f2be54a2412d5",
+  "result": {
+    "candidate_commit": "4705f5fc43a24d645479a9070f2fc87abd595273",
+    "checkpoint_id": "final",
+    "checkpoint_type": "final",
+    "decision": "ready_for_owner_review",
+    "decision_rationale": "Both pending findings are resolved. The revised verdict requires distinct member identities, current HP and both action inventories. The candidate gate passed the five new negative cases and all 14 positive fixtures. The remaining captured diagnostics have been removed from the current feature tree. Product and harness source remain unchanged from the qualified native build. The documented Flight-alone removal failure satisfies Stage A's required fallback because registration remains confined to the isolated lab. This decision covers Stage A only and does not establish readiness for ordinary use of Flight's own spell.",
+    "evidence_assessment": {
+      "executed_verification": [
+        "Verified the controller's scripts/Test.ps1 receipt for candidate 4705f5fc43a24d645479a9070f2fc87abd595273, including the matching log SHA-256, clean worktree, exit code 0 and passing totals of 631 behavior tests, 7 build-input checks and 87 runtime-lab checks.",
+        "Confirmed the recorded passing Sprint 13 verdict self-test and all three SpellStateCheckTests, including the revised diagnostic classification test.",
+        "Compared the 40 changed feature files against captured diagnostic messages and stack-frame fragments from 781e63c. The comparison detected the remaining copies in the previous candidate and zero copies in the current tree.",
+        "Cross-checked all 18 published native run records for source, product and harness identity, passing checks, restoration and release. Matched all six cold-transfer input hashes to their recorded writers.",
+        "Compared the sanitized successful reader records with their respective writers and post-walk records by unit identity. All four members retained matching character state, spellbooks, shortcuts and effect identities. Both effects lost 0.9\u20131.2 seconds per measured comparison.",
+        "Confirmed through Git that product and harness source have not changed since native qualification at 0ba27fcd0c03bb8d9569c87caca694255b7f7a51. The round 7 repair passes git diff --check."
+      ],
+      "inspected": [
+        "The enrolled Stage A mission, repository instructions, validation policy, developer report, transcript guide, prior-findings ledger and complete round 6 to round 7 diff.",
+        "FlightLab.Common.ps1 member validation, array handling, load diagnostics, scenario verdicts and Get-RunVerdict integration.",
+        "Test-RuntimeLab.ps1 positive fixture loop, mutation helper and negative cases, including the Call of the Wild non-caster u6.",
+        "SpellTrial.cs recording and cold-load comparison, SpellStateCheck.cs classification and refusal rules, and the revised offline classification tests.",
+        "FlightSaveTrials.ps1 writer verification and replay, Invoke-NativeScenario.ps1 result validation, lab registration guards, Stage A documentation, machine-readable evidence and sanitized fixtures."
+      ],
+      "limitations": [
+        "The read-only review did not rerun builds or launch Kingmaker. Native behavior is supported by the published records from the unchanged tested product and harness.",
+        "The private native receipts and reported replay against the unreduced originals were unavailable for independent inspection. The controller receipt confirms execution against the sanitized fixtures.",
+        "The historical commit 781e63c retains previously committed diagnostics, as disclosed. The current feature tree is clean. No history rewrite was requested."
+      ],
+      "required_gaps": [],
+      "source_inspection_only": [
+        "The lab-only registration guard, writer admission and replay paths were inspected in source. Native execution of those paths was not repeated during this review."
+      ]
+    },
+    "findings": [],
+    "prior_finding_assessments": [
+      {
+        "assessment": "fix_verified",
+        "finding_id": "R1-F7",
+        "rationale": "Get-SpellBaselineProblems now rejects missing and duplicate member identities, requires integer current HP between 1 and maximum HP, and requires abilities and toggles to be present arrays. The common baseline covers writers, successful readers and the absent writer's post-walk party. The five new negative cases exercise u6 through Get-RunVerdict with passing labels. The candidate gate passed these cases and all 14 positive fixtures, including the legitimate level-zero member and empty inventories. The earlier diagnostic, spellbook and per-unit comparison checks remain intact."
+      },
+      {
+        "assessment": "fix_verified",
+        "finding_id": "R5-F1",
+        "rationale": "The five captured engine messages have been replaced with synthetic classification examples. STAGE-A.json now retains the exception category and relevant load terms without the raw message or stack frame. Comparing the historical captured diagnostics against every changed feature file found no remaining verbatim copies. The classification tests and sanitized fixture verdicts passed the candidate gate, and the historical disclosure remains present."
+      }
+    ],
+    "request_id": "kingmaker-flight-claude-flight-s13-spell-20261217214137-e640-r07-e8d42a",
+    "round": 7,
+    "schema_version": "agent-review.review.v1",
+    "summary": {
+      "delivered_behavior": "Stage A supports gated discovery, legitimate Wizard and Sorcerer acquisition and casting, timed magical effect recognition, cancellation and exact-instance dispelling on both stacks. The Call of the Wild removal and return sequence preserves the recorded party. Flight's own learned spell prevents loading without its registration, so it remains lab-only with the pre-learning recovery fixture retained. Spell-driven takeoff remains unavailable in this draft.",
+      "pending_later_phase_work": [
+        "Separate Sprint 13 drafts B\u2013D cover recipient controls and movement pricing, controlled descent, airborne persistence, combined qualification and candidate packaging."
+      ],
+      "remaining_owner_review": [
+        "Assess the documented standalone spell removal limitation before considering any ordinary-use exposure.",
+        "Judge gameplay, physical input and visual acceptance on the combined Sprint 13 candidate. Release and integration decisions remain with the owner."
+      ],
+      "scope_reviewed": "Final Stage A correction review covering both pending findings, the four-file repair, adjacent native state collection and comparison, writer transfer verification, scenario verdicts, diagnostic classification, public evidence sanitization and the retained two-stack qualification records.",
+      "unresolved_questions": []
+    }
+  },
+  "round": 7,
+  "validated_at": "2026-12-18T06:28:09Z",
+  "workflow_fingerprint": "9cf87671937905fb011edfc8b85e48ca497f013a0b9539503d094825a6d3c03c"
+}

@@ -1,0 +1,257 @@
+{
+ "scenario": "s13-spell-inventory",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [],
+  "loadedMods": [
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "c288d92a3bd4e08e255010d5beb11b7a6abc5c478a901a56c8e2dd0e2c256e4e",
+  "active": true,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "fly inventory: registration not requested, Flight's own Fly off and its GUIDs unheld",
+   "passed": true,
+   "data": {
+    "registration": "Off",
+    "status": "no other Fly; Flight's own Fly not registered (lab runs only)",
+    "request": null
+   }
+  },
+  {
+   "name": "fly inventory: the Wings identity set complete and the detector controlled",
+   "passed": true,
+   "data": {
+    "declared": 14,
+    "resolved": 14,
+    "recognizedWithSet": 14,
+    "recognizedByEffectAloneWithEmptySet": 0,
+    "ordinaryBuffRejected": true,
+    "names": [
+     "BuffWingsAngel",
+     "BuffWingsDemon",
+     "BuffWingsDevil",
+     "BuffWingsDraconicBlack",
+     "BuffWingsDraconicBlue",
+     "BuffWingsDraconicBrass",
+     "BuffWingsDraconicBronze",
+     "BuffWingsDraconicCopper",
+     "BuffWingsDraconicGold",
+     "BuffWingsDraconicGreen",
+     "BuffWingsDraconicRed",
+     "BuffWingsDraconicSilver",
+     "BuffWingsDraconicWhite",
+     "BuffWingsMutagen"
+    ]
+   }
+  },
+  {
+   "name": "fly inventory: the whole library read",
+   "passed": true,
+   "data": {
+    "blueprints": 81301,
+    "unreadable": []
+   }
+  },
+  {
+   "name": "fly inventory: the spells that grant flight by their effect, and where they are listed",
+   "passed": true,
+   "data": {
+    "granting": [],
+    "listedCount": 0,
+    "onSorcererWizard3": [],
+    "errors": [],
+    "flyingToggles": 13
+   }
+  },
+  {
+   "name": "fly inventory: spellbooks on the Sorcerer/Wizard list",
+   "passed": true,
+   "data": {
+    "spellbooks": [
+     "EldritchScoundrelSpellbook",
+     "EmpyrealSpellbook",
+     "SageSpellbook",
+     "SorcererSpellbook",
+     "WizardSpellbook"
+    ]
+   }
+  },
+  {
+   "name": "fly inventory: the debug jumps recorded and excluded",
+   "passed": true,
+   "data": {
+    "jumps": [
+     {
+      "name": "FlyTest",
+      "present": true,
+      "listed": false,
+      "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+     },
+     {
+      "name": "FlyTrampleTest",
+      "present": true,
+      "listed": false,
+      "excluded": "a debug ability using the one-shot AbilityCustomFly jump; not a spell and not a flight source"
+     }
+    ],
+    "named": [
+     "FlyTest|BlueprintAbility|cdcf060b81ff7344db1d93e0dfb6aa2f",
+     "FlyTrampleTest|BlueprintAbility|f0b622ab2d18ef7439feb8aa5680d6e5",
+     "WyvernInFlight|BlueprintBuff|ad06fa795a9e7124a88878446c675aaa",
+     "ChainsOfLight|BlueprintAbility|f8cea58227f59c64399044a82c9735c4",
+     "ChainsOfLightBuff|BlueprintBuff|22bd98f652e9ca14d9930392023d6463"
+    ]
+   }
+  },
+  {
+   "name": "fly inventory: the product's verdict on an existing Fly",
+   "passed": true,
+   "data": {
+    "existing": "Absent",
+    "facts": null
+   }
+  },
+  {
+   "name": "fly inventory: Flight's spell hooks and text, and none of its spell hooks after the unload",
+   "passed": true,
+   "data": {
+    "before": "",
+    "textPresent": false,
+    "productReports": "",
+    "unloadReturned": true,
+    "after": ""
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 1.40839732,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": 16.39715,
+   "overheadClearanceAnyLayer": 16.39715,
+   "overheadFirstCollider": "restov_throne_room (layer 0)",
+   "navAnchor": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "modelBoundsMinY": 1.27598476,
+   "modelBoundsMaxY": 3.29006481,
+   "modelLowestAboveSurface": -0.132412553
+  },
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 0,
+   "partyHitPointsRestored": 0
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": true,
+  "unloadAttempted": true,
+  "restoreProductActivation": "skipped: the product was unloaded",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "finalProductActive": false,
+  "finalHostRunning": false,
+  "finalCarrierHookReady": false,
+  "finalCarrierHookStatus": "removed (Flight's prefix confirmed absent)",
+  "verifyUnloadedState": "done",
+  "paused": false,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 1.40839732,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": 16.39715,
+   "overheadClearanceAnyLayer": 16.39715,
+   "overheadFirstCollider": "restov_throne_room (layer 0)",
+   "navAnchor": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "modelBoundsMinY": 1.27598476,
+   "modelBoundsMaxY": 3.29006481,
+   "modelLowestAboveSurface": -0.132412553
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": []
+ }
+}
