@@ -1,0 +1,1738 @@
+{
+  "reference": {
+    "run": "20261221T011155Z-s13-learn-added",
+    "commit": "288184bdedcf539b2f9a929fec7f8aa49ab27cee",
+    "product": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+    "harness": "e695593dd94820f9dab0fbc6f9444006a1e5652fb887ee193c1b203e0ac339ae",
+    "mods": [
+      "CallOfTheWild"
+    ],
+    "verdict": true,
+    "counts": "16/16",
+    "receipt": "e9e8f1d71e40fec7003b10a847b994828d60df33eec3549396549033b09086ee",
+    "result_sha256": "b62d169a9ebc35beeaa15073d468a31f9a28e0659cd4d8542c1e2e7369fa13bf",
+    "writer": "20261221T011008Z-s13-learn-write",
+    "restored": true,
+    "ownerInventoryMatch": true,
+    "ownerWrites": false,
+    "reservation": "released",
+    "lockReleased": true,
+    "trial": {
+      "outcome": "loaded",
+      "difference": null,
+      "requests": 0,
+      "prepared": 0,
+      "denied": 0,
+      "inputSha256": "bfd0f2e4951eb465990627a9fd37ca7af6dc791f8d85c619c7c821d19d794487"
+    },
+    "newProcess": true,
+    "challenge": {
+      "WizardClass": {
+        "legacyKnown": true,
+        "providerKnown": false,
+        "clean": true,
+        "rested": 2,
+        "result": "Success",
+        "after": 1,
+        "effect": "eae06c421c3247f0ac74878c44dd27ef",
+        "knownAfter": [
+          true,
+          true
+        ],
+        "casterMatches": true,
+        "next": {
+          "class": "WizardClass",
+          "classLevel": 6,
+          "thirdLevelRow": true,
+          "list": "WizardSpellList",
+          "listLevel": 3,
+          "level3Choices": 49,
+          "flyChoices": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "offeredAtLevel3": true,
+          "selected": true
+        }
+      },
+      "SorcererClass": {
+        "legacyKnown": true,
+        "providerKnown": false,
+        "clean": true,
+        "rested": 4,
+        "result": "Success",
+        "after": 3,
+        "effect": "eae06c421c3247f0ac74878c44dd27ef",
+        "knownAfter": [
+          true,
+          true
+        ],
+        "casterMatches": true,
+        "next": {
+          "class": "SorcererClass",
+          "classLevel": 7,
+          "thirdLevelRow": true,
+          "list": "WizardSpellList",
+          "listLevel": 3,
+          "level3Choices": 49,
+          "flyChoices": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "offeredAtLevel3": true,
+          "selected": true
+        }
+      }
+    },
+    "activationUnchanged": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "gates": [
+    {
+      "commit": "d647b9d99d5dec34e28ba04cdcc3d162a1734321",
+      "dll_sha256": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "info_json_sha256": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+      "harness_sha256": "3e8e785186fe9c563a868f5f48a28603acfe9e9d90ac2c40c2af4c40a098912b",
+      "dirty": false,
+      "status": "passed",
+      "tests": [
+        [
+          "686",
+          "686",
+          "0"
+        ],
+        [
+          "7",
+          "7",
+          "0"
+        ],
+        [
+          "97",
+          "97",
+          "0"
+        ]
+      ],
+      "logSha256": "d8272bd53a3e4737f50c9c807ff0ad83adb9781484c362eb59eee290df932c84"
+    },
+    {
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "dll_sha256": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "info_json_sha256": "e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7",
+      "harness_sha256": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "dirty": false,
+      "status": "passed",
+      "tests": [
+        [
+          "687",
+          "687",
+          "0"
+        ],
+        [
+          "7",
+          "7",
+          "0"
+        ],
+        [
+          "98",
+          "98",
+          "0"
+        ]
+      ],
+      "logSha256": "0ff8d7269cf2d12ee34764f61b08fe1a4a859504d136de0fb8d4604037a1d6e6"
+    }
+  ],
+  "attempts": [
+    {
+      "run": "20261221T034455Z-s13-learn-write",
+      "commit": "d647b9d99d5dec34e28ba04cdcc3d162a1734321",
+      "product": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "3e8e785186fe9c563a868f5f48a28603acfe9e9d90ac2c40c2af4c40a098912b",
+      "mods": [],
+      "verdict": true,
+      "counts": "14/14",
+      "receipt": "7d7335cfef32f7ad28c1165cd392665a58682a34a7bdfaa0c1dc43fa5833b16b",
+      "result_sha256": "9ab92c8359b771115e767a2e7f7a4333f280cd2d9c4b33c1f38498fb00b699e7",
+      "writer": null,
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "archiveSha256": "c7bd5941670a93db2e6a8847d470815d908b7d13df01c9ddf1b2bd3a45ddc2e6",
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T034554Z-s13-learn-read",
+      "commit": "d647b9d99d5dec34e28ba04cdcc3d162a1734321",
+      "product": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "3e8e785186fe9c563a868f5f48a28603acfe9e9d90ac2c40c2af4c40a098912b",
+      "mods": [],
+      "verdict": true,
+      "counts": "12/12",
+      "receipt": "38ef701a505aa72752edf832f60e18c3404dfafbc5f28887af5c06aed4331723",
+      "result_sha256": "6f30ec32c10f7325e808fc7aeaa96803a802f7ba2e0bfc251ad97327ca0cec37",
+      "writer": "20261221T034455Z-s13-learn-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T034648Z-s13-learn-added",
+      "commit": "d647b9d99d5dec34e28ba04cdcc3d162a1734321",
+      "product": "16193d3e5d34a3e4bed5c6c6167e249db3a7b5541e5e3bcb84f60c90bac16e67",
+      "harness": "3e8e785186fe9c563a868f5f48a28603acfe9e9d90ac2c40c2af4c40a098912b",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": false,
+      "counts": "12/13",
+      "receipt": "ab7651ce3461e2af287e8a806af83a0e1d3f08008cb091dfdca9eacad70c4a27",
+      "result_sha256": "ee0cea7fdc03b5a26020ac69c640acfe7b3a1fbbff01d3387715ce510f4c6e35",
+      "writer": "20261221T034455Z-s13-learn-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "failedChecks": [
+        "save: no duplicate Fly choice"
+      ],
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "inputSha256": "c7bd5941670a93db2e6a8847d470815d908b7d13df01c9ddf1b2bd3a45ddc2e6"
+      },
+      "newProcess": true,
+      "challenge": {
+        "WizardClass": {
+          "active": true,
+          "option": false,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 2,
+          "result": "Success",
+          "after": 1,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            true
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "WizardClass",
+            "classLevel": 6,
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": false,
+            "menuEligible": true,
+            "menuRemoved": 0,
+            "eligible": true,
+            "selected": true,
+            "actionsAdded": 1,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": false,
+            "providerAfter": true,
+            "alternativeVisible": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": false,
+            "spent": true,
+            "alternativeKnown": false,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          }
+        },
+        "SorcererClass": {
+          "active": true,
+          "option": false,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 4,
+          "result": "Success",
+          "after": 3,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            true
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "SorcererClass",
+            "classLevel": 7,
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": false,
+            "menuEligible": true,
+            "menuRemoved": 0,
+            "eligible": true,
+            "selected": true,
+            "actionsAdded": 1,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": false,
+            "providerAfter": true,
+            "alternativeVisible": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": false,
+            "spent": true,
+            "alternativeKnown": false,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          }
+        }
+      },
+      "activationUnchanged": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "gateExit": 1,
+      "failureClass": "paid duplicate"
+    },
+    {
+      "run": "20261221T035247Z-s13-learn-write",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [],
+      "verdict": true,
+      "counts": "14/14",
+      "receipt": "4b8098d3689664ae92a5933d4626437ac00d85cb838160c42babae117f3f16fb",
+      "result_sha256": "692705d69f7824eb8d5a372248e62f074fb25c282dee4487ca322db7587e91db",
+      "writer": null,
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "archiveSha256": "8ab38a8ede538514019cedfd55f4d1affa8a44556dde5de567e8daa80352f5c3",
+      "trial": {
+        "outcome": "loaded",
+        "requests": 1,
+        "prepared": 1,
+        "denied": 0,
+        "inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7"
+      },
+      "fresh": [
+        {
+          "class": "WizardClass",
+          "classLevel": 5,
+          "flyChoices": [
+            "5c121d81ab314118ae6ef78c45a4fd1a"
+          ],
+          "thirdLevelRow": true,
+          "selected": true
+        },
+        {
+          "class": "SorcererClass",
+          "classLevel": 6,
+          "flyChoices": [
+            "5c121d81ab314118ae6ef78c45a4fd1a"
+          ],
+          "thirdLevelRow": true,
+          "selected": true
+        }
+      ],
+      "freshLevel3Known": [
+        [
+          "5c121d81ab314118ae6ef78c45a4fd1a"
+        ],
+        [
+          "5c121d81ab314118ae6ef78c45a4fd1a"
+        ]
+      ],
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T035346Z-s13-learn-read",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [],
+      "verdict": true,
+      "counts": "12/12",
+      "receipt": "bf1d49f92cdac68efed4669e6bca8bfa52ad2037bd7b636bb076f5aa758b0ce3",
+      "result_sha256": "feb1b6171d3ddae481d21e51e5923b0a778d2b98d74611691bd2c2e55007fc53",
+      "writer": "20261221T035247Z-s13-learn-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "requests": 0,
+        "prepared": 0,
+        "denied": 0,
+        "inputSha256": "8ab38a8ede538514019cedfd55f4d1affa8a44556dde5de567e8daa80352f5c3"
+      },
+      "newProcess": true,
+      "activationUnchanged": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T035440Z-s13-learn-added",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "17/17",
+      "receipt": "a878d2d0fba34b263b7f4946e559ac36354c80c7a2f05ae0188fb93d5f67b48e",
+      "result_sha256": "fea0efe3de3816feaab41023eb8068cae3cf615f09ba5e466a5797775c0c59aa",
+      "writer": "20261221T035247Z-s13-learn-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "requests": 0,
+        "prepared": 0,
+        "denied": 0,
+        "inputSha256": "8ab38a8ede538514019cedfd55f4d1affa8a44556dde5de567e8daa80352f5c3"
+      },
+      "newProcess": true,
+      "challenge": {
+        "WizardClass": {
+          "active": true,
+          "option": false,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 2,
+          "result": "Success",
+          "after": 1,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            false
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "WizardClass",
+            "classLevel": 6,
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": true,
+            "disabledAllows": true,
+            "menuEligible": false,
+            "menuRemoved": 1,
+            "padEligible": false,
+            "eligible": false,
+            "selected": false,
+            "actionsAdded": 0,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": true,
+            "providerAfter": false,
+            "bookUnchanged": true,
+            "alternativeVisible": true,
+            "padAlternative": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": true,
+            "spent": true,
+            "alternativeKnown": true,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          },
+          "state": {
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "casterLevel": 6,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "cbb005304e5ce4073ec75a8dda6c8d91b7b62ac4f595988442b7b5322826d93c",
+            "barSha256": "2f4c95946a5194a94d78fd1f97c3bcdf7e55fd5eef7a2fd3bd839ebc3132a4bb",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available"
+            ],
+            "prepared3": [
+              "5c121d81ab314118ae6ef78c45a4fd1a",
+              "5c121d81ab314118ae6ef78c45a4fd1a|used"
+            ]
+          }
+        },
+        "SorcererClass": {
+          "active": true,
+          "option": false,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 4,
+          "result": "Success",
+          "after": 3,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            false
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "SorcererClass",
+            "classLevel": 7,
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": true,
+            "disabledAllows": true,
+            "menuEligible": false,
+            "menuRemoved": 1,
+            "padEligible": false,
+            "eligible": false,
+            "selected": false,
+            "actionsAdded": 0,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": true,
+            "providerAfter": false,
+            "bookUnchanged": true,
+            "alternativeVisible": true,
+            "padAlternative": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": true,
+            "spent": true,
+            "alternativeKnown": true,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          },
+          "state": {
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "casterLevel": 7,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "625097033f5d096bd9db87dfc01c45574fafcfde1fa7ab276b4f40f306518029",
+            "barSha256": "5310a807b6cae1089dbe9a974f80fd01f0fa8bd347e30650e6ca82f967a9f791",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available"
+            ],
+            "remaining3": 3
+          }
+        }
+      },
+      "independent": {
+        "book": "b3db3766a4b605040b366265e2af0e50",
+        "class": "SorcererClass",
+        "classLevel": 6,
+        "thirdLevelRow": true,
+        "flyChoices": [
+          "e70ed627e4ea48ceb44bb9c314d99994"
+        ],
+        "selected": true,
+        "original": [
+          true,
+          false
+        ],
+        "second": [
+          false,
+          true
+        ],
+        "sameWizard": true
+      },
+      "activationUnchanged": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "13/13",
+      "receipt": "e93bb143665624df13a535128eb6b0a77e3ad1fdf49e7b11e19e7ea3ac8279f6",
+      "result_sha256": "48165b955a361a6f3f6a66a4b8ec0e685037d742311794e2ecdc3fc6d39bbdad",
+      "writer": "20261221T035247Z-s13-learn-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "archiveSha256": "faed70dcaa1175412da6275df42f55fb149f577e7157da53efb9fccef21f2f9e",
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "requests": 1,
+        "prepared": 1,
+        "denied": 0,
+        "inputSha256": "8ab38a8ede538514019cedfd55f4d1affa8a44556dde5de567e8daa80352f5c3"
+      },
+      "newProcess": true,
+      "challenge": {
+        "WizardClass": {
+          "active": true,
+          "option": false,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 2,
+          "result": "Success",
+          "after": 1,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            false
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "WizardClass",
+            "classLevel": 6,
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": true,
+            "menuEligible": false,
+            "menuRemoved": 1,
+            "padEligible": false,
+            "eligible": false,
+            "selected": false,
+            "actionsAdded": 0,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": true,
+            "providerAfter": false,
+            "bookUnchanged": true,
+            "alternativeVisible": true,
+            "padAlternative": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": true,
+            "spent": true,
+            "alternativeKnown": true,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          },
+          "state": {
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "casterLevel": 6,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "cbb005304e5ce4073ec75a8dda6c8d91b7b62ac4f595988442b7b5322826d93c",
+            "barSha256": "2f4c95946a5194a94d78fd1f97c3bcdf7e55fd5eef7a2fd3bd839ebc3132a4bb",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available"
+            ],
+            "prepared3": [
+              "5c121d81ab314118ae6ef78c45a4fd1a",
+              "5c121d81ab314118ae6ef78c45a4fd1a|used"
+            ]
+          }
+        },
+        "SorcererClass": {
+          "active": true,
+          "option": false,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 4,
+          "result": "Success",
+          "after": 3,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            false
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "SorcererClass",
+            "classLevel": 7,
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": true,
+            "menuEligible": false,
+            "menuRemoved": 1,
+            "padEligible": false,
+            "eligible": false,
+            "selected": false,
+            "actionsAdded": 0,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": true,
+            "providerAfter": false,
+            "bookUnchanged": true,
+            "alternativeVisible": true,
+            "padAlternative": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": true,
+            "spent": true,
+            "alternativeKnown": true,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          },
+          "state": {
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "casterLevel": 7,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "625097033f5d096bd9db87dfc01c45574fafcfde1fa7ab276b4f40f306518029",
+            "barSha256": "5310a807b6cae1089dbe9a974f80fd01f0fa8bd347e30650e6ca82f967a9f791",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available"
+            ],
+            "remaining3": 3
+          }
+        }
+      },
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "8/8",
+      "receipt": "7fccd07d417145bf97b42d559f794454ecdbd8bee78086347843e4a6ee09b0d1",
+      "result_sha256": "33c929a1b8aa287d83d94973a092d89d6f89eee63b62a8059ec5f08be3868257",
+      "writer": "20261221T035606Z-s13-learn-pair-off-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "requests": 0,
+        "prepared": 0,
+        "denied": 0,
+        "inputSha256": "faed70dcaa1175412da6275df42f55fb149f577e7157da53efb9fccef21f2f9e"
+      },
+      "newProcess": true,
+      "resultBooks": {
+        "WizardClass": {
+          "state": {
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "casterLevel": 6,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "cbb005304e5ce4073ec75a8dda6c8d91b7b62ac4f595988442b7b5322826d93c",
+            "barSha256": "2f4c95946a5194a94d78fd1f97c3bcdf7e55fd5eef7a2fd3bd839ebc3132a4bb",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available"
+            ],
+            "prepared3": [
+              "5c121d81ab314118ae6ef78c45a4fd1a",
+              "5c121d81ab314118ae6ef78c45a4fd1a|used"
+            ]
+          }
+        },
+        "SorcererClass": {
+          "state": {
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "casterLevel": 7,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "625097033f5d096bd9db87dfc01c45574fafcfde1fa7ab276b4f40f306518029",
+            "barSha256": "5310a807b6cae1089dbe9a974f80fd01f0fa8bd347e30650e6ca82f967a9f791",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available"
+            ],
+            "remaining3": 3
+          }
+        }
+      },
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "13/13",
+      "receipt": "b72d4f897479b9cf7771d4a8216acbde2dd7353878c02aed1bf9f13ea0d8aba7",
+      "result_sha256": "d1b2d3bef9b2027a1040f3ae9f42919ee75fdfe3238b4a459dcff9cb4883485c",
+      "writer": "20261221T035247Z-s13-learn-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "archiveSha256": "20d0ca8380a3e949356f24919b8b3bbf1aff2a630f31b95f12cef77a654833ce",
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "requests": 1,
+        "prepared": 1,
+        "denied": 0,
+        "inputSha256": "8ab38a8ede538514019cedfd55f4d1affa8a44556dde5de567e8daa80352f5c3"
+      },
+      "newProcess": true,
+      "challenge": {
+        "WizardClass": {
+          "active": true,
+          "option": true,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 2,
+          "result": "Success",
+          "after": 1,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            false
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "WizardClass",
+            "classLevel": 6,
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": true,
+            "menuEligible": false,
+            "menuRemoved": 1,
+            "padEligible": false,
+            "eligible": false,
+            "selected": false,
+            "actionsAdded": 0,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": true,
+            "providerAfter": false,
+            "bookUnchanged": true,
+            "alternativeVisible": true,
+            "padAlternative": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": true,
+            "spent": true,
+            "alternativeKnown": true,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          },
+          "state": {
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "casterLevel": 6,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "cbb005304e5ce4073ec75a8dda6c8d91b7b62ac4f595988442b7b5322826d93c",
+            "barSha256": "2f4c95946a5194a94d78fd1f97c3bcdf7e55fd5eef7a2fd3bd839ebc3132a4bb",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available"
+            ],
+            "prepared3": [
+              "5c121d81ab314118ae6ef78c45a4fd1a",
+              "5c121d81ab314118ae6ef78c45a4fd1a|used"
+            ]
+          }
+        },
+        "SorcererClass": {
+          "active": true,
+          "option": true,
+          "legacyKnown": true,
+          "providerKnown": false,
+          "clean": true,
+          "rested": 4,
+          "result": "Success",
+          "after": 3,
+          "effect": "eae06c421c3247f0ac74878c44dd27ef",
+          "knownAfter": [
+            true,
+            false
+          ],
+          "casterMatches": true,
+          "next": {
+            "class": "SorcererClass",
+            "classLevel": 7,
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "thirdLevelRow": true,
+            "list": "WizardSpellList",
+            "listLevel": 3,
+            "level3Choices": 49,
+            "flyChoices": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ],
+            "offeredAtLevel3": true,
+            "filter": true,
+            "menuEligible": false,
+            "menuRemoved": 1,
+            "padEligible": false,
+            "eligible": false,
+            "selected": false,
+            "actionsAdded": 0,
+            "freeBefore": true,
+            "slot": 0,
+            "freeAfter": true,
+            "providerAfter": false,
+            "bookUnchanged": true,
+            "alternativeVisible": true,
+            "padAlternative": true,
+            "alternative": "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+            "alternativeKnownBefore": false,
+            "alternativeSlot": 0,
+            "alternativeSelected": true,
+            "spent": true,
+            "alternativeKnown": true,
+            "rowAfter": [
+              "e70ed627e4ea48ceb44bb9c314d99994"
+            ]
+          },
+          "state": {
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "casterLevel": 7,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "625097033f5d096bd9db87dfc01c45574fafcfde1fa7ab276b4f40f306518029",
+            "barSha256": "5310a807b6cae1089dbe9a974f80fd01f0fa8bd347e30650e6ca82f967a9f791",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available"
+            ],
+            "remaining3": 3
+          }
+        }
+      },
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "8/8",
+      "receipt": "464aa8b337ee9cf1678a1a2b995b6d86cb768aca29c56f36d10f46b579e950e8",
+      "result_sha256": "b70a00516965d5f5637e6f92c7d4b65ff9607d82daf8949cf809a8c3083ab467",
+      "writer": "20261221T035846Z-s13-learn-pair-on-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "requests": 0,
+        "prepared": 0,
+        "denied": 0,
+        "inputSha256": "20d0ca8380a3e949356f24919b8b3bbf1aff2a630f31b95f12cef77a654833ce"
+      },
+      "newProcess": true,
+      "resultBooks": {
+        "WizardClass": {
+          "state": {
+            "book": "5a38c9ac8607890409fcb8f6342da6f4",
+            "casterLevel": 6,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "cbb005304e5ce4073ec75a8dda6c8d91b7b62ac4f595988442b7b5322826d93c",
+            "barSha256": "2f4c95946a5194a94d78fd1f97c3bcdf7e55fd5eef7a2fd3bd839ebc3132a4bb",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotMemorizedSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot 3:0:available|uses 1|engine available"
+            ],
+            "prepared3": [
+              "5c121d81ab314118ae6ef78c45a4fd1a",
+              "5c121d81ab314118ae6ef78c45a4fd1a|used"
+            ]
+          }
+        },
+        "SorcererClass": {
+          "state": {
+            "book": "b3db3766a4b605040b366265e2af0e50",
+            "casterLevel": 7,
+            "known3": [
+              "0a2f7c6aa81bc6548ac7780d8b70bcbc",
+              "5c121d81ab314118ae6ef78c45a4fd1a"
+            ],
+            "booksSha256": "625097033f5d096bd9db87dfc01c45574fafcfde1fa7ab276b4f40f306518029",
+            "barSha256": "5310a807b6cae1089dbe9a974f80fd01f0fa8bd347e30650e6ca82f967a9f791",
+            "flyShortcuts": [
+              "0|MechanicActionBarSlotSpontaneusSpell|5c121d81ab314118ae6ef78c45a4fd1a|bound|usable|slot -|uses 3|engine available"
+            ],
+            "remaining3": 3
+          }
+        }
+      },
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T040125Z-s13-learn-write",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "14/14",
+      "receipt": "ef3b6a55a4155b4cd86f2debe516a4007323b3a21d9bf53ba63ace62b097c963",
+      "result_sha256": "59212342168a294e1254c6820ee203c4702ff4051ca9015ea986a655f308af64",
+      "writer": null,
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "archiveSha256": "da33a078a39ce541e85983f742896cc6cdde9420cebde1d8bc0e097ed9596836",
+      "trial": {
+        "outcome": "loaded",
+        "requests": 1,
+        "prepared": 1,
+        "denied": 0,
+        "inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7"
+      },
+      "fresh": [
+        {
+          "class": "WizardClass",
+          "classLevel": 5,
+          "flyChoices": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "thirdLevelRow": true,
+          "selected": true
+        },
+        {
+          "class": "SorcererClass",
+          "classLevel": 6,
+          "flyChoices": [
+            "e70ed627e4ea48ceb44bb9c314d99994"
+          ],
+          "thirdLevelRow": true,
+          "selected": true
+        }
+      ],
+      "freshLevel3Known": [
+        [
+          "e70ed627e4ea48ceb44bb9c314d99994"
+        ],
+        [
+          "e70ed627e4ea48ceb44bb9c314d99994"
+        ]
+      ],
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T040247Z-s13-learn-read",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "12/12",
+      "receipt": "5450717d8a63bc6eca0f84fa0e3cbec82abe55ba4dc0dac5f2ee2579fc3ae1f4",
+      "result_sha256": "40601313f66401df477aa9dc23223569127b63109e976e52a683672900c24ffc",
+      "writer": "20261221T040125Z-s13-learn-write",
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "trial": {
+        "outcome": "loaded",
+        "difference": null,
+        "requests": 0,
+        "prepared": 0,
+        "denied": 0,
+        "inputSha256": "da33a078a39ce541e85983f742896cc6cdde9420cebde1d8bc0e097ed9596836"
+      },
+      "newProcess": true,
+      "activationUnchanged": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T040403Z-s14-fly-saved-open",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [],
+      "verdict": true,
+      "counts": "10/10",
+      "receipt": "d8a2cbd0974c33aefb5c6720adcfcf15256be77f63c7a628e1276bd824cfc46e",
+      "result_sha256": "423728b030e9ca1ea4a5f6803da8ec58940e1abcd8810f3b8942a5d86f660710",
+      "writer": null,
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "selectionHooks": 0,
+      "afterUnload": 0,
+      "disabledLearning": {
+        "WizardClass": false,
+        "SorcererClass": false
+      },
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T040519Z-s14-fly-delayed-open",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [],
+      "verdict": true,
+      "counts": "10/10",
+      "receipt": "03874c62244455a23768d4be98c6497cd40391955454d484a80e599ea84dc1a3",
+      "result_sha256": "c8d34757e1fbb11c9cd8b6d8d1ae676dd2eaf2abb346afefe167b44a75a27379",
+      "writer": null,
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "selectionHooks": 0,
+      "afterUnload": 0,
+      "disabledLearning": {
+        "WizardClass": false,
+        "SorcererClass": false
+      },
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T040634Z-s14-fly-saved-open",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "10/10",
+      "receipt": "74c6591dd7d00b41455c2044b3dd943e4591fa5d9ea784ccccbff59bce5ed336",
+      "result_sha256": "3edc983769e6dabe9eeccb14fdea4606d3d40862cf3c02439f15491950ab19bb",
+      "writer": null,
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "selectionHooks": 3,
+      "afterUnload": 0,
+      "disabledLearning": {
+        "WizardClass": true,
+        "SorcererClass": true
+      },
+      "gateExit": 0
+    },
+    {
+      "run": "20261221T040813Z-s14-fly-delayed-open",
+      "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+      "product": "5c67c70482462c8bc139964a7f1d2d5c147c7bf8cf89012ca8ba751d5156f44e",
+      "harness": "5ba0ce927ce585a4e48aa15d931dce6794ab0c48bcb115850eef97e36df0255d",
+      "mods": [
+        "CallOfTheWild"
+      ],
+      "verdict": true,
+      "counts": "10/10",
+      "receipt": "e55fdc5adb1abf6529df14e74a8886da12c821fe2594c23e84fb20332f97b9ac",
+      "result_sha256": "bcc7d34ee59c9e41b134acaf6cc46ae86c387f06c20426eeb827799fd14bfdb3",
+      "writer": null,
+      "restored": true,
+      "ownerInventoryMatch": true,
+      "ownerWrites": false,
+      "reservation": "released",
+      "lockReleased": true,
+      "selectionHooks": 3,
+      "afterUnload": 0,
+      "disabledLearning": {
+        "WizardClass": true,
+        "SorcererClass": true
+      },
+      "gateExit": 0
+    }
+  ],
+  "replay": [
+    {
+      "run": "20261221T011155Z-s13-learn-added",
+      "old": true,
+      "pass": false
+    },
+    {
+      "run": "20261221T034648Z-s13-learn-added",
+      "old": false,
+      "pass": false
+    },
+    {
+      "run": "20261221T035247Z-s13-learn-write",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T035346Z-s13-learn-read",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T035440Z-s13-learn-added",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T040125Z-s13-learn-write",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T040247Z-s13-learn-read",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T040403Z-s14-fly-saved-open",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T040519Z-s14-fly-delayed-open",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T040634Z-s14-fly-saved-open",
+      "old": true,
+      "pass": true
+    },
+    {
+      "run": "20261221T040813Z-s14-fly-delayed-open",
+      "old": true,
+      "pass": true
+    }
+  ],
+  "negativeMutations": [
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "WizardClass",
+      "mutation": "spent",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid freeAfter"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "WizardClass",
+      "mutation": "eligible",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid eligible"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "WizardClass",
+      "mutation": "accepted",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid selected"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "WizardClass",
+      "mutation": "menu missing",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid menuEligible"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "WizardClass",
+      "mutation": "wrong slot",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass wrong book, action or replacement slot"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "WizardClass",
+      "mutation": "option mismatch",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid option"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "WizardClass",
+      "mutation": "lost after",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass lost original or knows duplicate"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "SorcererClass",
+      "mutation": "spent",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid freeAfter"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "SorcererClass",
+      "mutation": "eligible",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid eligible"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "SorcererClass",
+      "mutation": "accepted",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid selected"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "SorcererClass",
+      "mutation": "menu missing",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid menuEligible"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "SorcererClass",
+      "mutation": "wrong slot",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass wrong book, action or replacement slot"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "SorcererClass",
+      "mutation": "option mismatch",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid option"
+      ]
+    },
+    {
+      "run": "20261221T035606Z-s13-learn-pair-off-write",
+      "book": "SorcererClass",
+      "mutation": "lost after",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass lost original or knows duplicate"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "WizardClass",
+      "mutation": "spent",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid freeAfter"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "WizardClass",
+      "mutation": "eligible",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid eligible"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "WizardClass",
+      "mutation": "accepted",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid selected"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "WizardClass",
+      "mutation": "menu missing",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid menuEligible"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "WizardClass",
+      "mutation": "wrong slot",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass wrong book, action or replacement slot"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "WizardClass",
+      "mutation": "option mismatch",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass invalid option"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "WizardClass",
+      "mutation": "lost after",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass lost original or knows duplicate"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "SorcererClass",
+      "mutation": "spent",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid freeAfter"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "SorcererClass",
+      "mutation": "eligible",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid eligible"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "SorcererClass",
+      "mutation": "accepted",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid selected"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "SorcererClass",
+      "mutation": "menu missing",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid menuEligible"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "SorcererClass",
+      "mutation": "wrong slot",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass wrong book, action or replacement slot"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "SorcererClass",
+      "mutation": "option mismatch",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass invalid option"
+      ]
+    },
+    {
+      "run": "20261221T035846Z-s13-learn-pair-on-write",
+      "book": "SorcererClass",
+      "mutation": "lost after",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass lost original or knows duplicate"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "WizardClass",
+      "mutation": "original lost",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "WizardClass",
+      "mutation": "two IDs",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "WizardClass",
+      "mutation": "missing alternate",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "WizardClass",
+      "mutation": "shortcut gone",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass missing shortcut"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "SorcererClass",
+      "mutation": "original lost",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "SorcererClass",
+      "mutation": "two IDs",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "SorcererClass",
+      "mutation": "missing alternate",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T035733Z-s13-learn-pair-off-read",
+      "book": "SorcererClass",
+      "mutation": "shortcut gone",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass missing shortcut"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "WizardClass",
+      "mutation": "original lost",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "WizardClass",
+      "mutation": "two IDs",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "WizardClass",
+      "mutation": "missing alternate",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "WizardClass",
+      "mutation": "shortcut gone",
+      "rejected": true,
+      "reasons": [
+        "Fly pair WizardClass missing shortcut"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "SorcererClass",
+      "mutation": "original lost",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "SorcererClass",
+      "mutation": "two IDs",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "SorcererClass",
+      "mutation": "missing alternate",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass resulting known spells"
+      ]
+    },
+    {
+      "run": "20261221T040012Z-s13-learn-pair-on-read",
+      "book": "SorcererClass",
+      "mutation": "shortcut gone",
+      "rejected": true,
+      "reasons": [
+        "Fly pair SorcererClass missing shortcut"
+      ]
+    }
+  ],
+  "qualified": {
+    "commit": "d4e13e5e10d5f19082c5b2e7999f3d1ad9e9c4ea",
+    "runs": 13,
+    "checks": 151
+  }
+}

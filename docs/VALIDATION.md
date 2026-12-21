@@ -509,9 +509,18 @@ Sprint 14 adds three narrow readers. Each starts in a fresh disposable profile a
 
 | Reader | Accepted producer and evidence |
 |---|---|
-| `s13-learn-added` | Same build, standalone learned writer to the pinned Call of the Wild roster. Compare every legacy binding and the exact provider grants. Offer only the provider Fly and test the original cast. |
+| `s13-learn-added` | Same build, standalone learned writer to the pinned Call of the Wild roster. Compare every legacy binding and the exact provider grants. The shared list contains only provider Fly. Check both original casts, both same-book refusals, the same-slot replacements, disabled eligibility and the Wizard's independent Sorcerer book. |
 | `s13-learn-upgrade` | Only the pinned Sprint 13 writer for that stack. Verify its receipt, commit, hashes and slot before reading the older save with the Sprint 14 build. |
 | `s13-learn-absent-reload` | Only the same-build Call of the Wild absent writer. Cold-load and walk with Flight still absent before the separate return reader. |
+
+Two fixed F4 save pairs extend the same transfer checks. Both writers require the same-build standalone `s13-learn-write` receipt and the pinned provider in the new process. Each is limited to one new manual archive and checks the original cast, filtered choices, controller refusal and legal alternate in the same slot first.
+
+| Spell flight during selection | Writer | Permitted slot name | Cold reader |
+|---|---|---|---|
+| Off | `s13-learn-pair-off-write` | `FLIGHT_S13_PAIR_OFF` | `s13-learn-pair-off-read` |
+| On | `s13-learn-pair-on-write` | `FLIGHT_S13_PAIR_ON` | `s13-learn-pair-on-read` |
+
+The readers require a matching writer, the same build and provider stack, and a fresh process. Compare each loaded book and bar with the post-choice snapshot. Require the original and replacement spells, with no provider duplicate. The [selection evidence](evidence/s14/F4.md) distinguishes the desktop adapter, gamepad collection and instant controller calls from rendered interaction.
 
 The ordinary and practice readers keep the exact commit and hash checks. The [read-only rehearsal](evidence/s14/PRACTICE.md) uses a dedicated airborne writer. A descent retry cannot supply it.
 
