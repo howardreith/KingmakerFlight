@@ -29,12 +29,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             record["spellTakeoff"] = product.ClickFlyCommand(a);
             yield return Seconds(1.2f);
-            record["raise"] = product.TrySetAltitude(a, 7.5f);
+            // Use the descent trial's established combat entry. Raise to 7.5 m on the turn,
+            // before setting the test budget. At 7.5 m the first encounter never entered combat.
+            record["raise"] = product.TrySetAltitude(a, 3f);
             yield return Seconds(1.5f);
             StartInjector();
             Vector3 home = GroundOf(a), forward = ClearClimbHeading(a, 3f, record);
             EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home - forward * 9f);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - AwayFromCamera(a) * 9f);
             if (enemy == null || wings == null || !product.FlyingOnSpell(a))
             {
                 Check("fly landing setup: both sources and an opponent", false, record);
@@ -49,7 +51,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["turnBasedWait"] = wait;
             yield return WaitForTurnBased(45f, wait);
             TurnController turn = null;
-            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+            for (int round = 0; round < 4 && TurnBasedReady() && turn?.Unit != a; round++)
             {
                 TurnController seen = null;
                 yield return FlyerTurn(a, turn, t => seen = t);
