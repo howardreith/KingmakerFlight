@@ -529,6 +529,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s15-direct")
+            {
+                yield return WithSourceWatch(DirectFlight(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s08-diagonal")
             {
                 yield return WithSourceWatch(Diagonal(flyer, ally), flyer, ally);
