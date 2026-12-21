@@ -734,7 +734,7 @@ namespace KingmakerFlight.Native
 
         /// <summary>
         /// The preview's and the confirmation's markers as their line renderers draw them now: five point counts
-        /// (footprint, vertical, ring, two diamonds; 0 when not drawn), then the footprint's centre, the endpoint ring's
+        /// (footprint, vertical, ring and two reserved zeros), then the footprint's centre, the endpoint ring's
         /// centre and the vertical cue's two ends; null when the marker does not exist. And the route line's drawn points.
         /// </summary>
         public static float[] AimPreviewLive => FlightAim.PreviewLive;

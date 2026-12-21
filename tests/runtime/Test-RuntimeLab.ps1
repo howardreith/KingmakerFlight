@@ -3327,6 +3327,9 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $row = [pscustomobject]@{ red = 0; pendingCaptions = 0; sweepSearches = 0; afterPause = 0; ordersDuringDrag = 0
             pointerTicksSuppressed = 0; bytes = 600; sweepBytes = 400; verticalBytes = 100; pointerEntries = 10; pointerBodies = 10; downClaimed = $false
             orders = 2; legAtReversal = 1; outbound = 2; returnMiss = .3; rise = @((New-DirectFrame 1 .25),(New-DirectFrame 2 .5))
+        nativeLevel = [pscustomobject]@{ optionsOff=$true; native=$true; held=$true; groundMoveMark=$false; groundClickMark=$false
+            orders=0; searches=0; marks=1; bytes=44; pausedOrders=0; pausedSearches=0; returnOrders=1; returnSearches=1
+            outbound=1.8; miss=.3; pauseDrift=0; before=.5; after=.5; lines=@(24,2,24,0,0,2,.05,4,2,.5,4,2,.05,4,2,.5,4) }
             previews = 0; executionSearches = 2
             below = [pscustomobject]@{ pixels = 3; pressed = $true; released = $true; drag = $false; box = $false; beforeRelease = 0; held = 0; orders = 1 }
             above = [pscustomobject]@{ pixels = 5; pressed = $true; released = $true; drag = $true; box = $false; beforeRelease = 0; held = 0; orders = 0; changedSelection = $true; pending = $false }
@@ -3345,6 +3348,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $problems = @(Get-DirectMovementProblems 's15-direct-open' $row)
         Assert-That ($problems.Count -eq 0) "valid synthetic flight failed $problems"
         foreach ($change in @({ $bad.sweep[3].searches = 1 }, { $bad.pointerBodies = 0 }, { $bad.vertical[1].samples = @() },
+        { $bad.nativeLevel.groundMoveMark=$true }, { $bad.nativeLevel.held=$false }, { $bad.nativeLevel.pausedOrders=1 },
+        { $bad.nativeLevel.lines[3]=4 }, { $bad.nativeLevel.lines[9]=.05 }, { $bad.nativeLevel.lines[14]=1 },
             { $bad.above.drag = $false }, { $bad.below.held = 1 }, { $bad.above.pending = $true }, { $bad.above.changedSelection = $false },
             { $bad.above.pixels = 3 }, { $bad.previews = 1 }, { $bad.executionSearches = 1 }, { $bad.sweep[3].state = 'allowed' },
             { $bad.vertical[2].pauseDrift = .02 }, { $bad.vertical[5].atStop = 4.2 }, { $bad.vertical[3].orders = 2 },

@@ -2854,10 +2854,8 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// A destination in the air, drawn: the footprint ring on the reference surface (subtle), the vertical cue from it up
-        /// to the chosen height, and the primary marker at that aerial endpoint (a level ring with an upright diamond in
-        /// it, so it reads as a place in space from any camera angle). The preview and the confirmation of a committed
-        /// order are each one of these.
+        /// An aerial endpoint ring with a thin vertical guide and a faint footprint.
+        /// Both the preview and the confirmation use the same three lines.
         /// </summary>
         private sealed class DestinationMarker
         {

@@ -52,6 +52,11 @@ namespace KingmakerFlight.RuntimeHarness
                 && takeoff.Any(row => (float)row["height"] > .01f && (float)row["height"] < .49f)
                 && action != null && action.Accepted && ReachedStep(a, 0.5f) && (float)data["distance"] > 5f, data);
 
+            yield return NativeLevelReversal(a, input, home, far, data);
+            if (!ReachedStep(a, .5f) || (GroundOf(a) - home).To2D().magnitude > .4f) yield break;
+            Focus(a);
+            yield return Seconds(.4f);
+
             product.SetDestinationControls(true);
             input.Ground = home;
             yield return Frames(5);
@@ -137,6 +142,61 @@ namespace KingmakerFlight.RuntimeHarness
             Check("direct reversal: a moving flyer returned before the outbound order arrived", (int)data["orders"] == 2
                 && (int)data["legAtReversal"] == 1 && (float)data["outbound"] > 0.75f && (float)data["returnMiss"] < 0.4f
                 && (bool)data["arrivedBeforeVertical"] && (long)data["bytes"] > 0 && clip.Failure == null, data);
+        }
+
+        private IEnumerator NativeLevelReversal(UnitEntityData unit, DestinationSample input, Vector3 home, Vector3 far, JObject data)
+        {
+            var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
+            var row = new JObject();
+            data["nativeLevel"] = row;
+            var clip = new ClipRecorder(720, .8f);
+            int requests = product.AimRouteRequests, orders = product.AimOrdersCommitted, marks = product.AimOrderMarkersShown;
+            row["optionsOff"] = !product.DestinationControls && !product.PilotEnabled && !product.SpellFlightOption;
+            input.Ground = far;
+            yield return Frames(3);
+            row["groundClickMark"] = handler.OnClick(null, far, 0, false, false);
+            yield return Frames(3);
+            var move = unit.Commands.Move;
+            row["native"] = move != null && move.CreatedByPlayer && !move.IsFinished;
+            row["groundMoveMark"] = move?.ShowTargetMarker;
+            row["marks"] = product.AimOrderMarkersShown - marks;
+            var live = product.AimOrderMarkerLive;
+            if (live?.Length == 17) row["lines"] = new JArray(live);
+            row["orders"] = product.AimOrdersCommitted - orders;
+            row["searches"] = product.AimRouteRequests - requests;
+            for (float end = Time.realtimeSinceStartup + 2f; Time.realtimeSinceStartup < end && (unit.Position - home).To2D().magnitude < 1.7f;)
+                yield return clip.Record(.12f);
+            var at = unit.Position;
+            row["outbound"] = (at - home).To2D().magnitude;
+            row["before"] = unit.FlyHeight;
+            input.Ground = home;
+            input.X -= 90;
+            bool prior = Game.Instance.IsPaused;
+            try
+            {
+                Game.Instance.IsPaused = true;
+                yield return Frames(3);
+                handler.OnClick(null, home, 0, false, false);
+                yield return Frames(8);
+                row["held"] = Game.Instance.IsPaused && !prior && product.AimCommitPending && move != null &&
+                    !move.IsFinished && ReferenceEquals(move, unit.Commands.Move);
+                row["pauseDrift"] = Vector3.Distance(at, unit.Position);
+                row["pausedSearches"] = product.AimRouteRequests - requests;
+                row["pausedOrders"] = product.AimOrdersCommitted - orders;
+            }
+            finally { Game.Instance.IsPaused = prior; }
+            yield return clip.Record(.5f);
+            for (float end = Time.realtimeSinceStartup + 5f; Time.realtimeSinceStartup < end &&
+                (product.AimCommitPending || product.AimLegCount != 0);) yield return clip.Record(.15f);
+            yield return Frames(5);
+            row["miss"] = (unit.Position - home).To2D().magnitude;
+            row["after"] = unit.FlyHeight;
+            row["returnOrders"] = product.AimOrdersCommitted - orders;
+            row["returnSearches"] = product.AimRouteRequests - requests;
+            row["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "native-level.gif"));
+            Check("native level: one aerial confirmation and a paused redirect from a running native move",
+                (bool)row["native"] && (bool)row["held"] && (int)row["marks"] == 1 && (int)row["returnOrders"] == 1
+                && ReachedStep(unit, .5f) && (float)row["miss"] < .4f && (long)row["bytes"] > 0 && clip.Failure == null, row);
         }
     }
 }

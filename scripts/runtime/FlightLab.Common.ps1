@@ -4116,6 +4116,29 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             return
         }
         if ($Scenario -cne 's15-direct-open') { throw 'unknown scenario' }
+        $native = Get-RawProperty $Record 'nativeLevel'
+        foreach ($key in 'native','optionsOff','held','groundMoveMark','groundClickMark') {
+            $value = Get-RawProperty $native $key
+            if ($value -isnot [bool] -or $value -ne ($key -cnotlike 'ground*')) { throw "native level $key" }
+        }
+        foreach ($key in 'orders','searches','pausedOrders','pausedSearches') {
+            if ((Read-FlightNumber $native $key) -ne 0) { throw "unexpected native $key" }
+        }
+        if ((Read-FlightNumber $native 'marks') -ne 1 -or (Read-FlightNumber $native 'bytes') -le 0 -or
+            (Read-FlightNumber $native 'returnOrders') -ne 1 -or (Read-FlightNumber $native 'returnSearches') -lt 1 -or
+            (Read-FlightNumber $native 'outbound') -le .75 -or (Read-FlightNumber $native 'miss') -ge .4 -or
+            (Read-FlightNumber $native 'pauseDrift') -ge .001 -or [math]::Abs((Read-FlightNumber $native 'before')-.5) -ge .001 -or
+            [math]::Abs((Read-FlightNumber $native 'after')-.5) -ge .001) { throw 'invalid native level reversal' }
+        $lines = Get-SpellArray $native 'lines'
+        if ($lines.Count -ne 17) { throw 'missing native endpoint' }
+        foreach ($n in $lines) { $null = Read-FlightNumber ([pscustomobject]@{ n=$n }) 'n' }
+        if ($lines[0] -lt 3 -or $lines[1] -ne 2 -or $lines[2] -lt 3 -or $lines[3] -ne 0 -or $lines[4] -ne 0 -or
+            [math]::Abs($lines[9]-$lines[6]-.45) -ge .001) { throw 'wrong native marker count or altitude' }
+        foreach ($axis in 0..2) {
+            if ([math]::Abs($lines[5+$axis]-$lines[11+$axis]) -ge .001 -or
+                [math]::Abs($lines[8+$axis]-$lines[14+$axis]) -ge .001 -or
+                ($axis -ne 1 -and [math]::Abs($lines[5+$axis]-$lines[8+$axis]) -ge .001)) { throw 'displaced marker' }
+        }
         foreach ($key in 'red','pendingCaptions','sweepSearches','afterPause','ordersDuringDrag','pointerTicksSuppressed') {
             if ((Read-FlightNumber $Record $key) -ne 0) { throw "unexpected $key" }
         }
@@ -5449,6 +5472,7 @@ $script:RequiredChecks = @{
         'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1
     }
     's15-direct-open' = [ordered]@{
+        'native level:' = 1
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

@@ -1,7 +1,9 @@
 using System;
+using System.Linq;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
 using KingmakerFlight.Core;
 using UnityEngine;
@@ -169,13 +171,39 @@ namespace KingmakerFlight.Native
             bool edit = MatchesDestination(flyer) && aim.Destination.Explicit && !aim.CommitRequested;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
             if (!GroupSelected && !DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
-                && !CommitPending) return true;
+                && !CommitPending)
+            {
+                // Turn-based movement without the pilot keeps the game's path price,
+                // step selection and cursor action. A native exploration move can
+                // start immediately from rest. Validate a redirect before replacing it.
+                if (FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat) return true;
+                if (!GamePaused() && flyer.Commands.Empty && flyer.Commands.Queue.Count == 0 && flyer.Descriptor.State.CanMove)
+                {
+                    __result = false;
+                    NativeLevel(flyer, worldPosition);
+                    return false;
+                }
+            }
             __result = false; // no duplicate ground confirmation
             if ((heldAfterConfirm || CommitPending) && input.ModifierHeld && lastModifier) return false;
             input.Ground = worldPosition;
             input.ConfirmPressed = true;
             PrepareMouse(input, true);
             return false;
+        }
+
+        private static void NativeLevel(UnitEntityData unit, Vector3 point)
+        {
+            // The stock OnMovementStarted projects onto the floor. Keep the game's
+            // formation helper, command and pathfinder, replacing its two ground marks.
+            long flight = FlightApi.FlightSerialOf(unit);
+            Game.Instance.UI.Common.UISound.Play(Kingmaker.UI.UISoundType.AddPoint);
+            ClickGroundHandler.MoveSelectedUnitsToPoint(point, showTargetMarker: false);
+            var move = unit.Commands.Move ?? unit.Commands.Queue.OfType<UnitMoveTo>().FirstOrDefault();
+            float? height = FlightApi.OwnedAltitude(unit);
+            if (!height.HasValue || flight != FlightApi.FlightSerialOf(unit) || move == null || move.IsFinished
+                || !move.CreatedByPlayer || move.ShowTargetMarker || !FloorProbe.Low(move.Target, move.Target.y, out var floor)) return;
+            ShowOrderMarker(unit, floor.point, height.Value, false);
         }
 
         private static bool PrepareMouse(AimInput input, bool resolved)
@@ -360,8 +388,9 @@ namespace KingmakerFlight.Native
         private static bool Replaceable(UnitEntityData unit)
         {
             if (vertical.TryGetValue(unit.UniqueId, out var rise) && !rise.Motion.CanRedirect) return false;
-            if (!legs.TryGetValue(unit.UniqueId, out var previous)) return true;
             var move = unit.Commands.Move;
+            if (!legs.TryGetValue(unit.UniqueId, out var previous))
+                return move == null || move.IsFinished || (move.CreatedByPlayer && !unit.Commands.HasAiCommand());
             return previous.Cancelled == null && previous.FlightSerial == FlightApi.FlightSerialOf(unit)
                 && ReferenceEquals(previous.Turn, CurrentTurn()) && previous.Mode == FlightInput.CurrentCombatMode()
                 && FlightPilot.PlayerDirected(unit) && (move == null || ReferenceEquals(move, previous.Move));
