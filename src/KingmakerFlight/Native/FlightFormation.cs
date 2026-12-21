@@ -228,15 +228,7 @@ namespace KingmakerFlight.Native
         {
             if (state.VerticalOnly || state.Route == null || state.Route.Count < 2
                 || (state.Unit.Position - state.RouteFrom).To2D().magnitude <= 0.1f) return false;
-            var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
-            Vector3 next = state.Route[1];
-            if (SameRegion(state.Unit, state.GroundNode)
-                && (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude < 0.000001f
-                && ConnectorOnRoute(start, next, state.Route))
-            {
-                state.RouteFrom = state.Unit.Position;
-                return false;
-            }
+            if (Reconnect(state)) return false;
             if (state.Refreshes++ >= 2 || Time.realtimeSinceStartup >= state.CommitDeadline) return false;
             RequestRoute(state);
             return true;

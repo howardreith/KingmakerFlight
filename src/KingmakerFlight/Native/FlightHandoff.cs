@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using Kingmaker;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using KingmakerFlight.Core;
+using UnityEngine;
+
+namespace KingmakerFlight.Native
+{
+    internal static partial class FlightAim
+    {
+        // Capture the running order with the displayed quote, before an
+        // asynchronous validation can advance the unit or replace the command.
+        private static object MovingOwner(AimState state)
+        {
+            var unit = state.Unit;
+            if (state.Mode != CombatMode.TurnBased || !ReferenceEquals(state.Turn, CurrentTurn())
+                || !Replaceable(unit)) return null;
+            if (vertical.TryGetValue(unit.UniqueId, out var rise) && rise.Unit == unit && rise.Motion.CanRedirect
+                && rise.Motion.Height == FlightApi.OwnedAltitude(unit) && (unit.Position - rise.Anchor).To2D().magnitude <= .05f)
+                return rise;
+            if (legs.TryGetValue(unit.UniqueId, out var leg) && ReferenceEquals(leg.Unit, unit)
+                && leg.Move != null && !leg.Move.IsFinished && ReferenceEquals(leg.Move, unit.Commands.Move)
+                && !leg.HeightInstructed && !leg.BlockedAt.HasValue && !leg.GlideHeld) return leg;
+            return null;
+        }
+
+        private static float MovementTime() => Game.Instance?.TurnBasedCombatController?.CurrentTurn?.TimeMoved ?? 0f;
+
+        private static bool Continuing(AimState state)
+        {
+            if (state.ApprovedOwner == null || !ReferenceEquals(state.ApprovedOwner, MovingOwner(state))) return false;
+            float distance = (state.Unit.Position - state.ShownFrom).To2D().magnitude;
+            if (state.ApprovedOwner is RiseOrDescent) return distance <= .05f;
+            float elapsed = MovementTime() - state.ApprovedMovement;
+            return elapsed >= 0f && distance <= FlightTravel.DisplacementSlackMetres + elapsed * state.Unit.CurrentSpeedMps;
+        }
+
+        private static string ApprovalProblem(AimState state, AimQuote quote, float? height)
+        {
+            var approval = state.Approval.Value;
+            if (state.Destination == null) return approval.Refusal(quote, height, state.HeightInstructed);
+            bool advancing = Continuing(state);
+            if (state.ApprovedOwner != null && !advancing) return AimApproval.OrderChanged;
+            return approval.RedirectRefusal(quote, height, state.HeightInstructed, advancing, !state.Destination.Explicit);
+        }
+
+        private static bool SameApprovedPath(AimState state)
+        {
+            if (!Continuing(state))
+                return (state.Unit.Position - state.ShownFrom).To2D().magnitude <= .1f
+                    && SameRoute(state.FoundRoute, state.ShownFoundRoute);
+            if (state.ShownRoute == null || state.ShownRoute.Count < 2 || state.Route == null) return false;
+            var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
+            // A new search still has to match every remaining piece. Only the
+            // initial connector can shorten while following the approved path.
+            if (!ConnectorOnRoute(start, state.ShownRoute[1], state.ShownRoute)) return false;
+            var shown = new List<Vector3>(state.ShownRoute) { [0] = start };
+            var fresh = new List<Vector3>(state.Route) { [0] = start };
+            return SameRegion(state.Unit, state.GroundNode) && SameRoute(fresh, shown);
+        }
+
+        private static bool Reconnect(AimState state)
+        {
+            if (state.Route == null || state.Route.Count < 2) return false;
+            var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
+            Vector3 next = state.Route[1];
+            if (!SameRegion(state.Unit, state.GroundNode)
+                || (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude >= .000001f
+                || !ConnectorOnRoute(start, next, state.Route)) return false;
+            state.RouteFrom = state.Unit.Position;
+            return true;
+        }
+    }
+}

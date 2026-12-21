@@ -288,12 +288,13 @@ namespace KingmakerFlight.Native
             if (plan.OverFlyer) aim.SnappedPoint = aim.DestinationPoint = foot;
             if (aim.VerticalOnly) aim.Ground = foot;
             float target = plan.Explicit ? plan.Height : height;
-            if (target != aim.Target || (input.Pointer - aim.Pointer).sqrMagnitude > 0.01f)
+            bool changedHeight = target != aim.Target && (plan.Explicit || MovingOwner(aim) == null);
+            if (changedHeight || (input.Pointer - aim.Pointer).sqrMagnitude > 0.01f)
             {
                 aim.Search.Motion(Time.unscaledTime);
                 aim.Pointer = input.Pointer;
             }
-            if (target != aim.Target) aim.QuoteShown = false;
+            if (changedHeight) aim.QuoteShown = false;
             aim.Target = target;
             aim.Offset = plan.Offset;
             if (DestinationMode && input.EnterDown && plan.Explicit)
@@ -312,6 +313,9 @@ namespace KingmakerFlight.Native
                 }
                 slots.Remove(flyer.UniqueId);
                 aim.Approval = aim.QuoteShown && aim.Quote.Allowed ? AimApproval.Of(aim.Quote) : (AimApproval?)null;
+                aim.ApprovedOwner = aim.DrawnOwner;
+                aim.ApprovedMovement = aim.DrawnMovement;
+                aim.ShownRoute = aim.DrawnRoute;
                 aim.ShownFoundRoute = aim.DrawnFoundRoute;
                 aim.ShownFrom = aim.DrawnFrom;
                 aim.CommitRequested = true;
@@ -366,8 +370,8 @@ namespace KingmakerFlight.Native
                 state.Quote = Quote(from);
                 bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
                 if (needsTerms && state.Quote.Allowed && (!state.Approval.HasValue ||
-                    state.Approval.Value.Refusal(state.Quote, from, state.HeightInstructed, true) != null ||
-                    (!state.VerticalOnly && !SameRoute(state.FoundRoute, state.ShownFoundRoute))))
+                    ApprovalProblem(state, state.Quote, from) != null ||
+                    (!state.VerticalOnly && !SameApprovedPath(state))))
                 {
                     state.Approval = null;
                     state.Destination.OfferTerms();

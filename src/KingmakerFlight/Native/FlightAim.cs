@@ -466,6 +466,8 @@ namespace KingmakerFlight.Native
             public readonly RouteWindow Search = new RouteWindow(Time.unscaledTime);
             public Vector2 Pointer;
             public int Refreshes;
+            public object DrawnOwner, ApprovedOwner;
+            public float DrawnMovement, ApprovedMovement;
             public bool ResumeSearch;
             public float Target;
             public bool VerticalOnly;
@@ -710,6 +712,9 @@ namespace KingmakerFlight.Native
             if (aim.CommitRequested)
             {
                 if (aim.Waiting && Time.realtimeSinceStartup < aim.CommitDeadline) return;
+                if (aim.Destination != null)
+                    aim.Target = aim.Destination.AtHandoff(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                if (!aim.Waiting && aim.Route != null && RefreshMovingStart(aim)) return;
                 aim.CommitRequested = false;
                 // An answer that came after the click's time (a long frame) is not acted on either.
                 if (aim.Waiting || aim.RouteAnsweredAt > aim.CommitDeadline)
@@ -723,7 +728,7 @@ namespace KingmakerFlight.Native
                     aim.RouteRetryAfterRefusal = true;
                 }
 
-                if (aim.Route == null || !SameRoute(aim.FoundRoute, aim.ShownFoundRoute))
+                if (aim.Route == null || !SameApprovedPath(aim))
                 {
                     OrdersRefused++;
                     string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
@@ -742,28 +747,11 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
-                // The fresh search only confirms: the order follows the route the player approved, from where it was approved.
-                // That the game's pathfinder finds the same route now, piece for piece in the same order (SameRoute), is the
-                // check that it can still be walked. (A straight-line trace of each piece along the navmesh was tried and
-                // refused a route the pathfinder had just found again: run 20261209T135112Z, a 34 m route hugging corners.)
-                string blocked = (aim.Unit.Position - aim.ShownFrom).To2D().magnitude > 0.1f ? "the character has moved since the click; aim again" : null;
-                if (blocked != null)
-                {
-                    OrdersRefused++;
-                    string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + blocked + ".";
-                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
-                    FlightInput.ShowMessage(refusedText);
-                    Draw();
-                    ReleaseUnlessHeld(input);
-                    return;
-                }
-
-                // The approved route, walked from where the flyer is at this moment: its first piece is measured again
-                // (the flyer may stand up to those 10 cm from where the route was found), and the order goes ahead only
-                // if it is still the order the click approved (Commit).
+                // Follow the rechecked route for a moving handoff, or the
+                // originally displayed route for a stationary order.
                 List<Vector3> rechecked = aim.Route;
                 AimState clicked = aim;
-                aim.Route = aim.ShownRoute;
+                if (!Continuing(aim)) aim.Route = aim.ShownRoute;
                 FollowFlyer(aim);
                 Commit(input.Pointer);
                 if (ReferenceEquals(aim, clicked))
@@ -789,6 +777,8 @@ namespace KingmakerFlight.Native
             // The route as drawn when this frame began (drawn last frame): a click in this frame approves that one.
             List<Vector3> routeOnScreen = aim.DrawnRoute, foundOnScreen = aim.DrawnFoundRoute;
             Vector3 fromOnScreen = aim.DrawnFrom;
+            object shownOwner = aim.DrawnOwner;
+            float shownMovement = aim.DrawnMovement;
             FollowFlyer(aim);
             aim.Quote = Quote(from);
             Draw();
@@ -800,6 +790,8 @@ namespace KingmakerFlight.Native
                 // What this click approves: the label as it stood when the button went down. This frame's quote is
                 // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
                 // order is the new one and is not carried out on a click that never saw it (Commit).
+                aim.ApprovedOwner = shownOwner;
+                aim.ApprovedMovement = shownMovement;
                 aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
                 AimTraceNote(aim, "click on " + AimPlan.Shown(wasShown ? onScreen : aim.Quote).ToString().ToLowerInvariant() + (wasShown ? "" : " (not yet on screen)"));
                 // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
@@ -885,9 +877,12 @@ namespace KingmakerFlight.Native
         {
             if (state.VerticalOnly) return;
             float now = Time.unscaledTime;
+            if (state.Waiting) ServeRouteSearch(state);
+            bool moving = MovingOwner(state) != null;
             if ((state.Unit.Position - state.RouteFrom).To2D().magnitude > .1f)
             {
-                state.Search.StartMoved(now);
+                if (moving && (state.Waiting || Reconnect(state))) return;
+                state.Search.StartMoved(now, moving);
                 state.RouteFrom = state.Unit.Position;
                 state.Route = state.FoundRoute = null;
                 state.Waiting = state.QuoteShown = false;
@@ -895,8 +890,7 @@ namespace KingmakerFlight.Native
                 state.RouteProblem = AimRoute.Pending;
             }
 
-            if (state.Waiting) ServeRouteSearch(state);
-            else if (state.Search.PreviewDue(now, true, state.Pad || state.Mode == CombatMode.TurnBased))
+            if (!state.Waiting && state.Search.PreviewDue(now, true, state.Pad || state.Mode == CombatMode.TurnBased))
             {
                 if (state.Pad && !state.Unit.Commands.Empty && !legs.ContainsKey(state.Unit.UniqueId)) return;
                 RequestNewRoute();
@@ -1663,7 +1657,7 @@ namespace KingmakerFlight.Native
             state.Quote = quote;
             // The order as it would be made now must be the one the click approved: from the same height with no height
             // command since, the same legs, and no dearer than the label said (AimApproval).
-            string changed = quote.Allowed && state.Approval.HasValue ? state.Approval.Value.Refusal(quote, from, state.HeightInstructed, state.Destination != null) : null;
+            string changed = quote.Allowed && state.Approval.HasValue ? ApprovalProblem(state, quote, from) : null;
             state.Approval = null; // one click, one decision: whatever follows needs a new click
             if (changed != null && AimApproval.Cancels(changed))
             {
@@ -2989,7 +2983,9 @@ namespace KingmakerFlight.Native
 
             state.DrawnRoute = state.Route == null || !state.Quote.Allowed ? null : new List<Vector3>(state.Route);
             state.DrawnFoundRoute = state.FoundRoute == null ? null : new List<Vector3>(state.FoundRoute);
-            state.DrawnFrom = state.RouteFrom;
+            state.DrawnFrom = state.Unit.Position;
+            state.DrawnOwner = MovingOwner(state);
+            state.DrawnMovement = MovementTime();
             AimPresentation show = AimPreview.For(state.Mode);
             // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still
             // found, compared and flown (state.Route); it is just not drawn.

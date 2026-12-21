@@ -409,6 +409,24 @@ namespace KingmakerFlight.Core
         public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince) =>
             Refusal(now, heightNow, heightInstructedSince, false);
 
+        // Only the native owner of a still-running order can attest continuity.
+        // Rebase the displayed starting height and allow a lower price. Keep
+        // target, direction, check, consequences, spell and turn checks intact.
+        public string RedirectRefusal(AimQuote now, float? height, bool instructed, bool continuing, bool level)
+        {
+            if (!continuing || !height.HasValue || instructed) return Refusal(now, height, instructed, true);
+            if (!now.Allowed || Terms == "unreadable" || now.Terms != Terms) return TermsChanged;
+            var rebased = this;
+            rebased.FromHeight = height.Value;
+            if (level && Sequence == AimSequence.MoveOnly && now.Sequence == AimSequence.MoveOnly)
+                rebased.ToHeight = height.Value;
+            else if (Math.Sign(ToHeight - FromHeight) != Math.Sign(now.ToHeight - now.FromHeight))
+                return OrderChanged;
+            if (Charged && now.Charged && now.CostMetres < CostMetres)
+                rebased.CostMetres = now.CostMetres;
+            return rebased.Refusal(now, height, false, true);
+        }
+
         public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince, bool matchDisplayedQuote)
         {
             if (heightInstructedSince) return HeightInstructed;

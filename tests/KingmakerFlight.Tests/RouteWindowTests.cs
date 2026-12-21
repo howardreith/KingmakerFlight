@@ -4,6 +4,56 @@ namespace KingmakerFlight.Tests
 {
     public static class RouteWindowTests
     {
+        public static void CursorDwellSurvivesAnAdvancingOrder()
+        {
+            var route = new RouteWindow(0f);
+            // A 3 m/s flyer advances 15 cm between samples. The pointer does not move.
+            for (int i = 1; i <= 4; i++) route.StartMoved(i * .05f, true);
+            Assert.True(route.PreviewDue(.2f, true, true), "stationary mouse or stick must receive a price");
+            route.Motion(.21f);
+            Assert.True(!route.PreviewDue(.3f, true, true), "real pointer motion resets dwell");
+        }
+
+        public static void AnAdvancingClimbCanHandOffAtTheActualLevel()
+        {
+            var shown = AimPlan.Quote(1.37f, 1.37f, 4f, null, CombatMode.TurnBased, true, 14f);
+            var now = AimPlan.Quote(1.42f, 1.42f, 4f, null, CombatMode.TurnBased, true, 13.9f);
+            Assert.Null(AimApproval.Of(shown).RedirectRefusal(now, 1.42f, false, true, true), "same climb after one frame");
+        }
+
+        public static void AStraightRedirectCanBecomeCheaperDuringValidation()
+        {
+            var shown = AimPlan.Quote(1.37f, 1.37f, 4f, null, CombatMode.TurnBased, true, 14f);
+            var now = AimPlan.Quote(1.37f, 1.37f, 3.85f, null, CombatMode.TurnBased, true, 13.85f);
+            Assert.Null(AimApproval.Of(shown).RedirectRefusal(now, 1.37f, false, true, true), "same flight made progress");
+        }
+
+        public static void ARedirectApprovalIsAMaximumForTheSameIntentOnly()
+        {
+            AimQuote Quote(float start, float end, float length) =>
+                AimPlan.Quote(start, end, length, null, CombatMode.TurnBased, true, 18f);
+            var shown = Quote(1.37f, 3.5f, 4f);
+            shown.Terms = "Wings#1|turn";
+            var approval = AimApproval.Of(shown);
+            var now = Quote(1.42f, 3.5f, 3.9f);
+            now.Terms = shown.Terms;
+            string Changed() => approval.RedirectRefusal(now, now.FromHeight, false, true, false);
+            Assert.Null(Changed(), "diagonal progress");
+            Assert.True(approval.RedirectRefusal(now, now.FromHeight, false, false, false) != null, "foreign displacement");
+            Assert.True(approval.RedirectRefusal(now, now.FromHeight, true, true, false) != null, "new instruction");
+            now.Terms = "Wings#2|turn";
+            Assert.True(Changed() != null, "source or turn");
+            now.Terms = shown.Terms;
+            now.ToHeight -= .5f;
+            Assert.True(Changed() != null, "edited height");
+            now.ToHeight = shown.ToHeight;
+            now.CostMetres = shown.CostMetres + .05f;
+            Assert.True(Changed() != null, "higher price");
+            now.CostMetres = shown.CostMetres;
+            now.Pilot = ManeuverCost.Of(0f, 1.42f, 3.5f, (BendPlan)null);
+            Assert.True(Changed() != null, "new steep climb check");
+        }
+
         public static void OneStationaryPreviewSurvivesHeightOnlyEdits()
         {
             var route = new RouteWindow(0f);

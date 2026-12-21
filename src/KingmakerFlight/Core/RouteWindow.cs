@@ -13,11 +13,13 @@ namespace KingmakerFlight.Core
         // Cursor and height edits postpone the first preview without expiring a usable path.
         public void Motion(float now) => earliest = now + Dwell;
 
-        public void StartMoved(float now)
+        public void StartMoved(float now, bool sameCourse = false)
         {
             Generation++;
             offered = false;
-            Motion(now);
+            // A stationary pointer or stick has already earned the dwell, even
+            // when the unit is still following the player's earlier order.
+            if (!sameCourse) Motion(now);
         }
 
         public bool PreviewDue(float now, bool horizontal, bool needsPreview) =>
