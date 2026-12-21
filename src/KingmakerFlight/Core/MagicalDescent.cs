@@ -34,6 +34,22 @@ namespace KingmakerFlight.Core
         /// </summary>
         public static bool StopsMoveAtRemoval(bool currentMoveIsFlightsLeg, bool currentMoveIsPlayersOwn) => currentMoveIsFlightsLeg || currentMoveIsPlayersOwn;
 
+        // Retiring the old order and interrupting its command can both run game callbacks.
+        // Neither operation transfers our permission to stop an agent to a new command.
+        public static bool EndOrderAtRemoval<T>(T observed, bool ownLeg, bool player, Action retire,
+            Func<T> running, Action<T> interrupt, Action stopAgent) where T : class
+        {
+            retire();
+            if (observed == null || !StopsMoveAtRemoval(ownLeg, player)) return false;
+            T now = running();
+            if (now != null && !ReferenceEquals(now, observed)) return false;
+            if (now != null) interrupt(observed);
+            now = running();
+            if (now != null && !ReferenceEquals(now, observed)) return false;
+            stopAgent();
+            return true;
+        }
+
         /// <summary>60 ft per round of 6 s, in metres per second.</summary>
         public const float MetresPerSecond = 60f * 0.3048f / 6f;
 

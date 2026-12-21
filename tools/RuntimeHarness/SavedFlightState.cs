@@ -156,10 +156,8 @@ namespace KingmakerFlight.RuntimeHarness
             Unrelated(flyAbilityGuid, new string[0], members);
 
         /// <summary>
-        /// The same, with the Wings abilities a toggle is recognized by (their blueprint ids). The bar is read slot by slot through
-        /// the game's own lookup (<c>UnitUISettings.GetSlot(index, unit)</c>, the call the bar itself makes), so the Fly command the
-        /// product supplies there is seen beside the stored shortcuts (run 20261219T081038Z read only the stored array and
-        /// counted no flight action). Each role also records the Wings abilities it holds, and whether each is on.
+        /// The rendered slot supplies the temporary command. The stored array supplies
+        /// the persisted shortcut, including the occupied last position on a full bar.
         /// </summary>
         internal static JObject Unrelated(string flyAbilityGuid, string[] wingsAbilities, params Tuple<string, UnitEntityData>[] members)
         {
@@ -167,11 +165,13 @@ namespace KingmakerFlight.RuntimeHarness
             var spells = new JObject();
             var toolbar = new JObject();
             var flight = new JObject();
+            var ids = new JObject();
             foreach (Tuple<string, UnitEntityData> m in members)
             {
                 UnitEntityData unit = m.Item2;
                 if (unit == null || !Game.Instance.Player.Party.Contains(unit)) continue;
                 party.Add(m.Item1);
+                ids[m.Item1] = unit.UniqueId;
                 var known = new JArray();
                 foreach (Spellbook book in unit.Descriptor.Spellbooks)
                 {
@@ -193,9 +193,11 @@ namespace KingmakerFlight.RuntimeHarness
                 int count = Math.Max(60, unit.UISettings.Slots?.Length ?? 0);
                 for (int i = 0; i < count; i++)
                 {
-                    MechanicActionBarSlot s;
-                    try { s = unit.UISettings.GetSlot(i, unit); }
-                    catch (Exception) { continue; }
+                    MechanicActionBarSlot rendered = unit.UISettings.GetSlot(i, unit);
+                    if (rendered?.GetType().Name == "FlyCommandSlot")
+                        actions.Add(i + "|Fly command|Fly command: " + rendered.GetTitle());
+                    var slots = unit.UISettings.Slots;
+                    MechanicActionBarSlot s = slots != null && i < slots.Length ? slots[i] : null;
                     if (s == null || s is MechanicActionBarSlotEmpty) continue;
                     string id = (s as MechanicActionBarSlotAbility)?.Ability?.Blueprint?.AssetGuid
                         ?? (s as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint?.AssetGuid
@@ -203,12 +205,19 @@ namespace KingmakerFlight.RuntimeHarness
                         ?? (s as MechanicActionBarSlotMemorizedSpell)?.SpellSlot?.Spell?.Blueprint?.AssetGuid
                         ?? (s as MechanicActionBarSlotSpontaneusSpell)?.Spell?.Blueprint?.AssetGuid ?? "-";
                     string type = s.GetType().Name;
-                    bool command = type == "FlyCommandSlot";
-                    if (command) id = "Fly command: " + s.GetTitle();
-                    bar.Add(i + "|" + type + "|" + id + "|" + (s.IsBad() ? "bad" : "ok"));
+                    string state = s.IsBad() ? "bad" : "ok";
+                    if (s is MechanicActionBarSlotMemorizedSpell prepared)
+                    {
+                        var book = prepared.Spell?.Spellbook;
+                        bool bound = book != null && prepared.SpellSlot != null && ReferenceEquals(prepared.Unit, unit)
+                            && ReferenceEquals(book.Owner, unit.Descriptor)
+                            && book.GetMemorizedSpellSlots(prepared.SpellSlot.SpellLevel).Any(slot => ReferenceEquals(slot, prepared.SpellSlot));
+                        state += "|" + (bound ? "bound" : "misbound") + "|uses " + prepared.GetResource();
+                    }
+                    bar.Add(i + "|" + type + "|" + id + "|" + state);
                     string ability = (s as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint?.AssetGuid;
                     bool wings = ability != null && wingsAbilities.Contains(ability);
-                    if (command || wings) actions.Add(i + "|" + (command ? "Fly command" : "Wings toggle") + "|" + id);
+                    if (wings) actions.Add(i + "|Wings toggle|" + id);
                 }
 
                 var held = new JArray();
@@ -219,7 +228,7 @@ namespace KingmakerFlight.RuntimeHarness
                 flight[m.Item1] = new JObject { ["actions"] = actions, ["count"] = actions.Count, ["wingsHeld"] = held };
             }
 
-            return new JObject { ["party"] = party, ["spells"] = spells, ["toolbar"] = toolbar, ["flightActions"] = flight };
+            return new JObject { ["ids"] = ids, ["party"] = party, ["spells"] = spells, ["toolbar"] = toolbar, ["flightActions"] = flight };
         }
 
         /// <summary>A caster's Fly spellbook live: Fly known (level 3), its Fly slots and how many are still available.</summary>

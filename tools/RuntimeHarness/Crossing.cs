@@ -132,14 +132,14 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int)row["orders"] == 1 && (int)row["rolls"] == 0 && !input.UiAcceptedSubmit, row);
         }
 
-        private IEnumerator CrossWithKeys(UnitEntityData a, DestinationSample input, Passage passage)
+        private IEnumerator CrossWithKeys(UnitEntityData a, DestinationSample input, Passage passage, bool grantWings = true)
         {
             bool fort = passage == Passage.Tower;
             bool nave = passage == Passage.Throne;
             float highFeet = nave ? AisleHigh : 2.5f;
             Vector3 home = nave ? AisleHome : fort ? new Vector3(15f, 0.07034f, 0.5f) : South;
             Vector3 goal = nave ? AisleGoal : fort ? new Vector3(16.5f, -0.05974f, -5.25f) : North;
-            yield return WorldStart(a, home, "opening");
+            yield return WorldStart(a, home, "opening", grantWings);
             var originalView = a.View;
             var originalArea = Game.Instance.CurrentlyLoadedArea;
             int all = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
@@ -155,6 +155,10 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 start = reverse ? goal : home;
                 Vector3 end = reverse ? home : goal;
                 string side = reverse ? "back" : "out";
+                // The Wizard can leave the recipient facing across the carpet. Face
+                // the selected bay before preview so the native turn arc doesn't
+                // skirt the measured point. No change between high and low orders.
+                if (nave && !grantWings) a.Orientation = Quaternion.LookRotation(end - start).eulerAngles.y;
                 Focus(a);
                 yield return Frames(6);
                 float body = Mathf.Max(a.Corpulence * 2f, 1.8f * a.View.GetSizeScale());
@@ -163,6 +167,8 @@ namespace KingmakerFlight.RuntimeHarness
                 var under = DecisionAt(nave ? AisleUnder : fort ? new Vector3(15.75f, 0.064f, -2f) : new Vector3(-1.25f, -7.9f, -51f), highFeet, a.Corpulence, body);
                 var before = a.Position;
                 int orders = product.AimOrdersCommitted, clicks = input.ClicksSent;
+                int settlements = product.Settlements;
+                float charged = product.AimGlideChargedMetres, bends = product.BendChargedMetres;
                 input.Ui = false;
                 input.Ground = end;
                 input.X += 64f;
@@ -186,7 +192,11 @@ namespace KingmakerFlight.RuntimeHarness
                 block["travel"] = (a.Position - before).magnitude;
                 block["orders"] = product.AimOrdersCommitted - orders;
                 block["rolls"] = product.PilotCheckCounts[0] - rolls;
-                bool stayed = (float)block["travel"] < 0.002f && (int)block["orders"] == 0 && (int)block["rolls"] == 0
+                block["settled"] = product.Settlements - settlements;
+                block["extra"] = product.AimGlideChargedMetres - charged;
+                block["bends"] = product.BendChargedMetres - bends;
+                bool stayed = (int)block["settled"] == 0 && (float)block["extra"] == 0f && (float)block["bends"] == 0f
+                    && (float)block["travel"] < 0.002f && (int)block["orders"] == 0 && (int)block["rolls"] == 0
                     && !a.View.MovementAgent.IsReallyMoving;
                 Check("passage: " + side + " refusal", stayed && refused && reason && (bool)block["held"] && (bool)block["exploration"] && (int)block["clicks"] == 1
                     && (string)from["limit"] == "None" && (string)to["limit"] == "None" && (string)under["limit"] == "Passage", block);

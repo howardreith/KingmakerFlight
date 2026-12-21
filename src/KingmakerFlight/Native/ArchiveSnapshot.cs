@@ -102,6 +102,54 @@ namespace KingmakerFlight.Native
             }
         }
 
+        // Read the very graph Decode verified. The resolver later binds this same buff id to
+        // the actual deserialized object. A missing/ambiguous link leaves just that spell grounded.
+        internal static void ReadCasts(string party, List<FlightSnapshot> rows)
+        {
+            var spells = rows.Where(r => SpellSources.ByBuffGuid(r.Source) != null).ToList();
+            if (spells.Count == 0) return;
+            JObject root;
+            using (var reader = new JsonTextReader(new StringReader(party)) { DateParseHandling = DateParseHandling.None, MaxDepth = 512 })
+                root = JObject.Load(reader);
+            var objects = root.DescendantsAndSelf().OfType<JObject>().ToList();
+            var ids = objects.Where(o => o["$id"]?.Type == JTokenType.String).ToLookup(o => (string)o["$id"], StringComparer.Ordinal);
+            var units = objects.Where(o => o["FlyHeight"] != null && o["UniqueId"]?.Type == JTokenType.String)
+                .ToLookup(o => (string)o["UniqueId"], StringComparer.Ordinal);
+            JObject Unique(IEnumerable<JObject> matches) => matches.Count() == 1 ? matches.First() : null;
+            JObject Resolve(JToken token)
+            {
+                if (!(token is JObject obj)) return null;
+                if (obj["$ref"] == null) return obj;
+                return obj.Count == 1 && obj["$ref"].Type == JTokenType.String ? Unique(ids[(string)obj["$ref"]]) : null;
+            }
+            string Text(JToken t) => t?.Type == JTokenType.String ? (string)t : null;
+
+            foreach (FlightSnapshot row in spells)
+            {
+                var buff = Unique(ids[row.Reference]);
+                var descriptor = Resolve(Unique(units[row.Unit])?["Descriptor"]);
+                var context = Resolve(buff?["m_Context"]);
+                var cast = Resolve(context?["ParentContext"]);
+                var parameters = Resolve(context?["Params"]);
+                string caster = Text(Resolve(context?["m_CasterReference"])?["m_UniqueId"]);
+                string ability = Text(cast?["AssociatedBlueprint"]);
+                if (descriptor == null || !ReferenceEquals(descriptor, Resolve(buff?["Owner"])) ||
+                    !ReferenceEquals(descriptor, Resolve(context?["m_OwnerDescriptor"])) ||
+                    Text(buff?["Blueprint"]) != row.Source || Text(context?["AssociatedBlueprint"]) != row.Source ||
+                    SpellSources.ByBuffGuid(row.Source).AbilityGuid != ability ||
+                    string.IsNullOrEmpty(caster) || Unique(units[caster]) == null ||
+                    caster != Text(Resolve(cast?["m_CasterReference"])?["m_UniqueId"]) ||
+                    parameters == null || !ReferenceEquals(parameters, Resolve(cast?["Params"])) ||
+                    parameters["CasterLevel"]?.Type != JTokenType.Integer ||
+                    !int.TryParse(parameters["CasterLevel"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int level) ||
+                    level <= 0) continue;
+                row.SpellAbility = ability;
+                row.SpellCaster = caster;
+                row.SpellRecipient = row.Unit;
+                row.SpellCasterLevel = level;
+            }
+        }
+
         internal void Seal(ISaver zip)
         {
             if (Error != null || Units.Any(x => !x.Found))

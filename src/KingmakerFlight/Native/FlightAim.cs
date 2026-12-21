@@ -304,7 +304,13 @@ namespace KingmakerFlight.Native
             {
                 if (pending.Cancelled != null || !IsOwnList(pending.Unit, commands)) continue;
                 if (pending.Charge != null && pending.Travel != null)
+                {
                     ObserveInterrupt(pending);
+                    // A replacement's steps must never be sampled as the old order's walk,
+                    // including when the interrupt came while paused or outside our turn.
+                    pending.WalkClosedAtInterrupt = true;
+                    pending.Travel.EndHeightControl();
+                }
                 pending.Cancelled = what;
                 OrdersSuperseded++;
                 LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
@@ -1977,7 +1983,8 @@ namespace KingmakerFlight.Native
             SettleGlide(pending);
             try
             {
-                if (pending?.Move != null && !pending.Move.IsFinished)
+                if (pending?.Move != null && !pending.Move.IsFinished &&
+                    (pending.Cancelled == null || ReferenceEquals(pending.Unit?.Commands?.Move, pending.Move)))
                 {
                     pending.Move.Interrupt(false);
                     MovesStoppedWithTheirOrder++;

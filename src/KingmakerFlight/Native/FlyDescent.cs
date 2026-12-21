@@ -203,21 +203,18 @@ namespace KingmakerFlight.Native
             Kingmaker.UnitLogic.Commands.UnitMoveTo current = unit.Commands.Move;
             bool flightsLeg = FlightAim.IsOwnLegMove(unit, current);
             bool playersOwn = current != null && !flightsLeg && FlightPilot.PlayerDirected(unit) && !unit.Commands.HasAiCommand();
-            bool stops = MagicalDescent.StopsMoveAtRemoval(flightsLeg, playersOwn);
-            FlightAim.EndFor(unit.UniqueId, "the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "ended"));
-            if (!stops) CompulsoryMovesKept++;
-            else
+            try
             {
-                try
-                {
-                    // Only the move this stop is entitled to (the one checked above).
-                    if (current != null && !current.IsFinished) unit.Commands.InterruptAll(command => ReferenceEquals(command, current));
-                    unit.View?.MovementAgent?.Stop();
-                }
-                catch (Exception exception)
-                {
-                    Main.Log("Fly descent: the move could not be stopped: " + exception.Message);
-                }
+                bool stopped = MagicalDescent.EndOrderAtRemoval(current, flightsLeg, playersOwn,
+                    () => FlightAim.EndFor(unit.UniqueId, "the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "ended")),
+                    () => unit.Commands.Move,
+                    move => { if (!move.IsFinished) move.Interrupt(false); },
+                    () => unit.View?.MovementAgent?.Stop());
+                if (!stopped && unit.Commands.Move != null) CompulsoryMovesKept++;
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Fly descent: the move could not be stopped: " + exception.Message);
             }
             FlightInput.ShowMessage(unit.CharacterName + ": the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "has ended") + "; drifting down to the ground.");
             Last = unit.CharacterName + "|" + cause + "|from " + height.Value.ToString("0.00") + "|descending";

@@ -478,18 +478,16 @@ namespace KingmakerFlight.RuntimeHarness
             // 3 m away, measured along the ground in the same real-time combat (on the support all the way, no flight).
             var walk = new Trip();
             record["walkAfter"] = walk.Row;
-            Vector3 walkFrom = GroundOf(a);
+            // Prevent the party AI from issuing a second move before ObserveTrip samples
+            // the stopped agent. Combat remains live and the ordinary move must still finish.
+            bool brain = a.IsBrainActive;
+            walk.Row["brainBefore"] = brain;
+            Action restoreBrain = () => { if (brain && !a.IsBrainActive) a.IsBrainActive = true; };
+            var undo = new KeyValuePair<string, Action>("restore walk AI", restoreBrain);
+            scenarioCleanups.Add(undo);
+            a.IsBrainActive = false;
+            walk.Row["brainDuring"] = a.IsBrainActive;
             Vector3? dest = null;
-            foreach (Vector3 direction in Directions(AwayFromCamera(a)))
-            {
-                Vector3 candidate = Node(walkFrom + direction * 3f);
-                if ((candidate - (walkFrom + direction * 3f)).To2D().magnitude > 0.4f) continue;
-                dest = candidate;
-                break;
-            }
-
-            walk.Row["from"] = NativeProbe.V(walkFrom);
-            walk.Row["destination"] = dest.HasValue ? NativeProbe.V(dest.Value) : null;
             // Run 20261219T081338Z: the move issued right after the switch back to real time never started (no order, no travel,
             // the command never finished). Before the walk: the game running (a combat's automatic pause is resumed, as a player
             // resumes it; recorded) and the flyer able to move (bounded wait), nothing pending; then the ordinary native move.
@@ -506,14 +504,28 @@ namespace KingmakerFlight.RuntimeHarness
             walk.Row["readyAfterSeconds"] = ready;
             walk.Row["canMove"] = a.Descriptor.State.CanMove;
             walk.Row["pausedAtWalk"] = Game.Instance.IsPaused;
+            Vector3 walkFrom = GroundOf(a);
+            foreach (Vector3 direction in Directions(AwayFromCamera(a)))
+            {
+                Vector3 candidate = Node(walkFrom + direction * 3f);
+                if ((candidate - (walkFrom + direction * 3f)).To2D().magnitude > 0.4f) continue;
+                dest = candidate;
+                break;
+            }
+
+            walk.Row["from"] = NativeProbe.V(walkFrom);
+            walk.Row["destination"] = dest.HasValue ? NativeProbe.V(dest.Value) : null;
             if (dest.HasValue) yield return ObserveTrip(a, dest.Value, walkFrom.y, 0f, walk);
             walk.Row["walked"] = (a.Position - walkFrom).To2D().magnitude;
             walk.Row["inCombat"] = Game.Instance.Player.IsInCombat;
             walk.Row["turnBasedCombat"] = TurnBasedReady();
             walk.Row["grounded"] = LandedUnit(a);
             walk.Row["ownedHeight"] = product.OwnedAltitude(a);
+            restoreBrain();
+            walk.Row["brainRestored"] = a.IsBrainActive == brain;
+            if ((bool)walk.Row["brainRestored"]) scenarioCleanups.Remove(undo);
             Check("fly realtime walk: after the fallback has grounded the flyer, it walks a measured route of about 3 m on the ground in the same real-time combat",
-                dest.HasValue && walk.Passed && (float)walk.Row["walked"] >= 2.5f && (bool)walk.Row["inCombat"] && !(bool)walk.Row["turnBasedCombat"]
+                dest.HasValue && (bool)walk.Row["brainRestored"] && walk.Passed && (float)walk.Row["walked"] >= 2.5f && (bool)walk.Row["inCombat"] && !(bool)walk.Row["turnBasedCombat"]
                 && (bool)walk.Row["grounded"] && walk.Row["ownedHeight"].Type == JTokenType.Null, walk.Row);
         }
 
@@ -571,7 +583,7 @@ namespace KingmakerFlight.RuntimeHarness
                 new JObject { ["site"] = "TR2", ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count,
                     ["source"] = "the Fly spell (" + flySpellBuff + ")" });
             scenarioCleanups.Add(new KeyValuePair<string, Action>("land after the spell crossing", () => LandIfHeld(a)));
-            yield return WithSourceWatch(CrossWithKeys(a, input, Passage.Throne), a, b, () => flySpellBuff);
+            yield return WithSourceWatch(CrossWithKeys(a, input, Passage.Throne, grantWings: false), a, b, () => flySpellBuff);
         }
     }
 }

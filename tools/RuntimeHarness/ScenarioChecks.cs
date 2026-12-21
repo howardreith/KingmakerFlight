@@ -14,6 +14,46 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ScenarioChecks
     {
+        internal static bool StandardRetained(bool hasAction, bool abilityAvailable, float cooldown, string prediction) =>
+            hasAction && abilityAvailable && cooldown == 0f &&
+            (prediction == "Available" || prediction == "WillBeUsed" || prediction == "WillBeLost");
+
+        // Install the undo before the game can raise an event or throw. A
+        // counted condition can be shared. We own only our single increment.
+        // There is deliberately no write to panic, commands, buffs or pause.
+        internal static bool AcquireCondition(bool present, bool immune, Func<bool> sameState,
+            Func<bool> stillPresent, Action add, Action remove, Action<Action> register)
+        {
+            if (present || immune) return false;
+            bool released = false;
+            register(() =>
+            {
+                if (released) return;
+                if (sameState() && stillPresent()) remove();
+                released = true;
+            });
+            add();
+            return true;
+        }
+
+        // The diagnostic snapshot is optional for release. Always read the
+        // authoritative owner separately. The landing API itself refuses
+        // foreign carriers if that second read is unavailable.
+        internal static void ReleaseMember(bool installed, Action diagnostic, Func<float?> readOwned,
+            Action guardedLand, Action checkForeign, Action<string, Action> attempt)
+        {
+            attempt("read", diagnostic);
+            bool known = false;
+            float? owned = null;
+            if (installed) attempt("ownedRead", () => { owned = readOwned(); known = true; });
+            if (installed && (!known || owned.HasValue)) attempt("release", guardedLand);
+            else attempt("foreignCheck", checkForeign);
+        }
+
+        internal static bool SupportedMember(float? above, float? viewAbove) =>
+            above.HasValue && Math.Abs(above.Value) <= HeightTolerance &&
+            viewAbove.HasValue && Math.Abs(viewAbove.Value) <= HeightTolerance;
+
         // A late clean endpoint cannot erase an airborne error. The near
         // test uses the measured triangle in the same way as Crossing.
         internal static bool ColdPassage(int samples, int nearLight, float peak, float corrected,

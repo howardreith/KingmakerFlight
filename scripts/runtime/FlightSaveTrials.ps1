@@ -115,7 +115,7 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     if ($Writer) {
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
         if ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
-        if ($Summary.scenario -cin @('s12-party-read','s13-air-read','s13-air-practice')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
+        if ($Summary.scenario -cin @('s12-party-read','s13-air-read','s13-air-practice','s13-air-absent-write','s13-air-return-read')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
         # Stage D round 4 (Codex R1-F3): a round-4 reader's unrelated state against its writer's.
         if ($Summary.scenario -clike 's13-air-*' -and (Get-OptionalValue $Result.trial @('dRound')) -eq 4) { Assert-UnrelatedTransfer $Summary.scenario $Summary.unrelated (Get-OptionalValue $Result.trial @('unrelatedAtLoad')) }
     }
@@ -173,11 +173,13 @@ function Assert-UnrelatedTransfer([string] $Scenario, $Saved, $Loaded) {
     $party = @(Items $Saved 'party' | Sort-Object); $loadedParty = @(Items $Loaded 'party' | Sort-Object)
     if (($party -join ',') -cne ($loadedParty -join ',')) { throw "Unrelated state: the party roles changed ($($party -join ',') -> $($loadedParty -join ','))." }
     foreach ($role in $party) {
+        if ((Get-OptionalValue $Saved @('ids', $role)) -cne (Get-OptionalValue $Loaded @('ids', $role))) { throw "Unrelated state: changed character for $role." }
         $a = @(Items (Get-RawProperty $Saved 'spells') $role | Sort-Object); $b = @(Items (Get-RawProperty $Loaded 'spells') $role | Sort-Object)
         if (($a -join ';') -cne ($b -join ';')) { throw "Unrelated state: $role's spells changed through the save." }
-        $flight = @(@(Items (Get-RawProperty (Get-RawProperty $Saved 'flightActions') $role) 'actions') + @(Items (Get-RawProperty (Get-RawProperty $Loaded 'flightActions') $role) 'actions') | ForEach-Object { ($_ -split '\|')[0] })
-        $barA = @(Items (Get-RawProperty $Saved 'toolbar') $role | Where-Object { $flight -cnotcontains ($_ -split '\|')[0] } | Sort-Object)
-        $barB = @(Items (Get-RawProperty $Loaded 'toolbar') $role | Where-Object { $flight -cnotcontains ($_ -split '\|')[0] } | Sort-Object)
+        # Compare every stored shortcut, including the slot under a temporary
+        # command. Only legacy rendered records have a FlyCommandSlot row.
+        $barA = @(Items (Get-RawProperty $Saved 'toolbar') $role | Where-Object { $_ -cnotmatch '^\d+\|FlyCommandSlot\|' } | Sort-Object)
+        $barB = @(Items (Get-RawProperty $Loaded 'toolbar') $role | Where-Object { $_ -cnotmatch '^\d+\|FlyCommandSlot\|' } | Sort-Object)
         if (($barA -join ';') -cne ($barB -join ';')) { throw "Unrelated state: $role's shortcuts changed through the save." }
         if ($Scenario -cin @('s13-air-read', 's13-air-practice')) {
             $fa = @(Items (Get-RawProperty (Get-RawProperty $Saved 'flightActions') $role) 'actions' | Sort-Object); $fb = @(Items (Get-RawProperty (Get-RawProperty $Loaded 'flightActions') $role) 'actions' | Sort-Object)

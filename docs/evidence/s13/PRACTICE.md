@@ -1,43 +1,37 @@
-# Sprint 13 · The owner's practice: exact-commit procedure and demonstration checklist
+# Practice on candidate 4
 
-This page describes how the owner's ten-minute practice runs against the candidate, and what the demonstration covers. The ZIP, the saves, the clips, the raw logs and every machine path stay private in the lab; paths below are placeholders.
+Version 0.1.3, lab only. Leave the pilot and destination options off. Keep the original pre-learning archive. A character that has learned standalone Fly can fail to load if Flight is removed even after landing. Practice uses only the isolated profile.
 
-## Which commit the practice runs on
+## Build and transfer
 
-A cold reader may only load a save made by the same clean build: the save-trial transfer rules refuse a writer whose commit, build commit, DLL or harness differs from the reader's (`scripts/runtime/FlightSaveTrials.ps1`, the writer receipt check). The practice therefore runs from a practice checkout **at the tested commit that produced its practice writers**, not at a later documentation commit, even when the DLL and harness are byte-identical.
+Use a clean detached practice checkout at `0d76b141b146c1e495d6ebcd18fb7e5c774d0728`. The [tested hashes](CLOSEOUT.md#source-and-qualification) must match. The reader checks both the exact writer commit and the two binaries. Even a later documentation-only head cannot read this pair through the guard. Keep the protected fixture and the reservation protocol intact.
 
-| | Value |
-|---|---|
-| Tested commit (the practice checkout's commit) | `4713e6f` |
-| Practice writers (unread, made for the owner on that commit) | Flight alone `20261219T045803Z-s13-air-write`; Call of the Wild `20261219T045858Z-s13-air-write` |
-| Their build | DLL `d6bcf61a…`, harness `0378c57d…` (equal to candidate 3's members) |
-| The practice trial on that commit | `20261219T045222Z-s13-air-practice` (9/9), reading its own producer `20261219T045125Z-s13-air-write` |
+| Stack | Rehearsed writer | Rehearsed reader | Separate unused writer |
+|---|---|---|---|
+| Flight alone | `20261220T144446Z-s13-air-write` | `20261220T144555Z-s13-air-practice` | `20261220T145134Z-s13-air-write` |
+| Call of the Wild | `20261220T145236Z-s13-air-write` | `20261220T145405Z-s13-air-practice` | `20261220T150011Z-s13-air-write` |
 
-The candidate ZIP is packed from the documentation head `3f0d7c0`, whose DLL and Info.json are the tested build's; a practice checkout at `3f0d7c0` would be refused by the transfer check, so it must be `4713e6f` (or fresh writers must be made on the checkout's own commit).
+From that checkout, verify `git status --porcelain` is empty and `git rev-parse HEAD` matches. Run the Windows gate if the build needs to be reverified. With the lane clear, use the separate unused writer for your stack and the pinned fast-start fixture.
 
-## The guarded procedure (about ten minutes)
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/runtime/Invoke-NativeGate.ps1 -Scenario s13-air-practice -Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks -WriterRunId 20261220T145134Z-s13-air-write
+```
 
-1. Confirm the lab is idle: no `runtime-state/flight-runtime.lock`, no `active-run.json`, no shared reservation.
-2. In the practice checkout (`<lab>/worktrees/s13-practice`): `git status --porcelain` is empty and `git rev-parse HEAD` is the tested commit; build with `scripts/Test.ps1` and compare `artifacts/bin/Release/KingmakerFlight/KingmakerFlight.dll` with the writer's DLL hash.
-3. Run the practice reader on one unused practice writer, from the practice checkout:
-   `powershell -File scripts/runtime/Invoke-NativeGate.ps1 -Scenario s13-air-practice -Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks -WriterRunId <practice writer run id>` (add `-WithMods CallOfTheWild` for the Call of the Wild writer).
-   The gate stages the isolated test copy with a fresh profile, loads the writer's exact archive cold, checks the lit Fly command, then hands the game to the owner for five minutes with the clock drawn. Nothing is driven by the harness during the window.
-4. In the window: the recipient is aloft on the Fly spell at 2.5 m (the Wings companion at 1.5 m). Use the Fly command, Ctrl aim, Shift step and the height keys; pass under the chandelier; let the spell end and watch the controlled descent; land the companion.
-5. When the window closes, the gate restores the copy, the profile and the loader settings, verifies the owner inventory against its baseline and releases the lock and the reservation. Expected: verdict passed, "restored and released".
-6. Rollback: if anything is interrupted, run `scripts/runtime/Invoke-NativeScenario.ps1 -RecoverOnly` from the same checkout before anything else. Never repeat a write whose outcome is uncertain.
+For Call of the Wild, replace that run ID with the unused provider writer and append `-WithMods CallOfTheWild`. Stop if another session holds the lane. Use a fresh matched writer for another attempt. The retry probe tests a refusal during descent and a separate grounded save. It cannot supply practice.
 
-A practice writer is used once; each reader run consumes it.
+## Ten minutes
 
-## Owner practice is not the retry probe
+1. Spend two minutes checking the checkout and starting the gate. Keep the pointer near the center of the game window. Wait for the aisle clock. If necessary, pan until both South and North are visible. Two earlier rehearsals missed the pair and failed. The five-minute practice window is read-only. Leave settings untouched. Do not save, load, travel or open the campaign menu.
+2. Check the Fly recipient at 2.5 m, the Wings companion at 1.5 m and the grounded Wizard. Read the spell timer. Tap PageDown twice, separately, to reach 0.5 m. Click the central carpet beyond the hanging light. Watch the feet cross the floor seam.
+3. At the far bay, try PageUp and a short aimed move. Point at a clear patch, hold Ctrl, move the mouse vertically to set height and click to fly. Release Ctrl before clicking to cancel. Check cursor flicker and the first visible frame. Land on the recipient's own command and walk. Take off again while the spell lasts. Watch the controlled descent when the spell ends. Select the companion separately and land with End.
+4. Allow the clock to close the session. Reserve the last few minutes for restoration, the protected inventory check and reservation release. If interrupted, follow [the guarded recovery procedure](../../VALIDATION.md) from this checkout before another run. Never repeat an uncertain write.
 
-`s13-air-retry-write` is a qualification cell, not owner practice: on the spell at 2.5 m the spell's end is made to arrive (test setup) and a save requested during the descent is refused before any slot is prepared; it then saves on the ground. It is credited in the qualification table and never handed to the owner.
+## Private demonstration
 
-## Demonstration checklist
+| Clip | Flight frames | Provider frames | What to watch |
+|---|---:|---:|---|
+| `s13-demo-cast-and-takeoff.gif` | 106 | 105 | Prepared cast, no automatic lift, recipient command |
+| `s13-demo-resume-and-descent.gif` | 81 | 81 | Cold resume, low passage, shortened expiry, controlled descent and separate Wings landing |
+| `s13-demo-dispel.gif` | 23 | 22 | Separate Dispel Magic trial with controlled dice and descent |
 
-| Clip (private, in the run's evidence) | Covers | Recorded on the tested build |
-|---|---|---|
-| `s13-demo-cast-and-takeoff.gif` | A Wizard learns, prepares and casts Fly on a wingless companion; the companion stays on the floor until the Fly command takes off | Yes: Flight alone `20261219T043748Z` (46 frames), Call of the Wild `20261219T044204Z` (43 frames) |
-| `s13-demo-resume-and-descent.gif` | After a cold restart: resumed at 2.5 m on the same spell, the pass under the chandelier, the spell's end and the controlled descent, the companion landing | Yes: Flight alone `20261219T043845Z` (47 frames), Call of the Wild `20261219T044322Z` (46 frames) |
-| A separate dispel | A Dispel Magic ending the spell in flight and the controlled descent that follows | **Not recorded yet.** The dispel is measured natively (`s13-fly-descent-open`, forced dice, both stacks) but no clip is captured. Next action: add a captioned clip to the dispel cell of `s13-fly-descent-open` and requalify that cell |
-
-Owner observations that no clip or run replaces: physical keyboard, mouse and controller delivery, the real Ctrl cursor flashing, the Shift step, the first visible frame and pose.
+The unattended practice window does not establish physical keyboard, controller or mouse delivery, Ctrl flashing, pose or first visible frame. These are owner checks.

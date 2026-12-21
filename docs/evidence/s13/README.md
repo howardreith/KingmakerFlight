@@ -1,6 +1,6 @@
 # Sprint 13 · Fly for a companion without Wings
 
-PF1's Fly spell (Sorcerer/Wizard 3, harmless touch, 1 minute per caster level, dispellable) lets its recipient fly with Flight, without Wings. The work is in four stacked drafts, each reviewed independently by Codex through the agent-review controller. This page summarizes the sprint; each stage's page has its runs and receipts.
+For the integrated laboratory build see [closeout and measured limits](CLOSEOUT.md), [attempts](qualification.json) and [practice](PRACTICE.md). The four original drafts below are the historical basis of the work. Their review histories and candidate counts are separate from the integrated qualification.
 
 | Stage | Draft | What it delivers | Results |
 |---|---|---|---|
@@ -23,7 +23,7 @@ PF1's Fly spell (Sorcerer/Wizard 3, harmless touch, 1 minute per caster level, d
 
 **Boundary.** Spell flight is admitted only in an authorized lab run (`FlySpell.FlightAdmitted`). In ordinary play Call of the Wild's Fly stays an ordinary spell; admitting it is the owner's decision.
 
-## Reviews
+## Historical review notes for the predecessor drafts
 
 Codex (gpt-6.3-astra, max effort) reviewed each draft independently through the agent-review controller; each round's report, findings and dispositions are archived on its draft.
 
@@ -34,7 +34,9 @@ Codex (gpt-6.3-astra, max effort) reviewed each draft independently through the 
 | C (#38) | 7 reviewed, round 8 in review | changes required at round 7 (verdict-only items left) | Rounds 2-6: the move stops at the removal; every player order, the aim, the Wings action and the Fly command refuse with the descent's reason first, across unpaused presses too; contact only for the floor's own clearance with a verified landing; the outcome from the controller's own release; preceding-delta timing; ownership-aware harness. Rounds 7-8: flight identity over the owned interval and the toolbar cell's own cast (verdicts only) |
 | D (#39) | 2 reviewed (round 2 recorded as blocked by the clock, then resumed); round 3 with this summary | changes required at round 1 | Round 2: the resumed effect's own cast verified, an overloaded recipient not resumed; substantive verdicts and teardown. Round 3: archive-level save checks (R1-F3), one valid-cast rule for flying and resuming, Pro's W1 wrong-icon hold fixed, the Fly controls on both stacks (R1-F7), the spell's combined-order overcharge found and fixed, Stage C's rounds 4-6 merged, the whole sprint requalified on one build (R1-F6, R1-F8) |
 
-## Qualification
+## Historical qualification for candidate 3
+
+See [the receipt reconciliation](CLOSEOUT.md#historical-count) for corrections to the original total.
 
 The candidate build (Stage D `3f0d7c0`, tested source `4713e6f`: Stage C round 6 and Stage D round 3; product DLL `d6bcf61a…`, harness `0378c57d…`, Info.json `e5bc860d…`, version 0.1.3) ran every scenario of the sprint and the regressions on both stacks:
 

@@ -593,7 +593,15 @@ namespace KingmakerFlight.RuntimeHarness
             dispel["dice"] = "test setup: forced dice, 1 for the first Dispel Magic, 20 for the second";
             var attempts = new JArray();
             dispel["attempts"] = attempts;
-            yield return WatchDescent(a, dispel, false, DispelAttempts(a, wizard, attempts));
+            Focus(a);
+            StartDemoClip("Fly at 6 m | Dispel Magic | forced rolls 1 and 20");
+            try
+            {
+                yield return WatchDescent(a, dispel, false, DispelAttempts(a, wizard, attempts));
+                DemoCaption.Text = "After dispel | check the landing and the Fly icon";
+                yield return Seconds(0.6f);
+            }
+            finally { StopDemoClip("s13-demo-dispel", dispel); }
             Check("fly descent dispel: a failed Dispel Magic rule on the bound effect leaves the flight as it was (its token and height); the successful one, classified Dispelled for that exact effect, starts the same descent to the ground",
                 DispelHeld(dispel, a, wizard) && TraceHeld(dispel, "Dispelled"), dispel);
 
@@ -710,8 +718,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["effect"] = ObservedFlyEffects(a).FirstOrDefault();
             ClaimCondition(a, UnitCondition.Frightened, "fearOutOfCombat", c);
             for (float w = 0f; w < 1f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
-            PropertyInfo panicked = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            c["panicSetByHarness"] = ClaimPanic(a, "panicOutOfCombat", c);
+            c["panicSetByHarness"] = false;
 
             c["panicked"] = a.Descriptor.State.IsPanicked;
             c["directlyControllable"] = a.IsDirectlyControllable;
@@ -729,7 +736,6 @@ namespace KingmakerFlight.RuntimeHarness
             int ticks = 0;
             for (float w = 0f; w < 2f && fear != null && shouldTick != null && tick != null && !(a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving); w += 0.05f)
             {
-                if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
                 try
                 {
                     if (ticks == 0) c["shouldTick"] = (bool)shouldTick.Invoke(fear, new object[] { a });
@@ -751,14 +757,11 @@ namespace KingmakerFlight.RuntimeHarness
             c["movingBeforeRemoval"] = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
             c["movedBeforeRemoval"] = (a.Position - from).To2D().magnitude;
             if (!(bool)c["movingBeforeRemoval"]) c["noCompulsoryMove"] = "no compulsory move could be started: the game's fear controller issued no move out of combat";
-            if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
             c["panickedAtRemoval"] = a.Descriptor.State.IsPanicked;
             c["directlyControllableAtRemoval"] = a.IsDirectlyControllable;
             c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
             for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f)
             {
-                // The panic state held until the removal, as the fear controller holds it (test setup, recorded).
-                if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
                 yield return null;
             }
             c["descending"] = product.FlyDescending(a);
@@ -774,7 +777,6 @@ namespace KingmakerFlight.RuntimeHarness
             c["last"] = product.FlyDescentLast;
             // The diagnostic's own changes undone through their claims (a failed undo stays for teardown); the game's own
             // commands are left alone (the harness issued none).
-            Retire("panicOutOfCombat", c);
             Retire("fearOutOfCombat", c);
             yield return Seconds(0.5f);
             c["directlyControllableAfter"] = a.IsDirectlyControllable;
@@ -1206,33 +1208,19 @@ namespace KingmakerFlight.RuntimeHarness
         /// Test setup: adds <paramref name="condition"/> to the unit only if it does not already have it (whatever it had
         /// is never touched), with a cleanup claim that removes exactly the one the harness added. False: not claimed.
         /// </summary>
-        /// <summary>
-        /// The panic state set as the game's fear controller sets it (test setup), as a claim: a state already present is
-        /// recorded and left alone; one the harness set is undone through its cleanup (a failed undo stays for teardown).
-        /// </summary>
-        private bool ClaimPanic(UnitEntityData unit, string key, JObject into)
-        {
-            bool had = unit.Descriptor.State.IsPanicked;
-            into[key + "PresentBefore"] = had;
-            MethodInfo set = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetSetMethod(true);
-            if (had || set == null) return false;
-            set.Invoke(unit.Descriptor.State, new object[] { true });
-            var claim = new KeyValuePair<string, Action>(key, () => set.Invoke(unit.Descriptor.State, new object[] { false }));
-            scenarioCleanups.Add(claim);
-            claims[key] = claim;
-            return true;
-        }
-
         private bool ClaimCondition(UnitEntityData unit, UnitCondition condition, string key, JObject into)
         {
             bool had = unit.Descriptor.State.HasCondition(condition);
             into[key + "PresentBefore"] = had;
-            if (had) return false;
-            unit.Descriptor.State.AddCondition(condition);
-            var claim = new KeyValuePair<string, Action>(key, () => unit.Descriptor.State.RemoveCondition(condition));
-            scenarioCleanups.Add(claim);
-            claims[key] = claim;
-            return true;
+            var state = unit.Descriptor.State;
+            return ScenarioChecks.AcquireCondition(had, state.HasConditionImmunity(condition),
+                () => ReferenceEquals(unit.Descriptor.State, state), () => state.HasCondition(condition),
+                () => state.AddCondition(condition), () => state.RemoveCondition(condition), undo =>
+                {
+                    var claim = new KeyValuePair<string, Action>(key, undo);
+                    scenarioCleanups.Add(claim);
+                    claims[key] = claim;
+                });
         }
 
         /// <summary>
@@ -1308,6 +1296,7 @@ namespace KingmakerFlight.RuntimeHarness
                     };
                     int before = log.Rules.Count;
                     // The die stays forced until the cast's rule has resolved (the cast command resolves frames later).
+                    DemoCaption.Text = i == 0 ? "First cast | forced roll 1" : "Second cast | forced roll 20";
                     ForcedDice.Always = dice[i];
                     JObject cast = Cast(wizard, a, "DispelMagicTarget");
                     attempt["cast"] = cast;
@@ -1319,6 +1308,7 @@ namespace KingmakerFlight.RuntimeHarness
                     attempt["boundRule"] = bound;
                     attempt["success"] = bound != null && (bool?)bound["success"] == true;
                     attempt["descendingAfter"] = product.FlyDescending(a);
+                    DemoCaption.Text = (bool)attempt["descendingAfter"] ? "Dispelled | descending at 3.048 m/s" : "Check the height after the first cast";
                     attempt["reportAfter"] = product.FlyDescentLast;
                     if (!(bool)attempt["success"])
                     {
@@ -1361,11 +1351,20 @@ namespace KingmakerFlight.RuntimeHarness
         {
             TurnController live = CurrentTurn;
             bool own = live != null && live.Unit == a;
+            // CombatAction.CanUse includes hover predictions. Read both the
+            // unit's action economy and the non-predicted ability state.
+            string prediction = live?.ActionsStates.Standard.PredictionState.ToString();
+            bool usable = own && live.ActionsStates.Standard.CanUseAbility;
+            float cooldown = a.CombatState.Cooldown.StandardAction;
+            bool hasStandard = own && a.HasStandardAction();
             return new JObject
             {
                 ["turn"] = live == null ? -1 : product.TurnSerialOf(live), ["sameTurn"] = ReferenceEquals(live, turn), ["ownTurn"] = own,
                 ["remainingSeconds"] = own ? live.GetRemainingTime() : -1f, ["moveCooldown"] = a.CombatState.Cooldown.MoveAction,
-                ["standard"] = own && live.ActionsStates.Standard.CanUse, ["move"] = own && live.ActionsStates.Move.CanUse,
+                ["standard"] = ScenarioChecks.StandardRetained(hasStandard, usable, cooldown, prediction),
+                ["hasStandard"] = hasStandard, ["canUseAbility"] = usable, ["standardCooldown"] = cooldown,
+                ["standardPrediction"] = prediction, ["previewAvailable"] = own && live.ActionsStates.Standard.CanUse,
+                ["move"] = own && live.ActionsStates.Move.CanUse,
                 ["settlements"] = product.Settlements, ["lastSettlement"] = product.LastSettlement,
                 ["position"] = new JArray(Math.Round(a.Position.x, 4), Math.Round(a.Position.z, 4)),
             };
@@ -1500,7 +1499,7 @@ namespace KingmakerFlight.RuntimeHarness
                 (int)s["settlements"] - (int)b1["settlements"] == 1 && (int)l["settlements"] == (int)s["settlements"] && (string)l["lastSettlement"] == (string)s["lastSettlement"]
                 && (float)order["spentMetres"] > 0f && (float)order["spentMetres"] <= quoted + 0.01f
                 && Math.Abs((float)l["remainingSeconds"] - (float)s["remainingSeconds"]) < 0.0005f && Math.Abs((float)l["moveCooldown"] - (float)s["moveCooldown"]) < 0.0005f
-                && (bool)b0["standard"] && (bool)s["standard"] && (bool)l["standard"] && (long)b0["turn"] == (long)l["turn"] && (bool)l["sameTurn"], order);
+                && (bool)b0["standard"] && (bool)b1["standard"] && (bool)s["standard"] && (bool)l["standard"] && (long)b0["turn"] == (long)l["turn"] && (bool)l["sameTurn"], order);
             Check("fly descent turn dispel descent: on the flyer's own turn (the game's clock still) it drifts straight down at 60 ft per 6 s of the turn's game time to the ground",
                 TraceHeld(dispelDescent, "Dispelled") && (bool)order["clockStill"] && (bool)order["turnStillFlyers"], dispelDescent);
 
@@ -1595,7 +1594,7 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < seconds; w += Time.unscaledDeltaTime)
             {
                 perFrame?.Invoke();
-                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                if (Game.Instance.IsPaused) break;
                 TurnController live = CurrentTurn;
                 if (live != null && TurnBasedReady() && (live.Status == TurnController.TurnStatus.Preparing || live.Status == TurnController.TurnStatus.Acting))
                 {
@@ -1614,7 +1613,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// Codex R9-F1 of stage C: a compulsory move already underway when the bound effect ends is neither interrupted nor
         /// stopped by the descent, which still lowers the flyer to the ground. In native turn-based combat: on the flyer's turn
         /// the Wizard's Fly is cast again by the game's cast rule, the flyer takes off by its command and climbs to 3 m, and is
-        /// made frightened (the game's Frightened condition; its panic state set as the fear controller sets it and held:
+        /// made frightened (the game owns panic throughout, only the Frightened condition is added as
         /// test setup); its turn is ended. On its next turn the game's own AI acts for the frightened flyer (the harness
         /// issues no move); once it is moving the game's dispel rule removes the effect (its check skipped: test setup) and
         /// the move goes on. A diagnostic record (no check): when the game makes no move, the record says so.
@@ -1630,12 +1629,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return NextFlyerTurn(a, 60f, t => turn = t);
             c["setupTurn"] = turn != null;
             if (turn == null) { c["noCompulsoryMove"] = "no compulsory move could be started: the flyer's turn did not come"; }
-            PropertyInfo panicked = typeof(UnitState).GetProperty("IsPanicked", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             c["panicSetByHarness"] = false;
-            Action hold = () =>
-            {
-                if ((bool)c["panicSetByHarness"] && !a.Descriptor.State.IsPanicked) panicked.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
-            };
             if (turn != null)
             {
                 Select(a);
@@ -1653,21 +1647,19 @@ namespace KingmakerFlight.RuntimeHarness
                 c["height"] = product.OwnedAltitude(a);
                 ClaimCondition(a, UnitCondition.Frightened, "fearInTurn", c);
                 yield return Seconds(0.3f);
-                c["panicSetByHarness"] = ClaimPanic(a, "panicInTurn", c);
 
                 c["panicked"] = a.Descriptor.State.IsPanicked;
                 c["directlyControllable"] = a.IsDirectlyControllable;
                 yield return EndTurn(turn);
                 TurnController fleeTurn = null;
-                yield return NextFlyerTurn(a, 60f, t => fleeTurn = t, hold);
+                yield return NextFlyerTurn(a, 60f, t => fleeTurn = t);
                 c["fleeTurn"] = fleeTurn != null;
                 Vector3 from = a.Position;
                 int kept = product.FlyDescentCompulsoryMovesKept, refused = product.FlyDescentMovesRefused;
                 bool moving = false;
                 for (float w = 0f; w < 8f && fleeTurn != null && !moving; w += 0.05f)
                 {
-                    hold();
-                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    if (Game.Instance.IsPaused) break;
                     moving = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving && (a.Position - from).To2D().magnitude > 0.3f;
                     if (!moving) yield return Seconds(0.05f);
                 }
@@ -1676,7 +1668,6 @@ namespace KingmakerFlight.RuntimeHarness
                 c["movedBeforeRemoval"] = (a.Position - from).To2D().magnitude;
                 c["commandsEmptyAtRemoval"] = a.Commands.Empty;
                 if (!moving) c["noCompulsoryMove"] = "no compulsory move could be started: the game's AI made no move for the frightened flyer on its turn";
-                hold();
                 c["panickedAtRemoval"] = a.Descriptor.State.IsPanicked;
                 c["directlyControllableAtRemoval"] = a.IsDirectlyControllable;
                 Buff effect = FlyBuffOn(a);
@@ -1690,13 +1681,12 @@ namespace KingmakerFlight.RuntimeHarness
                 c["movingAfterRemoval"] = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
                 c["compulsoryKept"] = product.FlyDescentCompulsoryMovesKept - kept;
                 c["movesRefused"] = product.FlyDescentMovesRefused - refused;
-                for (float w = 0f; w < 5f && (product.FlyDescending(a) || product.OwnedAltitude(a) != null); w += 0.05f) { hold(); yield return Seconds(0.05f); }
+                for (float w = 0f; w < 5f && (product.FlyDescending(a) || product.OwnedAltitude(a) != null); w += 0.05f) yield return Seconds(0.05f);
                 yield return Seconds(0.3f);
                 c["landed"] = product.OwnedAltitude(a) == null;
                 c["last"] = product.FlyDescentLast;
                 // The diagnostic's own changes undone through their claims (a failed undo stays for teardown); the game's own
                 // commands are left alone (the harness issued none).
-                Retire("panicInTurn", c);
                 Retire("fearInTurn", c);
                 LandIfHeld(a);
                 if (fleeTurn != null && ReferenceEquals(CurrentTurn, fleeTurn)) yield return EndTurn(fleeTurn);

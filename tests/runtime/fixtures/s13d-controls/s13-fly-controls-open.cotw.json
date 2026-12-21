@@ -18,8 +18,8 @@
     "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
     "loadedLocation": "<path>",
     "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
-    "loadedMvid": "u4",
-    "stagedMvid": "u4",
+    "loadedMvid": "u6",
+    "stagedMvid": "u6",
     "matchesReceipt": true
    }
   ],
@@ -27,7 +27,7 @@
  },
  "product": {
   "version": "0.1.3",
-  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "assemblySha256": "8899a00430e857e3729402a9a216b125589e7f2d7e2468e5db91313a6543edfc",
   "active": true,
   "destinationControlsAtLoad": false,
   "pilotAtLoad": false,
@@ -70,7 +70,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.2,
+        "t": 1.1,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -80,27 +80,17 @@
         "dialog": null
        },
        {
-        "t": 4.3,
-        "area": null,
-        "mode": "None",
-        "loading": true,
-        "loadingScreen": true,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 7.3,
+        "t": 4.2,
         "area": "ThornRiverCamp",
         "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
+        "loading": true,
+        "loadingScreen": true,
         "mainView": true,
         "paused": false,
         "dialog": null
        },
        {
-        "t": 10.3,
+        "t": 7.2,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -207,9 +197,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.707725167,
-      "modelBoundsMaxY": 2.73212624,
-      "modelLowestAboveSurface": -0.144916773
+      "modelBoundsMinY": 0.7149843,
+      "modelBoundsMaxY": 2.73383284,
+      "modelLowestAboveSurface": -0.137657642
      },
      "ally": {
       "unit": "Baron",
@@ -238,15 +228,24 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.7033286,
-      "modelBoundsMaxY": 2.66806173,
-      "modelLowestAboveSurface": -0.130554676
+      "modelBoundsMinY": 0.6983541,
+      "modelBoundsMaxY": 2.665832,
+      "modelLowestAboveSurface": -0.13552916
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
       "Flight Tester",
       "Baron"
      ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Moderate",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
     }
    }
   },
@@ -304,18 +303,19 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u5|5|299.173|True|False|True|True|-251827200"
+      "CallOfTheWild|FlyBuff|u7|5|299.12|True|False|True|True|-448114432"
      ],
      "slotsLeft": 0
     },
     "wizardSlotsLeft": 0,
-    "caster": "u5",
+    "caster": "u7",
     "recipient": "u1",
     "effects": [
-     "CallOfTheWild|FlyBuff|u5|5|299.173|True|False|True|True|-251827200"
+     "CallOfTheWild|FlyBuff|u7|5|299.12|True|False|True|True|-448114432"
     ],
     "grantedWings": 0,
-    "groundedAfterCast": true
+    "groundedAfterCast": true,
+    "dRound": 4
    }
   },
   {
@@ -332,7 +332,9 @@
     "enterFree": true,
     "ordersAfterEnter": 0,
     "rolls": 0,
-    "escapeFree": true
+    "escapeFree": true,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -353,12 +355,14 @@
     "deliberatePreview": "refused",
     "deliberateLabel": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
     "markerEnd": "the order is over",
-    "error": 0.0346830934,
+    "error": 0.0352991149,
     "altitude": 0.5,
     "orders": 1,
     "moves": 1,
-    "frames": 24,
-    "bytes": 1516691
+    "frames": 29,
+    "bytes": 1822693,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -368,7 +372,9 @@
     "freshTarget": 1.5,
     "sequence": "VerticalOnly",
     "neutral": "neutral",
-    "hint": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust"
+    "hint": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -380,7 +386,9 @@
     "up": 1.5,
     "down": 0.5,
     "commands": 2,
-    "enabledAfter": true
+    "enabledAfter": true,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -477,13 +485,17 @@
     "expectedText": "Est. left 26.2 ft",
     "nativeSubmitAllowedOnHover": true,
     "doubleClick": true,
+    "end": 0.5,
+    "lastOrder": "Flight Tester|MoveOnly|arrived.",
     "available": 12.0,
-    "spent": 4.07947731,
-    "nativeWalkDebit": 4.0794816,
+    "spent": 4.124239,
+    "nativeWalkDebit": 4.1242404,
     "travel": 4.0,
-    "remaining": 7.92052269,
+    "remaining": 7.875761,
     "committed": 1,
-    "moves": 1
+    "moves": 1,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -500,12 +512,16 @@
     "label": "1.5 m · Cost 6.6 ft · Left 32.8 ft",
     "forecastMetres": 10.0,
     "expectedText": "Left 32.8 ft",
+    "approved": true,
+    "end": 1.5,
     "flightOwnedSubmit": true,
     "spent": 2.0,
     "remaining": 10.0,
     "rolled": 0,
     "moves": 0,
-    "committed": 1
+    "committed": 1,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -536,13 +552,21 @@
      -4.386318
     ],
     "enterFrame": 15,
-    "frames": 39,
-    "bytes": 2982687,
+    "approved": true,
+    "frames": 42,
+    "bytes": 3150443,
     "endpointError": 0.0,
-    "spent": 8.000009,
+    "spent": 8.000011,
+    "available": 12.0,
+    "remaining": 3.99998856,
+    "settled": 1,
+    "lastOrder": "Flight Tester|Diagonal|arrived at 1.5 m.",
+    "end": 1.5,
     "orders": 1,
     "moves": 1,
-    "receipt": "walked=6.1038 route=6.0000 base=8.0000 extra=2.0000 charged=1.8962 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled"
+    "receipt": "walked=5.9696 route=6.0000 base=8.0000 extra=2.0000 charged=2.0000 arrivalWalk=0.0304 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -555,28 +579,36 @@
     "latchedAcrossInjectedGroundChangeJitterAndUi": true,
     "available": 12.0,
     "previewSpend": 0.0,
-    "actualCameraPanPixels": 270.6755,
+    "actualCameraPanPixels": 269.3221,
     "columnRetainedDuringCameraPan": true,
     "nativeZoomAllowedPlainWheel": true,
     "nativeZoomBlockedCtrlWheel": true,
     "label": "1.5 m · Cost 26.2 ft · Est. left 13.1 ft",
     "forecastMetres": 4.0,
     "expectedText": "Est. left 13.1 ft",
-    "spent": 8.000006,
-    "remaining": 3.99999428,
+    "approved": true,
+    "end": 1.5,
+    "lastOrder": "Flight Tester|Diagonal|arrived at 1.5 m.",
+    "endpointError": 0.0,
+    "spent": 8.000011,
+    "remaining": 3.99998856,
     "committed": 1,
     "moves": 1,
     "settled": 1,
-    "receipt": "walked=5.9598 route=6.0000 base=8.0000 extra=2.0000 charged=2.0000 arrivalWalk=0.0402 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled"
+    "receipt": "walked=6.1642 route=6.0000 base=8.0000 extra=2.0000 charged=1.8358 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
    "name": "destination film: rendered level, toolbar vertical, retained height preview and combined flight",
    "passed": true,
    "data": {
-    "frames": 56,
-    "bytes": 4431182,
-    "failure": null
+    "frames": 74,
+    "bytes": 5875285,
+    "failure": null,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -592,7 +624,9 @@
     "commits": 0,
     "rolls": 0,
     "moves": 0,
-    "remaining": 12.0
+    "remaining": 12.0,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -601,7 +635,9 @@
    "data": {
     "shiftPassed": true,
     "uiPassed": true,
-    "otherHitPassed": true
+    "otherHitPassed": true,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -611,10 +647,12 @@
     "label": "0.5 m · Cost 13.1 ft · Est. left 26.2 ft",
     "budget": 12.0,
     "changedBudget": 0.09999971,
-    "delay": 0.098526,
+    "delay": 0.06349182,
     "refused": "Flight Tester: cannot fly there: not enough movement left: 13.1 ft needed, 0.3 ft left.",
     "after": 0.09999971,
-    "waiting": true
+    "waiting": true,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -630,7 +668,9 @@
      "afterGeneration": 0,
      "commits": 0,
      "moves": 0,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
     {
      "transition": "selection",
@@ -641,7 +681,9 @@
      "afterGeneration": 0,
      "commits": 0,
      "moves": 0,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
     {
      "transition": "inventory",
@@ -656,7 +698,9 @@
      "afterGeneration": 0,
      "commits": 0,
      "moves": 0,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
     {
      "transition": "ability targeting",
@@ -667,7 +711,9 @@
      "afterGeneration": 0,
      "commits": 0,
      "moves": 0,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     }
    ]
   },
@@ -676,18 +722,18 @@
    "passed": true,
    "data": {
     "floorFound": true,
-    "requestedStepMetres": 1.389105,
+    "requestedStepMetres": 1.38918233,
     "engineStepLimitMetres": 2.286,
     "stepAvailableAtStart": true,
     "stepHandler": "ClickGroundHandler",
     "sameTurnOnClick": true,
     "stepModeOnClick": true,
-    "nativePredictionError": 5.820539e-06,
-    "metresFromStepPoint": 5.820539e-06,
+    "nativePredictionError": 7.44843464e-06,
+    "metresFromStepPoint": 7.44843464e-06,
     "nativeStepMode": true,
     "stepPassed": true,
-    "stepTravel": 1.389104,
-    "nativeStepMetres": 1.46304,
+    "stepTravel": 1.38918161,
+    "nativeStepMetres": 1.41626239,
     "editedAfterStep": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
     "editedDistance": 3.0,
     "afterStepRestrictionHeld": true,
@@ -696,7 +742,9 @@
     "attackPassed": true,
     "nativeHandled": true,
     "attackCommand": true,
-    "flightCommits": 0
+    "flightCommits": 0,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -783,18 +831,18 @@
     "inputTier": "product input injection; native movement and real turn debits; physical input unobserved",
     "nativeHandover": {
      "floorFound": true,
-     "requestedStepMetres": 1.389105,
+     "requestedStepMetres": 1.38918233,
      "engineStepLimitMetres": 2.286,
      "stepAvailableAtStart": true,
      "stepHandler": "ClickGroundHandler",
      "sameTurnOnClick": true,
      "stepModeOnClick": true,
-     "nativePredictionError": 5.820539e-06,
-     "metresFromStepPoint": 5.820539e-06,
+     "nativePredictionError": 7.44843464e-06,
+     "metresFromStepPoint": 7.44843464e-06,
      "nativeStepMode": true,
      "stepPassed": true,
-     "stepTravel": 1.389104,
-     "nativeStepMetres": 1.46304,
+     "stepTravel": 1.38918161,
+     "nativeStepMetres": 1.41626239,
      "editedAfterStep": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
      "editedDistance": 3.0,
      "afterStepRestrictionHeld": true,
@@ -803,10 +851,14 @@
      "attackPassed": true,
      "nativeHandled": true,
      "attackCommand": true,
-     "flightCommits": 0
+     "flightCommits": 0,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
-    "injectedReads": 1309,
-    "gameReads": 0
+    "injectedReads": 1541,
+    "gameReads": 0,
+    "unit": "u1",
+    "effectInstance": "-448114432"
    }
   },
   {
@@ -818,14 +870,14 @@
      "pilot": false,
      "from": 2.5,
      "origin": [
-      -4.280216,
-      0.5901203,
-      1.75000012
+      -10.8822327,
+      0.6467073,
+      8.271042
      ],
      "point": [
-      -4.280216,
-      0.5901203,
-      -2.25
+      -10.8822327,
+      0.6467073,
+      4.271042
      ],
      "pointDistance": 4.0,
      "incomingHeading": null,
@@ -861,7 +913,9 @@
      "moves": 0,
      "rolls": 0,
      "bendFree": true,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
     {
      "name": "4 m forward and 2 m up",
@@ -911,7 +965,9 @@
      "moves": 0,
      "rolls": 0,
      "bendFree": true,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
     {
      "name": "2 m straight up",
@@ -949,7 +1005,9 @@
      "moves": 0,
      "rolls": 0,
      "bendFree": true,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
     {
      "name": "4 m straight down",
@@ -987,7 +1045,9 @@
      "moves": 0,
      "rolls": 0,
      "bendFree": true,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
     {
      "name": "4 m forward and 2 m down",
@@ -1037,7 +1097,9 @@
      "moves": 0,
      "rolls": 0,
      "bendFree": true,
-     "passed": true
+     "passed": true,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     }
    ]
   },
@@ -1047,10 +1109,12 @@
    "data": {
     "takeoffs": [
      {
-      "frame": 1234,
+      "frame": 1371,
       "unit": "Flight Tester",
       "activeSource": "FlyBuff",
       "boundSource": "FlyBuff",
+      "recipientId": "u1",
+      "effectInstance": "-448114432",
       "binding": "bound",
       "activeIsBoundInstance": true,
       "activeOwnedByFlyer": true,
@@ -1066,7 +1130,7 @@
     "allowUnsourcedFlight": false,
     "probeFailure": null,
     "airborneSamples": {
-     "bound": 2130,
+     "bound": 2470,
      "lost": 0,
      "foreign": 0,
      "substituted": 0,
@@ -1104,9 +1168,9 @@
     3.3526,
     1.6137
    ],
-   "modelBoundsMinY": 3.13486,
-   "modelBoundsMaxY": 5.39115953,
-   "modelLowestAboveSurface": 2.282218
+   "modelBoundsMinY": 3.09072161,
+   "modelBoundsMaxY": 5.367429,
+   "modelLowestAboveSurface": 2.23807955
   },
   "restoreScreenEdgeScrolling": "done",
   "landBody-wizard": "done",
@@ -1183,79 +1247,105 @@
     0.8526,
     1.6137
    ],
-   "modelBoundsMinY": 0.7612668,
-   "modelBoundsMaxY": 2.89115977,
-   "modelLowestAboveSurface": -0.09137511
+   "modelBoundsMinY": 0.7518101,
+   "modelBoundsMaxY": 2.8674283,
+   "modelLowestAboveSurface": -0.100831866
   },
   "productRecords": 0,
   "grounded": true,
   "productEvents": [
-   "06:18:06.757 takeoff u1 altitude=0.5",
-   "06:18:15.086 altitude u1 altitude=1.5",
-   "06:18:16.092 altitude u1 altitude=0.5",
-   "06:18:19.560 altitude u1 altitude=3",
-   "06:18:27.411 altitude u1 altitude=0.5",
-   "06:18:36.958 altitude u1 altitude=1.5",
-   "06:18:38.380 altitude u1 altitude=0.5",
-   "06:18:46.175 altitude u1 altitude=0.537",
-   "06:18:46.211 altitude u1 altitude=0.578",
-   "06:18:46.335 altitude u1 altitude=0.615",
-   "06:18:46.369 altitude u1 altitude=0.656",
-   "06:18:46.488 altitude u1 altitude=0.692",
-   "06:18:46.523 altitude u1 altitude=0.732",
-   "06:18:46.638 altitude u1 altitude=0.769",
-   "06:18:46.678 altitude u1 altitude=0.81",
-   "06:18:46.908 altitude u1 altitude=0.85",
-   "06:18:46.948 altitude u1 altitude=0.891",
-   "06:18:47.063 altitude u1 altitude=0.932",
-   "06:18:47.100 altitude u1 altitude=0.972",
-   "06:18:47.208 altitude u1 altitude=1.01",
-   "06:18:47.247 altitude u1 altitude=1.05",
-   "06:18:47.364 altitude u1 altitude=1.089",
-   "06:18:47.401 altitude u1 altitude=1.13",
-   "06:18:47.511 altitude u1 altitude=1.167",
-   "06:18:47.546 altitude u1 altitude=1.208",
-   "06:18:47.666 altitude u1 altitude=1.245",
-   "06:18:47.700 altitude u1 altitude=1.285",
-   "06:18:47.819 altitude u1 altitude=1.322",
-   "06:18:47.855 altitude u1 altitude=1.362",
-   "06:18:47.967 altitude u1 altitude=1.399",
-   "06:18:48.004 altitude u1 altitude=1.44",
-   "06:18:48.112 altitude u1 altitude=1.477",
-   "06:18:48.147 altitude u1 altitude=1.5",
-   "06:18:51.154 altitude u1 altitude=0.5",
-   "06:18:58.074 altitude u1 altitude=0.541",
-   "06:18:58.201 altitude u1 altitude=0.581",
-   "06:18:58.235 altitude u1 altitude=0.622",
-   "06:18:58.364 altitude u1 altitude=0.657",
-   "06:18:58.401 altitude u1 altitude=0.698",
-   "06:18:58.511 altitude u1 altitude=0.736",
-   "06:18:58.549 altitude u1 altitude=0.776",
-   "06:18:58.666 altitude u1 altitude=0.816",
-   "06:18:58.702 altitude u1 altitude=0.857",
-   "06:18:58.812 altitude u1 altitude=0.894",
-   "06:18:58.847 altitude u1 altitude=0.934",
-   "06:18:58.956 altitude u1 altitude=0.971",
-   "06:18:58.994 altitude u1 altitude=1.011",
-   "06:18:59.617 altitude u1 altitude=1.051",
-   "06:18:59.656 altitude u1 altitude=1.091",
-   "06:18:59.763 altitude u1 altitude=1.13",
-   "06:18:59.803 altitude u1 altitude=1.171",
-   "06:18:59.919 altitude u1 altitude=1.211",
-   "06:18:59.955 altitude u1 altitude=1.252",
-   "06:19:00.071 altitude u1 altitude=1.29",
-   "06:19:00.112 altitude u1 altitude=1.331",
-   "06:19:00.225 altitude u1 altitude=1.372",
-   "06:19:00.265 altitude u1 altitude=1.412",
-   "06:19:00.371 altitude u1 altitude=1.453",
-   "06:19:00.407 altitude u1 altitude=1.5",
-   "06:19:03.548 altitude u1 altitude=0.5",
-   "06:19:37.778 altitude u1 altitude=2.5",
-   "06:19:41.462 altitude u1 altitude=0.5",
-   "06:19:46.773 altitude u1 altitude=4.5",
-   "06:19:49.785 altitude u1 altitude=0.5",
-   "06:19:52.157 altitude u1 altitude=2.5",
-   "06:19:55.524 released u1 altitude=0 (Landed)"
+   "05:14:40.010 takeoff u1 altitude=0.5",
+   "05:14:48.225 altitude u1 altitude=1.5",
+   "05:14:49.221 altitude u1 altitude=0.5",
+   "05:14:52.732 altitude u1 altitude=3",
+   "05:15:00.555 altitude u1 altitude=0.5",
+   "05:15:09.644 altitude u1 altitude=1.5",
+   "05:15:10.736 altitude u1 altitude=0.5",
+   "05:15:18.031 altitude u1 altitude=0.513",
+   "05:15:18.042 altitude u1 altitude=0.554",
+   "05:15:18.149 altitude u1 altitude=0.567",
+   "05:15:18.164 altitude u1 altitude=0.607",
+   "05:15:18.270 altitude u1 altitude=0.624",
+   "05:15:18.279 altitude u1 altitude=0.665",
+   "05:15:18.387 altitude u1 altitude=0.676",
+   "05:15:18.399 altitude u1 altitude=0.716",
+   "05:15:18.518 altitude u1 altitude=0.728",
+   "05:15:18.528 altitude u1 altitude=0.769",
+   "05:15:18.636 altitude u1 altitude=0.78",
+   "05:15:18.651 altitude u1 altitude=0.82",
+   "05:15:18.764 altitude u1 altitude=0.836",
+   "05:15:18.774 altitude u1 altitude=0.877",
+   "05:15:18.893 altitude u1 altitude=0.886",
+   "05:15:18.904 altitude u1 altitude=0.927",
+   "05:15:19.024 altitude u1 altitude=0.938",
+   "05:15:19.035 altitude u1 altitude=0.979",
+   "05:15:19.159 altitude u1 altitude=0.989",
+   "05:15:19.170 altitude u1 altitude=1.03",
+   "05:15:19.287 altitude u1 altitude=1.042",
+   "05:15:19.297 altitude u1 altitude=1.083",
+   "05:15:19.416 altitude u1 altitude=1.094",
+   "05:15:19.426 altitude u1 altitude=1.134",
+   "05:15:19.550 altitude u1 altitude=1.146",
+   "05:15:19.560 altitude u1 altitude=1.187",
+   "05:15:19.800 altitude u1 altitude=1.197",
+   "05:15:19.809 altitude u1 altitude=1.238",
+   "05:15:19.955 altitude u1 altitude=1.248",
+   "05:15:19.967 altitude u1 altitude=1.289",
+   "05:15:20.110 altitude u1 altitude=1.302",
+   "05:15:20.120 altitude u1 altitude=1.343",
+   "05:15:20.256 altitude u1 altitude=1.353",
+   "05:15:20.265 altitude u1 altitude=1.394",
+   "05:15:20.381 altitude u1 altitude=1.404",
+   "05:15:20.390 altitude u1 altitude=1.444",
+   "05:15:20.512 altitude u1 altitude=1.454",
+   "05:15:20.530 altitude u1 altitude=1.5",
+   "05:15:22.969 altitude u1 altitude=0.5",
+   "05:15:29.243 altitude u1 altitude=0.519",
+   "05:15:29.423 altitude u1 altitude=0.545",
+   "05:15:29.435 altitude u1 altitude=0.586",
+   "05:15:29.549 altitude u1 altitude=0.599",
+   "05:15:29.566 altitude u1 altitude=0.639",
+   "05:15:29.678 altitude u1 altitude=0.656",
+   "05:15:29.688 altitude u1 altitude=0.697",
+   "05:15:29.806 altitude u1 altitude=0.708",
+   "05:15:29.816 altitude u1 altitude=0.748",
+   "05:15:29.944 altitude u1 altitude=0.759",
+   "05:15:29.953 altitude u1 altitude=0.8",
+   "05:15:30.072 altitude u1 altitude=0.81",
+   "05:15:30.081 altitude u1 altitude=0.851",
+   "05:15:30.206 altitude u1 altitude=0.861",
+   "05:15:30.215 altitude u1 altitude=0.902",
+   "05:15:30.349 altitude u1 altitude=0.913",
+   "05:15:30.358 altitude u1 altitude=0.954",
+   "05:15:30.478 altitude u1 altitude=0.964",
+   "05:15:30.487 altitude u1 altitude=1.005",
+   "05:15:30.606 altitude u1 altitude=1.015",
+   "05:15:30.617 altitude u1 altitude=1.056",
+   "05:15:30.740 altitude u1 altitude=1.068",
+   "05:15:30.750 altitude u1 altitude=1.108",
+   "05:15:30.865 altitude u1 altitude=1.12",
+   "05:15:30.875 altitude u1 altitude=1.161",
+   "05:15:30.984 altitude u1 altitude=1.172",
+   "05:15:30.993 altitude u1 altitude=1.213",
+   "05:15:31.115 altitude u1 altitude=1.224",
+   "05:15:31.127 altitude u1 altitude=1.264",
+   "05:15:31.243 altitude u1 altitude=1.277",
+   "05:15:31.253 altitude u1 altitude=1.317",
+   "05:15:31.377 altitude u1 altitude=1.328",
+   "05:15:31.387 altitude u1 altitude=1.369",
+   "05:15:31.505 altitude u1 altitude=1.38",
+   "05:15:31.515 altitude u1 altitude=1.421",
+   "05:15:31.639 altitude u1 altitude=1.432",
+   "05:15:31.653 altitude u1 altitude=1.472",
+   "05:15:31.758 altitude u1 altitude=1.487",
+   "05:15:31.775 altitude u1 altitude=1.5",
+   "05:15:34.931 altitude u1 altitude=0.5",
+   "05:16:06.283 altitude u1 altitude=2.5",
+   "05:16:09.802 altitude u1 altitude=0.5",
+   "05:16:15.066 altitude u1 altitude=4.5",
+   "05:16:18.072 altitude u1 altitude=0.5",
+   "05:16:20.404 altitude u1 altitude=2.5",
+   "05:16:23.678 released u1 altitude=0 (Landed)"
   ]
  },
  "stages": [
@@ -1270,7 +1360,7 @@
       "modeBefore": "Default",
       "states": [
        {
-        "t": 1.2,
+        "t": 1.1,
         "area": null,
         "mode": "None",
         "loading": true,
@@ -1280,27 +1370,17 @@
         "dialog": null
        },
        {
-        "t": 4.3,
-        "area": null,
-        "mode": "None",
-        "loading": true,
-        "loadingScreen": true,
-        "mainView": true,
-        "paused": false,
-        "dialog": null
-       },
-       {
-        "t": 7.3,
+        "t": 4.2,
         "area": "ThornRiverCamp",
         "mode": "Default",
-        "loading": false,
-        "loadingScreen": false,
+        "loading": true,
+        "loadingScreen": true,
         "mainView": true,
         "paused": false,
         "dialog": null
        },
        {
-        "t": 10.3,
+        "t": 7.2,
         "area": "ThornRiverCamp",
         "mode": "Default",
         "loading": false,
@@ -1407,9 +1487,9 @@
        0.8526,
        1.6137
       ],
-      "modelBoundsMinY": 0.707725167,
-      "modelBoundsMaxY": 2.73212624,
-      "modelLowestAboveSurface": -0.144916773
+      "modelBoundsMinY": 0.7149843,
+      "modelBoundsMaxY": 2.73383284,
+      "modelLowestAboveSurface": -0.137657642
      },
      "ally": {
       "unit": "Baron",
@@ -1438,15 +1518,24 @@
        0.8339,
        1.6137
       ],
-      "modelBoundsMinY": 0.7033286,
-      "modelBoundsMaxY": 2.66806173,
-      "modelLowestAboveSurface": -0.130554676
+      "modelBoundsMinY": 0.6983541,
+      "modelBoundsMaxY": 2.665832,
+      "modelLowestAboveSurface": -0.13552916
      },
      "flyerFromSpot": 0.0,
      "partyInArea": [
       "Flight Tester",
       "Baron"
      ]
+    },
+    "weather": {
+     "label": "test setup: clear weather forced through the game's weather state and its weather-change event; remaining weather buffs removed",
+     "weatherBefore": "Moderate",
+     "actualBefore": "Clear",
+     "buffsBefore": [],
+     "weatherCleared": true,
+     "buffsRemoved": [],
+     "buffsAfter": []
     }
    }
   },
@@ -1503,18 +1592,19 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u5|5|299.173|True|False|True|True|-251827200"
+      "CallOfTheWild|FlyBuff|u7|5|299.12|True|False|True|True|-448114432"
      ],
      "slotsLeft": 0
     },
     "wizardSlotsLeft": 0,
-    "caster": "u5",
+    "caster": "u7",
     "recipient": "u1",
     "effects": [
-     "CallOfTheWild|FlyBuff|u5|5|299.173|True|False|True|True|-251827200"
+     "CallOfTheWild|FlyBuff|u7|5|299.12|True|False|True|True|-448114432"
     ],
     "grantedWings": 0,
-    "groundedAfterCast": true
+    "groundedAfterCast": true,
+    "dRound": 4
    }
   },
   {
@@ -1600,18 +1690,18 @@
     "inputTier": "product input injection; native movement and real turn debits; physical input unobserved",
     "nativeHandover": {
      "floorFound": true,
-     "requestedStepMetres": 1.389105,
+     "requestedStepMetres": 1.38918233,
      "engineStepLimitMetres": 2.286,
      "stepAvailableAtStart": true,
      "stepHandler": "ClickGroundHandler",
      "sameTurnOnClick": true,
      "stepModeOnClick": true,
-     "nativePredictionError": 5.820539e-06,
-     "metresFromStepPoint": 5.820539e-06,
+     "nativePredictionError": 7.44843464e-06,
+     "metresFromStepPoint": 7.44843464e-06,
      "nativeStepMode": true,
      "stepPassed": true,
-     "stepTravel": 1.389104,
-     "nativeStepMetres": 1.46304,
+     "stepTravel": 1.38918161,
+     "nativeStepMetres": 1.41626239,
      "editedAfterStep": "1.5 m · refused: after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)",
      "editedDistance": 3.0,
      "afterStepRestrictionHeld": true,
@@ -1620,24 +1710,28 @@
      "attackPassed": true,
      "nativeHandled": true,
      "attackCommand": true,
-     "flightCommits": 0
+     "flightCommits": 0,
+     "unit": "u1",
+     "effectInstance": "-448114432"
     },
-    "injectedReads": 1309,
+    "injectedReads": 1541,
     "gameReads": 0,
+    "unit": "u1",
+    "effectInstance": "-448114432",
     "priceTable": [
      {
       "name": "level 4 m",
       "pilot": false,
       "from": 2.5,
       "origin": [
-       -4.280216,
-       0.5901203,
-       1.75000012
+       -10.8822327,
+       0.6467073,
+       8.271042
       ],
       "point": [
-       -4.280216,
-       0.5901203,
-       -2.25
+       -10.8822327,
+       0.6467073,
+       4.271042
       ],
       "pointDistance": 4.0,
       "incomingHeading": null,
@@ -1673,7 +1767,9 @@
       "moves": 0,
       "rolls": 0,
       "bendFree": true,
-      "passed": true
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-448114432"
      },
      {
       "name": "4 m forward and 2 m up",
@@ -1723,7 +1819,9 @@
       "moves": 0,
       "rolls": 0,
       "bendFree": true,
-      "passed": true
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-448114432"
      },
      {
       "name": "2 m straight up",
@@ -1761,7 +1859,9 @@
       "moves": 0,
       "rolls": 0,
       "bendFree": true,
-      "passed": true
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-448114432"
      },
      {
       "name": "4 m straight down",
@@ -1799,7 +1899,9 @@
       "moves": 0,
       "rolls": 0,
       "bendFree": true,
-      "passed": true
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-448114432"
      },
      {
       "name": "4 m forward and 2 m down",
@@ -1849,7 +1951,9 @@
       "moves": 0,
       "rolls": 0,
       "bendFree": true,
-      "passed": true
+      "passed": true,
+      "unit": "u1",
+      "effectInstance": "-448114432"
      }
     ]
    }
@@ -1858,10 +1962,12 @@
  "flightSource": {
   "takeoffs": [
    {
-    "frame": 1234,
+    "frame": 1371,
     "unit": "Flight Tester",
     "activeSource": "FlyBuff",
     "boundSource": "FlyBuff",
+    "recipientId": "u1",
+    "effectInstance": "-448114432",
     "binding": "bound",
     "activeIsBoundInstance": true,
     "activeOwnedByFlyer": true,
@@ -1877,7 +1983,7 @@
   "allowUnsourcedFlight": false,
   "probeFailure": null,
   "airborneSamples": {
-   "bound": 2130,
+   "bound": 2470,
    "lost": 0,
    "foreign": 0,
    "substituted": 0,

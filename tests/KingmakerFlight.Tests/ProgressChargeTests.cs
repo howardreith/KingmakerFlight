@@ -26,6 +26,44 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void LosingFlyBeforeTheNextPollSettlesOnlyTheReplacedClimb()
+        {
+            foreach (string when in new[] { "before", "retire", "interrupt", "own", "player" })
+            {
+                var leg = new object();
+                var replacement = new object();
+                object running = when == "before" ? replacement : leg;
+                var route = new Trajectory(new[] { new RoutePoint(0, 0, 0), new RoutePoint(8, 0, 0) }, .5f, 4.5f);
+                route.Observe(1, 0, 0, true);
+                route.Observe(1, 4, 0, true);
+                route.RecordWrittenAltitude(2.5f);
+                var cost = new ProgressCharge(16, 8, Speed);
+                cost.ObserveWalk(4 / Speed, Speed);
+                int retirements = 0, interrupts = 0, stops = 0;
+                bool stopped = MagicalDescent.EndOrderAtRemoval(running, running == leg && when != "player", when == "player",
+                    () =>
+                    {
+                        retirements++;
+                        route.EndHeightControl();
+                        float due = cost.DueOnInterruption(route, out float extra);
+                        cost.Charged(extra);
+                        cost.ChargedArrivalWalk(due - extra);
+                        if (when == "retire") running = replacement;
+                    }, () => running, cmd =>
+                    {
+                        Assert.True(cmd == leg && running == leg, "only the original move can be interrupted");
+                        interrupts++;
+                        running = when == "interrupt" ? replacement : null;
+                    }, () => stops++);
+                Assert.True(retirements == 1 && interrupts == (when == "before" || when == "retire" ? 0 : 1), when);
+                Assert.True(stopped == (when == "own" || when == "player") && stops == (stopped ? 1 : 0), when);
+                Near(8f, cost.WalkedMetres + cost.ChargedMetres + cost.ArrivalWalkMetres, .001f, "earned half");
+                Near(0, cost.DueOnInterruption(route, out _), .001f, "no extra debit");
+                route.Observe(1, 8, 0, true);
+                Near(.5f, route.WrittenChangeFraction, .001f, "replacement earns no height");
+            }
+        }
+
         public static void AStopHalfwayOnFourUpFourForwardCostsAboutFourMetres()
         {
             // Pilot on, 4 m forward and 4 m up: base 8 m, walk 4 m, extra 4 m. Halfway: 2 m walked, 2 m charged.

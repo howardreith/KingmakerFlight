@@ -973,6 +973,63 @@ namespace KingmakerFlight.Tests
             Assert.True(ScenarioChecks.DescentInterruptionRefusal(true, owned, marked, false, false, false, true) != null, "a harness write already held");
         }
 
+        public static void PredictedSpendIsNotAnActualDebitAndCannotConcealOne()
+        {
+            foreach (string prediction in new[] { "Available", "WillBeUsed", "WillBeLost" })
+            {
+                Assert.True(ScenarioChecks.StandardRetained(true, true, 0f, prediction), "preview spent the action");
+                Assert.True(!ScenarioChecks.StandardRetained(false, true, 0f, prediction), "unit lost its standard");
+                Assert.True(!ScenarioChecks.StandardRetained(true, false, 0f, prediction), "current action unavailable");
+                Assert.True(!ScenarioChecks.StandardRetained(true, true, 3f, prediction), "cooldown charged");
+            }
+            Assert.True(!ScenarioChecks.StandardRetained(true, true, 0f, "Used"), "contradictory actual state");
+        }
+
+        public static void FearCleanupSurvivesTimeoutAndExceptionsAndLeavesForeignStateAlone()
+        {
+            int count = 0;
+            bool same = true;
+            Action undo = null;
+            bool Start(bool afterAddFailure = false) =>
+                ScenarioChecks.AcquireCondition(count != 0, false, () => same, () => count > 0,
+                    () => { count++; if (afterAddFailure) throw new InvalidOperationException(); },
+                    () => count--, action => undo = action);
+            Assert.True(Start(), "fear not acquired");
+            undo();
+            Assert.True(count == 0, "normal completion left fear");
+            try { Start(true); }
+            catch (InvalidOperationException) { }
+            Assert.True(count == 1, "failed setup did not reach the event");
+            count++; // a second owner during the pending cleanup
+            undo();
+            undo();
+            Assert.True(count == 1 && !Start(), "a foreign or pre-existing condition was removed");
+            count = 0;
+            Assert.True(Start(), "second acquisition failed");
+            same = false;
+            undo(); // timeout, the game has replaced the state
+            Assert.True(count == 1, "the replacement was changed");
+        }
+
+        public static void MixedPartyReleaseSurvivesFailedReadsAndDoesNotClaimForeignCarriers()
+        {
+            var attempted = new List<int>();
+            var foreign = new List<int>();
+            var errors = new List<string>();
+            for (int i = 0; i < 4; i++)
+                ScenarioChecks.ReleaseMember(true,
+                    () => { if (i == 0) throw new InvalidOperationException(); },
+                    () => i == 1 ? throw new InvalidOperationException() : i == 2 ? (float?)null : 1.5f,
+                    () => { attempted.Add(i); if (i == 1) throw new InvalidOperationException(); },
+                    () => foreign.Add(i),
+                    (step, run) => { try { run(); } catch (InvalidOperationException) { errors.Add(step); } });
+            Assert.True(string.Join(",", errors) == "read,ownedRead,release", "failures missing");
+            Assert.True(string.Join(",", attempted) == "0,1,3" && string.Join(",", foreign) == "2", "wrong releases");
+            Assert.True(ScenarioChecks.SupportedMember(.01f, 0f) &&
+                !ScenarioChecks.SupportedMember(1.5f, 1.5f) && !ScenarioChecks.SupportedMember(null, 0f),
+                "both entity and view need measured support");
+        }
+
         public static void ATemporaryPauseIsUndoneOnlyOverTheHarnessesOwnValueAndKeptUntilReadBack()
         {
             Func<IEnumerable<float>, float> drain = waits => { float total = 0f; foreach (float w in waits) total += w; return total; };

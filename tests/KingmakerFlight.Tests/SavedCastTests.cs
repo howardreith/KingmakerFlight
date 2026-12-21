@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Tests
@@ -21,7 +20,7 @@ namespace KingmakerFlight.Tests
 
         private static FlightSnapshot SpellRow(string unit, string reference, string caster, int level)
         {
-            FlightSnapshot r = Row(unit, reference, "fly");
+            FlightSnapshot r = Row(unit, reference, SpellSources.FlightFly.BuffGuid);
             r.SpellAbility = "ability";
             r.SpellCaster = caster;
             r.SpellRecipient = unit;
@@ -57,28 +56,44 @@ namespace KingmakerFlight.Tests
             Assert.True(back.Count == 1 && !back[0].HasCast, "the Wings row reads back without a cast");
         }
 
-        public static void ASpellRowRoundTripsItsCastBesideAWingsRow()
+        public static void SpellCastEvidenceDoesNotChangeTheSaveFormat()
         {
-            byte[] data = FlightSnapshot.Encode(new[] { SpellRow("A", "1", "W", 5), Row("B", "2") }, "header", "player", "party");
-            Assert.Equal(2, BitConverter.ToInt32(data, 0), "version 2 when a row carries a cast");
+            var graph = SpellRow("A", "1", "W", 5);
+            var plain = Row("A", "1", graph.Source);
+            byte[] data = FlightSnapshot.Encode(new[] { graph, Row("B", "2") }, "header", "player", "party");
+            byte[] expected = FlightSnapshot.Encode(new[] { plain, Row("B", "2") }, "header", "player", "party");
+            Assert.Equal(1, BitConverter.ToInt32(data, 0), "spell rows use the original format");
+            Assert.Equal(Convert.ToBase64String(expected), Convert.ToBase64String(data), "no duplicate cast data");
             var back = FlightSnapshot.Decode(data, "header", "player", "party", Limits);
-            Assert.True(back[0].HasCast && back[0].SpellAbility == "ability" && back[0].SpellCaster == "W" && back[0].SpellRecipient == "A"
-                && back[0].SpellCasterLevel == 5, "the spell row's cast");
-            Assert.True(!back[1].HasCast, "the Wings row has none");
+            Assert.True(!back[0].HasCast && !back[1].HasCast, "the native party graph must supply the original cast");
         }
 
-        public static void AnIncompleteCastIsNeitherWrittenNorRead()
+        public static void OnlyTheOriginalResolvedCastCanWriteAltitude()
         {
-            FlightSnapshot bad = SpellRow("A", "1", "W", 0);
-            bool refused = false;
-            try { FlightSnapshot.Encode(new[] { bad }, "header", "player", "party"); }
-            catch (InvalidDataException) { refused = true; }
-            Assert.True(refused, "a cast without a positive level is not written");
-            bad = SpellRow("A", "1", "", 5);
-            refused = false;
-            try { FlightSnapshot.Encode(new[] { bad }, "header", "player", "party"); }
-            catch (InvalidDataException) { refused = true; }
-            Assert.True(refused, "a cast without its caster is not written");
+            var valid = Loaded("A", "W", 5);
+            var suppressed = valid; suppressed.Suppressed = true;
+            var expired = valid; expired.Remaining = TimeSpan.Zero;
+            var invalid = valid; invalid.CasterResolved = false;
+            foreach (var cast in new FlyCastFacts?[] { null, Loaded("A", "S", 5), Loaded("A", "W", 6),
+                Loaded("B", "W", 5), suppressed, expired, invalid, valid })
+            {
+                var body = new Body("A");
+                var controller = new FlightController(Limits);
+                var row = SpellRow("A", "1", "W", 5);
+                var current = Row("A", "1", row.Source);
+                bool overloaded = cast.HasValue && cast.Value.Equals(valid);
+                string refusal = row.Resume(controller, body, "fly#3", current, 1, true, cast, overloaded);
+                Assert.True(refusal != null && body.Writes == 0, "refused before a write");
+                Assert.True(row.Resume(controller, body, "fly#4", current, 1, true, valid) != null && body.Writes == 0, "no substitution on retry");
+            }
+            foreach (string caster in new[] { "W", "A" })
+            {
+                var body = new Body("A");
+                var row = SpellRow("A", "1", caster, 5);
+                Assert.Null(row.Resume(new FlightController(Limits), body, "fly#3", Row("A", "1", row.Source),
+                    1, true, Loaded("A", caster, 5), false), "self or ally, load legal");
+                Assert.Equal(1, body.Writes, "one takeoff");
+            }
         }
 
         public static void TheSavedCastResumesOnlyOnTheSameCast()
@@ -112,7 +127,7 @@ namespace KingmakerFlight.Tests
             var spellBody = new Body("A");
             var wingsBody = new Body("B");
             FlightSnapshot spell = SpellRow("A", "1", "W", 5), wings = Row("B", "2");
-            string refusal = FlySpellRules.ResumeRefusal(spell, Loaded("A", "W", 6), false);
+            string refusal = spell.Resume(controller, spellBody, "fly#3", Row("A", "1", spell.Source), 1, true, Loaded("A", "W", 6));
             Assert.Equal(FlySpellRules.SavedCastChanged, refusal, "the spell row is refused");
             Assert.True(spellBody.Writes == 0 && !controller.IsAirborne("A"), "nothing written for the refused row");
             FlightSnapshot current = Row("B", "2");
