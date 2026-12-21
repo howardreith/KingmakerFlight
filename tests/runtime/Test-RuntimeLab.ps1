@@ -3407,6 +3407,9 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             previews = 0; executionSearches = 2
             below = [pscustomobject]@{ pixels = 3; pressed = $true; released = $true; drag = $false; box = $false; beforeRelease = 0; held = 0; orders = 1 }
             above = [pscustomobject]@{ pixels = 5; pressed = $true; released = $true; drag = $true; box = $false; beforeRelease = 0; held = 0; orders = 0; changedSelection = $true; pending = $false }
+            recognition = @('stop','walk','acquire' | ForEach-Object { [pscustomobject]@{action=$_;before=$false;release=$true;hidden=3;activated=$true
+                pending=$true;temporary=$true;restored=$true;elapsed=.2;clicks=1;submitted=0;height=0;settlements=0;miss=.1;distance=2.9
+                launches=[int]($_ -eq 'acquire');peak=(.5*[int]($_ -eq 'acquire'));after=($_ -eq 'acquire');acquired=$true;grounded=$true;finished=$true} })
             wingsStop = @(0,1 | ForEach-Object { [pscustomobject]@{before=[bool]$_; after=[bool]$_; activationOwned=(!$_)
                 grounded=$true; finished=$true; released=$true; submitted=1; clicks=1; height=0; settlements=0 } })
             redirects=[pscustomobject]@{hook=$true; continued=$true; waitingB=$true; waitingC=$true; settled=$true; paths=4; orders=2
@@ -3427,6 +3430,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $problems = @(Get-DirectMovementProblems 's15-direct-open' $row)
         Assert-That ($problems.Count -eq 0) "valid synthetic flight failed $problems"
         foreach ($change in @({ $bad.sweep[3].searches = 1 }, { $bad.pointerBodies = 0 }, { $bad.vertical[1].samples = @() },
+            { $bad.recognition[0].peak=.1 }, { $bad.recognition[0].submitted=1 }, { $bad.recognition[1].after=$true },
+            { $bad.recognition[1].distance=0 }, { $bad.recognition[2].launches=2 }, { $bad.recognition[2].restored=$false },
             { $bad.wingsStop[0].after=$true }, { $bad.wingsStop[1].after=$false }, { $bad.wingsStop[0].submitted=0 },
             { $bad.redirects.afterReplay='discarded=3' }, { $bad.redirects.progress=0 }, { $bad.redirects.generationC=3 },
             { $bad.redirects.orders=3 }, { $bad.redirects.continued=$false }, { $bad.redirects.miss=2 },

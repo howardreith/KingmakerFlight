@@ -406,6 +406,7 @@ namespace KingmakerFlight.Native
         {
             public UnitEntityData Unit;
             public ActivatableAbility Ability;
+            public WingsLaunch Launch;
             public float Until;
             public bool RollbackOnly;
 
@@ -442,6 +443,15 @@ namespace KingmakerFlight.Native
 
         private static readonly Dictionary<string, PendingTakeoff> pending = new Dictionary<string, PendingTakeoff>(StringComparer.Ordinal);
         private static readonly Dictionary<string, KeyValuePair<float, string>> busyUntil = new Dictionary<string, KeyValuePair<float, string>>(StringComparer.Ordinal);
+
+        internal static void Supersede(Kingmaker.UnitLogic.Commands.UnitCommands commands)
+        {
+            // Mark now, roll back outside the command prefix. Turning a toggle
+            // off can itself invoke game code on this same command list.
+            foreach (var entry in pending.Values)
+                if (!entry.RollbackOnly && entry.Submitted == null && entry.Launch.Claim(commands))
+                    entry.RollbackOnly = true;
+        }
 
         /// <summary>Whether a takeoff for the unit waits for Wings the action turned on.</summary>
         internal static bool TakeoffPending(UnitEntityData unit) => unit != null && pending.ContainsKey(unit.UniqueId);
@@ -563,7 +573,8 @@ namespace KingmakerFlight.Native
                     }
 
                     // The rollback is registered before the toggle changes, so an exception from here on still turns it back.
-                    var entry = new PendingTakeoff { Unit = unit, Ability = ability, Until = Time.realtimeSinceStartup + WingsAction.ActivationWaitSeconds };
+                    var entry = new PendingTakeoff { Unit = unit, Ability = ability,
+                        Launch = new WingsLaunch(unit.Commands), Until = Time.realtimeSinceStartup + WingsAction.ActivationWaitSeconds };
                     pending[unit.UniqueId] = entry;
                     try
                     {
@@ -639,7 +650,7 @@ namespace KingmakerFlight.Native
                         if (entry.SourceToken == null) entry.SourceToken = AppliedToken(entry);
                         if (!FlightSourceRegistry.IsActive(unit, entry.SourceToken)) continue;
                         var buff = FlightSourceRegistry.BuffFor(entry.SourceToken);
-                        if (buff == null) continue;
+                        if (buff == null || entry.RollbackOnly || !entry.Launch.Claim(unit.Commands)) continue;
                         ControlResult result = FlightSourceRegistry.WithPreferred(buff, () => FlightApi.ExecuteTo(unit, Main.TakeoffAltitude, null));
                         MarkTransition(unit, result, "taking off");
                         if (result.Accepted && result.Pending) entry.Submitted = FlightAim.VerticalFor(unit);

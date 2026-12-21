@@ -24,6 +24,22 @@ namespace KingmakerFlight.Core
 
     public enum WingsActivation { Wait, Keep, RollBack }
 
+    /// <summary>Owns just the interval from enabling Wings to submitting the launch.</summary>
+    public sealed class WingsLaunch
+    {
+        private object commands;
+        public WingsLaunch(object commands) { this.commands = commands; }
+
+        // Prediction temporarily swaps the character's list. Only the original
+        // list can cancel this request or claim its one submission.
+        public bool Claim(object list)
+        {
+            if (commands == null || !ReferenceEquals(commands, list)) return false;
+            commands = null;
+            return true;
+        }
+    }
+
     /// <summary>The facts one Wings click is decided on, read from the game at the click.</summary>
     public struct WingsClickState
     {

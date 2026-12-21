@@ -263,6 +263,7 @@ namespace KingmakerFlight.Native
         {
             if (issuing > 0 || commands == null) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
+            WingsActionBar.Supersede(commands);
             if (slots.Count != 0)
                 foreach (var pair in slots.ToArray())
                     if (IsOwnList(pair.Value.Unit, commands)) slots.Remove(pair.Key);

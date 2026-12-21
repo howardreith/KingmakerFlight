@@ -4291,6 +4291,25 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             if ((Read-FlightNumber $r 'submitted') -ne 1 -or (Read-FlightNumber $r 'clicks') -ne 1 -or
                 (Read-FlightNumber $r 'height') -ne 0 -or (Read-FlightNumber $r 'settlements') -ne 0) { throw 'late or duplicate Wings stop' }
         }
+        $early = Get-SpellArray $Record 'recognition'
+        if ($null -eq $early -or $early.Count -ne 3) { throw 'missing Wings recognition window' }
+        for ($i=0; $i -lt 3; $i++) {
+            $r = $early[$i]
+            $acquire = $i -eq 2
+            foreach ($flag in 'release','activated','pending','temporary','restored','grounded','finished','before','after') {
+                $value = Get-RawProperty $r $flag
+                $expected = $flag -ne 'before' -and ($flag -ne 'after' -or $acquire)
+                if ($value -isnot [bool] -or $value -ne $expected) { throw "incorrect early Wings $flag" }
+            }
+            if ($r.action -cne @('stop','walk','acquire')[$i] -or (Read-FlightNumber $r 'elapsed') -ge 1.5 -or
+                (Read-FlightNumber $r 'hidden') -lt 2 -or (Read-FlightNumber $r 'clicks') -ne 1 -or
+                (Read-FlightNumber $r 'submitted') -ne 0 -or (Read-FlightNumber $r 'height') -ne 0 -or
+                (Read-FlightNumber $r 'settlements') -ne 0 -or (Read-FlightNumber $r 'miss') -ge .5 -or
+                ($i -eq 1 -and (Read-FlightNumber $r 'distance') -lt 2) -or
+                (Read-FlightNumber $r 'launches') -ne [int]$acquire -or
+                [math]::Abs((Read-FlightNumber $r 'peak') - .5 * [int]$acquire) -gt .001 -or
+                ($acquire -and ($r.acquired -isnot [bool] -or !$r.acquired))) { throw "early Wings launch $i failed" }
+        }
         $native = Get-RawProperty $Record 'nativeLevel'
         foreach ($key in 'native','optionsOff','held','groundMoveMark','groundClickMark') {
             $value = Get-RawProperty $native $key

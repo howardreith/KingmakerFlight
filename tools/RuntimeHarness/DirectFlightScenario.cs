@@ -56,6 +56,106 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("direct Wings Stop: restore just the unacquired activation", ok, row);
                 if (!ok) yield break;
             }
+            yield return WingsBeforeRecognition(a, walker, wings, data);
+        }
+
+        private static UnitEntityData hiddenWings;
+        private static int hiddenReads;
+
+        // Delay only recognition of this activation. Leave the real slot,
+        // ability, game commands and movement writer running.
+        private static bool RecognizeWings(object entry)
+        {
+            if (hiddenWings == null || !ReferenceEquals(entry.GetType().GetField("Unit").GetValue(entry), hiddenWings))
+                return true;
+            hiddenReads++;
+            return false;
+        }
+
+        private IEnumerator WingsBeforeRecognition(UnitEntityData a, UnitEntityData other,
+            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility wings, JObject data)
+        {
+            var rows = new JArray();
+            data["recognition"] = rows;
+            var method = product.Assembly.GetType("KingmakerFlight.Native.WingsActionBar")
+                .GetMethod("AppliedToken", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            var prefix = typeof(ElevationScenario).GetMethod(nameof(RecognizeWings),
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            harmony.Patch(method, new Harmony12.HarmonyMethod(prefix));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("Wings recognition", () =>
+            {
+                hiddenWings = null;
+                harmony.Unpatch(method, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
+            }));
+            foreach (string action in new[] { "stop", "walk", "acquire" })
+            {
+                wings.IsOn = false;
+                yield return Seconds(1f);
+                var real = a.Commands;
+                var start = GroundOf(a);
+                Vector3 point = action == "walk" ? Node(start + AwayFromCamera(a) * 3f) : start;
+                int costs = product.Settlements, clicks = product.WingsClicksHandled;
+                var row = new JObject { ["action"] = action, ["before"] = wings.IsOn };
+                rows.Add(row);
+                hiddenWings = a;
+                hiddenReads = 0;
+                float began = Time.realtimeSinceStartup;
+                try
+                {
+                    var slot = WingsSlot(a, wings);
+                    row["release"] = SlotRelease(slot, SlotDown(slot));
+                    yield return Frames(2);
+                    row["hidden"] = hiddenReads;
+                    row["activated"] = wings.IsOn;
+                    row["pending"] = product.WingsTakeoffPending(a);
+                    row["submitted"] = product.AimLegCount;
+                    row["height"] = a.FlyHeight;
+                    other.Commands.InterruptAll();
+                    var temporary = typeof(Kingmaker.UnitLogic.Commands.UnitCommands).GetNestedType("Temporary",
+                        System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                    var make = temporary.GetConstructors(System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                        .First(x => x.GetParameters().Length == 2);
+                    using ((IDisposable)make.Invoke(new object[] { null, a }))
+                        row["temporary"] = !ReferenceEquals(real, a.Commands);
+                    row["restored"] = ReferenceEquals(real, a.Commands);
+                    if (action == "stop") Game.Instance.UI.SelectionManager.Stop();
+                    if (action == "walk")
+                        Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, point, 0, false, false);
+                }
+                finally { hiddenWings = null; }
+                row["elapsed"] = Time.realtimeSinceStartup - began;
+                float peak = 0f;
+                int launches = 0;
+                bool active = false;
+                do
+                {
+                    yield return new WaitForEndOfFrame();
+                    peak = Mathf.Max(peak, a.FlyHeight);
+                    if (product.AimLegCount != 0 && !active) launches++;
+                    active = product.AimLegCount != 0;
+                } while (Time.realtimeSinceStartup < began + 3f);
+                row["launches"] = launches;
+                row["peak"] = peak;
+                row["distance"] = (GroundOf(a) - start).To2D().magnitude;
+                row["miss"] = (GroundOf(a) - point).To2D().magnitude;
+                row["clicks"] = product.WingsClicksHandled - clicks;
+                row["settlements"] = product.Settlements - costs;
+                if (action == "acquire")
+                {
+                    row["acquired"] = ReachedStep(a, .5f);
+                    Outcome(a, "land");
+                    yield return Seconds(1f);
+                }
+                row["after"] = wings.IsOn;
+                row["grounded"] = LandedState(a);
+                row["finished"] = !product.WingsTakeoffPending(a) && product.AimLegCount == 0;
+                bool ok = (bool)row["pending"] && (int)row["submitted"] == 0 && (bool)row["finished"]
+                    && (bool)row["grounded"] && wings.IsOn == (action == "acquire") && (float)row["miss"] < .5f
+                    && (action == "acquire" ? (bool)row["acquired"] : peak == 0);
+                Check("direct Wings before recognition: " + action, ok, row);
+                if (!ok) yield break;
+            }
         }
 
         // Inject the ambiguous button frame separately from a completed game click. No OS input.
