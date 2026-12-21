@@ -280,6 +280,26 @@ namespace KingmakerFlight.RuntimeHarness
             cycle["land"] = product.ClickFlyCommand(flyer);
             yield return Seconds(1.5f);
             cycle["landed"] = product.OwnedCount == 0 && flyer.FlyHeight == 0f;
+            if (request.Scenario == "s13-learn-read" || request.Scenario == "s13-learn-added")
+            {
+                // Compare every book and stored shortcut both while disabled and after reactivation.
+                var toggles = new JArray();
+                cycle["activation"] = toggles;
+                activationChange.Record(product.Active, false);
+                foreach (bool active in new[] { false, true, false, true })
+                {
+                    product.SetEnabled(active);
+                    yield return Seconds(.5f);
+                    var state = OfferSnapshot();
+                    var current = Members(SpellState());
+                    state["unchanged"] = before.Count == current.Count && before.All(pair =>
+                        current.TryGetValue(pair.Key, out SpellStateCheck.Member m) && m.Books == pair.Value.Books && m.Bar == pair.Value.Bar);
+                    toggles.Add(state);
+                    RequireSave("learned activation", OffersMatch(state, active) && (bool)state["unchanged"], state);
+                }
+                if (product.Active == activationChange.Before) activationChange.Settled();
+            }
+
             string disabled = product.SetSpellFlightOption(false);
             yield return Seconds(.75f);
             cycle["disabled"] = disabled == null && !product.SpellFlightOption && !product.FlySpellFlightAdmitted
@@ -293,6 +313,55 @@ namespace KingmakerFlight.RuntimeHarness
                 .All(key => (bool)cycle[key]) && original && ((string)cycle["shown"] ?? "").Contains(" left")
                 && Math.Abs(((float?)cycle["height"] ?? 0f) - .5f) < .05f && !string.IsNullOrEmpty(refusal)
                 && WizardLevel3Flies().SequenceEqual(WithCallOfTheWild ? new[] { CotwFlyAbilityGuid } : new string[0]), cycle);
+            if (request.Scenario == "s13-learn-added") yield return LaterProvider(cycle);
+        }
+
+        // Read-only consumer only. After the save comparisons, deliberately test the two spell IDs
+        // on the SAME characters. A second ID accepted by the game is evidence to report, never a migration.
+        private IEnumerator LaterProvider(JObject cycle)
+        {
+            var own = (BlueprintAbility)ResourcesLibrary.TryGetBlueprint(FlightFlyAbilityGuid);
+            var provider = (BlueprintAbility)ResourcesLibrary.TryGetBlueprint(CotwFlyAbilityGuid);
+            var report = new JObject();
+            cycle["laterProvider"] = report;
+            foreach (string name in new[] { "WizardClass", "SorcererClass" })
+            {
+                bool wizard = name == "WizardClass";
+                var member = Game.Instance.Player.Party.Single(u => u.Descriptor.Spellbooks.Any(b =>
+                    b.Blueprint.CharacterClass.name == name && b.IsKnown(own)));
+                Spellbook book = member.Descriptor.Spellbooks.Single(b => b.Blueprint.CharacterClass.name == name && b.IsKnown(own));
+                var r = new JObject { ["caster"] = member.UniqueId, ["legacyKnown"] = book.IsKnown(own), ["providerKnown"] = book.IsKnown(provider) };
+                report[name] = r;
+                RestController.ApplyRest(member.Descriptor);
+                yield return Seconds(.5f);
+                Func<int> remaining = () => wizard ? book.GetMemorizedSpells(3).Count(s => s.Spell?.Blueprint == own && s.Available)
+                    : book.GetSpontaneousSlots(3);
+                int uses = remaining();
+                r["rested"] = uses;
+                AbilityData spell = wizard ? book.GetMemorizedSpells(3).First(s => s.Spell?.Blueprint == own && s.Available).Spell
+                    : book.GetKnownSpells(3).First(s => s.Blueprint == own);
+                // Fresh recipient for each cast, without an existing Fly effect.
+                UnitEntityData target = wizard ? member : Game.Instance.Player.Party.First(u => u != member && FlyBuffOn(u) == null);
+                r["target"] = target.UniqueId;
+                r["clean"] = FlyBuffOn(target) == null;
+                UnitCommand command = UnitUseAbility.CreateCastCommand(spell, new TargetWrapper(target));
+                member.Commands.Run(command);
+                for (float w = 0f; w < 20f && !command.IsFinished; w += .1f) yield return Seconds(.1f);
+                yield return Seconds(.5f);
+                r["result"] = command.Result.ToString();
+                r["after"] = remaining();
+                var effect = FlyBuffOn(target);
+                r["effect"] = effect?.Blueprint.AssetGuid;
+                r["source"] = effect?.Context?.MaybeCaster?.UniqueId;
+                RequireSave("legacy recast", (bool)r["clean"] && !(bool)r["providerKnown"] && command.Result == UnitCommand.ResultType.Success
+                    && uses > 0 && remaining() == uses - 1 && (string)r["effect"] == FlightFlyBuffGuid && (string)r["source"] == member.UniqueId, r);
+                JObject next = LevelUp(member, book.Blueprint.CharacterClass, provider);
+                r["next"] = next;
+                r["knownAfter"] = new JArray(book.IsKnown(own), book.IsKnown(provider));
+                RequireSave("provider choice observed", (bool?)next["classSelected"] == true && (int?)next["classLevel"] == (wizard ? 6 : 7)
+                    && (bool?)next["thirdLevelRow"] == true && next["flyChoices"].Values<string>().SequenceEqual(new[] { CotwFlyAbilityGuid })
+                    && book.IsKnown(own) && (bool?)next["selected"] == book.IsKnown(provider), r);
+            }
         }
 
         /// <summary>Ordinary movement after the load: the main character's move order finishes at least 1 m away, on the ground.</summary>

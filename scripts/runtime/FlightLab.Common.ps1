@@ -2746,6 +2746,39 @@ function Get-PlayerOptionProblems([string] $Scenario, $Result) {
     return $p
 }
 
+function Get-FlyLifecycleProblems($Result, [bool] $Cotw, [bool] $Delayed) {
+    $record = Get-StageRecord $Result 'fly-lifecycle'
+    if (-not $record) { 'lifecycle: missing record'; return }
+    if ((Get-RawProperty $record 'returned') -ne $true -or (Get-RawProperty $record 'hooks') -cne '') { 'lifecycle: unload unconfirmed' }
+    $states = @('start','off1','on1','off2','on2','unloaded')
+    if ($Delayed) {
+        $states += 'menu'
+        if ((Get-RawProperty $Result 'earlyDisable') -ne $true) { 'lifecycle: missing early disable' }
+    }
+    $provider = $script:SpellGuids[$true].ability
+    $reference = @(Get-SpellItems (Get-RawProperty $record 'start') 'rows' | ForEach-Object { $_.name + ':' + $_.others })
+    foreach ($label in $states) {
+        $state = if ($label -eq 'menu') { Get-RawProperty $Result 'inactiveAtMenu' } else { Get-RawProperty $record $label }
+        $active = $label -in 'start','on1','on2'
+        foreach ($key in 'active','admitted','definitions','setting','saved') {
+            $flag = Get-RawProperty $state $key
+            if ($flag -isnot [bool] -or $flag -ne ($active -or $key -in 'definitions','setting','saved')) { "lifecycle $label wrong $key" }
+        }
+        $expected = if ($Cotw) { $provider } elseif ($active) { $script:SpellGuids[$false].ability } else { '' }
+        $rows = @(Get-SpellItems $state 'rows')
+        $n = [int]($active -and -not $Cotw)
+        if (-not $rows.Count -or $null -eq (Get-SpellArray $state 'wizard3') -or (@(Get-SpellItems $state 'wizard3') -join ',') -cne $expected -or
+            (@($rows | ForEach-Object { $_.name + ':' + $_.others }) -join '|') -cne ($reference -join '|') -or
+            @($rows | Where-Object { $_.raw -ne $n -or $_.filtered -ne $n }).Count) { "lifecycle $label list content changed" }
+    }
+    $want = if ($Cotw) { $provider } else { '' }
+    foreach ($name in 'WizardClass','SorcererClass') {
+        $level = Get-RawProperty $record $name
+        if ((Get-RawProperty $level 'thirdLevelRow') -ne $true -or (Get-RawProperty $level 'selected') -ne $Cotw -or
+            $null -eq (Get-SpellArray $level 'flyChoices') -or (@(Get-SpellItems $level 'flyChoices') -join ',') -cne $want) { "lifecycle $name choices changed" }
+    }
+}
+
 function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     if ($null -eq $Record) { return @('ordinary: the scenario''s record is missing') }
     $p = @()
@@ -2793,11 +2826,27 @@ function Get-FlyOrdinaryProblems($Result, $Record, [bool] $Cotw) {
     }
     $effects = @(Get-SpellItems $Record 'effects' | ForEach-Object { [string] $_ })
     $owner = if ($Cotw) { 'CallOfTheWild' } else { 'Flight' }
-    if ($effects.Count -ne 1 -or ($effects[0] -split '\|')[0] -cne $owner -or
-        ($effects[0] -split '\|')[1] -cne $(if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }) -or (Get-RawProperty $Record 'groundedAfterCast') -ne $true) { $p += 'ordinary: the cast''s one effect on a grounded recipient was not observed' }
-    $cmd = Get-RawProperty $Record 'command'
-    $up = Get-RawProperty $cmd 'airborne'; $upAgain = Get-RawProperty $cmd 'airborneAgain'
     $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $cast = Get-RawProperty $Record 'cast'
+    $initial = @(Get-SpellItems $cast 'effects')
+    $pattern = '^' + $owner + '\|' + $buff + '\|[^|]+\|5\|[0-9]+(?:\.[0-9]+)?\|True\|False\|True\|True\|-?[0-9]+\z'
+    if ($effects.Count -ne 1 -or $initial.Count -ne 1 -or $effects[0] -cnotmatch $pattern -or $initial[0] -cnotmatch $pattern -or
+        (Get-RawProperty $cast 'result') -cne 'Success' -or (Get-RawProperty $Record 'groundedAfterCast') -ne $true) {
+        $p += 'ordinary: missing complete effect on the grounded recipient'
+    } else {
+        $e = Get-SpellEffect $effects[0]
+        $first = Get-SpellEffect $initial[0]
+        if ($e.caster -cne $first.caster -or $e.instance -cne $first.instance -or $e.seconds -le 280 -or $e.seconds -gt $first.seconds -or $first.seconds -gt 300 -or
+            ((Test-SpellField $Record 'wizardId') -and $Record.wizardId -cne $e.caster)) { $p += 'ordinary: effect differs from the original cast' }
+    }
+    $cmd = Get-RawProperty $Record 'command'
+    $actor = [string](Get-OptionalValue $Result @('openEnvironment','flyer'))
+    if (-not $actor -or ((Test-SpellField $Record 'recipient') -and $Record.recipient -cne $actor)) { $p += 'ordinary: recipient mismatch' }
+    foreach ($key in 'takeoff','again','land','landAgain') {
+        $report = if ($key -in 'takeoff','again') { '|TakeOff|flying at 0.5 m.' } else { '|Land|landed.' }
+        if ((Get-RawProperty $cmd $key) -cne ($actor + $report)) { $p += "ordinary: $key was not a successful command for the recipient" }
+    }
+    $up = Get-RawProperty $cmd 'airborne'; $upAgain = Get-RawProperty $cmd 'airborneAgain'
     if ($null -eq $cmd -or -not ([string] (Get-RawProperty $cmd 'shown')).Contains(' left') -or -not (Test-Near $up 0.5 0.05) -or [string] (Get-RawProperty $cmd 'source') -cne $buff -or
         (Get-RawProperty $cmd 'airborneRefusal') -cnotlike 'land everyone first*' -or (Get-RawProperty $cmd 'held') -ne $true -or
         (Get-RawProperty $cmd 'landed') -ne $true -or -not (Test-Near $upAgain 0.5 0.05) -or (Get-RawProperty $cmd 'landedAgain') -ne $true) {
@@ -3610,6 +3659,8 @@ function Get-SpellProblems([string] $Scenario, $Result) {
         's13-fly-budget-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $false) }
         's13-fly-budget-pilot-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $true) }
         's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
+        's14-fly-saved-open' { $problems += @(Get-FlyLifecycleProblems $Result $cotw $false) }
+        's14-fly-delayed-open' { $problems += @(Get-FlyLifecycleProblems $Result $cotw $true) }
         's14-fly-ordinary-open' { $problems += @(Get-FlyOrdinaryProblems $Result (Get-StageRecord $Result 'fly-ordinary') $cotw) }
         's13-fly-descent-open' { $problems += @(Get-FlyDescentProblems (Get-StageRecord $Result 'fly-descent') $cotw) }
         's13-fly-descent-turn-open' { $problems += @(Get-FlyDescentTurnProblems $Result (Get-StageRecord $Result 'fly-descent-turn') $cotw) }

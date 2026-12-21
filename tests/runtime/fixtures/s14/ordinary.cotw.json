@@ -1,9 +1,11 @@
 {
   "result": {
+    "openEnvironment": { "flyer": "Flight Tester" },
     "flySpellRequest": null,
     "flySpellSuppress": null
   },
   "record": {
+    "cast": {"result": "Success", "effects": ["CallOfTheWild|FlyBuff|u3|5|299.125|True|False|True|True|1"]},
     "defaults": {
       "request": null,
       "suppress": null,

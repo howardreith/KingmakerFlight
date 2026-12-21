@@ -1,9 +1,11 @@
 {
   "result": {
+    "openEnvironment": { "flyer": "Flight Tester" },
     "flySpellRequest": null,
     "flySpellSuppress": null
   },
   "record": {
+    "cast": {"result": "Success", "effects": ["Flight|KingmakerFlightFlyBuff|u3|5|299.063|True|False|True|True|1"]},
     "defaults": {
       "request": null,
       "suppress": null,

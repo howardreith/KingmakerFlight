@@ -105,6 +105,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             JToken learned = (record["wizardLevels"] as JArray)?.LastOrDefault();
             record["learned"] = learned;
+            record["wizardId"] = wizard?.UniqueId;
+            record["recipient"] = a.CharacterName;
             record["effects"] = new JArray(product.FlyEffects(a));
             record["groundedAfterCast"] = product.OwnedAltitude(a) == null && a.FlyHeight == 0f;
             Check("fly ordinary: the Wizard learns Fly from the list's own level-up offer, prepares it and casts it on the wingless recipient, who stays on the floor",
