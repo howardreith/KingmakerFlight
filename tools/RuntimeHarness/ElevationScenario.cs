@@ -127,7 +127,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
             if ((request.Scenario.StartsWith("s13-fly-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
                 || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
-                || request.Scenario == "s15-formation-open"
+                || request.Scenario == "s15-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
                 || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write")
                 ChooseSpellFlight();
             if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
@@ -527,6 +527,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s08-combat" || scenario == "s08-combat-off")
             {
                 yield return WithSourceWatch(CombatGlide(flyer, ally, scenario == "s08-combat"), flyer, ally);
+                yield break;
+            }
+
+            if (scenario.StartsWith("s15-turn-", StringComparison.Ordinal))
+            {
+                yield return DirectTurn(flyer, ally, scenario.Contains("-spell"), scenario.EndsWith("-pilot", StringComparison.Ordinal));
                 yield break;
             }
 

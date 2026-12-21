@@ -39,6 +39,8 @@ Kingmaker Flight distinguishes seven kinds of evidence and never relabels one as
 
 Use `s15-direct-open` and `s15-formation-open` through the guarded gate on the isolated fast-start fixture, first on Flight alone and then with the pinned Call of the Wild. Record the product and harness hashes for each run. The first case uses Wings with the pilot off. The second turns on Spell flight for a Wizard cast, keeps the caster walking and repeats the order with destination controls off and on. Compare the same scene on the pre-formation and post-formation builds.
 
+For the acting turn use `s15-turn-wings-open`, `s15-turn-wings-pilot-open`, `s15-turn-spell-open` and `s15-turn-spell-pilot-open`. Start at a staged 1.25 m, rise to 3.50 m and 4 m, then land. Each step must have an intermediate mechanical and rendered sample, a continuous native movement balance and exactly one settlement. Pilot rolls are fixed at 20 in the harness. Spell cases enable the player option and cast before setup.
+
 These are injected cursor samples and resolved ground-handler calls. They cannot demonstrate a physical selection box, edge scrolling, zoom, pad delivery or visual quality. Record physical acceptance separately. Keep failed runs. Earlier input tests below describe their original products. In particular the wheel, pointer suppression, immediate vertical completion and refused landing expectations in historical scenarios are superseded by [the Sprint 15 playtest](CONTROLS.md#direct-flight-in-sprint-15).
 
 `scripts/runtime/Invoke-NativeScenario.ps1 -Scenario <name>` runs one scenario as an owned transaction; the controller

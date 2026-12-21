@@ -3121,6 +3121,38 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+    Test-Case 'Sprint 15 compares a complete turn with the requested source prices and roll counts' {
+        param($lab)
+        function New-TurnHeight($index,$h) {
+            [pscustomobject]@{ frame = $index; height = $h; owner = $h; view = $h; entity = $h; drift = 0 }
+        }
+        foreach ($source in 'wings','spell') {
+            foreach ($pilot in $true,$false) {
+                $scenario = 's15-turn-' + $source + $(if ($pilot) { '-pilot' }) + '-open'
+                $spell = $source -eq 'spell'
+                $row = [pscustomobject]@{ spell = $spell; pilot = $pilot; bytes = 500; charges = @() }
+                $start = 18
+                $from = 1.25
+                foreach ($target in 3.5,4,0) {
+                    $cost = if ($target -gt 0) { 2 * ($target - $from) } elseif ($spell) { 2 } else { 4 }
+                    $row.charges += [pscustomobject]@{ from = $from; final = $target; searches = 0; settlements = 1; sameTurn = $true
+                        rolled = [int]($target -gt 0 -and $pilot); before = $start; after = $start - $cost; quote = $cost
+                        samples = @((New-TurnHeight 1 (($from + $target) / 2)), (New-TurnHeight 2 $target)) }
+                    $from = $target
+                    $start -= $cost
+                }
+                $problems = @(Get-DirectMovementProblems $scenario $row)
+                Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
+                foreach ($change in @({ $bad.charges[2].settlements = 2 }, { $bad.charges[0].rolled++ },
+                    { $bad.charges[1].before++ }, { $bad.charges[2].after-- }, { $bad.charges[0].sameTurn = $false })) {
+                    $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+                    & $change
+                    Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"
+                }
+            }
+        }
+    }
+
     Test-Case 'Sprint 15 replays the pointer, sweep, fractional orders, stop height and touchdown measurements' {
         param($lab)
         function New-DirectFrame($i,$h) {

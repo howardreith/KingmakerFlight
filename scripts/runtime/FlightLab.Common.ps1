@@ -2795,7 +2795,7 @@ function Get-FlyPairProblems([string] $Scenario, $Trial) {
 }
 
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
-    if (($Scenario -cnotlike 's13-*' -and $Scenario -cne 's15-formation-open') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+    if (($Scenario -cnotlike 's13-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
     $p = @()
     $choice = Get-RawProperty $Result 'playerOption'
@@ -3678,6 +3678,30 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         return $middle
     }
     try {
+        if ($Scenario -clike 's15-turn-*') {
+            $spell = $Scenario -clike 's15-turn-spell*'
+            $pilot = $Scenario -clike '*-pilot-open'
+            $charges = Get-SpellArray $Record 'charges'
+            if ($null -eq $charges -or $charges.Count -ne 3 -or $Record.spell -isnot [bool] -or $Record.spell -ne $spell -or
+                $Record.pilot -isnot [bool] -or $Record.pilot -ne $pilot -or (Read-FlightNumber $Record 'bytes') -le 0) { throw 'missing or mismatched turn' }
+            $landing = if ($spell) { 2 } else { 4 }
+            for ($i = 0; $i -lt 3; $i++) {
+                $r = $charges[$i]
+                $from = @(1.25, 3.5, 4)[$i]
+                $to = @(3.5, 4, 0)[$i]
+                $price = @(4.5, 1, $landing)[$i]
+                $rolls = if ($pilot -and $to -gt 0) { 1 } else { 0 }
+                if ($r.sameTurn -isnot [bool] -or !$r.sameTurn -or (Read-FlightNumber $r 'searches') -ne 0 -or
+                    (Read-FlightNumber $r 'rolled') -ne $rolls -or (Read-FlightNumber $r 'settlements') -ne 1 -or
+                    [math]::Abs((Read-FlightNumber $r 'from') - $from) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $r 'final') - $to) -gt .01 -or
+                    [math]::Abs((Read-FlightNumber $r 'before') - (Read-FlightNumber $r 'after') - $price) -ge .005 -or
+                    ($i -lt 2 -and [math]::Abs((Read-FlightNumber $r 'quote') - $price) -ge .001) -or
+                    !(Test-FlightFrameRange (Get-SpellArray $r 'samples') $from $to)) { throw "invalid turn price $i" }
+                if ($i -gt 0 -and [math]::Abs((Read-FlightNumber $charges[$i-1] 'after') - (Read-FlightNumber $r 'before')) -ge .005) { throw 'changed balance between orders' }
+            }
+            return
+        }
         if ($Scenario -ceq 's15-formation-open') {
             $ids = @('wings', 'recipient', 'caster' | ForEach-Object { [string](Get-RawProperty $Record $_) } | Where-Object { $_ } | Sort-Object -Unique)
             if ($ids.Count -ne 3 -or -not $Record.wingSource -or -not $Record.spellSource -or $Record.wingSource -ceq $Record.spellSource) { throw 'missing member or source' }
@@ -4914,6 +4938,30 @@ $script:RequiredChecks = @{
         'aim steady film:' = 1
         'aim steady invalid:' = 1
     }
+    's15-turn-wings-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's15-turn-wings-pilot-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's15-turn-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's15-turn-spell-pilot-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
     's15-formation-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -6036,7 +6084,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
             if ($Scenario -like 's15-*') {
-                $stage = if ($Scenario -ceq 's15-formation-open') { 'formation' } else { 'direct' }
+                $stage = if ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
                 $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))
             }
             if ($Scenario -like 's13-*' -or $Scenario -like 's14-*') { $problems += @(Get-SpellProblems $Scenario $Result) }
