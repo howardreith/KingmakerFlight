@@ -12,6 +12,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
 using Kingmaker.UI.UnitSettings;
+using Kingmaker.UI._ConsoleUI.CharGen.Phases.Spells;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
@@ -44,6 +45,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
+        private bool PairWrite => request.Scenario == "s13-learn-pair-off-write" || request.Scenario == "s13-learn-pair-on-write";
+        private bool PairRead => request.Scenario == "s13-learn-pair-off-read" || request.Scenario == "s13-learn-pair-on-read";
+        private bool AddingProvider => request.Scenario == "s13-learn-added" || PairWrite;
         private bool SpellRemoval => request.Scenario == "s13-learn-absent-reload" || request.Scenario == "s13-learn-absent" || request.Scenario == "s13-learn-absent-write";
         private readonly List<string> loadErrors = new List<string>();
         private readonly int[] loadLogCounts = new int[3];
@@ -216,7 +220,12 @@ namespace KingmakerFlight.RuntimeHarness
                 // writer's state after its walk.
                 JObject producer = JObject.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(request.EvidenceDir), request.Writer, "runtime-result.json")));
                 JObject saved = (JObject)(producer["trial"]?["afterWalk"] ?? producer["trial"]?["state"]);
-                if (request.Scenario == "s13-learn-added")
+                if (PairRead)
+                {
+                    saved = (JObject)producer["trial"]["postChoice"];
+                    trial["writerChoices"] = producer["trial"]["cycle"]["laterProvider"].DeepClone();
+                }
+                if (AddingProvider)
                 {
                     saved = (JObject)saved.DeepClone();
                     foreach (JObject member in saved["party"])
@@ -252,9 +261,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && SaveBoundary.Denied == 0 && (!SpellRemoval || NoFlight()));
         }
 
-        // Read-only after a full cold load and a grounded walk. The provider
-        // added case keeps the learned spell and effect, but offers the provider
-        // spell for new selections. Neither path gets a lab registration request.
+        // Compare the untouched cold load before exercising activation, recasts or any new choices.
         private IEnumerator CheckPlayerRecovery()
         {
             var cycle = new JObject();
@@ -309,13 +316,24 @@ namespace KingmakerFlight.RuntimeHarness
             var after = Members(SpellState());
             cycle["unchanged"] = before.Count == after.Count && before.All(pair =>
                 after.TryGetValue(pair.Key, out SpellStateCheck.Member m) && m.Books == pair.Value.Books && m.Bar == pair.Value.Bar);
-            bool legacy = !WithCallOfTheWild || request.Scenario == "s13-learn-added";
+            bool legacy = !WithCallOfTheWild || AddingProvider || PairRead;
             bool original = source == (legacy ? "KingmakerFlightFlyBuff" : "FlyBuff");
             RequireSave("option cycle", new[] { "off", "hidden", "grounded", "retained", "landed", "disabled", "unchanged" }
                 .All(key => (bool)cycle[key]) && original && ((string)cycle["shown"] ?? "").Contains(" left")
                 && Math.Abs(((float?)cycle["height"] ?? 0f) - .5f) < .05f && !string.IsNullOrEmpty(refusal)
                 && WizardLevel3Flies().SequenceEqual(WithCallOfTheWild ? new[] { CotwFlyAbilityGuid } : new string[0]), cycle);
-            if (request.Scenario == "s13-learn-added") yield return LaterProvider(cycle);
+            if (!AddingProvider) yield break;
+
+            bool on = request.Scenario == "s13-learn-pair-on-write";
+            if (on && product.SetSpellFlightOption(true) != null) throw new InvalidOperationException("Option refused");
+            yield return Seconds(.5f);
+            RequireSave("choice option", product.Active && product.SpellFlightOption == on && product.SpellOptionInFile == on
+                && product.FlySpellFlightAdmitted == on);
+            yield return LaterProvider(cycle);
+            yield return Seconds(1f);
+            trial["postChoice"] = SpellState();
+            if (PairWrite) yield return SaveSpellOnce();
+            else CheckIndependentBook(cycle);
         }
 
         // Inspect a local copy of the actual row through the desktop filter, separately from the
@@ -325,11 +343,33 @@ namespace KingmakerFlight.RuntimeHarness
             var book = controller.Preview.GetSpellbook(data.Spellbook);
             var entries = data.SpellList.GetSpells(3).Where(s => s != null).Distinct().ToDictionary(s => s, s => 3);
             var provider = entries.Keys.Single(s => s.AssetGuid == CotwFlyAbilityGuid);
-            var other = entries.Keys.First(s => s != provider && s.AssetGuid != FlightFlyAbilityGuid && !book.IsKnown(s));
+            var other = entries.Keys.First(s => s != provider && s.AssetGuid != FlightFlyAbilityGuid && !book.IsKnown(s)
+                && !(s.ComponentsArray ?? new BlueprintComponent[0]).OfType<Kingmaker.Blueprints.Classes.Spells.UniqueSpellComponent>().Any());
             var filter = product.Assembly.GetType("KingmakerFlight.Native.FlySelection")?.GetMethod("FilterDesktop",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            if (request.Scenario == "s13-learn-added")
+            {
+                activationChange.Record(product.Active, false);
+                product.SetEnabled(false);
+                var disabled = new Dictionary<BlueprintAbility, int>(entries);
+                filter.Invoke(null, new object[] { book, disabled });
+                next["disabledAllows"] = !product.Active && disabled.ContainsKey(provider)
+                    && new SelectSpell(data.Spellbook, data.SpellList, 3, provider, index).Check(controller.State, controller.Preview);
+                product.SetEnabled(true);
+                if (product.Active == activationChange.Before) activationChange.Settled();
+            }
+            // Invoke the real gamepad list builder with the selection's actual preview book.
+            using (var phase = new CharGenSpellsPhaseVM(controller, data, 3))
+            {
+                var method = typeof(CharGenSpellsPhaseVM).GetMethod("GetSpellsCollection",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var choices = (List<CharGenSpellSelectorItemVM>)method.Invoke(phase, new object[] { controller, data.SpellList });
+                next["padEligible"] = choices.Any(x => x.Spell == provider);
+                next["padAlternative"] = choices.Any(x => x.Spell == other);
+                foreach (var item in choices) item.Dispose();
+            }
             int before = entries.Count;
-            filter?.Invoke(null, new object[] { book, entries });
+            filter.Invoke(null, new object[] { book, entries });
             next["filter"] = filter != null;
             next["menuEligible"] = entries.ContainsKey(provider);
             next["menuRemoved"] = before - entries.Count;
@@ -339,10 +379,13 @@ namespace KingmakerFlight.RuntimeHarness
             next["freeBefore"] = data.CanSpendSlot(3, index);
             next["eligible"] = new SelectSpell(data.Spellbook, data.SpellList, 3, provider, index).Check(controller.State, controller.Preview);
             int actions = controller.LevelUpActions.Count;
+            string[] Known() => book.GetKnownSpells(3).Select(spell => spell.Blueprint.AssetGuid).ToArray();
+            string[] original = Known();
             next["selected"] = controller.SelectSpell(data.Spellbook, data.SpellList, 3, provider, index);
             next["actionsAdded"] = controller.LevelUpActions.Count - actions;
             next["freeAfter"] = data.CanSpendSlot(3, index);
             next["providerAfter"] = book.IsKnown(provider);
+            next["bookUnchanged"] = original.SequenceEqual(Known());
             next["alternative"] = other.AssetGuid;
             next["alternativeKnownBefore"] = book.IsKnown(other);
             next["alternativeSlot"] = index;
@@ -395,8 +438,10 @@ namespace KingmakerFlight.RuntimeHarness
                 JObject next = LevelUp(member, book.Blueprint.CharacterClass, provider, ChallengeProvider);
                 r["next"] = next;
                 r["knownAfter"] = new JArray(book.IsKnown(own), book.IsKnown(provider));
-                passed &= (bool?)next["classSelected"] == true && (int?)next["classLevel"] == (wizard ? 6 : 7)
+                passed &= (bool?)next["bookUnchanged"] == true && (bool?)next["classSelected"] == true && (int?)next["classLevel"] == (wizard ? 6 : 7)
                     && (bool?)next["thirdLevelRow"] == true && next["flyChoices"].Values<string>().SequenceEqual(new[] { CotwFlyAbilityGuid })
+                    && (request.Scenario != "s13-learn-added" || (bool?)next["disabledAllows"] == true)
+                    && (bool?)next["padEligible"] == false && (bool?)next["padAlternative"] == true
                     && product.Active && book.IsKnown(own) && !book.IsKnown(provider)
                     && (int?)next["menuRemoved"] == 1 && (int?)next["actionsAdded"] == 0
                     && new[] { "filter", "alternativeVisible", "freeBefore", "freeAfter", "alternativeSelected", "spent", "alternativeKnown" }
@@ -405,6 +450,27 @@ namespace KingmakerFlight.RuntimeHarness
                     && next["rowAfter"].Values<string>().SequenceEqual(new[] { CotwFlyAbilityGuid });
             }
             RequireSave("no duplicate Fly choice", passed, report);
+        }
+
+        // Disposable read-only trial. No choice in this second book reaches any writer.
+        private void CheckIndependentBook(JObject cycle)
+        {
+            var own = (BlueprintAbility)ResourcesLibrary.TryGetBlueprint(FlightFlyAbilityGuid);
+            var provider = (BlueprintAbility)ResourcesLibrary.TryGetBlueprint(CotwFlyAbilityGuid);
+            var member = Game.Instance.Player.Party.Single(u => u.UniqueId == (string)cycle["laterProvider"]["WizardClass"]["caster"]);
+            var original = member.Descriptor.Spellbooks.Single(b => b.IsKnown(own));
+            var cls = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintCharacterClass>().Single(c => c.name == "SorcererClass");
+            for (int n = member.Descriptor.Progression.GetClassLevel(cls); n < 5; n++) LevelUp(member, cls, null);
+            var receipt = LevelUp(member, cls, provider);
+            cycle["independent"] = receipt;
+            var other = member.Descriptor.GetSpellbook(cls);
+            receipt["caster"] = member.UniqueId;
+            receipt["book"] = other.Blueprint.AssetGuid;
+            receipt["original"] = new JArray(original.IsKnown(own), original.IsKnown(provider));
+            receipt["second"] = new JArray(other.IsKnown(own), other.IsKnown(provider));
+            RequireSave("independent book", original != other && original.IsKnown(own) && !original.IsKnown(provider)
+                && !other.IsKnown(own) && other.GetKnownSpells(3).Count(s => s.Blueprint == provider) == 1
+                && (bool?)receipt["selected"] == true && (int?)receipt["classLevel"] == 6, receipt);
         }
 
         /// <summary>Ordinary movement after the load: the main character's move order finishes at least 1 m away, on the ground.</summary>

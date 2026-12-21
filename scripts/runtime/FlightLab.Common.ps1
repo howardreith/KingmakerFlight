@@ -2710,6 +2710,90 @@ function Get-FlyUnrequestedProblems($Record, [bool] $Cotw) {
 # the command showed its time left, took off at 0.5 m on the spell, landed and took off again; the option restored.
 # The S14 replays of controls, grounded spells and cold saves use the
 # player's setting. Only the inventory and library probe need lab requests.
+# Replay the actual row, book, action and slot. The counts of global offers and passed checks
+# cannot establish a refusal. A cold reader binds the writer's choices to its own loaded books.
+function Get-FlyPairProblems([string] $Scenario, $Trial) {
+    $own = $script:SpellGuids[$false].ability
+    $provider = $script:SpellGuids[$true].ability
+    $on = $Scenario -clike '*-on-*'
+    $reload = $Scenario -clike '*-read'
+    $observed = $Scenario -ceq 's13-learn-added'
+    $report = if ($reload) { Get-RawProperty $Trial 'writerChoices' } else { Get-OptionalValue $Trial @('cycle','laterProvider') }
+    $snapshot = if ($reload) { 'state' } else { 'postChoice' }
+    $party = Get-SpellArray (Get-RawProperty $Trial $snapshot) 'party'
+    if ($null -eq $party -or $party.Count -ne 4) { 'Fly pair: missing resulting party' }
+
+    function Check-Flags($Data, $Keys, $Expected) {
+        foreach ($key in $Keys) {
+            $value = Get-RawProperty $Data $key
+            if ($value -isnot [bool] -or $value -ne $Expected) { "Fly pair $name invalid $key" }
+        }
+    }
+    function Test-PairKnown($Data, $Key, $First) {
+        $flags = Get-SpellArray $Data $Key
+        return $null -ne $flags -and $flags.Count -eq 2 -and $flags[0] -is [bool] -and $flags[1] -is [bool] -and
+            $flags[0] -eq $First -and $flags[1] -ne $First
+    }
+
+    $books = @{ WizardClass = '5a38c9ac8607890409fcb8f6342da6f4'; SorcererClass = 'b3db3766a4b605040b366265e2af0e50' }
+    foreach ($name in 'WizardClass','SorcererClass') {
+        $wizard = $name -ceq 'WizardClass'
+        $level = if ($wizard) { 6 } else { 7 }
+        $uses = if ($wizard) { 2 } else { 4 }
+        $r = Get-RawProperty $report $name
+        $n = Get-RawProperty $r 'next'
+        $caster = Get-RawProperty $r 'caster'
+        Check-Flags $r @('active','legacyKnown','clean') $true
+        Check-Flags $r 'option' $on
+        Check-Flags $r 'providerKnown' $false
+        if (-not $caster -or -not (Get-RawProperty $r 'target') -or (Get-RawProperty $r 'source') -cne $caster -or
+            (Get-RawProperty $r 'result') -cne 'Success' -or (Get-RawProperty $r 'effect') -cne $script:SpellGuids[$false].buff -or
+            (Get-RawProperty $r 'rested') -ne $uses -or (Get-RawProperty $r 'after') -ne ($uses - 1)) { "Fly pair $name original recast" }
+        if (-not (Test-PairKnown $r 'knownAfter' $true)) { "Fly pair $name lost original or knows duplicate" }
+        foreach ($field in 'flyChoices','rowAfter') {
+            if ((@(Get-SpellItems $n $field) -join ',') -cne $provider) { "Fly pair $name shared row $field" }
+        }
+        Check-Flags $n @('classSelected','thirdLevelRow','offeredAtLevel3','filter','freeBefore','freeAfter','alternativeVisible',
+            'bookUnchanged','padAlternative','alternativeSelected','spent','alternativeKnown') $true
+        Check-Flags $n @('menuEligible','padEligible','eligible','selected','providerAfter','alternativeKnownBefore') $false
+        if ($observed) { Check-Flags $n 'disabledAllows' $true }
+        $slot = Get-RawProperty $n 'slot'
+        $alt = Get-RawProperty $n 'alternative'
+        if ((Get-RawProperty $n 'class') -cne $name -or (Get-RawProperty $n 'classLevel') -ne $level -or
+            (Get-RawProperty $n 'book') -cne $books[$name] -or (Get-RawProperty $n 'listLevel') -ne 3 -or
+            (Get-RawProperty $n 'menuRemoved') -ne 1 -or (Get-RawProperty $n 'actionsAdded') -ne 0 -or
+            ($slot -isnot [int] -and $slot -isnot [long]) -or $slot -lt 0 -or (Get-RawProperty $n 'alternativeSlot') -ne $slot -or
+            $alt -cnotmatch '\A[0-9a-f]{32}\z' -or $alt -cin @($own,$provider)) { "Fly pair $name wrong book, action or replacement slot" }
+
+        $members = @($party | Where-Object { (Get-RawProperty $_ 'unit') -ceq $caster })
+        if ($members.Count -ne 1) { "Fly pair $name missing caster"; continue }
+        $book = @(Get-SpellItems $members[0] 'books' | Where-Object { (Get-RawProperty $_ 'book') -ceq $books[$name] })
+        if ($book.Count -ne 1) { "Fly pair $name missing book"; continue }
+        $known = Get-SpellArray $book[0] 'known'
+        if ($null -eq $known -or $known.Count -ne 10 -or (Get-RawProperty $book[0] 'casterLevel') -ne $level -or
+            @($known[3] | Where-Object { $_ -ceq $own }).Count -ne 1 -or @($known[3] | Where-Object { $_ -ceq $alt }).Count -ne 1 -or
+            @($known | Where-Object { $_ -ccontains $provider }).Count -ne 0) { "Fly pair $name resulting known spells" }
+        if (-not (@(Get-SpellItems $members[0] 'bar') -cmatch "\|$own\|bound\|usable\|")) { "Fly pair $name missing shortcut" }
+        if ($wizard) {
+            $prepared = Get-SpellArray $book[0] 'prepared'
+            if ($null -eq $prepared -or $prepared.Count -ne 9 -or $prepared[2] -cnotcontains $own -or
+                $prepared[2] -cnotcontains "$own|used") { 'Fly pair lost prepared copies' }
+        } else {
+            $slots = Get-SpellArray $book[0] 'spontaneous'
+            if ($null -eq $slots -or $slots.Count -ne 9 -or $slots[2] -lt 1) { 'Fly pair lost spontaneous uses' }
+        }
+    }
+    $wizardId = Get-OptionalValue $report @('WizardClass','caster')
+    if ($wizardId -ceq (Get-OptionalValue $report @('SorcererClass','caster'))) { 'Fly pair repeated caster' }
+    if ($observed) {
+        $other = Get-OptionalValue $Trial @('cycle','independent')
+        Check-Flags $other @('selected','thirdLevelRow') $true
+        if ((Get-RawProperty $other 'caster') -cne $wizardId -or (Get-RawProperty $other 'book') -cne $books.SorcererClass -or
+            (Get-RawProperty $other 'classLevel') -ne 6 -or (@(Get-SpellItems $other 'flyChoices') -join ',') -cne $provider -or
+            -not (Test-PairKnown $other 'original' $true) -or -not (Test-PairKnown $other 'second' $false)) { 'Fly pair independent book' }
+    }
+}
+
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
     if ($Scenario -cnotlike 's13-*' -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
@@ -2732,7 +2816,7 @@ function Get-PlayerOptionProblems([string] $Scenario, $Result) {
     }
     elseif ($Scenario -clike 's13-learn-*') {
         $cycle = Get-OptionalValue $Result @('trial','cycle')
-        $source = if ($provider -and $Scenario -cne 's13-learn-added') { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+        $source = if ($provider -and $Scenario -cne 's13-learn-added' -and $Scenario -cnotlike 's13-learn-pair-*') { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
         foreach ($key in 'off','hidden','grounded','retained','landed','disabled','unchanged') {
             $flag = Get-RawProperty $cycle $key
             if ($flag -isnot [bool] -or -not $flag) { $p += "player recovery: invalid $key" }
@@ -2750,6 +2834,9 @@ function Get-FlyLifecycleProblems($Result, [bool] $Cotw, [bool] $Delayed) {
     $record = Get-StageRecord $Result 'fly-lifecycle'
     if (-not $record) { 'lifecycle: missing record'; return }
     if ((Get-RawProperty $record 'returned') -ne $true -or (Get-RawProperty $record 'hooks') -cne '') { 'lifecycle: unload unconfirmed' }
+    if ((Get-RawProperty $record 'selectionHooks') -ne (3 * [int]$Cotw) -or (Get-RawProperty $record 'selectionAfter') -ne 0) {
+        'lifecycle: selection hooks missing or left behind'
+    }
     $states = @('start','off1','on1','off2','on2','unloaded')
     if ($Delayed) {
         $states += 'menu'
@@ -3746,10 +3833,17 @@ function Get-SpellProblems([string] $Scenario, $Result) {
                     $problems += 'missing-mod reader: not loaded as saved (an affirmative comparison), with no unresolved blueprint or load warning, and walked'
                 }
                 # After adding the provider, all learned spells and active effects still belong to Flight.
-                $learnedProvider = $cotw -and $Scenario -cne 's13-learn-added'
-                $problems += @(Get-SpellBaselineProblems (Get-OptionalValue $trial @('state')) $learnedProvider 'missing-mod reader')
-                if ($Scenario -ceq 's13-learn-added' -and (-not $cotw -or (Get-RawProperty $trial 'addedProviderMembers') -ne 4)) {
+                $added = $Scenario -cin @('s13-learn-added','s13-learn-pair-off-write','s13-learn-pair-on-write')
+                $reload = $Scenario -cin @('s13-learn-pair-off-read','s13-learn-pair-on-read')
+                if (-not $reload) {
+                    $problems += @(Get-SpellBaselineProblems (Get-OptionalValue $trial @('state')) ($cotw -and -not $added) 'missing-mod reader')
+                }
+                if ($added -and (Get-RawProperty $trial 'addedProviderMembers') -ne 4) {
                     $problems += 'missing-mod reader: expected exactly four provider grant sets'
+                }
+                if ($added -or $reload) {
+                    if (-not $cotw) { $problems += 'Fly pair requires pinned provider' }
+                    $problems += @(Get-FlyPairProblems $Scenario $trial)
                 }
                 if ($Scenario -ceq 's13-learn-absent-reload' -and (-not $cotw -or (Get-RawProperty $trial 'requests') -ne 0 -or
                     (Get-RawProperty $trial 'prepared') -ne 0 -or (Get-RawProperty $trial 'denied') -ne 0)) {
@@ -5408,6 +5502,25 @@ $script:RequiredChecks = @{
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
     }
     's13-learn-added' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
+        'save: choice option' = 1; 'save: legacy recast' = 2; 'save: no duplicate Fly choice' = 1; 'save: independent book' = 1
+    }
+    's13-learn-pair-off-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
+        'save: choice option' = 1; 'save: legacy recast' = 2; 'save: no duplicate Fly choice' = 1; 'save: settled archive' = 1
+    }
+    's13-learn-pair-off-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
+    }
+    's13-learn-pair-on-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
+        'save: choice option' = 1; 'save: legacy recast' = 2; 'save: no duplicate Fly choice' = 1; 'save: settled archive' = 1
+    }
+    's13-learn-pair-on-read' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1; 'save: option cycle' = 1
     }

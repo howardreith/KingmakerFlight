@@ -3067,9 +3067,14 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         foreach ($stack in 'solo','cotw') {
             $provider = $stack -eq 'cotw'
             $json = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "fixtures/s14/lifecycle.$stack.json")
+            # Extend the older lifecycle fixture with expected F4 ownership. The original had no selection hooks.
+            $sample = $json | ConvertFrom-Json
+            $sample.stages[0].record | Add-Member -NotePropertyMembers @{selectionHooks=3 * [int]$provider;selectionAfter=0}
+            $json = $sample | ConvertTo-Json -Depth 30
             $good = @(Get-FlyLifecycleProblems ($json | ConvertFrom-Json) $provider $true)
             Assert-That ($good.Count -eq 0) "$stack activation failed: $good"
             foreach ($edit in @(
+                { param($o) $o.stages[0].record.selectionAfter = 1 },
                 { param($o) $o.inactiveAtMenu.admitted = $true },
                 { param($o) $o.stages[0].record.off1.rows[0].filtered = 1 },
                 { param($o) $o.stages[0].record.off2.rows[0].raw = 1 },
@@ -3184,6 +3189,69 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         foreach ($sc in 's13-learn-added','s13-learn-upgrade') {
             Assert-That ($sc -cnotin $script:SaveWriters -and $script:SaveReaders[$sc] -ceq 's13-learn-write') 'reader gained save permission'
         }
+    }
+
+    Test-Case 'a later provider cannot consume the same book choice twice' {
+        # Sanitized controller observations from 20261221T011155Z. The subsequent positive
+        # fixture is synthetic and fills the additional measurements required by F4.
+        $json = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'fixtures/s14/paid-duplicate.json')
+        $old = $json | ConvertFrom-Json
+        $trial = [pscustomobject]@{ cycle = [pscustomobject]@{laterProvider=$old}; postChoice=[pscustomobject]@{party=@()} }
+        $sc = 's13-learn-pair-off-write'
+        $rejected = @(Get-FlyPairProblems $sc $trial)
+        foreach ($name in 'WizardClass','SorcererClass') {
+            Assert-That ($rejected -ccontains "Fly pair $name invalid selected" -and
+                $rejected -ccontains "Fly pair $name lost original or knows duplicate") "accepted the two-ID result for $name"
+        }
+        $own = $script:SpellGuids[$false].ability
+        $provider = $script:SpellGuids[$true].ability
+        $alt = '3' * 32
+        foreach ($name in 'WizardClass','SorcererClass') {
+            $r = $old.$name
+            $book = if ($name -ceq 'WizardClass') { '5a38c9ac8607890409fcb8f6342da6f4' } else { 'b3db3766a4b605040b366265e2af0e50' }
+            $r.knownAfter = @($true,$false)
+            $r | Add-Member -NotePropertyMembers @{ active=$true; option=$false }
+            $r.next.selected = $false
+            $r.next | Add-Member -NotePropertyMembers @{
+                book=$book; slot=0; alternativeSlot=0; alternative=$alt; filter=$true
+                eligible=$false; menuEligible=$false; padEligible=$false; providerAfter=$false
+                freeBefore=$true; freeAfter=$true; spent=$true; actionsAdded=0; menuRemoved=1
+                alternativeVisible=$true; bookUnchanged=$true; padAlternative=$true; alternativeSelected=$true
+                alternativeKnownBefore=$false; alternativeKnown=$true; rowAfter=@($provider)
+            }
+            $known = [object[]]::new(10)
+            $known[3] = @($own,$alt)
+            $prepared = [object[]]::new(9)
+            $prepared[2] = @($own,"$own|used")
+            $trial.postChoice.party += [pscustomobject]@{
+                unit=$name; bar=@("0|spell|$own|bound|usable|slot")
+                books=@([pscustomobject]@{book=$book;casterLevel=$r.next.classLevel;known=$known;prepared=$prepared;spontaneous=@(0,0,3,0,0,0,0,0,0)})
+            }
+        }
+        $trial.postChoice.party += @([pscustomobject]@{unit='other1'},[pscustomobject]@{unit='other2'})
+        $json = ConvertTo-Json $trial -Depth 16
+        $good = @(Get-FlyPairProblems $sc ($json | ConvertFrom-Json))
+        Assert-That ($good.Count -eq 0) "same-slot recovery failed: $good"
+        foreach ($change in @(
+            { param($n) $n.selected=$true }, { param($n) $n.freeAfter=$false },
+            { param($n) $n.actionsAdded=1 }, { param($n) $n.eligible=$true },
+            { param($n) $n.PSObject.Properties.Remove('menuEligible') }, { param($n) $n.padEligible=$true },
+            { param($n) $n.alternativeSlot=1 }, { param($n) $n.alternativeSelected=$false },
+            { param($n) $n.bookUnchanged=$false }, { param($n) $n.rowAfter=@() }, { param($n) $n.providerAfter='False' }
+        )) {
+            $bad = $json | ConvertFrom-Json
+            & $change $bad.cycle.laterProvider.SorcererClass.next
+            Assert-That (@(Get-FlyPairProblems $sc $bad).Count -gt 0) "accepted $change"
+        }
+        $cold = [pscustomobject]@{state=$trial.postChoice; writerChoices=$old}
+        $sc = 's13-learn-pair-off-read'
+        Assert-That (@(Get-FlyPairProblems $sc $cold).Count -eq 0) 'cold books refused'
+        foreach ($row in @(@($own,$alt,$provider),@($alt),@($own),@($own,$own,$alt))) {
+            $cold.state.party[0].books[0].known[3] = $row
+            Assert-That (@(Get-FlyPairProblems $sc $cold).Count -gt 0) "accepted cold row $row"
+        }
+        Assert-Throws { Assert-TransferPair $sc '20261221T011155Z-s13-learn-pair-on-write' 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks' } 'mismatched' 'cross-option transfer'
+        Assert-Throws { Get-LearningProducer $sc 'writer' @{} @{} @() } 'provider' 'missing provider on reload'
     }
 
     Test-Case 'a new provider offers one Fly without replacing a learned standalone effect' {

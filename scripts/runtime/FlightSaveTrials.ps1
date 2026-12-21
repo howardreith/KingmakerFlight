@@ -1,6 +1,6 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
+$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
 # Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
 $script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-reload','s13-learn-absent-write','s13-air-absent-write')
 $script:SaveReaders = @{
@@ -16,6 +16,10 @@ $script:SaveReaders = @{
     's12-party-read' = 's12-party-write'
     's13-learn-read' = 's13-learn-write'
     's13-learn-added' = 's13-learn-write'
+    's13-learn-pair-off-write' = 's13-learn-write'
+    's13-learn-pair-on-write' = 's13-learn-write'
+    's13-learn-pair-off-read' = 's13-learn-pair-off-write'
+    's13-learn-pair-on-read' = 's13-learn-pair-on-write'
     's13-learn-upgrade' = 's13-learn-write'
     's13-learn-absent' = 's13-learn-write'
     's13-learn-absent-write' = 's13-learn-write'
@@ -65,6 +69,8 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
     if ($Scenario -ceq 's12-late-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S12_LATE\.zks\z' }
     if ($Scenario -ceq 's13-learn-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13\.zks\z' }
     if ($Scenario -ceq 's13-learn-absent-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_RETURN\.zks\z' }
+    if ($Scenario -ceq 's13-learn-pair-off-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_PAIR_OFF\.zks\z' }
+    if ($Scenario -ceq 's13-learn-pair-on-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_PAIR_ON\.zks\z' }
     if ($Scenario -ceq 's13-air-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR\.zks\z' }
     if ($Scenario -ceq 's13-air-absent-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR_RETURN\.zks\z' }
     if ($Scenario -ceq 's13-air-retry-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_RETRY\.zks\z' }
@@ -116,6 +122,19 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     $hash = if ($Writer) { $Summary.transfer_sha256 } else { $script:SeedHash }
     if ($Result.trial.inputSha256 -ne $hash -or $Result.trial.countedHash -notmatch '^[a-f0-9]{64}$' -or (Get-Sha256 $initial) -ne $Result.trial.countedHash) { throw 'Save input changed.' }
     if ($Writer) {
+        if ($Summary.scenario -cin @('s13-learn-pair-off-read','s13-learn-pair-on-read')) {
+            $producer = (Get-Content -Raw -LiteralPath (Join-Path (Join-Path $Lab.Evidence $Writer) 'runtime-result.json') | ConvertFrom-Json).trial
+            if ((ConvertTo-Json $producer.cycle.laterProvider -Depth 12 -Compress) -cne
+                (ConvertTo-Json $Result.trial.writerChoices -Depth 12 -Compress)) { throw 'Wrong pair writer choices.' }
+            foreach ($before in $producer.postChoice.party) {
+                $after = @($Result.trial.state.party | Where-Object { $_.unit -ceq $before.unit })
+                if ($after.Count -ne 1) { throw 'Lost or repeated party member on pair reload.' }
+                foreach ($field in 'books','bar') {
+                    if ((ConvertTo-Json -InputObject $before.$field -Depth 12 -Compress) -cne
+                        (ConvertTo-Json -InputObject $after[0].$field -Depth 12 -Compress)) { throw "Pair reload changed $field." }
+                }
+            }
+        }
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
         if ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
         if ($Summary.scenario -cin @('s12-party-read','s13-air-read','s13-air-practice','s13-air-absent-write','s13-air-return-read')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
@@ -136,7 +155,9 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
 # qualification receipts. All ordinary transfers still require identical
 # builds. The added-provider reader takes an identical-build solo writer.
 function Get-LearningProducer($Scenario, $Writer, $Proof, $Build, [string[]] $Requested) {
-    if ($Scenario -ceq 's13-learn-added') {
+    if ($Scenario -cin @('s13-learn-pair-off-read','s13-learn-pair-on-read') -and
+        ($Requested.Count -ne 1 -or $Requested[0] -cne 'CallOfTheWild')) { throw 'Pair reload requires the provider.' }
+    if ($Scenario -cin @('s13-learn-added','s13-learn-pair-off-write','s13-learn-pair-on-write')) {
         if ($Requested.Count -ne 1 -or $Requested[0] -cne 'CallOfTheWild') { throw 'Adding the provider requires the pinned Call of the Wild reader.' }
         return @{ build = $Build; roster = [string[]]@() }
     }

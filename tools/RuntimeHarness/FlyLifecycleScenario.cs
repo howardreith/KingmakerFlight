@@ -50,9 +50,27 @@ namespace KingmakerFlight.RuntimeHarness
                 && state["rows"].All(r => (int)r["raw"] == copies && (int)r["filtered"] == copies);
         }
 
+        private int SelectionHooks()
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var methods = new[]
+            {
+                typeof(Kingmaker.UnitLogic.Class.LevelUp.Actions.SelectSpell).GetMethod("Check"),
+                typeof(Kingmaker.Assets.UI.LevelUp.CharBSelectorLayer).GetMethod("SetupSpellSelectorView", flags),
+                typeof(Kingmaker.UI._ConsoleUI.CharGen.Phases.Spells.CharGenSpellsPhaseVM).GetMethod("GetSpellsCollection", flags)
+            };
+            return methods.Count(m =>
+            {
+                if (!harmony.GetPatchedMethods().Contains(m)) return false;
+                var patches = harmony.GetPatchInfo(m);
+                return patches.Prefixes.Concat(patches.Postfixes).Any(p => p.owner == "KingmakerFlight");
+            });
+        }
+
         private IEnumerator FlyLifecycle(UnitEntityData a)
         {
             var r = new JObject { ["start"] = OfferSnapshot() };
+            r["selectionHooks"] = SelectionHooks();
             stages.Add(new JObject { ["label"] = "fly-lifecycle", ["record"] = r });
             bool delayed = request.Scenario == "s14-fly-delayed-open";
             Check("fly lifecycle start: saved option and library load", OffersMatch(r["start"], true)
@@ -79,7 +97,9 @@ namespace KingmakerFlight.RuntimeHarness
             r["unloaded"] = OfferSnapshot();
             r["returned"] = unloadFirstReturned;
             r["hooks"] = SpellHooks();
+            r["selectionAfter"] = SelectionHooks();
             Check("fly lifecycle unload: definitions retained and offers withdrawn", unloadFirstReturned == true
+                && (int)r["selectionHooks"] == (WithCallOfTheWild ? 3 : 0) && (int)r["selectionAfter"] == 0
                 && SpellHooks() == "" && OffersMatch(r["unloaded"], false), r);
         }
 
