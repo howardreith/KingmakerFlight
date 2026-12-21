@@ -738,7 +738,7 @@ namespace KingmakerFlight.Core
         public float DescentShare { get; private set; } = 1f;
 
         /// <summary>The cost with the pilot off (0.1.2): route plus one metre per metre of height, no checks.</summary>
-        public static float Ordinary(float routeMetres, float fromHeight, float toHeight) => Math.Max(0f, routeMetres) + Math.Abs(toHeight - fromHeight);
+        public static float Ordinary(float routeMetres, float fromHeight, float toHeight) => FlightRates.Wings.Ordinary(routeMetres, fromHeight, toHeight);
 
         /// <summary>"route 4.0 m + climb 4.0 m (2 × 2.0) + turn 1.5 m = 9.5 m" style breakdown, in feet.</summary>
         public string Breakdown()

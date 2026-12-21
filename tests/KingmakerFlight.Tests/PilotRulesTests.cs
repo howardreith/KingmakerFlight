@@ -28,7 +28,7 @@ namespace KingmakerFlight.Tests
             Assert.Near(6f, cost.TotalMetres, "max(4, 2) + 2");
             Assert.Near(2f, cost.AscentMetres, "the climb's share beyond the route");
             Assert.True(cost.Climb == ClimbKind.Ascent && cost.CheckDc == null, "a rise under 45 degrees needs no check");
-            Assert.Near(6f, ManeuverCost.Ordinary(4f, 1.5f, 3.5f), "pilot off: 4 m + 2 m");
+            Assert.Near(8f, ManeuverCost.Ordinary(4f, 1.5f, 3.5f), "pilot off: 4 m + twice the climb");
         }
 
         public static void ARealNinetyDegreeBendAddsFiveFeetAndNeedsDc15()
@@ -193,8 +193,8 @@ namespace KingmakerFlight.Tests
             AimQuote tight = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 8.5f, null, pilot);
             Assert.Contains("not enough movement left", tight.Refusal, "8.5 m does not cover 8.524 m");
             AimQuote off = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, null);
-            Assert.True(off.Allowed && off.Pilot == null, "pilot off: 0.1.2's 7 m fits");
-            Assert.Near(7f, off.CostMetres, "pilot off: route + rise");
+            Assert.True(off.Allowed && off.Pilot == null, "pilot off: 8 m fits");
+            Assert.Near(8f, off.CostMetres, "pilot off: route + twice the rise");
             AimQuote free = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.OutOfCombat, false, 0f, null, pilot);
             Assert.True(free.Pilot == null && free.CostMetres == 0f, "out of combat nothing is charged and the pilot does not apply");
         }

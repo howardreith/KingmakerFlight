@@ -136,18 +136,18 @@ namespace KingmakerFlight.Tests
             Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, elsewhere, LowerFloorNode, LowerFloorNode, 0f, Pinned, out route), "a path that ends half a metre from the pinned point");
         }
 
-        public static void TheOwnersExampleQuotesSixMetresAndNeedsAllOfThem()
+        public static void TheOwnersExampleQuotesEightMetresAndNeedsAllOfThem()
         {
             // A 4 m ordinary route and a climb from 3 m to 5 m, on the flyer's own turn.
             AimQuote five = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5f);
-            Assert.Equal(6f, five.CostMetres, "route plus the climb");
+            Assert.Equal(8f, five.CostMetres, "route plus twice the climb");
             Assert.True(!five.Allowed && five.Refusal.Contains("not enough movement left"), "5 m left: refused before either leg: " + five.Refusal);
-            Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5.995f).Allowed, "no slack: 5.995 m does not cover 6 m");
-            AimQuote six = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 6f);
-            Assert.True(six.Allowed, "6 m left: allowed");
+            Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 7.995f).Allowed, "no slack: 7.995 m does not cover 8 m");
+            AimQuote eight = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 8f);
+            Assert.True(eight.Allowed, "8 m left: allowed");
             // Sprint 08 (revised): in turn-based combat too the climb is flown along the way; no "(climbs on arrival)".
-            Assert.Equal(AimSequence.Diagonal, six.Sequence, "in turn-based combat one continuous flight");
-            Assert.Equal("5.0 m · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label without a leg order");
+            Assert.Equal(AimSequence.Diagonal, eight.Sequence, "in turn-based combat one continuous flight");
+            Assert.Equal("5.0 m · costs 26.2 ft of 26.2 ft left", AimPlan.Label(eight), "label without a leg order");
             // Sprint 08: out of combat the climb is flown along the route (one continuous flight), no longer first.
             Assert.Equal(AimSequence.Diagonal, AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f).Sequence, "out of combat one continuous flight");
         }
@@ -160,7 +160,7 @@ namespace KingmakerFlight.Tests
             Assert.Equal(AimSequence.Diagonal, AimPlan.SequenceFor(4f, 5f, 3f, true), "turn-based: also along the way");
             Assert.Equal(AimSequence.MoveOnly, AimPlan.SequenceFor(4f, 3f, 3f), "level move");
             Assert.Equal(AimSequence.VerticalOnly, AimPlan.SequenceFor(0f, 3f, 6f), "above its own ground point");
-            Assert.Equal(3f, AimPlan.Quote(3f, 6f, 0f, null, CombatMode.TurnBased, true, 10f).CostMetres, "a vertical-only order costs its height");
+            Assert.Equal(6f, AimPlan.Quote(3f, 6f, 0f, null, CombatMode.TurnBased, true, 10f).CostMetres, "a vertical-only order costs twice its rise");
         }
 
         public static void OutOfCombatIsFreeAndOtherTurnsOrBadRoutesAreRefused()
@@ -382,21 +382,21 @@ namespace KingmakerFlight.Tests
             // the old route length kept the climb would be lost after the move.
             var route = new List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 3f) };
             Assert.Near(3f, AimRoute.Length(route), "as approved");
-            AimQuote shown = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            AimQuote shown = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 5f);
             Assert.True(shown.Allowed, "exactly affordable");
             AimApproval approval = AimApproval.Of(shown);
             AimRoute.StartAt(route, new RoutePoint(0f, 7f, -0.09f));
             Assert.Near(3.09f, AimRoute.Length(route), "the first piece is measured from the flyer as it stands");
             Assert.Equal(0f, route[0].Y, "the route's own height on the navmesh is kept");
-            AimQuote now = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            AimQuote now = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 5f);
             Assert.True(!now.Allowed && now.Refusal.Contains("not enough movement left"), "with exactly the quote left the order is refused before anything moves: " + now.Refusal);
             // With movement to spare it is still not the cost that was approved.
             AimQuote spare = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 9f);
             string refusal = approval.Refusal(spare, 1.5f, false);
-            Assert.True(spare.Allowed && refusal != null && refusal.Contains("13.4 ft") && refusal.Contains("shown 13.1 ft"), "and needs approval again at its new cost: " + refusal);
+            Assert.True(spare.Allowed && refusal != null && refusal.Contains("16.7 ft") && refusal.Contains("shown 16.4 ft"), "and needs approval again at its new cost: " + refusal);
             // Drifted towards the destination the order costs less and goes ahead, settled against what it now is.
             AimRoute.StartAt(route, new RoutePoint(0f, 0f, 0.09f));
-            AimQuote nearer = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            AimQuote nearer = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 5f);
             Assert.Null(approval.Refusal(nearer, 1.5f, false), "a nearer start is within the approval");
             Assert.Near(2.91f, nearer.RouteMetres, "and the reservation is made for the route that is walked");
         }

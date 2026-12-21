@@ -64,7 +64,7 @@ namespace KingmakerFlight.Tests
             var here = AimPlan.Quote(0.5f, 0.5f, 0f, null, CombatMode.OutOfCombat, false, 0f);
             Assert.True(AimPlan.Label(here).Contains(AimPlan.CurrentHeightHint), "legacy drag hint");
             string hint = AimPlan.Label(here, true);
-            Assert.True(hint.Contains("PageUp") && hint.Contains("Ctrl + wheel") && !hint.Contains("mouse up"), "destination height edits");
+            Assert.True(hint.Contains("PageUp") && hint.Contains("Ctrl + mouse") && !hint.Contains("mouse up"), "destination height edits");
         }
 
         public static void APageKeyOverTheToolbarStartsAtTheFlyerAndEnterNeedsTheShownPlan()
@@ -116,8 +116,8 @@ namespace KingmakerFlight.Tests
             var up = AimPlan.Quote(0.5f, plan.Height, 0f, null, CombatMode.TurnBased, true, 12f);
             var combined = AimPlan.Quote(0.5f, plan.Height, 8f, null, CombatMode.TurnBased, true, 12f);
             Assert.True(up.Sequence == AimSequence.VerticalOnly && combined.Sequence == AimSequence.Diagonal, "planner chooses the order");
-            Assert.Near(1f, up.CostMetres, "only ascent");
-            Assert.Near(9f, combined.CostMetres, "same travel and ascent price");
+            Assert.Near(2f, up.CostMetres, "only ascent");
+            Assert.Near(10f, combined.CostMetres, "same travel and ascent price");
         }
 
         public static void OnlyNativeGroundMovementCanConfirmADestinationClick()

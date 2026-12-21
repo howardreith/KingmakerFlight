@@ -3,11 +3,9 @@ using System;
 namespace KingmakerFlight.Core
 {
     /// <summary>
-    /// How a flight source prices height with the maneuverability pilot off (Sprint 13): metres of movement per metre of
-    /// climb and per metre of descent, on top of the horizontal route. Wings keep 0.1.2's prices, one metre per metre
-    /// each way. The Fly spell ascends at half speed and descends at double speed: two metres per metre of climb, half a
-    /// metre per metre of descent. With the pilot on, every source climbs as max(H, V) + V; the descent share applies there
-    /// too (max(H, V × share)). A takeoff to the minimum height is priced on its own and never multiplied.
+    /// Both sources climb at half speed. Ordinary travel adds height to the route at
+    /// the source rate. The pilot combines them in ManeuverCost instead. The initial
+    /// takeoff to minimum hover always has its own price.
     /// </summary>
     public struct FlightRates
     {
@@ -17,18 +15,17 @@ namespace KingmakerFlight.Core
             Descent = descent;
         }
 
-        /// <summary>Movement per metre of climb with the pilot off (zero, the default, means 1).</summary>
+        /// <summary>Movement per metre of climb. Defaults to Wings.</summary>
         public float Ascent { get; }
 
         /// <summary>Movement per metre of descent, pilot on or off (zero, the default, means 1).</summary>
         public float Descent { get; }
 
-        public float AscentFactor => Ascent > 0f ? Ascent : 1f;
+        public float AscentFactor => Ascent > 0f ? Ascent : 2f;
 
         public float DescentShare => Descent > 0f ? Descent : 1f;
 
-        /// <summary>The Wings' rates (0.1.2): one metre per metre each way.</summary>
-        public static readonly FlightRates Wings = new FlightRates(1f, 1f);
+        public static readonly FlightRates Wings = new FlightRates(2f, 1f);
 
         /// <summary>The Fly spell's rates: half-speed ascent (2 per metre), double-speed descent (half a metre per metre).</summary>
         public static readonly FlightRates FlySpell = new FlightRates(2f, 0.5f);

@@ -8,9 +8,9 @@ namespace KingmakerFlight.Tests
         public static void ForecastUsesTheCompleteQuoteAndRoundsOnlyOnce()
         {
             AimQuote q = AimPlan.Quote(3f, 4f, 3.5f, null, CombatMode.TurnBased, true, 12f);
-            Assert.Equal("4.0 m · Cost 14.8 ft · Est. left 24.6 ft", AimPlan.Label(q, true), "combined flight");
-            q = AimPlan.Quote(3f, 4f, 0f, null, CombatMode.TurnBased, true, 1f);
-            Assert.Equal("4.0 m · Cost 3.3 ft · Left 0 ft", AimPlan.Label(q, true), "exact vertical");
+            Assert.Equal("4.0 m · Cost 18 ft · Est. left 21.3 ft", AimPlan.Label(q, true), "combined flight");
+            q = AimPlan.Quote(3f, 4f, 0f, null, CombatMode.TurnBased, true, 2f);
+            Assert.Equal("4.0 m · Cost 6.6 ft · Left 0 ft", AimPlan.Label(q, true), "exact vertical");
             q = AimPlan.Quote(3f, 3f, 1f, null, CombatMode.TurnBased, true, 1.2f);
             Assert.Contains("Est. left 0.7 ft", AimPlan.Label(q, true), "subtract metres before rounding to feet");
         }

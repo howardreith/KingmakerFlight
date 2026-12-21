@@ -28,13 +28,13 @@ namespace KingmakerFlight.Tests
             Assert.True(Pilot(0f, 5f, 1f).Breakdown().Contains("(double speed)"), "the breakdown names the double-speed descent");
         }
 
-        public static void TheWingsKeepTheirPrices()
+        public static void WingsAndFlyShareClimbButNotDescentRates()
         {
             FlightRates wings = FlightRates.Wings;
-            Assert.Near(6f, wings.Ordinary(4f, 1f, 3f), "pilot off: H + V up");
+            Assert.Near(8f, wings.Ordinary(4f, 1f, 3f), "pilot off: H + 2V up");
             Assert.Near(6f, wings.Ordinary(4f, 3f, 1f), "pilot off: H + V down");
             Assert.Near(4f, ManeuverCost.Of(0f, 5f, 1f, new List<RouteBend>()).TotalMetres, "pilot on: the Wings descend at normal speed");
-            Assert.Near(7f, AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, null).CostMetres, "the default quote keeps 0.1.2's route + rise");
+            Assert.Near(8f, AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, null).CostMetres, "default route + twice the rise");
             Assert.Equal(FlightRates.Wings.AscentFactor, default(FlightRates).AscentFactor, "unset rates are the Wings'");
             Assert.Equal(FlightRates.Wings.DescentShare, default(FlightRates).DescentShare, "unset rates are the Wings'");
         }
@@ -341,7 +341,7 @@ namespace KingmakerFlight.Tests
             Assert.Equal(9, FlyModifier.Compose(inputs, ManeuverProfile.ForSpell(SpellSources.CallOfTheWildFly, 6, 40)).Total, "CL 6 gives +9");
             Assert.Equal(-1, FlyModifier.Compose(new FlyCheckInputs { DexterityModifier = 0, ArmorCheckPenalty = -6, Size = CreatureSize.Medium }, ManeuverProfile.ForSpell(SpellSources.FlightFly, 2, 40)).Total,
                 "the signed armor and load penalty counts: 0 - 6 + 0 + 4 + 1");
-            Assert.True(ManeuverProfiles.All.All(p => p.Rates.AscentFactor == 1f && p.Rates.DescentShare == 1f && p.FlySpeedFeet == null && p.SourceBonus == 0), "the Wings profiles are unchanged");
+            Assert.True(ManeuverProfiles.All.All(p => p.Rates.AscentFactor == 2f && p.Rates.DescentShare == 1f && p.FlySpeedFeet == null && p.SourceBonus == 0), "Wings climb at half speed with normal descent");
         }
 
         private static FlyClickState Ready() => new FlyClickState { FlightActive = true, PartyControllable = true, EffectActive = true, SecondsLeft = 298.4 };

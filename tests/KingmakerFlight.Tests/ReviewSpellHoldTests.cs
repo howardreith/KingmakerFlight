@@ -17,7 +17,7 @@ namespace KingmakerFlight.Tests
             AimQuote climb = AimPlan.Quote(start, target, distance, null, CombatMode.TurnBased,
                 true, before, null, null, null, spell ? FlightRates.FlySpell : FlightRates.Wings);
             Assert.True(climb.Allowed, "the original climb fits: " + climb.Refusal);
-            Assert.Near(spell ? 3f : 2f, climb.CostMetres, "approved climb");
+            Assert.Near(3f, climb.CostMetres, "approved climb");
             var controller = new FlightController(new AltitudeLimits(0.5f, 9f));
             var controls = new FlightControls(controller, 0.5f, 1f);
             var body = new FakeBody("flyer");
@@ -34,9 +34,9 @@ namespace KingmakerFlight.Tests
             charge.ObserveWalk(0.5f / speed, speed);
             charge.Charged(charge.DueAt(path.ConfirmedFraction, path.WrittenChangeFraction));
             budget.Spend(body.Id, (0.5f + charge.ChargedMetres) / speed);
-            Assert.Near(before - (spell ? 1.5f : 1f), budget.Remaining * speed, "halfway budget");
+            Assert.Near(before - 1.5f, budget.Remaining * speed, "halfway budget");
             var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true,
-                Budget = budget, AscentFactor = spell ? 2f : 1f, DescentFactor = spell ? 0.5f : 1f, Source = source };
+                Budget = budget, AscentFactor = 2f, DescentFactor = spell ? 0.5f : 1f, Source = source };
             FlightQuote land = controls.Quote(body, null, context);
             Assert.Near(spell ? 4f : 8f, land.CostMetres, "landing price");
             Assert.Equal(affordable, land.Allowed, "landing affordability");
