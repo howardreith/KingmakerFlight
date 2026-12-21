@@ -65,6 +65,7 @@ namespace KingmakerFlight.Native
                 var gameObject = new GameObject("KingmakerFlight");
                 UnityEngine.Object.DontDestroyOnLoad(gameObject);
                 host = gameObject.AddComponent<FlightHost>();
+                gameObject.AddComponent<FlightPoseReset>();
                 gameObject.AddComponent<HoverPoseHost>();
             }
 
