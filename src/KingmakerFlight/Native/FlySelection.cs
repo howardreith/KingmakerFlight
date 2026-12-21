@@ -66,13 +66,19 @@ namespace KingmakerFlight.Native
         }
 
         private static bool Blocked(Spellbook book, BlueprintAbility choice)
-            => book != null && FlySpellRules.DuplicateChoice(FlightApi.Active, FlySpell.Registration, FlySpell.Ability,
-                FlySpell.VerifiedProvider, choice, book.IsKnown);
+        {
+            if (book == null || choice == null) return false;
+            return FlySpellRules.DuplicateChoice(FlightApi.Active, FlySpell.Registration, FlySpell.Ability,
+                    FlySpell.VerifiedProvider, choice, book.IsKnown)
+                || FlySpellRules.DuplicateChoice(FlightApi.Active, FlySpell.MassRegistration, FlySpell.MassAbility,
+                    FlySpell.MassProvider, choice, book.IsKnown);
+        }
 
         // The game checks this action before spending the slot, including preview replay and commit.
         private static void Check(SelectSpell __instance, UnitDescriptor unit, ref bool __result)
         {
-            if (__result && ReferenceEquals(__instance.Spell, FlySpell.VerifiedProvider)
+            if (__result && (ReferenceEquals(__instance.Spell, FlySpell.VerifiedProvider)
+                || ReferenceEquals(__instance.Spell, FlySpell.MassProvider))
                 && Blocked(unit?.GetSpellbook(__instance.Spellbook), __instance.Spell)) __result = false;
         }
 
@@ -80,23 +86,25 @@ namespace KingmakerFlight.Native
         private static void Desktop(CharBSelectorLayer __instance, Dictionary<BlueprintAbility, int> spellEntries)
         {
             var target = __instance.CurrentSpellSelectionData?.Spellbook;
-            if (target != null && spellEntries.ContainsKey(FlySpell.VerifiedProvider))
+            if (target != null && ((FlySpell.VerifiedProvider != null && spellEntries.ContainsKey(FlySpell.VerifiedProvider))
+                || (FlySpell.MassProvider != null && spellEntries.ContainsKey(FlySpell.MassProvider))))
                 FilterDesktop(__instance.CharBuildController?.LevelUpController?.Preview?.GetSpellbook(target), spellEntries);
         }
 
         internal static void FilterDesktop(Spellbook book, Dictionary<BlueprintAbility, int> entries)
         {
             if (Blocked(book, FlySpell.VerifiedProvider)) entries.Remove(FlySpell.VerifiedProvider);
+            if (Blocked(book, FlySpell.MassProvider)) entries.Remove(FlySpell.MassProvider);
         }
 
         // The pad builds its own per-phase list of disposable view models.
         private static void Gamepad(CharGenSpellsPhaseVM __instance, List<CharGenSpellSelectorItemVM> __result)
         {
-            if (!Blocked(preview.GetValue(__instance) as Spellbook, FlySpell.VerifiedProvider)) return;
+            var book = preview.GetValue(__instance) as Spellbook;
             for (int i = __result.Count - 1; i >= 0; --i)
             {
                 var item = __result[i];
-                if (!ReferenceEquals(item.Spell, FlySpell.VerifiedProvider)) continue;
+                if (!Blocked(book, item.Spell)) continue;
                 __result.RemoveAt(i);
                 item.Dispose();
             }

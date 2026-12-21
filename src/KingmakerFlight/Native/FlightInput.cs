@@ -82,6 +82,11 @@ namespace KingmakerFlight.Native
         {
             if (Game.Instance?.Player == null || !InOrdinaryPlay()) return;
             var lines = new List<string>();
+            if (FlySpell.MassRequested)
+            {
+                string recipients = MassFlyArea.Preview();
+                if (recipients != null) lines.Add(recipients);
+            }
             foreach (UnitEntityData unit in keyHints ? SelectedUnits() : new List<UnitEntityData>())
             {
                 float? altitude = FlightApi.OwnedAltitude(unit);

@@ -267,6 +267,11 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static string RequestFlySpellForLab() => FlySpell.RequestFromLab();
 
+        /// <summary>Only the isolated shared-cast experiment can request the unqualified definitions.</summary>
+        public static string RequestMassFlyForLab() => FlySpell.RequestMassFromLab();
+        public static string MassFlyStatus => FlySpell.MassStatus;
+        public static string MassFlyGuid => (FlySpell.MassProvider ?? FlySpell.MassAbility)?.AssetGuid;
+
         /// <summary>The native lab inventory's request to read the library without Flight's spell (Sprint 14); null when accepted.</summary>
         public static string SuppressFlySpellForLab() => FlySpell.SuppressFromLab();
 
