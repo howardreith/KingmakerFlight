@@ -3781,6 +3781,56 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
         return $middle
     }
     try {
+        if ($Scenario -cin @('s15-hover-write','s15-hover-read')) {
+            $writer = $Scenario -ceq 's15-hover-write'
+            $requests = if ($writer) { 1 } else { 0 }
+            foreach ($key in 'prepared','requests') { if ((Read-FlightNumber $Record $key) -ne $requests) { throw "wrong $key" } }
+            if ((Read-FlightNumber $Record 'denied') -ne 0) { throw 'unexpected save attempt' }
+            $names = if ($writer) { 'before','after' } else { 'first','idle' }
+            $saved = $null
+            foreach ($name in $names) {
+                $snapshot = Get-RawProperty $Record $name
+                $height = Read-FlightNumber $snapshot 'owned'
+                $bits = [BitConverter]::ToInt32([BitConverter]::GetBytes([single]$height),0)
+                if (!$snapshot.unit -or $snapshot.active -cne 'BuffWingsDraconicRed' -or
+                    [math]::Abs($height-1.37) -ge .001 -or [math]::Abs((Read-FlightNumber $snapshot 'carrier')-$height) -ge .001 -or
+                    (Read-FlightNumber $snapshot 'heightBits') -ne $bits -or
+                    ($saved -and ($saved.unit -cne $snapshot.unit -or $saved.heightBits -ne $bits))) { throw "unstable fractional hover $name" }
+                $saved = $snapshot
+            }
+            $steps = if ($writer) { 'fraction' } else { 'high','low' }
+            foreach ($step in $steps) {
+                $order = Get-RawProperty $Record $step
+                $from = @{ fraction=.5; high=1.37; low=5.5 }[$step]
+                $to = @{ fraction=1.37; high=5.5; low=.5 }[$step]
+                if ((Read-FlightNumber $order 'orders') -ne 1 -or (Read-FlightNumber $order 'searches') -ne 0 -or
+                    [math]::Abs((Read-FlightNumber $order 'from')-$from) -ge .001 -or
+                    [math]::Abs((Read-FlightNumber $order 'target')-$to) -ge .001 -or [math]::Abs((Read-FlightNumber $order 'end')-$to) -ge .001 -or
+                    !(Test-FlightFrameRange (Get-SpellArray $order 'samples') $from $to)) { throw "wrong vertical order $step" }
+            }
+            if ($writer) {
+                if ($Record.archive.file -cne 'Manual_2_FLIGHT_S15_HOVER.zks' -or $Record.archive.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'unexpected archive' }
+                return
+            }
+            $b = $Record.blocked
+            foreach ($field in 'orders','settlements','rolls','previews') {
+                if ((Read-FlightNumber $b $field) -ne 0) { throw "refusal $field" }
+            }
+            if ($b.red -isnot [bool] -or !$b.red -or $b.reason -notmatch 'chandelier' -or (Read-FlightNumber $b 'drift') -ge .002 -or
+                (Read-FlightNumber $b 'paths') -lt 1 -or [math]::Abs((Read-FlightNumber $b 'height')-5.5) -ge .001 -or
+                (Read-FlightNumber $b.middle 'remaining') -ge 0) { throw 'missing indoor refusal' }
+            foreach ($key in 'airMove','walk') {
+                $move = Get-RawProperty $Record $key
+                if ($move.unit -cne $saved.unit -or (Read-FlightNumber $move 'distance') -le 1 -or
+                    (Read-FlightNumber $move 'endError') -gt .05 -or $move.finished -isnot [bool] -or !$move.finished) { throw "missing $key" }
+            }
+            $p = $Record.passage
+            if ((Read-FlightNumber $Record.airMove 'ordersSinceClick') -ne 1 -or [math]::Abs((Read-FlightNumber $Record.airMove 'owned')-.5) -ge .001 -or
+                $p.continuous -isnot [bool] -or !$p.continuous -or (Read-FlightNumber $p 'nearLight') -le 0 -or
+                (Read-FlightNumber $p 'peak') -gt .05 -or (Read-FlightNumber $p 'corrected') -gt .05 -or (Read-FlightNumber $p 'offset') -gt .5 -or
+                (Read-FlightNumber $Record.walk 'carrier') -ne 0 -or (Read-FlightNumber $Record.landed 'carrier') -ne 0) { throw 'incomplete crossing' }
+            return
+        }
         if ($Scenario -ceq 's15-dust-open') {
             $takes = Get-SpellArray $Record 'samples'
             if ($Record.name -cne 'Glitterdust' -or $Record.guid -cne 'ce7dad2b25acf85429b6c9550787b2d9' -or [math]::Abs((Read-FlightNumber $Record 'radius') - 3.048) -ge .001 -or
@@ -4730,6 +4780,17 @@ $script:RequiredChecks = @{
         'save: live snapshot' = 1
         'save: independent party' = 1
         'save: settled archive' = 1
+    }
+    's15-hover-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: sourced takeoff' = 1; 'save: in-place fraction' = 1; 'save: legal before request' = 1
+        'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's15-hover-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: light on' = 1; 'save: in-place high' = 1; 'save: high route blocked' = 1; 'save: in-place low' = 1
+        'save: under chandelier' = 1; 'save: resumed control' = 1; 'save: controlled landing' = 1; 'save: light off' = 1
+        'save: walk away' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
     's12-indoor-write' = [ordered]@{
         'save: sourced takeoff' = 1
@@ -6301,7 +6362,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
-        if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*') { $problems += @(Get-TrialTeardownProblems $Result) }
+    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or $Scenario -like 's15-hover-*') { $problems += @(Get-TrialTeardownProblems $Result) }
         if ($Scenario -like 's13-air-*') { $problems += @(Get-TeardownRound4Problems $Result) }
         if ($Scenario -eq 's01a-teardown') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
@@ -6340,6 +6401,9 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
                 $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
             }
+        elseif ($Scenario -clike 's15-hover-*') {
+            $problems += @(Get-DirectMovementProblems $Scenario (Get-RawProperty $Result 'trial'))
+        }
             elseif ($Scenario -like 's15-*') {
                 $stage = if ($Scenario -ceq 's15-dust-open') { 'dust' } elseif ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
                 $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))

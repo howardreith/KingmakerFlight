@@ -3321,6 +3321,44 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
     }
 
+    Test-Case 'Sprint 15 verifies the fractional writer, separate cold input, chandelier refusal and same-aisle retry' {
+        param($lab)
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        $id = '20261221T000000Z-s15-hover-write'
+        Assert-TransferPair 's15-hover-write' '' $seed
+        Assert-TransferPair 's15-hover-read' $id $seed
+        Assert-That ('s15-hover-read' -cnotin $script:SaveWriters) 'cold input allowed a save'
+        Assert-Throws { Assert-TransferPair 's15-hover-read' '20261221T000000Z-s12-indoor-write' $seed } 'writer' 'older writer'
+        Assert-Throws { Assert-TransferPair 's15-hover-write' $id $seed } 'cannot take' 'reused writer'
+        function New-HoverStep($from,$to) {
+            $mid = ($from + $to)/2
+            [pscustomobject]@{ orders=1; searches=0; from=$from; target=$to; end=$to
+                samples=@([pscustomobject]@{frame=1;height=$mid;owner=$mid;view=$mid;entity=$mid;drift=0},
+                    [pscustomobject]@{frame=2;height=$to;owner=$to;view=$to;entity=$to;drift=0}) }
+        }
+        $at = [pscustomobject]@{ unit='a'; active='BuffWingsDraconicRed'; owned=1.37; carrier=1.37
+            heightBits=[BitConverter]::ToInt32([BitConverter]::GetBytes([single]1.37),0) }
+        $w = [pscustomobject]@{ requests=1; prepared=1; denied=0; before=$at; after=$at; fraction=(New-HoverStep .5 1.37)
+            archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S15_HOVER.zks'; sha256=('a'*64) } }
+        $r = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=$at; idle=$at; high=(New-HoverStep 1.37 5.5); low=(New-HoverStep 5.5 .5)
+            blocked=[pscustomobject]@{red=$true;reason='chandelier';drift=0;orders=0;previews=0;settlements=0;rolls=0;paths=1;height=5.5;middle=[pscustomobject]@{remaining=-.1}}
+            airMove=[pscustomobject]@{unit='a';distance=6;endError=.01;finished=$true;ordersSinceClick=1;owned=.5}
+            passage=[pscustomobject]@{continuous=$true;nearLight=1;peak=.04;corrected=.02;offset=.1}
+            landed=[pscustomobject]@{carrier=0}
+            walk=[pscustomobject]@{unit='a';distance=1.5;endError=.02;finished=$true;carrier=0} }
+        $problems = @(Get-DirectMovementProblems 's15-hover-write' $w) + @(Get-DirectMovementProblems 's15-hover-read' $r)
+        Assert-That ($problems.Count -eq 0) "valid synthetic save chain failed $problems"
+        $w.after = $null
+        Assert-That (@(Get-DirectMovementProblems 's15-hover-write' $w).Count -gt 0) 'missing writer state'
+        foreach ($change in @({ $bad.first.owned=1.5 }, { $bad.idle.heightBits++ }, { $bad.high.orders=2 }, { $bad.blocked.red=$false },
+            { $bad.blocked.settlements=1 }, { $bad.blocked.middle.remaining=.1 }, { $bad.airMove.distance=.1 },
+            { $bad.low.samples=@() }, { $bad.passage.nearLight=0 }, { $bad.walk.carrier=.5 }, { $bad.requests=1 })) {
+            $bad = $r | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-DirectMovementProblems 's15-hover-read' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
     Test-Case 'the wrong-icon verdict (Pro''s W1) reads each climb''s heights, arrival, click and source, not only the labels' {
         param($lab)
         # The positive fixtures are the scenario's native records on Stage D's final build, both stacks

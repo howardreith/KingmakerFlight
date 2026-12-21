@@ -131,7 +131,7 @@ namespace KingmakerFlight.RuntimeHarness
                 || request.Scenario == "s15-pose-open" || request.Scenario == "s15-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
                 || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write")
                 ChooseSpellFlight();
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            if (HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return PersistenceTrial();
                 yield break;
@@ -890,7 +890,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             result["teardown"] = record;
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            if (HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return TrialCleanup(record);
                 RestoreSpellFlight(record);

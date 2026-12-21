@@ -1,9 +1,10 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
+$script:SaveWriters = @('s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
 # Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
 $script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-reload','s13-learn-absent-write','s13-air-absent-write')
 $script:SaveReaders = @{
+    's15-hover-read' = 's15-hover-write'
     's12-practice' = 's12-indoor-write'
     's12-quick-read' = 's12-quick-write'
     's12-exit-read' = 's12-exit-write'
@@ -74,6 +75,7 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
     if ($Scenario -ceq 's13-air-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR\.zks\z' }
     if ($Scenario -ceq 's13-air-absent-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR_RETURN\.zks\z' }
     if ($Scenario -ceq 's13-air-retry-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_RETRY\.zks\z' }
+    if ($Scenario -ceq 's15-hover-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S15_HOVER\.zks\z' }
     if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
     $path = Join-Path $Root $file
     Assert-WritableDestination $Root $path 'Save artifact'
@@ -86,7 +88,7 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
         foreach ($name in @('header.json','player.json','party.json','statistic.json')) {
             if ($names -cnotcontains $name -or $zip.GetEntry($name).Length -lt 2) { throw "Absent member $name" }
         }
-        $air = $Scenario -cin @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write','s13-air-write')
+        $air = $Scenario -cin @('s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write','s13-air-write')
         if (($names -ccontains 'kmflight.resume') -ne $air) { throw 'Wrong optional record state.' }
         foreach ($entry in $zip.Entries) {
             if ($entry.FullName -cnotmatch '\A[a-zA-Z0-9._ -]+\z' -or $entry.FullName -in @('.', '..')) { throw 'Unexpected member path.' }
@@ -137,6 +139,10 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
         }
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
         if ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
+        if ($Summary.scenario -ceq 's15-hover-read') {
+            if (!$Summary.saved.heightBits -or $Result.trial.first.heightBits -ne $Summary.saved.heightBits) { throw 'Changed fractional hover.' }
+            Assert-ColdPosition $Summary.other $Result.trial.companion
+        }
         if ($Summary.scenario -cin @('s12-party-read','s13-air-read','s13-air-practice','s13-air-absent-write','s13-air-return-read')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
         # Stage D round 4 (Codex R1-F3): a round-4 reader's unrelated state against its writer's.
         if ($Summary.scenario -clike 's13-air-*' -and (Get-OptionalValue $Result.trial @('dRound')) -eq 4) { Assert-UnrelatedTransfer $Summary.scenario $Summary.unrelated (Get-OptionalValue $Result.trial @('unrelatedAtLoad')) }
