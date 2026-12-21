@@ -693,9 +693,8 @@ namespace KingmakerFlight.Core
         public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, false), NestedCommand);
 
         /// <summary>
-        /// The owner's height write for a magical descent (Sprint 13 stage C): as <see cref="TrySetAltitude"/>, with every
-        /// guard (ownership, the source, the floor, another writer), except that it may go below the player's minimum height,
-        /// down to the ground, so the descent is continuous to contact. Never used for an order or a key.
+        /// The guarded transitional write during takeoff, touchdown or protected descent.
+        /// Only a moving transition may cross the minimum. A stable hover uses TrySetAltitude.
         /// </summary>
         public string TryDescendTo(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, true), NestedCommand);
 

@@ -677,6 +677,23 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
+                if (GamePaused())
+                {
+                    aim.ResumeSearch = !aim.VerticalOnly;
+                    return;
+                }
+                if (aim.VerticalOnly)
+                {
+                    aim.CommitRequested = false;
+                    Commit(input.Pointer);
+                    return;
+                }
+                if (aim.ResumeSearch)
+                {
+                    aim.ResumeSearch = false;
+                    aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
+                    RequestNewRoute();
+                }
                 // A click whose time is up asks for nothing more either: its last search is left alone.
                 if (Time.realtimeSinceStartup < aim.CommitDeadline) ServeRouteSearch();
             }
@@ -807,6 +824,12 @@ namespace KingmakerFlight.Native
                 aim.CtrlReleasedSinceClick = false;
                 // A click that approves nothing (it was made on a refusal or a neutral cue, or never saw the order) is
                 // decided at once, without asking for the route again.
+                if (aim.VerticalOnly && GamePaused() && aim.Quote.Allowed && aim.Approval?.ShownRefusal == null)
+                {
+                    aim.CommitRequested = true;
+                    RememberCommands(aim.Unit);
+                    return;
+                }
                 if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null || aim.Approval?.ShownRefusal != null || routeOnScreen == null)
                 {
                     Commit(input.Pointer);
@@ -821,7 +844,8 @@ namespace KingmakerFlight.Native
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
-                RequestNewRoute();
+                if (GamePaused()) aim.ResumeSearch = true;
+                else RequestNewRoute();
             }
         }
 
@@ -1940,6 +1964,21 @@ namespace KingmakerFlight.Native
                 return false;
             }
 
+            if (!sameFlight)
+            {
+                Report(pending.Unit, pending.Sequence, "the flight or turn changed. " + Rest(pending) + ".");
+                return false;
+            }
+            // A level route can pay for a turn and issue another leg too. Freeze its start
+            // watchdog and the arrival path along with diagonal height and progress.
+            if (GamePaused())
+            {
+                pending.StillFrames = 0;
+                pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                if (pending.TrackedTravel != null) NoteGlideState(pending);
+                return true;
+            }
+
             // A combined order's height follows the flight's own progress, every frame it is carried out (Sprint 08).
             string glideEnded = FollowGlide(pending, sameFlight);
             if (glideEnded != null)
@@ -1949,10 +1988,7 @@ namespace KingmakerFlight.Native
                 return false;
             }
 
-            // While the game is paused or the flyer cannot move, nothing of a combined order is completed either: no corner
-            // and no arrival is processed, so no height is written there (review of S08-B on DESKTOP: a move that finished just
-            // before the hold reached the corner or arrival writer on a held frame). They are processed once it resumes.
-            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return true;
+            if (!CanMove(pending)) return true;
 
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
@@ -1985,7 +2021,6 @@ namespace KingmakerFlight.Native
                 if (movedYet) pending.Started = true;
                 bool onlyOurs = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
                 // A paused game uses up no retry (review round 2): the watch starts again once it resumes.
-                if (Game.Instance != null && Game.Instance.IsPaused) pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                 if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil && onlyOurs)
                 {
                     // Ordered again, it is ordered from where the flyer stands. That may not be farther from the piece's
@@ -2017,7 +2052,7 @@ namespace KingmakerFlight.Native
             float off = pending.Unit == null ? float.MaxValue : (pending.Unit.Position - segmentEnd).To2D().magnitude;
             bool moving = pending.Unit?.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
             // A paused game ages no order (independent review: an order given while paused expired after ten frames).
-            pending.StillFrames = moving || (Game.Instance != null && Game.Instance.IsPaused) ? 0 : pending.StillFrames + 1;
+            pending.StillFrames = moving ? 0 : pending.StillFrames + 1;
             bool finished = pending.Move == null || pending.Move.IsFinished;
             LegState = "move finished=" + finished + " result=" + moveResult + " moving=" + moving + " still=" + pending.StillFrames + " off=" + off.ToString("0.000")
                 + " segment=" + pending.SegmentIndex + "/" + ((pending.Route?.Count ?? 1) - 1);

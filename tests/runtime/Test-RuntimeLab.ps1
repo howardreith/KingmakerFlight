@@ -3284,12 +3284,15 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
     Test-Case 'Sprint 15 rejects missing, immobile, duplicated or incorrectly copied formation members' {
         param($lab)
         $sample = [pscustomobject]@{ travel = @(1,2,3); misses = @(.1,.1,.1); walker = 0; selected = 3; legs = 2; orders = 4
+        pausedPending = $true; pausedReplacements = 0; pausedOrders = 0; pausedSearches = 0; pausedDrift = 0
             wings = 2.65; spell = 2.65; edited = 2.65; outboundWings = 1.37; outboundSpell = 3.50; bytes = 100 }
         $row = [pscustomobject]@{ wings = 'a'; recipient = 'b'; caster = 'c'; wingSource = 'w'; spellSource = 'f'
             effects = @('test|buff|c|5|290|True|False|True|True|instance'); off = $sample; on = $sample }
         $problems = @(Get-DirectMovementProblems 's15-formation-open' $row)
         Assert-That ($problems.Count -eq 0) "valid synthetic formation failed $problems"
         foreach ($change in @({ $bad.on.travel = @(1,2) }, { $bad.on.travel[2] = 0 }, { $bad.off.orders = 5 },
+        { $bad.off.pausedReplacements = 1 }, { $bad.on.pausedPending = $false }, { $bad.on.pausedDrift = .002 },
+        { $bad.on.pausedSearches = 1 }, { $bad.off.pausedOrders = 1 },
             { $bad.on.outboundSpell = 1.37 }, { $bad.wings = 'b' }, { $bad.off.spell = $null }, { $bad.effects = @() })) {
             $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
             & $change

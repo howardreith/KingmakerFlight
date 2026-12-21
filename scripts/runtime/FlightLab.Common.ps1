@@ -3866,6 +3866,10 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             if ($null -eq $effect -or $effect.caster -cne $Record.caster -or $effect.level -ne 5 -or $effect.fromSpell -cne 'True' -or -not $effect.instance) { throw 'wrong effect' }
             foreach ($option in 'off','on') {
                 $cell = Get-RawProperty $Record $option
+                if ($cell.pausedPending -isnot [bool] -or !$cell.pausedPending -or
+                    (Read-FlightNumber $cell 'pausedReplacements') -ne 0 -or (Read-FlightNumber $cell 'pausedOrders') -ne 0 -or
+                    (Read-FlightNumber $cell 'pausedSearches') -ne 0 -or (Read-FlightNumber $cell 'pausedDrift') -lt 0 -or
+                    (Read-FlightNumber $cell 'pausedDrift') -ge .001) { throw "$option changed course during pause" }
                 foreach ($key in 'travel','misses') {
                     $values = Get-SpellArray $cell $key
                     if ($null -eq $values -or $values.Count -ne 3) { throw "$option missing $key" }

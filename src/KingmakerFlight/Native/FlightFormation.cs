@@ -110,8 +110,13 @@ namespace KingmakerFlight.Native
                 slots.Remove(id);
                 if (!FlightApi.IsHeldAirborne(unit))
                 {
-                    if (!vertical.ContainsKey(id) && !FlightApi.LandingPending(unit))
-                        walkSlot(unit, slot.Ground, slot.Speed, slot.Angle, slot.Delay, slot.Marker);
+                    if (vertical.ContainsKey(id) || FlightApi.LandingPending(unit)) continue;
+                    if (GamePaused())
+                    {
+                        RememberCommands(unit);
+                        slots[id] = slot;
+                    }
+                    else walkSlot(unit, slot.Ground, slot.Speed, slot.Angle, slot.Delay, slot.Marker);
                     continue;
                 }
                 if (!EligibleFlyer(unit) || !Replaceable(unit))
@@ -147,6 +152,25 @@ namespace KingmakerFlight.Native
                     if (!slots.TryGetValue(pair.Key, out var active) || active != slot) continue;
                     AimState state = slot.Order;
                     UnitEntityData unit = slot.Unit;
+                    // A walker queued during a tactical pause still belongs to its original
+                    // command list. A later Stop or Run removes just this unit's slot.
+                    if (state == null)
+                    {
+                        if (!FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat
+                            || unit == null || unit.Destroyed || !FlightInput.PartyControllable(unit)
+                            || !FlightPilot.PlayerDirected(unit) || FlightApi.IsHeldAirborne(unit)
+                            || vertical.ContainsKey(pair.Key) || FlightApi.LandingPending(unit))
+                        {
+                            slots.Remove(pair.Key);
+                            continue;
+                        }
+                        if (GamePaused()) continue;
+                        slots.Remove(pair.Key);
+                        if (unit.Descriptor.State.CanMove)
+                            walkSlot(unit, slot.Ground, slot.Speed, slot.Angle, slot.Delay, slot.Marker);
+                        else BlockedSlot(unit, "cannot walk now");
+                        continue;
+                    }
                     if (!EligibleFlyer(unit) || !state.Destination.Matches(FlightApi.FlightSerialOf(unit),
                         FlightApi.SourcedFlightOf(unit), CurrentTurn()) || !FlightInput.InOrdinaryPlay()
                         || FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat)

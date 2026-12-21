@@ -28,6 +28,7 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("formation", () =>
             {
                 AimInjector.Destination = null;
+                Game.Instance.IsPaused = false;
                 Game.Instance.UI.SelectionManager.Stop();
                 LandIfHeld(spell, wings);
                 product.SetDestinationControls(initial);
@@ -104,7 +105,31 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return clip.Record(.16f);
                 cell["edited"] = product.AimTarget;
                 var expected = ExpectedFormation(group, target);
+                Game.Instance.IsPaused = true;
+                yield return null;
+                var beforePause = group.Select(u => u.Position).ToArray();
+                var moving = group.Select(u => u.Commands.Move).ToArray();
+                int beforeOrders = product.AimOrdersCommitted, searches = product.AimRouteRequests;
                 handler.OnClick(null, target, 0, false, false);
+                float drift = 0f;
+                int changed = 0;
+                for (int frame = 0; frame < 8; frame++)
+                {
+                    yield return null;
+                    for (int i = 0; i < group.Length; i++)
+                    {
+                        drift = Math.Max(drift, (beforePause[i] - group[i].Position).magnitude);
+                        if (!ReferenceEquals(moving[i], group[i].Commands.Move)) changed++;
+                    }
+                }
+                cell["pausedPending"] = Game.Instance.IsPaused && product.AimCommitPending;
+                cell["pausedDrift"] = drift;
+                cell["pausedReplacements"] = changed;
+                cell["pausedOrders"] = product.AimOrdersCommitted - beforeOrders;
+                cell["pausedSearches"] = product.AimRouteRequests - searches;
+                bool frozen = (bool)cell["pausedPending"] && drift < .001f && changed == 0
+                    && beforeOrders == product.AimOrdersCommitted && searches == product.AimRouteRequests;
+                Game.Instance.IsPaused = false;
                 yield return clip.Record(.22f);
                 input.Ctrl = false;
                 Select(walker);
@@ -118,7 +143,7 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["frames"] = clip.FrameCount;
                 cell["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "formation-" + name + ".gif"));
                 cell["trace"] = new JArray(product.AimTrace);
-                bool ok = setup && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
+                bool ok = setup && frozen && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
                     && (int)cell["orders"] == 4 && product.AimLegCount == 0 && misses.All(m => m < .5f)
                     && ReachedStep(wings, 2.65f) && ReachedStep(spell, 2.65f) && walker.FlyHeight == 0f

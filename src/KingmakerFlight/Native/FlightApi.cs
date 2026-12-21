@@ -970,7 +970,7 @@ namespace KingmakerFlight.Native
                         () => Controller.TrySetAltitude(Find(unit), altitude), out float _);
                 }
                 // Carried out or refused, as for the player's commands (Prepared).
-                if (unit != null) FlightAim.HeightInstructed(unit);
+                if (refusal == null && unit != null) FlightAim.HeightInstructed(unit);
                 return refusal;
             });
 
