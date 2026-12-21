@@ -1,0 +1,935 @@
+{
+ "scenario": "s13-fly-realtime-open",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [],
+  "loadedMods": [
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "version": "0.1.3",
+  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "active": true,
+  "carrierHook": {
+   "ready": true,
+   "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+  },
+  "allowUnsourcedFlight": false
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "data": {
+    "ready": true,
+    "status": "prefix installed on UnitEntityData.set_FlyHeight; store gate inserted before the setter's store; inlining disabled (verified through reflection)"
+   }
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "data": {
+    "path": "<path>"
+   }
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "data": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.2,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.2,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7062043,
+      "modelBoundsMaxY": 2.72372484,
+      "modelLowestAboveSurface": -0.146437645
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.6890497,
+      "modelBoundsMaxY": 2.675149,
+      "modelLowestAboveSurface": -0.144833565
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "name": "fly controls setup: a Wizard's Fly on the wingless main character at caster level 5 (one effect, its caster the Wizard), the recipient still on the ground",
+   "passed": true,
+   "data": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 21,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "caster": "u10",
+    "recipient": "u1",
+    "effects": [
+     "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+    ],
+    "grantedWings": 0,
+    "groundedAfterCast": true
+   }
+  },
+  {
+   "name": "fly realtime start: real-time combat starting during an aimed order on the spell ended the order and landed the flyer, the spell going on (the same effect)",
+   "passed": true,
+   "data": {
+    "takeoffClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "measuredAtTakeoffHeight": true,
+    "climbTo3": "ok",
+    "measuredAt3": true,
+    "onSpell": true,
+    "effectBefore": "Flight|KingmakerFlightFlyBuff|u10|5|296.07|True|False|True|True|203464320",
+    "preview": {
+     "active": true,
+     "target": 3.0,
+     "routeMetres": 6.0,
+     "sequence": "MoveOnly",
+     "costMetres": 0.0,
+     "allowed": true,
+     "label": "3.0 m · free out of combat",
+     "capturing": true,
+     "ground": [
+      -10.67646,
+      0.852642059,
+      -4.386318
+     ],
+     "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+    },
+    "click": {
+     "committed": 1,
+     "refused": 0,
+     "frames": 4,
+     "routeSearchPendingSeen": true,
+     "lastOrder": "Flight Tester|MoveOnly|moving."
+    },
+    "movedBeforeCombat": 1.04776585,
+    "framesToEnd": 1,
+    "ordersEndedByRelease": 1,
+    "inCombat": true,
+    "turnBasedCombat": false,
+    "ownedHeight": null,
+    "grounded": true,
+    "lastOrder": "Flight Tester|MoveOnly|the flight ended (CombatStarted); the rest of the move was not made.",
+    "effectAfter": "Flight|KingmakerFlightFlyBuff|u10|5|294.763|True|False|True|True|203464320",
+    "moving": false
+   }
+  },
+  {
+   "name": "fly realtime refusal: in real-time combat the Fly command takes no one off (the turn-based mode named), the flyer stays on the ground",
+   "passed": true,
+   "data": {
+    "shown": "3|Fly|Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:54 left.|False",
+    "click": "Flight Tester|TakeOff|cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
+    "grounded": true,
+    "ownedHeight": null,
+    "message": "Flight Tester: cannot takeoff: flight in combat needs the game's turn-based mode in this build."
+   }
+  },
+  {
+   "name": "fly realtime to turn-based: the combat switched to turn-based; on the flyer's turn the Fly command takes off on the spell at 0.5 m for the takeoff's 0.5 m of movement",
+   "passed": true,
+   "data": {
+    "wait": [
+     {
+      "t": 0.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": false,
+      "waitingForUICount": 0,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1
+     }
+    ],
+    "flyerTurn": true,
+    "groundSpeed": 3.048,
+    "click": "Flight Tester|TakeOff|flying at 0.5 m.",
+    "sameTurn": true,
+    "airSpeed": 6.096,
+    "spent": 0.5,
+    "onSpell": true
+   }
+  },
+  {
+   "name": "fly realtime from turn-based: switching the combat back to real time lands the spell flyer, the spell going on",
+   "passed": true,
+   "data": {
+    "airborneBefore": true,
+    "frames": 0,
+    "inCombat": true,
+    "turnBasedCombat": false,
+    "grounded": true,
+    "ownedHeight": null,
+    "effect": "Flight|KingmakerFlightFlyBuff|u10|5|288.803|True|False|True|True|203464320"
+   }
+  },
+  {
+   "name": "flight source: the developer override off; no Wings granted; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's KingmakerFlightFlyBuff; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+   "passed": true,
+   "data": {
+    "takeoffs": [
+     {
+      "frame": 1190,
+      "unit": "Flight Tester",
+      "activeSource": "KingmakerFlightFlyBuff",
+      "boundSource": "KingmakerFlightFlyBuff",
+      "binding": "bound",
+      "activeIsBoundInstance": true,
+      "activeOwnedByFlyer": true,
+      "otherFlyerActiveSource": null,
+      "otherFlyerActiveIsThisBinding": false,
+      "bound": true
+     },
+     {
+      "frame": 1483,
+      "unit": "Flight Tester",
+      "activeSource": "KingmakerFlightFlyBuff",
+      "boundSource": "KingmakerFlightFlyBuff",
+      "binding": "bound",
+      "activeIsBoundInstance": true,
+      "activeOwnedByFlyer": true,
+      "otherFlyerActiveSource": null,
+      "otherFlyerActiveIsThisBinding": false,
+      "bound": true
+     }
+    ],
+    "faultSamples": [],
+    "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+    "losses": [],
+    "grants": [],
+    "allowUnsourcedFlight": false,
+    "probeFailure": null,
+    "airborneSamples": {
+     "bound": 122,
+     "lost": 0,
+     "foreign": 0,
+     "substituted": 0,
+     "unbound": 0
+    },
+    "spellBuff": "KingmakerFlightFlyBuff"
+   }
+  }
+ ],
+ "teardown": {
+  "before": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -11.2957,
+    0.8316,
+    0.6137
+   ],
+   "view": [
+    -11.2957,
+    0.8316,
+    0.6137
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.831631362,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -11.2957,
+    0.8316,
+    0.6137
+   ],
+   "modelBoundsMinY": 0.5553696,
+   "modelBoundsMaxY": 2.609346,
+   "modelLowestAboveSurface": -0.276261747
+  },
+  "restoreScreenEdgeScrolling": "done",
+  "stopSourceWatch": "done",
+  "landFlyRealTime": "done",
+  "restorePilotEquipment": "done",
+  "landBody-wizard": "done",
+  "restoreTurnBasedSetting": "done",
+  "stopAimInjector": "done",
+  "allowUnsourcedFlightRestored": false,
+  "restoreAllowUnsourcedFlight": "done",
+  "removeHarnessPatches": "done",
+  "harnessPitPartRemoved": false,
+  "removeHarnessPitPart": "done",
+  "encounter": {
+   "enemiesDestroyed": 1,
+   "partyHitPointsRestored": 1,
+   "tutorialsRestoredTo": "AllTutorial",
+   "turnBasedFoundAtStart": false,
+   "turnBasedRestoredTo": false,
+   "preferencesSaved": true
+  },
+  "removeEncounter": "done",
+  "bystandersRestored": [
+   "Akiros Insmort",
+   "Jhod Kavken",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Bandit",
+   "Kressle"
+  ],
+  "restoreBystanders": "done",
+  "productLanded": false,
+  "productLanding": "done",
+  "unloaded": false,
+  "unloadAttempted": false,
+  "productActivationUndone": false,
+  "productActive": true,
+  "restoreProductActivation": "done",
+  "harnessCarrierRestored": false,
+  "restoreHarnessCarrier": "done",
+  "pauseUndone": false,
+  "restorePause": "done",
+  "waitedForPendingSeconds": 0.0,
+  "paused": true,
+  "verifyPause": "done",
+  "after": {
+   "unit": "Flight Tester",
+   "id": "u1",
+   "entity": [
+    -11.2957,
+    0.8316,
+    0.6137
+   ],
+   "view": [
+    -11.2957,
+    0.8316,
+    0.6137
+   ],
+   "entityViewDelta": 0.0,
+   "flyHeight": 0.0,
+   "productOwnedAltitude": null,
+   "referenceSurfaceY": 0.831631362,
+   "entityAboveSurface": 0.0,
+   "moving": false,
+   "canMove": true,
+   "overheadClearanceGroundMask": null,
+   "overheadClearanceAnyLayer": null,
+   "navAnchor": [
+    -11.2957,
+    0.8316,
+    0.6137
+   ],
+   "modelBoundsMinY": 0.5553696,
+   "modelBoundsMaxY": 2.609346,
+   "modelLowestAboveSurface": -0.276261747
+  },
+  "productRecords": 0,
+  "grounded": true,
+  "productEvents": [
+   "05:35:14.597 takeoff u1 altitude=0.5",
+   "05:35:16.144 altitude u1 altitude=3",
+   "05:35:19.225 released u1 altitude=0 (CombatStarted)",
+   "05:35:29.266 takeoff u1 altitude=0.5",
+   "05:35:30.813 released u1 altitude=0 (CombatModeChanged)"
+  ]
+ },
+ "stages": [
+  {
+   "label": "open-area",
+   "openArea": {
+    "candidates": [
+     {
+      "enterPoint": "ThornRiverCamp_Enter",
+      "guid": "1ab738bc965352a479b68d1bd325c810",
+      "area": "ThornRiverCamp",
+      "modeBefore": "Default",
+      "states": [
+       {
+        "t": 1.0,
+        "area": null,
+        "mode": "None",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 4.2,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": true,
+        "loadingScreen": true,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       },
+       {
+        "t": 7.2,
+        "area": "ThornRiverCamp",
+        "mode": "Default",
+        "loading": false,
+        "loadingScreen": false,
+        "mainView": true,
+        "paused": false,
+        "dialog": null
+       }
+      ],
+      "loaded": true,
+      "loadedArea": "ThornRiverCamp",
+      "spot": {
+       "position": [
+        -10.67646,
+        1.05600965,
+        1.61368179
+       ],
+       "fromParty": 38.0788651,
+       "indoor": false,
+       "ordinaryPlay": true,
+       "samples": 97,
+       "expected": 97,
+       "missingGround": 0,
+       "unwalkable": 0,
+       "groundSpan": 0.549328268,
+       "maxNeighbourStep": 0.161384016,
+       "coreSamples": 9,
+       "coreUnwalkable": 0,
+       "coreSpan": 0.115810633,
+       "minColumnClearance": 60.0,
+       "hostilesNearby": 0,
+       "enemiesInArea": 2,
+       "othersNearby": 8,
+       "othersInArea": 8,
+       "nearbyNames": [
+        "Akiros Insmort",
+        "Jhod Kavken",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Bandit",
+        "Kressle"
+       ],
+       "disqualification": "8 other units nearby"
+      },
+      "bystandersCleared": [
+       "Akiros Insmort",
+       "Jhod Kavken",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Bandit",
+       "Kressle"
+      ],
+      "remeasured": {
+       "othersNearby": 0,
+       "hostilesNearby": 0,
+       "disqualification": null
+      },
+      "qualified": true,
+      "outcome": "qualified"
+     }
+    ],
+    "chosen": "ThornRiverCamp_Enter",
+    "thresholds": {
+     "footprintRadius": 11.0,
+     "spacing": 2.0,
+     "maxGroundSpan": 1.5,
+     "maxNeighbourStep": 0.5,
+     "maxUnwalkableFraction": 0.05,
+     "coreRadius": 3.0,
+     "maxCoreSpan": 0.3,
+     "columnRadius": 3.0,
+     "minColumnClearance": 10.0,
+     "hostileRadius": 40.0
+    },
+    "placed": {
+     "flyer": {
+      "unit": "Flight Tester",
+      "id": "u1",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.7062043,
+      "modelBoundsMaxY": 2.72372484,
+      "modelLowestAboveSurface": -0.146437645
+     },
+     "ally": {
+      "unit": "Baron",
+      "id": "u2",
+      "entity": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       0.8339,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.6890497,
+      "modelBoundsMaxY": 2.675149,
+      "modelLowestAboveSurface": -0.144833565
+     },
+     "flyerFromSpot": 0.0,
+     "partyInArea": [
+      "Flight Tester",
+      "Baron"
+     ]
+    }
+   }
+  },
+  {
+   "label": "fly-realtime",
+   "record": {
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "unavailable (maneuverability profile)",
+    "flyModifierTotal": null,
+    "flySpell": "no other Fly; Flight's own Fly registered on the Sorcerer/Wizard list at level 3",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 21,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0,
+    "caster": "u10",
+    "recipient": "u1",
+    "effects": [
+     "Flight|KingmakerFlightFlyBuff|u10|5|299.094|True|False|True|True|203464320"
+    ],
+    "grantedWings": 0,
+    "groundedAfterCast": true,
+    "turnBasedSettingBefore": false,
+    "combatStart": {
+     "takeoffClick": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "measuredAtTakeoffHeight": true,
+     "climbTo3": "ok",
+     "measuredAt3": true,
+     "onSpell": true,
+     "effectBefore": "Flight|KingmakerFlightFlyBuff|u10|5|296.07|True|False|True|True|203464320",
+     "preview": {
+      "active": true,
+      "target": 3.0,
+      "routeMetres": 6.0,
+      "sequence": "MoveOnly",
+      "costMetres": 0.0,
+      "allowed": true,
+      "label": "3.0 m · free out of combat",
+      "capturing": true,
+      "ground": [
+       -10.67646,
+       0.852642059,
+       -4.386318
+      ],
+      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
+     },
+     "click": {
+      "committed": 1,
+      "refused": 0,
+      "frames": 4,
+      "routeSearchPendingSeen": true,
+      "lastOrder": "Flight Tester|MoveOnly|moving."
+     },
+     "movedBeforeCombat": 1.04776585,
+     "framesToEnd": 1,
+     "ordersEndedByRelease": 1,
+     "inCombat": true,
+     "turnBasedCombat": false,
+     "ownedHeight": null,
+     "grounded": true,
+     "lastOrder": "Flight Tester|MoveOnly|the flight ended (CombatStarted); the rest of the move was not made.",
+     "effectAfter": "Flight|KingmakerFlightFlyBuff|u10|5|294.763|True|False|True|True|203464320",
+     "moving": false
+    },
+    "refusal": {
+     "shown": "3|Fly|Click to take off to 0.5 m on the Fly spell. Refused: flight in combat needs the game's turn-based mode in this build. Fly: 4:54 left.|False",
+     "click": "Flight Tester|TakeOff|cannot takeoff: flight in combat needs the game's turn-based mode in this build.",
+     "grounded": true,
+     "ownedHeight": null,
+     "message": "Flight Tester: cannot takeoff: flight in combat needs the game's turn-based mode in this build."
+    },
+    "toTurnBased": {
+     "wait": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1
+      }
+     ],
+     "flyerTurn": true,
+     "groundSpeed": 3.048,
+     "click": "Flight Tester|TakeOff|flying at 0.5 m.",
+     "sameTurn": true,
+     "airSpeed": 6.096,
+     "spent": 0.5,
+     "onSpell": true
+    },
+    "toRealTime": {
+     "airborneBefore": true,
+     "frames": 0,
+     "inCombat": true,
+     "turnBasedCombat": false,
+     "grounded": true,
+     "ownedHeight": null,
+     "effect": "Flight|KingmakerFlightFlyBuff|u10|5|288.803|True|False|True|True|203464320"
+    }
+   }
+  }
+ ],
+ "flightSource": {
+  "takeoffs": [
+   {
+    "frame": 1190,
+    "unit": "Flight Tester",
+    "activeSource": "KingmakerFlightFlyBuff",
+    "boundSource": "KingmakerFlightFlyBuff",
+    "binding": "bound",
+    "activeIsBoundInstance": true,
+    "activeOwnedByFlyer": true,
+    "otherFlyerActiveSource": null,
+    "otherFlyerActiveIsThisBinding": false,
+    "bound": true
+   },
+   {
+    "frame": 1483,
+    "unit": "Flight Tester",
+    "activeSource": "KingmakerFlightFlyBuff",
+    "boundSource": "KingmakerFlightFlyBuff",
+    "binding": "bound",
+    "activeIsBoundInstance": true,
+    "activeOwnedByFlyer": true,
+    "otherFlyerActiveSource": null,
+    "otherFlyerActiveIsThisBinding": false,
+    "bound": true
+   }
+  ],
+  "faultSamples": [],
+  "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+  "losses": [],
+  "grants": [],
+  "allowUnsourcedFlight": false,
+  "probeFailure": null,
+  "airborneSamples": {
+   "bound": 122,
+   "lost": 0,
+   "foreign": 0,
+   "substituted": 0,
+   "unbound": 0
+  },
+  "spellBuff": "KingmakerFlightFlyBuff"
+ }
+}

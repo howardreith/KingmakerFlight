@@ -90,7 +90,7 @@ namespace KingmakerFlight.RuntimeHarness
         public IEnumerator Run()
         {
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal))
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return PersistenceTrial();
                 yield break;
@@ -105,7 +105,8 @@ namespace KingmakerFlight.RuntimeHarness
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
-            if (request.Scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || request.Scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || request.Scenario == "s06-aim-handover-open" || request.Scenario == "s08-combat-off-open")
+            if (request.Scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || request.Scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || request.Scenario == "s06-aim-handover-open" || request.Scenario == "s08-combat-off-open"
+                || request.Scenario.StartsWith("s13-fly-controls", StringComparison.Ordinal) || request.Scenario == "s13-fly-pad-open")
             {
                 result["product"]["destinationControlsAtLoad"] = product.DestinationControls;
                 result["product"]["pilotAtLoad"] = product.PilotEnabled;
@@ -270,7 +271,7 @@ namespace KingmakerFlight.RuntimeHarness
             NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
-            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal)) EnterGamepadMode();
+            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad") EnterGamepadMode();
             if (IsOpenVariant(request.Scenario))
             {
                 yield return EnterOpenArea(flyer, ally, false);
@@ -299,6 +300,36 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s13-fly-play")
             {
                 yield return FlyPlay(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-wrong-icon")
+            {
+                yield return FlyWrongIcon(flyer);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-controls" || scenario == "s13-fly-controls-pilot")
+            {
+                yield return FlyControls(flyer, ally, scenario == "s13-fly-controls-pilot");
+                yield break;
+            }
+
+            if (scenario == "s13-fly-pad")
+            {
+                yield return FlyPad(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-crossing")
+            {
+                yield return FlyCrossing(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s13-fly-realtime")
+            {
+                yield return WithSourceWatch(FlyRealTime(flyer), flyer, ally, () => flySpellBuff);
                 yield break;
             }
 
@@ -757,7 +788,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             result["teardown"] = record;
-            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal))
+            if (request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return TrialCleanup(record);
                 yield break;
@@ -1778,6 +1809,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private void Check(string name, bool passed, JToken data)
         {
+            StampControlCell(name, data);
             var check = new JObject { ["name"] = name, ["passed"] = passed, ["data"] = data };
             checks.Add(check);
             evidence.Event("check", check);

@@ -59,9 +59,18 @@ namespace KingmakerFlight.RuntimeHarness
             record["dice"] = ForcedDice.Install(harmony);
             ForcedDice.Always = 20;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
-            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
-            if (wings != null && !wings.IsOn) wings.IsOn = true;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("padLanding", () => { LandIfHeld(a, b); product.SetPilot(false); }));
+            if (padFlySpell)
+            {
+                // Sprint 13 D round 3: the wingless main character on a Wizard's Fly instead of the Wings.
+                yield return FlySpellSetup(a, record);
+                if (flySpellBuff == null) yield break;
+            }
+            else
+            {
+                var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+                if (wings != null && !wings.IsOn) wings.IsOn = true;
+            }
             yield return Seconds(1f);
             Unarmour(a, record);
             // In console exploration the current character can still be linked to the party.

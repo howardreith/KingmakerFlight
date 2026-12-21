@@ -127,6 +127,29 @@ namespace KingmakerFlight.Core
         Incompatible,
     }
 
+    /// <summary>One Fly effect instance as the game holds it now (read by the native layer for the valid-cast decision).</summary>
+    public struct FlyCastFacts
+    {
+        /// <summary>The recognized spell's buff, applied by that spell's own ability.</summary>
+        public bool Recognized;
+
+        /// <summary>The caster level of the effect's own context (the cast's effective level).</summary>
+        public int CasterLevel;
+
+        /// <summary>The effect's caster resolves to a unit in this game.</summary>
+        public bool CasterResolved;
+
+        public bool Active;
+        public bool Suppressed;
+        public TimeSpan Remaining;
+
+        /// <summary>Spell flight is admitted in this game.</summary>
+        public bool Admitted;
+
+        /// <summary>The ability that cast the effect, its caster's and its recipient's unique ids (null when unreadable).</summary>
+        public string Ability, Caster, Recipient;
+    }
+
     /// <summary>The behaviour-critical facts of an existing Fly spell as the library holds it (read by the native layer).</summary>
     public struct FlyGraphFacts
     {
@@ -241,6 +264,61 @@ namespace KingmakerFlight.Core
 
         /// <summary>Why the spell cannot carry the character, or null: an overloaded character cannot fly.</summary>
         public static string LoadRefusal(bool overloaded) => overloaded ? "too heavily loaded to fly: Fly carries at most a heavy load" : null;
+
+        public const string NotTheSpell = "The Fly effect is not the verified spell's own.";
+        public const string NoCasterLevel = "The Fly effect has no caster level from its cast.";
+        public const string CasterUnresolved = "The Fly effect's caster is not a unit in this game.";
+        public const string NotActive = "The Fly effect is not active.";
+        public const string Expired = "The Fly effect has expired.";
+        public const string NotAdmitted = "Spell flight is not admitted in this game.";
+
+        /// <summary>
+        /// The one valid-cast decision (Stage D round 3, Codex R1-F1 and Pro's review): whether a Fly effect instance may carry
+        /// its recipient, the same for a new takeoff's source selection and for a cold resume. Every fact is read from the exact
+        /// effect instance: its blueprint and the ability that applied it, the caster level and caster of its own context,
+        /// its state and its remaining time; nothing is derived from the duration, the character's current statistics or the
+        /// caster's party membership. A saved effect is restored with its own context, so "the loaded effect's level against
+        /// the saved cast's" is the same value, read once; a different level is a different effect, which the saved
+        /// reference (blueprint, end time) does not bind. Null when the effect may carry the recipient.
+        /// </summary>
+        public static string CastRefusal(FlyCastFacts cast)
+        {
+            if (!cast.Recognized) return NotTheSpell;
+            if (cast.CasterLevel <= 0) return NoCasterLevel;
+            if (!cast.CasterResolved) return CasterUnresolved;
+            if (!cast.Active || cast.Suppressed) return NotActive;
+            if (cast.Remaining <= TimeSpan.Zero) return Expired;
+            if (!cast.Admitted) return NotAdmitted;
+            return null;
+        }
+
+        /// <summary>
+        /// A cold resume on the spell: the valid-cast decision, then the load (an overloaded recipient is not resumed in the
+        /// air; the save's grounded projection leaves it on the ground). Null when the resume may proceed.
+        /// </summary>
+        public static string ResumeRefusal(FlyCastFacts cast, bool overloaded) => CastRefusal(cast) ?? LoadRefusal(overloaded);
+
+        public const string SavedCastMissing = "the save holds no cast for this spell flight";
+        public const string SavedCastChanged = "the loaded effect is not the cast the flight was saved with";
+
+        /// <summary>
+        /// The saved cast against the loaded one (Stage D round 4, Codex R1-F1): a flight on a spell is saved with the ability that
+        /// cast it, its caster, its recipient and the cast's effective caster level, and resumes only on an effect whose own
+        /// context has exactly those (a different caster, ability or recipient, or a changed positive level, is not the saved
+        /// cast). A spell row without its cast is refused. Null when they agree.
+        /// </summary>
+        public static string SavedCastRefusal(FlightSnapshot saved, FlyCastFacts loaded)
+        {
+            if (saved == null || !saved.HasCast) return SavedCastMissing;
+            if (saved.SpellAbility != loaded.Ability || saved.SpellCaster != loaded.Caster || saved.SpellRecipient != loaded.Recipient
+                || saved.SpellCasterLevel != loaded.CasterLevel)
+                return SavedCastChanged;
+            return null;
+        }
+
+        /// <summary>A cold resume on the spell, against the cast it was saved with: valid cast, the same cast, then the load.</summary>
+        public static string ResumeRefusal(FlightSnapshot saved, FlyCastFacts cast, bool overloaded) =>
+            CastRefusal(cast) ?? SavedCastRefusal(saved, cast) ?? LoadRefusal(overloaded);
 
         /// <summary>
         /// Whether a live effect's remaining lifetime is consistent with a fresh cast at this caster level: no longer than the

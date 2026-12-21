@@ -1707,8 +1707,9 @@ namespace KingmakerFlight.Native
         // The later legs still to be made, by unit: one flyer's order never blocks another's.
         private static readonly Dictionary<string, PendingLeg> legs = new Dictionary<string, PendingLeg>(StringComparer.Ordinal);
 
-        /// <summary>Whether an order of Flight's for the unit is still being carried out (its move, height change or following).</summary>
-        internal static bool OrderUnderway(string unitId) => unitId != null && legs.ContainsKey(unitId);
+        /// <summary>Whether the given move command is Flight's own leg command for the unit (its pending order's native move).</summary>
+        internal static bool IsOwnLegMove(UnitEntityData unit, UnitMoveTo move) =>
+            unit != null && move != null && legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && ReferenceEquals(leg.Move, move);
 
         /// <summary>Two-point segments ordered since load (turn-based routes are walked in them).</summary>
         public static int SegmentsIssued { get; private set; }
@@ -2242,10 +2243,28 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// Holds (or releases) a combined order's height where it is: while a press on the Wings action lasts, so that its
-        /// release can match the press; a press abandoned without a click lets the flight go on (Sprint 08 review round 3).
+        /// Holds the height of the unit's combined order where it is, for a landing press on its own source, so that its
+        /// release can match the press; returns that order (the press's binding), or null when there is none to hold.
         /// </summary>
-        internal static void HoldGlide(UnitEntityData unit, bool hold)
+        internal static object HoldGlide(UnitEntityData unit)
+        {
+            if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return null;
+            SetGlideHold(unit, true);
+            return pending;
+        }
+
+        /// <summary>
+        /// Releases the hold a press took on <paramref name="held"/>: only on that same order, still the unit's current one
+        /// (Pro's W1 of Sprint 13: a stale release never rebases a newer order). A press abandoned without a click lets the
+        /// flight go on (Sprint 08 review round 3).
+        /// </summary>
+        internal static void ReleaseGlide(UnitEntityData unit, object held)
+        {
+            if (unit == null || held == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || !ReferenceEquals(pending, held)) return;
+            SetGlideHold(unit, false);
+        }
+
+        private static void SetGlideHold(UnitEntityData unit, bool hold)
         {
             if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return;
             // Released: the rest of the change is made over the rest of the route from the height actually held, never as a

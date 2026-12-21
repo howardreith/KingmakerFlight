@@ -73,7 +73,7 @@ namespace KingmakerFlight.Core
             // The last few centimetres of the extra wait for the end (native run 20261213T070324Z: the walk's own ticks lag
             // the progress by a frame, and its stopping overrun comes after the progress reached the end), so that an
             // overrun can still be absorbed then.
-            float holdback = final ? 0f : Math.Min(ExtraMetres, HoldbackMetres);
+            float holdback = final ? 0f : Math.Min(ExtraMetres, Holdback);
             // On a multi-piece route the walk can already have consumed some of the extra before the
             // last tick. Reserve the holdback from the extra still available after that known overrun.
             // The ending balance uses the actual walk and progress, including a Stop or a changed speed.
@@ -128,8 +128,18 @@ namespace KingmakerFlight.Core
             if (metres > 0f) ChargedMetres += metres;
         }
 
-        /// <summary>The extra kept back until the order ends (metres), as far as the extra goes.</summary>
+        /// <summary>The least extra kept back until the order ends (metres), as far as the extra goes.</summary>
         public const float HoldbackMetres = 0.1f;
+
+        /// <summary>
+        /// The walk's stopping overrun is about one or two frames of travel at the order's speed (Wings at 30 ft: about 5 cm;
+        /// the Fly spell at 60 ft: up to about 19 cm, native 20261218T225618Z), so the extra kept back is that much time of
+        /// travel at the approval's speed, never less than <see cref="HoldbackMetres"/> (seconds).
+        /// </summary>
+        public const float HoldbackSeconds = 0.05f;
+
+        /// <summary>The extra kept back until the order ends (metres): <see cref="HoldbackSeconds"/> of travel at the approval's speed, at least <see cref="HoldbackMetres"/>.</summary>
+        public float Holdback => Math.Max(HoldbackMetres, SpeedAtApproval > 0f ? SpeedAtApproval * HoldbackSeconds : 0f);
 
         /// <summary>
         /// What the order cost beyond its base so far (metres): the walk and Flight's extra together, less the base at

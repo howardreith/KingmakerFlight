@@ -33,7 +33,7 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private const float HeldClimbSpareMetres = 0.05f;
 
-        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot, bool destinations = false, bool preview = false, bool corner = false, bool loss = false)
+        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot, bool destinations = false, bool preview = false, bool corner = false, bool loss = false, bool flySpell = false)
         {
             var record = new JObject { ["pilot"] = pilot };
             stages.Add(new JObject { ["label"] = "combat-glide", ["combatGlide"] = record });
@@ -41,7 +41,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["diceInstalled"] = ForcedDice.Install(harmony);
             ForcedDice.Always = 20;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
-            ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            // On the Fly spell (Sprint 13 D round 3) the caller has cast it on A, which has no Wings: nothing is granted.
+            ActivatableAbility wingsA = flySpell ? null : GrantWingsAbility(a, DiagnoseWings[0][2], "A");
             if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("landCombatGlideParticipants", () => { LandIfHeld(a, b); product.SetPilot(false); }));
             yield return Seconds(1f);
@@ -69,6 +70,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
             yield return Seconds(2f);
             var setup = new JObject { ["aimReady"] = product.AimReady };
+            if (flySpell) setup["onSpellAtTakeoff"] = product.FlyingOnSpell(a);
             yield return ClimbToStageAltitude(a, setup);
             record["setup"] = setup;
             Vector3 home = GroundOf(a), dir = Vector3.zero;
@@ -84,8 +86,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             EnableTurnBased();
             UnitEntityData enemy = dir == Vector3.zero ? null : SpawnEnemy(MeleeEnemyName, home - Vector3.Cross(Vector3.up, dir).normalized * 8f);
-            string setupName = "combat glide setup: the pilot " + (pilot ? "on" : "off") + ", A unarmoured on its Wings with an open straight course, native turn-based combat on A's turn";
-            if (enemy == null || !tookOff || !ClimbedToStageAltitude(setup) || (pilot && (string)record["pilotSwitch"] != "ok"))
+            string setupName = "combat glide setup: the pilot " + (pilot ? "on" : "off") + ", A unarmoured on " + (flySpell ? "the Fly spell" : "its Wings") + " with an open straight course, native turn-based combat on A's turn";
+            if (enemy == null || !tookOff || !ClimbedToStageAltitude(setup) || (pilot && (string)record["pilotSwitch"] != "ok") || (flySpell && (bool?)setup["onSpellAtTakeoff"] != true))
             {
                 Check(setupName, false, record);
                 yield break;
@@ -119,6 +121,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (destinations)
             {
                 yield return DestinationCases(a, b, enemy, turn, home, dir, pilot, record);
+                if (flySpell) yield return FlyPriceTable(a, turn, home, dir, pilot, record);
                 yield break;
             }
             if (loss)

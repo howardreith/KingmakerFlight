@@ -21,8 +21,9 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private JObject trial;
         private UnitEntityData second;
-        private bool Removal => request.Scenario == "s12-absent-write";
-        private bool PairTrial => request.Scenario.StartsWith("s12-party-", StringComparison.Ordinal);
+        private bool Removal => request.Scenario == "s12-absent-write" || request.Scenario == "s13-air-absent-write";
+        // The Fly trial's writer and reader are a pair trial: the companion on Wings, the Wizard the grounded third.
+        private bool PairTrial => request.Scenario.StartsWith("s12-party-", StringComparison.Ordinal) || request.Scenario == "s13-air-write" || request.Scenario == "s13-air-read" || request.Scenario == "s13-air-practice";
         private bool OpenTrial => request.Scenario.StartsWith("s12-open-", StringComparison.Ordinal);
         private bool Cold => !string.IsNullOrEmpty(request.Writer);
 
@@ -81,7 +82,7 @@ namespace KingmakerFlight.RuntimeHarness
             second = PairTrial && Cold
                 ? party.Single(a => a != flyer && product.OwnedAltitude(a).HasValue)
                 : party.First(a => a != flyer && a.View != null);
-            float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read"
+            float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read" && request.Scenario != "s13-air-return-read"
                 ? (OpenTrial ? .5f : 2.5f) : 0;
             var initial = Snapshot(flyer, first);
             trial["first"] = initial;
@@ -100,12 +101,17 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(10);
             trial["idle"] = Snapshot(flyer, first);
             RequireSave("stable before input", (bool)trial["idle"]["ok"] && Unchanged(initial, (JObject)trial["idle"]));
+            // A cold Fly reader: what its input archive holds (the writer's save, byte-identical to the writer's archive by the
+            // transfer rules) and the same facts live right after the load (Codex R1-F3 of stage D).
+            if (Cold && FlyTrial) RecordFlyState("inputState", "loadedAt", File.ReadAllBytes(path));
             if (request.Scenario == "s12-practice") yield return ColdPractice();
+            else if (request.Scenario == "s13-air-practice") yield return FlyPractice();
             else if (SaveBoundary.Slots) yield return CycleSlots(path);
             else
             {
-                if (Cold) yield return LoadedPlay(first);
-                else yield return PrepareWriter();
+                if (Cold) yield return FlyTrial ? FlyLoadedPlay(first) : LoadedPlay(first);
+                else yield return FlyTrial ? FlyPrepareWriter() : PrepareWriter();
+                if (RetryTrial) yield return DescentProbe();
                 if (LateTrial) yield return LateRequests();
                 if (SaveBoundary.Writer) yield return SaveOnce();
                 if (LateTrial) yield return LateUnload();
@@ -127,9 +133,11 @@ namespace KingmakerFlight.RuntimeHarness
             float? owned = product?.OwnedAltitude(a);
             string source = product?.SourcedFlightOf(a);
             string active = product?.ActiveFlightSource(a);
+            // The flight's own source: the Wings, or for the Fly trial's main character its spell's effect.
+            string expected = FlyTrial && ReferenceEquals(a, flyer) ? FlyBuffName : "BuffWingsDraconicRed";
             bool ownership = height == 0 ? !owned.HasValue && source == null :
                 owned.HasValue && Mathf.Abs(owned.Value - height) <= .001f && !string.IsNullOrEmpty(source) &&
-                active == "BuffWingsDraconicRed" && source.StartsWith(active, StringComparison.Ordinal);
+                active == expected && source.StartsWith(active, StringComparison.Ordinal);
             bool ok = ownership && floor && Mathf.Abs(p.y - hit.point.y - height) <= .05f && (p - v).magnitude <= .05f &&
                 Mathf.Abs(a.FlyHeight - height) < .001f && !a.View.MovementAgent.IsReallyMoving;
             return new JObject
@@ -155,7 +163,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 // Match the route walked by the removal reader, without
                 // granting Wings or ever flying this character.
-                Game.Instance.IsPaused = false;
+                TrialUnpause();
                 flyer.Position = AisleHome;
                 yield return Seconds(.8f);
                 RequireSave("never flown", product.ActiveFlightSource(flyer) == null && product.OwnedCount == 0);
@@ -184,7 +192,7 @@ namespace KingmakerFlight.RuntimeHarness
                 var control = Game.Instance.EntityCreator.RecruitNPC(npc, pregen);
                 control.GroupId = "<directly-controllable-unit>";
                 control.UpdateGroup();
-                Game.Instance.IsPaused = false;
+                TrialUnpause();
                 yield return Seconds(2f);
                 RequireSave("recruited control", Game.Instance.Player.Party.Contains(control) && control.View != null);
                 yield return WorldStart(second, AisleGoal + new Vector3(-.625f, 0, .375f), "companion");
@@ -205,7 +213,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator SaveOnce(float? slotHeight = null)
         {
-            float height = slotHeight ?? (Removal || request.Scenario == "s12-ground-write" ? 0 : OpenTrial ? .5f : 2.5f);
+            float height = slotHeight ?? (Removal || RetryTrial || request.Scenario == "s12-ground-write" ? 0 : OpenTrial ? .5f : 2.5f);
             int ordinal = SaveBoundary.Requests;
             string suffix = ordinal == 0 ? "" : "-" + ordinal;
             trial.Remove("callbackFrame");
@@ -226,6 +234,13 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.Shot("save-before" + suffix);
             SaveInfo slot = SaveBoundary.Automatic || SaveBoundary.Quick ? null :
                 ordinal > 0 && !LateTrial ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
+            // A Fly writer: the live facts the archive must hold (Codex R1-F3 of stage D), read just before the request.
+            if (FlyTrial)
+            {
+                trial["liveAtSave"] = SavedFlightState.Live(flyer, FlyBuffGuid, FlyAbilityGuid);
+                // What the save must leave untouched, just before the request (Codex R1-F3 of stage D, round 4).
+                trial["unrelatedAtSave"] = UnrelatedState();
+            }
             SaveBoundary.Arm(slot);
             trial["requestFrame"] = Time.frameCount;
             evidence.WriteJson("trial-request" + suffix + ".json", trial);
@@ -293,6 +308,7 @@ namespace KingmakerFlight.RuntimeHarness
             trial["archive"] = new JObject { ["file"] = Path.GetFileName(path), ["sha256"] = Evidence.Sha256(path),
                 ["bytes"] = bytes.Length, ["problem"] = error, ["frame"] = Time.frameCount };
             RequireSave("settled archive", error == null, trial["archive"]);
+            if (FlyTrial) RecordFlyState("savedState", null, bytes);
             if (SaveBoundary.Slots)
             {
                 SaveBoundary.RecordSlot();
@@ -306,7 +322,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator LoadedPlay(float first)
         {
-            Game.Instance.IsPaused = false;
+            TrialUnpause();
             Select(flyer);
             Focus(flyer);
             yield return Frames(10);
@@ -465,14 +481,154 @@ namespace KingmakerFlight.RuntimeHarness
             finally { UnityEngine.Object.Destroy(clock); }
         }
 
+        /// <summary>
+        /// The owner's practice on a fresh air writer (Sprint 13): the main character resumed on the Fly spell at 2.5 m, the
+        /// Wings companion at 1.5 m; the command lit is witnessed, then five minutes of the owner's own play with the clock
+        /// drawn, and nothing is driven by the harness.
+        /// </summary>
+        private IEnumerator FlyPractice()
+        {
+            var area = Game.Instance.CurrentlyLoadedArea;
+            Select(flyer);
+            Focus(flyer);
+            yield return Seconds(1.5f);
+            trial["lit"] = product.FlyCommandShown(flyer);
+            trial["effect"] = new JArray(product.FlyEffects(flyer));
+            RequireSave("command lit", ((string)trial["lit"] ?? "").EndsWith("|True") && product.FlyingOnSpell(flyer), trial["lit"]);
+            var clock = UnityEngine.Object.FindObjectOfType<HarnessHost>().gameObject.AddComponent<PracticeClock>();
+            try
+            {
+                clock.Place = "Aisle / resumed on the Fly spell";
+                clock.Until = Time.realtimeSinceStartup + 300f;
+                while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area) yield return null;
+                trial["practice"] = new JObject { ["bothLabels"] = clock.Pairs, ["frames"] = clock.Draws,
+                    ["hardwareAssessed"] = false, ["beforeCleanup"] = Snapshot(flyer, product.OwnedAltitude(flyer) ?? 0f),
+                    ["effectAtEnd"] = new JArray(product.FlyEffects(flyer)) };
+                RequireSave("practice", Game.Instance.CurrentlyLoadedArea == area && clock.Pairs > 0 &&
+                    Game.Instance.CurrentMode == GameModeType.Default && !Game.Instance.Player.IsInCombat &&
+                    !flyer.View.MovementAgent.IsReallyMoving && !product.AimCapturing && !product.GamepadModeOpen, trial["practice"]);
+            }
+            finally { UnityEngine.Object.Destroy(clock); }
+        }
+
+        /// <summary>The save trials' unpause, recorded as the harness's own change so the teardown can put the pause back.</summary>
+        private void TrialUnpause()
+        {
+            if (Game.Instance.IsPaused) pauseChange.Record(true, false);
+            Game.Instance.IsPaused = false;
+        }
+
+        /// <summary>
+        /// The save trials' teardown (Codex R1-F5 of stage D). Each party member is its own best-effort step: it is read, and
+        /// released when the product owns its flight; a failed read or release is recorded on that member and never skips
+        /// the others. A release runs on game frames, so a paused game is unpaused for it as a recorded harness change. Each
+        /// member's grounding is then verified within a bounded wait and recorded. Only a pause the harness changed and that
+        /// still stands is undone, and the undo is read back. What the product does not own (another writer's flight, a pause
+        /// changed after the harness's) is left as it is, and the teardown is then not grounded.
+        /// </summary>
         private IEnumerator TrialCleanup(JObject record)
         {
-            if (product != null && Game.Instance.Player != null)
-                foreach (var u in Game.Instance.Player.Party.ToArray())
-                    if (product.OwnedAltitude(u).HasValue) product.Land(u);
-            yield return Frames(6);
-            record["grounded"] = flyer?.View != null && (bool)Snapshot(flyer, 0)["ok"] &&
-                (Removal ? NoFlight() : product != null && product.OwnedCount == 0 && product.PendingReleaseCount == 0);
+            var members = new System.Collections.Generic.List<UnitEntityData>();
+            var participants = new JArray();
+            record["participants"] = participants;
+            Attempt(record, "readParty", () => members.AddRange(Game.Instance.Player.Party.Where(u => u != null)));
+            record["pausedAtStart"] = PausedNow();
+            if (PausedNow() == true) Attempt(record, "unpauseForRelease", TrialUnpause);
+            var entries = new JObject[members.Count];
+            for (int i = 0; i < members.Count; i++)
+            {
+                UnitEntityData u = members[i];
+                var entry = new JObject();
+                entries[i] = entry;
+                participants.Add(entry);
+                // The member's identity, then an optional diagnostic read, then the guarded release decided on its own (Codex R1-F5
+                // of stage D, round 4): a failed diagnostic read never suppresses the release; ownership is read again for it.
+                entry["unit"] = u?.UniqueId;
+                Attempt(entry, "read", () =>
+                {
+                    entry["carrierBefore"] = u.FlyHeight;
+                    entry["ownedBefore"] = Removal ? null : product?.OwnedAltitude(u);
+                });
+                float? ownedNow = null;
+                bool ownedKnown = false;
+                if (!Removal && product != null)
+                    Attempt(entry, "ownedRead", () => { ownedNow = product.OwnedAltitude(u); ownedKnown = true; entry["ownedAtRelease"] = ownedNow; });
+                if (ownedNow.HasValue || (!ownedKnown && !Removal && product != null))
+                    // Owned, or ownership unreadable: the product's own guarded landing (it never writes a carrier it does not own).
+                    Attempt(entry, "release", () => entry["released"] = product.Land(u));
+                else if (entry["carrierBefore"] != null && entry["carrierBefore"].Type != JTokenType.Null && (float)entry["carrierBefore"] != 0f)
+                    entry["foreign"] = "airborne without a product flight: left as it is";
+            }
+
+            float waited = 0f;
+            while (true)
+            {
+                bool all = true;
+                for (int i = 0; i < members.Count; i++) all &= VerifyGrounded(members[i], entries[i]);
+                if (all || waited >= 5f) break;
+                waited += .25f;
+                yield return new WaitForSecondsRealtime(.25f);
+            }
+
+            record["waitedSeconds"] = waited;
+            bool pauseUndone = false;
+            Attempt(record, "restorePause", () =>
+            {
+                pauseUndone = HarnessUndo.Begin(pauseChange, () => Game.Instance.IsPaused, SetPaused);
+                record["pauseUndone"] = pauseUndone;
+            });
+            if (pauseUndone)
+            {
+                for (float w = 0f; w < 2f && PausedNow() != pauseChange.Before; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+            }
+
+            Attempt(record, "verifyPause", () =>
+            {
+                record["paused"] = Game.Instance.IsPaused;
+                string error = HarnessUndo.Verify(pauseChange, pauseUndone, () => Game.Instance.IsPaused, "pause");
+                if (pauseUndone) record["pauseRestoredToCaptured"] = error == null;
+                if (error != null) throw new InvalidOperationException(error);
+            });
+            bool flyerOk = false, recordsEmpty = false;
+            Attempt(record, "verifyFlyer", () => flyerOk = flyer?.View != null && (bool)Snapshot(flyer, 0)["ok"]);
+            Attempt(record, "verifyProduct", () => recordsEmpty = Removal ? NoFlight() : product != null && product.OwnedCount == 0 && product.PendingReleaseCount == 0);
+            record["grounded"] = members.Count > 0 && entries.All(e => (bool?)e["grounded"] == true) && flyerOk && recordsEmpty;
+        }
+
+        /// <summary>
+        /// One member's grounding: no carrier height, no product flight, the view on the entity, and both on a verified support
+        /// beneath it (Codex R1-F5 of stage D, round 4: a view and entity that agree above their support are not grounded).
+        /// Recorded on its entry.
+        /// </summary>
+        private bool VerifyGrounded(UnitEntityData u, JObject entry)
+        {
+            try
+            {
+                float? owned = Removal ? null : product?.OwnedAltitude(u);
+                float delta = u.View != null ? (u.Position - u.View.transform.position).magnitude : float.PositiveInfinity;
+                Vector3 p = u.Position;
+                bool floor = Beneath(p, p.y, out var hit);
+                float? above = floor ? (float?)(p.y - hit.point.y) : null;
+                float? viewAbove = floor && u.View != null ? (float?)(u.View.transform.position.y - hit.point.y) : null;
+                bool supported = above.HasValue && Mathf.Abs(above.Value) <= .05f && viewAbove.HasValue && Mathf.Abs(viewAbove.Value) <= .05f;
+                bool grounded = u.View != null && u.FlyHeight == 0f && !owned.HasValue && delta <= .05f && supported;
+                entry["carrier"] = u.FlyHeight;
+                entry["owned"] = owned;
+                entry["viewDelta"] = float.IsInfinity(delta) ? null : (float?)delta;
+                entry["support"] = floor ? (float?)hit.point.y : null;
+                entry["aboveSupport"] = above;
+                entry["viewAboveSupport"] = viewAbove;
+                entry["supported"] = supported;
+                entry["grounded"] = grounded;
+                entry["verifiedFrame"] = Time.frameCount;
+                return grounded;
+            }
+            catch (Exception exception)
+            {
+                entry["verify"] = "failed: " + exception.Message;
+                entry["grounded"] = false;
+                return false;
+            }
         }
     }
 }

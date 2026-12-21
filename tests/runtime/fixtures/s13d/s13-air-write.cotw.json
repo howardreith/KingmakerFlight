@@ -1,0 +1,856 @@
+{
+ "scenario": "s13-air-write",
+ "status": "passed",
+ "modStack": {
+  "requestedMods": [
+   "CallOfTheWild"
+  ],
+  "loadedMods": [
+   "CallOfTheWild",
+   "KingmakerFlight",
+   "KingmakerFlightHarness"
+  ],
+  "stagedModsMatch": [
+   {
+    "id": "CallOfTheWild",
+    "version": "1.14.4c-2.1",
+    "active": true,
+    "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedLocation": "<path>",
+    "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+    "loadedMvid": "u4",
+    "stagedMvid": "u4",
+    "matchesReceipt": true
+   }
+  ],
+  "stackMatchesReceipt": true
+ },
+ "product": {
+  "assemblySha256": "d6bcf61a5d634ca65745a431e05f5dbd2eb43e11f4c46ed9b874cceba398c495",
+  "active": true,
+  "pilot": false,
+  "destinations": false,
+  "override": false
+ },
+ "checks": [
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "data": {
+    "requestedMods": [
+     "CallOfTheWild"
+    ],
+    "loadedMods": [
+     "CallOfTheWild",
+     "KingmakerFlight",
+     "KingmakerFlightHarness"
+    ],
+    "stagedModsMatch": [
+     {
+      "id": "CallOfTheWild",
+      "version": "1.14.4c-2.1",
+      "active": true,
+      "assemblySha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+      "loadedLocation": "<path>",
+      "loadedLocationSha256": "4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915",
+      "loadedMvid": "u4",
+      "stagedMvid": "u4",
+      "matchesReceipt": true
+     }
+    ],
+    "stackMatchesReceipt": true
+   }
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 482,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.008,
+    "y": 1.40839732,
+    "z": -2.402,
+    "view": [
+     20.008,
+     1.4084,
+     -2.402
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_01",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "not posed",
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: spell cast",
+   "passed": true,
+   "data": {
+    "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+    "recruit-wizard": {
+     "blueprint": "StartGameSorcererPregenUnit",
+     "name": "Baron",
+     "gender": "Male",
+     "inParty": true,
+     "view": true,
+     "armour": null
+    },
+    "wizardLevels": [
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 1,
+      "classLevel": 1
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 2,
+      "classLevel": 2
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 3,
+      "classLevel": 3
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 4,
+      "classLevel": 4
+     },
+     {
+      "class": "WizardClass",
+      "classSelected": true,
+      "characterLevel": 5,
+      "classLevel": 5,
+      "listLevel": 3,
+      "list": "WizardSpellList",
+      "offeredAtLevel3": true,
+      "level3Choices": 49,
+      "selected": true
+     }
+    ],
+    "cast": {
+     "result": "Success",
+     "effects": [
+      "CallOfTheWild|FlyBuff|u5|5|299.283|True|False|True|True|-963899904"
+     ],
+     "slotsLeft": 0
+    },
+    "wizardSlotsLeft": 0
+   }
+  },
+  {
+   "name": "save: sourced takeoff",
+   "passed": true,
+   "data": "Flight Tester|TakeOff|flying at 0.5 m."
+  },
+  {
+   "name": "save: grounded companion",
+   "passed": true,
+   "data": {
+    "unit": "u5",
+    "frame": 757,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 18.75,
+    "y": 1.4084,
+    "z": 9.75,
+    "view": [
+     18.75,
+     1.4084,
+     9.75
+    ],
+    "carrier": 0.0,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": null,
+    "source": null,
+    "owned": null,
+    "serial": -1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "not posed",
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 757,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 3.90839767,
+    "z": 10.75,
+    "view": [
+     20.25,
+     3.9084,
+     10.75
+    ],
+    "carrier": 2.50000024,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": "FlyBuff",
+    "source": "FlyBuff#2",
+    "owned": 2.5,
+    "serial": 2,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=75; enabled=True; appliedFrame=756; weight=1.000; fold=0.000; travel=0.000; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: independent party",
+   "passed": true,
+   "data": {
+    "unit": "u3",
+    "frame": 821,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 19.625,
+    "y": 2.910604,
+    "z": 17.625,
+    "view": [
+     19.625,
+     2.9106,
+     17.625
+    ],
+    "carrier": 1.50000012,
+    "support": 1.410604,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": "BuffWingsDraconicRed",
+    "source": "BuffWingsDraconicRed#1",
+    "owned": 1.5,
+    "serial": 1,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=299; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=1.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": "Click to land from 1.5 m. Free out of combat.",
+    "ok": true
+   }
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true,
+   "data": {
+    "unit": "u1",
+    "frame": 821,
+    "area": "0a89ba823d7eab045949d98cf22dcd2c",
+    "x": 20.25,
+    "y": 3.90839767,
+    "z": 10.75,
+    "view": [
+     20.25,
+     3.9084,
+     10.75
+    ],
+    "carrier": 2.50000024,
+    "support": 1.40839732,
+    "scene": "JamandisMansionThroneroom_Static",
+    "surface": "cover_03",
+    "active": "FlyBuff",
+    "source": "FlyBuff#2",
+    "owned": 2.5,
+    "serial": 2,
+    "orders": 0,
+    "checks": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pose": "posed frames=139; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "hint": null,
+    "ok": true
+   }
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true,
+   "data": {
+    "file": "Manual_2_FLIGHT_S13_AIR.zks",
+    "sha256": "e90e7da416dc9edcacd4ca3dbab70bb07b60ee7fa9a1035f388cb9e5fb9197ab",
+    "bytes": 814580,
+    "problem": null,
+    "frame": 821
+   }
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true,
+   "data": null
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true,
+   "data": null
+  }
+ ],
+ "trial": {
+  "writer": "",
+  "harness": "0378c57d6a3856b9490197b6f264db132753248b27e78832a1872a8488528652",
+  "inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+  "first": {
+   "unit": "u1",
+   "frame": 482,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "companion": {
+   "unit": "u3",
+   "frame": 482,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "countedHash": "1012813c298abaa712a04605989611ccdaa34b7378e78647177e8296cd6bd9b7",
+  "idle": {
+   "unit": "u1",
+   "frame": 492,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "secondTakeoff": null,
+  "flyCast": {
+   "flySpell": "Call of the Wild's Fly verified; Flight's own Fly registered, not listed (a verified Fly is listed)",
+   "recruit-wizard": {
+    "blueprint": "StartGameSorcererPregenUnit",
+    "name": "Baron",
+    "gender": "Male",
+    "inParty": true,
+    "view": true,
+    "armour": null
+   },
+   "wizardLevels": [
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 1,
+     "classLevel": 1
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 2,
+     "classLevel": 2
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 3,
+     "classLevel": 3
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 4,
+     "classLevel": 4
+    },
+    {
+     "class": "WizardClass",
+     "classSelected": true,
+     "characterLevel": 5,
+     "classLevel": 5,
+     "listLevel": 3,
+     "list": "WizardSpellList",
+     "offeredAtLevel3": true,
+     "level3Choices": 49,
+     "selected": true
+    }
+   ],
+   "cast": {
+    "result": "Success",
+    "effects": [
+     "CallOfTheWild|FlyBuff|u5|5|299.283|True|False|True|True|-963899904"
+    ],
+    "slotsLeft": 0
+   },
+   "wizardSlotsLeft": 0
+  },
+  "wizardAt": [
+   18.75,
+   1.4084,
+   9.75
+  ],
+  "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
+  "climb": null,
+  "clip": {
+   "file": "clips/s13-demo-cast-and-takeoff.gif",
+   "frames": 43,
+   "bytes": 1536153,
+   "failure": null
+  },
+  "before": {
+   "unit": "u1",
+   "frame": 757,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "owned": 2.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=75; enabled=True; appliedFrame=756; weight=1.000; fold=0.000; travel=0.000; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true
+  },
+  "other": {
+   "unit": "u3",
+   "frame": 757,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 2.910604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    2.9106,
+    17.625
+   ],
+   "carrier": 1.50000012,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=235; enabled=True; appliedFrame=756; weight=1.000; fold=0.000; travel=0.000; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true
+  },
+  "third": {
+   "unit": "u5",
+   "frame": 757,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 18.75,
+   "y": 1.4084,
+   "z": 9.75,
+   "view": [
+    18.75,
+    1.4084,
+    9.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "liveAtSave": {
+   "gameTime": "12:00:40.4580000",
+   "effects": [
+    {
+     "caster": "u5",
+     "casterLevel": 5,
+     "endTime": "12:05:36.2990000",
+     "secondsLeft": 295.841,
+     "active": true,
+     "suppressed": false
+    }
+   ],
+   "spellbook": {
+    "owner": "u5",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "after": {
+   "unit": "u1",
+   "frame": 821,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.25,
+   "y": 3.90839767,
+   "z": 10.75,
+   "view": [
+    20.25,
+    3.9084,
+    10.75
+   ],
+   "carrier": 2.50000024,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "FlyBuff",
+   "source": "FlyBuff#2",
+   "owned": 2.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=139; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=2.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true
+  },
+  "frames": 7,
+  "settled": true,
+  "afterOther": {
+   "unit": "u3",
+   "frame": 821,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 19.625,
+   "y": 2.910604,
+   "z": 17.625,
+   "view": [
+    19.625,
+    2.9106,
+    17.625
+   ],
+   "carrier": 1.50000012,
+   "support": 1.410604,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": "BuffWingsDraconicRed",
+   "source": "BuffWingsDraconicRed#1",
+   "owned": 1.5,
+   "serial": 1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=299; enabled=True; appliedFrame=820; weight=1.000; fold=0.000; travel=0.000; clearance=1.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": "Click to land from 1.5 m. Free out of combat.",
+   "ok": true
+  },
+  "afterThird": {
+   "unit": "u5",
+   "frame": 821,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 18.75,
+   "y": 1.4084,
+   "z": 9.75,
+   "view": [
+    18.75,
+    1.4084,
+    9.75
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true
+  },
+  "archive": {
+   "file": "Manual_2_FLIGHT_S13_AIR.zks",
+   "sha256": "e90e7da416dc9edcacd4ca3dbab70bb07b60ee7fa9a1035f388cb9e5fb9197ab",
+   "bytes": 814580,
+   "problem": null,
+   "frame": 821
+  },
+  "stateRule": "archive-v1",
+  "savedState": {
+   "rule": "archive-v1",
+   "gameTime": "12:00:40.4580000",
+   "units": [
+    {
+     "unit": "u1",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     },
+     "previous": {
+      "x": 20.25,
+      "y": 1.40839732,
+      "z": 10.75
+     }
+    },
+    {
+     "unit": "u3",
+     "found": true,
+     "flyHeight": 0,
+     "position": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     },
+     "previous": {
+      "x": 19.625,
+      "y": 1.410604,
+      "z": 17.625
+     }
+    }
+   ],
+   "effects": [
+    {
+     "caster": "u5",
+     "casterLevel": 5,
+     "endTime": "12:05:36.2990000",
+     "active": true,
+     "suppressed": false,
+     "fromSpell": true
+    }
+   ],
+   "spellbook": {
+    "owner": "u5",
+    "known": 1,
+    "slots": 1,
+    "available": 0
+   }
+  },
+  "requests": 1,
+  "prepared": 1,
+  "denied": 0,
+  "loadErrors": []
+ },
+ "teardown": {
+  "participants": [
+   {
+    "unit": "u1",
+    "carrierBefore": 2.50000024,
+    "ownedBefore": 2.5,
+    "read": "done",
+    "released": true,
+    "release": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "grounded": true,
+    "verifiedFrame": 826
+   },
+   {
+    "unit": "u3",
+    "carrierBefore": 1.50000012,
+    "ownedBefore": 1.5,
+    "read": "done",
+    "released": true,
+    "release": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "grounded": true,
+    "verifiedFrame": 826
+   },
+   {
+    "unit": "u5",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 2.74181366e-06,
+    "grounded": true,
+    "verifiedFrame": 826
+   }
+  ],
+  "readParty": "done",
+  "pausedAtStart": false,
+  "waitedSeconds": 0.0,
+  "pauseUndone": false,
+  "restorePause": "done",
+  "paused": false,
+  "verifyPause": "done",
+  "verifyFlyer": "done",
+  "verifyProduct": "done",
+  "grounded": true
+ },
+ "stages": []
+}

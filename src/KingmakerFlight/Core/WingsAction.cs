@@ -162,6 +162,26 @@ namespace KingmakerFlight.Core
             && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f
             && string.Equals(pressed.Terms, now.Terms, System.StringComparison.Ordinal);
 
+        /// <summary>
+        /// Whether a press may hold the flight's height while it lasts: only a press whose click would land that flight from
+        /// its own source (Pro's W1 of Sprint 13). A refusal (another source's flight, a descent, busy), a takeoff or the
+        /// game's own toggle holds nothing, so the order under it goes on untouched.
+        /// </summary>
+        public static bool HoldsFlight(WingsPress shown) => shown.Decision == WingsClick.Land;
+
+        /// <summary>
+        /// Whether a press still stands at its click. A press that held the flight is bound to the height it held
+        /// (<see cref="PressHolds"/>); a press that held nothing is bound to everything it showed except a height it never
+        /// held: the order under it went on meanwhile, and its click shows its own refusal without ending that order.
+        /// </summary>
+        public static bool PressStands(WingsPress pressed, WingsPress now)
+        {
+            if (HoldsFlight(pressed)) return PressHolds(pressed, now);
+            WingsPress same = now;
+            if (pressed.From.HasValue && now.From.HasValue) same.From = pressed.From;
+            return PressHolds(pressed, same);
+        }
+
         private static bool SameDescent(WingsPress pressed, WingsPress now) =>
             pressed.Descent != null && string.Equals(pressed.Descent, now.Descent, System.StringComparison.Ordinal)
             && pressed.From.HasValue && now.From.HasValue && now.From.Value <= pressed.From.Value;

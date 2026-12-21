@@ -14,10 +14,22 @@ namespace KingmakerFlight.Core
     {
         public const string Member = "kmflight.resume";
         public const int MaxBytes = 32768;
-        private const int Version = 1;
+        // Version 1: the Sprint 12 rows. Version 2 adds, per row, the cast a flight on a spell was saved with (Sprint 13 stage D
+        // round 4, Codex R1-F1); it is written only when a row carries a cast, so a save with Wings flights alone keeps the
+        // version-1 bytes exactly and still loads in earlier builds.
+        private const int Version = 1, CastVersion = 2;
         public string Unit, Area, Part, Scene, Surface, Source, Reference;
         public long EndTicks;
         public float X, Y, Z, Height, Radius;
+
+        /// <summary>
+        /// The cast a flight on a spell was saved with: the ability that cast it, its caster's and its recipient's unique ids, and
+        /// the effective caster level of the cast's own context. Empty for a flight on Wings.
+        /// </summary>
+        public string SpellAbility, SpellCaster, SpellRecipient;
+        public int SpellCasterLevel;
+
+        public bool HasCast => !string.IsNullOrEmpty(SpellAbility);
 
         private bool consumed;
 
@@ -69,7 +81,8 @@ namespace KingmakerFlight.Core
             using (var s = new MemoryStream())
             using (var w = new BinaryWriter(s, Encoding.UTF8, true))
             {
-                w.Write(Version);
+                bool casts = rows.Any(r => r.HasCast);
+                w.Write(casts ? CastVersion : Version);
                 w.Write(header);
                 w.Write(player);
                 w.Write(party);
@@ -79,6 +92,13 @@ namespace KingmakerFlight.Core
                     foreach (string v in new[] { r.Unit, r.Area, r.Part, r.Scene, r.Surface, r.Source, r.Reference }) w.Write(v);
                     w.Write(r.EndTicks);
                     foreach (float v in new[] { r.X, r.Y, r.Z, r.Height, r.Radius }) w.Write(v);
+                    if (!casts) continue;
+                    w.Write(r.HasCast);
+                    if (!r.HasCast) continue;
+                    if (string.IsNullOrEmpty(r.SpellCaster) || string.IsNullOrEmpty(r.SpellRecipient) || r.SpellCasterLevel <= 0)
+                        throw new InvalidDataException();
+                    foreach (string v in new[] { r.SpellAbility, r.SpellCaster, r.SpellRecipient }) w.Write(v);
+                    w.Write(r.SpellCasterLevel);
                 }
 
                 w.Flush();
@@ -98,7 +118,8 @@ namespace KingmakerFlight.Core
             using (var s = new MemoryStream(bytes, 0, n, false))
             using (var b = new BinaryReader(s, new UTF8Encoding(false, true)))
             {
-                if (b.ReadInt32() != Version || b.ReadString() != header || b.ReadString() != player || b.ReadString() != party)
+                int version = b.ReadInt32();
+                if ((version != Version && version != CastVersion) || b.ReadString() != header || b.ReadString() != player || b.ReadString() != party)
                     throw new InvalidDataException();
                 int count = b.ReadInt32();
                 if (count < 1 || count > 12) throw new InvalidDataException();
@@ -111,6 +132,15 @@ namespace KingmakerFlight.Core
                         Surface = b.ReadString(), Source = b.ReadString(), Reference = b.ReadString(), EndTicks = b.ReadInt64(),
                         X = b.ReadSingle(), Y = b.ReadSingle(), Z = b.ReadSingle(), Height = b.ReadSingle(), Radius = b.ReadSingle()
                     };
+                    if (version == CastVersion && b.ReadBoolean())
+                    {
+                        r.SpellAbility = b.ReadString();
+                        r.SpellCaster = b.ReadString();
+                        r.SpellRecipient = b.ReadString();
+                        r.SpellCasterLevel = b.ReadInt32();
+                        if (new[] { r.SpellAbility, r.SpellCaster, r.SpellRecipient }.Any(string.IsNullOrEmpty) || r.SpellCasterLevel <= 0)
+                            throw new InvalidDataException();
+                    }
                     if (new[] { r.Unit, r.Area, r.Part, r.Scene, r.Surface, r.Source, r.Reference }.Any(string.IsNullOrEmpty)
                         || !limits.Contains(r.Height) || !(r.Radius > 0 && r.Radius < 10)
                         || !(Math.Abs(r.X) < 100000 && Math.Abs(r.Y) < 100000 && Math.Abs(r.Z) < 100000)

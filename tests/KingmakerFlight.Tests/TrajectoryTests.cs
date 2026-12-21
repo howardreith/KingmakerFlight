@@ -452,14 +452,15 @@ namespace KingmakerFlight.Tests
             Assert.True(PilotRules.ResumedClimbLimit(true, ClimbKind.Descent, false) == null, "a descent keeps its limit");
         }
 
-        public static void ADiscardedPressReleasesTheHoldItTookWhenTheCaptureFails()
+        public static void ADiscardedPressTakesNoHoldWhenTheCaptureFails()
         {
-            // Review of S08-B on DESKTOP: the press took the hold, then its snapshot threw; the press was cleared, the hold left.
+            // Review of S08-B on DESKTOP: a press whose snapshot threw was cleared and left a hold. The capture now comes first
+            // (Pro's W1 of Sprint 13): a failed capture never takes the hold.
             int held = 0;
             bool threw = false;
             try
             {
-                HeldPressCapture.Capture<int>(() => held++, () => held--, () => throw new InvalidOperationException("snapshot failed"));
+                HeldPressCapture.Capture<int>(() => throw new InvalidOperationException("snapshot failed"), _ => true, () => held++);
             }
             catch (InvalidOperationException)
             {
@@ -467,9 +468,11 @@ namespace KingmakerFlight.Tests
             }
 
             Assert.True(threw, "the failure still reaches the press handler (which discards the press)");
-            Assert.Equal(0, held, "and the hold it took is released");
-            Assert.Equal(7, HeldPressCapture.Capture(() => held++, () => held--, () => 7), "a capture that works returns what it captured");
-            Assert.Equal(1, held, "and keeps the hold for the press");
+            Assert.Equal(0, held, "and no hold was taken");
+            Assert.Equal(7, HeldPressCapture.Capture(() => 7, _ => true, () => held++), "a capture that works returns what it captured");
+            Assert.Equal(1, held, "and takes the hold for a press entitled to it");
+            Assert.Equal(8, HeldPressCapture.Capture(() => 8, _ => false, () => held++), "a press not entitled to hold");
+            Assert.Equal(1, held, "takes none");
         }
     }
 }

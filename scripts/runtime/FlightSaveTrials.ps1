@@ -1,8 +1,8 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write')
+$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
 # Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
-$script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-write')
+$script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-write','s13-air-absent-write')
 $script:SaveReaders = @{
     's12-practice' = 's12-indoor-write'
     's12-quick-read' = 's12-quick-write'
@@ -18,6 +18,10 @@ $script:SaveReaders = @{
     's13-learn-absent' = 's13-learn-write'
     's13-learn-absent-write' = 's13-learn-write'
     's13-learn-return' = 's13-learn-absent-write'
+    's13-air-read' = 's13-air-write'
+    's13-air-practice' = 's13-air-write'
+    's13-air-absent-write' = 's13-air-write'
+    's13-air-return-read' = 's13-air-absent-write'
 }
 $script:SaveTrials = @($script:SaveWriters + @($script:SaveReaders.Keys) | Sort-Object -Unique)
 
@@ -58,6 +62,9 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
     if ($Scenario -ceq 's12-late-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S12_LATE\.zks\z' }
     if ($Scenario -ceq 's13-learn-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13\.zks\z' }
     if ($Scenario -ceq 's13-learn-absent-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_RETURN\.zks\z' }
+    if ($Scenario -ceq 's13-air-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR\.zks\z' }
+    if ($Scenario -ceq 's13-air-absent-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_AIR_RETURN\.zks\z' }
+    if ($Scenario -ceq 's13-air-retry-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S13_RETRY\.zks\z' }
     if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
     $path = Join-Path $Root $file
     Assert-WritableDestination $Root $path 'Save artifact'
@@ -70,7 +77,7 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
         foreach ($name in @('header.json','player.json','party.json','statistic.json')) {
             if ($names -cnotcontains $name -or $zip.GetEntry($name).Length -lt 2) { throw "Absent member $name" }
         }
-        $air = $Scenario -cin @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write')
+        $air = $Scenario -cin @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write','s13-air-write')
         if (($names -ccontains 'kmflight.resume') -ne $air) { throw 'Wrong optional record state.' }
         foreach ($entry in $zip.Entries) {
             if ($entry.FullName -cnotmatch '\A[a-zA-Z0-9._ -]+\z' -or $entry.FullName -in @('.', '..')) { throw 'Unexpected member path.' }
@@ -107,8 +114,10 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     if ($Result.trial.inputSha256 -ne $hash -or $Result.trial.countedHash -notmatch '^[a-f0-9]{64}$' -or (Get-Sha256 $initial) -ne $Result.trial.countedHash) { throw 'Save input changed.' }
     if ($Writer) {
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
-        if ($Summary.scenario -cnotlike 's13-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
-        if ($Summary.scenario -eq 's12-party-read') { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
+        if ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
+        if ($Summary.scenario -cin @('s12-party-read','s13-air-read','s13-air-practice')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
+        # Stage D round 4 (Codex R1-F3): a round-4 reader's unrelated state against its writer's.
+        if ($Summary.scenario -clike 's13-air-*' -and (Get-OptionalValue $Result.trial @('dRound')) -eq 4) { Assert-UnrelatedTransfer $Summary.scenario $Summary.unrelated (Get-OptionalValue $Result.trial @('unrelatedAtLoad')) }
     }
     $expected = @($InputName)
     if ($Summary.scenario -cin $script:SaveWriters -or $Summary.scenario -ceq 's12-slots') {
@@ -150,5 +159,29 @@ function Get-VerifiedTransfer($Lab, $Scenario, $Writer, $Build, [string[]] $Requ
     $verdict = Get-RunVerdict $w.scenario $r $w.exit $w.restoration $Build.dll_sha256 @{ TestData = $Lab.TestData; Evidence = $dir; Profile = $profile } -StagedMods @($w.third_party_mods)
     if (-not $verdict.passed) { throw 'Writer evidence does not pass replay.' }
     Assert-SaveResult $Lab $w $r $profile $q.save $q.writer
-    return @{ third = Get-OptionalValue $r.trial @('third'); observation = Get-OptionalValue $r.trial @('before'); other = Get-OptionalValue $r.trial @('other'); process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
+    return @{ third = Get-OptionalValue $r.trial @('third'); observation = Get-OptionalValue $r.trial @('before'); other = Get-OptionalValue $r.trial @('other'); unrelated = Get-OptionalValue $r.trial @('unrelatedAtSave'); process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
+}
+
+# Stage D round 4 (Codex R1-F3): what the save left untouched, the writer's record just before its save request against its
+# cold reader's right after loading that archive: the same party roles; each role's unrelated spells (known, prepared with
+# their state, spontaneous uses) the same; each role's stored shortcuts other than its flight actions the same, each still
+# usable or not as before; the flight actions the same for an ordinary reader. Across the removal chain (Flight absent,
+# then restored) the Fly command may leave or return, but no role ever holds a flight action twice (checked on each record).
+function Assert-UnrelatedTransfer([string] $Scenario, $Saved, $Loaded) {
+    if ($null -eq $Saved -or $null -eq $Loaded) { throw "Unrelated state: the writer's record before its save or the reader's after the load is missing." }
+    function Items($o, [string] $Name) { return @(Get-SpellItems $o $Name | ForEach-Object { [string] $_ }) }
+    $party = @(Items $Saved 'party' | Sort-Object); $loadedParty = @(Items $Loaded 'party' | Sort-Object)
+    if (($party -join ',') -cne ($loadedParty -join ',')) { throw "Unrelated state: the party roles changed ($($party -join ',') -> $($loadedParty -join ','))." }
+    foreach ($role in $party) {
+        $a = @(Items (Get-RawProperty $Saved 'spells') $role | Sort-Object); $b = @(Items (Get-RawProperty $Loaded 'spells') $role | Sort-Object)
+        if (($a -join ';') -cne ($b -join ';')) { throw "Unrelated state: $role's spells changed through the save." }
+        $flight = @(@(Items (Get-RawProperty (Get-RawProperty $Saved 'flightActions') $role) 'actions') + @(Items (Get-RawProperty (Get-RawProperty $Loaded 'flightActions') $role) 'actions') | ForEach-Object { ($_ -split '\|')[0] })
+        $barA = @(Items (Get-RawProperty $Saved 'toolbar') $role | Where-Object { $flight -cnotcontains ($_ -split '\|')[0] } | Sort-Object)
+        $barB = @(Items (Get-RawProperty $Loaded 'toolbar') $role | Where-Object { $flight -cnotcontains ($_ -split '\|')[0] } | Sort-Object)
+        if (($barA -join ';') -cne ($barB -join ';')) { throw "Unrelated state: $role's shortcuts changed through the save." }
+        if ($Scenario -cin @('s13-air-read', 's13-air-practice')) {
+            $fa = @(Items (Get-RawProperty (Get-RawProperty $Saved 'flightActions') $role) 'actions' | Sort-Object); $fb = @(Items (Get-RawProperty (Get-RawProperty $Loaded 'flightActions') $role) 'actions' | Sort-Object)
+            if (($fa -join ';') -cne ($fb -join ';')) { throw "Unrelated state: $role's flight actions changed through the save." }
+        }
+    }
 }

@@ -1612,7 +1612,7 @@ function Get-SpellEffect([string] $Line) {
     if (-not $Line) { return $null }
     $f = $Line -split '\|'
     if ($f.Count -lt 10) { return $null }
-    return [pscustomobject]@{ owner = $f[0]; caster = $f[2]; level = $f[3]; seconds = [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture); fromSpell = $f[7]; dispellable = $f[8] }
+    return [pscustomobject]@{ owner = $f[0]; buff = $f[1]; caster = $f[2]; level = $f[3]; seconds = [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture); active = $f[5]; suppressed = $f[6]; fromSpell = $f[7]; dispellable = $f[8]; instance = $f[9] }
 }
 
 # Whether the object carries the property at all (an absent measurement), as distinct from a present null or empty value.
@@ -2154,16 +2154,48 @@ function Get-CompulsoryMoveProblems($Cm, [string] $Origin, [string] $Cause, [str
 # Effect serials (round 10): an instance hash can be reused by a later buff object, so the harness records, per cell, the
 # run-unique serial of each buff object it observed ('effectSerials': token -> serial). Two observations are the same effect
 # by serial when both carry one, otherwise by their hash token (records without serials).
-function Get-EffectSerial($Cell, [string] $Token) {
+# A cell's map is used only when it reconciles with the cell's own observations (Codex R10-F1): every effect token the cell
+# records appears in its map with one positive serial; an incomplete or malformed map is unknown (the hash rule applies).
+function Test-CompleteEffectMap($Cell) {
     $map = Get-RawProperty $Cell 'effectSerials'
-    if ($null -eq $map -or -not $Token -or $null -eq $map.PSObject.Properties[$Token]) { return $null }
-    return [long] $map.PSObject.Properties[$Token].Value
+    if ($null -eq $map) { return $false }
+    foreach ($tok in @(Get-RecordEffectTokens $Cell 'effectSerials' | Select-Object -Unique)) {
+        $e = $map.PSObject.Properties[$tok]
+        if ($null -eq $e -or -not ([string] $e.Value -match '^[1-9][0-9]*$')) { return $false }
+    }
+    return $true
+}
+
+function Get-EffectSerial($Cell, [string] $Token) {
+    if (-not $Token -or -not (Test-CompleteEffectMap $Cell)) { return $null }
+    $e = (Get-RawProperty $Cell 'effectSerials').PSObject.Properties[$Token]
+    if ($null -eq $e) { return $null }
+    return [long] $e.Value
 }
 
 function Test-SameEffect($CellA, [string] $TokenA, $CellB, [string] $TokenB) {
     $a = Get-EffectSerial $CellA $TokenA; $b = Get-EffectSerial $CellB $TokenB
     if ($null -ne $a -and $null -ne $b) { return $a -eq $b }
     return [bool] $TokenA -and $TokenA -ceq $TokenB
+}
+
+# Whether every cell of a record that observed effects carries a reconciled map (then serials decide freshness). A cell
+# with a map must reconcile with its own observations; a cell without one (the record's first cast, written by the shared
+# cast helper) is resolved only when each token it records appears in another cell's reconciled map.
+function Test-RecordEffectMapsComplete($Record, [string] $Skip) {
+    $cells = @(foreach ($prop in $Record.PSObject.Properties) { if ($prop.Name -cne $Skip -and $prop.Value -is [pscustomobject]) { $prop.Value } })
+    $known = @{}
+    foreach ($c in $cells) {
+        if ($null -ne (Get-RawProperty $c 'effectSerials')) {
+            if (@(Get-RecordEffectTokens $c 'effectSerials').Count -gt 0 -and -not (Test-CompleteEffectMap $c)) { return $false }
+            foreach ($e in (Get-RawProperty $c 'effectSerials').PSObject.Properties) { $known[$e.Name] = $true }
+        }
+    }
+    foreach ($c in $cells) {
+        if ($null -ne (Get-RawProperty $c 'effectSerials')) { continue }
+        foreach ($tok in @(Get-RecordEffectTokens $c 'effectSerials')) { if (-not $known.ContainsKey($tok)) { return $false } }
+    }
+    return $true
 }
 
 # Every effect serial a record's cells (and the record itself) observed, skipping the named cell.
@@ -2446,7 +2478,9 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
     # instance, the second caster's, the Wings cell's, the helpless cell's, the controls, the interruption, the aims).
     $earlier = @(Get-RecordEffectTokens $Record 'toolbarPress')
     $tpSerial = Get-EffectSerial $tp (Get-EffectToken ([string] (Get-RawProperty $tp 'effect')))
-    $tpStale = if ($null -ne $tpSerial) { @(Get-RecordEffectSerials $Record 'toolbarPress') -contains $tpSerial } else { $earlier -ccontains (Get-EffectToken ([string] (Get-RawProperty $tp 'effect'))) }
+    # By serial only when the toolbar cell's map and every other cell's map reconcile with their observations; otherwise the
+    # stricter hash rule (Codex R10-F1).
+    $tpStale = if ($null -ne $tpSerial -and (Test-RecordEffectMapsComplete $Record 'toolbarPress')) { @(Get-RecordEffectSerials $Record 'toolbarPress') -contains $tpSerial } else { $earlier -ccontains (Get-EffectToken ([string] (Get-RawProperty $tp 'effect'))) }
     # Its landing report is its own descent's: the recipient, an expiry, from the height its first press was made at (within
     # a step), landed, and no other cell's report.
     $tpLast = [string] (Get-RawProperty $tp 'last')
@@ -2606,6 +2640,7 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     if ($null -ne $dispelSerial -and $null -ne $expirySerial -and (
         $orderToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $dispelToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $orderToken -cne $dispelToken -or
         $expiryToken -cnotmatch ('^' + $buff + '#[1-9][0-9]*$') -or $expirySerial -eq $dispelSerial -or $expiryToken -ceq $dispelToken -or
+        (Test-SameEffect $order ([string] (Get-RawProperty $order 'effectToken')) $expiry ([string] (Get-RawProperty $expiry 'boundEffect'))) -or
         [string] (Get-RawProperty $expiry 'boundEffect') -ceq [string] (Get-RawProperty $dispel 'boundEffect'))) {
         $p += 'descent turn: the paid order, its dispelled flight and the subsequent flight do not reconcile (one source token per flight, the recast another flight on another effect)'
     }
@@ -2633,6 +2668,602 @@ function Get-FlyUnrequestedProblems($Record, [bool] $Cotw) {
     if (-not ([string] (Get-RawProperty (Get-RawProperty $Record 'wings') 'source')).StartsWith('BuffWings')) { $p += 'unrequested: the Wings flight was not observed' }
     return $p
 }
+
+# Pro's W1 of Sprint 13: the wrong-icon presses read from their own measurements. Each wrong press was made halfway, the
+# climb went on past it to the uninterrupted climb's height on the same source (within 0.15 m), its arrival is its own, its
+# click was that source's refusal and left the flight up; the right icon's press held the height through the arrival and landed.
+function Get-FlyWrongIconProblems($Record, [bool] $Cotw) {
+    if ($null -eq $Record) { return @('wrong icon: the scenario''s record is missing') }
+    $p = @()
+    # Round 4 (Codex R2-F1 of stage D): this stack's spell only, each climb's own commit, source tokens and arrival.
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }; $owner = if ($Cotw) { 'CallOfTheWild' } else { 'Flight' }
+    $castEffects = @(Get-SpellItems (Get-RawProperty $Record 'cast') 'effects' | ForEach-Object { [string] $_ })
+    $ce = if ($castEffects.Count -eq 1) { Get-SpellEffect $castEffects[0] } else { $null }
+    if ([string] (Get-OptionalValue $Record @('cast', 'result')) -cne 'Success' -or -not $ce -or $ce.owner -cne $owner -or $ce.buff -cne $buff -or $ce.level -cne '5') { $p += "wrong icon: the cast is not this stack's $buff at caster level 5" }
+    if (((@(Get-SpellItems $Record 'sources' | ForEach-Object { [string] $_ }) | Sort-Object) -join ',') -cne ((@('BuffWingsDraconicRed', $buff) | Sort-Object) -join ',')) { $p += "wrong icon: the sources are not the Wings and this stack's spell" }
+    foreach ($name in 'spellUninterrupted', 'wingsPressedDuringSpellClimb', 'flyPressedDuringSpellClimb', 'wingsUninterrupted', 'flyPressedDuringWingsClimb') {
+        $cell = Get-RawProperty $Record $name
+        $src = if ($name -clike '*SpellClimb' -or $name -ceq 'spellUninterrupted') { $buff } else { 'BuffWingsDraconicRed' }
+        $superseded = Get-RawProperty $cell 'superseded'
+        if ((Get-OptionalValue $cell @('commit', 'committed')) -ne 1 -or -not (Test-AirSourceToken ([string] (Get-RawProperty $cell 'flightSource')) $src) -or
+            -not ($superseded -is [int] -or $superseded -is [long]) -or $superseded -ne 0) { $p += "wrong icon: $name is not one committed climb on its own $src flight, never superseded" }
+        if ($name -cne 'flyPressedDuringSpellClimb' -and ([string] (Get-RawProperty $cell 'lastOrder') -cnotmatch '\|arrived at [0-9.]+ m\.\z' -or [string] (Get-RawProperty $cell 'sourceAfter') -cne [string] (Get-RawProperty $cell 'flightSource'))) {
+            $p += "wrong icon: $name did not end in its own arrival on the same flight"
+        }
+    }
+    function Num($Cell, [string] $Name) { $v = Get-RawProperty $Cell $Name; if ($v -is [double] -or $v -is [int] -or $v -is [long] -or $v -is [decimal]) { [double] $v } else { $null } }
+    foreach ($pair in @(@('wingsPressedDuringSpellClimb', 'spellUninterrupted', 'wingsClick', 'Fly spell', ('\A' + [regex]::Escape($buff) + '#')),
+                        @('flyPressedDuringWingsClimb', 'wingsUninterrupted', 'flyClick', '|Refuse|', 'BuffWings'))) {
+        $cell = Get-RawProperty $Record $pair[0]; $plain = Get-RawProperty $Record $pair[1]
+        $end = Num $plain 'heightAtArrival'; $half = Num $plain 'heightAtHalf'
+        $pressAt = Num $cell 'heightAtPress'; $arrived = Num $cell 'heightAtArrival'; $after = Num $cell 'heightAfter'
+        if ($null -eq $end -or $null -eq $half -or $end - $half -le 0.5 -or ([string] (Get-RawProperty $plain 'lastOrder')).Contains('held the height')) {
+            $p += "wrong icon: the uninterrupted climb for $($pair[0]) was not measured"; continue
+        }
+        if ((Get-RawProperty $cell 'pressed') -ne $true -or (Get-RawProperty $cell 'released') -ne $true -or $null -eq $pressAt -or $null -eq $arrived -or $null -eq $after -or
+            $arrived - $pressAt -le 0.5 -or [Math]::Abs($arrived - $end) -ge 0.15 -or [Math]::Abs($after - $arrived) -ge 0.1 -or
+            ([string] (Get-RawProperty $cell 'lastOrder')).Contains('held the height') -or (Get-RawProperty $cell 'heldChangeRefusals') -ne 0 -or
+            -not ([string] (Get-RawProperty $cell $pair[2])).Contains($pair[3]) -or [string] (Get-RawProperty $cell 'sourceAfter') -notmatch $pair[4]) {
+            $p += "wrong icon: $($pair[0]): the climb was not left alone (pressed, climbed on to the uninterrupted height, its own arrival, the source's refusal, still up)"
+        }
+    }
+    $right = Get-RawProperty $Record 'flyPressedDuringSpellClimb'
+    $rPress = Num $right 'heightAtPress'; $rArrive = Num $right 'heightAtArrival'
+    if ((Get-RawProperty $right 'pressed') -ne $true -or $null -eq $rPress -or $null -eq $rArrive -or [Math]::Abs($rArrive - $rPress) -ge 0.1 -or
+        -not ([string] (Get-RawProperty $right 'lastOrder')).Contains('held the height') -or -not ([string] (Get-RawProperty $right 'flyClick')).Contains('|Land|') -or
+        $null -ne (Get-RawProperty $right 'heightAfter')) {
+        $p += 'wrong icon: the right icon''s press did not hold the height through the arrival and land'
+    }
+    return $p
+}
+
+# A Fly trial snapshot of the named unit (Codex R1-F4 of stage D): settled, at the height, flying on the named source; or, on
+# the ground, with no flight and the named source only available ('' for none).
+function Test-AirSnapshot($Snapshot, [string] $Unit, [double] $Height, [string] $Active) {
+    if ($null -eq $Snapshot -or -not $Unit -or [string] (Get-RawProperty $Snapshot 'unit') -cne $Unit -or (Get-RawProperty $Snapshot 'ok') -ne $true) { return $false }
+    $carrier = Get-RawProperty $Snapshot 'carrier'
+    if (-not ($carrier -is [double] -or $carrier -is [decimal] -or $carrier -is [int] -or $carrier -is [long]) -or [Math]::Abs([double] $carrier - $Height) -gt 0.01) { return $false }
+    if ($Height -eq 0) { return $null -eq (Get-RawProperty $Snapshot 'owned') -and $null -eq (Get-RawProperty $Snapshot 'source') -and [string] (Get-RawProperty $Snapshot 'active') -ceq $Active }
+    return [string] (Get-RawProperty $Snapshot 'active') -ceq $Active -and ([string] (Get-RawProperty $Snapshot 'source')).StartsWith("$Active#", [StringComparison]::Ordinal)
+}
+
+# A Fly trial's effect line: the stack's own spell, active and unsuppressed, from a caster who is not the recipient (the
+# named Wizard where the trial records it) at caster level 5, as a dispellable spell, with its remaining seconds strictly
+# inside the bounds (below a fresh 5-minute duration). $null when it holds, else the reason.
+function Get-AirEffectProblem([string] $Line, [string] $Owner, [string] $Buff, [string] $Caster, [string] $Recipient, [double] $Least, [double] $Most) {
+    $e = Get-SpellEffect $Line
+    if (-not $e) { return 'no effect' }
+    if ($e.owner -cne $Owner -or $e.buff -cne $Buff) { return "not $Owner's $Buff" }
+    if (-not $e.caster -or $e.caster -ceq $Recipient -or ($Caster -and $e.caster -cne $Caster)) { return 'not from the Wizard' }
+    if ($e.level -cne '5' -or $e.active -cne 'True' -or $e.suppressed -cne 'False' -or $e.fromSpell -cne 'True' -or $e.dispellable -cne 'True' -or $e.instance -cnotmatch '\A-?[0-9]+\z') { return 'not the active CL 5 spell' }
+    if (-not ($e.seconds -gt $Least -and $e.seconds -lt $Most)) { return "$($e.seconds) s left, outside ($Least, $Most)" }
+    return $null
+}
+
+# The command's "Fly: m:ss left" against the effect read just before it: the same clock, at most 3 s later.
+function Test-AirCommandClock([string] $Command, [string] $Line) {
+    $e = Get-SpellEffect $Line
+    if (-not $e -or $Command -cnotmatch 'Fly: ([0-9]+):([0-5][0-9]) left') { return $false }
+    $shown = [int] $Matches[1] * 60 + [int] $Matches[2]
+    return $shown -le $e.seconds -and $shown -ge $e.seconds - 3
+}
+
+# The Fly trials' substantive records (Codex R1-F4 of stage D), on top of their check labels: the proven cast and the live
+# effect bound to the stack, its caster and its recipient; the trial's actors (the main character, the Wings companion, the
+# Wizard) in each snapshot; the passage and the descent; the companion's independent outcome; the refusal-time probe; the
+# slot counts; the producer; the archive.
+function Get-AirTrialProblems([string] $Scenario, $Result, [bool] $Cotw, [string] $Owner) {
+    $p = @()
+    $t = Get-OptionalValue $Result @('trial')
+    if ($null -eq $t) { return @('air trial: the trial record is missing') }
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $wings = 'BuffWingsDraconicRed'
+    $mc = [string] (Get-OptionalValue $t @('first', 'unit')); $co = [string] (Get-OptionalValue $t @('companion', 'unit')); $wz = [string] (Get-OptionalValue $t @('third', 'unit'))
+    if (-not $mc -or -not $co -or $mc -ceq $co) { $p += 'air trial: the main character and the companion are not two recorded units' }
+    $writer = [string] (Get-RawProperty $t 'writer')
+    $producer = @{ 's13-air-read' = 's13-air-write'; 's13-air-practice' = 's13-air-write'; 's13-air-absent-write' = 's13-air-write'; 's13-air-return-read' = 's13-air-absent-write' }[$Scenario]
+    if ($producer) { if ($writer -cnotmatch ('\A[0-9]{8}T[0-9]{6}Z-' + [regex]::Escape($producer) + '\z')) { $p += "air trial: the input was not produced by $producer" } }
+    elseif (-not (Test-SpellField $t 'writer') -or $writer) { $p += 'air trial: a writer took an input from another run' }
+    if ([string] (Get-RawProperty $t 'inputSha256') -cnotmatch '\A[0-9a-f]{64}\z' -or [string] (Get-RawProperty $t 'harness') -cnotmatch '\A[0-9a-f]{64}\z') { $p += 'air trial: the input or harness hash is missing' }
+    $writes = if ($Scenario -cin @('s13-air-write', 's13-air-retry-write', 's13-air-absent-write')) { 1 } else { 0 }
+    foreach ($n in 'requests', 'prepared', 'denied') {
+        $v = Get-RawProperty $t $n
+        if (-not ($v -is [int] -or $v -is [long]) -or $v -ne $(if ($n -ceq 'denied') { 0 } else { $writes })) { $p += "air trial: $n is not $(if ($n -ceq 'denied') { 0 } else { $writes })" }
+    }
+    if ($Scenario -cin @('s13-air-absent-write', 's13-air-return-read') -and -not $Cotw) { $p += 'air trial: the removal and the return run with Call of the Wild' }
+    if ($writes -eq 1) {
+        $archive = Get-RawProperty $t 'archive'
+        $file = @{ 's13-air-write' = 'Manual_2_FLIGHT_S13_AIR.zks'; 's13-air-retry-write' = 'Manual_2_FLIGHT_S13_RETRY.zks'; 's13-air-absent-write' = 'Manual_2_FLIGHT_S13_AIR_RETURN.zks' }[$Scenario]
+        if ([string] (Get-RawProperty $archive 'file') -cne $file -or [string] (Get-RawProperty $archive 'sha256') -cnotmatch '\A[0-9a-f]{64}\z' -or
+            -not (Test-SpellField $archive 'problem') -or $null -ne (Get-RawProperty $archive 'problem') -or (Get-RawProperty $t 'settled') -ne $true) { $p += "air trial: the settled archive $file was not measured" }
+    }
+    if ($Scenario -cin @('s13-air-write', 's13-air-retry-write')) {
+        $cast = Get-OptionalValue $t @('flyCast', 'cast')
+        $effects = Get-SpellArray $cast 'effects'
+        $line = if ($null -ne $effects -and $effects.Count -eq 1) { [string] $effects[0] } else { '' }
+        if ([string] (Get-RawProperty $cast 'result') -cne 'Success' -or -not $line -or (Get-RawProperty $cast 'slotsLeft') -ne 0 -or (Get-OptionalValue $t @('flyCast', 'wizardSlotsLeft')) -ne 0) {
+            $p += 'air writer: the Wizard''s cast (a success, one effect, its prepared slot spent) was not measured'
+        }
+        $why = Get-AirEffectProblem $line $Owner $buff $wz $mc 295 300.001
+        if ($why) { $p += "air writer: the cast effect on the main character is wrong ($why)" }
+        if (-not ([string] (Get-RawProperty $t 'takeoff')).Contains('|TakeOff|') -or -not (Test-SpellField $t 'climb') -or $null -ne (Get-RawProperty $t 'climb')) { $p += 'air writer: the sourced takeoff and the climb were not accepted' }
+        if (-not (Test-AirSnapshot (Get-RawProperty $t 'first') $mc 0 '')) { $p += 'air writer: the main character did not start on the ground' }
+    }
+    switch ($Scenario) {
+        's13-air-write' {
+            if (-not $wz -or $wz -ceq $mc -or $wz -ceq $co) { $p += 'air writer: the Wizard is not a third recorded unit' }
+            if (-not (Test-SpellField $t 'secondTakeoff') -or $null -ne (Get-RawProperty $t 'secondTakeoff')) { $p += 'air writer: the companion''s Wings takeoff was not accepted' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'before') $mc 2.5 $buff) -or -not (Test-AirSnapshot (Get-RawProperty $t 'after') $mc 2.5 $buff)) { $p += 'air writer: the main character was not saved at 2.5 m on the spell' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'other') $co 1.5 $wings) -or -not (Test-AirSnapshot (Get-RawProperty $t 'afterOther') $co 1.5 $wings)) { $p += 'air writer: the companion was not saved at 1.5 m on its Wings' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'third') $wz 0 '') -or -not (Test-AirSnapshot (Get-RawProperty $t 'afterThird') $wz 0 '')) { $p += 'air writer: the Wizard was not saved on the ground' }
+        }
+        's13-air-retry-write' {
+            $probe = Get-RawProperty $t 'descentProbe'
+            $d = Get-RawProperty $probe 'descent'
+            $height = Get-RawProperty $probe 'heightAtRequest'
+            $samples = Get-SpellArray $d 'samples'
+            if ((Get-RawProperty $probe 'shortened') -ne $true -or -not ($height -is [double] -or $height -is [decimal] -or $height -is [int] -or $height -is [long]) -or [double] $height -le 0 -or
+                -not ([string] (Get-RawProperty $probe 'message')).Contains('land before saving') -or (Get-RawProperty $probe 'stillDescending') -ne $true) {
+                $p += 'air retry: the refused save during the descent (in the air, still descending, its message) was not measured'
+            }
+            if ((Get-RawProperty $d 'grounded') -ne $true -or (Get-RawProperty $d 'monotonic') -ne $true -or -not ([string] (Get-RawProperty $d 'last')).Contains('|Expired|') -or
+                -not ([string] (Get-RawProperty $d 'last')).Contains('|landed|') -or -not ([string] (Get-RawProperty $d 'bound')).StartsWith("$buff#", [StringComparison]::Ordinal) -or $null -eq $samples -or $samples.Count -lt 2) {
+                $p += 'air retry: the probe''s descent on the spell to the ground was not measured'
+            }
+            if (-not (Test-AirSourceToken ([string] (Get-RawProperty $d 'bound')) $buff)) { $p += 'air retry: the probe descent''s source token is not a name#counter token of the spell' }
+            $p += @(Get-AirTraceProblems $d (Get-RawProperty $d 'serialAtStart') 'air retry')
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'before') $mc 0 '') -or -not (Test-AirSnapshot (Get-RawProperty $t 'after') $mc 0 '')) { $p += 'air retry: the save after the landing was not on the ground' }
+        }
+        's13-air-absent-write' {
+            $after = Get-SpellArray $t 'effectAfterLoad'
+            if ($null -eq $after -or $after.Count -ne 0) { $p += 'air removal: the effect read with Flight removed was not measured empty' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'first') $mc 0 '') -or -not (Test-AirSnapshot (Get-RawProperty $t 'companion') $co 0 '') -or
+                -not (Test-AirSnapshot (Get-RawProperty $t 'before') $mc 0 '') -or -not (Test-AirSnapshot (Get-RawProperty $t 'after') $mc 0 '')) { $p += 'air removal: the party was not loaded and saved on the ground' }
+            if ([string] (Get-OptionalValue $t @('walk', 'unit')) -cne $mc -or (Get-OptionalValue $t @('walk', 'ok')) -ne $true) { $p += 'air removal: the main character''s walk was not measured' }
+        }
+        's13-air-return-read' {
+            $after = Get-SpellArray $t 'effectAfterLoad'
+            $line = if ($null -ne $after -and $after.Count -eq 1) { [string] $after[0] } else { '' }
+            $why = Get-AirEffectProblem $line $Owner $buff '' $mc 240 299.5
+            if ($why) { $p += "air return: the spell after the return is wrong ($why)" }
+            $shown = [string] (Get-RawProperty $t 'shown')
+            if (-not $shown.Contains('|Fly|') -or -not $shown.Contains('take off') -or -not $shown.EndsWith('|False') -or -not (Test-AirCommandClock $shown $line)) { $p += 'air return: the grounded Fly command on the same clock was not shown' }
+            if (-not ([string] (Get-RawProperty $t 'takeoff')).Contains('|TakeOff|') -or -not ([string] (Get-RawProperty $t 'land')).Contains('|Land|')) { $p += 'air return: the command''s takeoff and landing were not measured' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'first') $mc 0 $buff) -or -not (Test-AirSnapshot (Get-RawProperty $t 'companion') $co 0 $wings)) { $p += 'air return: the party was not loaded on the ground, the spell and the Wings still on' }
+            if ([string] (Get-OptionalValue $t @('walk', 'unit')) -cne $mc -or (Get-OptionalValue $t @('walk', 'ok')) -ne $true) { $p += 'air return: the main character''s walk was not measured' }
+        }
+        { $_ -cin @('s13-air-read', 's13-air-practice') } {
+            if (-not $wz -or $wz -ceq $mc -or $wz -ceq $co) { $p += 'air reader: the Wizard is not a third recorded unit' }
+            $field = if ($Scenario -ceq 's13-air-read') { 'effectAfterLoad' } else { 'effect' }
+            $after = Get-SpellArray $t $field
+            $line = if ($null -ne $after -and $after.Count -eq 1) { [string] $after[0] } else { '' }
+            $why = Get-AirEffectProblem $line $Owner $buff $wz $mc 270 299.5
+            if ($why) { $p += "air reader: the resumed spell is wrong ($why)" }
+            $lit = [string] (Get-RawProperty $t 'lit')
+            if (-not $lit.Contains('|Fly|Click to land from 2.5 m') -or -not $lit.EndsWith('|True') -or -not (Test-AirCommandClock $lit $line)) { $p += 'air reader: the lit command on the same clock was not shown' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'first') $mc 2.5 $buff)) { $p += 'air reader: the main character was not resumed at 2.5 m on the spell' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'companion') $co 1.5 $wings)) { $p += 'air reader: the companion was not resumed at 1.5 m on its Wings' }
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'third') $wz 0 '')) { $p += 'air reader: the Wizard was not loaded on the ground' }
+        }
+        's13-air-practice' {
+            $practice = Get-RawProperty $t 'practice'
+            $pairs = Get-RawProperty $practice 'bothLabels'; $frames = Get-RawProperty $practice 'frames'
+            if (-not ($pairs -is [int] -or $pairs -is [long]) -or $pairs -le 0 -or -not ($frames -is [int] -or $frames -is [long]) -or $frames -lt $pairs -or
+                (Get-RawProperty $practice 'hardwareAssessed') -ne $false -or -not ((Get-RawProperty $practice 'hardwareAssessed') -is [bool]) -or
+                [string] (Get-OptionalValue $practice @('beforeCleanup', 'unit')) -cne $mc -or $null -eq (Get-SpellArray $practice 'effectAtEnd')) {
+                $p += 'air practice: the window (both labels drawn, hardware not assessed, the state before cleanup) was not measured'
+            }
+        }
+        's13-air-read' {
+            $first = Get-RawProperty $t 'first'
+            $serial = Get-RawProperty $first 'serial'
+            if (-not (Test-SpellField $t 'heightChange') -or $null -ne (Get-RawProperty $t 'heightChange') -or -not (Test-AirSnapshot (Get-RawProperty $t 'beforeTravel') $mc 0.5 $buff) -or
+                $null -eq $serial -or (Get-OptionalValue $t @('beforeTravel', 'serial')) -ne $serial) { $p += 'air reader: the height change to 0.5 m on the same flight was not measured' }
+            $passage = Get-RawProperty $t 'passage'
+            $under = Get-SpellArray $passage 'under'; $samples = Get-SpellArray $passage 'samples'; $near = Get-RawProperty $passage 'nearLight'
+            if ($null -eq $passage -or (Get-RawProperty $passage 'continuous') -ne $true -or $null -eq $under -or $under.Count -ne 3 -or $null -eq $samples -or $samples.Count -lt 10 -or
+                -not ($near -is [int] -or $near -is [long]) -or $near -le 0) { $p += 'air reader: the passage under the chandelier was not measured' }
+            if ([string] (Get-OptionalValue $t @('airMove', 'unit')) -cne $mc -or (Get-OptionalValue $t @('airMove', 'ok')) -ne $true -or -not (Test-SpellField $t 'climb') -or $null -ne (Get-RawProperty $t 'climb')) {
+                $p += 'air reader: the resumed move and the climb were not measured'
+            }
+            $d = Get-RawProperty $t 'descent'
+            $instance = if ($line) { ($line -split '\|')[9] } else { '' }
+            $descentSamples = Get-SpellArray $d 'samples'
+            if ($null -eq $d -or (Get-RawProperty $d 'grounded') -ne $true -or (Get-RawProperty $d 'monotonic') -ne $true -or (Get-RawProperty $d 'orderRefused') -ne $true -or
+                -not ([string] (Get-RawProperty $d 'last')).Contains('|Expired|') -or -not ([string] (Get-RawProperty $d 'last')).Contains('|landed|') -or
+                -not (Test-AirSourceToken ([string] (Get-RawProperty $d 'bound')) $buff) -or [string] (Get-RawProperty $d 'bound') -cne [string] (Get-RawProperty $first 'source') -or
+                (Get-RawProperty $d 'serialAtStart') -ne $serial -or [string] (Get-RawProperty $d 'boundEffect') -cne "$buff#$instance" -or
+                -not ([string] (Get-RawProperty $d 'commandDuringDescent')).Contains('drifting down') -or $null -eq $descentSamples -or $descentSamples.Count -lt 2) {
+                $p += 'air reader: the descent of the resumed flight on the loaded effect was not measured'
+            }
+            # Round 4 (Codex R1-F4 of stage D): the source token and the flight serial are separate identities, each compared
+            # only with its own kind, and the trace itself is read.
+            if (-not (Test-AirSourceToken ([string] (Get-RawProperty $first 'source')) $buff) -or [string] (Get-OptionalValue $t @('beforeTravel', 'source')) -cne [string] (Get-RawProperty $first 'source')) {
+                $p += 'air reader: the resumed flight''s source token (name#counter) was not kept through the height change'
+            }
+            $p += @(Get-AirTraceProblems $d $serial 'air reader')
+            if (-not (Test-AirSnapshot (Get-RawProperty $t 'companionAfterDescent') $co 1.5 $wings)) { $p += 'air reader: the companion did not stay up on its Wings through the descent' }
+            if ((Get-OptionalValue $t @('otherLanding', 'accepted')) -ne $true -or -not (Test-AirSnapshot (Get-RawProperty $t 'otherLanded') $co 0 $wings)) { $p += 'air reader: the companion''s own landing was not measured' }
+            if (-not (Test-SpellField $t 'unlit') -or $null -ne (Get-RawProperty $t 'unlit')) { $p += 'air reader: the command did not go with the spell' }
+            if ([string] (Get-OptionalValue $t @('walk', 'unit')) -cne $mc -or (Get-OptionalValue $t @('walk', 'ok')) -ne $true) { $p += 'air reader: the main character''s walk was not measured' }
+        }
+    }
+    $p += @(Get-AirArchiveProblems $Scenario $t)
+    $p += @(Get-AirRound4Problems $Scenario $Result $Cotw)
+    return $p
+}
+
+# Stage D round 3 (Codex R1-F3): what the archive itself holds, read by the harness from the archive's own party.json and
+# player.json, against verified ground and the live facts. Required for a record of this round (the harness marks it with
+# stateRule 'archive-v1'); records of earlier rounds carry neither the marker nor these fields (their fixtures predate the
+# archive reading) and are judged by the checks above.
+function Get-AirArchiveProblems([string] $Scenario, $t) {
+    $p = @()
+    # Round 4 (Codex R1-F4 of stage D): the archive rule is required on every air trial; a missing or altered marker fails.
+    if ([string] (Get-RawProperty $t 'stateRule') -cne 'archive-v1') { return @('air archive: the archive rule marker (stateRule archive-v1) is missing or altered') }
+    if ($Scenario -ceq 's13-air-absent-write') { return @(Get-AirAbsentArchiveProblems $t) }
+    $reader = $Scenario -cin @('s13-air-read', 's13-air-return-read', 's13-air-practice')
+    if (-not $reader -and $Scenario -cnotin @('s13-air-write', 's13-air-retry-write')) { return $p }
+    $key = if ($reader) { 'inputState' } else { 'savedState' }
+    $s = Get-RawProperty $t $key
+    if ($null -eq $s -or [string] (Get-RawProperty $s 'rule') -cne 'archive-v1' -or $null -ne (Get-RawProperty $s 'error')) { return @("air archive: the archive's own record ($key) is missing or unreadable") }
+    function Num($v) { if ($v -is [double] -or $v -is [decimal] -or $v -is [int] -or $v -is [long] -or $v -is [single]) { return [double] $v } return $null }
+    function Clock($v) { $x = [TimeSpan]::Zero; if ([TimeSpan]::TryParse([string] $v, [ref] $x)) { return $x } return $null }
+    # Both flyers saved on verified ground (the grounded projection): carrier 0, the position over the live point on its
+    # support, the previous position the same point.
+    # Assigned in each branch: an if expression would unwrap the single pair of the retry writer.
+    if ($reader) { $refs = @(@((Get-RawProperty $t 'first'), 'the main character'), @((Get-RawProperty $t 'companion'), 'the companion')) }
+    elseif ($Scenario -ceq 's13-air-write') { $refs = @(@((Get-RawProperty $t 'before'), 'the main character'), @((Get-RawProperty $t 'other'), 'the companion')) }
+    else { $refs = @(, @((Get-RawProperty $t 'before'), 'the main character')) }
+    $rows = Get-SpellArray $s 'units'
+    foreach ($ref in $refs) {
+        $snap = $ref[0]; $who = $ref[1]
+        $unit = [string] (Get-RawProperty $snap 'unit')
+        $row = @(if ($rows) { $rows | Where-Object { [string] (Get-RawProperty $_ 'unit') -ceq $unit } })
+        $pos = if ($row.Count -eq 1) { Get-RawProperty $row[0] 'position' } else { $null }; $prev = if ($row.Count -eq 1) { Get-RawProperty $row[0] 'previous' } else { $null }
+        $carrier = if ($row.Count -eq 1) { Num (Get-RawProperty $row[0] 'flyHeight') } else { $null }
+        $ok = $unit -and $row.Count -eq 1 -and (Get-RawProperty $row[0] 'found') -eq $true -and $null -ne $carrier -and [Math]::Abs($carrier) -le 0.001
+        foreach ($axis in 'x', 'y', 'z') {
+            $a = Num (Get-RawProperty $pos $axis); $b = Num (Get-RawProperty $prev $axis)
+            $want = if ($axis -ceq 'y') { Num (Get-RawProperty $snap 'support') } else { Num (Get-RawProperty $snap $axis) }
+            if ($null -eq $a -or $null -eq $b -or $null -eq $want -or [Math]::Abs($a - $want) -gt 0.05 -or [Math]::Abs($a - $b) -gt 0.001) { $ok = $false }
+        }
+        if (-not $ok) { $p += "air archive: $who is not saved on verified ground (carrier 0, the live point on its support, the previous position the same)" }
+    }
+    # The Fly effect as saved: its own cast's caster, level and end time, against the live effect at the save (writer) or
+    # right after the load (reader); the remaining time follows from the saved end and the clock.
+    $saved = Get-SpellArray $s 'effects'
+    $live = if ($reader) { Get-RawProperty $t 'loadedAt' } else { Get-RawProperty $t 'liveAtSave' }
+    $liveEffects = Get-SpellArray $live 'effects'
+    $gameTime = Clock (Get-RawProperty $s 'gameTime'); $liveTime = Clock (Get-RawProperty $live 'gameTime')
+    if ($Scenario -ceq 's13-air-retry-write') {
+        if ($null -eq $saved -or $saved.Count -ne 0) { $p += 'air archive: the save after the landing still holds the ended spell' }
+    }
+    elseif ($null -eq $saved -or $saved.Count -ne 1 -or $null -eq $liveEffects -or $liveEffects.Count -ne 1 -or $null -eq $gameTime -or $null -eq $liveTime) {
+        $p += 'air archive: the saved and live Fly effects (one each) and their clocks were not read'
+    }
+    else {
+        $e = $saved[0]; $l = $liveEffects[0]
+        $end = Clock (Get-RawProperty $e 'endTime'); $liveEnd = Clock (Get-RawProperty $l 'endTime')
+        $level = Num (Get-RawProperty $e 'casterLevel'); $liveLevel = Num (Get-RawProperty $l 'casterLevel')
+        $caster = [string] (Get-RawProperty $e 'caster')
+        if (-not $caster -or $caster -cne [string] (Get-RawProperty $l 'caster') -or $caster -ceq [string] (Get-OptionalValue $t @('first', 'unit'))) { $p += 'air archive: the saved cast''s caster is not the live effect''s (and not its recipient)' }
+        $wizard = [string] (Get-OptionalValue $t @('third', 'unit'))
+        if ($wizard -and $caster -cne $wizard) { $p += 'air archive: the saved cast''s caster is not the recorded Wizard' }
+        if ($null -eq $level -or $level -le 0 -or $level -ne $liveLevel) { $p += 'air archive: the saved cast''s caster level is not the live effect''s' }
+        if ((Get-RawProperty $e 'active') -ne $true -or (Get-RawProperty $e 'suppressed') -ne $false) { $p += 'air archive: the saved effect is not active and unsuppressed' }
+        if ($null -eq $end -or $null -eq $liveEnd -or [Math]::Abs(($end - $liveEnd).TotalSeconds) -gt 0.001) { $p += 'air archive: the saved end time is not the live effect''s' }
+        else {
+            $remaining = ($end - $gameTime).TotalSeconds
+            if ($remaining -le 0 -or $remaining -gt 300.001) { $p += "air archive: the saved effect's remaining time ($remaining s) is not that of a fresh cast" }
+            $left = Num (Get-RawProperty $l 'secondsLeft')
+            if ($null -eq $left -or [Math]::Abs(($end - $liveTime).TotalSeconds - $left) -gt 0.05) { $p += 'air archive: the live remaining time does not follow from the saved end and the clock' }
+            if ($reader -and ($liveTime - $gameTime).TotalSeconds -lt -0.001) { $p += 'air archive: the loaded clock is behind the save''s' }
+            if (-not $reader -and [Math]::Abs(($gameTime - $liveTime).TotalSeconds) -gt 1) { $p += 'air archive: the save''s clock is not the clock at the request' }
+        }
+    }
+    # The caster's Fly spellbook: known, its slots and those still available, the same in the archive and live.
+    $book = Get-RawProperty $s 'spellbook'; $liveBook = Get-RawProperty $live 'spellbook'
+    if ($Scenario -cne 's13-air-retry-write') {
+        $same = $null -ne $book -and $null -ne $liveBook -and [string] (Get-RawProperty $book 'owner') -ceq [string] (Get-RawProperty $liveBook 'owner')
+        foreach ($n in 'known', 'slots', 'available') { if ($same -and (Num (Get-RawProperty $book $n)) -ne (Num (Get-RawProperty $liveBook $n))) { $same = $false } }
+        if (-not $same -or (Num (Get-RawProperty $book 'known')) -lt 1 -or ($saved -and $saved.Count -eq 1 -and [string] (Get-RawProperty $book 'owner') -cne [string] (Get-RawProperty $saved[0] 'caster'))) {
+            $p += 'air archive: the caster''s Fly spellbook (known, slots, available) is not the same in the archive and live'
+        }
+    }
+    return $p
+}
+
+# The save trials' teardown (Codex R1-F5 of stage D): every party member read, released where the product owned its
+# flight, and verified grounded within the bounded wait, each as its own step; the trial's own actors among them; the
+# pause the harness changed restored and read back; the product's records empty. Otherwise cleanup is not established.
+function Get-TrialTeardownProblems($Result) {
+    $td = Get-OptionalValue $Result @('teardown')
+    $members = Get-SpellArray $td 'participants'
+    if ($null -eq $members -or $members.Count -eq 0) { return @('teardown: no party member was verified') }
+    $p = @()
+    foreach ($step in 'readParty', 'restorePause', 'verifyPause', 'verifyFlyer', 'verifyProduct') {
+        if ([string] (Get-RawProperty $td $step) -cne 'done') { $p += "teardown: $step was not done ($(Get-RawProperty $td $step))" }
+    }
+    $waited = Get-RawProperty $td 'waitedSeconds'
+    if (-not ($waited -is [double] -or $waited -is [decimal] -or $waited -is [int] -or $waited -is [long]) -or $waited -lt 0 -or $waited -gt 5) { $p += 'teardown: the bounded grounding wait was not recorded' }
+    $units = @()
+    foreach ($m in $members) {
+        $unit = [string] (Get-RawProperty $m 'unit')
+        $units += $unit
+        if (-not $unit -or [string] (Get-RawProperty $m 'read') -cne 'done' -or (Get-RawProperty $m 'error')) { $p += "teardown: the party member '$unit' was not read" }
+        if ($null -ne (Get-RawProperty $m 'ownedBefore') -and [string] (Get-RawProperty $m 'release') -cne 'done') { $p += "teardown: the flight of '$unit' was not released" }
+        if ((Get-RawProperty $m 'grounded') -ne $true) { $p += "teardown: '$unit' was not verified on the ground" }
+    }
+    $distinct = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($unit in $units) { [void] $distinct.Add($unit) }
+    if ($distinct.Count -ne $units.Count) { $p += 'teardown: a party member was verified twice' }
+    foreach ($actor in 'first', 'companion', 'third') {
+        $unit = [string] (Get-OptionalValue $Result @('trial', $actor, 'unit'))
+        if ($unit -and $units -cnotcontains $unit) { $p += "teardown: the trial's $actor was not verified" }
+    }
+    return $p
+}
+
+# ---- Stage D round 4 (Codex D round 3: R1-F3, R1-F4, R1-F5, R2-F1): verdict rules ------------------------------------
+# The transition to the round-4 harness records. Round 4's harness writes 'dRound: 4' on the air trials' record
+# (trial.dRound, which also governs their teardown) and on the Fly controls' setup check (data.dRound), together with the
+# fields only it records (trial.unrelatedAtSave / unrelatedAtLoad, descentProbe.requests/prepared, each teardown member's
+# support, aboveSupport, viewAboveSupport and supported, each control cell's unit and effectInstance). A record carrying the
+# marker must carry them all. While the gate's
+# fixtures are the round-3 records, a record without the marker is judged by the round-3 rules; the commit that refreshes the
+# fixtures from round-4 runs sets this switch to $true, after which a record of these scenarios without the marker fails (the
+# Stage D self-test asserts the switch is on as soon as every s13d fixture carries the marker, so the transition cannot be
+# left open).
+$script:RequireDRound4 = $false
+
+# A recorded source token: the source blueprint's name, '#', a positive whole number (the product's own token counter, which
+# is independent of the flight serial and compared only with other tokens).
+function Test-AirSourceToken([string] $Token, [string] $Buff) { return $Token -cmatch ('\A' + [regex]::Escape($Buff) + '#[1-9][0-9]*\z') }
+
+# The round marker of a record part: $null when absent, else its value (an altered marker is any value other than 4).
+function Get-DRoundMarker($Part) {
+    if ($null -eq $Part -or $null -eq $Part.PSObject.Properties['dRound']) { return $null }
+    return Get-RawProperty $Part 'dRound'
+}
+
+# Whether the round-4 rules apply to a record part, with the problem when its marker is altered or required and missing.
+function Get-DRoundState($Part, [string] $What) {
+    $m = Get-DRoundMarker $Part
+    if ($null -eq $m) {
+        if ($script:RequireDRound4) { return @{ apply = $false; problem = "$What`: the round-4 record marker (dRound 4) is missing" } }
+        return @{ apply = $false; problem = $null }
+    }
+    if (-not ($m -is [int] -or $m -is [long]) -or $m -ne 4) { return @{ apply = $false; problem = "$What`: the round marker is altered ('$m', not 4)" } }
+    return @{ apply = $true; problem = $null }
+}
+
+# A descent trace as the harness records it, each sample [frame, delta, clock, x, z, carrier, owned, aboveSupport, serial,
+# removed, paused]: consecutive frames; the flight's own serial on every owned sample and the -1 sentinel (owned -1) on every
+# unowned one (the removal flag only on the release sample); never owned again after the release; at least one owned sample after the removal; the carrier never rising
+# after the removal; the preceding-delta rate (3.048 m/s, each step within 2 mm) in the harness's own derivation; the
+# carrier at most 5 cm at the release.
+function Get-AirTraceProblems($Descent, $Serial, [string] $What) {
+    $samples = Get-SpellArray $Descent 'samples'
+    if ($null -eq $samples -or $samples.Count -lt 3) { return @("$What`: the descent trace is empty or too short") }
+    if (-not ($Serial -is [int] -or $Serial -is [long]) -or $Serial -lt 0) { return @("$What`: the descent's flight serial was not recorded") }
+    $p = @()
+    $prev = $null; $released = $false; $ownedAfterRemoval = 0; $lastCarrier = $null; $lastOwnedCarrier = $null
+    foreach ($s in $samples) {
+        if (-not ($s -is [System.Collections.IList]) -or $s.Count -lt 11) { $p += "$What`: a trace entry is not a full sample"; break }
+        $frame = $s[0]; $owned = $s[6]; $sampleSerial = $s[8]; $removed = $s[9]; $carrier = $s[5]
+        if (-not ($frame -is [int] -or $frame -is [long]) -or -not ($carrier -is [double] -or $carrier -is [decimal] -or $carrier -is [int] -or $carrier -is [long]) -or
+            -not ($sampleSerial -is [int] -or $sampleSerial -is [long]) -or -not ($removed -is [bool])) { $p += "$What`: a trace entry has a missing or malformed field"; break }
+        if ($null -ne $prev -and $frame -ne $prev + 1) { $p += "$What`: the trace skips frames ($prev to $frame)"; break }
+        $prev = $frame
+        $isOwned = $null -ne $owned -and [double] $owned -ge 0
+        if ($isOwned) {
+            if ($released) { $p += "$What`: the flight is owned again after its release"; break }
+            if ($sampleSerial -ne $Serial) { $p += "$What`: an owned sample carries another flight's serial ($sampleSerial, not $Serial)"; break }
+            if ($removed) {
+                $ownedAfterRemoval++
+                if ($null -ne $lastCarrier -and [double] $carrier -gt [double] $lastCarrier + 0.0005) { $p += "$What`: the carrier rose during the descent"; break }
+                $lastCarrier = $carrier
+            }
+            $lastOwnedCarrier = $carrier
+        }
+        else {
+            # The release sample (the first unowned one after the flight) still carries the removal flag; no later one does.
+            $releaseSample = $null -ne $lastOwnedCarrier -and -not $released
+            if ($sampleSerial -ne -1 -or [double] $owned -ne -1 -or ($removed -and -not $releaseSample)) { $p += "$What`: an unowned sample is not the -1 sentinel"; break }
+            if ($null -ne $lastOwnedCarrier) { $released = $true }
+        }
+    }
+    if ($p.Count -gt 0) { return $p }
+    if ($ownedAfterRemoval -lt 1) { $p += "$What`: no owned sample follows the removal" }
+    if (-not $released) { $p += "$What`: the trace does not reach the release" }
+    $derived = Get-RawProperty $Descent 'derived'
+    $step = Get-RawProperty $derived 'maxStepError'
+    if ([string] (Get-RawProperty $derived 'intervalRule') -cne 'preceding' -or -not (Test-Near (Get-RawProperty $derived 'rate') 3.048 0.002) -or
+        -not ($step -is [double] -or $step -is [decimal]) -or [double] $step -gt 0.002 -or (Get-RawProperty $derived 'serialKept') -ne $true -or
+        -not (Test-Near (Get-RawProperty $derived 'carrierAtRelease') 0.0 0.05)) { $p += "$What`: the descent's preceding-delta rate (3.048 m/s, each step within 2 mm, the serial kept, carrier 0 at release) was not derived" }
+    return $p
+}
+
+# Round 4 (R1-F3): the unrelated state the save must leave untouched, recorded by the harness per role ('recipient',
+# 'companion', 'wizard'): { party: [roles], spells: { role: ['book|level|ability', 'book|level|ability|available|spent',
+# 'book|level|uses N'] }, toolbar: { role: ['index|type|identity|ok|bad'] }, flightActions: { role: { actions:
+# ['index|type|identity'], count } } }. A writer records it just before its save request ('unrelatedAtSave'), a cold reader
+# right after loading that archive ('unrelatedAtLoad'); the removal records both. Within a record: present, the trial's
+# roles in the party, each role's flight actions counted and never held twice. Across the transfer, the reader's load
+# against its writer's save (Assert-UnrelatedTransfer in FlightSaveTrials.ps1).
+function Get-UnrelatedShapeProblems($u, [string] $Key, $t) {
+    if ($null -eq $u) { return @("air unrelated state: $Key (the unrelated spells, shortcuts and flight actions per role) is missing") }
+    $p = @()
+    $party = @(Get-SpellItems $u 'party' | ForEach-Object { [string] $_ })
+    # The trial's recorded actors by role: the recipient, the Wings companion and the grounded Wizard where the record has them.
+    foreach ($pair in @(@('first', 'recipient'), @('companion', 'companion'), @('third', 'wizard'))) {
+        if (($pair[0] -ceq 'first' -or $null -ne (Get-RawProperty $t $pair[0])) -and $party -cnotcontains $pair[1]) { $p += "air unrelated state: $Key does not hold the $($pair[1])" }
+    }
+    foreach ($field in 'spells', 'toolbar', 'flightActions') {
+        $o = Get-RawProperty $u $field
+        foreach ($role in $party) { if ($null -eq $o -or $null -eq $o.PSObject.Properties[$role]) { $p += "air unrelated state: $Key has no $field for '$role'"; break } }
+    }
+    $fa = Get-RawProperty $u 'flightActions'
+    foreach ($role in $party) {
+        $entry = Get-RawProperty $fa $role
+        $actions = @(Get-SpellItems $entry 'actions' | ForEach-Object { [string] $_ })
+        $count = Get-RawProperty $entry 'count'
+        $kinds = @($actions | ForEach-Object { ($_ -split '\|', 2)[1] })
+        if (-not ($count -is [int] -or $count -is [long]) -or $count -ne $actions.Count -or @($kinds | Sort-Object -Unique).Count -ne $kinds.Count) {
+            $p += "air unrelated state: '$role' holds a flight action twice or its count is wrong in $Key"
+        }
+    }
+    return $p
+}
+
+function Get-AirUnrelatedProblems([string] $Scenario, $t) {
+    $p = @()
+    if ($Scenario -cin @('s13-air-write', 's13-air-retry-write', 's13-air-absent-write')) { $p += @(Get-UnrelatedShapeProblems (Get-RawProperty $t 'unrelatedAtSave') 'unrelatedAtSave' $t) }
+    if ($Scenario -cin @('s13-air-read', 's13-air-practice', 's13-air-return-read', 's13-air-absent-write')) { $p += @(Get-UnrelatedShapeProblems (Get-RawProperty $t 'unrelatedAtLoad') 'unrelatedAtLoad' $t) }
+    return $p
+}
+
+# Round 4 (R1-F4 and R1-F3): the air trials' rules beyond round 3's.
+function Get-AirRound4Problems([string] $Scenario, $Result, [bool] $Cotw) {
+    $t = Get-OptionalValue $Result @('trial')
+    $state = Get-DRoundState $t 'air trial'
+    $p = @(if ($state.problem) { $state.problem })
+    if (-not $state.apply) { return $p }
+    $p += @(Get-AirUnrelatedProblems $Scenario $t)
+    if ($Scenario -ceq 's13-air-retry-write') {
+        $probe = Get-RawProperty $t 'descentProbe'
+        foreach ($n in 'requests', 'prepared') {
+            $v = Get-RawProperty $probe $n
+            if (-not ($v -is [int] -or $v -is [long]) -or $v -ne 0) { $p += "air retry: the refused save's $n at the refusal were not recorded as 0" }
+        }
+    }
+    return $p
+}
+
+# Round 4 (R1-F5): a teardown member's verified support, as the round-4 harness records it on every member: 'support' (the
+# floor's height), 'aboveSupport' and 'viewAboveSupport' (the entity and its view above it, each within 1 cm below to 5 cm
+# above) and 'supported' true; a member grounded on the record but unsupported or with a carrier is contradictory; a member
+# owned at the release, or whose ownership could not be read, records its guarded release attempt (a failed diagnostic
+# read never suppresses it); a 'foreign' member (airborne without a product flight) is left as it is. A run with Flight
+# absent has no product owner: no product read, release or foreign flight, every member grounded on its measured support.
+# Applies to an air trial carrying round 4's marker (trial.dRound).
+# The air trials that run with Flight absent by design (no product, so no ownership and no guarded release).
+$script:ProductAbsentScenarios = @('s13-air-absent-write')
+
+function Get-TeardownRound4Problems($Result) {
+    $state = Get-DRoundState (Get-OptionalValue $Result @('trial')) 'teardown'
+    $p = @(if ($state.problem) { $state.problem })
+    if (-not $state.apply) { return $p }
+    $td = Get-OptionalValue $Result @('teardown')
+    # A run with Flight absent (the product records itself absent) has no product owner; only the removal runs that way.
+    $absent = (Get-OptionalValue $Result @('product', 'absent')) -eq $true
+    if ($absent -and [string] $Result.scenario -cnotin $script:ProductAbsentScenarios) { $p += "teardown: the product is absent in $($Result.scenario), which needs Flight" }
+    foreach ($m in @(Get-SpellItems $td 'participants')) {
+        $unit = [string] (Get-RawProperty $m 'unit')
+        $ok = $true
+        foreach ($n in 'aboveSupport', 'viewAboveSupport') {
+            $v = Get-RawProperty $m $n
+            if (-not ($v -is [double] -or $v -is [decimal] -or $v -is [int] -or $v -is [long]) -or [double] $v -lt -0.01 -or [double] $v -gt 0.05) { $ok = $false }
+        }
+        if (-not $ok -or -not ((Get-RawProperty $m 'support') -is [ValueType]) -or (Get-RawProperty $m 'supported') -ne $true) { $p += "teardown: '$unit' was not verified on its support (entity and view within 1 cm below to 5 cm above)" }
+        $carrier = Get-RawProperty $m 'carrier'
+        if ((Get-RawProperty $m 'grounded') -eq $true -and ((Get-RawProperty $m 'supported') -ne $true -or -not ($carrier -is [ValueType]) -or [Math]::Abs([double] $carrier) -gt 0.001)) { $p += "teardown: '$unit' is recorded grounded but unsupported or with a carrier" }
+        $foreign = [string] (Get-RawProperty $m 'foreign')
+        $release = [string] (Get-RawProperty $m 'release')
+        if ($absent) {
+            # With Flight absent there is no product, so no ownership to read and nothing to release: every member grounded on
+            # its measured support with no product read, release or foreign write recorded.
+            if ($release -or $null -ne $m.PSObject.Properties['released'] -or $null -ne $m.PSObject.Properties['ownedRead'] -or $null -ne $m.PSObject.Properties['ownedAtRelease'] -or
+                $null -ne (Get-RawProperty $m 'ownedBefore') -or $null -ne (Get-RawProperty $m 'owned') -or $foreign -or (Get-RawProperty $m 'grounded') -ne $true) {
+                $p += "teardown: '$unit' in a run without Flight records a product read, a release or a foreign flight, or is not grounded"
+            }
+            continue
+        }
+        if ($foreign -and $release) { $p += "teardown: the foreign flight of '$unit' was not left as it is" }
+        $ownedKnown = [string] (Get-RawProperty $m 'ownedRead') -ceq 'done'
+        if (-not $foreign -and ((-not $ownedKnown) -or $null -ne (Get-RawProperty $m 'ownedAtRelease')) -and (-not $release -or $release -ceq 'skipped')) {
+            $p += "teardown: '$unit' (owned at the release, or its ownership unread) has no guarded release attempt"
+        }
+    }
+    return $p
+}
+
+# Round 4 (R2-F1): the controls' cells bound to the setup cast. Each cell the harness records carries 'unit' (the
+# recipient) and 'effectInstance' (the setup effect's instance) in a round-4 record.
+function Get-FlyControlsRound4Problems($Result, [string[]] $Prefixes) {
+    $setup = Get-SpellCheckData $Result 'fly controls setup:'
+    $state = Get-DRoundState $setup 'fly controls'
+    $p = @(if ($state.problem) { $state.problem })
+    if (-not $state.apply) { return $p }
+    $effects = @(Get-SpellItems $setup 'effects' | ForEach-Object { [string] $_ })
+    $e = if ($effects.Count -eq 1) { Get-SpellEffect $effects[0] } else { $null }
+    $recipient = [string] (Get-RawProperty $setup 'recipient')
+    foreach ($prefix in $Prefixes) {
+        $c = Get-SpellCheckData $Result $prefix
+        if ($c -is [Array]) { $cells = @($c) } else { $cells = @(, $c) }
+        foreach ($cell in $cells) {
+            if (-not $e -or [string] (Get-RawProperty $cell 'unit') -cne $recipient -or [string] (Get-RawProperty $cell 'effectInstance') -cne $e.instance) {
+                $p += "fly controls: $prefix is not bound to the recipient and the setup's effect instance"; break
+            }
+        }
+    }
+    return $p
+}
+
+# Round 4 (R1-F4): the absent writer, read on both sides. Its input is the airborne writer's archive (with Flight removed,
+# Call of the Wild keeps its spell): both flyers grounded at their recorded start, one Fly effect from its caster, the
+# spellbook; the live state just after the load agrees. Its own save: the main character where its walk ended, the
+# companion where it stood, the same effect (same caster, level and end time), the same spellbook; the live state at the
+# save agrees, and the clocks run forward. A missing, unreadable or contradictory side fails.
+function Get-AirAbsentArchiveProblems($t) {
+    $p = @()
+    function Num($v) { if ($v -is [double] -or $v -is [decimal] -or $v -is [int] -or $v -is [long] -or $v -is [single]) { return [double] $v } return $null }
+    function Clock($v) { $x = [TimeSpan]::Zero; if ([TimeSpan]::TryParse([string] $v, [ref] $x)) { return $x } return $null }
+    $mc = [string] (Get-OptionalValue $t @('first', 'unit')); $co = [string] (Get-OptionalValue $t @('companion', 'unit'))
+    $sides = @(@('inputState', 'loadedAt', 'the input archive', @(@((Get-RawProperty $t 'first'), $mc), @((Get-RawProperty $t 'companion'), $co))),
+               @('savedState', 'liveAtSave', 'its own save', @(@((Get-RawProperty $t 'after'), $mc), @((Get-RawProperty $t 'companion'), $co))))
+    $facts = @()
+    foreach ($side in $sides) {
+        $s = Get-RawProperty $t $side[0]; $live = Get-RawProperty $t $side[1]; $what = $side[2]
+        if ($null -eq $s -or [string] (Get-RawProperty $s 'rule') -cne 'archive-v1' -or $null -ne (Get-RawProperty $s 'error') -or $null -eq $live) { $p += "air removal: $what (archive and live) is missing or unreadable"; continue }
+        $rows = @(Get-SpellItems $s 'units')
+        foreach ($ref in $side[3]) {
+            $snap = $ref[0]; $unit = $ref[1]
+            $row = @($rows | Where-Object { [string] (Get-RawProperty $_ 'unit') -ceq $unit })
+            $ok = $unit -and $row.Count -eq 1 -and (Get-RawProperty $row[0] 'found') -eq $true -and [Math]::Abs([double] (Num (Get-RawProperty $row[0] 'flyHeight'))) -le 0.001 -and $null -ne (Num (Get-RawProperty $row[0] 'flyHeight'))
+            foreach ($axis in 'x', 'y', 'z') {
+                $a = if ($ok) { Num (Get-OptionalValue $row[0] @('position', $axis)) } else { $null }; $b = if ($ok) { Num (Get-OptionalValue $row[0] @('previous', $axis)) } else { $null }
+                $want = if ($axis -ceq 'y') { Num (Get-RawProperty $snap 'support') } else { Num (Get-RawProperty $snap $axis) }
+                if ($null -eq $a -or $null -eq $b -or $null -eq $want -or [Math]::Abs($a - $want) -gt 0.05 -or [Math]::Abs($a - $b) -gt 0.001) { $ok = $false }
+            }
+            if (-not $ok) { $p += "air removal: $what does not hold '$unit' on verified ground where it was recorded" }
+        }
+        $effects = @(Get-SpellItems $s 'effects'); $liveEffects = @(Get-SpellItems $live 'effects')
+        $book = Get-RawProperty $s 'spellbook'; $liveBook = Get-RawProperty $live 'spellbook'
+        $gameTime = Clock (Get-RawProperty $s 'gameTime'); $liveTime = Clock (Get-RawProperty $live 'gameTime')
+        if ($effects.Count -ne 1 -or $liveEffects.Count -ne 1 -or $null -eq $gameTime -or $null -eq $liveTime -or $null -eq $book -or $null -eq $liveBook) { $p += "air removal: $what does not hold one Fly effect, its clock and the spellbook"; continue }
+        $e = $effects[0]; $l = $liveEffects[0]
+        $caster = [string] (Get-RawProperty $e 'caster'); $level = Num (Get-RawProperty $e 'casterLevel'); $end = Clock (Get-RawProperty $e 'endTime')
+        if (-not $caster -or $caster -ceq $mc -or $caster -ceq $co -or $caster -cne [string] (Get-RawProperty $l 'caster') -or $caster -cne [string] (Get-RawProperty $book 'owner') -or
+            $null -eq $level -or $level -le 0 -or $level -ne (Num (Get-RawProperty $l 'casterLevel')) -or (Get-RawProperty $e 'active') -ne $true -or (Get-RawProperty $e 'suppressed') -ne $false) {
+            $p += "air removal: $what's Fly effect is not its caster's active cast (the spellbook's owner, not a flyer, the same level live)"
+        }
+        $left = Num (Get-RawProperty $l 'secondsLeft')
+        if ($null -eq $end -or $end -ne (Clock (Get-RawProperty $l 'endTime')) -or $null -eq $left -or [Math]::Abs(($end - $liveTime).TotalSeconds - $left) -gt 0.05) { $p += "air removal: $what's end time and the live remaining time do not agree" }
+        foreach ($n in 'known', 'slots', 'available') { if ((Num (Get-RawProperty $book $n)) -ne (Num (Get-RawProperty $liveBook $n))) { $p += "air removal: $what's spellbook ($n) differs live"; break } }
+        $facts += , @($caster, $level, $end, $gameTime, ((@('known', 'slots', 'available') | ForEach-Object { [string] (Num (Get-RawProperty $book $_)) }) -join ','))
+    }
+    if ($facts.Count -eq 2) {
+        if ($facts[0][0] -cne $facts[1][0] -or $facts[0][1] -ne $facts[1][1] -or $facts[0][2] -ne $facts[1][2] -or $facts[0][4] -cne $facts[1][4]) { $p += 'air removal: the effect or the spellbook changed between the input archive and its own save' }
+        if ($facts[1][3] -lt $facts[0][3]) { $p += 'air removal: its own save''s clock is behind the input archive''s' }
+    }
+    return $p
+}
+
+# A settlement receipt that reconciled at its displayed total (no residual).
+function Test-ReconciledReceipt([string] $Receipt) { return $Receipt.Contains('outcome=reconciled') -and $Receipt -cmatch '(?:\A| )residual=0\.0000(?: |\z)' }
+# ---- end of Stage D round 4 verdict rules ------------------------------------------------------------------------------
 
 function Get-SpellProblems([string] $Scenario, $Result) {
     $problems = @()
@@ -2747,11 +3378,18 @@ function Get-SpellProblems([string] $Scenario, $Result) {
             }
         }
         's13-fly-play-open' { $problems += @(Get-FlyPlayProblems (Get-StageRecord $Result 'fly-play') $cotw) }
+        's13-fly-wrong-icon-open' { $problems += @(Get-FlyWrongIconProblems (Get-StageRecord $Result 'fly-wrong-icon') $cotw) }
         's13-fly-budget-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $false) }
         's13-fly-budget-pilot-open' { $problems += @(Get-FlyBudgetProblems (Get-StageRecord $Result 'fly-budget') $cotw $true) }
         's13-fly-unrequested-open' { $problems += @(Get-FlyUnrequestedProblems (Get-StageRecord $Result 'fly-unrequested') $cotw) }
         's13-fly-descent-open' { $problems += @(Get-FlyDescentProblems (Get-StageRecord $Result 'fly-descent') $cotw) }
         's13-fly-descent-turn-open' { $problems += @(Get-FlyDescentTurnProblems $Result (Get-StageRecord $Result 'fly-descent-turn') $cotw) }
+        's13-fly-controls-open' { $problems += @(Get-FlyControlsProblems $Result $cotw $owner $false) }
+        's13-fly-controls-pilot-open' { $problems += @(Get-FlyControlsProblems $Result $cotw $owner $true) }
+        's13-fly-pad-open' { $problems += @(Get-FlyPadProblems $Result $cotw $owner) }
+        's13-fly-realtime-open' { $problems += @(Get-FlyRealTimeProblems $Result $cotw $owner) }
+        's13-fly-crossing' { $problems += @(Get-FlyControlsSetupProblems $Result $cotw $owner) }
+        's13-air-*' { $problems += @(Get-AirTrialProblems $Scenario $Result $cotw $owner) }
         's13-learn-*' {
             $trial = Get-OptionalValue $Result @('trial')
             $outcome = [string] (Get-OptionalValue $trial @('outcome'))
@@ -2995,6 +3633,143 @@ function Get-SourceSurveyProblems($Result) {
         }
     }
     return $problems
+}
+
+# Sprint 13 D round 3 (Codex R1-F7 on PR #39): the player's controls and the real-time fallback on the Fly spell. Each run's
+# own measurements, bound to the recipient, the Wizard's effect and the stack the run staged, not only its labels.
+function Get-FlyControlsSetupProblems($Result, [bool] $Cotw, [string] $Owner) {
+    $p = @()
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $setup = Get-SpellCheckData $Result 'fly controls setup:'
+    $effects = @(Get-SpellItems $setup 'effects' | ForEach-Object { [string] $_ })
+    $e = if ($effects.Count -eq 1) { Get-SpellEffect $effects[0] } else { $null }
+    $caster = [string] (Get-RawProperty $setup 'caster'); $recipient = [string] (Get-RawProperty $setup 'recipient')
+    if (-not $e -or $e.owner -cne $Owner -or $e.buff -cne $buff -or -not $caster -or $e.caster -cne $caster -or -not $recipient -or $caster -ceq $recipient -or $e.level -cne '5' -or
+        $e.active -cne 'True' -or $e.suppressed -cne 'False' -or $e.fromSpell -cne 'True' -or (Get-RawProperty $setup 'grantedWings') -ne 0 -or (Get-RawProperty $setup 'groundedAfterCast') -ne $true) {
+        $p += "fly controls: the Wizard's $buff on the wingless recipient (caster level 5, its caster not the recipient, no Wings, still grounded) was not observed"
+    }
+    $source = Get-OptionalValue $Result @('flightSource')
+    $takeoffs = @(Get-SpellItems $source 'takeoffs')
+    $grants = Get-SpellArray $source 'grants'
+    if ([string] (Get-RawProperty $source 'spellBuff') -cne $buff -or $null -eq $grants -or $grants.Count -ne 0 -or $takeoffs.Count -lt 1 -or
+        @($takeoffs | Where-Object { [string] (Get-RawProperty $_ 'boundSource') -cne $buff -or (Get-RawProperty $_ 'bound') -ne $true -or (Get-RawProperty $_ 'activeOwnedByFlyer') -ne $true }).Count -gt 0) {
+        $p += "fly controls: every takeoff bound to the flyer's own $buff, with no Wings granted, was not observed"
+    }
+    # Round 4 (Codex R2-F1 of stage D): the source watch saw only the bound instance of the flyer's own effect, never another
+    # flyer's, a foreign, substituted, unbound or lost flight.
+    $air = Get-RawProperty $source 'airborneSamples'
+    $faults = Get-SpellArray $source 'faultSamples'; $losses = Get-SpellArray $source 'losses'
+    if (@($takeoffs | Where-Object { (Get-RawProperty $_ 'activeIsBoundInstance') -ne $true -or $null -ne (Get-RawProperty $_ 'otherFlyerActiveSource') }).Count -gt 0 -or
+        (Get-RawProperty $source 'allowUnsourcedFlight') -ne $false -or $null -eq $faults -or $faults.Count -ne 0 -or $null -eq $losses -or $losses.Count -ne 0 -or
+        -not ((Get-RawProperty $air 'bound') -gt 0) -or @('lost', 'foreign', 'substituted', 'unbound' | Where-Object { (Get-RawProperty $air $_) -ne 0 }).Count -gt 0) {
+        $p += "fly controls: the source watch did not see only the flyer's own bound $buff instance"
+    }
+    return $p
+}
+
+function Get-FlyControlsProblems($Result, [bool] $Cotw, [string] $Owner, [bool] $Pilot) {
+    $p = @(Get-FlyControlsSetupProblems $Result $Cotw $Owner)
+    $glide = @(Get-SpellItems $Result 'stages' | Where-Object { [string] (Get-RawProperty $_ 'label') -ceq 'combat-glide' })
+    $record = if ($glide.Count -eq 1) { Get-RawProperty $glide[0] 'combatGlide' } else { $null }
+    if ($null -eq $record -or (Get-RawProperty $record 'pilot') -ne $Pilot -or ($Pilot -and [string] (Get-RawProperty $record 'pilotSwitch') -cne 'ok')) { $p += "fly controls: the pilot was not $(if ($Pilot) { 'on' } else { 'off' }) for the destination cells" }
+    # The spell's prices (FLY-SPELL.md): 1 m straight up 2; 6 m forward and 1 m up 8 with the pilot off, 7 with it on; level 4 m 4.
+    $combined = if ($Pilot) { 7.0 } else { 8.0 }
+    $level = Get-SpellCheckData $Result 'destination level:'
+    if (-not (Test-Near (Get-RawProperty $level 'quote') 4.0 0.05) -or -not (Test-Near (Get-RawProperty $level 'spent') 4.0 0.15) -or (Get-RawProperty $level 'committed') -ne 1 -or (Get-RawProperty $level 'moves') -ne 1) { $p += 'fly controls: the level 4 m click on the spell (quote and debit 4 m) was not measured' }
+    $vertical = Get-SpellCheckData $Result 'destination vertical:'
+    if (-not (Test-Near (Get-RawProperty $vertical 'quote') 2.0 0.01) -or -not (Test-Near (Get-RawProperty $vertical 'spent') 2.0 0.002) -or (Get-RawProperty $vertical 'committed') -ne 1) { $p += 'fly controls: the 1 m vertical on the spell (quote and debit 2 m) was not measured' }
+    foreach ($name in 'destination combined:', 'destination first wheel:') {
+        $c = Get-SpellCheckData $Result $name
+        if (-not (Test-Near (Get-RawProperty $c 'quote') $combined 0.06) -or -not (Test-Near (Get-RawProperty $c 'spent') $combined 0.05)) { $p += "fly controls: $name 6 m forward and 1 m up on the spell at $combined m was not measured" }
+        # Round 4 (Codex R2-F1 of stage D): one committed order, settled once, its receipt reconciled at its displayed total.
+        $once = if ($name -ceq 'destination combined:') { (Get-RawProperty $c 'committed') -eq 1 -and (Get-RawProperty $c 'settled') -eq 1 } else { (Get-RawProperty $c 'orders') -eq 1 }
+        if (-not $once -or (Get-RawProperty $c 'moves') -ne 1 -or -not (Test-ReconciledReceipt ([string] (Get-RawProperty $c 'receipt')))) { $p += "fly controls: $name is not one committed order settled once with a reconciled receipt" }
+    }
+    $p += @(Get-FlyControlsRound4Problems $Result @('destination level:', 'destination vertical:', 'destination combined:', 'destination first wheel:', 'fly price table:'))
+    $table =Get-SpellCheckData $Result 'fly price table:'
+    $rows = @(if ($table -is [Array]) { $table } else { @() })
+    $want = if ($Pilot) { 4.0, 6.0, 4.0, 2.0, 4.0 } else { 4.0, 8.0, 4.0, 2.0, 5.0 }
+    $names = 'level 4 m', '4 m forward and 2 m up', '2 m straight up', '4 m straight down', '4 m forward and 2 m down'
+    $kinds = 'MoveOnly', 'Diagonal', 'VerticalOnly', 'VerticalOnly', 'Diagonal'
+    if ($rows.Count -ne 5) { $p += 'fly controls: the spell''s price table (five rows) was not measured' }
+    else {
+        for ($i = 0; $i -lt 5; $i++) {
+            $r = $rows[$i]
+            $carried = $i -eq 3
+            $ok = [string] (Get-RawProperty $r 'name') -ceq $names[$i] -and [string] (Get-RawProperty $r 'sequence') -ceq $kinds[$i] -and (Get-RawProperty $r 'pilot') -eq $Pilot -and
+                (Test-Near (Get-RawProperty $r 'quote') $want[$i] 0.25) -and (Test-Near (Get-RawProperty $r 'quote') ([double] (Get-RawProperty $r 'expected')) 0.05) -and
+                (Test-Near (Get-RawProperty $r 'previewSpend') 0.0 0.002) -and (Get-RawProperty $r 'previewRolls') -eq 0 -and (Get-RawProperty $r 'moves') -eq 0
+            # A row with a horizontal leg is aimed exactly 4 m level from where the flyer stands, along a straight route (its
+            # length within 1 cm of the point's distance).
+            if ($i -in 0, 1, 4) { $ok = $ok -and (Test-Near (Get-RawProperty $r 'pointDistance') 4.0 0.2) -and (Test-Near (Get-RawProperty $r 'routeMetres') 4.0 0.2) -and
+                (Test-Near (Get-RawProperty $r 'routeMetres') ([double] (Get-RawProperty $r 'pointDistance')) 0.01) }
+            # The table excludes bend fees: no sharp turn, bend or turning check in the row's own label, aimed along the heading.
+            $label = [string] (Get-RawProperty $r 'label')
+            $ok = $ok -and -not $label.Contains('sharp') -and -not $label.Contains('bend') -and -not $label.Contains([string][char]0x00B0) -and (Get-RawProperty $r 'offHeadingDegrees') -is [ValueType] -and [double] (Get-RawProperty $r 'offHeadingDegrees') -lt 5
+            if ($carried) { $ok = $ok -and (Get-RawProperty $r 'committed') -eq 1 -and (Test-Near (Get-RawProperty $r 'spent') ([double] (Get-RawProperty $r 'quote')) 0.01) -and (Test-Near (Get-RawProperty $r 'end') 0.5 0.01) }
+            else { $ok = $ok -and (Get-RawProperty $r 'committed') -eq 0 -and (Test-Near (Get-RawProperty $r 'spent') 0.0 0.002) -and (Get-RawProperty $r 'previewCleared') -eq $true }
+            if (-not $ok) { $p += "fly controls: the price row '$($names[$i])' at the spell's rates ($($want[$i]) m) was not measured" }
+        }
+    }
+    return $p
+}
+
+function Get-FlyPadProblems($Result, [bool] $Cotw, [string] $Owner) {
+    $p = @(Get-FlyControlsSetupProblems $Result $Cotw $Owner)
+    # Pilot off: 1 m straight up 2; a combined 1 m climb H + 2; a level order its path; Land from 2.5 m half the drop.
+    $v = Get-SpellCheckData $Result 'pad order VerticalOnly:'
+    if (-not (Test-Near (Get-RawProperty $v 'quote') 2.0 0.05) -or -not (Test-Near (Get-RawProperty $v 'spent') ([double] (Get-RawProperty $v 'quote')) 0.01) -or (Get-RawProperty $v 'orders') -ne 1) { $p += 'fly pad: the 1 m vertical on the spell (2 m) was not measured' }
+    $d = Get-SpellCheckData $Result 'pad order Diagonal:'
+    if (-not ((Get-RawProperty $d 'path') -gt 1.0) -or -not (Test-Near (Get-RawProperty $d 'quote') ([double] (Get-RawProperty $d 'path') + 2.0) 0.05) -or -not (Test-Near (Get-RawProperty $d 'spent') ([double] (Get-RawProperty $d 'quote')) 0.01)) { $p += 'fly pad: the combined order on the spell (path + 2 m) was not measured' }
+    $m = Get-SpellCheckData $Result 'pad order MoveOnly:'
+    # A level order is charged by the game's own walk: up to about 17 cm over at the spell's speed (FLY-SPELL.md).
+    if (-not (Test-Near (Get-RawProperty $m 'quote') ([double] (Get-RawProperty $m 'path')) 0.05) -or -not (Test-Near (Get-RawProperty $m 'spent') ([double] (Get-RawProperty $m 'quote')) 0.17)) { $p += 'fly pad: the level order on the spell (its path) was not measured' }
+    # The landing's cost in the turn's time at the flight's speed (the ground speed after it is the character's own).
+    $l = Get-SpellCheckData $Result 'pad landing:'
+    # Round 4 (Codex R2-F1 of stage D): each order one command with its own arrival and settlement count, never rolled.
+    $orders = @(@($v, 'VerticalOnly', 0, 0, 'flying at '), @($m, 'MoveOnly', 1, 0, 'arrived.'), @($d, 'Diagonal', 1, 1, 'arrived at '))
+    foreach ($o in $orders) {
+        $c = $o[0]
+        if ((Get-RawProperty $c 'orders') -ne 1 -or (Get-RawProperty $c 'commands') -ne $o[2] -or (Get-RawProperty $c 'settlements') -ne $o[3] -or (Get-RawProperty $c 'rolls') -ne 0 -or
+            (Get-RawProperty $c 'complete') -ne $true -or (Get-RawProperty $c 'sameTurn') -ne $true -or -not ([string] (Get-RawProperty $c 'message')).Contains($o[4]) -or
+            ($o[3] -eq 1 -and -not (Test-ReconciledReceipt ([string] (Get-RawProperty $c 'receipt'))))) { $p += "fly pad: the $($o[1]) order is not one complete command with its own arrival and settlement" }
+    }
+    $p += @(Get-FlyControlsRound4Problems $Result @('pad order VerticalOnly:', 'pad order MoveOnly:', 'pad order Diagonal:', 'pad landing:'))
+    if (-not (Test-Near (Get-RawProperty $l 'from') 2.5 0.002) -or -not (Test-Near (Get-RawProperty $l 'budget') 6.0 0.002) -or -not (Test-Near (Get-RawProperty $l 'landingSpent') 1.25 0.002) -or
+        -not (Test-Near (Get-RawProperty $l 'flightSpeed') 6.096 0.01)) { $p += 'fly pad: the Land button on the spell (half the 2.5 m drop at the spell''s speed) was not measured' }
+    return $p
+}
+
+function Get-FlyRealTimeProblems($Result, [bool] $Cotw, [string] $Owner) {
+    $p = @(Get-FlyControlsSetupProblems $Result $Cotw $Owner)
+    $buff = if ($Cotw) { 'FlyBuff' } else { 'KingmakerFlightFlyBuff' }
+    $s = Get-SpellCheckData $Result 'fly realtime start:'
+    $before = Get-SpellEffect ([string] (Get-RawProperty $s 'effectBefore')); $after = Get-SpellEffect ([string] (Get-RawProperty $s 'effectAfter'))
+    if (-not $before -or -not $after -or $before.buff -cne $buff -or $before.instance -cne $after.instance -or $after.active -cne 'True' -or (Get-RawProperty (Get-RawProperty $s 'click') 'committed') -ne 1 -or
+        -not ((Get-RawProperty $s 'movedBeforeCombat') -ge 1.0) -or (Get-RawProperty $s 'ordersEndedByRelease') -ne 1 -or (Get-RawProperty $s 'inCombat') -ne $true -or (Get-RawProperty $s 'turnBasedCombat') -ne $false -or
+        $null -ne (Get-RawProperty $s 'ownedHeight') -or (Get-RawProperty $s 'grounded') -ne $true) { $p += 'fly realtime: the order ended and the landing at real-time combat start, the same spell instance going on, was not measured' }
+    $r = Get-SpellCheckData $Result 'fly realtime refusal:'
+    if (([string] (Get-RawProperty $r 'click')).Contains('flying at') -or -not ([string] (Get-RawProperty $r 'click')).Contains('turn-based') -or (Get-RawProperty $r 'grounded') -ne $true -or $null -ne (Get-RawProperty $r 'ownedHeight')) { $p += 'fly realtime: the refused command in real-time combat was not measured' }
+    $t = Get-SpellCheckData $Result 'fly realtime to turn-based:'
+    if (-not ([string] (Get-RawProperty $t 'click')).Contains('flying at 0.5 m') -or (Get-RawProperty $t 'onSpell') -ne $true -or (Get-RawProperty $t 'flyerTurn') -ne $true -or (Get-RawProperty $t 'sameTurn') -ne $true -or
+        -not (Test-Near (Get-RawProperty $t 'airSpeed') 6.096 0.01) -or -not (Test-Near (Get-RawProperty $t 'spent') 0.5 0.02)) { $p += 'fly realtime: the takeoff on the spell after the switch to turn-based was not measured' }
+    $b = Get-SpellCheckData $Result 'fly realtime from turn-based:'
+    $be = Get-SpellEffect ([string] (Get-RawProperty $b 'effect'))
+    if ((Get-RawProperty $b 'airborneBefore') -ne $true -or (Get-RawProperty $b 'grounded') -ne $true -or $null -ne (Get-RawProperty $b 'ownedHeight') -or (Get-RawProperty $b 'turnBasedCombat') -ne $false -or -not $be -or $be.buff -cne $buff) { $p += 'fly realtime: the landing on the switch back to real time, the spell going on, was not measured' }
+    # Round 4 (Codex R2-F1 of stage D): the spell's instance is the setup cast's throughout.
+    $setupEffects = @(Get-SpellItems (Get-SpellCheckData $Result 'fly controls setup:') 'effects' | ForEach-Object { [string] $_ })
+    $se = if ($setupEffects.Count -eq 1) { Get-SpellEffect $setupEffects[0] } else { $null }
+    if (-not $se -or -not $before -or -not $be -or $before.instance -cne $se.instance -or $be.instance -cne $se.instance) { $p += 'fly realtime: the spell''s instance is not the setup cast''s throughout' }
+    $p += @(Get-FlyControlsRound4Problems $Result @('fly realtime start:', 'fly realtime refusal:', 'fly realtime to turn-based:', 'fly realtime from turn-based:'))
+    # Round 4 (Codex R1-F7 of stage D): after the fallback, a measured walk of about 3 m on the ground in the same real-time
+    # combat (required from records carrying round 4's marker; the round-3 records predate the cell).
+    if ((Get-DRoundMarker (Get-SpellCheckData $Result 'fly controls setup:')) -eq 4) {
+        $w = Get-SpellCheckData $Result 'fly realtime walk:'
+        $walked = Get-RawProperty $w 'walked'
+        if (-not ($walked -is [ValueType]) -or [double] $walked -lt 2.5 -or (Get-RawProperty $w 'inCombat') -ne $true -or (Get-RawProperty $w 'turnBasedCombat') -ne $false -or
+            (Get-RawProperty $w 'grounded') -ne $true -or $null -ne (Get-RawProperty $w 'ownedHeight')) { $p += 'fly realtime: the measured walk after the fallback (about 3 m on the ground in the same real-time combat) was not measured' }
+    }
+    return $p
 }
 
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
@@ -4231,6 +5006,35 @@ $script:RequiredChecks = @{
         'source play: toggling the Wings off during a sourced flight lands the flyer' = 1; 'source play: after the lost-source landing the flyer walks at least 1 m' = 1
         'source play: Dispel Magic on the airborne flyer removed the Mage Armor control' = 1; 'source play: the granted Wings feature added its activatable ability' = 1
     }
+    's13-air-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell cast' = 1; 'save: sourced takeoff' = 1; 'save: grounded companion' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: independent party' = 1
+        'save: stable before input' = 1; 'save: legal before request' = 1
+    }
+    's13-air-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: cold grounded companion' = 1; 'save: command lit' = 1; 'save: height accepted and settled' = 1; 'save: under chandelier' = 1; 'save: resumed control' = 1
+        'save: climbed' = 1; 'save: safe descent' = 1; 'save: independent party' = 1; 'save: companion landed' = 1; 'save: command gone' = 1; 'save: walk away' = 1
+        'save: stable before input' = 1
+    }
+    's13-air-practice' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: cold grounded companion' = 1; 'save: stable before input' = 1; 'save: command lit' = 1; 'save: practice' = 1
+    }
+    's13-air-retry-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell cast' = 1; 'save: sourced takeoff' = 1; 'save: descent save refused' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
+        'save: stable before input' = 1; 'save: legal before request' = 1
+    }
+    's13-air-absent-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: live snapshot' = 1; 'save: settled archive' = 1; 'save: walk away' = 1
+        'save: product absent' = 1; 'save: stable before input' = 1; 'save: legal before request' = 1
+    }
+    's13-air-return-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+        'save: spell flight after return' = 1; 'save: walk away' = 1; 'save: stable before input' = 1
+    }
     's13-learn-write' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spell setup' = 1; 'save: casters joined' = 1
         'save: learned through level-up' = 1; 'save: prepared twice' = 1; 'save: on the action bars' = 1; 'save: cast and active' = 1; 'save: learned state recorded' = 1
@@ -4276,6 +5080,12 @@ $script:RequiredChecks = @{
         'fly ui: with one free slot' = 1; 'fly ui: with the Wings off and Fly on' = 1; 'fly ui: on the spell with the Wings also on' = 1
         'fly ui panel: a Confirm press held' = 1
     }
+    # Pro's W1 of Sprint 13: a press on the other source's action holds nothing; the right source's still holds.
+    's13-fly-wrong-icon-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly wrong icon: a press on the Wings action' = 1; 'fly wrong icon: a press on the Fly command halfway' = 1; 'fly wrong icon: a press on the Fly command during its own climb' = 1
+    }
     's13-fly-unrequested-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -4298,6 +5108,27 @@ $script:RequiredChecks = @{
         'fly budget corner' = 1; 'fly budget sustain' = 1
         'fly budget restricted takeoff' = 1; 'fly budget restricted threshold' = 1; 'fly budget rolled takeoff: the minimum' = 1; 'fly budget key confirmation' = 1
         'fly budget mixed sources' = 1
+    }
+    # Sprint 13 D round 3 (Codex R1-F7): the qualified Wings cells on the Fly spell, at the spell's prices, and its price table;
+    # the gamepad cells; the real-time fallback. The source watch requires every takeoff on the stack's Fly buff, no Wings.
+    's13-fly-controls-open' = $destinationChecks + [ordered]@{ 'fly controls setup:' = 1; 'fly price table:' = 1 }
+    's13-fly-controls-pilot-open' = $destinationChecks + [ordered]@{ 'fly controls setup:' = 1; 'fly price table:' = 1 }
+    's13-fly-pad-open' = $padChecks + [ordered]@{ 'floor pad:' = 1; 'fly controls setup:' = 1 }
+    's13-fly-realtime-open' = [ordered]@{
+        'flight source:' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly controls setup:' = 1; 'fly realtime start:' = 1; 'fly realtime refusal:' = 1; 'fly realtime to turn-based:' = 1; 'fly realtime from turn-based:' = 1
+        'fly realtime walk:' = 1
+    }
+    # Stage D round 4 (Codex R1-F7): the qualified high passage over real terrain (the throne room's chandelier crossing,
+    # TR2) on the Fly spell: the r01-throne-crossing cells, after the Wizard's cast.
+    's13-fly-crossing' = [ordered]@{
+        'product loaded and enabled' = 1; 'product carrier write hook ready' = 1; 'fixture is inside the isolated profile' = 1
+        'flight source:' = 1; 'fly controls setup:' = 1
+        'passage: loaded' = 1; 'passage: hover' = 1; 'passage: climb' = 1; 'passage: land' = 1; 'passage: walk' = 1
+        'passage: out refusal' = 1; 'passage: out descend' = 1; 'passage: out arrival' = 1; 'passage: out height' = 1; 'passage: out rise' = 1
+        'passage: back refusal' = 1; 'passage: back descend' = 1; 'passage: back arrival' = 1; 'passage: back height' = 1; 'passage: back rise' = 1
     }
     's13-spell-cast' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -4553,6 +5384,8 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
+        if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*') { $problems += @(Get-TrialTeardownProblems $Result) }
+        if ($Scenario -like 's13-air-*') { $problems += @(Get-TeardownRound4Problems $Result) }
         if ($Scenario -eq 's01a-teardown') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('harness controlled abort')) { $problems += "expected the controlled abort, got '$status'" }

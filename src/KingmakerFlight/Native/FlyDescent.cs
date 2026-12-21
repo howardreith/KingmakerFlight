@@ -198,14 +198,20 @@ namespace KingmakerFlight.Native
             // The order ends now; whatever it earned is settled once by its own accounting. A move Flight may cancel (its own
             // order, or the player's own move) stops at the removal (its command and the agent's pending step), so the descent
             // starts straight down from here (Codex R1-F1); a compulsory move goes on (Codex R9-F1).
-            bool stops = MagicalDescent.StopsMoveAtRemoval(FlightAim.OrderUnderway(unit.UniqueId), FlightPilot.PlayerDirected(unit));
+            // By the move running now (Codex R10): Flight's own leg, or the player's own move; never a move that superseded a
+            // leg, nor any other command the player did not give. The old leg is ended and settled once below either way.
+            Kingmaker.UnitLogic.Commands.UnitMoveTo current = unit.Commands.Move;
+            bool flightsLeg = FlightAim.IsOwnLegMove(unit, current);
+            bool playersOwn = current != null && !flightsLeg && FlightPilot.PlayerDirected(unit) && !unit.Commands.HasAiCommand();
+            bool stops = MagicalDescent.StopsMoveAtRemoval(flightsLeg, playersOwn);
             FlightAim.EndFor(unit.UniqueId, "the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "ended"));
             if (!stops) CompulsoryMovesKept++;
             else
             {
                 try
                 {
-                    unit.Commands.InterruptMove();
+                    // Only the move this stop is entitled to (the one checked above).
+                    if (current != null && !current.IsFinished) unit.Commands.InterruptAll(command => ReferenceEquals(command, current));
                     unit.View?.MovementAgent?.Stop();
                 }
                 catch (Exception exception)

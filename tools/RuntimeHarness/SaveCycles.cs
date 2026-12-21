@@ -45,7 +45,7 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator CycleSlots(string a)
         {
             trial["cycles"] = new JArray();
-            Game.Instance.IsPaused = false;
+            TrialUnpause();
             RequireSave("land A", product.Land(flyer));
             yield return Frames(6);
             yield return SaveOnce(0);
@@ -161,7 +161,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(20);
             RequireSave("revisit", id == flyer.UniqueId && (bool)state["ok"] && Unchanged(state, Snapshot(flyer, height))
                 && product.OwnedCount == (height > 0 ? 1 : 0) && !product.AimCapturing && product.AimOrdersCommitted == 0, state);
-            Game.Instance.IsPaused = false;
+            TrialUnpause();
         }
     }
 }

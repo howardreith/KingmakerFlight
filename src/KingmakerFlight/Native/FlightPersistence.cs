@@ -190,13 +190,25 @@ namespace KingmakerFlight.Native
                     || !body.Support.HasValue || body.NativeWriterActive
                     || buff == null || !FlightSourceRegistry.IsActive(unit, f.Source) || body.CheckLanding() != null)
                     throw new InvalidOperationException("Flight ownership or landing uncertain.");
-                if (buff.TimeLeft <= TimeSpan.Zero) throw new InvalidOperationException("Wings expired.");
+                if (buff.TimeLeft <= TimeSpan.Zero) throw new InvalidOperationException("The flight's source has run out.");
                 var position = unit.Position;
                 var capture = new FlightCapture(f, position.x, position.y, position.z, body.NativeHeight);
                 var row = Support(unit, body.Support.Value, f.Requested, position);
                 capture.RequireCurrent();
                 row.Source = buff.Blueprint.AssetGuid;
                 row.EndTicks = buff.EndTime.Ticks;
+                // A flight on a spell is saved with its cast (Stage D round 4, Codex R1-F1), compared on resume with the loaded
+                // effect's own context. A spell effect whose cast cannot be read is not saved aloft.
+                if (FlySpell.SourceOf(buff) != null)
+                {
+                    FlyCastFacts cast = FlySpell.CastFacts(buff);
+                    if (string.IsNullOrEmpty(cast.Ability) || string.IsNullOrEmpty(cast.Caster) || cast.Recipient != unit.UniqueId || cast.CasterLevel <= 0)
+                        throw new InvalidOperationException("The spell's cast is unreadable.");
+                    row.SpellAbility = cast.Ability;
+                    row.SpellCaster = cast.Caster;
+                    row.SpellRecipient = cast.Recipient;
+                    row.SpellCasterLevel = cast.CasterLevel;
+                }
                 job.Units.Add(new SavedFlyer { Row = row, Buff = buff, Capture = capture });
                 job.Custody.Add(capture);
             }
