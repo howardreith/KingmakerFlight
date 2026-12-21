@@ -47,6 +47,44 @@ namespace KingmakerFlight.Tests
             public float Used => Order.SpentSeconds * Budget.Speed;
         }
 
+        // Diagnostic run only. Emit a new order on a synthetic turn for each case,
+        // with the actual controller, budget reader and placed height from the fixture.
+        internal static void PrintSamples(System.IO.TextWriter output)
+        {
+            output.WriteLine("fps\tsource\taction\tframe\tseconds\theight_m\tplaced_m\tquote_m\tspent_m\tleft_m\tstate");
+            foreach (int fps in new[] { 24, 60, 144 })
+            foreach (bool spell in new[] { false, true })
+            {
+                Sample("launch", null, .5f);
+                Sample("climb", 1.25f, 3.5f);
+                Sample("land", 4f, null);
+
+                void Sample(string action, float? start, float? target)
+                {
+                    var f = new Flight(start, 18f, spell);
+                    f.Fly(target);
+                    for (int frame = 0; frame <= fps * 10; frame++)
+                    {
+                        if (frame > 0) f.Order.Tick(1f / fps);
+                        if (frame % (fps / 4) == 0 || f.Order.Finished)
+                        {
+                            float left = f.Budget.Remaining * f.Budget.Speed;
+                            string source = spell ? "Fly" : "Wings";
+                            string state = f.Order.Reason ?? "moving";
+                            output.WriteLine(FormattableString.Invariant(
+                                $"{fps}\t{source}\t{action}\t{frame}\t{(double)frame / fps:F6}\t{f.Body.NativeHeight:F6}\t{f.Body.Elevation - f.Body.Surface:F6}\t{f.Order.Quote.CostMetres:F6}\t{f.Used:F6}\t{left:F6}\t{state}"));
+                        }
+                        if (!f.Order.Finished) continue;
+                        Assert.Near(target ?? 0f, f.Body.NativeHeight, "sample finished at the wrong height");
+                        Assert.Near(f.Order.Quote.CostMetres, f.Used, "sample price");
+                        Assert.Near(18f - f.Used, f.Budget.Remaining * f.Budget.Speed, "sample turn balance");
+                        return;
+                    }
+                    throw new InvalidOperationException("No terminal sample for " + action);
+                }
+            }
+        }
+
         public static void ClimbAndDescentFollowTheMechanicalCarrierAtDifferentFrameRates()
         {
             foreach (int fps in new[] { 24, 60, 144 })

@@ -8,8 +8,13 @@ namespace KingmakerFlight.Tests
     /// <summary>Minimal dependency-free runner: every public static void method of a class ending in "Tests" is a test.</summary>
     public static class TestRunner
     {
-        public static int Main()
+        public static int Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--sample-vertical")
+            {
+                VerticalMotionTests.PrintSamples(Console.Out);
+                return 0;
+            }
             List<MethodInfo> tests = typeof(TestRunner).Assembly.GetTypes()
                 .Where(t => t.Name.EndsWith("Tests", StringComparison.Ordinal))
                 .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
