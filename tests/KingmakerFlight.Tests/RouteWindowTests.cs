@@ -4,6 +4,38 @@ namespace KingmakerFlight.Tests
 {
     public static class RouteWindowTests
     {
+        public static void ExplorationDwellUsesMeasuredStepsAndRejectsMovementOutsideTheWalk()
+        {
+            var trace = new WalkTrace(20, -12);
+            var window = new RouteWindow(0);
+            float x = 20;
+            int requests = 0;
+            for (int i = 1; i <= 15; i++)
+            {
+                trace.Begin(x, -12, true);
+                x += .05f;
+                trace.End(x, -12, .1f);
+                float now = i / 60f;
+                if (i % 3 == 0 && requests == 0) window.StartMoved(now, trace.At(x, -12));
+                Assert.True(!window.PreviewDue(now, true, false), "mouse stays click-only");
+                if (window.PreviewDue(now, true, true)) { requests++; window.Begin(); }
+            }
+            Assert.Equal(1, requests, "stick settled for 250 ms");
+            Assert.Near(.75f, trace.Metres, "native movement only");
+            Assert.True(!trace.At(x + .15f, -12), "foreign displacement before click");
+            trace.Begin(x + .15f, -12, true);
+            trace.End(x + .2f, -12, .1f);
+            Assert.True(!trace.At(x + .2f, -12), "next tick cannot mask a teleport");
+            trace = new WalkTrace(0, 0);
+            trace.Begin(0, 0, false);
+            trace.End(.05f, 0, .1f);
+            Assert.True(!trace.At(.05f, 0), "another command");
+            trace = new WalkTrace(0, 0);
+            trace.Begin(0, 0, true);
+            trace.End(1, 0, .1f);
+            Assert.True(!trace.At(1, 0), "impossible step");
+        }
+
         public static void RecedingRouteCanBeConfirmedOnSecondClickWithoutRaisingTheCeiling()
         {
             var walk = new object();

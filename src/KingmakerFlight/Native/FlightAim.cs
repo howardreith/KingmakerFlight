@@ -1446,6 +1446,7 @@ namespace KingmakerFlight.Native
             public UnitEntityData Unit;
             public FormationSlot Slot;
             public UnitMoveTo Move;
+            public WalkTrace Exploration;
 
             /// <summary>A combined order's height along its route (Sprint 08), or null: none, or a newer height command ended it.</summary>
             public Trajectory Glide => Travel?.ControlsHeight == true ? Travel : null;
@@ -1788,6 +1789,8 @@ namespace KingmakerFlight.Native
                 Unit = unit, Route = route, Destination = destination, Target = target,
                 FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
                 StartFrom = unit.Position,
+                Exploration = FlightInput.CurrentCombatMode() == CombatMode.OutOfCombat
+                    ? new WalkTrace(unit.Position.x, unit.Position.z) : null,
                 StartTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved ?? 0f,
             };
         }
@@ -3004,7 +3007,7 @@ namespace KingmakerFlight.Native
             state.DrawnFoundRoute = state.FoundRoute == null ? null : new List<Vector3>(state.FoundRoute);
             state.DrawnFrom = state.Unit.Position;
             state.DrawnOwner = MovingOwner(state);
-            state.DrawnMovement = MovementTime();
+            state.DrawnMovement = MovementSample(state.DrawnOwner);
             AimPresentation show = AimPreview.For(state.Mode);
             // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still
             // found, compared and flown (state.Route); it is just not drawn.

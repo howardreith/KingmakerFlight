@@ -15,13 +15,14 @@ namespace KingmakerFlight.Native
         private static object MovingOwner(AimState state)
         {
             var unit = state.Unit;
-            if (state.Mode != CombatMode.TurnBased || !ReferenceEquals(state.Turn, CurrentTurn())
+            if (state.Mode == CombatMode.RealTime || !ReferenceEquals(state.Turn, CurrentTurn())
                 || !Replaceable(unit)) return null;
             if (vertical.TryGetValue(unit.UniqueId, out var rise) && rise.Unit == unit && rise.Motion.CanRedirect
                 && rise.Motion.Height == FlightApi.OwnedAltitude(unit) && (unit.Position - rise.Anchor).To2D().magnitude <= .05f)
                 return rise;
             if (legs.TryGetValue(unit.UniqueId, out var leg) && ReferenceEquals(leg.Unit, unit)
                 && leg.Move != null && !leg.Move.IsFinished && ReferenceEquals(leg.Move, unit.Commands.Move)
+                && (leg.Exploration == null || leg.Exploration.At(unit.Position.x, unit.Position.z))
                 && !leg.HeightInstructed && !leg.BlockedAt.HasValue && !leg.GlideHeld) return leg;
             return null;
         }
@@ -45,14 +46,31 @@ namespace KingmakerFlight.Native
                 && ReferenceEquals(MovingOwner(state), leg);
         }
 
-        private static float MovementTime() => Game.Instance?.TurnBasedCombatController?.CurrentTurn?.TimeMoved ?? 0f;
+        // Exploration has no TimeMoved. Measure only steps made inside the
+        // actual agent tick on this command. A teleport between ticks, an
+        // oversized step or a command replacement breaks this continuity.
+        internal static void WalkTick(Kingmaker.EntitySystem.Entities.UnitEntityData unit, bool before)
+        {
+            if (!legs.TryGetValue(unit.UniqueId, out var leg) || leg.Exploration == null
+                || !ReferenceEquals(leg.Unit, unit) || leg.Move == null) return;
+            var at = unit.Position;
+            if (before)
+                leg.Exploration.Begin(at.x, at.z, ReferenceEquals(unit.Commands.Move, leg.Move)
+                    && !leg.Move.IsFinished && leg.Cancelled == null);
+            else leg.Exploration.End(at.x, at.z, StepAllowanceMetres(leg));
+        }
+
+        private static float MovementSample(object owner) =>
+            (owner as PendingLeg)?.Exploration?.Metres
+            ?? Game.Instance?.TurnBasedCombatController?.CurrentTurn?.TimeMoved ?? 0f;
 
         private static bool Continuing(AimState state)
         {
             if (state.ApprovedOwner == null || !ReferenceEquals(state.ApprovedOwner, MovingOwner(state))) return false;
             float distance = (state.Unit.Position - state.ShownFrom).To2D().magnitude;
             if (state.ApprovedOwner is RiseOrDescent) return distance <= .05f;
-            float elapsed = MovementTime() - state.ApprovedMovement;
+            float elapsed = MovementSample(state.ApprovedOwner) - state.ApprovedMovement;
+            if (state.Mode == CombatMode.OutOfCombat) return elapsed >= 0f && distance <= elapsed + .01f;
             return elapsed >= 0f && distance <= FlightTravel.DisplacementSlackMetres + elapsed * state.Unit.CurrentSpeedMps;
         }
 

@@ -127,7 +127,12 @@ namespace KingmakerFlight.Native
             UnitFlightBody body = Owner(__instance.Unit);
             if (body == null) return true;
             string refusal = __instance.IsReallyMoving ? Recheck(body, __instance) : null;
-            if (refusal == null) return !FlightAim.ReviewingWalk(body.Unit);
+            if (refusal == null)
+            {
+                if (FlightAim.ReviewingWalk(body.Unit)) return false;
+                FlightAim.WalkTick(body.Unit, true);
+                return true;
+            }
             body.StopReason = refusal;
             return false;
         }
@@ -143,7 +148,9 @@ namespace KingmakerFlight.Native
         private static void AfterTick(UnitMovementAgent __instance)
         {
             UnitFlightBody body = Owner(__instance.Unit);
-            if (body?.StopReason == null) return;
+            if (body == null) return;
+            FlightAim.WalkTick(body.Unit, false);
+            if (body.StopReason == null) return;
             string why = body.StopReason;
             body.StopReason = null;
             // Stop only outside the tick. A shift can be followed by more

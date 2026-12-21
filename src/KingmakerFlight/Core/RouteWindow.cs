@@ -1,5 +1,38 @@
 namespace KingmakerFlight.Core
 {
+    /// <summary>Horizontal continuity of one accepted exploration walk.</summary>
+    public sealed class WalkTrace
+    {
+        private float x, z;
+        private bool broken, measuring;
+        public float Metres { get; private set; }
+
+        public WalkTrace(float x, float z) { this.x = x; this.z = z; }
+        private float Gap(float px, float pz) =>
+            (float)System.Math.Sqrt((px - x) * (px - x) + (pz - z) * (pz - z));
+
+        public bool At(float px, float pz) => !broken && Gap(px, pz) <= .001f;
+
+        public void Begin(float px, float pz, bool ownsMove)
+        {
+            measuring = ownsMove && At(px, pz);
+            if (!At(px, pz)) broken = true;
+        }
+
+        public void End(float px, float pz, float limit)
+        {
+            float step = Gap(px, pz);
+            if (measuring && step <= limit)
+            {
+                Metres += step;
+                x = px;
+                z = pz;
+            }
+            else if (!At(px, pz)) broken = true;
+            measuring = false;
+        }
+    }
+
     /// <summary>One horizontal destination. Only a new endpoint or a displaced
     /// start can earn another stationary preview. A click never waits for it.</summary>
     public sealed class RouteWindow
