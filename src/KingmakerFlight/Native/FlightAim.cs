@@ -2739,7 +2739,7 @@ namespace KingmakerFlight.Native
             if (unitId == null) return;
             slots.Remove(unitId);
             EndSlotMarker(unitId);
-            if (vertical.TryGetValue(unitId, out var v) && !v.Motion.Writing) StopVertical(unitId, true);
+            if (vertical.TryGetValue(unitId, out var v) && !v.Motion.Writing && !v.Motion.TouchingDown) StopVertical(unitId, true);
             if (legs.TryGetValue(unitId, out PendingLeg pending))
             {
                 legs.Remove(unitId);

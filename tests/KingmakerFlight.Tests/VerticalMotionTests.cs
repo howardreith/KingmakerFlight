@@ -182,5 +182,93 @@ namespace KingmakerFlight.Tests
             Assert.Near(2f, f.Body.NativeHeight, "stopped at last affordable height");
             Assert.Near(2f, f.Used, "no duplicate debit");
         }
+
+        // The engine accumulates time used and subtracts that float from the action allowance.
+        private sealed class Cooldown : IMovementBudget
+        {
+            public float Used;
+            public bool IsActing(string id) => true;
+            public object TurnIdentity(string id) => this;
+            public float SpeedMetresPerSecond(string id) => 3f;
+            public float RemainingSeconds(string id) => Math.Max(0f, 6f - Used);
+            public void Spend(string id, float seconds) { Used += seconds; }
+        }
+
+        public static void ExactLastMoveSurvivesNativeCooldownRounding()
+        {
+            foreach (int fps in new[] { 24, 60, 144, 240 })
+            foreach (float height in new[] { 0.5f, 1.37f, 4.2f, 9f })
+            foreach (bool spell in new[] { false, true })
+            {
+                var f = new Flight(height, spell: spell);
+                float price = height * (spell ? .5f : 1f);
+                var budget = new Cooldown { Used = 6f - price / 3f };
+                f.Context.Budget = budget;
+                f.Fly(null);
+                f.Complete(fps);
+                string sample = "height " + height + " fps " + fps + " spell " + spell;
+                Assert.Equal("arrived", f.Order.Reason, sample);
+                Assert.True(f.Body.Grounded && budget.Used <= 6f, sample);
+                Assert.Near(price, f.Used, sample);
+                Assert.Near(6f, budget.Used, sample);
+            }
+        }
+
+        public static void TimedQuotesCannotRetireAnOrderWithAShortBalance()
+        {
+            var f = new Flight(4f, 4f - .0001f);
+            var quote = f.Controls.Quote(f.Body, null, f.Context);
+            Assert.True(!quote.Allowed, "refuse a short balance up front");
+            Assert.True(!f.Controls.ExecuteTo(f.Body, null, f.Context).Accepted, "do not replace an active order");
+            Assert.Null(f.Order, "no callback");
+            Assert.Near(4f, f.Body.NativeHeight, "keeps height");
+        }
+
+        public static void TerminalDescentPaysOnlyForTheGroundStoreIncludingRetries()
+        {
+            foreach (string retry in new[] { "write", "after", "placement" })
+            {
+                var f = new Flight(4f, 2f, true);
+                f.Fly(null);
+                f.Order.Tick(f.Order.Duration / 2f);
+                if (retry == "write") f.Body.FailWrites = 1;
+                if (retry == "after") f.Body.FailWritesAfterEffect = 1;
+                if (retry == "placement") f.Body.FailPlacements = 1;
+                f.Order.Tick(f.Order.Duration);
+                Assert.Equal(1, f.Controller.PendingReleaseCount, retry);
+                Assert.Near(retry == "placement" ? 2f : 1f, f.Used, "charge on confirmed store " + retry);
+                for (int i = 0; i < 3; i++)
+                {
+                    f.Controller.Tick();
+                    f.Order.Tick(1f);
+                }
+                Assert.True(f.Body.Grounded && f.Order.Finished, "complete " + retry);
+                Assert.Near(2f, f.Used, "one full landing " + retry);
+                Assert.Near(0f, f.Budget.Remaining, "actual spend " + retry);
+                Assert.Equal(2, f.Budget.Spent.Count, "halfway and once at touchdown " + retry);
+            }
+        }
+
+        public static void ADeferredLandingCannotBillAnotherTurnOrLostSourceOrOverdraw()
+        {
+            foreach (string loss in new[] { "turn", "source", "debit", "writer" })
+            {
+                var f = new Flight(4f, 4f);
+                f.Fly(null);
+                f.Order.Tick(f.Order.Duration / 2f);
+                f.Body.FailWrites = 1;
+                f.Order.Tick(f.Order.Duration);
+                if (loss == "turn") f.Budget.NextTurn("valerie");
+                if (loss == "source") f.Controller.OnSourceLost(f.Body.Id);
+                if (loss == "debit") f.Budget.Spend(f.Body.Id, 1f / 3f);
+                if (loss == "writer") f.Body.ForeignWrite(5f);
+                f.Controller.Tick();
+                f.Order.Tick(1f);
+                Assert.True(f.Order.Finished && f.Controller.OwnedCount == 0, loss);
+                Assert.Near(loss == "writer" ? 5f : 0f, f.Body.NativeHeight, loss);
+                Assert.Near(loss == "debit" ? 3f : 2f, f.Used, "only earned and available movement " + loss);
+                Assert.True(f.Budget.Remaining >= 0, loss);
+            }
+        }
     }
 }

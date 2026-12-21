@@ -473,7 +473,8 @@ namespace KingmakerFlight.Core
                     quote.RemainingSeconds = Math.Max(0f, context.Budget.RemainingSeconds(body.Id) - outstanding);
                     quote.CostSeconds = CombatMovement.CostSeconds(quote.Metres, quote.SpeedMetresPerSecond);
                     movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds,
-                        !target.HasValue ? current : current.HasValue ? target.Value - current.Value : target.Value);
+                        !target.HasValue ? current : current.HasValue ? target.Value - current.Value : target.Value,
+                        VerticalMotion.BalanceTolerance);
                 }
                 else
                 {

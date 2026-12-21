@@ -17,6 +17,11 @@ namespace KingmakerFlight.Core
         private bool stopped;
         private bool held;
         private bool writing;
+        private bool recovering;
+        private float progressSpent;
+        private FlightRecord touchdown;
+        private DescentCharge remainder;
+        internal const float BalanceTolerance = 0.000001f;
 
         public FlightQuote Quote { get; }
         public bool Landing => !Quote.To.HasValue;
@@ -24,10 +29,11 @@ namespace KingmakerFlight.Core
         public bool Finished { get; private set; }
         public bool Writing => writing;
         public float Height { get; private set; }
-        public float SpentSeconds { get; private set; }
+        public float SpentSeconds => progressSpent + (remainder?.SpentSeconds ?? 0f);
+        public bool TouchingDown => touchdown != null && !Finished;
         public float Duration => seconds;
         public string Reason { get; private set; }
-        public bool CanRedirect => !writing && !Finished && Height >= controller.Limits.Minimum;
+        public bool CanRedirect => !writing && !Finished && !TouchingDown && Height >= controller.Limits.Minimum;
 
         public VerticalMotion(FlightController controller, IFlightBody body, FlightQuote quote,
             string source, IMovementBudget budget, float speed)
@@ -64,10 +70,18 @@ namespace KingmakerFlight.Core
 
         public void Stop()
         {
-            if (Finished) return;
+            if (Finished || TouchingDown) return;
             if (Landing && Height < controller.Limits.Minimum) return;
             stopped = true;
             if (!writing) Finish("stopped");
+        }
+
+        internal void Fault()
+        {
+            if (Finished || (TouchingDown && touchdown.Releasing.HasValue)) return;
+            touchdown = null;
+            remainder?.Cancel();
+            Finish("flight interrupted");
         }
 
         // No write on transfer. A protected descent takes over at precisely the last owned height.
@@ -75,16 +89,71 @@ namespace KingmakerFlight.Core
 
         private void Finish(string reason)
         {
-            Finished = true;
             Reason = reason;
-            if (Height < controller.Limits.Minimum && serial.HasValue && controller.FlightSerial(body.Id) == serial
-                && controller.IsAirborne(body.Id))
-                controller.Land(body);
+            // A low transition cannot be left as a permanent hover. Keep the order
+            // (and the save guard) until safe placement, transfer or another writer.
+            recovering = Height < controller.Limits.Minimum && OwnsTransition;
+            Finished = !recovering;
+        }
+
+        private bool OwnsTransition => serial.HasValue && controller.FlightSerial(body.Id) == serial
+            && controller.OwnedAltitude(body.Id) == Height;
+
+        private void Recover()
+        {
+            if (!OwnsTransition) { Finished = true; return; }
+            if (controller.LandPrecheck(body) != null) return;
+            writing = true;
+            try { TouchDown(); }
+            finally { writing = false; }
+        }
+
+        // At contact the controller owns the last carrier store, including any later retry.
+        // Leave only the unearned balance with that store. Placement can finish afterwards.
+        private void TouchDown()
+        {
+            touchdown = controller.Find(body.Id);
+            if (!recovering && Quote.Charged && SameTurn)
+                remainder = new DescentCharge(budget, body.Id, Math.Max(0f, Quote.CostSeconds - progressSpent));
+            bool done = controller.Land(body, remainder, out string refusal);
+            if (done || touchdown?.Releasing != null) ObserveTouchdown();
+            else
+            {
+                remainder?.Cancel();
+                touchdown = null;
+                if (Height >= controller.Limits.Minimum || !OwnsTransition) Finish(refusal ?? "landing interrupted");
+            }
+        }
+
+        private void ObserveTouchdown()
+        {
+            if (ReferenceEquals(controller.Find(body.Id), touchdown)) return;
+            Finished = true;
+            if (touchdown.RestoredByFlight == true) Height = 0f;
+            if (!recovering)
+                Reason = touchdown.RestoredByFlight == true && touchdown.Releasing == ReleaseReason.Landed
+                    ? "arrived" : "landing interrupted";
+        }
+
+        private void PayProgress(float next)
+        {
+            if (!Quote.Charged || !SameTurn) return;
+            float earned = next == to ? Quote.CostSeconds : Quote.CostSeconds * ((next - from) / (to - from));
+            float before = budget.RemainingSeconds(body.Id);
+            float due = Math.Min(earned - progressSpent, before);
+            if (!(due > 0f)) return;
+            budget.Spend(body.Id, due);
+            // Adding to the native cooldown rounds differently from summing our deltas.
+            // Carry that rounding into the next instalment, never a separate actor's debit.
+            float observed = SameTurn ? before - budget.RemainingSeconds(body.Id) : due;
+            progressSpent += Math.Abs(observed - due) <= BalanceTolerance ? observed : due;
         }
 
         public void Tick(float gameSeconds)
         {
             if (Finished || writing || !(gameSeconds > 0f)) return;
+            if (TouchingDown) { ObserveTouchdown(); return; }
+            if (recovering) { Recover(); return; }
             if (!SameTurn || serial != controller.FlightSerial(body.Id)
                 || controller.OwnedAltitude(body.Id) != (serial.HasValue ? Height : (float?)null))
             {
@@ -92,12 +161,16 @@ namespace KingmakerFlight.Core
                 return;
             }
             if (Quote.Charged && (Math.Abs(budget.SpeedMetresPerSecond(body.Id) - Quote.SpeedMetresPerSecond) > 0.0001f
-                || budget.RemainingSeconds(body.Id) + 0.000001f < Quote.CostSeconds - SpentSeconds))
+                || budget.RemainingSeconds(body.Id) + BalanceTolerance < Quote.CostSeconds - SpentSeconds))
             {
                 Finish("movement changed");
                 return;
             }
-            if (Landing && controller.LandPrecheck(body) != null) { Finish("landing blocked"); return; }
+            if (Landing && controller.LandPrecheck(body) != null)
+            {
+                if (Height >= controller.Limits.Minimum) Finish("landing blocked");
+                return;
+            }
             if (held) return;
             elapsed += gameSeconds;
             double t = Math.Min(1d, elapsed / seconds);
@@ -110,7 +183,8 @@ namespace KingmakerFlight.Core
             {
                 if (next == 0 && Landing)
                 {
-                    failure = controller.Land(body) ? null : "touchdown pending";
+                    TouchDown();
+                    return;
                 }
                 else if (!serial.HasValue)
                 {
@@ -121,26 +195,17 @@ namespace KingmakerFlight.Core
                 {
                     failure = next < controller.Limits.Minimum ? controller.TryDescendTo(body, next)
                         : controller.TrySetAltitude(body, next);
-                    if (Landing && failure == FlightController.DescentContact && controller.Land(body))
+                    if (Landing && failure == FlightController.DescentContact)
                     {
-                        next = 0f;
-                        failure = null;
+                        TouchDown();
+                        return;
                     }
                 }
 
                 if (failure == null)
                 {
                     Height = next;
-                    if (Quote.Charged && SameTurn)
-                    {
-                        float earned = next == to ? Quote.CostSeconds : Quote.CostSeconds * ((next - from) / (to - from));
-                        float due = Math.Min(earned - SpentSeconds, budget.RemainingSeconds(body.Id));
-                        if (due > 0f)
-                        {
-                            SpentSeconds += due;
-                            budget.Spend(body.Id, due);
-                        }
-                    }
+                    PayProgress(next);
                 }
             }
             finally { writing = false; }

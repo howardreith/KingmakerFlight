@@ -75,8 +75,8 @@ namespace KingmakerFlight.Core
 
         public DescentChargeState State { get; private set; }
 
-        /// <summary>The movement actually spent: <see cref="Seconds"/> once settled, otherwise 0.</summary>
-        public float SpentSeconds => State == DescentChargeState.Settled ? Seconds : 0f;
+        /// <summary>The movement spent on settlement, bounded by the remaining balance on the original turn.</summary>
+        public float SpentSeconds { get; private set; }
 
         /// <summary>The descent was achieved: spend once from the initiating turn if it is still current.</summary>
         internal void Settle()
@@ -90,7 +90,11 @@ namespace KingmakerFlight.Core
             }
 
             State = DescentChargeState.Failed; // a Spend that throws is never repeated
-            budget.Spend(UnitId, Seconds);
+            // A retry may follow an independent debit on the same turn.
+            float available = Math.Max(0f, budget.RemainingSeconds(UnitId));
+            float due = Math.Min(Seconds, available);
+            if (due > 0f) budget.Spend(UnitId, due);
+            SpentSeconds = due;
             State = DescentChargeState.Settled;
         }
 
@@ -198,10 +202,14 @@ namespace KingmakerFlight.Core
         public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds) => Affordability(metres, speedMetresPerSecond, remainingSeconds, null);
 
         /// <summary>As 0.1.2's three-argument form, naming the height change apart from its cost (the maneuverability pilot's climbs).</summary>
-        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds, float? altitudeMetres)
+        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds, float? altitudeMetres) =>
+            Affordability(metres, speedMetresPerSecond, remainingSeconds, altitudeMetres, 1e-4f);
+
+        internal static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds,
+            float? altitudeMetres, float tolerance)
         {
             float cost = CostSeconds(metres, speedMetresPerSecond);
-            if (cost <= remainingSeconds + 1e-4f) return null;
+            if (cost <= remainingSeconds + tolerance) return null;
             // The altitude is the height change itself; the movement is what it costs (twice the rise for a climb under the
             // maneuverability pilot). They are the same number otherwise, as in 0.1.2.
             float altitude = Math.Abs(altitudeMetres ?? metres);

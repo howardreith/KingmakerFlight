@@ -99,8 +99,18 @@ namespace KingmakerFlight.Native
                 bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
                     || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;
-                if (interrupted) motion.Stop();
-                if (!motion.Finished) motion.Tick(seconds);
+                try
+                {
+                    if (interrupted) motion.Stop();
+                    if (!motion.Finished) motion.Tick(seconds);
+                }
+                catch (Exception exception)
+                {
+                    // The controller owns recovery of a faulted write. Do not advance
+                    // that motion again or skip the other members of the formation.
+                    Main.Log("Vertical flight interrupted: " + exception.Message);
+                    motion.Fault();
+                }
                 if (motion.Finished)
                 {
                     FinishVertical(pair.Key, order);

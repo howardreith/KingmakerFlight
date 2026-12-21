@@ -48,6 +48,38 @@ namespace KingmakerFlight.Tests
             Source = "red", Reference = "12", EndTicks = 128, Height = 2.5f
         };
 
+        public static void ABlockedFlareKeepsSaveCustodyUntilSafeTouchdown()
+        {
+            foreach (string eventName in new[] { "clear", "turn", "source", "writer", "stop" })
+            {
+                var c = new FlightController(FlightDefaults.Limits);
+                var b = new Body();
+                var budget = new FakeBudget { ActingId = b.Id };
+                Assert.Null(c.TryTakeOff(b, .5f, "source"), "low hover");
+                var controls = new FlightControls(c, .5f, 1f);
+                var context = new ControlContext { TurnBased = true, InCombat = true, Budget = budget, PartyControllable = true };
+                var motion = new VerticalMotion(c, b, controls.Quote(b, null, context), "source", budget, budget.Speed);
+                motion.Tick(.5f * motion.Duration);
+                Assert.Near(.25f, b.NativeHeight, "flare");
+                b.LandingRisk = FloorSafety.Missing;
+                int writes = b.Writes;
+                if (eventName == "turn") budget.NextTurn(b.Id);
+                if (eventName == "stop") motion.Stop();
+                motion.Tick(2f);
+                Assert.True(!motion.Finished && !motion.CanRedirect, "keep transient height under guard " + eventName);
+                Assert.Equal(writes, b.Writes, "no blind write " + eventName);
+                Assert.Equal(1, budget.Spent.Count, "no price while blocked");
+                if (eventName == "source") c.OnSourceLost(b.Id);
+                if (eventName == "writer") b.WriteCarrier(1.25f);
+                b.LandingRisk = null;
+                for (int i = 0; i < 3; i++) { c.Tick(); motion.Tick(1f); }
+                Assert.True(motion.Finished && c.OwnedCount == 0, "released " + eventName);
+                Assert.Near(eventName == "writer" ? 1.25f : 0f, b.NativeHeight, eventName);
+                Assert.Near(eventName == "clear" || eventName == "stop" ? .5f : .25f,
+                    motion.SpentSeconds * budget.Speed, "no late fee " + eventName);
+            }
+        }
+
         public static void OnlyTheFloorsOwnClearanceNearTheSupportIsADescentsContact()
         {
             // Pro's reproduction (Sprint 13 stage C, Codex R1-F6): from 0.5 m to 0.22 m, then a missing, different or unverified
