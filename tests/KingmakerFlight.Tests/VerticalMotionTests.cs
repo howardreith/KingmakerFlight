@@ -48,6 +48,38 @@ namespace KingmakerFlight.Tests
             public float Used => Order.SpentSeconds * Budget.Speed;
         }
 
+        public static void WingsRollbackWaitsForAcquisitionAndIgnoresLaterLandings()
+        {
+            foreach (string outcome in new[] { "stop", "disable", "refused", "land" })
+            {
+                var f = new Flight(null);
+                f.Fly(.5f);
+                var request = f.Order;
+                for (int i = 0; i < 60; i++)
+                {
+                    request.Tick(0f);
+                    Assert.Equal(WingsActivation.Wait, WingsAction.AfterSubmission(request, "source"), "paused");
+                }
+                if (outcome == "stop") request.Stop();
+                if (outcome == "refused") { f.Budget.Speed = 1f; request.Tick(.01f); }
+                if (outcome == "land")
+                {
+                    request.Tick(.01f);
+                    Assert.Equal(WingsActivation.Keep, WingsAction.AfterSubmission(request, "source"), "first write");
+                    Assert.Equal(WingsActivation.RollBack, WingsAction.AfterSubmission(request, "another"), "not this activation");
+                    f.Complete(60);
+                    f.Fly(null);
+                    f.Complete(60);
+                    Assert.Equal(WingsActivation.Keep, WingsAction.AfterSubmission(request, "source", true), "landed");
+                }
+                else
+                {
+                    Assert.Equal(WingsActivation.RollBack, WingsAction.AfterSubmission(request, "source", outcome == "disable"), outcome);
+                    Assert.True(f.Body.Grounded && f.Budget.Spent.Count == 0, "unused activation");
+                }
+            }
+        }
+
         public static void ADeferredTakeoffCannotChangeItsSourceOrIgnoreAChangedLoad()
         {
             foreach (bool combat in new[] { true, false })

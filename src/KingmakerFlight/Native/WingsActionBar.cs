@@ -411,6 +411,7 @@ namespace KingmakerFlight.Native
 
             /// <summary>The token of the exact Wings buff this activation applied, once seen (FlightSourceRegistry.TokenFor).</summary>
             public string SourceToken;
+            public VerticalMotion Submitted;
         }
 
         // The exact buff instance the toggle applied (the unit's buff of this source's blueprint), as a source token.
@@ -432,6 +433,8 @@ namespace KingmakerFlight.Native
         // Whether the unit is flying on the very buff this activation applied (then the toggle stays on: it powers the flight).
         private static bool FlyingOnOwnActivation(PendingTakeoff entry)
         {
+            if (entry.Submitted != null && WingsAction.AfterSubmission(entry.Submitted, entry.SourceToken, true) == WingsActivation.Keep)
+                return true;
             if (entry.Unit == null || !FlightApi.IsHeldAirborne(entry.Unit)) return false;
             string token = entry.SourceToken ?? AppliedToken(entry);
             return token != null && string.Equals(FlightApi.SourcedFlightOf(entry.Unit), token, StringComparison.Ordinal);
@@ -606,6 +609,14 @@ namespace KingmakerFlight.Native
                     if (unit == null || FlyingOnOwnActivation(entry) || TurnOff(entry)) pending.Remove(key);
                     continue;
                 }
+                if (entry.Submitted != null)
+                {
+                    // A paused, accepted order can spend many frames here. Never submit it twice.
+                    var action = WingsAction.AfterSubmission(entry.Submitted, entry.SourceToken);
+                    if (action == WingsActivation.Keep) pending.Remove(key);
+                    else if (action == WingsActivation.RollBack) Rollback(entry);
+                    continue;
+                }
 
                 string refusal = null;
                 try
@@ -626,10 +637,14 @@ namespace KingmakerFlight.Native
                     else if (FlightSourceRegistry.ActiveSource(unit) != null)
                     {
                         if (entry.SourceToken == null) entry.SourceToken = AppliedToken(entry);
-                        ControlResult result = FlightApi.ExecuteTo(unit, Main.TakeoffAltitude, null);
+                        if (!FlightSourceRegistry.IsActive(unit, entry.SourceToken)) continue;
+                        var buff = FlightSourceRegistry.BuffFor(entry.SourceToken);
+                        if (buff == null) continue;
+                        ControlResult result = FlightSourceRegistry.WithPreferred(buff, () => FlightApi.ExecuteTo(unit, Main.TakeoffAltitude, null));
                         MarkTransition(unit, result, "taking off");
-                        if (result.Accepted || FlyingOnOwnActivation(entry)) pending.Remove(key);
-                        else Rollback(entry); // roll back only what this action changed
+                        if (result.Accepted && result.Pending) entry.Submitted = FlightAim.VerticalFor(unit);
+                        if (FlyingOnOwnActivation(entry)) pending.Remove(key);
+                        else if (WingsAction.AfterSubmission(entry.Submitted, entry.SourceToken) == WingsActivation.RollBack) Rollback(entry);
                         FlightInput.ShowMessage(unit.CharacterName + ": " + FlightInput.Describe(result));
                         LastClick = unit.CharacterName + "|ActivateThenTakeOff|" + FlightInput.Describe(result);
                         continue;
@@ -661,6 +676,8 @@ namespace KingmakerFlight.Native
         {
             try
             {
+                string current = AppliedToken(entry);
+                if (entry.SourceToken != null && current != null && current != entry.SourceToken) return true;
                 if (entry.Ability != null && entry.Ability.IsOn) entry.Ability.IsOn = false;
                 return true;
             }

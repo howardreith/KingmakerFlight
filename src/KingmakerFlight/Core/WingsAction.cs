@@ -22,6 +22,8 @@ namespace KingmakerFlight.Core
         Land,
     }
 
+    public enum WingsActivation { Wait, Keep, RollBack }
+
     /// <summary>The facts one Wings click is decided on, read from the game at the click.</summary>
     public struct WingsClickState
     {
@@ -101,6 +103,14 @@ namespace KingmakerFlight.Core
     /// </summary>
     public static class WingsAction
     {
+        /// <summary>Only an activation made by this click enters this path. Acceptance precedes the first write.</summary>
+        public static WingsActivation AfterSubmission(VerticalMotion motion, string source, bool cancelling = false)
+        {
+            if (motion == null || source == null || !motion.TakingOff || motion.Source != source) return WingsActivation.RollBack;
+            if (motion.Acquired) return WingsActivation.Keep;
+            return cancelling || motion.Finished ? WingsActivation.RollBack : WingsActivation.Wait;
+        }
+
         /// <summary>How long a takeoff waits for Wings it turned on to become a recognized source before it is refused.</summary>
         public const float ActivationWaitSeconds = 1.5f;
 

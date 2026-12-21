@@ -24,6 +24,10 @@ namespace KingmakerFlight.Native
         internal static bool Landing(UnitEntityData unit) => unit != null && vertical.TryGetValue(unit.UniqueId, out var v)
             && !v.Motion.Finished && v.Motion.Landing;
 
+        internal static VerticalMotion VerticalFor(UnitEntityData unit) =>
+            unit != null && vertical.TryGetValue(unit.UniqueId, out var order) && ReferenceEquals(unit, order.Unit)
+                ? order.Motion : null;
+
         internal static ControlResult BeginVertical(IFlightBody body, FlightQuote quote, ControlContext context)
         {
             var unit = ((UnitFlightBody)body).Unit;
