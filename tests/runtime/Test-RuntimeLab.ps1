@@ -3397,6 +3397,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
     Test-Case 'Sprint 15 rejects missing, immobile, duplicated or incorrectly copied formation members' {
         param($lab)
         $sample = [pscustomobject]@{ travel = @(1,2,3); misses = @(.1,.1,.1); walker = 0; selected = 3; legs = 2; orders = 4
+                queuedA = 1; heldA = 1; queuedB = 2; editedB = 2.65
         pausedPending = $true; pausedReplacements = 0; pausedOrders = 0; pausedSearches = 0; pausedDrift = 0
             wings = 2.65; spell = 2.65; edited = 2.65; outboundWings = 1.37; outboundSpell = 3.50; bytes = 100 }
         $names = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
@@ -3420,6 +3421,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             { $bad.take.trail[2].positions[2].x=1 }, { $bad.take.trail[1].selected=@('a') }, { $bad.take.trail[3].orders=5 },
             { $bad.take.trail[0].positions[1].id='a' }, { $bad.take.box=$false }, { $bad.take.dragOrders=1 },
             { $bad.take.trail[8].positions[0].height=4 }, { $bad.take.trail[5].clip=1 }, { $bad.take.trail[9].positions[1].owner=$null },
+            { $bad.off.heldA = 2 }, { $bad.on.queuedB = 1 }, { $bad.off.queuedA = 0 }, { $bad.on.editedB = 1.37 },
         { $bad.off.pausedReplacements = 1 }, { $bad.on.pausedPending = $false }, { $bad.on.pausedDrift = .002 },
         { $bad.on.pausedSearches = 1 }, { $bad.off.pausedOrders = 1 },
             { $bad.on.outboundSpell = 1.37 }, { $bad.wings = 'b' }, { $bad.off.spell = $null }, { $bad.effects = @() })) {

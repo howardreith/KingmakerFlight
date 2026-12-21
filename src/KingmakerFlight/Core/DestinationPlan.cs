@@ -130,6 +130,16 @@ namespace KingmakerFlight.Core
     }
 
     /// <summary>A press claimed by Flight belongs to it until the end of its release frame.</summary>
+    public sealed class CtrlClick
+    {
+        private string submitted;
+        public bool Duplicate(bool held, string selection) =>
+            held && submitted != null && string.Equals(selection, submitted, StringComparison.Ordinal);
+        public void Consume(string selection) => submitted = selection;
+        public void Release() => submitted = null;
+    }
+
+    /// <summary>Key edges claimed by Flight remain owned through the release frame.</summary>
     public sealed class DestinationPress
     {
         private int lastFrame = -1;

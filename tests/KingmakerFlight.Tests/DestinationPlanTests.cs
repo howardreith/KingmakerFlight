@@ -4,6 +4,23 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void OnlyTheConsumedControlPressAndSelectionSuppressASecondClick()
+        {
+            var click = new CtrlClick();
+            foreach (string group in new[] { "wings,walker", "wings,fly,walker" })
+            {
+                Assert.True(!click.Duplicate(true, group), "fresh A");
+                click.Consume(group);
+                Assert.True(click.Duplicate(true, group), "held duplicate");
+                Assert.True(!click.Duplicate(true, "fly"), "another selection");
+                click.Release();
+                Assert.True(!click.Duplicate(true, group), "fresh B while A is still queued");
+                click.Consume(group);
+                Assert.True(!click.Duplicate(false, group), "plain click");
+                click.Release();
+            }
+        }
+
         public static void AnUnseenLevelRedirectPriceNeedsAnotherClickWithoutPinningTheOldAltitude()
         {
             var plan = new DestinationPlan(1.37f);

@@ -4096,6 +4096,10 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             if ($null -eq $effect -or $effect.caster -cne $Record.caster -or $effect.level -ne 5 -or $effect.fromSpell -cne 'True' -or -not $effect.instance) { throw 'wrong effect' }
             foreach ($option in 'off','on') {
                 $cell = Get-RawProperty $Record $option
+                if ((Read-FlightNumber $cell 'queuedA') -ne 1 -or (Read-FlightNumber $cell 'heldA') -ne 1 -or
+                    (Read-FlightNumber $cell 'queuedB') -ne 2 -or [math]::Abs((Read-FlightNumber $cell 'editedB') - 2.65) -ge .01) {
+                    throw "$option paused duplicate or lost replacement"
+                }
                 if ($cell.pausedPending -isnot [bool] -or !$cell.pausedPending -or
                     (Read-FlightNumber $cell 'pausedReplacements') -ne 0 -or (Read-FlightNumber $cell 'pausedOrders') -ne 0 -or
                     (Read-FlightNumber $cell 'pausedSearches') -ne 0 -or (Read-FlightNumber $cell 'pausedDrift') -lt 0 -or

@@ -671,6 +671,7 @@ namespace KingmakerFlight.Native
         public static string AimLastOrder => FlightAim.LastOrder;
 
         public static int AimOrdersCommitted => FlightAim.OrdersCommitted;
+        public static int FormationSubmissions => FlightAim.FormationSubmissions;
 
         public static int AimOrdersRefused => FlightAim.OrdersRefused;
 

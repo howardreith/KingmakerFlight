@@ -572,6 +572,7 @@ namespace KingmakerFlight.RuntimeHarness
         public string AimLastOrder => (string)api.GetProperty("AimLastOrder").GetValue(null, null);
 
         public int AimOrdersCommitted => (int)api.GetProperty("AimOrdersCommitted").GetValue(null, null);
+        public int FormationSubmissions => (int)api.GetProperty("FormationSubmissions").GetValue(null, null);
 
         public int AimOrdersRefused => (int)api.GetProperty("AimOrdersRefused").GetValue(null, null);
 

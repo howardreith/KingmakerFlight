@@ -22,6 +22,7 @@ namespace KingmakerFlight.Native
         private static Vector2 recoveryPointer;
         private static readonly HeightRepeat pageRepeat = new HeightRepeat();
         private static readonly DestinationPress enterPress = new DestinationPress();
+        private static readonly CtrlClick ctrlClick = new CtrlClick();
         private static readonly DestinationPress escapePress = new DestinationPress();
 
         internal static UnitEntityData DestinationFlyer()
@@ -103,6 +104,7 @@ namespace KingmakerFlight.Native
             needNeutral = true;
             waitForIntent = false;
             lastModifier = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            ctrlClick.Release();
             heldAfterConfirm = editingBlocked = false;
         }
 
@@ -112,6 +114,7 @@ namespace KingmakerFlight.Native
             waitForIntent = false;
             pressedSelection = null;
             editingBlocked = false;
+            ctrlClick.Release();
             enterPress.Reset();
             escapePress.Reset();
         }
@@ -172,7 +175,7 @@ namespace KingmakerFlight.Native
             bool edit = MatchesDestination(flyer) && aim.Destination.NeedsDecision && !aim.CommitRequested;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
             if (!GroupSelected && !DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
-                && !CommitPending)
+                && aim?.CommitRequested != true && !slots.ContainsKey(flyer.UniqueId))
             {
                 // Turn-based movement without the pilot keeps the game's path price,
                 // step selection and cursor action. A native exploration move can
@@ -186,7 +189,7 @@ namespace KingmakerFlight.Native
                 }
             }
             __result = false; // no duplicate ground confirmation
-            if ((heldAfterConfirm || CommitPending) && input.ModifierHeld && lastModifier) return false;
+            if (ctrlClick.Duplicate(input.ModifierHeld, SelectionKey())) return false;
             input.Ground = worldPosition;
             input.ConfirmPressed = true;
             PrepareMouse(input, true);
@@ -214,6 +217,7 @@ namespace KingmakerFlight.Native
             lastModifier = ctrl;
             if (!ctrl)
             {
+                ctrlClick.Release();
                 heldAfterConfirm = editingBlocked = false;
                 if (aim != null) aim.CtrlReleasedSinceClick = true;
             }
@@ -237,7 +241,7 @@ namespace KingmakerFlight.Native
                 return false;
             }
             if (aim?.CommitRequested == true && !resolved && !pin) return true;
-            if (heldAfterConfirm && ctrl) return false;
+            if (heldAfterConfirm && ctrlClick.Duplicate(ctrl, SelectionKey())) return false;
             if (waitForIntent && !resolved && !pin && input.PageSteps == 0
                 && (recoveryPointer - input.Pointer).sqrMagnitude <= DestinationPlan.RetargetPixels * DestinationPlan.RetargetPixels) return false;
             waitForIntent = false;
@@ -306,6 +310,7 @@ namespace KingmakerFlight.Native
             }
             if (resolved)
             {
+                if (ctrl) ctrlClick.Consume(SelectionKey());
                 if (GroupSelected)
                 {
                     OrderFormation(aim, input.Pointer);

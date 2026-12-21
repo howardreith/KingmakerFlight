@@ -110,7 +110,28 @@ namespace KingmakerFlight.RuntimeHarness
                 var beforePause = group.Select(u => u.Position).ToArray();
                 var moving = group.Select(u => u.Commands.Move).ToArray();
                 int beforeOrders = product.AimOrdersCommitted, searches = product.AimRouteRequests;
+                int submitted = product.FormationSubmissions;
                 handler.OnClick(null, target, 0, false, false);
+                yield return Frames(2);
+                cell["queuedA"] = product.FormationSubmissions - submitted;
+                handler.OnClick(null, outbound, 0, false, false);
+                yield return Frames(2);
+                cell["heldA"] = product.FormationSubmissions - submitted;
+                input.Ctrl = false;
+                yield return Frames(3);
+                target = Node(home - dir * 5f);
+                input.X += 60;
+                input.Ground = target;
+                input.Ctrl = true;
+                yield return Frames(3);
+                float again = 2.65f - product.AimTarget.GetValueOrDefault();
+                input.Y += (60f * again + Math.Sign(again) * 5f) * Screen.height / 1080f;
+                yield return Frames(3);
+                expected = ExpectedFormation(group, target);
+                cell["editedB"] = product.AimTarget;
+                handler.OnClick(null, target, 0, false, false);
+                yield return Frames(2);
+                cell["queuedB"] = product.FormationSubmissions - submitted;
                 float drift = 0f;
                 int changed = 0;
                 for (int frame = 0; frame < 8; frame++)
@@ -128,6 +149,7 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["pausedOrders"] = product.AimOrdersCommitted - beforeOrders;
                 cell["pausedSearches"] = product.AimRouteRequests - searches;
                 bool frozen = (bool)cell["pausedPending"] && drift < .001f && changed == 0
+                    && (int)cell["queuedA"] == 1 && (int)cell["heldA"] == 1 && (int)cell["queuedB"] == 2
                     && beforeOrders == product.AimOrdersCommitted && searches == product.AimRouteRequests;
                 Game.Instance.IsPaused = false;
                 yield return clip.Record(.22f);

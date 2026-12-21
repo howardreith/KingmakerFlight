@@ -33,6 +33,7 @@ namespace KingmakerFlight.Native
             }
         }
 
+        internal static int FormationSubmissions { get; private set; }
         private static readonly Dictionary<string, FormationSlot> slots = new Dictionary<string, FormationSlot>();
         private static readonly Dictionary<string, DestinationMarker> slotMarkers = new Dictionary<string, DestinationMarker>();
         private static readonly List<DestinationMarker> formationPreview = new List<DestinationMarker>();
@@ -99,6 +100,7 @@ namespace KingmakerFlight.Native
                     Unit = unit, Ground = ground, Speed = speed, Angle = angle, Delay = delay, Marker = marker,
                 }));
             if (group.Count == 0) return;
+            FormationSubmissions++;
             Clear(null);
             heldAfterConfirm = lastModifier;
             waitForIntent = true;
