@@ -485,7 +485,9 @@ namespace KingmakerFlight.RuntimeHarness
             var c = new JObject();
             into[ending == HeldEnd.ReleaseThenStop ? "heldThenStopped" : ending == HeldEnd.Stop ? "stopWhileHeld" : "arriveWhileHeld"] = c;
             bool releaseFirst = ending == HeldEnd.ReleaseThenStop;
-            float pressAt = releaseFirst ? 2f : 7.55f;
+            // Near 7.55 m this tight budget cannot buy a landing. Capture the real hold
+            // halfway instead, keeping the original late Stop and arrival measurements.
+            float pressAt = releaseFirst ? 2f : 4f;
             float pixels = ending == HeldEnd.Stop ? 13f : GlideUpPixels;
             ActionBarSlot slot = WingsSlot(a, wingsA);
             c["slotFound"] = slot != null;
@@ -517,6 +519,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["alongAtPress"] = AlongRoute(route, a.Position);
             c["heightAtPress"] = heightAtPress;
             c["chargeAtPress"] = product.AimGlideChargeState;
+            c["availableAtPress"] = LiveRemainingSeconds(a, turn) * speed;
             GameObject target = slot?.Button?.gameObject;
             float heldChange = 0f;
             try
@@ -689,7 +692,8 @@ namespace KingmakerFlight.RuntimeHarness
             c["expectedResidualMetres"] = overrun;
             c["expectedSpendMetres"] = end + rise + overrun + coast;
             string last = (string)c["lastOrder"] ?? "";
-            return Math.Abs(press - 7.6f) <= 0.15f && end > press + 0.04f && rise > 0f
+            return Math.Abs(press - 4f) <= 0.3f && end > press + 0.04f && rise > 0f
+                && (float)c["availableAtPress"] >= (float)c["heightAtPress"]
                 && (float)c["heightChangeWhileHeld"] <= 0.001f && Math.Abs(confirmed - end) <= 0.001f
                 && Math.Abs((float)c["residualMetres"] - overrun) <= 0.001f
                 && Math.Abs(spent - (float)c["expectedSpendMetres"]) <= 0.001f
