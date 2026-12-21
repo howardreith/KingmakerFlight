@@ -162,11 +162,16 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WithSourceWatch(MassTakeoff(subjects, effects, record), a, b, () => effects[0].Blueprint.name);
             if (!ReachedStep(a, 1.5f) || !ReachedStep(b, 3.5f)) yield break;
             if (MassSave) yield break;
+            if (request.Scenario == "s15-mass-turn-open")
+            {
+                yield return SharedTurn(a, b, wizard, effects, record);
+                yield break;
+            }
             if (dispel)
             {
                 var attempts = new JArray();
                 record["attempts"] = attempts;
-                yield return DispelAttempts(a, wizard, attempts);
+                yield return SharedDispel(a, wizard, attempts, record);
             }
             else
             {
@@ -187,6 +192,17 @@ namespace KingmakerFlight.RuntimeHarness
             Check("mass loss: observe individual descents and each remaining binding", LandedState(a) && Effect(a) == null &&
                 (dispel ? ReachedStep(b, 3.5f) && ReferenceEquals(effects[1], product.BoundSourceBuff(b))
                 : LandedState(b) && Effect(b) == null), record);
+        }
+
+        private IEnumerator SharedDispel(UnitEntityData a, UnitEntityData wizard, JArray attempts, JObject record)
+        {
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("shared dice", () => ForcedDice.Uninstall(harmony)));
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            if (!(bool)record["diceInstalled"]) yield break;
+            int before = ForcedDice.Forced;
+            yield return DispelAttempts(a, wizard, attempts);
+            record["forced"] = ForcedDice.Forced - before;
+            ForcedDice.Always = null;
         }
 
         private IEnumerator MassTakeoff(UnitEntityData[] units, Buff[] effects, JObject record)

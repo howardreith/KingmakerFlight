@@ -48,6 +48,7 @@ namespace KingmakerFlight.RuntimeHarness
             else if (request.Scenario == "s13-spell-survey")
                 result["flySpellRequest"] = RequestFlySpell();
             else if (request.Scenario == "s15-mass-open" || request.Scenario == "s15-mass-dispel-open"
+                || request.Scenario == "s15-mass-turn-open"
                 || ElevationScenario.SharedSaveScenario(request.Scenario))
                 result["massRequest"] = CallFlySpellApi("RequestMassFlyForLab", "requested");
             if (request.Scenario == "s14-fly-delayed-open")

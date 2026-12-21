@@ -85,7 +85,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 var attempts = new JArray();
                 trial["attempts"] = attempts;
-                yield return DispelAttempts(flyer, caster, attempts);
+                yield return SharedDispel(flyer, caster, attempts, trial);
                 yield return WaitFor("selective descent", 10, () => LandedState(flyer) && !product.FlyDescending(flyer));
                 RequireSave("removed just one", FlyBuffOn(flyer) == null && product.FlyCommandShown(flyer) == null
                     && ReferenceEquals(actor, product.BoundSourceBuff(second)) && ReachedStep(second, 3.5f)

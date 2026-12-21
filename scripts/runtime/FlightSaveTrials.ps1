@@ -246,6 +246,7 @@ function Assert-SharedSave([string] $Scenario,$Trial,[bool] $Provider,$Cast) {
                     $effect[0].caster -cne $row.mass.caster) { throw 'Lost original recipient.' }
             }
         } else {
+            if ($Trial.diceInstalled -isnot [bool] -or !$Trial.diceInstalled -or (Measure-Shared $Trial 'forced') -lt 1) { throw 'Missing dispel roll.' }
             $rule = $Trial.attempts[-1].boundRule
             if ($rule.success -isnot [bool] -or !$rule.success -or $rule.resolved -isnot [bool] -or !$rule.resolved -or
                 $rule.target -cne $Trial.first.unit -or $rule.instance -ne $Trial.first.mass.instance -or

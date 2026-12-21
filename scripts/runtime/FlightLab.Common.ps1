@@ -3731,6 +3731,99 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
             }
         }
         if ($Scenario -ceq 's15-mass-pair-write') { return }
+        if ($Scenario -ceq 's15-mass-turn-open') {
+            $rows = Get-SpellArray $Record 'turns'
+            if ($rows.Count -ne 3 -or (Number $Record 'bytes') -le 0) { throw 'missing turns or take' }
+            $usedTurns = @()
+            foreach ($i in 0..2) {
+                $r = $rows[$i]
+                $cut = $i -eq 1
+                $index = @(1,0,1)[$i]
+                $from = @(3.5,1.5,4.5)[$i]
+                $to = @(4.5,0,3.5)[$i]
+                $other = @(1.5,4.5,0)[$i]
+                $peer = @(0,1,0)[$i]
+                $id = $actors[$index]
+                $sibling = $actors[$peer]
+                $pre = $r.before
+                $post = $r.after
+                $turn = Number $pre 'turn'
+                $speed = Number $r 'speed'
+                $settlements = Number $pre 'settlements'
+                $a = $seen[$actors[0]].instance
+                $b = $seen[$actors[1]].instance
+                $peerEffect = if ($i -eq 2) { 0 } else { $seen[$sibling].instance }
+                $afterA = if ($i -eq 0) { $a } else { 0 }
+                Require-Flag $r 'accepted' $true
+                if ($speed -le 0 -or $r.id -cne $id -or $r.other -cne $sibling -or (Number $r 'effect') -ne $seen[$id].instance -or
+                    $r.command -cne @('ascend','land','descend')[$i] -or $turn -le 0 -or $usedTurns -contains $turn -or
+                    (Number $post 'settlements') -ne ($settlements+1) -or (Number $r 'legs') -ne 0 -or
+                    [math]::Abs((Number $r 'from')-$from) -ge .001 -or [math]::Abs((Number $r 'final')-$to) -ge .001 -or
+                    [math]::Abs((Number $r 'peerBefore')-$other) -ge .001 -or [math]::Abs((Number $r 'otherFinal')-$other) -ge .001 -or
+                    (Number $r 'afterA') -ne $afterA -or (Number $r 'afterB') -ne $b -or [bool]$r.barA -ne ($i -eq 0) -or !$r.barB) {
+                    throw "turn $i identity, price receipt or final state"
+                }
+                $usedTurns += $turn
+                $loss = 0
+                $readings = @($pre,$post)
+                if ($cut) {
+                    $readings += @($r.beforeLoss,$r.atSettlement)
+                    $loss = Number $r 'atLoss'
+                    $when = Number $r 'lossFrame'
+                    $rules = Get-SpellArray $r 'rules'
+                    Require-Flag $r 'drifting' $true
+                    Require-Flag $r 'orderRefused' $true
+                    if ($rules.Count -ne 1 -or (Number $rules[0] 'instance') -ne $a -or $rules[0].initiator -cne $Record.caster -or
+                        $rules[0].target -cne $id -or (Number $rules[0] 'frame') -ne $when -or $r.report -cnotlike '*|Dispelled|*' -or
+                        (Number $r.beforeLoss 'settlements') -ne $settlements -or (Number $r.atSettlement 'settlements') -ne ($settlements+1) -or
+                        !$r.atSettlement.lastSettlement -or $r.atSettlement.lastSettlement -cne $post.lastSettlement -or
+                        $loss -le .55 -or $loss -ge 1.16 -or [math]::Abs((Number $r 'sameFrame')-$loss) -ge .001) { throw 'wrong interruption' }
+                    Require-Flag $rules[0] 'resolved' $true
+                    Require-Flag $rules[0] 'success' $true
+                    foreach ($k in 'moveCooldown','remainingSeconds') {
+                        foreach ($sample in $r.beforeLoss,$r.atSettlement) {
+                            if ([math]::Abs((Number $sample $k)-(Number $post $k)) -ge .0005) { throw 'additional descent charge' }
+                        }
+                    }
+                }
+                foreach ($reading in $readings) {
+                    Require-Flag $reading 'sameTurn' $true
+                    Require-Flag $reading 'ownTurn' $true
+                    Require-Flag $reading 'standard' $true
+                    if ((Number $reading 'turn') -ne $turn -or (Number $reading 'remainingSeconds') -lt 0) { throw 'turn changed' }
+                }
+                $price = @(2,((1.5-$loss)*.5),.5)[$i]
+                $initial = Number $pre 'remainingSeconds'
+                $spent = ($initial-(Number $post 'remainingSeconds'))*$speed
+                if ([math]::Abs($spent-$price) -ge .005 -or
+                    [math]::Abs(((Number $post 'moveCooldown')-(Number $pre 'moveCooldown'))*$speed-$price) -ge .005) { throw "wrong paid movement $i" }
+                $frame = -1
+                $last = $from
+                $earned = $floatDown = $atRemoval = $false
+                foreach ($sample in (Get-SpellArray $r 'samples')) {
+                    $h = Number $sample 'height'
+                    $next = Number $sample 'frame'
+                    if ($next -le $frame -or (Number $sample 'delta') -lt 0 -or (Number $sample 'drift') -gt .05 -or
+                        [math]::Abs((Number $sample 'entity')-(Number $sample 'view')) -ge .01 -or
+                        [math]::Abs((Number $sample 'other')-$other) -ge .001 -or (Number $sample 'peerEffect') -ne $peerEffect -or
+                        ($h -gt .01 -and [math]::Abs((Number $sample 'owner')-$h) -ge .001) -or
+                        ($i -eq 0 -and $h -lt $last-.001) -or ($i -gt 0 -and $h -gt $last+.001)) { throw "discontinuous sample $i" }
+                    $amount = ($initial-(Number $sample 'remaining'))*$speed
+                    $due = if ($cut -and $next -gt $when) { $price } elseif ($i -eq 0) { ($h-$from)*2 } else { ($from-$h)*.5 }
+                    if ([math]::Abs($amount-$due) -ge .005) { throw 'progress mismatch' }
+                    if ($amount -gt .01 -and $amount -lt $price-.01) { $earned = $true }
+                    if ($cut -and $next -eq $when -and [math]::Abs($h-$loss) -lt .001) { $atRemoval = $true }
+                    if ($cut -and $next -gt $when -and $h -gt .01 -and $h -lt $loss-.01) {
+                        Require-Flag $sample 'protected' $true
+                        $floatDown = $true
+                    } elseif (!$cut -or $next -le $when) { Require-Flag $sample 'protected' $false }
+                    $last = $h
+                    $frame = $next
+                }
+                if (!$earned -or ($cut -and (!$floatDown -or !$atRemoval))) { throw 'missing actual progress or protected descent' }
+            }
+            return
+        }
         $loss = Get-SpellArray $Record 'loss'
         if ($loss.Count -lt 3 -or (Number $Record 'afterA') -ne 0 -or $null -ne $Record.barA) { throw 'failed source loss' }
         $midA = $midB = $false
@@ -3744,6 +3837,8 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
         }
         if (!$midA -or $loss[-1][1] -ne 0) { throw 'missing A descent' }
         if ($dispel) {
+            Require-Flag $Record 'diceInstalled' $true
+            if ((Number $Record 'forced') -lt 1) { throw 'missing dispel roll' }
             $attempts = Get-SpellArray $Record 'attempts'
             $rule = $attempts[-1].boundRule
             Require-Flag $rule 'resolved' $true
@@ -5263,6 +5358,12 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
         'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
+    }
+    's15-mass-turn-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'shared turn setup:' = 1; 'shared turn actor:' = 3; 'shared turn take:' = 1
     }
     's15-mass-dispel-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

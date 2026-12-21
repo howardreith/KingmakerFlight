@@ -3153,7 +3153,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         provider=$false; baseline=$false; override=$false; prepared=$true; cancelActed=$false; request='requested'
         ability=$ability; action='Standard'; targets='Ally'; radius=30; range='Close'; wizard=@($learn); sorcerer=@($learn)
         level=13; spontaneousLevel=14; spontaneousUses=2; before=1; afterCancel=1; after=0; result='Success'; initialEffects=0; cancelEffects=0
-        actors=@('a','b'); caster='w'; excluded='c'; excludedMetres=15; recipients=@(); steps=@()
+        actors=@('a','b'); caster='w'; excluded='c'; excludedMetres=15; recipients=@(); steps=@(); diceInstalled=$true; forced=2
         loss=@(@(1,1.5,3.5,$false,$false),@(2,1,3,$true,$true),@(3,0,0,$false,$false))
         afterA=0; afterB=0; barA=$null; barB=$null; shortened=$true
     }
@@ -3175,6 +3175,47 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
         & $change
         Assert-That (@(Get-SharedCastProblems 's15-mass-open' $bad $false).Count -gt 0) "accepted $change"
+    }
+    $priced = $record | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+    Add-Member -InputObject $priced -NotePropertyName bytes -NotePropertyValue 2000
+    Add-Member -InputObject $priced -NotePropertyName turns -NotePropertyValue @()
+    function Turn-State($turn,$spent,$count) {
+        [pscustomobject]@{ turn=$turn; ownTurn=$true; sameTurn=$true; standard=$true
+            settlements=$count; remainingSeconds=(6-$spent/3); moveCooldown=($spent/3); lastSettlement='movement' }
+    }
+    foreach ($i in 0..2) {
+        $actor = @(1,0,1)[$i]
+        $other = @(1.5,4.5,0)[$i]
+        $from = @(3.5,1.5,4.5)[$i]
+        $end = @(4.5,0,3.5)[$i]
+        $r = [pscustomobject]@{
+            id=$record.actors[$actor]; other=$record.actors[1-$actor]; from=$from; final=$end; peerBefore=$other; otherFinal=$other
+            speed=3; effect=($actor+1); command=@('ascend','land','descend')[$i]; legs=0; afterB=2; accepted=$true
+            before=(Turn-State ($i+1) 0 $i); after=(Turn-State ($i+1) @(2,.25,.5)[$i] ($i+1)); samples=@()
+            barA=($i -eq 0); barB='Fly'; afterA=@(1,0,0)[$i]
+        }
+        $heights = if ($i -eq 0) { 4,4.5 } elseif ($i -eq 1) { 1.2,1,.5,0 } else { 4,3.5 }
+        foreach ($h in $heights) {
+            $spent = if ($i -eq 0) { ($h-$from)*2 } elseif ($i -eq 1) { [math]::Min(.25,($from-$h)*.5) } else { ($from-$h)*.5 }
+            $r.samples += [pscustomobject]@{ frame=($r.samples.Count+1); delta=.02; height=$h; owner=$h; view=$h; entity=$h; drift=0
+                other=$other; peerEffect=@(1,2,0)[$i]; remaining=(6-$spent/3); protected=($i -eq 1 -and $h -lt 1) }
+        }
+        $priced.turns += $r
+    }
+    Add-Member -InputObject $priced.turns[1] -NotePropertyMembers @{
+        drifting=$true; orderRefused=$true; report='A|Dispelled|'; atLoss=1; lossFrame=2; sameFrame=1
+        beforeLoss=(Turn-State 2 .25 1); atSettlement=(Turn-State 2 .25 2)
+        rules=@([pscustomobject]@{ instance=1; initiator='w'; target='a'; frame=2; resolved=$true; success=$true })
+    }
+    $valid = @(Get-SharedCastProblems 's15-mass-turn-open' $priced $false)
+    Assert-That ($valid.Count -eq 0) "shared turn control failed $valid"
+    foreach ($change in @({ $bad.turns[0].after.settlements=2 }, { $bad.turns[2].before.turn=1 },
+        { $bad.turns[1].after.remainingSeconds=4 }, { $bad.turns[1].rules[0].instance=2 }, { $bad.turns[1].sameFrame=0 },
+        { $bad.turns[1].samples[2].protected=$false }, { $bad.turns[1].samples[1].other=0 }, { $bad.turns[1].afterB=1 },
+        { $bad.turns[2].after.moveCooldown=0 }, { $bad.turns[0].samples[0].remaining=6 }, { $bad.turns[1].atSettlement.lastSettlement='' })) {
+        $bad = $priced | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-SharedCastProblems 's15-mass-turn-open' $bad $false).Count -gt 0) "turn verdict accepted $change"
     }
     $record.provider = $true
     $record.ability = 'fc8b00640b5d409abce2f12678e9a9ac'
@@ -3401,7 +3442,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             Assert-SharedSave 's15-mass-pair-read' $r $provider $null
             $rule = [pscustomobject]@{success=$true;resolved=$true;target='a';initiator='wizard';instance=41}
             $cut = [pscustomobject]@{writer=$pair;first=$a2;companion=$b2;before=$ground;after=$ground;other=$b2;afterOther=$b2
-                attempts=@([pscustomobject]@{boundRule=$rule})}
+                diceInstalled=$true; forced=2; attempts=@([pscustomobject]@{boundRule=$rule})}
             Assert-SharedSave 's15-mass-one-write' $cut $provider $null
             $last = [pscustomobject]@{writer=$one;first=$ground;companion=$b2;moves=@($moves[1])}
             Assert-SharedSave 's15-mass-one-read' $last $provider $null

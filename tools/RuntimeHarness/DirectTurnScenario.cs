@@ -96,7 +96,7 @@ namespace KingmakerFlight.RuntimeHarness
                 charges.Add(row);
                 var heights = new JArray();
                 row["samples"] = heights;
-                float from = a.FlyHeight, speed = a.CurrentSpeedMps;
+                float from = a.FlyHeight, speed = product.FlightSpeedOf(a);
                 float price = target == 0f ? from * (spell ? .5f : 1f) : (target - from) * 2f;
                 int settlements = product.Settlements, rolls = product.PilotCheckCounts[0], searches = product.AimRouteRequests;
                 float before = turn.GetRemainingTime();

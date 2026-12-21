@@ -1291,6 +1291,7 @@ namespace KingmakerFlight.RuntimeHarness
                 int[] dice = { 1, 20 };
                 for (int i = 0; i < dice.Length && product.FlyingOnSpell(a) && !product.FlyDescending(a); i++)
                 {
+                    Buff boundEffect = product.BoundSourceBuff(a) as Buff;
                     var attempt = new JObject
                     {
                         ["forcedDie"] = dice[i], ["boundBefore"] = product.SourcedFlightOf(a), ["effectBefore"] = TokenOf(FlyBuffOn(a)), ["heightBefore"] = product.OwnedAltitude(a),
@@ -1305,7 +1306,8 @@ namespace KingmakerFlight.RuntimeHarness
                     ForcedDice.Always = null;
                     var rules = new JArray(log.Rules.Skip(before).Select(r => r.Value));
                     attempt["rules"] = rules;
-                    JObject bound = rules.OfType<JObject>().FirstOrDefault(r => (string)r["buff"] == (string)attempt["effectBefore"]);
+                    JObject bound = boundEffect == null ? null : log.Rules.Skip(before)
+                        .Where(r => ReferenceEquals(r.Key.Buff, boundEffect)).Select(r => r.Value).FirstOrDefault();
                     attempt["boundRule"] = bound;
                     attempt["success"] = bound != null && (bool?)bound["success"] == true;
                     attempt["descendingAfter"] = product.FlyDescending(a);
