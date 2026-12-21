@@ -167,7 +167,7 @@ namespace KingmakerFlight.Core
             progressSpent += Math.Abs(observed - due) <= BalanceTolerance ? observed : due;
         }
 
-        public void Tick(float gameSeconds)
+        public void Tick(float gameSeconds, bool landingPress = false)
         {
             if (Finished || writing || !(gameSeconds > 0f)) return;
             if (TouchingDown) { ObserveTouchdown(); return; }
@@ -193,7 +193,9 @@ namespace KingmakerFlight.Core
                 if (Height >= controller.Limits.Minimum) Finish("landing blocked");
                 return;
             }
-            if (held) return;
+            // The landing price was rendered after the previous step. Keep it stable only
+            // for this order's press frame, after the ordinary ownership and budget checks.
+            if (held || (landingPress && CanRedirect)) return;
             elapsed += gameSeconds;
             double t = Math.Min(1d, elapsed / seconds);
             double eased = t * t * (3d - 2d * t);

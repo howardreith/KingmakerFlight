@@ -107,7 +107,7 @@ namespace KingmakerFlight.Native
                 try
                 {
                     if (interrupted) motion.Stop();
-                    if (!motion.Finished) motion.Tick(seconds);
+                    if (!motion.Finished) motion.Tick(seconds, KeepLandingPrice(unit));
                 }
                 catch (Exception exception)
                 {

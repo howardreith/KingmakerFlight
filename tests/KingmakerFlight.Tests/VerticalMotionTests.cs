@@ -231,6 +231,30 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void ControllerLandKeepsTheRenderedPriceForThePressFrame()
+        {
+            foreach (bool combat in new[] { true, false })
+            foreach (float from in new[] { 1f, 3f })
+            {
+                var f = new Flight(from, combat: combat);
+                f.Fly(4f - from);
+                var interrupted = f.Order;
+                interrupted.Tick(interrupted.Duration * .5f);
+                var rendered = f.Controls.Quote(f.Body, null, f.Context);
+                interrupted.Tick(1f / 60f, landingPress: true);
+                var actual = f.Controls.Quote(f.Body, null, f.Context);
+                Assert.True(PadDestinationInput.SameLanding(rendered, actual), "land price changed before reading Y");
+                float paid = interrupted.SpentSeconds;
+                interrupted.Transfer();
+                f.Fly(null);
+                f.Complete(60);
+                interrupted.Tick(1f);
+                Assert.Near(paid, interrupted.SpentSeconds, "never debit interrupted motion again");
+                Assert.True(f.Body.Grounded, "one touchdown");
+                Assert.Near(combat ? (from < 2f ? 4f : 3f) : 0f, (paid + f.Order.SpentSeconds) * f.Budget.Speed, "interrupted step plus landing");
+            }
+        }
+
         public static void AHeldPressFreezesOneClimbAndARefusedLandingPreservesTheOrder()
         {
             var f = new Flight(4f, 2f);

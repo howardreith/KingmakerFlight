@@ -80,12 +80,26 @@ namespace KingmakerFlight.Native
         private static bool PadOrdinary() => PointerModeDefault() && FlightInput.InOrdinaryPlay() && Application.isFocused
             && !ModManagerWindowOpen() && !FlightInput.TextFieldFocused() && !GamePad.Instance.CursorEnabled;
 
+        private static bool PadLandPressed()
+        {
+            if (!pad.CanLand || !PadOrdinary() || !PadContextMatches(padUnit)) return false;
+            var player = GamePad.Instance.Player;
+            return player.GetButtonDown((int)RewiredActionType.Func02) && !player.GetButtonDown((int)RewiredActionType.Decline);
+        }
+
+        // Rewired's Down state belongs to the whole frame. Look ahead before TickVertical
+        // changes the displayed price. Poll still owns input dispatch and final revalidation.
+        private static bool KeepLandingPrice(UnitEntityData unit)
+        {
+            if (!ReferenceEquals(padUnit, unit)) return false;
+            try { return GamepadFlightInput.DestinationLayer && PadLandPressed(); }
+            catch (System.Exception) { return false; } // loss of the input layer must not abort a flight
+        }
+
         private static bool ReadPadLanding(out UnitEntityData landing)
         {
             landing = null;
-            if (!pad.CanLand || !PadOrdinary() || !PadContextMatches(padUnit)) return false;
-            var player = GamePad.Instance.Player;
-            if (!player.GetButtonDown((int)RewiredActionType.Func02) || player.GetButtonDown((int)RewiredActionType.Decline)) return false;
+            if (!PadLandPressed()) return false;
             FlightQuote quote = FlightApi.Quote(padUnit, null);
             if (FlightPanel.PadLandingMatches(padUnit, quote)) landing = padUnit;
             else RefusePadLanding(quote);

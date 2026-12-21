@@ -3138,9 +3138,18 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
             sweep=0; stationary=1; reads=12; preview=$true; distance=3.5; allOrders=2; allRequests=2; miss=.1; travel=3.4; continuous=0; height=$target
         })
     }
+        foreach ($name in 'upLand','downLand') {
+            $at = if ($name -ceq 'upLand') { 3 } else { 2 }
+            Add-Member -InputObject $record.on -NotePropertyName $name -NotePropertyValue ([pscustomobject]@{
+                open=$true; launch=$true; command=$true; released=$true; from=2.5
+                shown=[pscustomobject]@{frame=7; height=$at}; press=[pscustomobject]@{frame=8; height=$at; game=1}
+                end=[pscustomobject]@{height=0; game=2}; path=(Pad-Samples 1 0)
+            })
+        }
     $valid = @(Get-DirectMovementProblems 's15-pad-open' $record)
     Assert-That ($valid.Count -eq 0) "synthetic controller control failed $valid"
     foreach ($change in @({ $bad.off.closed=$false }, { $bad.off.landing[0].height=0 }, { $bad.on.rise[0].entity=0 },
+            { $bad.on.upLand.press.height=3.1 }, { $bad.on.downLand.released=$false }, { $bad.on.upLand.shown.frame=8 },
         { $bad.on.target=2.37 }, { $bad.on.verticalMoves=1 }, { $bad.on.sweep=1 }, { $bad.on.stationary=2 }, { $bad.on.travel=0 },
         { $bad.on.allOrders=3 }, { $bad.on.continuous=1 }, { $bad.on.height=2 }, { $bad.tier='physical' })) {
         $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json

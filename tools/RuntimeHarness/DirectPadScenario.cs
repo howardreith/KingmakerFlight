@@ -122,6 +122,42 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["closed"] = !product.GamepadModeOpen && !product.GamepadLayerHeld;
                 cell["legs"] = product.AimLegCount;
                 Check("direct pad land: touchdown and layer released", LandedState(a) && (bool)cell["closed"], cell);
+                if (enabled && LandedState(a))
+                {
+                    foreach (bool up in new[] { true, false })
+                    {
+                        var row = new JObject { ["input"] = "injected Func02 during a timed key order" };
+                        cell[up ? "upLand" : "downLand"] = row;
+                        row["launch"] = product.KeyCommand("ascend");
+                        yield return Seconds(1f);
+                        row["setup"] = product.TrySetAltitude(a, 2.5f);
+                        yield return VirtualPad.Hold(PadOpen, .8f);
+                        yield return Frames(6);
+                        var start = GroundOf(a);
+                        row["from"] = a.FlyHeight;
+                        row["open"] = product.GamepadModeOpen;
+                        row["command"] = product.KeyCommand(up ? "ascend" : "descend");
+                        float limit = Time.realtimeSinceStartup + 3f;
+                        do { yield return new WaitForEndOfFrame(); }
+                        while (Time.realtimeSinceStartup < limit && Mathf.Abs(a.FlyHeight - 2.5f) < .32f);
+                        float atPress = a.FlyHeight;
+                        row["shown"] = SampleHeight(a, start);
+                        VirtualPad.BeginHold((int)RewiredActionType.Func02);
+                        yield return new WaitForEndOfFrame();
+                        VirtualPad.EndHold();
+                        row["press"] = SampleHeight(a, start);
+                        row["feedback"] = product.PlayerMessage;
+                        yield return PadVerticalSamples(a, start, row, "path", clip);
+                        row["end"] = SampleHeight(a, start);
+                        if (product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
+                        yield return Frames(6);
+                        bool ok = Mathf.Abs(atPress - 2.5f) > .3f && Mathf.Abs(atPress - 2.5f) < .95f
+                            && (bool)row["open"] && LandedState(a) && !product.GamepadLayerHeld && product.AimLegCount == 0;
+                        row["released"] = ok;
+                        Check("direct pad moving Land: " + (up ? "climb" : "descent"), ok, row);
+                        if (!ok) yield break;
+                    }
+                }
             }
             data["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "direct-pad.gif"));
             Check("direct pad recording: injected buttons and stick", clip.Failure == null && (long)data["bytes"] > 0, data);

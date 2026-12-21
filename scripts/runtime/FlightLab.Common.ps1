@@ -3958,6 +3958,22 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     (Read-FlightNumber $cell 'continuous') -ne 0 -or [math]::Abs((Read-FlightNumber $cell 'height')-$target) -ge .001) {
                     throw 'no level stick order or unexpected search'
                 }
+                foreach ($name in 'upLand','downLand') {
+                    $trial = Get-RawProperty $cell $name
+                    $at = Read-FlightNumber $trial.shown 'height'
+                    $sign = if ($name -ceq 'upLand') { 1 } else { -1 }
+                    $advance = $sign * ($at - 2.5)
+                    foreach ($flag in 'open','launch','command','released') {
+                        $value = Get-RawProperty $trial $flag
+                        if ($value -isnot [bool] -or !$value) { throw "missing moving Land $flag" }
+                    }
+                    if ($advance -lt .3 -or $advance -ge .95 -or [math]::Abs((Read-FlightNumber $trial 'from') - 2.5) -gt .001 -or
+                        (Read-FlightNumber $trial.press 'frame') -ne (Read-FlightNumber $trial.shown 'frame') + 1 -or
+                        [math]::Abs((Read-FlightNumber $trial.press 'height') - $at) -gt .001 -or
+                        (Read-FlightNumber $trial.end 'game') -le (Read-FlightNumber $trial.press 'game') -or
+                        (Read-FlightNumber $trial.end 'height') -ne 0 -or
+                        !(Test-FlightFrameRange (Get-SpellArray $trial 'path') $at 0)) { throw "no moving Land $name" }
+                }
             }
             return
         }
