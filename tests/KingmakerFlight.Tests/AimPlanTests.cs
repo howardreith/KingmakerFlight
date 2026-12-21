@@ -9,15 +9,20 @@ namespace KingmakerFlight.Tests
     {
         private static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
 
-        public static void VerticalMotionStepsWholeMetresAfterADeadZone()
+        public static void VerticalMotionIsContinuousAndResolutionAware()
         {
-            Assert.Equal(3f, AimGesture.TargetHeight(3f, 0f, Limits), "no motion");
-            Assert.Equal(3f, AimGesture.TargetHeight(3f, 12f, Limits), "inside the dead zone");
-            Assert.Equal(3f, AimGesture.TargetHeight(3f, -11f, Limits), "inside the dead zone, down");
-            Assert.Equal(4f, AimGesture.TargetHeight(3f, 13f, Limits), "just past it: one metre up");
-            Assert.Equal(4f, AimGesture.TargetHeight(3f, 51f, Limits), "still one metre (stable steps)");
-            Assert.Equal(5f, AimGesture.TargetHeight(3f, 53f, Limits), "two metres");
-            Assert.Equal(2f, AimGesture.TargetHeight(3f, -13f, Limits), "down lowers");
+            Assert.Equal(3f, AimGesture.TargetHeight(3f, 5f, Limits), "dead zone");
+            Assert.Equal(3f, AimGesture.TargetHeight(3f, -5f, Limits), "down dead zone");
+            Assert.Near(3f + 1f / 60, AimGesture.TargetHeight(3f, 6f, Limits), "first pixel");
+            foreach (float height in new[] { 1.37f, 2.65f, 4.20f })
+            foreach (float lines in new[] { 720f, 1080f, 2160f })
+            {
+                float pixels = (height * 60f + 5f) * lines / 1080f;
+                float motion = AimGesture.Advance(0, pixels, lines / 2, lines, 0, 0.5f, Limits);
+                Assert.Near(height + 0.5f, AimGesture.TargetHeight(0.5f, motion, Limits), "scale");
+                Assert.Near(height, AimGesture.TargetHeight(0.5f, motion - 30, Limits), "no rounding");
+            }
+            Assert.Near(1.37f, AimGesture.TargetHeight(2.65f, -81.8f, Limits), "fractional descent");
         }
 
         public static void TheTargetStaysWithinTheAltitudeLimits()
@@ -36,24 +41,20 @@ namespace KingmakerFlight.Tests
 
         public static void APointPinnedNearTheTopEdgeStillReachesTheCeiling()
         {
-            // The owner review's example: a 1080 px screen, Ctrl down at y = 1000 while flying at 3 m. The pointer can rise
-            // only to y = 1079: 79 px, which is two steps (5 m).
             float offset = AimGesture.Advance(0f, 79f, 1079f, 1080f, 0f, 3f, Limits);
-            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "the pointer's own travel reaches 5 m");
-            // Pushed against the top edge, the motion keeps accumulating: the ceiling is reached, and no farther.
-            offset = Hold(offset, 1079f, 1080f, 3f, 3f);
+            Assert.Near(3f + 74f / 60f, AimGesture.TargetHeight(3f, offset, Limits), "edge");
+            offset = Hold(offset, 1079f, 1080f, 3f, 4f);
             Assert.Equal(9f, AimGesture.TargetHeight(3f, offset, Limits), "held at the top edge: 9 m");
             // Moving back down responds at once: the motion never ran past the ceiling's reach.
             float back = AimGesture.Advance(offset, -20f, 1059f, 1080f, 1f / 60f, 3f, Limits);
-            Assert.Equal(8f, AimGesture.TargetHeight(3f, back, Limits), "20 px back down: one metre lower at once");
+            Assert.Near(9f - 20f / 60, AimGesture.TargetHeight(3f, back, Limits), "no stored overrun");
         }
 
         public static void APointPinnedNearTheBottomEdgeStillReachesTheLowestHeight()
         {
-            // Ctrl down at y = 60 while flying at 9 m: the pointer can fall only 60 px (two steps, 7 m).
             float offset = AimGesture.Advance(0f, -60f, 0f, 1080f, 0f, 9f, Limits);
-            Assert.Equal(7f, AimGesture.TargetHeight(9f, offset, Limits), "the pointer's own travel reaches 7 m");
-            offset = Hold(offset, 0f, 1080f, 9f, 5f);
+            Assert.Near(9f - 55f / 60, AimGesture.TargetHeight(9f, offset, Limits), "down");
+            offset = Hold(offset, 0f, 1080f, 9f, 6f);
             Assert.Equal(0.5f, AimGesture.TargetHeight(9f, offset, Limits), "held at the bottom edge: the lowest airborne height");
         }
 
@@ -62,7 +63,7 @@ namespace KingmakerFlight.Tests
             float offset = AimGesture.Advance(0f, 53f, 353f, 1080f, 1f / 60f, 3f, Limits);
             Assert.Equal(53f, offset, "the pointer's motion, as before");
             Assert.Equal(53f, Hold(offset, 353f, 1080f, 3f, 5f), "holding still in mid-screen changes nothing");
-            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "two steps");
+            Assert.Near(3.8f, AimGesture.TargetHeight(3f, offset, Limits), "fraction");
             // A long frame never jumps: the edge's push is capped at a tenth of a second per frame.
             float jump = AimGesture.Advance(0f, 0f, 1079f, 1080f, 5f, 3f, Limits);
             Assert.True(jump <= 8.01f, "one long frame at the edge adds at most 8 px: " + jump);

@@ -75,11 +75,35 @@ namespace KingmakerFlight.Core
         public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>
             floor && !ui && !shift && !nativeStep;
 
-        public static int WheelSteps(float delta) => delta == 0f ? 0 :
-            Math.Sign(delta) * Math.Max(1, (int)Math.Round(Math.Abs(delta), MidpointRounding.AwayFromZero));
+        public bool Pinned { get; private set; }
+        private float initial, lastY, offset;
+        public float Offset => offset;
 
-        public static bool HeightWheel(bool ctrl, int steps, bool floor, bool ui, bool shift) =>
-            ctrl && steps != 0 && floor && !ui && !shift;
+        public void Pin(float current, float x, float y)
+        {
+            initial = Explicit ? Height : current;
+            Height = initial;
+            Explicit = Pinned = sampled = true;
+            pointerX = x;
+            pointerY = lastY = y;
+            offset = 0;
+        }
+
+        public void Adjust(float y, float screenHeight, float seconds, AltitudeLimits limits)
+        {
+            if (!Pinned) return;
+            offset = AimGesture.Advance(offset, y - lastY, y, screenHeight, seconds, initial, limits);
+            lastY = y;
+            Height = AimGesture.TargetHeight(initial, offset, limits);
+        }
+
+        public void Release(float x, float y)
+        {
+            Pinned = false;
+            pointerX = x;
+            pointerY = y;
+            sampled = true;
+        }
 
         public bool OwnsCancel(bool pending) => Explicit || pending;
         public bool AcceptsEnter(bool shownAllowed, bool editedThisPoll) => Explicit && shownAllowed && !editedThisPoll;

@@ -129,14 +129,21 @@ namespace KingmakerFlight.Tests
             Assert.True(!DestinationPlan.WorldMove(true, false, false, true), "step mode without Shift");
         }
 
-        public static void PlainWheelAndUIWheelKeepTheirOriginalOwner()
+        public static void CtrlPinsThenReleaseMotionRetargetsWithoutDroppingTheFraction()
         {
-            Assert.True(DestinationPlan.WheelSteps(0.25f) == 1 && DestinationPlan.WheelSteps(-0.25f) == -1 && DestinationPlan.WheelSteps(2f) == 2, "fractional wheel input and batched detents");
-            Assert.True(DestinationPlan.HeightWheel(true, -1, true, false, false), "Ctrl wheel on a ground destination");
-            Assert.True(!DestinationPlan.HeightWheel(false, 1, true, false, false), "plain wheel zoom");
-            Assert.True(!DestinationPlan.HeightWheel(true, 1, true, true, false), "toolbar scrolling");
-            Assert.True(!DestinationPlan.HeightWheel(true, 1, false, false, false), "non-movement target");
-            Assert.True(!DestinationPlan.HeightWheel(true, 1, true, false, true), "Shift retains its native meaning");
+            var plan = new DestinationPlan(1.37f);
+            var bounds = new AltitudeLimits(0.5f, 9f);
+            plan.Pin(1.37f, 200, 300);
+            plan.Adjust(381.8f, 1080, 0.016f, bounds);
+            Assert.Near(2.65f, plan.Height, "continuous");
+            plan.Release(303, 382);
+            Assert.True(!plan.TrackPointer(true, 304, 384, false), "release jitter");
+            Assert.True(plan.TrackPointer(true, 320, 384, false), "move under pointer");
+            plan.Pin(1.40f, 320, 384);
+            plan.Adjust(482, 1080, 0.016f, bounds);
+            Assert.Near(4.2f, plan.Height, "refinement starts at edit");
+            plan.EditHeight(1.37f, -1, bounds);
+            Assert.Near(3.2f, plan.Height, "keyboard retains fraction");
         }
 
         public static void AConsumedPressSurvivesPlanTeardownUntilItsReleaseFrameEnds()

@@ -84,8 +84,8 @@ namespace KingmakerFlight.Native
                 // The mouse gesture is named in the line of the character it would aim for, and while aiming the readout
                 // says how to finish or cancel. (These hints were drawn above the game's bar and lay across its
                 // turn-based movement and action bar: owner review of Sprint 06.)
-                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + (keyHints && FlightAim.DestinationMode && FlightAim.AimsFor(unit)
-                    ? "(PgUp/PgDn preview · Ctrl + wheel height · End land)" : AimGesture.ReadoutKeys(FlightAim.AimsFor(unit))));
+                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.00") + " m  " + (keyHints && FlightAim.DestinationMode && FlightAim.AimsFor(unit)
+                    ? "(PgUp/PgDn preview · Ctrl + mouse height · End land)" : AimGesture.ReadoutKeys(FlightAim.AimsFor(unit))));
             }
 
             if (keyHints && FlightAim.AwaitingRoute)
@@ -94,7 +94,7 @@ namespace KingmakerFlight.Native
             }
             else if (keyHints && FlightAim.DestinationMode && FlightAim.Aiming)
             {
-                lines.Add(FlightAim.DestinationExplicit ? "Click or Enter to fly · Esc to cancel" : "Click to fly · Ctrl + wheel to set height");
+                lines.Add(FlightAim.DestinationExplicit ? "Click or Enter to fly · Esc to cancel" : "Click to fly · Ctrl + mouse to set height");
             }
             else if (keyHints && FlightAim.Aiming)
             {

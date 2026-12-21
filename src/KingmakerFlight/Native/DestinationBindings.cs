@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Linq;
 using Harmony12;
 using Kingmaker.UI;
-using Kingmaker.View;
 using UnityEngine.EventSystems;
 
 namespace KingmakerFlight.Native
@@ -24,7 +23,6 @@ namespace KingmakerFlight.Native
                 harmony = HarmonyInstance.Create(id);
                 Hook(typeof(KeyboardAccess.Binding), "InputMatched", nameof(BindingPrefix));
                 Hook(typeof(StandaloneInputModule), "SendSubmitEventToSelectedObject", nameof(SubmitPrefix));
-                Hook(typeof(CameraZoom), "UpdateInputFromMouse", nameof(ZoomPrefix));
                 Ready = true;
             }
             catch (Exception ex)
@@ -65,6 +63,5 @@ namespace KingmakerFlight.Native
 
         private static bool SubmitPrefix() => !FlightAim.OwnsDestinationSubmit();
 
-        private static bool ZoomPrefix() => !FlightAim.OwnsDestinationWheel();
     }
 }

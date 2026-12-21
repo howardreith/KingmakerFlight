@@ -4,18 +4,11 @@ using System.Linq;
 
 namespace KingmakerFlight.Core
 {
-    /// <summary>
-    /// The mouse gesture's height rule (Sprint 05): while the modifier is held, vertical pointer motion from where it went
-    /// down changes the target height in whole-metre steps from the flyer's height, after a small dead zone, within the
-    /// altitude limits. Up raises, down lowers. Ground level is not a target: landing stays the explicit Land command.
-    /// </summary>
+    /// <summary>Continuous vertical motion in pixels normalized to a 1080-line display.</summary>
     public static class AimGesture
     {
-        /// <summary>Pixels of vertical motion ignored before the first step.</summary>
-        public const float DeadZonePixels = 12f;
-
-        /// <summary>Pixels of vertical motion per metre of height after the dead zone.</summary>
-        public const float PixelsPerMetre = 40f;
+        public const float DeadZonePixels = 5f;
+        public const float PixelsPerMetre = 60f;
 
         /// <summary>
         /// The key held for the gesture, as the hints name it. Ctrl, by the owner's decision in the Sprint 06 review: the
@@ -31,13 +24,8 @@ namespace KingmakerFlight.Core
         /// </summary>
         public const string Hint = "Aiming: move the mouse up or down for height (hold it at the screen's top or bottom edge to keep going)";
 
-        public const string HintConfirm = "Click to fly · Release " + Modifier + " or press Esc to cancel";
-
-        /// <summary>
-        /// The readout's line while a click waits for its route to be checked again: releasing Ctrl no longer cancels
-        /// then (the pointer is the game's again), Escape still does.
-        /// </summary>
-        public const string HintWaiting = "Flight order: checking the route... · Esc to cancel";
+        public const string HintConfirm = "Click to fly · Release Ctrl to keep height · Esc to cancel";
+        public const string HintWaiting = "Esc to cancel";
 
         /// <summary>What the readout's line for a flying character adds when the gesture would aim for it.</summary>
         public const string SelectedHint = Modifier + " + mouse to aim";
@@ -48,11 +36,8 @@ namespace KingmakerFlight.Core
         /// <summary>A pointer this close (pixels) to the screen's top or bottom edge is pushed against it.</summary>
         public const float EdgePixels = 3f;
 
-        /// <summary>While the pointer is pushed against an edge, the motion keeps accumulating at this rate (two metres of height a second).</summary>
         public const float EdgePixelsPerSecond = 80f;
-
-        /// <summary>The motion (pixels) that reaches <paramref name="steps"/> whole-metre steps, plus a pixel.</summary>
-        private static float Reach(int steps) => steps <= 0 ? DeadZonePixels : DeadZonePixels + PixelsPerMetre * (steps - 1) + 1f;
+        public static float Scale(float screenHeight) => screenHeight > 0 ? 1080f / screenHeight : 1f;
 
         /// <summary>
         /// The gesture's accumulated vertical motion after one frame. The pointer's own motion is added; while the pointer is
@@ -62,7 +47,7 @@ namespace KingmakerFlight.Core
         /// </summary>
         public static float Advance(float offsetPixels, float pointerDeltaPixels, float pointerY, float screenHeight, float seconds, float startHeight, AltitudeLimits limits)
         {
-            float next = offsetPixels + pointerDeltaPixels;
+            float next = offsetPixels + pointerDeltaPixels * Scale(screenHeight);
             if (screenHeight > 0f && seconds > 0f)
             {
                 float push = EdgePixelsPerSecond * Math.Min(seconds, 0.1f);
@@ -70,20 +55,20 @@ namespace KingmakerFlight.Core
                 else if (pointerY <= EdgePixels) next -= push;
             }
 
-            float up = Reach((int)Math.Ceiling(Math.Max(0f, limits.Maximum - startHeight)));
-            float down = Reach((int)Math.Ceiling(Math.Max(0f, startHeight - limits.Minimum)));
+            float up = DeadZonePixels + PixelsPerMetre * Math.Max(0f, limits.Maximum - startHeight);
+            float down = DeadZonePixels + PixelsPerMetre * Math.Max(0f, startHeight - limits.Minimum);
             return Math.Max(-down, Math.Min(up, next));
         }
 
         /// <summary>
         /// The target height for a vertical pointer motion of <paramref name="deltaPixels"/> (positive: up) since the modifier
-        /// went down, starting from <paramref name="startHeight"/>: whole-metre steps, clamped to the limits.
+        /// went down, starting from <paramref name="startHeight"/>: continuous metres, clamped to the limits.
         /// </summary>
         public static float TargetHeight(float startHeight, float deltaPixels, AltitudeLimits limits)
         {
             float magnitude = Math.Abs(deltaPixels);
-            int steps = magnitude <= DeadZonePixels ? 0 : (int)Math.Floor((magnitude - DeadZonePixels) / PixelsPerMetre) + 1;
-            float target = startHeight + Math.Sign(deltaPixels) * steps;
+            float metres = Math.Max(0f, magnitude - DeadZonePixels) / PixelsPerMetre;
+            float target = startHeight + Math.Sign(deltaPixels) * metres;
             return Math.Max(limits.Minimum, Math.Min(limits.Maximum, target));
         }
     }
@@ -964,7 +949,7 @@ namespace KingmakerFlight.Core
             string height = quote.ToHeight.ToString("0.0") + " m";
             if (quote.Unsettled)
             {
-                string hint = destination ? "current height · PageUp / PageDown or Ctrl + wheel to adjust" : CurrentHeightHint;
+                string hint = destination ? "current height · PageUp / PageDown or Ctrl + mouse to adjust" : CurrentHeightHint;
                 return height + " · " + (quote.Refusal == NothingToDo ? hint : quote.Refusal);
             }
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
