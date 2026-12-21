@@ -120,6 +120,8 @@ namespace KingmakerFlight.RuntimeHarness
         public string[] FlySpellUnlisted => (string[])Static("FlySpellUnlisted");
 
         public string FlySpellAbilityGuid => (string)Static("FlySpellAbilityGuid");
+        public string MassFlyStatus => (string)Static("MassFlyStatus");
+        public string MassFlyGuid => (string)Static("MassFlyGuid");
 
         public string FlySpellHooks => (string)Static("FlySpellHooks");
 

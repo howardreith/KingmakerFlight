@@ -3121,6 +3121,59 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+Test-Case 'Sprint 15 checks each real cast receipt against its resources, sibling bindings and loss samples' {
+    param($lab)
+    $ability = 'e0b0e5601bd3402fb2025ba9935c2fb6'
+    $learn = [pscustomobject]@{ selected=$true; listLevel=7; massChoices=@($ability) }
+    $record = [pscustomobject]@{
+        provider=$false; baseline=$false; override=$false; prepared=$true; cancelActed=$false; request='requested'
+        ability=$ability; action='Standard'; targets='Ally'; radius=30; range='Close'; wizard=@($learn); sorcerer=@($learn)
+        level=13; spontaneousLevel=14; spontaneousUses=2; before=1; afterCancel=1; after=0; result='Success'; initialEffects=0; cancelEffects=0
+        actors=@('a','b'); caster='w'; excluded='c'; excludedMetres=15; recipients=@(); steps=@()
+        loss=@(@(1,1.5,3.5,$false,$false),@(2,1,3,$true,$true),@(3,0,0,$false,$false))
+        afterA=0; afterB=0; barA=$null; barB=$null; shortened=$true
+    }
+    foreach ($i in 0,1) {
+        $id = $record.actors[$i]
+        $record.recipients += [pscustomobject]@{ id=$id; owner=$id; ability=$ability; caster='w'; level=13; instance=($i+1)
+            seconds=7799; end=8000; stacking='Replace'; buff='4b06cfe9f2484ec0973658834ffd4a2c'; active=$true; spell=$true
+            dispel=$true; grounded=$true; recognized=$true; bar='Fly'; x=($i*2); y=0; z=0 }
+    }
+    foreach ($i in 0..3) {
+        $record.steps += [pscustomobject]@{ id=@('a','b','a','a')[$i]; click=@('a|TakeOff|','b|TakeOff|','a|Land|','a|TakeOff|')[$i]
+            a=@(1.5,1.5,0,1.5)[$i]; b=@(0,3.5,3.5,3.5)[$i]; bound0=@(1,1,0,1)[$i]; bound1=@(0,2,2,2)[$i]; bar0='Fly'; bar1='Fly' }
+    }
+    $valid = @(Get-SharedCastProblems 's15-mass-open' $record $false)
+    Assert-That ($valid.Count -eq 0) "synthetic control failed $valid"
+    foreach ($change in @({ $bad.after=-1 }, { $bad.steps[1].b=1.5 }, { $bad.steps[2].a=1.5 }, { $bad.recipients[1].owner='a' },
+        { $bad.recipients[1].seconds=0 }, { $bad.steps[3].bound0=9 }, { $bad.recipients=$bad.recipients[0..0] },
+        { $bad.loss[1][4]=$false }, { $bad.recipients[0].x=-7.2 }, { $bad.afterCancel=0 }, { $bad.recipients[0].instance=2 })) {
+        $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-SharedCastProblems 's15-mass-open' $bad $false).Count -gt 0) "accepted $change"
+    }
+    $record.provider = $true
+    $record.ability = 'fc8b00640b5d409abce2f12678e9a9ac'
+    $learn.massChoices = @($record.ability)
+    foreach ($u in $record.recipients) { $u.ability=$record.ability; $u.buff='bc91b41bb7ff4e7b886dc96c171dd5fb' }
+    $record.loss = @(@(1,1.5,3.5,$false,$false),@(2,1,3.5,$true,$false),@(3,0,3.5,$false,$false))
+    $record.afterB = 2
+    $record.barB = 'Fly'
+    $rule = [pscustomobject]@{ resolved=$true; success=$true; instance=1; target='a'; initiator='w' }
+    Add-Member -InputObject $record -NotePropertyName attempts -NotePropertyValue @([pscustomobject]@{ boundRule=$rule })
+    $valid = @(Get-SharedCastProblems 's15-mass-dispel-open' $record $true)
+    Assert-That ($valid.Count -eq 0) "synthetic provider failed $valid"
+    $rule.instance = 2
+    Assert-That (@(Get-SharedCastProblems 's15-mass-dispel-open' $record $true).Count -gt 0) 'accepted a dispel of B'
+    $record.request = $null
+    $record.baseline = $true
+    foreach ($u in $record.recipients) { $u.bar=$null; $u.recognized=$false }
+    $valid = @(Get-SharedCastProblems 's15-mass-baseline-open' $record $true)
+    Assert-That ($valid.Count -eq 0) "synthetic baseline failed $valid"
+    $record.recipients[0].recognized = $true
+    Assert-That (@(Get-SharedCastProblems 's15-mass-baseline-open' $record $true).Count -gt 0) 'credited a baseline that grants flight'
+}
+
     Test-Case 'Sprint 15 reads different bodies and views and requires a rendered change of posture' {
         param($lab)
         $record = [pscustomobject]@{ takes = @(); castBytes = 555; sawCast = $true; castWhileAirborne = 'Success' }

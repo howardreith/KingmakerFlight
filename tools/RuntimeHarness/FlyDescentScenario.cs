@@ -59,7 +59,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
-        private static Buff FlyBuffOn(UnitEntityData unit) => unit.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.AssetGuid == FlightFlyBuffGuid || b.Blueprint.AssetGuid == CotwFlyBuffGuid);
+        private static Buff FlyBuffOn(UnitEntityData unit) => unit.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.AssetGuid == FlightFlyBuffGuid || b.Blueprint.AssetGuid == CotwFlyBuffGuid || b.Blueprint.AssetGuid == OwnMassBuff);
 
         /// <summary>
         /// An effect instance's identity: blueprint name and instance hash, the form of the product's effect lines (their
@@ -468,6 +468,7 @@ namespace KingmakerFlight.RuntimeHarness
                     Rules.Add(new KeyValuePair<RuleDispelMagic, JObject>(evt, new JObject
                     {
                         ["frame"] = Time.frameCount, ["initiator"] = evt.Initiator?.UniqueId, ["target"] = evt.Target?.UniqueId,
+                        ["instance"] = InstanceOfEffect(evt.Buff),
                         ["buff"] = TokenOf(evt.Buff), ["check"] = evt.Check.ToString(), ["resolved"] = false,
                     }));
                 }

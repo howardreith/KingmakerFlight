@@ -2795,7 +2795,7 @@ function Get-FlyPairProblems([string] $Scenario, $Trial) {
 }
 
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
-    if (($Scenario -cnotlike 's13-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+    if (($Scenario -cnotlike 's13-*' -and $Scenario -cnotlike 's15-mass-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
     $p = @()
     $choice = Get-RawProperty $Result 'playerOption'
@@ -3651,6 +3651,109 @@ function Get-FlyCrossingProblems($Result) {
             }
         }
     }
+}
+
+function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
+    function Number($Row, [string] $Key) {
+        $v = Get-RawProperty $Row $Key
+        if (($v -isnot [int] -and $v -isnot [long] -and $v -isnot [single] -and $v -isnot [double] -and $v -isnot [decimal]) -or
+            [double]::IsNaN($v) -or [double]::IsInfinity($v)) { throw "missing or invalid $Key" }
+        return $v
+    }
+    function Require-Flag($Row, [string] $Key, [bool] $Expected) {
+        $v = Get-RawProperty $Row $Key
+        if ($v -isnot [bool] -or $v -ne $Expected) { throw "wrong $Key" }
+    }
+    try {
+        $baseline = $Scenario -ceq 's15-mass-baseline-open'
+        $dispel = $Scenario -ceq 's15-mass-dispel-open'
+        $ability = if ($Provider) { 'fc8b00640b5d409abce2f12678e9a9ac' } else { 'e0b0e5601bd3402fb2025ba9935c2fb6' }
+        $buff = if ($Provider) { 'bc91b41bb7ff4e7b886dc96c171dd5fb' } else { '4b06cfe9f2484ec0973658834ffd4a2c' }
+        Require-Flag $Record 'provider' $Provider
+        Require-Flag $Record 'baseline' $baseline
+        Require-Flag $Record 'override' $false
+        Require-Flag $Record 'prepared' $true
+        Require-Flag $Record 'cancelActed' $false
+        if ($baseline) {
+            if (!$Provider -or $null -ne $Record.request) { throw 'provider baseline must not request integration' }
+        } elseif ($Record.request -cne 'requested') { throw 'missing isolated experiment request' }
+        if ($Record.ability -cne $ability -or $Record.action -cne 'Standard' -or $Record.targets -cne 'Ally' -or
+            (Number $Record 'radius') -ne 30 -or $Record.range -cne 'Close') { throw 'wrong graph' }
+        foreach ($book in 'wizard','sorcerer') {
+            $levels = Get-SpellArray $Record $book
+            $last = $levels[-1]
+            Require-Flag $last 'selected' $true
+            if ((Number $last 'listLevel') -ne 7 -or ((Get-SpellArray $last 'massChoices') -join ',') -cne $ability) { throw "wrong $book offer" }
+        }
+        if ((Number $Record 'level') -ne 13 -or (Number $Record 'spontaneousLevel') -ne 14 -or
+            (Number $Record 'spontaneousUses') -lt 1 -or (Number $Record 'before') -ne 1 -or
+            (Number $Record 'afterCancel') -ne 1 -or (Number $Record 'after') -ne 0 -or $Record.result -cne 'Success' -or
+            (Number $Record 'initialEffects') -ne 0 -or (Number $Record 'cancelEffects') -ne 0) { throw 'cast or cancellation resource mismatch' }
+        $actors = Get-SpellArray $Record 'actors'
+        $all = Get-SpellArray $Record 'recipients'
+        if ($actors.Count -ne 2 -or !$actors[0] -or !$actors[1] -or $actors[0] -eq $actors[1] -or
+            !$Record.caster -or !$Record.excluded -or $Record.caster -eq $Record.excluded -or (Number $Record 'excludedMetres') -le 10 -or
+            $all.Count -lt 2 -or (!$Provider -and $all.Count -gt 13)) { throw 'missing actors, exclusion or recipients' }
+        $seen = @{}
+        $instances = @()
+        foreach ($u in $all) {
+            $id = $u.id
+            $instance = Number $u 'instance'
+            $seconds = Number $u 'seconds'
+            if (!$id -or $seen.ContainsKey($id) -or $instance -le 0 -or $instances -contains $instance -or $id -eq $Record.excluded -or
+                $u.owner -cne $id -or $u.ability -cne $ability -or $u.buff -cne $buff -or $u.caster -cne $Record.caster -or
+                (Number $u 'level') -ne 13 -or (Number $u 'end') -le 0 -or $seconds -le 7780 -or $seconds -gt 7800 -or
+                !$u.stacking -or [bool]$u.bar -eq $baseline) { throw 'wrong recipient, spell clock or binding' }
+            foreach ($key in 'active','spell','dispel','grounded') { Require-Flag $u $key $true }
+            Require-Flag $u 'recognized' (!$baseline)
+            if (!$Provider) {
+                foreach ($v in (@($seen.Values) + @([pscustomobject]@{ x=0; y=0; z=0 }))) {
+                    $square = 0
+                    foreach ($axis in 'x','y','z') { $square += [math]::Pow(([double](Number $u $axis) - (Number $v $axis)), 2) }
+                    if ($square -gt [math]::Pow(9.144, 2)) { throw 'outside standalone spacing' }
+                }
+            }
+            $seen[$id] = $u
+            $instances += $instance
+        }
+        foreach ($id in $actors) { if (!$seen.ContainsKey($id)) { throw 'missing flyer' } }
+        if ($baseline) { return }
+        $steps = Get-SpellArray $Record 'steps'
+        if ($steps.Count -ne 4) { throw 'missing independent play' }
+        for ($i = 0; $i -lt 4; $i++) {
+            $s = $steps[$i]
+            $kind = if ($i -eq 2) { 'Land' } else { 'TakeOff' }
+            if ($s.id -cne $actors[@(0,1,0,0)[$i]] -or $s.click -cnotlike "*|$kind|*" -or !$s.bar0 -or !$s.bar1) { throw 'wrong bar or command' }
+            foreach ($j in 0,1) {
+                $h = if ($j -eq 0) { @(1.5,1.5,0,1.5)[$i] } else { @(0,3.5,3.5,3.5)[$i] }
+                $binding = if ($h -gt 0) { $seen[$actors[$j]].instance } else { 0 }
+                if ([math]::Abs((Number $s @('a','b')[$j]) - $h) -ge .001 -or (Number $s "bound$j") -ne $binding) { throw 'wrong height or substituted effect' }
+            }
+        }
+        $loss = Get-SpellArray $Record 'loss'
+        if ($loss.Count -lt 3 -or (Number $Record 'afterA') -ne 0 -or $null -ne $Record.barA) { throw 'failed source loss' }
+        $midA = $midB = $false
+        $frame = -1
+        foreach ($sample in $loss) {
+            if ($sample.Count -ne 5 -or $sample[0] -le $frame -or $sample[3] -isnot [bool] -or $sample[4] -isnot [bool]) { throw 'invalid loss sample' }
+            $frame = $sample[0]
+            if ($sample[3] -and $sample[1] -gt 0 -and $sample[1] -lt 1.49) { $midA = $true }
+            if ($sample[4] -and $sample[2] -gt 0 -and $sample[2] -lt 3.49) { $midB = $true }
+            if ($dispel -and ([math]::Abs($sample[2] - 3.5) -ge .001 -or $sample[4])) { throw 'selective dispel disturbed sibling' }
+        }
+        if (!$midA -or $loss[-1][1] -ne 0) { throw 'missing A descent' }
+        if ($dispel) {
+            $attempts = Get-SpellArray $Record 'attempts'
+            $rule = $attempts[-1].boundRule
+            Require-Flag $rule 'resolved' $true
+            Require-Flag $rule 'success' $true
+            if ($rule.target -cne $actors[0] -or $rule.initiator -cne $Record.caster -or (Number $rule 'instance') -ne $seen[$actors[0]].instance -or
+                (Number $Record 'afterB') -ne $seen[$actors[1]].instance -or !$Record.barB) { throw 'wrong dispelled effect or sibling' }
+        } else {
+            Require-Flag $Record 'shortened' $true
+            if (!$midB -or $loss[-1][2] -ne 0 -or (Number $Record 'afterB') -ne 0 -or $null -ne $Record.barB) { throw 'missing B descent' }
+        }
+    } catch { "Sprint 15 shared cast: $($_.Exception.Message)" }
 }
 
 # Read the numbers back from each Sprint 15 run. Missing/null data and strings
@@ -4954,6 +5057,23 @@ $script:RequiredChecks = @{
         'aim steady film:' = 1
         'aim steady invalid:' = 1
     }
+    's15-mass-baseline-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+    }
+    's15-mass-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
+    }
+    's15-mass-dispel-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
+    }
     's15-pose-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -6105,7 +6225,11 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
-            if ($Scenario -like 's15-*') {
+            if ($Scenario -clike 's15-mass-*') {
+                $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
+                $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
+            }
+            elseif ($Scenario -like 's15-*') {
                 $stage = if ($Scenario -ceq 's15-pose-open') { 'direct-pose' } elseif ($Scenario -ceq 's15-formation-open') { 'formation' } elseif ($Scenario -clike 's15-turn-*') { 'direct-turn' } else { 'direct' }
                 $problems += @(Get-DirectMovementProblems $Scenario (Get-StageRecord $Result $stage))
             }
