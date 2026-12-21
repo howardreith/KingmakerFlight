@@ -1,6 +1,6 @@
 # The Fly spell
 
-**Sprint 14, isolated experiment.** See the [current rules](#flights-own-fly-in-ordinary-play-sprint-14), [correction results](evidence/s14/CORRECTIONS.md) and [practice](evidence/s14/PRACTICE-4.md). Keep a separate save before learning. A standalone character needs Flight installed even when grounded and the option is off. The Stage A registration table below describes the earlier lab build.
+**Sprint 14, isolated experiment.** See the [current rules](#flights-own-fly-in-ordinary-play-sprint-14), [candidate 5 results](evidence/s14/F4.md) and [level-up practice](evidence/s14/PRACTICE-5.md). The [candidate 4 flight practice](evidence/s14/PRACTICE-4.md) uses its own build and saves. Keep a separate save before learning. A character who learns standalone Fly needs Flight installed even when grounded and the option is off. The Stage A registration table below describes the earlier lab build.
 
 The goal is a character without Wings flying because a caster gave them *Fly*. This page records the rules Flight implements and where they come from, how the spell reaches a character, and what removing Flight does to a save that holds it. Sprint 13 is built in four dependent drafts:
 
@@ -116,7 +116,9 @@ The option is off by default, saved with the mod's other options, and can be cha
 
 **Disabling Flight in Unity Mod Manager.** With everyone grounded, disabling Flight withdraws its own Fly from new level-up choices while keeping the preference and registered definitions. A successful unload withdraws those choices too. Re-enabling restores one offer per eligible list when the option is on. A provider's own spell remains available.
 
-**Adding Call of the Wild after learning Fly.** The original spell still works after a rest. A Wizard or Sorcerer can spend another choice on the provider's Fly at the next eligible level and end up knowing two spells named Fly. Check the existing book before selecting it again. The second choice does not replace the original spell or remove the dependency.
+**Adding Call of the Wild after learning Fly.** The original spell still works after a rest. While Flight is active, a spellbook that already knows standalone Fly cannot spend another level-up choice on Call of the Wild's verified Fly. This protection works even with the Spell flight option off. Other eligible books can still learn the provider's Fly, including a separate book on the same character.
+
+Disabling or unloading Flight removes that protection. If a book already knows both spells, it keeps both. Adding Call of the Wild does not remove the original dependency on Flight.
 
 **Removing Flight.** Landing does not clear known spells, preparations, shortcuts or active casts. Reinstall the tested version to recover the untouched standalone archive, or use the pre-learning save. Adding Call of the Wild later leaves the original dependency intact. A character that learned only the provider spell can keep that provider installed throughout the tested Flight removal, walk, resave, cold reload and return. No trial removes the provider itself.
 
