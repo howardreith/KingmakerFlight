@@ -4101,6 +4101,57 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     !(Test-FlightFrameRange (Get-SpellArray $r 'samples') $from $to)) { throw "invalid turn price $i" }
                 if ($i -gt 0 -and [math]::Abs((Read-FlightNumber $charges[$i-1] 'after') - (Read-FlightNumber $r 'before')) -ge .005) { throw 'changed balance between orders' }
             }
+            $m = Get-RawProperty $Record 'moving'
+            foreach ($flag in 'wings','exact','sameTurn','sameSource','delayInstalled','shown','land','grounded') {
+                $value = Get-RawProperty $m $flag
+                if ($value -isnot [bool] -or !$value) { throw "moving turn missing $flag" }
+            }
+            $speed = Read-FlightNumber $m 'speed'
+            $generic = Read-FlightNumber $m 'genericSpeed'
+            $first = Read-FlightNumber $m 'first'
+            if ($m.spell -isnot [bool] -or $m.spell -ne $spell -or !$m.bound -or $m.click -cnotmatch '\|TakeOff\|' -or
+                $speed -le 0 -or $generic -le 0 -or ($spell -and ($generic -ge $speed -or (Read-FlightNumber $m 'spellFeet') -ne 60)) -or
+                $first -le 0 -or $first -ge .5 -or (Read-FlightNumber $m 'takeoffSettlements') -ne 1 -or
+                [math]::Abs((Read-FlightNumber $m 'takeoffTime') * $speed - .5) -ge .005 -or
+                [math]::Abs((Read-FlightNumber $m 'height') - .5) -gt .001 -or
+                !(Test-FlightFrameRange (Get-SpellArray $m 'launch') 0 .5)) { throw 'missing exact deferred launch' }
+            $handoff = Read-FlightNumber $m 'handoff'
+            $shown = Read-FlightNumber $m 'shownHeight'
+            $release = Read-FlightNumber $m 'releasedHeight'
+            $delayed = Read-FlightNumber $m 'delayHeight'
+            $rolls = Read-FlightNumber $m 'redirectRolls'
+            if ($shown -le .5 -or $delayed -lt $shown -or $release -le $delayed -or $handoff -lt $release -or $handoff -ge 4.49 -or
+                (Read-FlightNumber $m 'withheld') -lt 1 -or (Read-FlightNumber $m 'quoted') -le 0 -or
+                ($pilot -and (Read-FlightNumber $m 'previews') -lt 1) -or
+                [math]::Abs((Read-FlightNumber $m 'target') - 4.5) -gt .002 -or
+                [math]::Abs((Read-FlightNumber $m 'verticalPaid') - 2 * ($handoff - .5)) -gt .01 -or
+                $rolls -lt 0 -or $rolls -gt [int]$pilot -or (Read-FlightNumber $m 'orders') -ne 2 -or
+                (Read-FlightNumber $m 'settlements') -ne 1 -or $m.order -cnotmatch '\|MoveOnly\|' -or
+                (Read-FlightNumber $m 'miss') -ge .5 -or [math]::Abs((Read-FlightNumber $m 'final') - $handoff) -gt .001) {
+                throw 'missing or stale moving climb handoff'
+            }
+            $travel = Get-SpellArray $m 'travel'
+            if ($null -eq $travel -or $travel.Count -lt 2 -or (Read-FlightNumber $travel[0] 'miss') -lt 2) { throw 'missing redirect travel' }
+            foreach ($frame in $travel) {
+                $height = Read-FlightNumber $frame 'height'
+                if ($height -gt $handoff + .001) { throw 'climb continued after handoff' }
+            }
+            if (!$pilot) {
+                $keys = Get-SpellArray $m 'keys'
+                if ($null -eq $keys -or $keys.Count -ne 3) { throw 'missing timed keys' }
+                for ($i = 0; $i -lt 3; $i++) {
+                    $key = $keys[$i]
+                    $paid = Read-FlightNumber $key 'paid'
+                    $delta = (Read-FlightNumber $key 'end') - (Read-FlightNumber $key 'from')
+                    if ($key.case -cne @('complete','newer','stop')[$i] -or $key.sameTurn -isnot [bool] -or !$key.sameTurn -or
+                        (Read-FlightNumber $key 'settlements') -ne 1 -or $paid -le 0 -or (Read-FlightNumber $key 'left') -lt 0) { throw 'invalid timed key' }
+                    if ($i -eq 1) {
+                        if ($key.later -cne $key.message -or $key.message -cnotmatch 'already on the way' -or $delta -ge 0) { throw 'overwritten feedback' }
+                    } elseif ($key.message -cnotmatch 'ft of movement spent; .+ ft left this turn' -or
+                        [math]::Abs($paid - 2 * $delta) -gt .005 -or ($i -eq 0 -and [math]::Abs($paid - 2) -gt .005) -or
+                        ($i -eq 2 -and $paid -ge 2)) { throw 'missing key completion receipt' }
+                }
+            }
             return
         }
         if ($Scenario -ceq 's15-formation-open') {

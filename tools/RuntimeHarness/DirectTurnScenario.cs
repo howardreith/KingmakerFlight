@@ -150,11 +150,215 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("direct turn price: the acting turn spent one measured vertical price", ok, row);
                 if (!ok) break;
             }
+            if (charges.Count == 3 && LandedState(a))
+                yield return MovingTurn(a, turn, spell, pilot, input, record, clip);
             record["frames"] = clip.FrameCount;
             record["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "turn.gif"));
             Check("direct turn take: two charged climbs and a paid touchdown", charges.Count == 3 && (long)record["bytes"] > 0
                 && clip.Failure == null && LandedState(a), record);
             evidence.WriteJson("direct-turn", record);
         }
+
+        // Exercise the deferred source and a moving redirect on a second, real acting turn.
+        private IEnumerator MovingTurn(UnitEntityData a, TurnController previous, bool spell, bool pilot,
+            DestinationSample input, JObject record, ClipRecorder clip)
+        {
+            var row = new JObject { ["input"] = "action slot, injected Ctrl pointer, resolved ground clicks, withheld path acceptance" };
+            record["moving"] = row;
+            yield return EndTurn(previous);
+            TurnController turn = null;
+            yield return FlyerTurn(a, previous, next => turn = next);
+            if (turn == null) { Check("direct moving turn: missing actor", false, row); yield break; }
+            Select(a);
+            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "redirect");
+            if (wings == null) { Check("direct moving turn: missing Wings", false, row); yield break; }
+            if (!wings.IsOn) wings.IsOn = true;
+            if (!spell) row["slot"] = EnsureWingsSlot(a, wings);
+            Focus(a);
+            yield return Seconds(.9f);
+            Vector3 home = GroundOf(a);
+            var effect = FlyBuffOn(a);
+            var launch = new JArray();
+            row["launch"] = launch;
+            row["wings"] = wings.IsOn;
+            row["genericSpeed"] = product.FlightSpeedOf(a);
+            int settlements = product.Settlements;
+            float before = turn.GetRemainingTime();
+            if (spell) row["click"] = product.ClickFlyCommand(a);
+            else
+            {
+                var slot = WingsSlot(a, wings);
+                row["released"] = SlotRelease(slot, SlotDown(slot));
+                row["click"] = product.WingsLastClick;
+            }
+            for (float end = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < end;)
+            {
+                yield return new WaitForEndOfFrame();
+                var frame = SampleHeight(a, home);
+                launch.Add(frame);
+                if (a.FlyHeight > 0f && row["first"] == null)
+                {
+                    row["first"] = a.FlyHeight;
+                    row["bound"] = product.SourcedFlightOf(a);
+                    row["spell"] = product.FlyingOnSpell(a);
+                    row["exact"] = spell ? effect != null && ReferenceEquals(product.BoundSourceBuff(a), effect)
+                        : product.BoundSourceBuff(a) != null && !product.FlyingOnSpell(a);
+                    row["speed"] = product.FlightSpeedOf(a);
+                    row["spellFeet"] = product.FlySpellSpeedFeet(a);
+                }
+                if (launch.Count % 3 == 0) yield return clip.Capture();
+                if (product.AimLegCount == 0) break;
+            }
+            float speed = product.FlightSpeedOf(a);
+            row["takeoffTime"] = before - turn.GetRemainingTime();
+            row["takeoffSettlements"] = product.Settlements - settlements;
+            row["height"] = a.FlyHeight;
+            bool acquired = ReferenceEquals(turn, CurrentTurn) && ReachedStep(a, .5f) && (bool?)row["exact"] == true
+                && (string)row["bound"] == product.SourcedFlightOf(a) && (bool?)row["spell"] == spell
+                && (int)row["takeoffSettlements"] == 1 && Mathf.Abs((float)row["takeoffTime"] * speed - .5f) < .005f;
+            Check("direct moving launch: specific source and time through first deferred write", acquired, row);
+            if (!acquired) yield break;
+
+            row["delayInstalled"] = InstallRouteAnswerDelay();
+            int orders = product.AimOrdersCommitted;
+            settlements = product.Settlements;
+            input.Ground = home;
+            input.X += 80f;
+            input.Y = Screen.height * .25f;
+            input.Ctrl = true;
+            yield return Frames(4);
+            input.Y += (5f + 4f * 60f) * Screen.height / 1080f;
+            yield return Seconds(.4f);
+            row["target"] = product.AimTarget;
+            row["climbQuote"] = product.AimCostMetres;
+            before = turn.GetRemainingTime();
+            float walked = turn.TimeMoved;
+            var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
+            handler.OnClick(null, home, 0, false, false);
+            input.Ctrl = false;
+            float limit = Time.realtimeSinceStartup + 4f;
+            while (a.FlyHeight < 1.15f && Time.realtimeSinceStartup < limit) yield return null;
+            if (product.AimOrdersCommitted != orders + 1 || product.AimLegCount != 1)
+            {
+                Check("direct moving climb: order has to be advancing", false, row);
+                yield break;
+            }
+
+            Vector3 point = Node(home + AwayFromCamera(a) * 3.5f);
+            input.Ground = point;
+            input.X += 65f;
+            int rolls = product.PilotCheckCounts[0];
+            int previews = product.AimPreviewRequests;
+            yield return Frames(2);
+            // With both experiments off the first click asks for a price. Pilot mode quotes after dwell.
+            if (!pilot) handler.OnClick(null, point, 0, false, false);
+            limit = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < limit && (product.AimCommitPending || !product.AimAllowed ||
+                !(product.AimRouteMetres > 1f))) yield return null;
+            row["previews"] = product.AimPreviewRequests - previews;
+            row["quoted"] = product.AimCostMetres;
+            row["shownHeight"] = a.FlyHeight;
+            row["shown"] = product.AimAllowed && product.AimPreviewDrawn;
+            row["preview"] = product.AimLabel;
+            int withheld = RouteAnswer.Calls;
+            RouteAnswer.Withheld = true;
+            try
+            {
+                handler.OnClick(null, point, 0, false, false);
+                limit = Time.realtimeSinceStartup + .4f;
+                while (RouteAnswer.Calls == withheld && Time.realtimeSinceStartup < limit) yield return null;
+                row["delayHeight"] = a.FlyHeight;
+                yield return new WaitForEndOfFrame();
+                yield return null;
+                row["releasedHeight"] = a.FlyHeight;
+                row["withheld"] = RouteAnswer.Calls - withheld;
+            }
+            finally { RouteAnswer.Withheld = false; }
+
+            var samples = new JArray();
+            row["travel"] = samples;
+            limit = Time.realtimeSinceStartup + 7f;
+            do
+            {
+                yield return new WaitForEndOfFrame();
+                if (row["handoff"] == null && product.AimOrdersCommitted == orders + 2)
+                {
+                    row["handoff"] = a.FlyHeight;
+                    row["verticalPaid"] = (before - turn.GetRemainingTime() - (turn.TimeMoved - walked)) * speed;
+                    row["receipt"] = product.LastSettlement;
+                    row["order"] = product.AimLastOrder;
+                }
+                samples.Add(new JObject { ["height"] = a.FlyHeight, ["game"] = Game.Instance.TimeController.GameTime.TotalSeconds,
+                    ["balance"] = turn.GetRemainingTime(), ["miss"] = (GroundOf(a) - point).To2D().magnitude });
+                if (samples.Count % 3 == 0) yield return clip.Capture();
+            } while ((product.AimCommitPending || product.AimLegCount > 0) && Time.realtimeSinceStartup < limit);
+            yield return Frames(8);
+            row["settlements"] = product.Settlements - settlements;
+            row["redirectRolls"] = product.PilotCheckCounts[0] - rolls;
+            row["orders"] = product.AimOrdersCommitted - orders;
+            row["final"] = a.FlyHeight;
+            row["miss"] = (GroundOf(a) - point).To2D().magnitude;
+            row["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
+            row["sameSource"] = (string)row["bound"] == product.SourcedFlightOf(a);
+            row["trace"] = new JArray(product.AimTrace);
+            bool redirected = (bool)row["sameTurn"] && (int)row["orders"] == 2 && (int)row["settlements"] == 1
+                && (float?)row["handoff"] < 4.49f && (float)row["miss"] < .5f && product.AimLegCount == 0;
+            Check("direct turn redirect: level handoff before climb endpoint and one interrupted charge", redirected, row);
+            if (!redirected) yield break;
+            if (!pilot) yield return TimedKeyReceipts(a, turn, row);
+            row["land"] = Outcome(a, "land")?.Accepted == true;
+            yield return Seconds(4f);
+            row["grounded"] = LandedState(a);
+            Check("direct moving turn: voluntary landing preserves Wings", LandedState(a) && wings.IsOn, row);
+        }
+
+        private IEnumerator TimedKeyReceipts(UnitEntityData a, TurnController turn, JObject into)
+        {
+            var keys = new JArray();
+            into["keys"] = keys;
+            foreach (string test in new[] { "complete", "newer", "stop" })
+            {
+                string command = test == "newer" ? "descend" : "ascend";
+                var key = new JObject { ["case"] = test, ["from"] = a.FlyHeight };
+                keys.Add(key);
+                int settlements = product.Settlements;
+                float before = turn.GetRemainingTime(), speed = product.FlightSpeedOf(a);
+                key["issued"] = product.KeyCommand(command);
+                key["pending"] = product.PlayerMessage;
+                if (test == "newer")
+                {
+                    // Same destination in the same frame is refused. This message belongs to the second key.
+                    product.KeyCommand(command);
+                    key["later"] = product.PlayerMessage;
+                }
+                for (float end = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < end && product.AimLegCount > 0;)
+                {
+                    yield return null;
+                    if (test == "stop" && a.FlyHeight > (float)key["from"] + .3f)
+                    {
+                        Game.Instance.UI.SelectionManager.Stop();
+                        break;
+                    }
+                }
+                yield return Frames(4);
+                key["end"] = a.FlyHeight;
+                key["message"] = product.PlayerMessage;
+                key["settlements"] = product.Settlements - settlements;
+                float paid = (before - turn.GetRemainingTime()) * speed;
+                float left = turn.GetRemainingTime() * speed;
+                key["paid"] = paid;
+                key["left"] = left;
+                key["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
+                string feet = (paid / .3048f).ToString("0.#") + " ft of movement spent";
+                string balance = (left / .3048f).ToString("0.#") + " ft left this turn";
+                string message = product.PlayerMessage ?? "";
+                bool ok = (int)key["settlements"] == 1 && (bool)key["sameTurn"] && (test == "newer"
+                    ? message.Contains("already on the way") && (string)key["later"] == message
+                    : message.Contains(feet) && message.Contains(balance));
+                Check("direct timed key: " + test + " owns its message and price", ok, key);
+                if (!ok) yield break;
+            }
+        }
+
     }
 }

@@ -3347,9 +3347,31 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     $from = $target
                     $start -= $cost
                 }
+                $moving = [pscustomobject]@{
+                    wings=$true; exact=$true; sameTurn=$true; sameSource=$true; delayInstalled=$true; shown=$true; land=$true; grounded=$true
+                    speed=6; genericSpeed=3; spellFeet=60; first=.1; spell=$spell; bound='one'; click='a|TakeOff|OK'
+                    takeoffTime=(.5/6); takeoffSettlements=1; height=.5; launch=@((New-TurnHeight 1 .1),(New-TurnHeight 2 .5))
+                    handoff=2; shownHeight=1.5; releasedHeight=1.8; delayHeight=1.6; redirectRolls=0; withheld=1; quoted=3.4
+                    previews=1; target=4.5; verticalPaid=3; settlements=1; orders=2; order='a|MoveOnly|moving'; miss=.1; final=2
+                    travel=@([pscustomobject]@{ height=1.9; miss=3.4 },[pscustomobject]@{height=2; miss=.1})
+                    keys=@()
+                }
+                foreach ($case in 'complete','newer','stop') {
+                    $delta = @{complete=1;newer=-1;stop=.5}[$case]
+                    $message = if ($case -eq 'newer') { 'already on the way' } else { '6.6 ft of movement spent; 9.9 ft left this turn' }
+                    $moving.keys += [pscustomobject]@{ case=$case; from=2; end=(2+$delta); paid=[math]::Abs(2*$delta); left=3; sameTurn=$true
+                        settlements=1; later=$message; message=$message }
+                }
+                Add-Member -InputObject $row -NotePropertyName moving -NotePropertyValue $moving
                 $problems = @(Get-DirectMovementProblems $scenario $row)
                 Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
                 foreach ($change in @({ $bad.charges[2].settlements = 2 }, { $bad.charges[0].rolled++ },
+                    { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
+                    { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
+                    { $bad.moving.travel[1].height=4.5 }, { $bad.moving.sameSource=$false }, { $bad.moving.withheld=0 },
+                    { $bad.moving.releasedHeight=$bad.moving.delayHeight },
+                    { if ($pilot) { $bad.moving.previews=0 } else { $bad.moving.keys[1].message='earlier' } },
+                    { if ($pilot) { $bad.moving.miss=2 } else { $bad.moving.keys[2].paid=2 } },
                     { $bad.charges[1].before++ }, { $bad.charges[2].after-- }, { $bad.charges[0].sameTurn = $false })) {
                     $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
                     & $change
