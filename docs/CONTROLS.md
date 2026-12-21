@@ -1,11 +1,17 @@
 # Flight controls (experimental)
 
-Kingmaker Flight 0.1.3 is an experimental prototype. A party character with active Wings can take off, hold a chosen
+Kingmaker Flight 0.1.4 is an experimental prototype. A party character with active Wings can take off, hold a chosen
 height while it moves along its ordinary ground route, change height and land. This also works with the
 rewritten Wings in Call of the Wild (1.14.4c-2.1). Flight recognizes the 13 toggled
 `BuffWings*` buffs and the mutagen's wings (`FLIGHT-SOURCE.md`). Red Draconic Wings is the one played end to end. The
-mutagen's lifetime and a Fly spell are not qualified. In turn-based combat every height change costs movement. A flying
+mutagen's lifetime remains unqualified. In turn-based combat voluntary altitude changes cost movement. A flying
 humanoid holds a hover stance (see `HOVER-POSE.md`).
+
+## Spell flight
+
+On a disposable profile, keep a save from before learning the spell. Enable **Spell flight (experimental)** in Unity Mod Manager while grounded. A Wizard or Sorcerer can learn the third-level [Fly spell](FLY-SPELL.md). With the verified Call of the Wild provider installed, use its Fly. Cast it on a party member and select the recipient. Click **Fly** on their action bar to take off or land. The spell has [its own speed and movement costs](FLY-SPELL.md#speed). The Wings controls and prices below describe Wings unless specified.
+
+**Keep Flight installed for saves with standalone Fly.** Landing or disabling the option leaves the learned spell in the book. Adding Call of the Wild later does not replace it. See [saving and resuming spell flight](FLY-SPELL.md#saves-of-a-spell-flyer-stage-d) before testing.
 
 ## Experimental mouse and keyboard destinations
 
@@ -385,9 +391,9 @@ To cross a low opening, order a descent where you are, then order level travel. 
   An area change can still finish when Flight declines its autosave. If that happens, stop and
   save on clear ground once the next area is ready. Keep your earlier backup.
 - In the tested room, a stable flyer stays aloft during a save and resumes at the same height after a
-  restart. Both experimental options can stay off. Check the lit Wings slot and height before moving.
+  restart. For Wings, all three experimental options can stay off. Check the lit Wings slot and height before moving.
   PageDown lowers by one metre. Click Wings to land. An actual area change still ends flight.
-- Loading the tested save without Flight leaves the character on its supporting floor. Keep any other
+- Loading the tested Wings-only save without Flight leaves the character on its supporting floor. Keep any other
   required mods in place. Walk and save again on the ground. Reinstalling Flight and loading that new
   save leaves the character grounded. A missing or unverifiable source cannot start a new flight.
   There is no repair for older saves made with an unowned height.
