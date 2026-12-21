@@ -237,6 +237,18 @@ namespace KingmakerFlight.Core
             return body + " (" + Feet(receipt.DueMetres) + " of movement is spent when it completes this turn).";
         }
 
+        /// <summary>A timed key command reports only what its own motion actually earned.</summary>
+        public static string KeyMessage(VerticalMotion motion)
+        {
+            string text = motion.Reason == "arrived"
+                ? (motion.Landing ? "landed." : "flying at " + Height(motion.Height) + ".")
+                : (motion.Reason == "transferred" ? "flight interrupted" : motion.Reason) + ".";
+            if (!(motion.SpentMetres > 0f)) return text;
+            float? remaining = motion.RemainingMetres;
+            return remaining.HasValue ? WithSpent(text, motion.SpentMetres, remaining.Value)
+                : text.TrimEnd('.') + " (" + Feet(motion.SpentMetres) + " of movement spent).";
+        }
+
         /// <summary>The cost line: what the order spends, or why it would be refused.</summary>
         public static string Cost(FlightQuote quote)
         {

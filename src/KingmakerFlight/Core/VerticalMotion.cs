@@ -34,6 +34,9 @@ namespace KingmakerFlight.Core
         public bool Writing => writing;
         public float Height { get; private set; }
         public float SpentSeconds => progressSpent + (remainder?.SpentSeconds ?? 0f);
+        public float SpentMetres => SpentSeconds * Quote.SpeedMetresPerSecond;
+        public float? RemainingMetres => Quote.Charged && SameTurn
+            ? (float?)(Math.Max(0f, budget.RemainingSeconds(body.Id)) * budget.SpeedMetresPerSecond(body.Id)) : null;
         public bool TouchingDown => touchdown != null && !Finished;
         public float Duration => seconds;
         public string Reason { get; private set; }

@@ -18,6 +18,7 @@ namespace KingmakerFlight.Native
             internal VerticalMotion Motion;
             internal Vector3 Anchor;
             internal int Started;
+            internal Action<VerticalMotion> KeyReceipt;
         }
 
         private static readonly Dictionary<string, RiseOrDescent> vertical = new Dictionary<string, RiseOrDescent>();
@@ -27,6 +28,12 @@ namespace KingmakerFlight.Native
         internal static VerticalMotion VerticalFor(UnitEntityData unit) =>
             unit != null && vertical.TryGetValue(unit.UniqueId, out var order) && ReferenceEquals(unit, order.Unit)
                 ? order.Motion : null;
+
+        internal static void BindKeyReceipt(UnitEntityData unit, Action<VerticalMotion> receipt)
+        {
+            if (vertical.TryGetValue(unit.UniqueId, out var order) && ReferenceEquals(unit, order.Unit))
+                order.KeyReceipt = receipt;
+        }
 
         internal static ControlResult BeginVertical(IFlightBody body, FlightQuote quote, ControlContext context)
         {
@@ -75,6 +82,7 @@ namespace KingmakerFlight.Native
                     + " charged=" + (motion.SpentSeconds * motion.Quote.SpeedMetresPerSecond).ToString("0.0000")
                     + " height=" + motion.Height.ToString("0.0000") + " outcome=" + motion.Reason);
             if (orderMarker != null && orderMarker.Unit == order.Unit) ClearOrderMarker("vertical order ended");
+            order.KeyReceipt?.Invoke(motion);
         }
 
         private static void StopVertical(string id, bool transfer)
@@ -119,7 +127,7 @@ namespace KingmakerFlight.Native
                 if (motion.Finished)
                 {
                     FinishVertical(pair.Key, order);
-                    if (motion.Reason != "arrived" && motion.Reason != "transferred" && motion.Reason != "stopped")
+                    if (order.KeyReceipt == null && motion.Reason != "arrived" && motion.Reason != "transferred" && motion.Reason != "stopped")
                         FlightInput.ShowMessage(unit.CharacterName + ": " + motion.Reason + ".");
                 }
             }

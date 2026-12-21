@@ -48,6 +48,30 @@ namespace KingmakerFlight.Tests
             public float Used => Order.SpentSeconds * Budget.Speed;
         }
 
+        public static void TimedKeyCompletionUsesTheActualDebitAndCurrentBalance()
+        {
+            foreach (string end in new[] { "arrive", "stop", "debit", "turn" })
+            {
+                var f = new Flight(1f, 2.5f);
+                f.Fly(2f);
+                f.Order.Tick(.5f * f.Order.Duration);
+                if (end == "stop") f.Order.Stop();
+                if (end == "debit") f.Budget.Spend(f.Body.Id, 1f / 3f);
+                if (end == "turn") f.Budget.NextTurn(f.Body.Id);
+                f.Complete(60);
+                string text = FlightPanelText.KeyMessage(f.Order);
+                float paid = end == "arrive" ? 2f : 1f;
+                Assert.Near(paid, f.Order.SpentMetres, end);
+                Assert.True(text.Contains(FlightPanelText.Feet(paid) + " of movement spent"), text);
+                if (end == "turn") Assert.True(!text.Contains("left this turn"), "no balance from a fresh turn");
+                else
+                {
+                    float left = end == "stop" ? 1.5f : .5f;
+                    Assert.True(text.Contains(FlightPanelText.Feet(left) + " left this turn"), text);
+                }
+            }
+        }
+
         public static void WingsRollbackWaitsForAcquisitionAndIgnoresLaterLandings()
         {
             foreach (string outcome in new[] { "stop", "disable", "refused", "land" })

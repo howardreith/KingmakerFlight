@@ -24,6 +24,7 @@ namespace KingmakerFlight.Native
         private const float MessageSeconds = 4f;
         private static string message;
         private static float messageUntil;
+        private static List<string> keyLines;
 
         /// <summary>Total key commands handled (diagnostics for native tests).</summary>
         internal static int HandledKeys { get; private set; }
@@ -67,10 +68,28 @@ namespace KingmakerFlight.Native
             foreach (UnitEntityData unit in selected)
             {
                 ControlResult result = FlightApi.Execute(unit, command);
-                lines.Add(unit.CharacterName + ": " + FlightPilot.WithCheck(unit, DescribeWithSpent(result)));
+                int index = lines.Count;
+                string name = unit.CharacterName + ": ";
+                lines.Add(name + FlightPilot.WithCheck(unit, DescribeWithSpent(result)));
+                if (result.Accepted && result.Pending)
+                {
+                    FlightAim.BindKeyReceipt(unit, motion =>
+                    {
+                        // A newer command owns the display. Older completions must stay silent.
+                        if (!ReferenceEquals(keyLines, lines)) return;
+                        lines[index] = name + FlightPanelText.KeyMessage(motion);
+                        ShowKeys(lines);
+                    });
+                }
             }
 
+            ShowKeys(lines);
+        }
+
+        private static void ShowKeys(List<string> lines)
+        {
             Show(string.Join("\n", lines.ToArray()));
+            keyLines = lines;
         }
 
         /// <summary>Altitude readout and the latest control message, drawn over the game.</summary>
@@ -243,6 +262,7 @@ namespace KingmakerFlight.Native
 
         internal static void ClearFeedback()
         {
+            keyLines = null;
             message = pinned = pinnedRoll = null;
             messageUntil = pinnedUntil = 0;
             messageFrame = -10;
@@ -262,6 +282,7 @@ namespace KingmakerFlight.Native
             }
 
             if (message.EndsWith(text, StringComparison.Ordinal)) return;
+            keyLines?.Add(text);
             message = message + "\n" + text;
             messageUntil = Time.realtimeSinceStartup + MessageSeconds;
             Main.Log(text);
@@ -301,6 +322,7 @@ namespace KingmakerFlight.Native
 
         private static void Show(string text)
         {
+            keyLines = null;
             if (pinned != null && Time.realtimeSinceStartup < pinnedUntil && text != null && !text.Contains(pinned) && (pinnedRoll == null || !text.Contains(pinnedRoll)))
                 text = pinned + "\n" + text;
             message = text;
