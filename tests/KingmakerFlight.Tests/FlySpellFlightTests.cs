@@ -222,6 +222,68 @@ namespace KingmakerFlight.Tests
             Assert.Equal(WingsClick.Land, WingsAction.Decide(state, out string _), "a flight on the Wings lands as before");
         }
 
+        public static void APressAcrossADescentStepStillGivesTheDescentsReason()
+        {
+            // Codex R1-F2 (stage C, round 5): an unpaused press and release during the same descent span its steps down; the
+            // press still stands, so the click refuses with the descent's reason, on the Wings action (Refuse) and on the Fly
+            // command (Busy). A press across the descent's end, a different descent, a climb, another flight or turn, or a
+            // press that did not show the descent is compared in full as before.
+            const string descent = "the Fly spell has ended: the character is drifting down to the ground";
+            foreach (WingsClick decision in new[] { WingsClick.Refuse, WingsClick.Busy })
+            {
+                var press = new WingsPress { Decision = decision, From = 4.0f, Terms = "6.096|FlyBuff#1|3|-", Descent = descent };
+                var later = new WingsPress { Decision = decision, From = 3.85f, Terms = "6.096|FlyBuff#1|3|-", Descent = descent };
+                Assert.True(WingsAction.PressHolds(press, later), decision + ": a descent step between press and release");
+                var ended = new WingsPress { Decision = WingsClick.ActivateThenTakeOff, Terms = "6.096|FlyBuff#1|ground|-" };
+                Assert.True(!WingsAction.PressHolds(press, ended), decision + ": a press across the descent's end is refused as before");
+                var landed = new WingsPress { Decision = decision, Terms = "6.096|FlyBuff#1|3|-", Descent = descent };
+                Assert.True(!WingsAction.PressHolds(press, landed), decision + ": on the ground at the release");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 4.2f, Terms = press.Terms, Descent = descent }), decision + ": higher at the release");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 3.85f, Terms = "6.096|FlyBuff#1|4|-", Descent = descent }), decision + ": another flight");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 3.85f, Terms = "6.096|FlyBuff#1|3|7", Descent = descent }), decision + ": another turn");
+                var plain = new WingsPress { Decision = decision, From = 4.0f, Terms = press.Terms };
+                Assert.True(!WingsAction.PressHolds(plain, later), decision + ": a press that did not show the descent");
+                Assert.True(!WingsAction.PressHolds(press, new WingsPress { Decision = decision, From = 3.85f, Terms = press.Terms }), decision + ": a release that no longer shows it");
+            }
+            // An ordinary held press keeps its exact height binding.
+            var land = new WingsPress { Decision = WingsClick.Land, From = 4f, Allowed = true, Terms = "6.096|BuffWingsDraconicRed#2|5|-" };
+            Assert.True(!WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 3.9f, Allowed = true, Terms = land.Terms }), "a landing press across a height change");
+        }
+
+        public static void TheDescentStopsOnlyAMoveFlightMayCancel()
+        {
+            // Codex R9-F1 (stage C, round 9): at the spell's removal Flight's own order or the player's own move stops; a
+            // compulsory move (frightened, panicked, confused, another command the player did not give) goes on.
+            Assert.True(MagicalDescent.StopsMoveAtRemoval(true, true), "Flight's order of a directly controlled character");
+            Assert.True(MagicalDescent.StopsMoveAtRemoval(true, false), "Flight's order, even when the character is no longer directly controlled");
+            Assert.True(MagicalDescent.StopsMoveAtRemoval(false, true), "the player's own move");
+            Assert.True(!MagicalDescent.StopsMoveAtRemoval(false, false), "a compulsory move goes on");
+        }
+
+        public static void TheWingsActionGivesTheDescentsReasonFirst()
+        {
+            // Codex R1-F2 (stage C, round 4): during the spell's descent the Wings action's hint and click refuse with the descent's
+            // reason, before the other-source refusal, a pending transition or a landing; nothing is toggled or ordered.
+            const string descent = "the Fly spell has ended: the character is drifting down to the ground";
+            var state = new WingsClickState { FlightActive = true, PartyControllable = true, Airborne = true, SourceActive = true, ToggleOn = true,
+                OtherSourceFlight = "flying on the Fly spell; land with its own Fly command first", TransitionPending = true, PendingWhat = "landing", Descent = descent };
+            Assert.Equal(WingsClick.Refuse, WingsAction.Decide(state, out string refusal), "refused");
+            Assert.Equal(descent, refusal, "the descent's reason");
+            Assert.Equal("Wings: refused: " + descent + ".", WingsAction.Hint(state, new FlightQuote()), "the hint names it");
+            state.ToggleOn = false;
+            state.SourceActive = false;
+            state.Airborne = false;
+            Assert.Equal(WingsClick.Refuse, WingsAction.Decide(state, out string _), "no toggle or takeoff during the descent");
+            state.Descent = null;
+            state.TransitionPending = false;
+            Assert.Equal(WingsClick.ActivateThenTakeOff, WingsAction.Decide(state, out string _), "after the descent the Wings work as before");
+            state.Airborne = true;
+            state.SourceActive = true;
+            state.ToggleOn = true;
+            state.OtherSourceFlight = null;
+            Assert.Equal(WingsClick.Land, WingsAction.Decide(state, out string _), "and land a Wings flight as before");
+        }
+
         public static void AnUnaffordableLandingNamesItsWholeDropAndItsHalfCost()
         {
             // Codex R1-F7: from 3 m on the spell with less than 1.5 m left, the quote names the 3 m drop and the 1.5 m cost.

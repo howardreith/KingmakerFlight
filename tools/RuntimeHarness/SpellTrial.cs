@@ -237,15 +237,16 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>Ordinary movement after the load: the main character's move order finishes at least 1 m away, on the ground.</summary>
-        private IEnumerator WalkAway()
+        private IEnumerator WalkAway(JObject into = null)
         {
+            JObject target = into ?? trial;
             Vector3 origin = flyer.Position;
             var order = new UnitMoveTo(origin + Vector3.forward * -1.6f, .3f);
             flyer.Commands.Run(order);
             for (float w = 0f; w < 15f && !order.IsFinished; w += 0.1f) yield return Seconds(0.1f);
             yield return Frames(6);
             float moved = HorizontalDistance(origin, flyer.Position);
-            trial["walk"] = new JObject { ["finished"] = order.IsFinished, ["result"] = order.Result.ToString(), ["moved"] = moved, ["flyHeight"] = flyer.FlyHeight,
+            target["walk"] = new JObject { ["finished"] = order.IsFinished, ["result"] = order.Result.ToString(), ["moved"] = moved, ["flyHeight"] = flyer.FlyHeight,
                 ["ok"] = order.IsFinished && moved > 1f && flyer.FlyHeight == 0f && (product == null || product.OwnedCount == 0) };
             evidence.Shot("cold-walk");
         }

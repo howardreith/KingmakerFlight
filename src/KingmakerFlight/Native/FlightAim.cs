@@ -205,6 +205,9 @@ namespace KingmakerFlight.Native
         {
             // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
             // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
+            // While the Fly spell's descent runs, the player's own move orders for that character are refused, with the
+            // descent's reason before any other (stage C, Codex R1-F2).
+            if (FlyDescent.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             if (FlightPilot.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
             catch (Exception) { }
@@ -1441,7 +1444,10 @@ namespace KingmakerFlight.Native
             quotedSpeed = budget.SpeedMetresPerSecond(id);
             float remaining = Math.Max(0f, quotedRemainingSeconds) * quotedSpeed;
             CombatMode mode = FlightInput.CurrentCombatMode();
-            string other = !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
+            // While the Fly spell's descent runs, no aimed order is admitted, whatever other source is active (stage C,
+            // Codex R1-F2): the descent's reason first.
+            string other = FlyDescent.Descending(state.Unit) ? MagicalDescent.Refusal
+                : !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
                 : FlightSourceRegistry.ActiveSource(state.Unit) == null ? FlightController.SourceEndedDuring
                 : mode == CombatMode.RealTime ? "flight orders are not available in real-time combat"
                 // The same decision the click makes: a previous order of this character still being carried out refuses a new
@@ -1497,7 +1503,9 @@ namespace KingmakerFlight.Native
             if (SelectionKey() != state.Selection || !ReferenceEquals(Flyer(), state.Unit)) return "flight order cancelled: the selection changed";
             if (FlightInput.CurrentCombatMode() != state.Mode) return "flight order cancelled: the combat mode changed";
             if (!ReferenceEquals(CurrentTurn(), state.Turn)) return "flight order cancelled: the turn changed";
-            if (FlightSourceRegistry.ActiveSource(state.Unit) == null) return "flight order cancelled: " + FlightController.SourceEndedDuring;
+            // During the Fly spell's descent the aim is not cancelled for the lost source it follows from: it stays, and its
+            // quote refuses it with the descent's reason, before any other (stage C, Codex R1-F2).
+            if (!FlyDescent.Descending(state.Unit) && FlightSourceRegistry.ActiveSource(state.Unit) == null) return "flight order cancelled: " + FlightController.SourceEndedDuring;
             return null;
         }
 
@@ -1698,6 +1706,9 @@ namespace KingmakerFlight.Native
 
         // The later legs still to be made, by unit: one flyer's order never blocks another's.
         private static readonly Dictionary<string, PendingLeg> legs = new Dictionary<string, PendingLeg>(StringComparer.Ordinal);
+
+        /// <summary>Whether an order of Flight's for the unit is still being carried out (its move, height change or following).</summary>
+        internal static bool OrderUnderway(string unitId) => unitId != null && legs.ContainsKey(unitId);
 
         /// <summary>Two-point segments ordered since load (turn-based routes are walked in them).</summary>
         public static int SegmentsIssued { get; private set; }

@@ -374,6 +374,7 @@ namespace KingmakerFlight.Native
                 EffectActive = active,
                 SecondsLeft = active ? effect.TimeLeft.TotalSeconds : 0,
                 LoadRefusal = FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)),
+                Descending = FlyDescent.Descending(unit),
             };
         }
 
@@ -386,7 +387,8 @@ namespace KingmakerFlight.Native
         {
             FlyClickState state = State(slot);
             var shownPress = new WingsPress { Decision = FlyAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(slot.Unit),
-                Terms = FlightSourceRegistry.WithPreferred(slot.Effect, () => FlightApi.OrderTerms(slot.Unit)) };
+                Terms = FlightSourceRegistry.WithPreferred(slot.Effect, () => FlightApi.OrderTerms(slot.Unit)),
+                Descent = state.Descending ? MagicalDescent.Refusal : null };
             if (shownPress.Decision != WingsClick.TakeOff && shownPress.Decision != WingsClick.Land) return shownPress;
             FlightQuote quote = QuoteFor(slot, state);
             shownPress.Allowed = quote.Allowed;
