@@ -36,7 +36,7 @@ Keep using normal camera zoom, portrait selection and Shift steps. The wheel nev
 
 ### Reading a destination
 
-The aerial ring marks the endpoint. The faint footprint and vertical line tie it to the floor. In exploration the cursor does not request paths. A click starts validation. In turn-based combat let the pointer settle for about 150 ms to see a price. A quick click can start that calculation immediately. Check a new or changed quote before clicking again. This also applies to a priced redirect with destination controls off. Press Escape to dismiss the offer and keep the prior course. Read movement in feet, height in metres, and the Fly check and projected risk where applicable. The estimated balance allows for variation in the final walking tick.
+The aerial ring marks the endpoint. A thin green line shows height over the footprint. The ring stays neutral until the route is checked. A red line and reason indicate refusal. In exploration the cursor does not request paths. A click starts validation. In turn-based combat let the pointer settle for about 150 ms to see a price. A quick click can start that calculation immediately. An accepted flight can continue while you review a redirect. A level click uses the height at handoff. The price may fall as you move. A higher price or changed risk requires another confirmation. This also applies to a priced redirect with destination controls off. Press Escape to dismiss the offer and keep the prior course. Read movement in feet, height in metres, and the Fly check and projected risk where applicable. The estimated balance allows for variation in the final walking tick.
 
 ## The Wings icon
 
@@ -211,7 +211,7 @@ With experimental destinations disabled, keys reach the controls directly.
 | **PageDown** | Descend 1 m (down to 0.5 m; landing is separate). |
 | **End** | Land. |
 
-Page keys adjust a fractional height by one metre within the legal range. From 1.37 m, PageUp aims for 2.37 m. With a mixed party selected, height keys act on flyers. Select a walker separately to take off. The readout identifies a pending movement or a refusal. Keys yield to dialogue, cutscenes, menus and text entry.
+Page keys adjust a fractional height by one metre within the legal range. From 1.37 m, PageUp aims for 2.37 m. With a mixed party selected, height keys act on flyers. Select a walker separately to take off. The readout identifies a pending movement or a refusal. After a paid key order ends or stops, it shows earned movement and the balance on the original turn. A newer message keeps priority. Keys yield to dialogue, cutscenes, menus and text entry.
 
 ## The maneuverability pilot (experimental, off by default)
 
@@ -243,7 +243,7 @@ A low hover puts your feet 0.5 m above the game's floor contact. Your head and s
 - **Capital tavern and Old Sycamore.** Try a low hover in clear space. Land before the tavern stairs. A different floor above you cannot supply the room for a climb.
 - **Outside.** The usual 9 m maximum remains available on open ground with verified support. A platform, such as the Stag Lord watchtower, can still block your route.
 
-Green applies to a displayed legal quote. Click a neutral exploration destination to check the route. If it turns red, read the reason. **Too high for the archway** means the route passes through a lower opening. **Too high for this room** means the body cannot fit at that height. In **unverified** interiors only the first 3 m above the floor are considered for the whole body. **Clearance** can also fail because of a physical obstacle. If Flight cannot verify the floor, return to a known clear patch before trying again.
+A green ring means the displayed quote passed its checks. The green height line by itself says nothing about clearance. Click a neutral exploration destination to check the route. If it turns red, read the reason. **Too high for the archway** means the route passes through a lower opening. **Too high for this room** means the body cannot fit at that height. In **unverified** interiors only the first 3 m above the floor are considered for the whole body. **Clearance** can also fail because of a physical obstacle. If Flight cannot verify the floor, return to a known clear patch before trying again.
 
 To cross a low opening, order a descent where you are, then order level travel. Climb again after arriving. With destinations on, clear any edited plan with Escape. Use PageDown and Enter, click the lower destination, then use PageUp and Enter. On a gamepad, cancel the red mark with B / Circle, set a lower height with the D-pad and confirm with A / Cross. With both options off, the altitude keys act directly. Flight never ducks or lands automatically to make an order fit. Use the Wings icon or End for a deliberate landing, and land before saving.
 

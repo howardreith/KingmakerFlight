@@ -1,5 +1,7 @@
 # Sprint 15 · direct flight and mixed parties
 
+> This report covers the first pass through `84def21`. See [PR #42 corrections](CORRECTIONS.md) for the follow-up changes and current qualification status.
+
 **Last qualified download** [Kingmaker Flight 0.1.4](https://github.com/howardreith/KingmakerFlight/releases/tag/v0.1.4). The new branch has offline evidence only. No Sprint 15 playable ZIP, practice saves, game run IDs, moving captures or physical acceptance. The manifest remains 0.1.4. All three experimental options default to off.
 
 ## What to watch first
