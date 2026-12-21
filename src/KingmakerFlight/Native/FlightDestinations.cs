@@ -162,8 +162,9 @@ namespace KingmakerFlight.Native
                 && !Input.GetMouseButton(1) && !Input.GetMouseButtonUp(1)) pressedSelection = null;
         }
 
-        private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result)
+        private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
         {
+            __state = null;
             if (button != 0 || simulate || !Ready || !FlightApi.Active || GamepadMode()) return true;
             var input = Peek();
             if (!DestinationContext(input) || !DestinationPlan.WorldMove(true, input.OverUi, input.Shift, NativeStepSelected())) return true;
@@ -180,7 +181,16 @@ namespace KingmakerFlight.Native
                 // Turn-based movement without the pilot keeps the game's path price,
                 // step selection and cursor action. A native exploration move can
                 // start immediately from rest. Validate a redirect before replacing it.
-                if (FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat) return true;
+                if (FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat)
+                {
+                    // Observe only an ordinary acting-turn click from rest.
+                    // Kingmaker still decides whether to run it and how to walk.
+                    var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                    if (turn != null && turn.Unit == flyer && FlightInput.CurrentCombatMode() == CombatMode.TurnBased
+                        && flyer.Commands.Empty && flyer.Commands.Queue.Count == 0 && !flyer.Commands.HasAiCommand())
+                        __state = new NativeWalk(flyer, turn);
+                    return true;
+                }
                 if (!GamePaused() && flyer.Commands.Empty && flyer.Commands.Queue.Count == 0 && flyer.Descriptor.State.CanMove)
                 {
                     __result = false;
@@ -414,6 +424,7 @@ namespace KingmakerFlight.Native
 
         private static void RetireCourse(UnitEntityData unit)
         {
+            if (ReferenceEquals(nativeWalk?.Unit, unit)) nativeWalk = null;
             slots.Remove(unit.UniqueId);
             EndSlotMarker(unit.UniqueId);
             StopVertical(unit.UniqueId, false);

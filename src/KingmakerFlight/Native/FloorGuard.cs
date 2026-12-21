@@ -17,6 +17,7 @@ namespace KingmakerFlight.Native
     {
         private static readonly CarrierHookLifecycle lifecycle = new CarrierHookLifecycle();
         private static readonly FieldInfo index = typeof(UnitMovementAgent).GetField("m_NextPointIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo forceMode = typeof(UnitMovementAgent).GetField("m_IsInForceMode", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly MethodInfo tick = typeof(UnitMovementAgent).GetMethod("TickMovement", new[] { typeof(float) });
         private static readonly MethodInfo move = typeof(UnitMovementAgentBase).GetMethod("Move", new[] { typeof(Vector3) });
         private static readonly MethodInfo check = typeof(UnitMovementAgentBase).GetMethod("MoveChecked", new[] { typeof(Vector3) });
@@ -129,7 +130,8 @@ namespace KingmakerFlight.Native
             string refusal = __instance.IsReallyMoving ? Recheck(body, __instance) : null;
             if (refusal == null)
             {
-                if (FlightAim.ReviewingWalk(body.Unit)) return false;
+                if (FlightAim.ReviewingWalk(body.Unit) && ReferenceEquals(__instance, body.Unit.View?.AgentASP)
+                    && forceMode?.GetValue(__instance) is bool forced && !forced) return false;
                 FlightAim.WalkTick(body.Unit, true);
                 return true;
             }

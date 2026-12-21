@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using KingmakerFlight.Core;
@@ -11,6 +12,39 @@ namespace KingmakerFlight.Native
 {
     internal static partial class FlightAim
     {
+        // There is at most one acting turn. A player-created command alone
+        // is insufficient provenance (prediction uses a temporary list too).
+        private sealed class NativeWalk
+        {
+            internal readonly UnitEntityData Unit;
+            internal readonly UnitCommands Commands;
+            private readonly object turn;
+            private readonly long flight;
+            internal UnitMoveTo Move;
+
+            internal NativeWalk(UnitEntityData unit, object acting)
+            {
+                Unit = unit;
+                Commands = unit.Commands;
+                turn = acting;
+                flight = FlightApi.FlightSerialOf(unit);
+            }
+
+            internal bool Current => Unit != null && !Unit.Destroyed && ReferenceEquals(turn, CurrentTurn())
+                && flight == FlightApi.FlightSerialOf(Unit) && ReferenceEquals(Commands, Unit.Commands)
+                && Move != null && Move.CreatedByPlayer && !Move.IsFinished && Move.ForcedPath == null
+                && ReferenceEquals(Move, Commands.Move) && !Commands.HasAiCommand();
+        }
+
+        private static NativeWalk nativeWalk;
+
+        private static void GroundClickPostfix(NativeWalk __state)
+        {
+            if (__state == null) return;
+            __state.Move = __state.Commands.Move;
+            nativeWalk = __state.Current ? __state : null;
+        }
+
         // Capture the running order with the displayed quote, before an
         // asynchronous validation can advance the unit or replace the command.
         private static object MovingOwner(AimState state)
@@ -25,6 +59,10 @@ namespace KingmakerFlight.Native
                 && leg.Move != null && !leg.Move.IsFinished && ReferenceEquals(leg.Move, unit.Commands.Move)
                 && (leg.Exploration == null || leg.Exploration.At(unit.Position.x, unit.Position.z))
                 && !leg.HeightInstructed && !leg.BlockedAt.HasValue && !leg.GlideHeld) return leg;
+            if (state.Mode == CombatMode.TurnBased && !state.Pad && state.Destination?.Explicit == true
+                && !DestinationMode && !FlightApi.PilotEnabled && !NativeStepSelected()
+                && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Current && nativeWalk.Move.IsRunning
+                && FlightPilot.PlayerDirected(unit)) return nativeWalk;
             return null;
         }
 
@@ -48,7 +86,7 @@ namespace KingmakerFlight.Native
         }
 
         internal static bool ReviewingWalk(UnitEntityData unit) =>
-            legs.TryGetValue(unit.UniqueId, out var leg) && Reviewing(unit, leg);
+            legs.TryGetValue(unit.UniqueId, out var leg) ? Reviewing(unit, leg) : Reviewing(unit, nativeWalk);
 
         // Exploration has no TimeMoved. Measure only steps made inside the
         // actual agent tick on this command. A teleport between ticks, an

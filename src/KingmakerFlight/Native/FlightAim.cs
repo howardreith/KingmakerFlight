@@ -34,6 +34,7 @@ namespace KingmakerFlight.Native
         private static readonly MethodInfo tickPrefix = typeof(FlightAim).GetMethod(nameof(PointerTickPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo runPrefix = typeof(FlightAim).GetMethod(nameof(CommandRunPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo interruptPrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo groundClickPostfix = typeof(FlightAim).GetMethod(nameof(GroundClickPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo edgeScrollPostfix = typeof(FlightAim).GetMethod(nameof(EdgeScrollPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
         private static MethodInfo pointerTick, groundClick, groundDrag;
@@ -92,7 +93,9 @@ namespace KingmakerFlight.Native
             try
             {
                 harmony = harmony ?? HarmonyInstance.Create(harmonyId);
-                foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks()) harmony.Patch(hook.Key, new HarmonyMethod(hook.Value), null, null);
+                foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks())
+                    harmony.Patch(hook.Key, new HarmonyMethod(hook.Value),
+                        hook.Key == groundClick ? new HarmonyMethod(groundClickPostfix) : null, null);
                 // Optional, and on its own: a failure here leaves the aim as it was before this hook existed.
                 try
                 {
@@ -108,7 +111,7 @@ namespace KingmakerFlight.Native
                     edgeScroll = null;
                 }
 
-                bool listed = Hooks().All(h => Owned(h.Key)) && (edgeScroll == null || OwnedPostfix(edgeScroll));
+                bool listed = Hooks().All(h => Owned(h.Key)) && OwnedPostfix(groundClick) && (edgeScroll == null || OwnedPostfix(edgeScroll));
                 lifecycle.Installed(listed, "prefixes installed on PointerController.Tick and completed ground clicks and on UnitCommands' " + commandRuns.Count + " run and "
                     + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character); "
                     + (edgeScroll != null ? "the camera's screen-edge scrolling stands aside while an aim is shaped" : "the camera's screen-edge reading was not found (the camera may scroll while aiming at the screen's edge)")
@@ -123,11 +126,13 @@ namespace KingmakerFlight.Native
         }
 
         // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
-        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (edgeScroll != null && OwnedPostfix(edgeScroll)));
+        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (groundClick != null && OwnedPostfix(groundClick)) || (edgeScroll != null && OwnedPostfix(edgeScroll)));
 
         private static void UnpatchEach()
         {
             if (harmony == null) return;
+            try { if (groundClick != null) harmony.Unpatch(groundClick, HarmonyPatchType.Postfix, harmony.Id); }
+            catch (Exception exception) { Main.Log("Flight aim: click observer removal failed: " + exception.Message); }
             foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks().ToList())
             {
                 try { harmony.Unpatch(hook.Key, HarmonyPatchType.Prefix, harmony.Id); }
@@ -263,6 +268,8 @@ namespace KingmakerFlight.Native
         {
             if (issuing > 0 || commands == null) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
+            if (ReferenceEquals(nativeWalk?.Commands, commands) && !ReferenceEquals(nativeWalk.Move, command))
+                nativeWalk = null;
             WingsActionBar.Supersede(commands);
             if (slots.Count != 0)
                 foreach (var pair in slots.ToArray())
@@ -603,6 +610,7 @@ namespace KingmakerFlight.Native
         /// <summary>Tick movement once, then adapt one input device into the shared approval path.</summary>
         internal static void Poll(bool pageHandled)
         {
+            if (nativeWalk != null && !nativeWalk.Current) nativeWalk = null;
             issued.RemoveAll(m => m == null || m.IsFinished);
             RefreshOwnCommands();
             // Y acts on the last displayed altitude. Sample before the glide can
@@ -2758,6 +2766,7 @@ namespace KingmakerFlight.Native
         internal static void EndFor(string unitId, string why)
         {
             if (unitId == null) return;
+            if (nativeWalk?.Unit.UniqueId == unitId) nativeWalk = null;
             slots.Remove(unitId);
             EndSlotMarker(unitId);
             if (vertical.TryGetValue(unitId, out var v) && !v.Motion.Writing && !v.Motion.TouchingDown) StopVertical(unitId, true);
@@ -2803,6 +2812,7 @@ namespace KingmakerFlight.Native
         internal static void Reset()
         {
             Clear(null);
+            nativeWalk = null;
             ownCommands.Clear();
             slots.Clear();
             // A continuous order's account is published, not discarded, when Flight is disabled or unloaded mid-order.
