@@ -128,7 +128,14 @@ namespace KingmakerFlight.RuntimeHarness
             // Same frame: the quote is unchanged. A refused click must not act as an explicit height key.
             if (action == "click")
             {
+                c["interactable"] = slot.Button.IsInteractable();
                 c["released"] = SlotRelease(slot, press);
+                // During turn movement the UI can swallow the event before the slot handles it.
+                // In that case exercise the same slot's real click now, while its gesture is still
+                // current. Distinguish this injection from a button dispatch in the evidence.
+                bool dispatched = (spell ? product.FlyCommandClicksHandled : product.WingsClicksHandled) != handled;
+                c["delivery"] = dispatched ? "button" : "mechanic slot";
+                if (!dispatched && press != null && (bool)c["released"]) slot.MechanicSlot.OnClick();
                 c["click"] = spell ? product.FlyCommandLastClick : product.WingsLastClick;
             }
 
@@ -146,6 +153,8 @@ namespace KingmakerFlight.RuntimeHarness
             Spent(c, atClick, a, turn, before, speed);
             c["settlements"] = product.Settlements - settled;
             c["settlement"] = product.LastSettlement;
+            c["walked"] = product.Settlements > settled ? Field(product.LastSettlement, "walked=") : -1f;
+            c["residual"] = product.Settlements > settled ? Field(product.LastSettlement, "residual=") : -1f;
             c["supersessions"] = product.AimHeightSupersessions - overrides;
             c["handled"] = (spell ? product.FlyCommandClicksHandled : product.WingsClicksHandled) - handled;
             c["heightAfter"] = product.OwnedAltitude(a);
