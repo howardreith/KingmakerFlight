@@ -225,6 +225,7 @@ namespace KingmakerFlight.Native
             if (aim != null) RememberCommands(aim.Unit);
             if (OffFloor) RememberCommands(padUnit);
             foreach (PendingLeg pending in legs.Values) RememberCommands(pending.Unit);
+            foreach (var order in vertical.Values) RememberCommands(order.Unit);
             if (orderMarker != null) RememberCommands(orderMarker.Unit);
         }
 
@@ -257,6 +258,9 @@ namespace KingmakerFlight.Native
         {
             if (issuing > 0 || commands == null) return;
             // A click still waiting for its route is an order too: it is not carried out after this.
+            if (vertical.Count != 0)
+                foreach (var pair in vertical.ToArray())
+                    if (IsOwnList(pair.Value.Unit, commands)) StopVertical(pair.Key, false);
             AimState waiting = aim;
             bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && IsOwnList(waiting.Unit, commands);
             OrderMarker marker = orderMarker;
@@ -1648,7 +1652,7 @@ namespace KingmakerFlight.Native
                 }
             }
 
-            RetireCourse(unit);
+            if (quote.Sequence != AimSequence.VerticalOnly) RetireCourse(unit);
             quotedRemainingSeconds = new TurnBudget().RemainingSeconds(unit.UniqueId);
             Clear(null);
             // The bend history is not touched by accepting an order (owner review of S07): it changes as the flyer reaches
@@ -1658,7 +1662,15 @@ namespace KingmakerFlight.Native
             switch (quote.Sequence)
             {
                 case AimSequence.VerticalOnly:
-                    outcome = FlightInput.Describe(OwnExecuteTo(unit, target, from));
+                    ControlResult rise = OwnExecuteTo(unit, target, from);
+                    outcome = FlightInput.Describe(rise);
+                    if (!rise.Accepted)
+                    {
+                        OrdersRefused++;
+                        LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + outcome;
+                        FlightInput.ShowMessage(unit.CharacterName + ": " + outcome);
+                        return;
+                    }
                     break;
                 case AimSequence.Diagonal:
                 {
@@ -1726,8 +1738,8 @@ namespace KingmakerFlight.Native
             FlightInput.ShowMessage(unit.CharacterName + ": " + FlightPilot.WithCheck(unit, outcome));
             // The confirmation: the order's destination stays marked at its aerial endpoint (never only on the ground)
             // while the order is carried out. An order that went no further than a refused first leg confirms nothing.
-            if (legs.ContainsKey(unit.UniqueId) || (quote.Sequence == AimSequence.VerticalOnly && FlightApi.OwnedAltitude(unit) == target))
-                ShowOrderMarker(unit, destination, target, legs.ContainsKey(unit.UniqueId));
+            if (legs.ContainsKey(unit.UniqueId) || vertical.ContainsKey(unit.UniqueId))
+                ShowOrderMarker(unit, destination, target, true);
         }
 
         private static PendingLeg NewLeg(UnitEntityData unit, bool unused, List<Vector3> route, Vector3 destination, float target)
@@ -2131,6 +2143,11 @@ namespace KingmakerFlight.Native
         internal static object HoldGlide(UnitEntityData unit, string holder)
         {
             if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return null;
+            if (unit != null && vertical.TryGetValue(unit.UniqueId, out var rise) && rise.Motion.CanRedirect)
+            {
+                rise.Held = true;
+                return rise;
+            }
             SetGlideHold(unit, true);
             pending.GlideHolder = holder;
             return pending;
@@ -2144,6 +2161,7 @@ namespace KingmakerFlight.Native
         internal static void ReleaseGlide(UnitEntityData unit, object held)
         {
             if (unit == null || held == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || !ReferenceEquals(pending, held)) return;
+            if (held is RiseOrDescent rise) { rise.Held = false; return; }
             SetGlideHold(unit, false);
         }
 
@@ -2675,6 +2693,7 @@ namespace KingmakerFlight.Native
         internal static void EndFor(string unitId, string why)
         {
             if (unitId == null) return;
+            if (vertical.TryGetValue(unitId, out var v) && !v.Motion.Writing) StopVertical(unitId, true);
             if (legs.TryGetValue(unitId, out PendingLeg pending))
             {
                 legs.Remove(unitId);
@@ -2691,12 +2710,12 @@ namespace KingmakerFlight.Native
         public static int OrdersEndedByRelease { get; private set; }
 
         /// <summary>Pending legs, and Flight's native moves not yet finished (diagnostics).</summary>
-        public static int LegCount => legs.Count;
+        public static int LegCount => legs.Count + vertical.Count;
 
         public static int UnfinishedMoves => issued.Count(m => m != null && !m.IsFinished);
 
         /// <summary>Whether a later leg (the move after a climb, or the descent after a move) is still to be made.</summary>
-        public static bool DescentPending => legs.Count > 0;
+        public static bool DescentPending => LegCount > 0;
 
         /// <summary>Whether a click is waiting for its route to be found again (the order is decided when it returns).</summary>
         public static bool CommitPending => aim != null && aim.CommitRequested;
@@ -2736,6 +2755,7 @@ namespace KingmakerFlight.Native
             issued.Clear();
 
             legs.Clear();
+            foreach (string id in vertical.Keys.ToArray()) StopVertical(id, true);
             EndPadAim();
             ResetDestinationInput();
             heldAfterConfirm = false;
@@ -2996,7 +3016,7 @@ namespace KingmakerFlight.Native
             OrderMarker marker = orderMarker;
             if (marker == null) return;
             bool sameFlight = marker.Unit != null && !marker.Unit.Destroyed && FlightApi.IsHeldAirborne(marker.Unit) && FlightApi.FlightSerialOf(marker.Unit) == marker.FlightSerial;
-            string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && legs.ContainsKey(marker.Unit.UniqueId), Time.realtimeSinceStartup - marker.ShownAt,
+            string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && (legs.ContainsKey(marker.Unit.UniqueId) || vertical.ContainsKey(marker.Unit.UniqueId)), Time.realtimeSinceStartup - marker.ShownAt,
                 SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, marker.Pad == GamepadMode());
             if (ends != null) ClearOrderMarker(ends);
         }

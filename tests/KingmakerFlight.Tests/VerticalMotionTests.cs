@@ -1,0 +1,152 @@
+using System;
+using KingmakerFlight.Core;
+
+namespace KingmakerFlight.Tests
+{
+    public static class VerticalMotionTests
+    {
+        private sealed class Flight
+        {
+            public readonly FlightController Controller = new FlightController(FlightDefaults.Limits);
+            public readonly FakeBody Body = new FakeBody("valerie");
+            public readonly FakeBudget Budget = new FakeBudget { Speed = 3f };
+            public readonly FlightControls Controls;
+            public ControlContext Context;
+            public VerticalMotion Order;
+
+            public Flight(float? initial, float remaining = 18f, bool spell = false, bool combat = true)
+            {
+                Controls = new FlightControls(Controller, 0.5f, 1f);
+                if (initial.HasValue) Assert.Null(Controller.TryTakeOff(Body, initial.Value, "source"), "fixture");
+                Budget.Remaining = remaining / Budget.Speed;
+                Context = new ControlContext
+                {
+                    InCombat = combat, TurnBased = combat, PartyControllable = true, Budget = combat ? Budget : null,
+                    Source = "source", SourceRequired = true, AscentFactor = 2f, DescentFactor = spell ? 0.5f : 1f,
+                    BeginMotion = (body, quote, context) =>
+                    {
+                        Order = new VerticalMotion(Controller, body, quote, context.Source, context.Budget, Budget.Speed);
+                        return new ControlResult(quote.Action, null, quote.From, quote.From, mode: context.Mode, pending: true);
+                    },
+                };
+            }
+
+            public void Fly(float? target)
+            {
+                var result = Controls.ExecuteTo(Body, target, Context);
+                Assert.True(result.Accepted && result.Pending, "accepted pending order: " + result.Refusal);
+            }
+
+            public void Complete(int fps)
+            {
+                for (int i = 0; i < 20 * fps && !Order.Finished; i++) Order.Tick(1f / fps);
+                Assert.True(Order.Finished, "bounded duration");
+            }
+
+            public float Used => Order.SpentSeconds * Budget.Speed;
+        }
+
+        public static void ClimbAndDescentFollowTheMechanicalCarrierAtDifferentFrameRates()
+        {
+            foreach (int fps in new[] { 24, 60, 144 })
+            foreach (bool spell in new[] { false, true })
+            {
+                var f = new Flight(1.25f, 4.5f, spell);
+                f.Fly(3.50f);
+                Assert.Near(1.25f, f.Body.NativeHeight, "no teleport");
+                for (int i = 0; i < fps / 2; i++)
+                {
+                    f.Order.Tick(1f / fps);
+                    Assert.Near(f.Order.Height, f.Body.NativeHeight, "mechanics match");
+                    Assert.Near(10f + f.Order.Height, f.Body.Elevation, "visible placement");
+                    Assert.Near(2f * (f.Order.Height - 1.25f), f.Used, "earned movement");
+                }
+                Assert.True(f.Order.Height > 1.25f && f.Order.Height < 3.50f, "intermediate sample");
+                f.Complete(fps);
+                Assert.Equal("arrived", f.Order.Reason, "exact budget arrives");
+                Assert.Near(3.5f, f.Body.NativeHeight, "target");
+                Assert.Near(0f, f.Budget.Remaining, "full price");
+                f.Order.Tick(1);
+                Assert.Near(4.5f, f.Used, "no second charge");
+                var shortFlight = new Flight(1.25f, 4.499f, spell);
+                Assert.True(!shortFlight.Controls.ExecuteTo(shortFlight.Body, 3.50f, shortFlight.Context).Accepted, "short");
+                Assert.Equal(0, shortFlight.Budget.Spent.Count, "free refusal");
+            }
+        }
+
+        public static void PauseAndStopCannotFinishTheOldOrder()
+        {
+            var f = new Flight(1.37f);
+            f.Fly(2.97f);
+            f.Order.Tick(f.Order.Duration / 2);
+            Assert.Near(2.17f, f.Body.NativeHeight, "halfway");
+            f.Order.Tick(0);
+            Assert.Near(1.6f, f.Used, "pause freezes spend");
+            f.Order.Stop();
+            f.Order.Tick(10);
+            Assert.Near(2.17f, f.Body.NativeHeight, "stopped");
+            Assert.Near(1.6f, f.Used, "one progress charge");
+            f.Fly(4.2f);
+            f.Budget.NextTurn("valerie");
+            f.Order.Tick(1);
+            Assert.Near(2.17f, f.Body.NativeHeight, "new turn");
+            Assert.Near(6f, f.Budget.Remaining, "no late price");
+        }
+
+        public static void LandingChargesOnlyProgressAndTransfersAtExactHeight()
+        {
+            foreach (bool spell in new[] { false, true })
+            {
+                var f = new Flight(4, spell ? 2 : 4, spell);
+                f.Fly(null);
+                f.Order.Tick(f.Order.Duration / 2);
+                Assert.Near(2f, f.Body.NativeHeight, "mid landing");
+                Assert.True(f.Order.CanRedirect, "still high enough");
+                Assert.Near(spell ? 1 : 2, f.Used, "half price");
+                f.Order.Transfer();
+                f.Order.Tick(30);
+                Assert.Near(2f, f.Body.NativeHeight, "no old write");
+                Assert.Near(spell ? 1 : 2, f.Used, "no charge during transfer");
+                f.Fly(null);
+                f.Order.Tick(0.85f * f.Order.Duration);
+                Assert.True(f.Body.NativeHeight > 0 && f.Body.NativeHeight < 0.5f && !f.Order.CanRedirect, "flare");
+                f.Order.Stop();
+                f.Complete(60);
+                Assert.True(!f.Controller.IsAirborne(f.Body.Id), "touchdown");
+                Assert.Near(0f, f.Body.NativeHeight, "carrier restored");
+                Assert.Near(0f, f.Budget.Remaining, "no landing fee");
+            }
+        }
+
+        public static void PageUpRisesFromGroundAndExplorationCreatesNoBudget()
+        {
+            foreach (bool combat in new[] { false, true })
+            {
+                var f = new Flight(null, 0.5f, combat: combat);
+                var result = f.Controls.Execute(f.Body, FlightCommand.Ascend, f.Context);
+                Assert.True(result.Accepted && result.Pending, "PageUp accepted");
+                f.Order.Tick(f.Order.Duration / 2);
+                Assert.Near(0.25f, f.Body.NativeHeight, "rising");
+                f.Complete(60);
+                Assert.Near(0.5f, f.Body.NativeHeight, "minimum hover");
+                Assert.Near(combat ? 0.5f : 0f, f.Used, "separate price");
+                Assert.True(f.Budget.Spent.Count == 0 || combat, "no artificial movement");
+            }
+        }
+
+        public static void UnrelatedDebitAndUnpaidGlideCannotOverspend()
+        {
+            var f = new Flight(4, 4);
+            f.Context.OutstandingMetres = 0.01f;
+            Assert.True(!f.Controls.Execute(f.Body, FlightCommand.Land, f.Context).Accepted, "reserve the glide's earned price");
+            Assert.Near(4f, f.Body.NativeHeight, "refusal leaves prior course alone");
+            f.Context.OutstandingMetres = 0f;
+            f.Fly(null);
+            f.Order.Tick(f.Order.Duration / 2);
+            f.Budget.Spend(f.Body.Id, 0.1f);
+            f.Order.Tick(2);
+            Assert.Near(2f, f.Body.NativeHeight, "stopped at last affordable height");
+            Assert.Near(2f, f.Used, "no duplicate debit");
+        }
+    }
+}

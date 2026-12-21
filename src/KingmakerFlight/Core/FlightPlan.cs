@@ -216,6 +216,7 @@ namespace KingmakerFlight.Core
         {
             if (!result.Accepted) return "cannot " + (result.Action == "altitude" ? "change altitude" : result.Action) + ": " + result.Refusal + ".";
             if (result.Action == "land") return result.Pending ? "landing..." : "landed.";
+            if (result.Pending) return result.Action == "takeoff" ? "taking off..." : "changing altitude...";
             return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
         }
 

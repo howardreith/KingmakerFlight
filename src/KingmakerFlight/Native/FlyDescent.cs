@@ -184,7 +184,7 @@ namespace KingmakerFlight.Native
             else OtherEnds++;
             float? height = FlightApi.OwnedAltitude(unit);
             long? serial = FlightApi.Controller?.FlightSerial(unit.UniqueId);
-            if (!MagicalDescent.Descends(cause) || !height.HasValue || !serial.HasValue || FlightApi.LandingPending(unit))
+            if (!MagicalDescent.Descends(cause) || !height.HasValue || !serial.HasValue || (FlightApi.LandingPending(unit) && !FlightAim.Landing(unit)))
             {
                 Last = unit.CharacterName + "|" + cause + "|released (no descent)";
                 return;

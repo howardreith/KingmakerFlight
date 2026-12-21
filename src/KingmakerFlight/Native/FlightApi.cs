@@ -423,7 +423,8 @@ namespace KingmakerFlight.Native
         internal static bool PlacementPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.PlacementPending ?? false);
 
         /// <summary>Whether the unit's landing has begun and not yet completed.</summary>
-        internal static bool LandingPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.Releasing.HasValue ?? false);
+        internal static bool LandingPending(UnitEntityData unit) => unit != null &&
+            (FlightAim.Landing(unit) || (Controller?.Find(unit.UniqueId)?.Releasing.HasValue ?? false));
 
         /// <summary>Whether the action bar's Wings icon is Flight's (its slot patches installed).</summary>
         public static bool WingsActionReady => WingsActionBar.Ready;
@@ -1093,7 +1094,7 @@ namespace KingmakerFlight.Native
                 }
 
                 return result;
-            }, supersedeOnRefusal: !toolbarLanding);
+            });
         }
 
         /// <summary>
@@ -1153,7 +1154,7 @@ namespace KingmakerFlight.Native
             return controls.Quote(body, target, context);
         }
 
-        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run, bool supersedeOnRefusal = true) =>
+        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
             Guarded(() =>
             {
                 // The command's whole preparation is inside a lifecycle guard: an unload requested from a hook during it is
@@ -1178,12 +1179,8 @@ namespace KingmakerFlight.Native
                     bool preview = FlightPilot.LastWasPreview;
                     FlightPilot.LastWasPreview = false;
                     if (preview) return result;
-                    // A height command is the newest instruction about the character's height, carried out or refused
-                    // (Page Up at the ceiling is still "not lower"): an aimed order approved before it does not go on to
-                    // change the height (FlightAim ignores its own orders' legs).
-                    // Refusing a toolbar landing leaves the paid climb intact, even if
-                    // the price changed during preparation. Keys still supersede on refusal.
-                    if (result.Accepted || supersedeOnRefusal) FlightAim.HeightInstructed(unit);
+                    // A refusal leaves the last accepted course intact.
+                    if (result.Accepted) FlightAim.HeightInstructed(unit);
                     return result;
                 }
                 finally
@@ -1212,7 +1209,8 @@ namespace KingmakerFlight.Native
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
                 Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
-                // The pilot's half-speed ascent, otherwise the source's own climb rate (the Fly spell: 2; the Wings: 1, as 0.1.2);
+                BeginMotion = preview ? null : (Func<IFlightBody, FlightQuote, ControlContext, ControlResult>)FlightAim.BeginVertical,
+                OutstandingMetres = unit == null ? 0f : FlightAim.InterruptionDue(unit),
                 // a descent at the source's share (the Fly spell: half).
                 AscentFactor = PilotAppliesTo(unit, mode) ? 2f : RatesOf(unit).AscentFactor,
                 DescentFactor = RatesOf(unit).DescentShare,
@@ -1567,6 +1565,7 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Fly descent failed: " + exception.Message); }
             CheckSources();
             Controller?.Tick();
+            if (Active) FlightAim.TickVertical();
             return true;
         });
 

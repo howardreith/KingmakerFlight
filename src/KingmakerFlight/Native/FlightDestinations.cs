@@ -162,7 +162,7 @@ namespace KingmakerFlight.Native
             if (aim != null && !MatchesDestination(flyer)) return true;
             bool edit = MatchesDestination(flyer) && aim.Destination.Explicit && !aim.CommitRequested;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
-            if (!DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId)
+            if (!DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
                 && !CommitPending) return true;
             __result = false; // no duplicate ground confirmation
             if ((heldAfterConfirm || CommitPending) && input.ModifierHeld && lastModifier) return false;
@@ -338,6 +338,7 @@ namespace KingmakerFlight.Native
 
         private static bool Replaceable(UnitEntityData unit)
         {
+            if (vertical.TryGetValue(unit.UniqueId, out var rise) && !rise.Motion.CanRedirect) return false;
             if (!legs.TryGetValue(unit.UniqueId, out var previous)) return true;
             var move = unit.Commands.Move;
             return previous.Cancelled == null && previous.FlightSerial == FlightApi.FlightSerialOf(unit)
@@ -345,7 +346,7 @@ namespace KingmakerFlight.Native
                 && FlightPilot.PlayerDirected(unit) && (move == null || ReferenceEquals(move, previous.Move));
         }
 
-        private static float InterruptionDue(UnitEntityData unit)
+        internal static float InterruptionDue(UnitEntityData unit)
         {
             if (!legs.TryGetValue(unit.UniqueId, out var old) || old.Charge == null || old.GlideSettled || old.GlideArrived) return 0f;
             return old.Charge.DueOnInterruption(old.Travel, out float _);
@@ -353,6 +354,7 @@ namespace KingmakerFlight.Native
 
         private static void RetireCourse(UnitEntityData unit)
         {
+            StopVertical(unit.UniqueId, false);
             if (!legs.TryGetValue(unit.UniqueId, out var old)) return;
             legs.Remove(unit.UniqueId);
             issuing++;

@@ -85,6 +85,11 @@ namespace KingmakerFlight.Core
         /// </summary>
         public string PilotMovementRefusal;
 
+        // The game schedules voluntary changes on its clock. Immediate operations remain
+        // available to recovery, archive restoration and the headless controller.
+        public Func<IFlightBody, FlightQuote, ControlContext, ControlResult> BeginMotion;
+        public float OutstandingMetres;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -248,6 +253,7 @@ namespace KingmakerFlight.Core
                     if (remaining.ForeignWriteSeen.HasValue) return Result(EndedByAnotherEffect);
                     return Result("the unit's landing is still finishing");
                 }
+                if (context.BeginMotion != null) return Begin(body, null, context);
 
                 // Out of combat and in real-time combat landing only restores, and is free. In turn-based combat it is a
                 // descent on the unit's own turn, paid from its movement. The charge goes with the landing and is settled
@@ -346,9 +352,18 @@ namespace KingmakerFlight.Core
             return ChangeTo(body, target.Value, context);
         }
 
+        private ControlResult Begin(IFlightBody body, float? target, ControlContext context)
+        {
+            FlightQuote quote = Quote(body, target, context);
+            if (!quote.Allowed)
+                return new ControlResult(quote.Action, quote.Refusal, quote.From, quote.From, 0f, quote.Mode);
+            return context.BeginMotion(body, quote, context);
+        }
+
         /// <summary>A takeoff to, or an altitude change to, <paramref name="target"/> for a controllable unit.</summary>
         private ControlResult ChangeTo(IFlightBody body, float target, ControlContext context)
         {
+            if (context.BeginMotion != null) return Begin(body, target, context);
             float? current = Controller.OwnedAltitude(body.Id);
             CombatMode mode = context.Mode;
             string action = current.HasValue ? "altitude" : "takeoff";
@@ -454,7 +469,8 @@ namespace KingmakerFlight.Core
                 {
                     quote.Charged = true;
                     quote.SpeedMetresPerSecond = context.Budget.SpeedMetresPerSecond(body.Id);
-                    quote.RemainingSeconds = context.Budget.RemainingSeconds(body.Id);
+                    float outstanding = quote.SpeedMetresPerSecond > 0f ? context.OutstandingMetres / quote.SpeedMetresPerSecond : 0f;
+                    quote.RemainingSeconds = Math.Max(0f, context.Budget.RemainingSeconds(body.Id) - outstanding);
                     quote.CostSeconds = CombatMovement.CostSeconds(quote.Metres, quote.SpeedMetresPerSecond);
                     movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds,
                         !target.HasValue ? current : current.HasValue ? target.Value - current.Value : target.Value);
