@@ -5377,6 +5377,16 @@ $script:RequiredChecks = @{
         'fly wrong icon: a press on the Wings action' = 1; 'fly wrong icon: a press on the Fly command halfway' = 1; 'fly wrong icon: a press on the Fly command during its own climb' = 1
     }
     # Sprint 14: the Fly spell in ordinary play, with no lab request: the defaults, the player's option, one Fly, the cast, the command.
+    's14-fly-saved-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly lifecycle start:' = 1; 'fly lifecycle cycle:' = 2; 'fly lifecycle learner:' = 2; 'fly lifecycle unload:' = 1
+    }
+    's14-fly-delayed-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly lifecycle start:' = 1; 'fly lifecycle cycle:' = 2; 'fly lifecycle learner:' = 2; 'fly lifecycle unload:' = 1
+    }
     's14-fly-ordinary-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

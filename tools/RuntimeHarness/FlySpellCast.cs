@@ -238,6 +238,16 @@ namespace KingmakerFlight.RuntimeHarness
                 json["classLevel"] = unit.Descriptor.Progression.GetClassLevel(cls);
                 if (spell == null) return json;
                 SpellSelectionData selection = controller.State.SpellSelections.FirstOrDefault(s => s.Spellbook.CharacterClass == cls);
+                // Ask the level-up selection's actual menu list. An ability component can retain
+                // the old list metadata for learned characters even when that row has no offer.
+                if (selection != null)
+                {
+                    json["flyChoices"] = new JArray(selection.SpellList.GetSpells(3)
+                        .Where(x => x != null && (x.AssetGuid == FlightFlyAbilityGuid || x.AssetGuid == CotwFlyAbilityGuid))
+                        .Select(x => x.AssetGuid));
+                    json["thirdLevelRow"] = selection.LevelCount[3]?.SpellSelections?.Any(x => x == null) == true
+                        || (selection.ExtraMaxLevel >= 3 && selection.ExtraSelected?.Any(x => x == null) == true);
+                }
                 int level = selection?.SpellList.GetLevel(spell) ?? -1;
                 BlueprintAbility[] row = selection == null || level < 0 ? null
                     : selection.LevelCount[level]?.SpellSelections ?? (selection.ExtraMaxLevel >= level ? selection.ExtraSelected : null);

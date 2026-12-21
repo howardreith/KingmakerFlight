@@ -47,6 +47,14 @@ namespace KingmakerFlight.RuntimeHarness
             if (request.Scenario == "s13-spell-inventory") result["flySpellSuppress"] = CallFlySpellApi("SuppressFlySpellForLab", "suppressed");
             else if (request.Scenario == "s13-spell-survey")
                 result["flySpellRequest"] = RequestFlySpell();
+            if (request.Scenario == "s14-fly-delayed-open")
+            {
+                if (Application.companyName != ProfileIsolation.TestCompany || Kingmaker.Blueprints.ResourcesLibrary.LibraryObject != null)
+                    throw new InvalidOperationException("Expected isolated launch before library registration");
+                ProductAccess api = ProductAccess.Find();
+                api.SetEnabled(false);
+                result["earlyDisable"] = !api.Active && api.SpellFlightOption && api.SpellOptionInFile == true;
+            }
             modEntry.OnUpdate = OnUpdate;
             modEntry.Logger.Log("Harness run " + request.RunId + " armed.");
             return true;

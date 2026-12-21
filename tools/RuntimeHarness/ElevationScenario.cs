@@ -141,6 +141,13 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s14-fly-delayed-open")
+            {
+                product = ProductAccess.Find();
+                result["inactiveAtMenu"] = OfferSnapshot();
+                product.SetEnabled(true);
+            }
+
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
@@ -321,6 +328,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s13-fly-unrequested")
             {
                 yield return FlyUnrequested(flyer);
+                yield break;
+            }
+
+            if (scenario == "s14-fly-saved" || scenario == "s14-fly-delayed")
+            {
+                yield return FlyLifecycle(flyer);
                 yield break;
             }
 
