@@ -2,6 +2,21 @@
 
 The test target is the Windows 2.1.7b assembly identified in the game inventory. This describes the installed implementation and this experiment. No campaign-wide compatibility claim follows.
 
+## Sprint 15 restart trials
+
+**Use disposable characters only.** Learning a standalone spell creates a dependency on the build that defines it. Each trial uses the guarded gate, the isolated fast-start master and new processes. Finish each transaction, inspect restoration and retain its run ID. Repeat the whole chain on each stack. Never transfer a writer between stacks or binaries.
+
+| Scenario | Pass as `-WriterRunId` | Required observation |
+|---|---|---|
+| `s15-hover-write` | Omit | Wings, all options off. Finish a Ctrl order, save at a stable 1.37 m. |
+| `s15-hover-read` | Hover writer | Read precise height and carrier. Enable destinations, refuse the high passage and cross the same aisle at low hover. Land and walk. |
+| `s15-mass-pair-write` | Omit | A and B airborne on the same cast at 1.5 m and 3.5 m. Record both archive references and the spent slot. |
+| `s15-mass-pair-read` | Pair writer | Resolve both original effects, move independently, land and walk. |
+| `s15-mass-one-write` | **Pair writer again** | Reload the unmodified pair, dispel A, save once after A lands, with B still aloft. |
+| `s15-mass-one-read` | One-survivor writer | A remains grounded without the effect. B keeps its original cast, height, bar and resource history and can move, land and walk. |
+
+The experiments retain the existing snapshot format. Check recipient, ability and buff together, including the exact reference within each archive. A common end time, shared caster or matching graphic cannot identify the recipient. The controller keeps a timed vertical order under the save guard through an obstructed final approach and any pending release. Do not save through a transition. Offline tests reject switched references, duplicated heights, slot refunds and a resurrected effect. These tests supply no real cold-load evidence.
+
 ## Native boundaries
 
 1. `Game.SaveGame` and the iterator in `SaveManager.SaveRoutine` check permission. Kingmaker refuses combat, dialogue, a cutscene, game over, no active area, a special encounter and a dual-companion switch. Ironman and automatic saves have additional restrictions. A quicksave uses the game's next quick slot. Before-exit and after-entry saves queue the iterator directly.
