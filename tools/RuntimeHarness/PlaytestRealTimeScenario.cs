@@ -113,6 +113,33 @@ namespace KingmakerFlight.RuntimeHarness
             Check("realtime order: a real-time order flies to its point at its height", (int)order["committed"] == 1 && (float)order["rest"] < .6f
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, order);
 
+            // Pro review R10, a control (recorded, not a check): the grounded companion given the same kind of order (4 m,
+            // away from the enemy) in the same fight. If it also stops short, the game ends such moves; if not, Flight does.
+            var walker = new JObject();
+            record["walkerControl"] = walker;
+            Select(b);
+            Game.Instance.UI.SelectionManager.UnselectUnit(a);
+            yield return Frames(3);
+            Vector3 q1 = b.Position - right * 4f;
+            if (Physics.Raycast(q1 + Vector3.up * 3f, Vector3.down, out RaycastHit walkFloor, 6f, NativeProbe.GroundMask)) q1 = walkFloor.point;
+            Vector3 walkStart = b.Position;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, q1, 0, false, false);
+            var walkSamples = new JArray();
+            for (float w = 0f; w < 6f; w += .25f)
+            {
+                yield return SecondsRealtime(.25f);
+                walkSamples.Add(new JArray(Math.Round((b.Position - q1).To2D().magnitude, 3), b.Commands.HasAiCommand(), b.Commands.Move?.GetType().Name ?? "none",
+                    b.Commands.Move?.CreatedByPlayer ?? false));
+            }
+            walker["samples"] = walkSamples;
+            walker["moved"] = (b.Position - walkStart).To2D().magnitude;
+            walker["rest"] = (b.Position - q1).To2D().magnitude;
+            walker["aiCommand"] = b.Commands.HasAiCommand();
+            walker["commands"] = new JArray(b.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")).Cast<object>().ToArray());
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            yield return Frames(3);
+
             // 3 · Pause: one order replaced by another, nothing moves while paused, only the final order runs after resume.
             var pause = new JObject();
             record["pause"] = pause;
