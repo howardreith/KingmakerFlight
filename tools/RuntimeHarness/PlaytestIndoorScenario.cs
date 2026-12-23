@@ -1,0 +1,213 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 16 B1/B2 (owner items 10 and 9), `s16-indoor`, exploration with destination controls on:
+    /// <list type="bullet">
+    /// <item>Capital tavern, an unverified interior: a Ctrl drag far above the indoor band stops at the flyer's headroom with
+    /// a quiet label and reverses at once; the capped level order flies with no clearance refusal on the way; a climb key at
+    /// the cap stops there instead of being refused; a level order through the doorway between the two rooms arrives.</item>
+    /// <item>Vordakai's Tomb level one: from 2.5 m on the granted south approach, a level click on the north approach (the
+    /// order Sprint 11 refused "too high for the archway") descends before the arch, passes low and arrives, with one notice.</item>
+    /// </list>
+    /// Clicks are the game's resolved ground handler with an injected pointer and floor point (no physical mouse).
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator PlaytestIndoor(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "injected pointer and floor point, resolved game ground click, API keys" };
+            stages.Add(new JObject { ["label"] = "indoor", ["record"] = record });
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("land after indoor", () => LandIfHeld(a, b)));
+            yield return PlaytestTavern(a, b, record);
+            LandIfHeld(a, b);
+            yield return Seconds(1f);
+            yield return PlaytestArch(a, b, record);
+            evidence.WriteJson("indoor", record);
+        }
+
+        private IEnumerator PlaytestTavern(UnitEntityData a, UnitEntityData b, JObject record)
+        {
+            var tavern = new JObject();
+            record["tavern"] = tavern;
+            var site = CeilingPoints.All.Single(p => p.Id == "TV5");
+            yield return VisitPoint(site, tavern);
+            if (!(bool)tavern["loaded"]) { Check("indoor cap: tavern loaded with a hovering flyer", false, tavern); yield break; }
+            foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
+            {
+                clearedBystanders.Add(u);
+                u.IsInGame = false;
+            }
+            StartDestinationInput();
+            var input = new DestinationSample { Ui = true };
+            AimInjector.Destination = input;
+            if (!Beneath(new Vector3(site.X, site.Y, site.Z), site.Y, out RaycastHit start)) { Check("indoor cap: tavern loaded with a hovering flyer", false, tavern); yield break; }
+            yield return WorldStart(a, start.point, "tavern");
+            var launch = Outcome(a, "ascend");
+            yield return Frames(12);
+            bool hovering = launch.Accepted && ReachedStep(a, .5f);
+            tavern["hover"] = hovering;
+            if (!hovering) { Check("indoor cap: tavern loaded with a hovering flyer", false, tavern); yield break; }
+
+            // The common room, 2.5 m ahead of the doorway side: a Ctrl drag of 10 m worth of pointer travel.
+            var room = CeilingPoints.All.Single(p => p.Id == "TV1");
+            Vector3 goal = start.point + (new Vector3(room.X, start.point.y, room.Z) - start.point).normalized * 2.5f;
+            if (Beneath(goal, start.point.y, out RaycastHit goalHit)) goal = goalHit.point;
+            Camera camera = Game.GetCamera();
+            Vector3 screen = camera.WorldToScreenPoint(goal);
+            input.Ui = false;
+            input.Ground = goal;
+            input.X = screen.x;
+            input.Y = screen.y;
+            yield return Frames(4);
+            input.Ctrl = true;
+            yield return Frames(3);
+            var heights = new JArray();
+            for (int i = 0; i < 20; i++)
+            {
+                input.Y += 30f * Screen.height / 1080f;
+                yield return Frames(2);
+                heights.Add(product.AimTarget);
+            }
+            yield return Frames(6);
+            float capped = product.AimTarget ?? -1f;
+            string label = product.AimLabel ?? "";
+            tavern["dragHeights"] = heights;
+            tavern["capped"] = capped;
+            tavern["label"] = label;
+            tavern["redAtCap"] = product.AimDrawnRefused;
+            input.Y -= 18f * Screen.height / 1080f; // about 0.3 m back down
+            yield return Frames(4);
+            float reversed = product.AimTarget ?? -1f;
+            tavern["reversed"] = reversed;
+            input.Y += 18f * Screen.height / 1080f;
+            yield return Frames(4);
+            evidence.Shot("indoor-cap");
+            bool cap = capped > .5f && capped < 3f - 1.5f && label.Contains("indoor limit") && reversed < capped - .1f && !product.AimDrawnRefused
+                && Math.Abs((product.AimTarget ?? -1f) - capped) < .02f;
+            Check("indoor cap: a drag far above the indoor band stops at the headroom with a quiet label and reverses at once", cap, tavern);
+
+            // The capped order: released Ctrl, one click, flown with no clearance refusal on the way.
+            input.Ctrl = false;
+            yield return Frames(3);
+            int orders = product.AimOrdersCommitted;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, goal, 0, false, false);
+            yield return PlaytestSettle(a, 8f);
+            tavern["orderMessage"] = product.PlayerMessage;
+            tavern["orderHeight"] = product.OwnedAltitude(a);
+            tavern["orderTravel"] = (a.Position - start.point).To2D().magnitude;
+            bool flew = product.AimOrdersCommitted == orders + 1 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - capped) < .02f
+                && (float)tavern["orderTravel"] > 2f && !(product.PlayerMessage ?? "").Contains("clearance") && !(product.PlayerMessage ?? "").Contains("unverified");
+            Check("indoor order: the capped level order flies to its point with no clearance refusal", flew, tavern);
+
+            // A climb key at the cap stops there.
+            var climb = Outcome(a, "ascend");
+            yield return Frames(6);
+            tavern["climbKey"] = climb?.Refusal ?? climb?.Text;
+            Check("indoor key: a climb key at the cap stops there and says so", climb != null && !climb.Accepted
+                && (climb.Refusal ?? "").Contains("indoor limit") && Math.Abs((product.OwnedAltitude(a) ?? -1f) - capped) < .02f, tavern);
+
+            // Through the doorway between the rooms, level at the cap.
+            var back = CeilingPoints.All.Single(p => p.Id == "TV6");
+            Vector3 beyond = new Vector3(back.X, back.Y, back.Z);
+            if (Beneath(beyond, back.Y, out RaycastHit beyondHit)) beyond = beyondHit.point;
+            screen = camera.WorldToScreenPoint(beyond);
+            input.Ground = beyond;
+            input.X = screen.x;
+            input.Y = screen.y;
+            yield return Seconds(.6f);
+            tavern["doorLabel"] = product.AimLabel;
+            orders = product.AimOrdersCommitted;
+            Vector3 before = a.Position;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, beyond, 0, false, false);
+            yield return PlaytestSettle(a, 12f);
+            tavern["doorMessage"] = product.PlayerMessage;
+            tavern["doorTravel"] = (a.Position - before).To2D().magnitude;
+            tavern["doorRest"] = (a.Position - beyond).To2D().magnitude;
+            tavern["doorHeight"] = product.OwnedAltitude(a);
+            Check("indoor doorway: a level order through the tavern doorway arrives without height keys", product.AimOrdersCommitted == orders + 1
+                && (float)tavern["doorRest"] < .6f && product.OwnedAltitude(a).HasValue, tavern);
+            AimInjector.Destination = null;
+        }
+
+        private IEnumerator PlaytestArch(UnitEntityData a, UnitEntityData b, JObject record)
+        {
+            var arch = new JObject();
+            record["arch"] = arch;
+            var site = CeilingPoints.All.Single(p => p.Id == "VT2");
+            yield return VisitPoint(site, arch);
+            if (!(bool)arch["loaded"]) { Check("indoor arch: a high level order descends before the arch and arrives", false, arch); yield break; }
+            foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
+            {
+                clearedBystanders.Add(u);
+                u.IsInGame = false;
+            }
+            var input = new DestinationSample { Ui = true };
+            AimInjector.Destination = input;
+            yield return WorldStart(a, South, "arch");
+            var launch = Outcome(a, "ascend");
+            yield return Frames(12);
+            // 2.5 m on the granted approach, as Sprint 11's crossing does (an API altitude: free out of combat).
+            arch["setup"] = product.TrySetAltitude(a, 2.5f);
+            yield return Seconds(2.5f);
+            bool high = launch.Accepted && ReachedStep(a, 2.5f);
+            arch["high"] = high;
+            if (!high) { Check("indoor arch: a high level order descends before the arch and arrives", false, arch); yield break; }
+            Camera camera = Game.GetCamera();
+            Focus(a);
+            yield return Frames(6);
+            Vector3 screen = camera.WorldToScreenPoint(North);
+            input.Ui = false;
+            input.Ground = North;
+            input.X = screen.x;
+            input.Y = screen.y;
+            yield return Seconds(.6f);
+            arch["label"] = product.AimLabel;
+            arch["previewTarget"] = product.AimTarget;
+            int orders = product.AimOrdersCommitted;
+            Vector3 before = a.Position;
+            var heights = new JArray();
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, North, 0, false, false);
+            float end = Time.realtimeSinceStartup + 14f;
+            yield return Frames(2);
+            while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true))
+            {
+                yield return new WaitForEndOfFrame();
+                heights.Add(new JArray(Math.Round((a.Position - before).To2D().magnitude, 3), Math.Round(product.OwnedAltitude(a) ?? -1f, 3), Math.Round(a.Position.z, 3)));
+            }
+            yield return Frames(6);
+            arch["samples"] = heights;
+            arch["message"] = product.PlayerMessage;
+            arch["rest"] = (a.Position - North).To2D().magnitude;
+            arch["final"] = product.OwnedAltitude(a);
+            arch["combatLog"] = new JArray(((string[])product.Optional("CombatLogRecent") ?? new string[0]).Cast<object>().ToArray());
+            // Under the arch (z between -52 and -50) the flyer must already be low.
+            var underArch = heights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
+            arch["underArchMax"] = underArch.Count == 0 ? (JToken)null : underArch.Max();
+            bool crossed = product.AimOrdersCommitted == orders + 1 && (float)arch["rest"] < .6f && product.OwnedAltitude(a).HasValue
+                && product.OwnedAltitude(a) < 2.4f && underArch.Count > 0 && underArch.Max() <= (product.OwnedAltitude(a) ?? 0f) + .02f
+                && (product.PlayerMessage ?? "").Contains("to pass the");
+            Check("indoor arch: a high level order descends before the arch and arrives", crossed, arch);
+            AimInjector.Destination = null;
+        }
+
+        // Waits for the order to finish moving.
+        private IEnumerator PlaytestSettle(UnitEntityData a, float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            yield return Frames(3);
+            while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true)) yield return null;
+            yield return Frames(8);
+        }
+    }
+}

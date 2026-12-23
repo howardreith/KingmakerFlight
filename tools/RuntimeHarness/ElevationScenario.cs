@@ -207,6 +207,12 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Seconds(2);
 
+            if (request.Scenario == "s16-indoor")
+            {
+                yield return PlaytestIndoor(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario.StartsWith("r01-", StringComparison.Ordinal))
             {
                 if (request.Scenario == "r01-floor-pairs") yield return FloorPairs(flyer, ally, false);
