@@ -130,14 +130,18 @@ namespace KingmakerFlight.RuntimeHarness
             orders = product.AimOrdersCommitted;
             Vector3 before = a.Position;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, beyond, 0, false, false);
-            yield return PlaytestSettle(a, 12f);
+            yield return PlaytestSettle(a, 20f);
             tavern["doorMessage"] = product.PlayerMessage;
             tavern["doorTravel"] = (a.Position - before).To2D().magnitude;
             tavern["doorRest"] = (a.Position - beyond).To2D().magnitude;
             tavern["doorHeight"] = product.OwnedAltitude(a);
             PlaytestPassageDiagnostics(tavern);
-            Check("indoor doorway: a level order through the tavern doorway arrives without height keys", product.AimOrdersCommitted == orders + 1
-                && (float)tavern["doorRest"] < .6f && product.OwnedAltitude(a).HasValue, tavern);
+            tavern["landWalk"] = (string)product.Optional("LandWalkStage");
+            tavern["landWalks"] = (int?)product.Optional("LandWalksCompleted");
+            // Flown through, or (where even the lowest hover does not fit) flown to the near side, landed and walked through.
+            Check("indoor doorway: a level order through the tavern doorway arrives without height keys, landing to walk through when it must",
+                product.AimOrdersCommitted == orders + 1 && (float)tavern["doorRest"] < .6f
+                && (product.OwnedAltitude(a).HasValue || ((string)tavern["landWalk"] == "done" && LandedState(a))), tavern);
             AimInjector.Destination = null;
         }
 
@@ -198,7 +202,7 @@ namespace KingmakerFlight.RuntimeHarness
             arch["underArchMax"] = underArch.Count == 0 ? (JToken)null : underArch.Max();
             bool crossed = product.AimOrdersCommitted == orders + 1 && (float)arch["rest"] < .6f && product.OwnedAltitude(a).HasValue
                 && product.OwnedAltitude(a) < 2.4f && underArch.Count > 0 && underArch.Max() <= (product.OwnedAltitude(a) ?? 0f) + .02f
-                && (product.PlayerMessage ?? "").Contains("to pass the");
+                && ((JArray)arch["combatLog"]).Any(l => ((string)l).Contains("to pass the"));
             Check("indoor arch: a high level order descends before the arch and arrives", crossed, arch);
             AimInjector.Destination = null;
         }
@@ -215,7 +219,9 @@ namespace KingmakerFlight.RuntimeHarness
         {
             float end = Time.realtimeSinceStartup + seconds;
             yield return Frames(3);
-            while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true)) yield return null;
+            while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true
+                || (product.Optional("LandWalkStage") as string) == "flying" || (product.Optional("LandWalkStage") as string) == "landing"
+                || (product.Optional("LandWalkStage") as string) == "walking")) yield return null;
             yield return Frames(8);
         }
     }

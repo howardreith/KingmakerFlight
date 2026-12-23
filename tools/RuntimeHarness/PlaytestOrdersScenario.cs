@@ -323,6 +323,7 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, flyTo, 0, false, false);
             yield return Seconds(.35f);
             row["flightClover"] = Floats((float[])product.Optional("OrderCloverLive"));
+            row["cloverPieces"] = new JArray(((string[])product.Optional("OrderCloverDescribe") ?? new string[0]).Cast<object>().ToArray());
             row["flightLines"] = Floats(product.AimOrderMarkerLive);
             row["flyerGroundPointer"] = NativePointerVisible(flyer);
             evidence.Shot("marker-flight-aerial");

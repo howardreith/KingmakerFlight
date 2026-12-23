@@ -90,11 +90,14 @@ namespace KingmakerFlight.RuntimeHarness
             Check("realtime entry: a flyer airborne when real-time combat starts stays airborne at its height", Game.Instance.Player.IsInCombat && !TurnBasedReady()
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, entry);
 
-            // 2 · An order in real time: flown at its height on game time.
+            // 2 · An order in real time: flown at its height on game time (clicks with an injected pointer and floor point).
+            var input = new DestinationSample();
+            StartInjector();
+            AimInjector.Destination = input;
             var order = new JObject();
             record["order"] = order;
             Vector3 p1 = home + forward * 4f;
-            yield return PlaytestRealTimeClick(a, p1, order);
+            yield return PlaytestRealTimeClick(a, p1, order, input);
             yield return PlaytestSettle(a, 8f);
             order["rest"] = (GroundOf(a) - p1).To2D().magnitude;
             order["height"] = product.OwnedAltitude(a);
@@ -110,10 +113,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(4);
             Vector3 pausedAt = a.Position;
             var first = new JObject();
-            yield return PlaytestRealTimeClick(a, here + right * 3f, first);
+            yield return PlaytestRealTimeClick(a, here + right * 3f, first, input);
             var second = new JObject();
             Vector3 p2 = here - right * 3f;
-            yield return PlaytestRealTimeClick(a, p2, second);
+            yield return PlaytestRealTimeClick(a, p2, second, input);
             yield return SecondsRealtime(1f);
             pause["first"] = first;
             pause["second"] = second;
@@ -137,9 +140,10 @@ namespace KingmakerFlight.RuntimeHarness
             rounds["enemyAttacks"] = attacks.Attacks;
             rounds["height"] = product.OwnedAltitude(a);
             rounds["combatLog"] = new JArray(((string[])product.Optional("CombatLogRecent") ?? new string[0]).Cast<object>().ToArray());
-            Check("realtime rounds: each completed 6 s round is judged once with one log line, the flyer stays aloft and the enemy acts",
-                (int)rounds["judged"] >= 2 && (int)rounds["checks"] == (int)rounds["judged"] && (int)rounds["logged"] == (int)rounds["judged"]
-                && attacks.Attacks >= 1 && product.OwnedAltitude(a).HasValue, rounds);
+            // A round with more than half a move of flight is routine (no roll); every roll leaves one log line.
+            Check("realtime rounds: each completed 6 s round is judged once, every roll logged once, the flyer stays aloft and the enemy acts",
+                (int)rounds["judged"] >= 2 && (int)rounds["checks"] >= 1 && (int)rounds["checks"] <= (int)rounds["judged"]
+                && (int)rounds["logged"] == (int)rounds["checks"] && attacks.Attacks >= 1 && product.OwnedAltitude(a).HasValue, rounds);
 
             // 5 · Landing and a takeoff in real-time combat.
             var landing = new JObject();
@@ -175,7 +179,8 @@ namespace KingmakerFlight.RuntimeHarness
             // 7 · Combat ends: still flying.
             var exit = new JObject();
             record["exit"] = exit;
-            enemy.IsInGame = false;
+            // The enemy is defeated (test damage), as a won fight ends.
+            enemy.Descriptor.Damage = enemy.Descriptor.Stats.HitPoints.ModifiedValue + 100;
             for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return Seconds(.25f);
             exit["inCombat"] = Game.Instance.Player.IsInCombat;
             exit["height"] = product.OwnedAltitude(a);
@@ -183,10 +188,15 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.WriteJson("realtime", record);
         }
 
-        private IEnumerator PlaytestRealTimeClick(UnitEntityData a, Vector3 point, JObject row)
+        private IEnumerator PlaytestRealTimeClick(UnitEntityData a, Vector3 point, JObject row, DestinationSample input)
         {
             Vector3 floor = point;
             if (Physics.Raycast(point + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 6f, NativeProbe.GroundMask)) floor = hit.point;
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(floor);
+            input.X = screen.x;
+            input.Y = screen.y;
+            input.Ground = floor;
+            yield return Frames(3);
             int committed = product.AimOrdersCommitted;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, floor, 0, false, false);
             float end = Time.realtimeSinceStartup + 2f;

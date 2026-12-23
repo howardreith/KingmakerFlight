@@ -555,6 +555,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s16-teleport")
+            {
+                yield return WithSourceWatch(PlaytestTeleport(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-realtime")
             {
                 yield return WithSourceWatch(PlaytestRealTime(flyer, ally), flyer, ally);
