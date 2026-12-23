@@ -85,6 +85,15 @@ namespace KingmakerFlight.Native
             order.KeyReceipt?.Invoke(motion);
         }
 
+        /// <summary>
+        /// Ends a height change under way for the unit where it is, settled for the height actually made (a hit to the wings
+        /// during a paid ascent, Pro review R18 / S16-08).
+        /// </summary>
+        internal static void StopVerticalFor(UnitEntityData unit)
+        {
+            if (unit != null) StopVertical(unit.UniqueId, false);
+        }
+
         private static void StopVertical(string id, bool transfer)
         {
             if (!vertical.TryGetValue(id, out var order)) return;

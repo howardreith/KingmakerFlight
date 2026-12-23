@@ -19,9 +19,9 @@ namespace KingmakerFlight.Native
     internal sealed class WingHits : IGlobalRulebookHandler<RuleDealDamage>
     {
         /// <summary>How far a failed check drops the flyer (10 ft).</summary>
-        public const float DropMetres = 3.048f;
+        public const float DropMetres = WingHitRules.DropMetres;
 
-        public const int Dc = 10;
+        public const int Dc = WingHitRules.Dc;
 
         private static WingHits instance;
         private static readonly List<KeyValuePair<UnitEntityData, long>> due = new List<KeyValuePair<UnitEntityData, long>>();
@@ -57,9 +57,9 @@ namespace KingmakerFlight.Native
             try
             {
                 UnitEntityData unit = evt?.Target;
-                if (unit == null || evt.Damage <= 0 || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit) || FlightApi.FlyingOnSpell(unit)) return;
                 // Only a flyer the pilot covers (a qualified or profiled wing source); others keep their 0.1.2 rules.
-                if (FlightApi.ProfileOf(unit)?.PilotApplies != true) return;
+                if (unit == null || !WingHitRules.Applies(FlightApi.PilotEnabled, FlightApi.IsHeldAirborne(unit), FlightApi.FlyingOnSpell(unit),
+                    FlightApi.ProfileOf(unit)?.PilotApplies == true, evt.Damage)) return;
                 if (seen.TryGetValue(evt, out object _)) return;
                 seen.Add(evt, null);
                 // Settled on the next frame, never inside the game's damage resolution.
@@ -96,19 +96,21 @@ namespace KingmakerFlight.Native
             }
             FlyCheckResult roll = FlightPilot.RollFor(unit, modifier.Total, Dc);
             Checks++;
-            if (roll.Success)
+            WingHitOutcome outcome = WingHitRules.Outcome(true, roll.Success, height.Value, Main.Limits.Minimum, out float after);
+            if (outcome == WingHitOutcome.StaysAloft)
             {
-                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, "Stays aloft."), PilotLog.Breakdown(modifier));
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, WingHitRules.Consequence(outcome, after)), PilotLog.Breakdown(modifier));
                 return;
             }
             Failures++;
-            float after = height.Value - DropMetres;
-            // Travel under way cannot continue from a lower height: it ends, settling what it earned.
+            // Travel under way cannot continue from a lower height: it ends, settling what it earned; a paid ascent too
+            // (S16-08: only the height actually climbed is charged).
+            FlightAim.StopVerticalFor(unit);
             FlightAim.FloorStop(unit, "a hit to the wings dropped the flyer");
-            if (after < Main.Limits.Minimum)
+            if (outcome == WingHitOutcome.TouchesDown)
             {
                 Touchdowns++;
-                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, "Drops 10 ft and touches down safely; no damage."), PilotLog.Breakdown(modifier));
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, WingHitRules.Consequence(outcome, after)), PilotLog.Breakdown(modifier));
                 FlightPilot.QueueLanding(unit.UniqueId, flight);
                 return;
             }
