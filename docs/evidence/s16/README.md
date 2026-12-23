@@ -37,13 +37,46 @@ C2, steady middle of four 7 m level passes, detrended (least-squares line on tra
 
 A reduction of about 78 % (peak to peak) and 80 % (RMS). Visual judgement of the matched clips is the owner's.
 
-RESULTS_TABLE
+## Native results
+
+Final product `KingmakerFlight.dll` SHA-256 `ed099ee6bd4bec1cd70b0df3d6f8157c57d39b373a86c0ea4925bfd6a70b0877` (commits `5dbd430`
+through `e8b7d95`; later commits change only the harness and documents). Baseline: the shipped 0.1.5 DLL
+`afd361587113e6101f54af9641bf3e28342561559424dbf88ee1ece742652f59` with the same harness.
+
+| Scenario | Flight alone | With Call of the Wild 1.14.4c-2.1 | 0.1.5 baseline (Flight alone) |
+|---|---|---|---|
+| `s16-orders-open` | pass · 20261223T061941Z | pass · 20261223T063136Z | fail: wobble, marker, again, bend, failed, refused, next turn, log · 20261223T060702Z |
+| `s16-attack-open` | pass · 20261223T062130Z | pass · 20261223T063346Z | pass · 20261223T061010Z (no change was needed) |
+| `s16-indoor` | pass · 20261223T062256Z | pass · 20261223T063541Z | fail: cap, order, key, doorway, arch · 20261223T060852Z |
+| `s16-teleport-open` | pass · 20261223T065113Z | pass · 20261223T063728Z | fail: other floor, next order · 20261223T061136Z |
+| `s16-realtime-open` | **fail: order only** · 20261223T064600Z | **fail: order only** · 20261223T064746Z | fail: all seven · 20261223T061303Z |
+| `s16-winghit-open` | pass · 20261223T062620Z | pass · 20261223T064110Z | fail: high, success, dedupe, low · 20261223T061447Z |
+| `s16-bounce-open` (measurement) | measured · 20261223T062750Z | measured · 20261223T064301Z | measured · 20261223T061618Z |
+| `s15-direct-open` (regression) | fail: vertical order, sweep, reversal · 20261223T062930Z | not run | same three · 20261223T043607Z |
+| `s15-pose-open` (regression) | fail: pose view ×4 · 20261223T060048Z (product 50b43cf5) | not run | same four · 20261223T060521Z |
+
+**Real-time order.** Every other real-time check passes on both stacks (entry airborne, paused replacement, rounds with an
+acting enemy, landing and takeoff in combat, turn-based and back, combat exit). The plain real-time order flies most of its
+way at its height, but the native move ends 0.6–0.95 m short of its point and Kingmaker's party AI then takes the idle flyer
+for an attack, so Flight reports the rest of the move not made. It passed once (run 20261223T055909Z, product 50b43cf5) and
+fails on the final product; it is left as a failure, not relaxed.
+
+**Sprint 15 cells.** `s15-direct-open` and `s15-pose-open` fail the same checks on the shipped 0.1.5 product as on the
+candidate: they are not regressions of this sprint, and the Sprint 15 matrix remains unqualified in game.
+
+Bounce on the final product, pelvis vs carrier peak to peak / RMS (m), passes at 0.5, 3, 0.5, 3 m:
+
+| Run | 0.5 m | 3 m | 0.5 m | 3 m |
+|---|---|---|---|---|
+| 0.1.5 baseline 20261223T061618Z | 0.1194 / 0.0409 | 0.1209 / 0.0423 | 0.1192 / 0.0415 | 0.1155 / 0.0418 |
+| Final, Flight alone 20261223T062750Z | 0.0277 / 0.0082 | 0.0228 / 0.0074 | 0.0265 / 0.0079 | 0.0225 / 0.0074 |
+| Final, with Call of the Wild 20261223T064301Z | 0.0284 / 0.0084 | 0.0223 / 0.0073 | 0.0273 / 0.0081 | 0.0229 / 0.0076 |
 
 ## Launch failures
 
 Intermittently the game copy exits by itself about 13 s after launch (exit code 0) with `DllNotFoundException: steam_api64` in
 `SteamManager.Awake`, before Unity Mod Manager loads: no harness result, restoration clean. These are counted as launch
-failures, not product results, and the scenario is run again: LAUNCH_FAILURES.
+failures, not product results, and the scenario is run again: runs 20261223T052718Z, 053103Z, 055850Z, 060301Z, 062421Z and 064953Z.
 
 ## Not covered or deviations
 
@@ -53,6 +86,7 @@ failures, not product results, and the scenario is run again: LAUNCH_FAILURES.
 - Formation members never land and walk: such a slot is refused with a reason.
 - Real-time combat: maneuver checks for turns and steep climbs stay turn-based; switching mode does not reset a real-time
   round, but a failed turn-based maneuver does not restrict real-time flight.
+- The on-screen message of a real-time round check still says "at the end of the turn"; the combat log entry says "round end".
 - Exit gather, a cancelled exit and a real area transition with flyers were not run in game. Magical Fly's hit exemption is
   covered by code and the bound-source rule only.
 - Physical mouse, controller, cursor feel and every visual judgement remain owner checks.
