@@ -4578,11 +4578,21 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             (Read-FlightNumber $native 'outbound') -le .75 -or (Read-FlightNumber $native 'miss') -ge .4 -or
             (Read-FlightNumber $native 'pauseDrift') -ge .001 -or [math]::Abs((Read-FlightNumber $native 'before')-.5) -ge .001 -or
             [math]::Abs((Read-FlightNumber $native 'after')-.5) -ge .001) { throw 'invalid native level reversal' }
-        $lines = Get-SpellArray $native 'lines'
-        if ($lines.Count -ne 17) { throw 'missing native endpoint' }
-        foreach ($n in $lines) { $null = Read-FlightNumber ([pscustomobject]@{ n=$n }) 'n' }
-        if ($lines[0] -lt 3 -or $lines[1] -ne 2 -or $lines[2] -lt 3 -or $lines[3] -ne 0 -or $lines[4] -ne 0 -or
-            [math]::Abs($lines[9]-$lines[6]-.45) -ge .001) { throw 'wrong native marker count or altitude' }
+        $clover = Get-OptionalValue $native @('clover')
+        if ($null -ne $clover) {
+            # Sprint 16 (C1): the game's four-part indicator, shown, at the 0.5 m aerial endpoint over the clicked ground.
+            $c = @($clover)
+            if ($c.Count -ne 6) { throw 'missing native endpoint' }
+            if ((Read-FlightNumber ([pscustomobject]@{ n=$c[0] }) 'n') -lt 4 -or $c[1] -ne 1 -or
+                [math]::Abs($c[3] - (Read-FlightNumber $native 'cloverGround') - .5) -ge .02) { throw 'wrong native marker count or altitude' }
+        }
+        else {
+            $lines = Get-SpellArray $native 'lines'
+            if ($lines.Count -ne 17) { throw 'missing native endpoint' }
+            foreach ($n in $lines) { $null = Read-FlightNumber ([pscustomobject]@{ n=$n }) 'n' }
+            if ($lines[0] -lt 3 -or $lines[1] -ne 2 -or $lines[2] -lt 3 -or $lines[3] -ne 0 -or $lines[4] -ne 0 -or
+                [math]::Abs($lines[9]-$lines[6]-.45) -ge .001) { throw 'wrong native marker count or altitude' }
+        }
         foreach ($axis in 0..2) {
             if ([math]::Abs($lines[5+$axis]-$lines[11+$axis]) -ge .001 -or
                 [math]::Abs($lines[8+$axis]-$lines[14+$axis]) -ge .001 -or

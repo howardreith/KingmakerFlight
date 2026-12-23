@@ -407,6 +407,13 @@ namespace KingmakerFlight.RuntimeHarness
             row["marks"] = product.AimOrderMarkersShown - marks;
             var live = product.AimOrderMarkerLive;
             if (live?.Length == 17) row["lines"] = new JArray(live);
+            // Since Sprint 16 (C1) the confirmation is the game's own four-part indicator at the aerial endpoint.
+            var clover = (float[])product.Optional("OrderCloverLive");
+            if (clover != null)
+            {
+                row["clover"] = new JArray(clover);
+                row["cloverGround"] = far.y;
+            }
             row["orders"] = product.AimOrdersCommitted - orders;
             row["searches"] = product.AimRouteRequests - requests;
             for (float end = Time.realtimeSinceStartup + 2f; Time.realtimeSinceStartup < end && (unit.Position - home).To2D().magnitude < 1.7f;)

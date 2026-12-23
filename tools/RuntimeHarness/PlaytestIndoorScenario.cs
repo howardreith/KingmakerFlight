@@ -191,7 +191,7 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, North, 0, false, false);
             float end = Time.realtimeSinceStartup + 14f;
             yield return Frames(2);
-            while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true))
+            while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true || PlaytestStaged()))
             {
                 yield return new WaitForEndOfFrame();
                 heights.Add(new JArray(Math.Round((a.Position - before).To2D().magnitude, 3), Math.Round(product.OwnedAltitude(a) ?? -1f, 3), Math.Round(a.Position.z, 3)));
@@ -203,13 +203,21 @@ namespace KingmakerFlight.RuntimeHarness
             arch["final"] = product.OwnedAltitude(a);
             PlaytestPassageDiagnostics(arch);
             arch["combatLog"] = new JArray(((string[])product.Optional("CombatLogRecent") ?? new string[0]).Cast<object>().ToArray());
-            // Under the arch (z between -52 and -50) the flyer must already be low.
+            // Under the arch (z between -52 and -50) the flyer must already be low; past it, the order climbs back toward its
+            // 2.5 m where the corridor allows (Pro review R4), to the height its one notice names.
             var underArch = heights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
             arch["underArchMax"] = underArch.Count == 0 ? (JToken)null : underArch.Max();
-            bool crossed = product.AimOrdersCommitted == orders + 1 && (float)arch["rest"] < .6f && product.OwnedAltitude(a).HasValue
-                && product.OwnedAltitude(a) < 2.4f && underArch.Count > 0 && underArch.Max() <= (product.OwnedAltitude(a) ?? 0f) + .02f
-                && ((JArray)arch["combatLog"]).Any(l => ((string)l).Contains("to pass the"));
-            Check("indoor arch: a high level order descends before the arch and arrives", crossed, arch);
+            string notice = ((JArray)arch["combatLog"]).Select(l => (string)l).LastOrDefault(l => l.Contains("to pass the"));
+            arch["notice"] = notice;
+            float climbed = -1f;
+            int back = notice?.IndexOf("climbs back to ", StringComparison.Ordinal) ?? -1;
+            if (back >= 0) float.TryParse(notice.Substring(back + 15).Split(' ')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out climbed);
+            arch["climbBack"] = climbed;
+            float final = product.OwnedAltitude(a) ?? -1f;
+            bool crossed = product.AimOrdersCommitted == orders + 1 && (float)arch["rest"] < .6f && final > 0f
+                && underArch.Count > 0 && underArch.Max() < 2.4f && notice != null
+                && (back >= 0 ? Math.Abs(final - climbed) < .05f && climbed > underArch.Max() + .1f : final <= underArch.Max() + .02f);
+            Check("indoor arch: a high level order descends before the arch, passes low, climbs back where it can and arrives", crossed, arch);
             AimInjector.Destination = null;
         }
 
@@ -220,14 +228,20 @@ namespace KingmakerFlight.RuntimeHarness
             row["caps"] = new JArray(((string[])product.Optional("PassageCaps") ?? new string[0]).Cast<object>().ToArray());
         }
 
+        // A planned course of the product's still under way (between its stages no leg may be running for a frame).
+        private bool PlaytestStaged()
+        {
+            string stage = product.Optional("LandWalkStage") as string;
+            return stage == "descending" || stage == "flying" || stage == "landing" || stage == "walking";
+        }
+
         // Waits for the order to finish moving.
         private IEnumerator PlaytestSettle(UnitEntityData a, float seconds)
         {
             float end = Time.realtimeSinceStartup + seconds;
             yield return Frames(3);
             while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true
-                || (product.Optional("LandWalkStage") as string) == "flying" || (product.Optional("LandWalkStage") as string) == "landing"
-                || (product.Optional("LandWalkStage") as string) == "walking")) yield return null;
+                || PlaytestStaged())) yield return null;
             yield return Frames(8);
         }
     }
