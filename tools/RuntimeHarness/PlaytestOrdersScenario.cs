@@ -60,7 +60,7 @@ namespace KingmakerFlight.RuntimeHarness
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home - right * 9f);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
             if (enemy == null) { Check("orders setup: native opponent", false, record); yield break; }
             enemy.IsBrainActive = false;
             RaiseHitPoints(enemy);
@@ -74,6 +74,8 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return FlyerTurn(a, turn, found => turn = found);
             Select(a);
             yield return Seconds(.5f);
+            record["setupState"] = new JObject { ["turnBased"] = TurnBasedReady(), ["actor"] = turn?.Unit?.CharacterName, ["pilot"] = product.PilotEnabled,
+                ["destinations"] = product.DestinationControls, ["height"] = product.OwnedAltitude(a), ["inCombat"] = Game.Instance.Player.IsInCombat };
             bool ready = TurnBasedReady() && turn?.Unit == a && ReferenceEquals(CurrentTurn, turn) && product.PilotEnabled
                 && product.DestinationControls && ReachedStep(a, .5f);
             Check("orders setup: Wings flyer at 0.5 m on its own turn with pilot and destinations on", ready, record);
