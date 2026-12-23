@@ -134,28 +134,51 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// Sprint 16 (owner item 10): the legal altitude range for this flyer over one support point, from the same decision
-        /// source as a live route: the low ray, the sphere contact's lift, the body and the reviewed airspace. Unknown when the
-        /// floor or the airspace cannot be read (the route sweep then decides, as before).
+        /// Sprint 16 (owner item 10): the legal altitude range for this flyer over one support point. Pro review R6: the one
+        /// decision the route samples use too (CapOver): the low ray, the sphere contact's lift, the body, the reviewed airspace
+        /// and the first solid surface above the body (a beam, a chandelier, a lintel), so an endpoint is never offered at a
+        /// height the sweep refuses. Unknown when the floor or the airspace cannot be read (the route sweep then decides, as
+        /// before). Kept for a second per support point: previews ask for it on every refresh.
         /// </summary>
         internal static Headroom HeadroomAt(UnitEntityData unit, Vector3 ground)
         {
             try
             {
                 if (unit?.View == null || !FloorGuard.Ready) return Headroom.Unknown;
-                AltitudeLimits limits = Main.Limits;
-                if (!Low(ground, ground.y, out RaycastHit low)) return Headroom.Unknown;
-                float radius = unit.Corpulence;
-                float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
-                if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return Headroom.Unknown;
-                var names = new SceneNames();
-                float air = AirCap(low, lift, radius, body, limits, ref names, out AirspaceLimit binding);
-                if (binding == AirspaceLimit.Invalid) return Headroom.Unknown;
-                if (binding == AirspaceLimit.None) return Headroom.From(limits, float.PositiveInfinity, 0f, null);
-                string reason = binding == AirspaceLimit.Unverified ? "indoor limit" : binding == AirspaceLimit.Passage ? "low passage" : "room ceiling";
-                return Headroom.From(limits, air - limits.Maximum, 0f, reason);
+                string key = unit.UniqueId + "|" + Mathf.RoundToInt(ground.x * 20f) + "|" + Mathf.RoundToInt(ground.y * 20f) + "|" + Mathf.RoundToInt(ground.z * 20f);
+                if (headroomCache.TryGetValue(key, out KeyValuePair<float, Headroom> kept) && Time.realtimeSinceStartup - kept.Key < HeadroomCacheSeconds)
+                    return kept.Value;
+                Headroom room = ReadHeadroom(unit, ground);
+                if (headroomCache.Count > 256) headroomCache.Clear();
+                headroomCache[key] = new KeyValuePair<float, Headroom>(Time.realtimeSinceStartup, room);
+                HeadroomReads++;
+                return room;
             }
             catch (Exception) { return Headroom.Unknown; }
+        }
+
+        private const float HeadroomCacheSeconds = 1f;
+
+        private static readonly Dictionary<string, KeyValuePair<float, Headroom>> headroomCache = new Dictionary<string, KeyValuePair<float, Headroom>>(StringComparer.Ordinal);
+
+        /// <summary>Headroom probes actually made since load (cache misses), for the lab.</summary>
+        internal static int HeadroomReads { get; private set; }
+
+        internal static void ForgetHeadroom() => headroomCache.Clear();
+
+        private static Headroom ReadHeadroom(UnitEntityData unit, Vector3 ground)
+        {
+            AltitudeLimits limits = Main.Limits;
+            if (!Low(ground, ground.y, out RaycastHit low)) return Headroom.Unknown;
+            float radius = unit.Corpulence;
+            float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
+            var names = new SceneNames();
+            float cap = CapOver(low, radius, body, limits, ref names, out AirspaceLimit binding, out bool overhead, out string why);
+            if (float.IsNegativeInfinity(cap) || binding == AirspaceLimit.Invalid) return Headroom.Unknown;
+            if (binding == AirspaceLimit.None && !overhead) return Headroom.From(limits, float.PositiveInfinity, 0f, null);
+            string reason = overhead ? "overhead" : binding == AirspaceLimit.Unverified ? "indoor limit" : binding == AirspaceLimit.Passage ? "low passage" : "room ceiling";
+            // From() takes the room left above the band's top and applies the margin itself.
+            return Headroom.From(limits, cap + Headroom.Margin - limits.Maximum, 0f, reason);
         }
 
         // Standing placement starts at the verified low ray. It never uses
@@ -217,7 +240,6 @@ namespace KingmakerFlight.Native
                 float radius = unit.Corpulence;
                 float height = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
                 var names = new SceneNames();
-                AirColumn? prior = null;
                 float along = 0f;
                 Vector3 last = start.point;
                 floorY = start.point.y;
@@ -235,7 +257,7 @@ namespace KingmakerFlight.Native
                             return caps;
                         }
                         floorY = low.point.y;
-                        float cap = CapAt(low, radius, height, limits, ref names, ref prior, out string why);
+                        float cap = CapAt(low, radius, height, limits, ref names, out string why);
                         caps.Add(new HeadroomSample(along + distance * fraction, cap));
                         if (LastCaps.Count < 240) LastCaps.Add((along + distance * fraction).ToString("0.00") + " " + cap.ToString("0.00") + " " + why);
                     }
@@ -274,11 +296,19 @@ namespace KingmakerFlight.Native
             return altitude;
         }
 
-        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, ref AirColumn? prior, out string why)
+        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, out string why) =>
+            CapOver(low, radius, height, limits, ref names, out AirspaceLimit _, out bool _, out why);
+
+        // The one headroom decision over a support point (Pro review R6), for an endpoint and for every route sample: the
+        // highest legal altitude, less the margin; the airspace limit that binds and whether a solid surface binds instead.
+        private static float CapOver(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names,
+            out AirspaceLimit binding, out bool overheadBinds, out string why)
         {
             why = "contact";
+            binding = AirspaceLimit.Invalid;
+            overheadBinds = false;
             if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return float.NegativeInfinity;
-            float air = AirCap(low, lift, radius, height, limits, ref names, out AirspaceLimit binding);
+            float air = AirCap(low, lift, radius, height, limits, ref names, out binding);
             // The first solid surface above the body: rays up from the centre and the body's edge (a lintel is often one
             // mesh with its wall, which a sphere starting against the jamb never reports).
             // (Started 0.3 m up so an edge ray on a slope does not begin inside the floor.)
@@ -293,6 +323,7 @@ namespace KingmakerFlight.Native
                     if (Obstacle(sweep[h].collider)) overhead = Mathf.Min(overhead, sweep[h].distance);
             }
             float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead - (low.point.y + lift) - height;
+            overheadBinds = physical < air && physical < limits.Maximum;
             why = "air " + air.ToString("0.00") + " " + binding + " physical " + physical.ToString("0.00") + " lift " + lift.ToString("0.00")
                 + " at " + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
             return Mathf.Min(air, physical) - Headroom.Margin;
