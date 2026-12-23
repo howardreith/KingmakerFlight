@@ -86,6 +86,7 @@ namespace KingmakerFlight.RuntimeHarness
             attacks.Attacker = enemy;
             RaiseHitPoints(enemy);
             RaiseHitPoints(a);
+            RaiseHitPoints(b);
             StartCombat(enemy, a);
             yield return SecondsRealtime(2f);
             // The game pauses itself when real-time combat starts (its auto-pause); the player resumes it.
@@ -108,6 +109,27 @@ namespace KingmakerFlight.RuntimeHarness
             // Away from the enemy, which walks in to attack and can stand in the way (the game then ends the move, as it should).
             Vector3 p1 = home - right * 4f;
             yield return PlaytestRealTimeClick(a, p1, order, input);
+            // Pro review R10: where the flyer is when its order ends (the party AI may then take the idle flyer for an attack
+            // of its own, as it takes an idle walker), and the closest it came.
+            float closest = float.MaxValue, atEnd = -1f;
+            int endFrame = -1;
+            for (float w = 0f; w < 8f; w += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                float off = (GroundOf(a) - p1).To2D().magnitude;
+                closest = Math.Min(closest, off);
+                if (product.AimLegCount == 0 && atEnd < 0f)
+                {
+                    atEnd = off;
+                    endFrame = Time.frameCount;
+                    break;
+                }
+            }
+            order["closest"] = closest;
+            order["atOrderEnd"] = atEnd;
+            order["endFrame"] = endFrame;
+            order["lastOrderAtEnd"] = product.AimLastOrder;
+            order["eventsAtEnd"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             yield return PlaytestSettle(a, 8f);
             order["rest"] = (GroundOf(a) - p1).To2D().magnitude;
             order["height"] = product.OwnedAltitude(a);
@@ -129,6 +151,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(3);
             Vector3 q1 = b.Position - right * 4f;
             if (Physics.Raycast(q1 + Vector3.up * 3f, Vector3.down, out RaycastHit walkFloor, 6f, NativeProbe.GroundMask)) q1 = walkFloor.point;
+            Game.Instance.IsPaused = false;
             Vector3 walkStart = b.Position;
             // The move a player's click gives a walker (Flight's destination controls would read a click as the flyer's).
             b.Commands.Run(new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(q1).clampedPosition, 0.3f) { CreatedByPlayer = true });
@@ -144,6 +167,9 @@ namespace KingmakerFlight.RuntimeHarness
             walker["rest"] = (b.Position - q1).To2D().magnitude;
             walker["aiCommand"] = b.Commands.HasAiCommand();
             walker["commands"] = new JArray(b.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")).Cast<object>().ToArray());
+            walker["canMove"] = b.Descriptor.State.CanMove;
+            walker["hitPoints"] = b.HPLeft;
+            walker["paused"] = Game.Instance.IsPaused;
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
             yield return Frames(3);
