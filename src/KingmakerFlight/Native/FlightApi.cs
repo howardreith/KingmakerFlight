@@ -400,6 +400,11 @@ namespace KingmakerFlight.Native
 
         public static string LastNativePassage => FlightAim.LastNativePassage;
 
+        /// <summary>Point teleports observed since load and the latest (Pro review R15).</summary>
+        public static int TeleportsSeen => PointTeleports.Seen;
+
+        public static string LastTeleport => PointTeleports.Last;
+
         /// <summary>Sprint 16: real-time pilot rounds judged since load.</summary>
         public static int PilotRealTimeRounds => FlightPilot.RealTimeRounds;
 

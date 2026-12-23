@@ -53,16 +53,28 @@ namespace KingmakerFlight.Native
 
         internal bool RelocationPending { get; set; }
 
+        // Where the feet were at the last placement (a teleport is a jump between two placements).
+        private Vector3? placedAt;
+
         internal bool ResolveSupport()
         {
             var p = Unit.View.transform.position;
             float? prior = Support;
+            // Pro review R14/R15: only a verified point teleport (PointTeleports) is followed, and each of its jumps, on the
+            // same floor level or another, gets the destination's headroom check.
+            bool expected = prior.HasValue && NativeHeight > 0f && PointTeleports.Expected(Unit);
+            bool jumped = expected && placedAt.HasValue && new Vector2(p.x - placedAt.Value.x, p.z - placedAt.Value.z).magnitude > 1f;
+            placedAt = p;
             if (!FloorProbe.Low(p, prior ?? p.y, out var low))
             {
-                // Sprint 16 (owner item 5): a native point teleport (Dimension Door, a school blink) puts the entity on its
+                // Sprint 16 (owner item 5): a native point teleport (Dimension Door, its party form) puts the entity on its
                 // target floor, which can be far above or below the old support. Only that relocation is followed: the feet
                 // stand at a walkable contact while Flight owns a height, which no flight or walk of its own produces.
-                if (!prior.HasValue || NativeHeight <= 0f || !Relocated(p, out low)) return false;
+                if (!expected || !Relocated(p, out low)) return false;
+                jumped = true;
+            }
+            if (jumped)
+            {
                 Relocations++;
                 RelocationPending = true;
             }

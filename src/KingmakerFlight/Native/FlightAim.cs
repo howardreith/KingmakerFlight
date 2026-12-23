@@ -116,6 +116,8 @@ namespace KingmakerFlight.Native
                 {
                     exitCanStart = typeof(Kingmaker.UnitLogic.Commands.AreaTransitionGroupCommand).GetProperty("CanStart", any)?.GetGetMethod(true);
                     if (exitCanStart != null) harmony.Patch(exitCanStart, null, new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(ExitGatherPostfix), BindingFlags.NonPublic | BindingFlags.Static)), null);
+                    // Pro review R17: where the gather attached, or that it did not.
+                    Main.Log("Flight aim: exit gather " + (exitCanStart != null ? "attached to " + exitCanStart.DeclaringType?.FullName + "." + exitCanStart.Name : "not attached: AreaTransitionGroupCommand.CanStart was not found"));
                 }
                 catch (Exception exception)
                 {
@@ -125,8 +127,23 @@ namespace KingmakerFlight.Native
                     exitCanStart = null;
                 }
 
+                // Optional too: the game's point teleports mark the units they move (Pro review R14/R15).
+                try
+                {
+                    teleportDeliver = typeof(Kingmaker.UnitLogic.Abilities.Components.AbilityCustomDimensionDoor).GetMethod("Deliver", any);
+                    if (teleportDeliver != null) harmony.Patch(teleportDeliver, new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(TeleportPrefix), BindingFlags.NonPublic | BindingFlags.Static)), null, null);
+                    Main.Log("Flight aim: point teleports " + (teleportDeliver != null ? "observed on " + teleportDeliver.DeclaringType?.FullName + "." + teleportDeliver.Name : "not observed: AbilityCustomDimensionDoor.Deliver was not found"));
+                }
+                catch (Exception exception)
+                {
+                    Main.Log("Flight aim: the point teleport observer could not be patched: " + exception.Message);
+                    try { if (teleportDeliver != null) harmony.Unpatch(teleportDeliver, HarmonyPatchType.Prefix, harmony.Id); }
+                    catch (Exception) { }
+                    teleportDeliver = null;
+                }
+
                 bool listed = Hooks().All(h => Owned(h.Key)) && OwnedPostfix(groundClick) && (edgeScroll == null || OwnedPostfix(edgeScroll))
-                    && (exitCanStart == null || OwnedPostfix(exitCanStart));
+                    && (exitCanStart == null || OwnedPostfix(exitCanStart)) && (teleportDeliver == null || Owned(teleportDeliver));
                 lifecycle.Installed(listed, "prefixes installed on PointerController.Tick and completed ground clicks and on UnitCommands' " + commandRuns.Count + " run and "
                     + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character); "
                     + (edgeScroll != null ? "the camera's screen-edge scrolling stands aside while an aim is shaped" : "the camera's screen-edge reading was not found (the camera may scroll while aiming at the screen's edge)")
@@ -142,7 +159,15 @@ namespace KingmakerFlight.Native
 
         // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
         internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (groundClick != null && OwnedPostfix(groundClick)) || (edgeScroll != null && OwnedPostfix(edgeScroll))
-            || (exitCanStart != null && OwnedPostfix(exitCanStart)));
+            || (exitCanStart != null && OwnedPostfix(exitCanStart)) || (teleportDeliver != null && Owned(teleportDeliver)));
+
+        private static MethodInfo teleportDeliver;
+
+        private static void TeleportPrefix(Kingmaker.UnitLogic.Abilities.AbilityExecutionContext context)
+        {
+            try { PointTeleports.Delivering(context); }
+            catch (Exception exception) { Main.Log("Flight aim: a point teleport was not observed: " + exception.Message); }
+        }
 
         private static void UnpatchEach()
         {
@@ -159,6 +184,11 @@ namespace KingmakerFlight.Native
             {
                 try { harmony.Unpatch(exitCanStart, HarmonyPatchType.Postfix, harmony.Id); }
                 catch (Exception exception) { Main.Log("Flight aim: the exit gather patch could not be removed: " + exception.Message); }
+            }
+            if (teleportDeliver != null)
+            {
+                try { harmony.Unpatch(teleportDeliver, HarmonyPatchType.Prefix, harmony.Id); }
+                catch (Exception exception) { Main.Log("Flight aim: the point teleport observer could not be removed: " + exception.Message); }
             }
             if (edgeScroll == null) return;
             try { harmony.Unpatch(edgeScroll, HarmonyPatchType.Postfix, harmony.Id); }
@@ -3383,6 +3413,7 @@ namespace KingmakerFlight.Native
             Clear(null);
             stagedRuns.Clear();
             heldPassages.Clear();
+            PointTeleports.Reset();
             exitWaits.Clear();
             nativeWalk = null;
             ownCommands.Clear();

@@ -145,6 +145,13 @@ namespace KingmakerFlight.RuntimeHarness
             row["clicked"] = clicked;
             yield return Frames(2);
             row["command"] = a.Commands.Standard?.GetType().Name ?? a.Commands.Move?.GetType().Name;
+            // Who the command is for, and where everyone stands (the spell's Wizard included).
+            var standardCommand = a.Commands.Standard;
+            row["commandTarget"] = standardCommand?.Target?.Unit?.CharacterName ?? (standardCommand?.Target != null ? "point " + standardCommand.Target.Point : null);
+            row["commandAbility"] = (standardCommand as UnitUseAbility)?.Spell?.Blueprint?.name;
+            row["selected"] = new JArray(Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName).Cast<object>().ToArray());
+            row["positions"] = new JObject { ["flyer"] = a.Position.ToString("F2"), ["enemy"] = enemy.Position.ToString("F2"),
+                ["wizard"] = playtestWizard?.Position.ToString("F2") };
             var path = new JArray();
             float end = Time.realtimeSinceStartup + 12f;
             while (Time.realtimeSinceStartup < end && counter.Casts == casts && ReferenceEquals(turn, CurrentTurn))
@@ -155,6 +162,8 @@ namespace KingmakerFlight.RuntimeHarness
             }
             yield return Seconds(1.5f);
             row["path"] = path;
+            row["endPosition"] = a.Position.ToString("F2");
+            row["wizardEnd"] = playtestWizard?.Position.ToString("F2");
             row["casts"] = counter.Casts - casts;
             row["lastCast"] = counter.Last;
             row["moved"] = (a.Position - start).To2D().magnitude;
