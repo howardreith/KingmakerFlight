@@ -103,7 +103,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(2f);
             after["height"] = product.OwnedAltitude(a);
             after["moved"] = (a.Position - start).To2D().magnitude;
-            Check("teleport next: a legal height order works after the relocation", after["order"].Type == JTokenType.Null && ReachedStep(a, 2.5f), after);
+            Check("teleport next: a legal height order works after the relocation", string.IsNullOrEmpty((string)after["order"]) && ReachedStep(a, 2.5f), after);
             evidence.WriteJson("teleport", record);
         }
 

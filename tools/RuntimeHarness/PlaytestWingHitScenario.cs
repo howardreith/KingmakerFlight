@@ -77,9 +77,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             var off = new JObject { ["case"] = "pilot off" };
             record["off"] = off;
-            Outcome(a, "ascend");
-            yield return Seconds(1.5f);
-            product.SetPilot(false);
+            // The pilot changes only with everyone on the ground (its own rule).
+            LandIfHeld(a, b);
+            yield return Seconds(2f);
+            off["pilotOff"] = product.SetPilot(false);
+            off["pilotNow"] = product.PilotEnabled;
             yield return PlaytestHit(a, b, 2f, 1, 1, off);
             Check("winghit off: with the pilot off a hit rolls nothing", (int)off["checks"] == 0 && Math.Abs(((float?)off["after"] ?? -1f) - 2f) < .02f, off);
             evidence.WriteJson("winghit", record);
@@ -89,6 +91,11 @@ namespace KingmakerFlight.RuntimeHarness
         // rule; a negative count: that many separate one-component rules), then reads the counters.
         private IEnumerator PlaytestHit(UnitEntityData a, UnitEntityData b, float height, int die, int components, JObject row)
         {
+            if (!product.OwnedAltitude(a).HasValue)
+            {
+                Outcome(a, "ascend");
+                yield return Seconds(1.5f);
+            }
             if (product.OwnedAltitude(a).HasValue && Math.Abs((product.OwnedAltitude(a) ?? 0f) - height) > .01f)
             {
                 row["setup"] = product.TrySetAltitude(a, height);
@@ -101,10 +108,11 @@ namespace KingmakerFlight.RuntimeHarness
             int rules = components < 0 ? -components : 1;
             for (int r = 0; r < rules; r++)
             {
+                // A rule with no damage at all for the zero case (the game deals at least 1 for any physical die).
                 var damages = new List<BaseDamage>();
                 int count = components < 0 ? 1 : components;
-                for (int c = 0; c < Math.Max(1, count); c++)
-                    damages.Add(new PhysicalDamage(components == 0 ? new DiceFormula(0, DiceType.Zero) : new DiceFormula(1, DiceType.D4), PhysicalDamageForm.Bludgeoning));
+                for (int c = 0; c < count; c++)
+                    damages.Add(new PhysicalDamage(new DiceFormula(1, DiceType.D4), PhysicalDamageForm.Bludgeoning));
                 Rulebook.Trigger(new RuleDealDamage(b, a, new DamageBundle(damages.ToArray())));
                 yield return Frames(2);
             }

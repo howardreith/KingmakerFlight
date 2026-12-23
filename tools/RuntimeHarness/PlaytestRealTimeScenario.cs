@@ -83,7 +83,11 @@ namespace KingmakerFlight.RuntimeHarness
             RaiseHitPoints(enemy);
             RaiseHitPoints(a);
             StartCombat(enemy, a);
-            yield return Seconds(3f);
+            yield return SecondsRealtime(2f);
+            // The game pauses itself when real-time combat starts (its auto-pause); the player resumes it.
+            record["autoPaused"] = Game.Instance.IsPaused;
+            Game.Instance.IsPaused = false;
+            yield return Seconds(1f);
             var entry = new JObject { ["inCombat"] = Game.Instance.Player.IsInCombat, ["turnBased"] = TurnBasedReady(), ["height"] = product.OwnedAltitude(a),
                 ["brain"] = enemy.IsBrainActive };
             record["entry"] = entry;
@@ -129,6 +133,7 @@ namespace KingmakerFlight.RuntimeHarness
                 (float)pause["movedWhilePaused"] < .01f && (float)pause["rest"] < .6f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, pause);
 
             // 4 · Two creature rounds: each completed round judged once; the enemy acted.
+            Game.Instance.IsPaused = false;
             var rounds = new JObject();
             record["rounds"] = rounds;
             int judged = (int?)product.Optional("PilotRealTimeRounds") ?? 0, sustain = product.PilotCheckCounts[3];
@@ -177,13 +182,18 @@ namespace KingmakerFlight.RuntimeHarness
                 && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
 
             // 7 · Combat ends: still flying.
+            Game.Instance.IsPaused = false;
             var exit = new JObject();
             record["exit"] = exit;
             // Every enemy in the fight is defeated (test damage), as a won fight ends.
             var foes = Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsPlayersEnemy && (u.IsInCombat || u == enemy)).ToList();
             exit["foes"] = foes.Count;
             foreach (var foe in foes) foe.Descriptor.Damage = foe.Descriptor.Stats.HitPoints.ModifiedValue + 100;
-            for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return Seconds(.25f);
+            for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f)
+            {
+                Game.Instance.IsPaused = false;
+                yield return SecondsRealtime(.25f);
+            }
             exit["inCombat"] = Game.Instance.Player.IsInCombat;
             exit["height"] = product.OwnedAltitude(a);
             Check("realtime exit: combat ending keeps the flyer airborne", !Game.Instance.Player.IsInCombat && ReachedStep(a, .5f), exit);
