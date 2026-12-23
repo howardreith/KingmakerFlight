@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
+using Kingmaker.RuleSystem.Rules.Damage;
+using KingmakerFlight.Core;
+
+namespace KingmakerFlight.Native
+{
+    /// <summary>
+    /// Sprint 16 (owner item 8, PF1 Fly skill "attacked while flying"): with the maneuverability pilot on, a flyer held up by
+    /// physical wings that takes damage makes one DC 10 Fly check per resolved damaging event (one damage rule, all its
+    /// components together), in or out of its own turn. A failure drops it 10 ft (3.048 m) with no movement spent and no
+    /// attack of opportunity; a drop below the minimum hover is a safe touchdown. Any travel under way is ended with what it
+    /// earned settled. Magical Fly alone is exempt (the bound source decides when Wings and Fly coexist). Falling damage,
+    /// collisions and failing by five stay with the separate falling project: this sprint's adaptation is a safe contact.
+    /// </summary>
+    internal sealed class WingHits : IGlobalRulebookHandler<RuleDealDamage>
+    {
+        /// <summary>How far a failed check drops the flyer (10 ft).</summary>
+        public const float DropMetres = 3.048f;
+
+        public const int Dc = 10;
+
+        private static WingHits instance;
+        private static readonly List<KeyValuePair<UnitEntityData, long>> due = new List<KeyValuePair<UnitEntityData, long>>();
+        private static readonly ConditionalWeakTable<RuleDealDamage, object> seen = new ConditionalWeakTable<RuleDealDamage, object>();
+
+        /// <summary>Checks rolled, failed and drops made since load (tests).</summary>
+        public static int Checks { get; private set; }
+
+        public static int Failures { get; private set; }
+
+        public static int Drops { get; private set; }
+
+        public static int Touchdowns { get; private set; }
+
+        internal static void Start()
+        {
+            if (instance != null) return;
+            instance = new WingHits();
+            EventBus.Subscribe(instance);
+        }
+
+        internal static void Stop()
+        {
+            if (instance != null) EventBus.Unsubscribe(instance);
+            instance = null;
+            due.Clear();
+        }
+
+        public void OnEventAboutToTrigger(RuleDealDamage evt) { }
+
+        public void OnEventDidTrigger(RuleDealDamage evt)
+        {
+            try
+            {
+                UnitEntityData unit = evt?.Target;
+                if (unit == null || evt.Damage <= 0 || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit) || FlightApi.FlyingOnSpell(unit)) return;
+                if (seen.TryGetValue(evt, out object _)) return;
+                seen.Add(evt, null);
+                // Settled on the next frame, never inside the game's damage resolution.
+                due.Add(new KeyValuePair<UnitEntityData, long>(unit, FlightApi.FlightSerialOf(unit)));
+            }
+            catch (Exception exception) { Main.Log("Wing hit not recorded: " + exception.Message); }
+        }
+
+        /// <summary>Per frame: each recorded hit's check, and on a failure its drop.</summary>
+        internal static void Tick()
+        {
+            if (due.Count == 0) return;
+            var hits = new List<KeyValuePair<UnitEntityData, long>>(due);
+            due.Clear();
+            foreach (KeyValuePair<UnitEntityData, long> hit in hits)
+            {
+                try { Resolve(hit.Key, hit.Value); }
+                catch (Exception exception) { Main.Log("Wing hit check failed: " + exception.Message); }
+            }
+        }
+
+        private static void Resolve(UnitEntityData unit, long flight)
+        {
+            if (unit == null || FlightApi.FlightSerialOf(unit) != flight || !FlightApi.IsHeldAirborne(unit)) return;
+            FlyModifier modifier = FlightApi.FlyModifierOf(unit);
+            float? height = FlightApi.OwnedAltitude(unit);
+            if (!height.HasValue) return;
+            if (!modifier.Available)
+            {
+                FlightCombatLog.Write(PilotLog.Note(unit.CharacterName, "hit while flying", "The Fly check cannot be made (" + modifier.Missing + " unavailable); lands safely."));
+                Touchdowns++;
+                FlightApi.LandAfterFailedCheck(unit.UniqueId, flight);
+                return;
+            }
+            FlyCheckResult roll = FlightPilot.RollFor(unit, modifier.Total, Dc);
+            Checks++;
+            if (roll.Success)
+            {
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, "Stays aloft."), PilotLog.Breakdown(modifier));
+                return;
+            }
+            Failures++;
+            float after = height.Value - DropMetres;
+            // Travel under way cannot continue from a lower height: it ends, settling what it earned.
+            FlightAim.FloorStop(unit, "a hit to the wings dropped the flyer");
+            if (after < Main.Limits.Minimum)
+            {
+                Touchdowns++;
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, "Drops 10 ft and touches down safely; no damage."), PilotLog.Breakdown(modifier));
+                FlightApi.LandAfterFailedCheck(unit.UniqueId, flight);
+                return;
+            }
+            string refused = FlightApi.DropTo(unit, after);
+            if (refused == null) Drops++;
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll,
+                refused == null ? "Drops 10 ft to " + after.ToString("0.00") + " m; no movement spent." : "Could not drop (" + refused + "); lands safely."), PilotLog.Breakdown(modifier));
+            if (refused != null)
+            {
+                Touchdowns++;
+                FlightApi.LandAfterFailedCheck(unit.UniqueId, flight);
+            }
+        }
+    }
+}

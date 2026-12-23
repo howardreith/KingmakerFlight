@@ -316,6 +316,9 @@ namespace KingmakerFlight.Native
             return FlyCheckText.WithCheck(check, text);
         }
 
+        /// <summary>One check with the game's own d20, counted as the pilot's other checks (Sprint 16: a hit to the wings).</summary>
+        internal static FlyCheckResult RollFor(UnitEntityData unit, int modifier, int dc) => Roll(unit, modifier, dc);
+
         private static FlyCheckResult Roll(UnitEntityData unit, int modifier, int dc)
         {
             RuleRollD20 rule = Rulebook.Trigger(new RuleRollD20(unit));

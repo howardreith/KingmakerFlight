@@ -111,7 +111,22 @@ namespace KingmakerFlight.Native
                     edgeScroll = null;
                 }
 
-                bool listed = Hooks().All(h => Owned(h.Key)) && OwnedPostfix(groundClick) && (edgeScroll == null || OwnedPostfix(edgeScroll));
+                // Optional too: an exit gathers its flyers low before it starts (owner item 3).
+                try
+                {
+                    exitCanStart = typeof(Kingmaker.UnitLogic.Commands.AreaTransitionGroupCommand).GetProperty("CanStart", any)?.GetGetMethod(true);
+                    if (exitCanStart != null) harmony.Patch(exitCanStart, null, new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(ExitGatherPostfix), BindingFlags.NonPublic | BindingFlags.Static)), null);
+                }
+                catch (Exception exception)
+                {
+                    Main.Log("Flight aim: the exit gather could not be patched: " + exception.Message);
+                    try { if (exitCanStart != null) harmony.Unpatch(exitCanStart, HarmonyPatchType.Postfix, harmony.Id); }
+                    catch (Exception) { }
+                    exitCanStart = null;
+                }
+
+                bool listed = Hooks().All(h => Owned(h.Key)) && OwnedPostfix(groundClick) && (edgeScroll == null || OwnedPostfix(edgeScroll))
+                    && (exitCanStart == null || OwnedPostfix(exitCanStart));
                 lifecycle.Installed(listed, "prefixes installed on PointerController.Tick and completed ground clicks and on UnitCommands' " + commandRuns.Count + " run and "
                     + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character); "
                     + (edgeScroll != null ? "the camera's screen-edge scrolling stands aside while an aim is shaped" : "the camera's screen-edge reading was not found (the camera may scroll while aiming at the screen's edge)")
@@ -126,7 +141,8 @@ namespace KingmakerFlight.Native
         }
 
         // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
-        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (groundClick != null && OwnedPostfix(groundClick)) || (edgeScroll != null && OwnedPostfix(edgeScroll)));
+        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (groundClick != null && OwnedPostfix(groundClick)) || (edgeScroll != null && OwnedPostfix(edgeScroll))
+            || (exitCanStart != null && OwnedPostfix(exitCanStart)));
 
         private static void UnpatchEach()
         {
@@ -139,9 +155,57 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight aim: a patch could not be removed: " + exception.Message); }
             }
 
+            if (exitCanStart != null)
+            {
+                try { harmony.Unpatch(exitCanStart, HarmonyPatchType.Postfix, harmony.Id); }
+                catch (Exception exception) { Main.Log("Flight aim: the exit gather patch could not be removed: " + exception.Message); }
+            }
             if (edgeScroll == null) return;
             try { harmony.Unpatch(edgeScroll, HarmonyPatchType.Postfix, harmony.Id); }
             catch (Exception exception) { Main.Log("Flight aim: the camera patch could not be removed: " + exception.Message); }
+        }
+
+        private static MethodInfo exitCanStart;
+
+        // Exits the party is gathering at, and when each first found everyone gathered (real time).
+        private static readonly Dictionary<object, float> exitWaits = new Dictionary<object, float>();
+
+        /// <summary>Descents an exit started, and exits held for them (tests).</summary>
+        public static int ExitDescents { get; private set; }
+
+        public static int ExitsHeld { get; private set; }
+
+        // Sprint 16 (owner item 3): when the game's own gather for an exit is complete, each participating flyer above the
+        // minimum hover first descends to it (out of combat, free), and the exit waits for those descents, at most six
+        // seconds: a refused or stuck descent never holds the party back, and the area change then lands everyone as
+        // before. Walking members, the game's slots, locks and the single transition are the game's own.
+        private static void ExitGatherPostfix(Kingmaker.UnitLogic.Commands.AreaTransitionGroupCommand __instance, ref bool __result)
+        {
+            if (!__result || __instance == null || !FlightApi.Active) return;
+            try
+            {
+                float now = Time.realtimeSinceStartup;
+                if (!exitWaits.TryGetValue(__instance, out float since)) since = now;
+                if (now - since > 6f) return;
+                bool waiting = false;
+                foreach (UnitEntityData unit in __instance.Units)
+                {
+                    float? height = FlightApi.OwnedAltitude(unit);
+                    if (unit == null || !height.HasValue || height.Value <= Main.Limits.Minimum + 0.01f) continue;
+                    if (VerticalFor(unit) == null)
+                    {
+                        ControlResult down = OwnExecuteTo(unit, Main.Limits.Minimum, height);
+                        if (!down.Accepted) continue;
+                        ExitDescents++;
+                    }
+                    waiting = true;
+                }
+                if (!waiting) return;
+                if (!exitWaits.ContainsKey(__instance)) ExitsHeld++;
+                exitWaits[__instance] = since;
+                __result = false;
+            }
+            catch (Exception exception) { Main.Log("Flight aim: exit gather failed: " + exception.Message); }
         }
 
         private static bool OwnedPostfix(MethodInfo method)
@@ -3101,6 +3165,7 @@ namespace KingmakerFlight.Native
         {
             Clear(null);
             landWalks.Clear();
+            exitWaits.Clear();
             nativeWalk = null;
             ownCommands.Clear();
             slots.Clear();

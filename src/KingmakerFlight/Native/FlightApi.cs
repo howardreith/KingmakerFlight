@@ -71,6 +71,7 @@ namespace KingmakerFlight.Native
 
             FlightTravel.Start();
             FlightPilot.Start();
+            WingHits.Start();
             Active = true;
         }
 
@@ -374,6 +375,11 @@ namespace KingmakerFlight.Native
         public static string[] PassageCaps => FloorProbe.LastCaps.ToArray();
 
         public static string RouteRefusalAt => FloorProbe.LastRefusal;
+
+        /// <summary>Sprint 16: descents an exit started, and exits held for them.</summary>
+        public static int ExitDescents => FlightAim.ExitDescents;
+
+        public static int ExitsHeld => FlightAim.ExitsHeld;
 
         /// <summary>Sprint 16: orders that landed before a passage and walked through (completed, dropped) and the latest stage.</summary>
         public static int LandWalksCompleted => FlightAim.LandWalksCompleted;
@@ -1601,6 +1607,20 @@ namespace KingmakerFlight.Native
 
         public static float? OwnedAltitude(UnitEntityData unit) => unit == null ? null : Controller?.OwnedAltitude(unit.UniqueId);
 
+        /// <summary>Sprint 16: hits to physical wings under the pilot: [checks, failures, drops, touchdowns].</summary>
+        public static int[] WingHitCounts => new[] { WingHits.Checks, WingHits.Failures, WingHits.Drops, WingHits.Touchdowns };
+
+        /// <summary>
+        /// Sprint 16: an involuntary drop to <paramref name="altitude"/> through Flight's own writer, free and immediate (a
+        /// failed check after a hit to the wings). Null when made; otherwise why not.
+        /// </summary>
+        internal static string DropTo(UnitEntityData unit, float altitude)
+        {
+            if (unit == null || Controller == null) return "no flight";
+            var record = Controller.Find(unit.UniqueId);
+            return record == null ? "no flight" : Controller.TryDescendTo(record.Body, altitude);
+        }
+
         /// <summary>Sprint 16: native relocations followed to a new floor since load, and arrivals lowered to the destination's headroom.</summary>
         public static int Relocations { get; private set; }
 
@@ -1645,6 +1665,8 @@ namespace KingmakerFlight.Native
             // A Fly spell's descent goes down first (its hold ends at the bottom), then the source check releases what has
             // lost its source, before the controller's upkeep, so a lost source is seen before a pending landing is retried
             // (and charged) or a lost view chooses another release reason.
+            try { WingHits.Tick(); }
+            catch (Exception exception) { Main.Log("Wing hits failed: " + exception.Message); }
             try { SettleRelocations(); }
             catch (Exception exception) { Main.Log("Relocation settlement failed: " + exception.Message); }
             try { FlyDescent.Tick(); }
