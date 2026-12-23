@@ -13,6 +13,7 @@ using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
+using Kingmaker.View;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
@@ -119,6 +120,31 @@ namespace KingmakerFlight.RuntimeHarness
             bool approached = (int)far["casts"] == 1 && (float)far["moved"] > 1f && (float)far["finalDistance"] <= range + .25f
                 && Math.Abs(((float?)far["height"] ?? -1f) - .5f) < .02f && !((string)far["message"] ?? "").Contains("cannot");
             Check("attack approach: an out-of-range enemy click approaches to legal range at the flyer's height and casts once", approached, far);
+            if (!approached && ReferenceEquals(turn, CurrentTurn))
+            {
+                // Diagnostic (recorded, not a check): a plain native move toward the enemy for the airborne flyer, as Flight
+                // would issue it (its own command, so the pilot does not refuse it).
+                var probe = new JObject();
+                record["probeMove"] = probe;
+                Vector3 toward = enemy.Position - a.Position;
+                toward.y = 0f;
+                Vector3 goal = ObstacleAnalyzer.GetNearestNode(enemy.Position - toward.normalized * (range - .8f)).clampedPosition;
+                Vector3 from = a.Position;
+                probe["goal"] = goal.ToString("F2");
+                probe["result"] = product.Optional("ProbeMoveFor") == null ? "no product probe" : "";
+                // The pilot refuses a native move of the game's for the acting flyer; the probe runs with it off.
+                product.SetPilot(false);
+                var move = new UnitMoveTo(goal, .3f) { CreatedByPlayer = true };
+                a.Commands.Run(move);
+                for (float w = 0f; w < 8f && !move.IsFinished; w += .1f) yield return Seconds(.1f);
+                product.SetPilot(true);
+                probe["moved"] = (a.Position - from).To2D().magnitude;
+                probe["distanceAfter"] = a.DistanceTo(enemy);
+                probe["finished"] = move.IsFinished;
+                probe["moveResult"] = move.Result.ToString();
+                probe["message"] = product.PlayerMessage;
+                probe["events"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(6).Reverse().Cast<object>().ToArray());
+            }
 
             yield return EndTurn(turn);
             TurnController next = null;
