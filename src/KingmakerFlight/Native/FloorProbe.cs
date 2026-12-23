@@ -299,15 +299,16 @@ namespace KingmakerFlight.Native
         }
 
         internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
-            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null)
+            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null, Vector3? origin = null)
         {
             LastRefusalAlong = -1f;
             try
             {
                 UnitEntityData unit = body.Unit;
                 if (unit?.View == null || !FloorGuard.Ready) return FloorSafety.Missing;
-                Vector3 here = unit.View.transform.position;
-                float floorY = body.Support ?? here.y;
+                // A later part of a planned course is swept from its own start (a ground point on the route), not from the flyer.
+                Vector3 here = origin ?? unit.View.transform.position;
+                float floorY = origin?.y ?? body.Support ?? here.y;
                 if (!Low(here, floorY, out RaycastHit start)) return FloorSafety.Missing;
                 float radius = unit.Corpulence;
                 float height = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());

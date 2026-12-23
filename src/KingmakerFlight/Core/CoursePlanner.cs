@@ -176,7 +176,95 @@ namespace KingmakerFlight.Core
             return text + ".";
         }
 
+        /// <summary>
+        /// The order when the route's sweep refuses even a planned course (a jamb or lintel the samples missed) `refusedAt`
+        /// metres along: fly to just before that place at the minimum hover, land and walk; with no room before it, land here.
+        /// </summary>
+        public static CoursePlan LandAndWalk(float from, float minimum, float landBy, float routeMetres)
+        {
+            var plan = new CoursePlan { EndHeight = 0f };
+            if (!(landBy >= MinimumApproachMetres) || landBy >= routeMetres - MinimumApproachMetres)
+            {
+                plan.Stages.Add(new CourseStage { Step = CourseStep.Land, FromHeight = from, ToHeight = 0f });
+                plan.Stages.Add(new CourseStage { Step = CourseStep.Walk, FromAlong = 0f, ToAlong = routeMetres });
+                return plan;
+            }
+            plan.Stages.Add(Flight(0f, landBy, from, minimum, landBy));
+            plan.Stages.Add(new CourseStage { Step = CourseStep.Land, FromAlong = landBy, ToAlong = landBy, FromHeight = minimum, ToHeight = 0f });
+            plan.Stages.Add(new CourseStage { Step = CourseStep.Walk, FromAlong = landBy, ToAlong = routeMetres });
+            return plan;
+        }
+
         private static CourseStage Flight(float fromAlong, float toAlong, float fromHeight, float toHeight, float reach) =>
             new CourseStage { Step = CourseStep.Fly, FromAlong = fromAlong, ToAlong = toAlong, FromHeight = fromHeight, ToHeight = toHeight, ReachBy = reach };
+    }
+}
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>What the game shows of a planned course's current stage, one frame.</summary>
+    public struct StageObservation
+    {
+        /// <summary>The stage's own action (its leg, height change, landing or walk) is still under way.</summary>
+        public bool Running;
+
+        /// <summary>It ended by completing: the leg arrived at its point, the height was reached, the flyer is down.</summary>
+        public bool Completed;
+
+        /// <summary>Something else was asked of the character (a newer order, the game's Stop or Hold, any other command).</summary>
+        public bool Replaced;
+
+        /// <summary>The flight the course was ordered on ended outside a planned landing.</summary>
+        public bool FlightEnded;
+
+        public bool TurnChanged;
+
+        /// <summary>How far the character is from the stage's end point (metres, horizontally).</summary>
+        public float OffMetres;
+
+        /// <summary>How long the stage has run (seconds of real time; only a landing is bounded by it).</summary>
+        public float Seconds;
+    }
+
+    /// <summary>
+    /// Sprint 16 continuation (Pro review R7, R18): how a planned course moves from stage to stage. A stage that ended any
+    /// other way than completing ends the whole course: a flight the player stopped near its point is not an arrival, and
+    /// nothing of the course is dispatched after a newer order, a changed turn or a lost flight.
+    /// </summary>
+    public static class CourseRules
+    {
+        /// <summary>A walk that finished this far from its point was stopped short.</summary>
+        public const float WalkArrivalMetres = 0.35f;
+
+        /// <summary>A landing still unfinished after this long (seconds) ends the course.</summary>
+        public const float LandingSeconds = 8f;
+
+        /// <summary>
+        /// Null while the stage runs; "next" when it completed; otherwise why the course ends (shown to the player).
+        /// </summary>
+        public static string Judge(CourseStep step, StageObservation o)
+        {
+            if (o.TurnChanged) return "the turn changed before the course was finished";
+            if (o.Replaced) return "a newer order replaced the rest of the course";
+            bool airborneStage = step == CourseStep.DescendInPlace || step == CourseStep.Fly;
+            if (airborneStage && o.FlightEnded) return "the flight ended before the course was finished";
+            if (o.Running)
+                return step == CourseStep.Land && o.Seconds > LandingSeconds ? "the landing before the passage did not finish" : null;
+            switch (step)
+            {
+                case CourseStep.DescendInPlace:
+                    return o.Completed ? "next" : "the descent before the passage was stopped";
+                case CourseStep.Fly:
+                    return o.Completed ? "next" : "the flight was stopped before the course was finished";
+                case CourseStep.Land:
+                    return o.Completed ? "next" : "could not land before the passage";
+                default:
+                    return o.Completed && o.OffMetres <= WalkArrivalMetres ? "next" : "the walk through the passage was stopped";
+            }
+        }
+
+        /// <summary>The stage's name as the lab and diagnostics show it.</summary>
+        public static string Name(CourseStep step) =>
+            step == CourseStep.DescendInPlace ? "descending" : step == CourseStep.Fly ? "flying" : step == CourseStep.Land ? "landing" : "walking";
     }
 }

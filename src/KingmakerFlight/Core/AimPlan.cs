@@ -258,6 +258,9 @@ namespace KingmakerFlight.Core
         /// </summary>
         public bool LandsToWalk;
 
+        /// <summary>The order is a planned course carried out in stages (CoursePlanner), its cost the sum of theirs.</summary>
+        public bool Staged;
+
         /// <summary>The native ground route's horizontal length in metres (0 for a vertical-only order).</summary>
         public float RouteMetres;
 

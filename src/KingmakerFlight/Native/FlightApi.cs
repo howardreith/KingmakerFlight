@@ -390,6 +390,16 @@ namespace KingmakerFlight.Native
 
         public static string LandWalkStage => FlightAim.LandWalkStage;
 
+        public static int CoursesCompleted => FlightAim.CoursesCompleted;
+
+        public static int CoursesDropped => FlightAim.CoursesDropped;
+
+        public static int NativePassageDescents => FlightAim.NativePassageDescents;
+
+        public static int NativePassageLandings => FlightAim.NativePassageLandings;
+
+        public static string LastNativePassage => FlightAim.LastNativePassage;
+
         /// <summary>Sprint 16: real-time pilot rounds judged since load.</summary>
         public static int PilotRealTimeRounds => FlightPilot.RealTimeRounds;
 

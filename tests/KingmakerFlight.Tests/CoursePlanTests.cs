@@ -133,6 +133,42 @@ namespace KingmakerFlight.Tests
             Assert.True(CoursePlanner.Notice("Leinna", plan) == "Leinna lands here and walks through.", CoursePlanner.Notice("Leinna", plan));
         }
 
+        public static void AFlightStoppedNearItsPointEndsTheCourseInsteadOfLanding()
+        {
+            // The player's Stop half a metre short of the landing point: the leg is gone but never arrived (Pro review R7).
+            var stopped = new StageObservation { Running = false, Completed = false, OffMetres = .4f };
+            string judged = CourseRules.Judge(CourseStep.Fly, stopped);
+            Assert.True(judged != null && judged != "next", "a stop is not an arrival: " + judged);
+            Assert.True(CourseRules.Judge(CourseStep.Fly, new StageObservation { Completed = true }) == "next", "an arrival moves on");
+            Assert.True(CourseRules.Judge(CourseStep.Fly, new StageObservation { Running = true }) == null, "a flight under way waits");
+        }
+
+        public static void ANewerOrderATurnChangeOrALostFlightEndsTheCourse()
+        {
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Running = true, Replaced = true }).Contains("newer order"), "replaced");
+            Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Running = true, TurnChanged = true }).Contains("turn changed"), "turn");
+            Assert.True(CourseRules.Judge(CourseStep.Fly, new StageObservation { Running = true, FlightEnded = true }).Contains("flight ended"), "lost flight");
+            // A landing's own end of flight is what it is for.
+            Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Completed = true, FlightEnded = true }) == "next", "landed");
+        }
+
+        public static void AWalkMustEndAtItsPointAndALandingIsBounded()
+        {
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = .2f }) == "next", "arrived on foot");
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = 1f }) != "next", "stopped short");
+            Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Running = true, Seconds = 3f }) == null, "landing under way");
+            Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Running = true, Seconds = 9f }) != null, "landing that never finishes");
+        }
+
+        public static void TheLandingFallbackLandsHereWithoutRoomBeforeTheRefusal()
+        {
+            CoursePlan near = CoursePlanner.LandAndWalk(1f, .5f, .1f, 6f);
+            Assert.True(near.Stages.Count == 2 && near.Stages[0].Step == CourseStep.Land && near.Stages[1].FromAlong == 0f, near.ToString());
+            CoursePlan far = CoursePlanner.LandAndWalk(1f, .5f, 3f, 6f);
+            Assert.True(far.Stages.Count == 3 && far.Stages[0].Step == CourseStep.Fly && System.Math.Abs(far.Stages[0].ToAlong - 3f) < 1e-4f
+                && far.Stages[2].Step == CourseStep.Walk, far.ToString());
+        }
+
         public static void ADescendingOrderEndsAtItsOwnLowerHeight()
         {
             var samples = Doorway(1.2f, doorAt: 4f);

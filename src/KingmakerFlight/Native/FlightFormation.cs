@@ -212,9 +212,23 @@ namespace KingmakerFlight.Native
                     state.Target = FloorProbe.HeadroomAt(unit, state.Ground).Clamp(state.Destination.AtHandoff(from));
                     FollowFlyer(state);
                     AimQuote quote = Quote(from, state);
-                    if (quote.LandsToWalk)
+                    // A slot behind a low passage follows its planned course like the leader's own order (descend, pass low,
+                    // climb back, or land and walk through), out of combat as every slot order (Pro review R3).
+                    if (quote.Staged && quote.Allowed && !quote.Charged && quote.Pilot == null && state.Course != null)
                     {
-                        BlockedSlot(unit, "the passage is too low to fly through: give this character its own order to land and walk");
+                        RetireCourse(unit);
+                        var run = new StagedRun
+                        {
+                            Unit = unit, Plan = state.Course, Pieces = state.CoursePieces, Quotes = state.CourseQuotes, Turn = CurrentTurn(),
+                            Mode = FlightInput.CurrentCombatMode(), Flight = FlightApi.FlightSerialOf(unit),
+                        };
+                        stagedRuns.Remove(unit.UniqueId);
+                        string refused = NextStage(run);
+                        if (refused != null) { BlockedSlot(unit, refused); continue; }
+                        stagedRuns[unit.UniqueId] = run;
+                        OrdersCommitted++;
+                        if (!slotMarkers.TryGetValue(pair.Key, out var planned)) slotMarkers[pair.Key] = planned = FormationMarker();
+                        planned.Show(state.Ground, quote.ToHeight, Confirmed);
                         continue;
                     }
                     if (!quote.Allowed || quote.Charged || quote.Pilot != null)
@@ -239,7 +253,7 @@ namespace KingmakerFlight.Native
                 }
             }
             foreach (string id in slotMarkers.Keys.ToArray())
-                if (!legs.ContainsKey(id) && !vertical.ContainsKey(id)) EndSlotMarker(id);
+                if (!legs.ContainsKey(id) && !vertical.ContainsKey(id) && !stagedRuns.ContainsKey(id)) EndSlotMarker(id);
         }
 
         // Recheck the actual first segment against the graph and the entire route against
