@@ -135,6 +135,7 @@ namespace KingmakerFlight.RuntimeHarness
             tavern["doorTravel"] = (a.Position - before).To2D().magnitude;
             tavern["doorRest"] = (a.Position - beyond).To2D().magnitude;
             tavern["doorHeight"] = product.OwnedAltitude(a);
+            PlaytestPassageDiagnostics(tavern);
             Check("indoor doorway: a level order through the tavern doorway arrives without height keys", product.AimOrdersCommitted == orders + 1
                 && (float)tavern["doorRest"] < .6f && product.OwnedAltitude(a).HasValue, tavern);
             AimInjector.Destination = null;
@@ -190,6 +191,7 @@ namespace KingmakerFlight.RuntimeHarness
             arch["message"] = product.PlayerMessage;
             arch["rest"] = (a.Position - North).To2D().magnitude;
             arch["final"] = product.OwnedAltitude(a);
+            PlaytestPassageDiagnostics(arch);
             arch["combatLog"] = new JArray(((string[])product.Optional("CombatLogRecent") ?? new string[0]).Cast<object>().ToArray());
             // Under the arch (z between -52 and -50) the flyer must already be low.
             var underArch = heights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
@@ -199,6 +201,13 @@ namespace KingmakerFlight.RuntimeHarness
                 && (product.PlayerMessage ?? "").Contains("to pass the");
             Check("indoor arch: a high level order descends before the arch and arrives", crossed, arch);
             AimInjector.Destination = null;
+        }
+
+        private void PlaytestPassageDiagnostics(JObject row)
+        {
+            row["passage"] = (string)product.Optional("PassageDecision");
+            row["refusalAt"] = (string)product.Optional("RouteRefusalAt");
+            row["caps"] = new JArray(((string[])product.Optional("PassageCaps") ?? new string[0]).Cast<object>().ToArray());
         }
 
         // Waits for the order to finish moving.

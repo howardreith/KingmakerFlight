@@ -1,0 +1,159 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
+using Kingmaker.RuleSystem.Rules.Abilities;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 16 A3 (owner item 4), `s16-attack-open`: Acid Splash as the actual default attack (the game's auto-use ability) of
+    /// an airborne Wings flyer, the pilot and destination controls on, turn-based combat. The enemy is clicked through the
+    /// game's own unit click handler (never a manual cast): out of range the flyer approaches to legal range at its height and
+    /// the real cast resolves once; in range on the next turn it casts without moving. Casts are counted from the rulebook.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private const string AcidSplashGuid = "0c852a2405dd9f14a8bbcfaf245ff823";
+
+        private sealed class CastCounter : IGlobalRulebookHandler<RuleCastSpell>
+        {
+            public UnitEntityData Caster;
+            public int Casts;
+            public string Last;
+
+            public void OnEventAboutToTrigger(RuleCastSpell evt) { }
+
+            public void OnEventDidTrigger(RuleCastSpell evt)
+            {
+                if (evt.Initiator != Caster) return;
+                Casts++;
+                Last = evt.Spell?.Blueprint?.name + (evt.Success ? " success" : " failed");
+            }
+        }
+
+        private IEnumerator PlaytestAttack(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "the game's unit click handler on an enemy, auto-use Acid Splash", ["pilot"] = true, ["destinations"] = true };
+            stages.Add(new JObject { ["label"] = "attack", ["record"] = record });
+            bool initialDestinations = product.DestinationControls;
+            var counter = new CastCounter { Caster = a };
+            EventBus.Subscribe(counter);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("attack", () =>
+            {
+                EventBus.Unsubscribe(counter);
+                LandIfHeld(a, b);
+                product.SetPilot(false);
+                product.SetDestinationControls(initialDestinations);
+                try { a.AutoUseAbility = null; } catch (Exception) { }
+            }));
+            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            var acid = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(AcidSplashGuid);
+            var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
+            if (fact != null) a.AutoUseAbility = fact.Data;
+            record["autoUse"] = a.AutoUseAbility?.Blueprint?.name;
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            yield return Seconds(.5f);
+            record["pilotSwitch"] = product.SetPilot(true);
+            product.SetDestinationControls(true);
+            Focus(a);
+            yield return Seconds(.5f);
+            Outcome(a, "ascend", record, "takeoff");
+            yield return Seconds(1.5f);
+            Vector3 home = GroundOf(a);
+            Vector3 forward = AwayFromCamera(a);
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            EnableTurnBased();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 13f);
+            if (enemy == null) { Check("attack setup: native opponent", false, record); yield break; }
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            StartCombat(enemy, a);
+            var wait = new JArray();
+            record["combat"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+                yield return FlyerTurn(a, turn, found => turn = found);
+            Select(a);
+            yield return Seconds(.5f);
+            float range = a.AutoUseAbility?.GetApproachDistance(enemy) ?? 0f;
+            record["approachRadius"] = range;
+            record["startDistance"] = a.DistanceTo(enemy);
+            bool ready = TurnBasedReady() && turn?.Unit == a && ReachedStep(a, .5f) && a.AutoUseAbility != null
+                && a.GetAvailableAutoUseAbility() != null && a.DistanceTo(enemy) > range + .5f;
+            Check("attack setup: an airborne flyer with Acid Splash as its default attack, the enemy out of range", ready, record);
+            if (!ready) yield break;
+
+            var far = new JObject { ["case"] = "out of range" };
+            record["far"] = far;
+            yield return PlaytestEnemyClick(a, enemy, turn, counter, far);
+            bool approached = (int)far["casts"] == 1 && (float)far["moved"] > 1f && (float)far["finalDistance"] <= range + .25f
+                && Math.Abs(((float?)far["height"] ?? -1f) - .5f) < .02f && !((string)far["message"] ?? "").Contains("cannot");
+            Check("attack approach: an out-of-range enemy click approaches to legal range at the flyer's height and casts once", approached, far);
+
+            yield return EndTurn(turn);
+            TurnController next = null;
+            yield return FlyerTurn(a, turn, t => next = t);
+            Select(a);
+            yield return Seconds(.5f);
+            var near = new JObject { ["case"] = "in range" };
+            record["near"] = near;
+            if (next != null && next.Unit == a) yield return PlaytestEnemyClick(a, enemy, next, counter, near);
+            bool inRange = next != null && (int?)near["casts"] == 1 && ((float?)near["moved"] ?? 1f) < .1f;
+            Check("attack in range: an enemy click in range casts once without moving", inRange, near);
+            evidence.WriteJson("attack", record);
+        }
+
+        private IEnumerator PlaytestEnemyClick(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, JObject row)
+        {
+            int casts = counter.Casts;
+            Vector3 start = a.Position;
+            float speed = a.CurrentSpeedMps;
+            float before = turn.GetRemainingTime();
+            bool standard = a.HasStandardAction();
+            row["standardBefore"] = standard;
+            bool clicked = Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
+            row["clicked"] = clicked;
+            yield return Frames(2);
+            row["command"] = a.Commands.Standard?.GetType().Name ?? a.Commands.Move?.GetType().Name;
+            var path = new JArray();
+            float end = Time.realtimeSinceStartup + 12f;
+            while (Time.realtimeSinceStartup < end && counter.Casts == casts && ReferenceEquals(turn, CurrentTurn))
+            {
+                yield return null;
+                if (Time.frameCount % 5 == 0) path.Add(new JArray(Math.Round(a.DistanceTo(enemy), 3), Math.Round(product.OwnedAltitude(a) ?? -1f, 3)));
+                if (a.Commands.Empty && Time.realtimeSinceStartup > end - 9f) break;
+            }
+            yield return Seconds(1.5f);
+            row["path"] = path;
+            row["casts"] = counter.Casts - casts;
+            row["lastCast"] = counter.Last;
+            row["moved"] = (a.Position - start).To2D().magnitude;
+            row["finalDistance"] = a.DistanceTo(enemy);
+            row["height"] = product.OwnedAltitude(a);
+            row["spentMove"] = (before - turn.GetRemainingTime()) * speed;
+            row["standardAfter"] = a.HasStandardAction();
+            row["message"] = product.PlayerMessage;
+            row["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
+        }
+    }
+}
