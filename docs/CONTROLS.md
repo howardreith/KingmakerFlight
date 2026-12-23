@@ -30,6 +30,21 @@ On a disposable profile, keep a save from before learning the spell. Enable **Sp
 
 Keep using normal camera zoom, portrait selection and Shift steps. The wheel never edits altitude. Menus, ability targeting and non-movement actions belong to Kingmaker. Return to ordinary play and release an already held Ctrl before starting another edit.
 
+## Sprint 16 playtest changes
+
+These describe the Sprint 16 candidate, not the 0.1.5 release.
+
+- **One click for a shown order.** A level click on a turn-based destination you can see priced flies on that click, even if the pointer wobbles by a few pixels or the camera settles. After an arrival a still pointer previews again, so the next click is priced before you make it. A real change of price, risk or route still asks for one more click.
+- **Failed maneuvers explain themselves.** After a failed sharp turn or steep climb the refusal names what still flies (within 45° of your heading, height in place, landing) and says the restriction ends next turn. Nothing is spent on a failed order.
+- **Combat log.** Every pilot roll appears once in Kingmaker's scrollable combat log, for example "Leinna · sharp turn 154° · Fly 5 + 9 = 14 vs DC 15 · failed. No movement spent. Another sharp turn is unavailable until next turn." Hover over the entry for the Fly modifier's parts (Dexterity, armor check, size, maneuverability, spell bonus). The Fly check is untrained: Flight does not add Mobility ranks.
+- **The game's own destination marker.** An accepted flight order shows Kingmaker's four-part green destination indicator at the aerial endpoint while the flyer travels. It fades in like the game's marker and disappears on arrival, Stop or a new order. The height guide is unchanged while you aim.
+- **Low doorways.** Flight plans the whole course. A flyer descends before a low opening and passes it low. If even the lowest hover does not fit, it flies to the near side, lands and walks through on the game's own route, then stays on the ground. The order's price includes the descent, the landing and the walk, and the combat log says what happened.
+- **Usable indoor heights only.** Dragging the height up indoors stops at the highest height that fits this flyer here, labelled quietly, for example "1.18 m · indoor limit". Reversing off the limit responds at once. Page Up, the controller and formation members use the same limit.
+- **Teleports.** Dimension Door and similar point teleports keep a flyer at its height above the destination floor, including a floor higher or lower than where it started, within that floor's headroom.
+- **Real-time combat with pause.** Flyers stay airborne when combat starts in either mode and when you switch modes. In real time, orders and height changes take game time and no turn movement. With the pilot on, each flyer's flight is judged once per 6 s round of game time (hover DC 15 or slow flight DC 10). Turn and steep-climb checks remain turn-based.
+- **Hits to physical wings.** With the pilot on, a flyer held up by Wings that takes damage makes one DC 10 Fly check per damaging hit. A failure drops it 10 ft, or lands it safely when that would go below 0.5 m. Magical Fly is exempt.
+- **Leaving an area.** When the party has gathered at an exit, flyers first descend to 0.5 m; the exit waits a few seconds at most for them.
+
 ## Experimental mouse and keyboard destinations
 
 **Experimental destination controls (mouse, keyboard and gamepad)** defaults to off. Both mouse settings use the same Ctrl gesture. With it off a safe level click keeps native movement, and PageUp and PageDown issue direct orders. With it on a single airborne character previews level travel over the floor. PageUp or PageDown starts a height preview at the flyer, including over the action bar. The straight climb follows the flyer until you deliberately move the pointer to choose a destination. A Ctrl edit stays at its floor point even if the earlier order takes you away from it. A further Page key press adjusts the current plan. Hold a Page key for 0.1 m changes after the first metre. Click to submit it. Enter can confirm an explicit plan with a displayed legal quote. See [Gamepad](#gamepad) for stick input.
@@ -245,16 +260,17 @@ A low hover puts your feet 0.5 m above the game's floor contact. Your head and s
 
 A green ring means the displayed quote passed its checks. The green height line by itself says nothing about clearance. Click a neutral exploration destination to check the route. If it turns red, read the reason. **Too high for the archway** means the route passes through a lower opening. **Too high for this room** means the body cannot fit at that height. In **unverified** interiors only the first 3 m above the floor are considered for the whole body. **Clearance** can also fail because of a physical obstacle. If Flight cannot verify the floor, return to a known clear patch before trying again.
 
-To cross a low opening, order a descent where you are, then order level travel. Climb again after arriving. With destinations on, clear any edited plan with Escape. Use PageDown and Enter, click the lower destination, then use PageUp and Enter. On a gamepad, cancel the red mark with B / Circle, set a lower height with the D-pad and confirm with A / Cross. With both options off, the altitude keys act directly. Flight never ducks or lands automatically to make an order fit. Use the Wings icon or End for a deliberate landing, and land before saving.
+In the Sprint 16 candidate a level order through a low opening descends before it on its own, and an opening too low to hover is crossed by landing on the near side and walking through (see [Sprint 16 playtest changes](#sprint-16-playtest-changes)). It does not climb again by itself after the opening: order the climb when you arrive. Use the Wings icon or End for a deliberate landing, and land before saving.
 
 [Measured places and limitations](evidence/s11/AIRSPACE.md) · [Original return-walk misses](evidence/s11/RUNTIME.md) · [Current passage results](evidence/s11/FINAL.md) · [Practice](evidence/s11/PLAYTEST.md)
 
 ## Support boundary of this build
 
 - Controllable party members only. Prior native checks apply to the earlier build. The current branch needs its own gameplay run.
-- **Combat: turn-based only.** The supported combat mode is the game's native turn-based combat. A character flying
-  when turn-based combat starts stays airborne. When real-time combat starts, every flying character lands, and so does
-  every flyer if combat switches from turn-based to real time. In real-time combat the flight orders are refused.
+- **Combat: turn-based and, in the Sprint 16 candidate, real time with pause.** A character flying when combat starts
+  stays airborne in either mode, and switching modes keeps it airborne. In real time, flight orders and height changes
+  take game time and no turn movement; the maneuverability pilot judges each flyer once per 6 s round. (0.1.5 and
+  earlier land every flyer in real-time combat.)
 - **Altitude costs movement in turn-based combat.** See [turn-based prices](#turn-based-prices). Voluntary orders use the acting character's movement budget. A refusal spends nothing. Automatic safety landings have no fee.
 - **Ground hazards.** A character Flight holds in the air is not inside the named ground hazard (Grease) below it; after
   landing, it is. Other area effects are unchanged.

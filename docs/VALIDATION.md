@@ -35,6 +35,43 @@ Kingmaker Flight distinguishes seven kinds of evidence and never relabels one as
 
 ## Native scenarios
 
+### Sprint 16 playtest
+
+Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`, on Flight alone and with
+`-WithMods CallOfTheWild`. Each certifies its own observations by named checks; results and run IDs are in
+[the Sprint 16 evidence](evidence/s16/README.md). The baseline comparison runs the same harness on the 0.1.5 product source.
+
+- `s16-orders-open` (owner items 6, 8, 1): destination controls and the pilot on, a Wings flyer on its acting turn. A drawn
+  level offer clicked after a 2 px wobble and 4 cm floor offset commits on that click; a straight click after the arrival
+  and a right-angle bend each commit once; the die fixed at 1, a 154° turn spends and moves nothing and leaves one combat
+  log line; the same turn again is refused without a roll and explained once; a straight continuation flies; the next
+  turn allows the sharp turn again. Every roll appears in the game's own Combat channel as often as Flight wrote it.
+  The committed order shows the game's four-part indicator at its aerial endpoint, with no line ring and no floor
+  pointer, gone after arrival; a walker's native pointer and the flyer's indicator are photographed at one camera pose.
+- `s16-attack-open` (item 4): Acid Splash as the auto-use default attack, clicked through the game's unit click handler on
+  an enemy outside its range: the flyer approaches to legal range at its height and the rulebook records one cast; in range
+  on the next turn it casts without moving.
+- `s16-indoor` (items 10, 9; tavern and Vordakai's Tomb loaded through the game's own area load): a Ctrl drag far above the
+  indoor band stops at the flyer's headroom with a quiet label and reverses at once; the capped order flies without a
+  clearance refusal; a climb key at the cap stops there; a level order through the tavern doorway (too narrow for the body
+  at any hover) flies to the near side, lands and walks through; from 2.5 m on Vordakai's granted approach a level order
+  descends before the arch, passes under it low and arrives.
+- `s16-teleport-open` (item 5): the game's Dimension Door, cast by its own command, to a point on the same floor and to the
+  largest floor change of at least 0.6 m within 16 m: one cast, the arrival at 2 m above the destination floor, then a
+  legal height order.
+- `s16-realtime-open` (item 7): real-time combat with pause against an enemy whose AI acts; the flyer stays airborne at
+  entry, a real-time order flies, a paused order is replaced and only the final one runs, at least two 6 s rounds are judged
+  with each roll logged once, a landing and a takeoff in combat, turn-based and back, and combat ending.
+- `s16-winghit-open` (item 8): game damage rules on a Wings flyer under the pilot: a failed DC 10 check at 5 m drops it to
+  1.952 m, a success holds, zero damage rolls nothing, one rule with two components rolls once, two rules roll twice, a
+  failure at 0.5 m touches down, and the pilot off rolls nothing.
+- `s16-bounce-open` (item 2): a measurement. Four steady level passes at 0.5 m and 3 m record per frame the floor, carrier,
+  root, pelvis and spine; detrended peak-to-peak and RMS are reported for the body against the carrier and against its root.
+
+Not covered by a run: Shift as a school ability and the 3D Ctrl target while point-targeting, a cancelled exit and a real
+area transition with flyers, magical Fly hit exemption, a physical controller, and visual judgement. These are listed with
+the owner checks in the evidence.
+
 ### Sprint 15 movement
 
 Use `s15-direct-open` and `s15-formation-open` through the guarded gate on the isolated fast-start fixture, first on Flight alone and then with the pinned Call of the Wild. Record the product and harness hashes for each run. The first case uses Wings with the pilot off. The second turns on Spell flight for a Wizard cast, keeps the caster walking and repeats the order with destination controls off and on. Compare the same scene on the pre-formation and post-formation builds.
