@@ -134,6 +134,7 @@ namespace KingmakerFlight.RuntimeHarness
             order["atOrderEnd"] = atEnd;
             order["endFrame"] = endFrame;
             order["lastOrderAtEnd"] = product.AimLastOrder;
+            order["heightAtEnd"] = product.OwnedAltitude(a);
             order["eventsAtEnd"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             yield return PlaytestSettle(a, 8f);
             order["rest"] = (GroundOf(a) - p1).To2D().magnitude;
@@ -144,8 +145,11 @@ namespace KingmakerFlight.RuntimeHarness
             order["replacing"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")
                 + (c is UnitMoveTo m ? " to " + m.Target.ToString("F2") + (m.CreatedByPlayer ? " player" : " game") : "")
                 + (c.AiAction != null ? " ai" : "")).Cast<object>().ToArray());
-            Check("realtime order: a real-time order flies to its point at its height", (int)order["committed"] == 1 && (float)order["rest"] < .6f
-                && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, order);
+            // Judged where the order ends: afterwards the party AI may take the idle flyer for an attack of its own, as it may
+            // take an idle walker (R10).
+            Check("realtime order: a real-time order flies to its point at its height", (int)order["committed"] == 1
+                && (float)order["atOrderEnd"] >= 0f && (float)order["atOrderEnd"] < .6f && ((string)order["lastOrderAtEnd"] ?? "").Contains("arrived")
+                && Math.Abs(((float?)order["heightAtEnd"] ?? -1f) - 1.5f) < .02f, order);
 
             // Pro review R10, a control (recorded, not a check): the grounded companion given the same kind of order (4 m,
             // away from the enemy) in the same fight. If it also stops short, the game ends such moves; if not, Flight does.

@@ -431,6 +431,15 @@ namespace KingmakerFlight.Native
             foreach (PendingLeg pending in legs.Values)
             {
                 if (pending.Cancelled != null || !IsOwnList(pending.Unit, commands)) continue;
+                // Already there (Pro review R10): the order's own move finished within the arrival radius of its last point
+                // before this command came. In real time the party AI picks up an idle flyer within frames of its arrival,
+                // before Flight's next frame closes the order; that is an arrival followed by the game's own action (as for a
+                // walker), not a replaced order.
+                if (command != null && ReachedEnd(pending))
+                {
+                    pending.ReachedBeforeOther = true;
+                    continue;
+                }
                 if (pending.Charge != null && pending.Travel != null)
                 {
                     ObserveInterrupt(pending);
@@ -443,6 +452,14 @@ namespace KingmakerFlight.Native
                 OrdersSuperseded++;
                 LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
             }
+        }
+
+        // The leg's own move is over and the unit stands within the arrival radius of the order's last point.
+        private static bool ReachedEnd(PendingLeg pending)
+        {
+            if (pending?.Unit == null || pending.Move == null || !pending.Move.IsFinished) return false;
+            if (pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count - 1) return false;
+            return (pending.Unit.Position - pending.Destination).To2D().magnitude <= 0.15f;
         }
 
         // Stop can precede the next Flight poll, even during an ordinary climb. Close the walk account before the
@@ -1849,6 +1866,9 @@ namespace KingmakerFlight.Native
             /// <summary>The leg ended by arriving at its point (not stopped, replaced or released).</summary>
             public bool Arrived;
 
+            /// <summary>Its move had finished at its last point when another command was run for the unit (an arrival).</summary>
+            public bool ReachedBeforeOther;
+
             /// <summary>The speed a real-time leg is held to (its route paced to its price), while it lasts; null when unpaced.</summary>
             public float? PacedSpeed;
 
@@ -2596,7 +2616,7 @@ namespace KingmakerFlight.Native
             // command run for the unit. The result code cannot tell (runs 20261209T002854Z and 003049Z: the game ends an
             // airborne forced-path move that arrived 4 cm from its point with Interrupt). A stop or a newer order is not an
             // arrival wherever it happens: those ended the order above (Cancelled), before this point.
-            bool replaced = pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
+            bool replaced = !pending.ReachedBeforeOther && pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
             bool arrived = pending.Move != null && off <= 0.15f && !replaced;
             if (!arrived || !sameFlight)
             {
