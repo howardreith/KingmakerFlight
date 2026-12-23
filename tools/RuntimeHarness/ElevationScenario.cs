@@ -207,6 +207,12 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Seconds(2);
 
+            if (request.Scenario == "s16-gather")
+            {
+                yield return PlaytestGather(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s16-attack-indoor" || request.Scenario == "s16-attack-indoor-spell")
             {
                 playtestSpell = PlaytestSpellScenario(request.Scenario);
@@ -560,12 +566,6 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario.StartsWith("s15-mass", StringComparison.Ordinal))
             {
                 yield return SharedCast(flyer, ally, scenario == "s15-mass-baseline", scenario == "s15-mass-dispel");
-                yield break;
-            }
-
-            if (scenario == "s16-gather")
-            {
-                yield return WithSourceWatch(PlaytestGather(flyer, ally), flyer, ally);
                 yield break;
             }
 
