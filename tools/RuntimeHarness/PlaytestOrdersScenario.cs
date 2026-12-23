@@ -175,7 +175,9 @@ namespace KingmakerFlight.RuntimeHarness
             record["combatChannel"] = new JArray(CombatChannel().Cast<object>().ToArray());
             record["delivered"] = (int?)product.Optional("CombatLogDelivered");
             var flightLines = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Where(l => l.Contains("· Fly ")).ToArray();
-            bool channel = flightLines.Length > 0 && flightLines.All(l => CombatChannel().Count(m => m == l) == 1);
+            // Each roll's line as often in the game's channel as Flight wrote it (two turns can roll an identical line).
+            List<string> combat = CombatChannel();
+            bool channel = flightLines.Length > 0 && flightLines.Distinct().All(l => combat.Count(m => m == l) == flightLines.Count(f => f == l));
             Check("orders log: every pilot roll is in the game's scrollable combat channel exactly once", channel
                 && flightLines.Length == product.PilotCheckCounts[0], record);
             record["frames"] = clip.FrameCount;
