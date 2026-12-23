@@ -414,12 +414,12 @@ namespace KingmakerFlight.Native
         // clock): the horizontal distance its own movement covered in that round decides hover (none), slow flight (up to
         // half of one normal move, 3 s at its speed) or routine flight, once per completed round. Maneuver checks for
         // turns and steep climbs stay with turn-based orders. Switching mode or landing starts afresh.
+        // The round's clock is Core's (RoundClock); the flight it belongs to and the last position seen are the game's.
         private sealed class RealTimeRound
         {
             public long Flight;
-            public double Start, Seen;
+            public RoundClock Clock;
             public Vector3 Last;
-            public float Airborne;
         }
 
         private static readonly Dictionary<string, RealTimeRound> rounds = new Dictionary<string, RealTimeRound>(StringComparer.Ordinal);
@@ -427,7 +427,7 @@ namespace KingmakerFlight.Native
         /// <summary>Real-time rounds judged since load (tests).</summary>
         public static int RealTimeRounds { get; private set; }
 
-        private const double RoundSeconds = 6.0;
+
 
         private static void TickRealTime()
         {
@@ -460,22 +460,16 @@ namespace KingmakerFlight.Native
                 Vector3 at = unit.Position;
                 if (!rounds.TryGetValue(unit.UniqueId, out RealTimeRound round) || round.Flight != flight)
                 {
-                    rounds[unit.UniqueId] = new RealTimeRound { Flight = flight, Start = now, Last = at, Seen = now };
+                    rounds[unit.UniqueId] = new RealTimeRound { Flight = flight, Clock = new RoundClock(now), Last = at };
                     continue;
                 }
-                // Time spent outside real time (turn-based combat) is not part of the round.
-                double gap = now - round.Seen - delta;
-                if (gap > 0.25) round.Start += gap;
-                round.Seen = now;
-                // Only the flyer's own movement counts, never more than its speed allows in this frame plus 10 cm.
+                // Only the flyer's own movement counts (RoundClock bounds it by its speed); time outside real time is not counted.
                 float step = new Vector2(at.x - round.Last.x, at.z - round.Last.z).magnitude;
                 round.Last = at;
-                if (unit.View?.AgentASP?.IsReallyMoving == true) round.Airborne += Mathf.Min(step, unit.CurrentSpeedMps * delta + 0.1f);
-                if (now - round.Start < RoundSeconds) continue;
+                float? completed = round.Clock.Tick(now, delta, step, unit.View?.AgentASP?.IsReallyMoving == true, unit.CurrentSpeedMps);
+                if (!completed.HasValue) continue;
                 RealTimeRounds++;
-                float airborne = round.Airborne;
-                round.Start = now;
-                round.Airborne = 0f;
+                float airborne = completed.Value;
                 Settle(new EndedTurn { Unit = unit, Flight = flight, Airborne = airborne, NormalMove = FlyReadings.NormalMoveMetres(unit), AutomaticHover = profile.AutomaticHover }, true);
             }
         }
