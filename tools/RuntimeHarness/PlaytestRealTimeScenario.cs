@@ -101,7 +101,8 @@ namespace KingmakerFlight.RuntimeHarness
             AimInjector.Destination = input;
             var order = new JObject();
             record["order"] = order;
-            Vector3 p1 = home + forward * 4f;
+            // Away from the enemy, which walks in to attack and can stand in the way (the game then ends the move, as it should).
+            Vector3 p1 = home - right * 4f;
             yield return PlaytestRealTimeClick(a, p1, order, input);
             yield return PlaytestSettle(a, 8f);
             order["rest"] = (GroundOf(a) - p1).To2D().magnitude;

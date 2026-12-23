@@ -22,7 +22,7 @@ product source (`worktrees/s16-baseline2`, product source byte-identical to `3ee
 | 1 · the clover after a click | The accepted order shows a per-order copy of Kingmaker's own click pointer (its four pieces, textures and layout read from the running game) drawn flat at the aerial endpoint, with the game's fade and alpha rule, removed with the order. | `s16-orders-open` |
 | 2 · bouncing | Measured: the root is steady to 0.1 mm; the walking animation moved the pelvis 11.5–11.8 cm per stride. While travelling, the pelvis's height above the root follows a 0.45 s average of its animated height. | `s16-bounce-open` |
 | 5 · teleports | A native point teleport of a held flyer to a floor far above or below is followed: the new floor becomes the support, the height above it is kept within its headroom, a ground-only destination lands. | `s16-teleport-open` |
-| 7 · real time with pause | Combat start and mode switches land nobody; real-time orders and height changes take game time with no turn budget; a real-time route is one native move marked as the player's; the pilot judges each flyer once per 6 s round of game time. | `s16-realtime-open` |
+| 7 · real time with pause | Combat start and mode switches land nobody; real-time orders and height changes take game time with no turn budget; a level real-time route is one native move marked as the player's (between pieces the party AI took the idle flyer), an order whose height follows its route keeps its pieces and can be taken over by the AI between them (it then ends, keeping its height and settling what it earned); the pilot judges each flyer once per 6 s round of game time. | `s16-realtime-open` |
 
 ## Measurements
 
