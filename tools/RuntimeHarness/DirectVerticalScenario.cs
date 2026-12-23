@@ -171,6 +171,10 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
             var clip = new ClipRecorder(600, .7f);
+            // R9: the vertical rows start from a flyer at rest, never from a leg still under way.
+            Game.Instance.UI.SelectionManager.Stop();
+            for (float e = Time.realtimeSinceStartup + 5f; (product.AimLegCount != 0 || product.AimCommitPending) && Time.realtimeSinceStartup < e;) yield return null;
+            yield return Frames(5);
             var ground = GroundOf(a);
             var rows = new JArray();
             data["vertical"] = rows;
