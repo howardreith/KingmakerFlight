@@ -205,8 +205,11 @@ namespace KingmakerFlight.Native
                 foreach (ManeuverReason reason in cost.Reasons) travel?.MarkFailed(reason.Key);
             }
 
-            Tell(unit, what + " (" + string.Join(", ", cost.Reasons.Select(r => r.What).ToArray()) + "): " + result.Describe()
+            string maneuvers = string.Join(", ", cost.Reasons.Select(r => r.What).ToArray());
+            Tell(unit, what + " (" + maneuvers + "): " + result.Describe()
                 + (result.Success ? "." : "; the order was not carried out, and that maneuver cannot be tried again this turn."));
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, maneuvers, result,
+                result.Success ? "The order goes ahead." : PilotLog.Blocked(cost.Reasons.Select(r => r.Key).ToArray())), PilotLog.Breakdown(context.Modifier));
             return result;
         }
 
@@ -281,14 +284,17 @@ namespace KingmakerFlight.Native
             }
 
             FlyCheckResult result = Roll(unit, context.Modifier.Total, cost.CheckDc.Value);
+            string climb = "vertical climb " + rise.ToString("0.0") + " m";
             if (result.Success)
             {
                 Tell(unit, "vertical climb: " + result.Describe() + ".");
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, climb, result, "The climb goes ahead."), PilotLog.Breakdown(context.Modifier));
                 return null;
             }
 
             FlightTravel.Current(unit)?.MarkFailed("steep climb");
             Tell(unit, "vertical climb: " + result.Describe() + "; the climb was not made, and cannot be tried again this turn.");
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, climb, result, PilotLog.Blocked("steep climb")), PilotLog.Breakdown(context.Modifier));
             return "the Fly check for the climb failed (" + result.Describe() + "); it cannot be tried again this turn";
         }
 
@@ -375,18 +381,22 @@ namespace KingmakerFlight.Native
             {
                 // No modifier is made up: without one the check cannot be made, and staying aloft is not risked.
                 Tell(unit, name + " (" + flown + "): the Fly check cannot be made (" + modifier.Missing + " unavailable); the character lands.");
+                FlightCombatLog.Write(PilotLog.Note(unit.CharacterName, name + " at the end of the turn", "The Fly check cannot be made (" + modifier.Missing + " unavailable); lands safely."));
                 landings.Add(new KeyValuePair<string, long>(unit.UniqueId, turn.Flight));
                 return;
             }
 
             FlyCheckResult result = Roll(unit, modifier.Total, dc.Value);
+            string sustain = name + " at turn end (" + flown + ")";
             if (result.Success)
             {
                 Tell(unit, name + " at the end of the turn (" + flown + "): " + result.Describe() + "; still aloft.");
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, sustain, result, "Stays aloft."), PilotLog.Breakdown(modifier));
                 return;
             }
 
             Tell(unit, name + " at the end of the turn (" + flown + "): " + result.Describe() + "; the character lands.");
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, sustain, result, "Lands safely; no damage."), PilotLog.Breakdown(modifier));
             landings.Add(new KeyValuePair<string, long>(unit.UniqueId, turn.Flight));
         }
 

@@ -361,6 +361,13 @@ namespace KingmakerFlight.Native
         /// <summary>The aimed order legs still pending (tests).</summary>
         public static int AimLegCount => FlightAim.LegCount;
 
+        /// <summary>Sprint 16: Flight's combat log entries since load (written, delivered to the game's log view) and the latest ones.</summary>
+        public static int CombatLogWritten => FlightCombatLog.Written;
+
+        public static int CombatLogDelivered => FlightCombatLog.Delivered;
+
+        public static string[] CombatLogRecent => FlightCombatLog.Recent;
+
         /// <summary>The Fly command's last click, as "name|decision|text" (tests; however it was dispatched).</summary>
         public static string FlyCommandLastClick => FlyActionBar.LastClick;
 

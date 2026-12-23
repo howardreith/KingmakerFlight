@@ -1703,6 +1703,9 @@ namespace KingmakerFlight.Native
                 OrdersRefused++;
                 string reason = changed ?? (!quote.Allowed ? quote.Refusal : !Replaceable(unit) ? AimPlan.Busy : "the game left ordinary play");
                 string refused = unit.CharacterName + ": cannot fly there: " + reason + ".";
+                // A refusal that this turn's failed maneuver causes is explained once in the combat log, never rolled again.
+                if (changed == null && !quote.Allowed && quote.Refusal != null && quote.Refusal.StartsWith("a failed ", StringComparison.Ordinal))
+                    FlightCombatLog.ExplainOnce(unit, CurrentTurn(), quote.Refusal);
                 LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refused;
                 FlightInput.ShowMessage(refused);
                 Draw();
