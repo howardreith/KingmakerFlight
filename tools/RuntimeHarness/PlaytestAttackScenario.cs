@@ -81,7 +81,7 @@ namespace KingmakerFlight.RuntimeHarness
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 13f);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 18f);
             if (enemy == null) { Check("attack setup: native opponent", false, record); yield break; }
             enemy.IsBrainActive = false;
             RaiseHitPoints(enemy);
@@ -98,6 +98,9 @@ namespace KingmakerFlight.RuntimeHarness
             float range = a.AutoUseAbility?.GetApproachDistance(enemy) ?? 0f;
             record["approachRadius"] = range;
             record["startDistance"] = a.DistanceTo(enemy);
+            record["setupState"] = new JObject { ["turnBased"] = TurnBasedReady(), ["actor"] = turn?.Unit?.CharacterName, ["height"] = product.OwnedAltitude(a),
+                ["available"] = a.GetAvailableAutoUseAbility()?.Blueprint?.name, ["canTarget"] = a.AutoUseAbility?.CanTarget(new Kingmaker.Utility.TargetWrapper(enemy)),
+                ["unavailable"] = a.AutoUseAbility?.IsAvailable };
             bool ready = TurnBasedReady() && turn?.Unit == a && ReachedStep(a, .5f) && a.AutoUseAbility != null
                 && a.GetAvailableAutoUseAbility() != null && a.DistanceTo(enemy) > range + .5f;
             Check("attack setup: an airborne flyer with Acid Splash as its default attack, the enemy out of range", ready, record);

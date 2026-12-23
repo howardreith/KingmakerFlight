@@ -99,6 +99,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return PlaytestOrder(a, turn, input, first, first + right * .04f, new Vector2(2f, 0f), speed, wobble, clip);
             bool wobbled = OrderOnce(wobble, 0);
             Check("orders wobble: a drawn level offer clicked after a 2 px wobble is carried out by that one click", wobbled, wobble);
+            Check("orders marker: the accepted order shows the game's four-part indicator alone at its aerial endpoint, gone after arrival",
+                CloverShown(wobble), wobble);
             at = GroundOf(a);
 
             // 2 · After the arrival, a straight click at a still pointer: carried out once.
@@ -225,6 +227,13 @@ namespace KingmakerFlight.RuntimeHarness
             row["rolled"] = product.PilotCheckCounts[0] - rolled;
             if (product.AimOrdersCommitted != committed)
             {
+                // The confirmation as drawn a moment into the order: the game's indicator, no line ring, no floor pointer.
+                yield return Seconds(.3f);
+                row["clover"] = Floats((float[])product.Optional("OrderCloverLive"));
+                row["lines"] = Floats(product.AimOrderMarkerLive);
+                row["endpoint"] = Floats((float[])product.Optional("AimOrderMarker"));
+                row["groundPointer"] = NativePointerVisible(a);
+                if (row["case"]?.ToString() == "wobble") evidence.Shot("order-clover");
                 float end = Time.realtimeSinceStartup + 6f;
                 while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true))
                 {
@@ -234,6 +243,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(6);
             }
             row["arrived"] = product.AimLegCount == 0;
+            row["cloverAfter"] = Floats((float[])product.Optional("OrderCloverLive"));
             row["spent"] = (before - turn.GetRemainingTime()) * speed;
             row["moved"] = (a.Position - start).magnitude;
             int written = (int?)product.Optional("CombatLogWritten") ?? 0;
@@ -242,6 +252,27 @@ namespace KingmakerFlight.RuntimeHarness
             row["logLast"] = written > logged && recent.Length > 0 ? recent[recent.Length - 1] : null;
             row["lastOrder"] = product.AimLastOrder;
             row["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
+        }
+
+        private static JArray Floats(float[] values) => values == null ? null : new JArray(values.Cast<object>().ToArray());
+
+        // Whether the game's own floor pointer for this unit is visible (it must not be under an aerial order).
+        private static bool NativePointerVisible(UnitEntityData unit) =>
+            Kingmaker.UI.ClickPointerManager.Instance != null && Kingmaker.UI.ClickPointerManager.Instance.UnitMarks.TryGetValue(unit, out var pointer)
+            && pointer != null && pointer.IsVisible;
+
+        // The game's indicator at the order's aerial endpoint while it runs, alone, and gone after the arrival.
+        private static bool CloverShown(JObject row)
+        {
+            var clover = row["clover"] as JArray;
+            var lines = row["lines"] as JArray;
+            var endpoint = row["endpoint"] as JArray;
+            var after = row["cloverAfter"] as JArray;
+            if (clover == null || clover.Count < 6 || endpoint == null || endpoint.Count < 3) return false;
+            float dx = (float)clover[2] - (float)endpoint[0], dy = (float)clover[3] - (float)endpoint[1], dz = (float)clover[4] - (float)endpoint[2];
+            return (float)clover[0] >= 2 && (float)clover[1] == 1f && dx * dx + dy * dy + dz * dz < .0004f && (float)clover[5] > .5f
+                && (lines == null || ((float)lines[0] == 0f && (float)lines[1] == 0f && (float)lines[2] == 0f))
+                && (bool?)row["groundPointer"] == false && after != null && (float)after[1] == 0f;
         }
 
         // Carried out by exactly one click, with no request to click again, the expected rolls and a real, paid move.
