@@ -6012,6 +6012,18 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'attack setup:' = 1; 'attack approach:' = 1; 'attack in range:' = 1
     }
+    's16-attack-indoor' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway:' = 1
+    }
+    's16-attack-indoor-spell' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway:' = 1
+    }
     's16-indoor' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1

@@ -207,6 +207,13 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Seconds(2);
 
+            if (request.Scenario == "s16-attack-indoor" || request.Scenario == "s16-attack-indoor-spell")
+            {
+                playtestSpell = PlaytestSpellScenario(request.Scenario);
+                yield return PlaytestAttackIndoor(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s16-indoor" || request.Scenario == "s16-indoor-spell")
             {
                 playtestSpell = PlaytestSpellScenario(request.Scenario);
