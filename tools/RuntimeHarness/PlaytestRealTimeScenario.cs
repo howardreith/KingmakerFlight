@@ -207,8 +207,16 @@ namespace KingmakerFlight.RuntimeHarness
             pause["second"] = second;
             pause["movedWhilePaused"] = (a.Position - pausedAt).magnitude;
             Game.Instance.IsPaused = false;
-            yield return PlaytestSettle(a, 8f);
-            pause["rest"] = (GroundOf(a) - p2).To2D().magnitude;
+            // Judged where the final order ends (afterwards the party AI may take the idle flyer, as it may a walker).
+            float pauseEnd = -1f;
+            for (float w = 0f; w < 20f && pauseEnd < 0f; w += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                if (product.AimLegCount == 0) pauseEnd = (GroundOf(a) - p2).To2D().magnitude;
+            }
+            pause["restAfterSettle"] = (GroundOf(a) - p2).To2D().magnitude;
+            pause["rest"] = pauseEnd < 0f ? (GroundOf(a) - p2).To2D().magnitude : pauseEnd;
+            pause["lastOrderAtEnd"] = product.AimLastOrder;
             pause["height"] = product.OwnedAltitude(a);
             Check("realtime pause: a paused order is replaced, nothing moves while paused, and only the final order runs after resume",
                 (float)pause["movedWhilePaused"] < .01f && (float)pause["rest"] < .6f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, pause);
