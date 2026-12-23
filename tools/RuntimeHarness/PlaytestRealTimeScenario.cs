@@ -179,8 +179,10 @@ namespace KingmakerFlight.RuntimeHarness
             // 7 · Combat ends: still flying.
             var exit = new JObject();
             record["exit"] = exit;
-            // The enemy is defeated (test damage), as a won fight ends.
-            enemy.Descriptor.Damage = enemy.Descriptor.Stats.HitPoints.ModifiedValue + 100;
+            // Every enemy in the fight is defeated (test damage), as a won fight ends.
+            var foes = Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsPlayersEnemy && (u.IsInCombat || u == enemy)).ToList();
+            exit["foes"] = foes.Count;
+            foreach (var foe in foes) foe.Descriptor.Damage = foe.Descriptor.Stats.HitPoints.ModifiedValue + 100;
             for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return Seconds(.25f);
             exit["inCombat"] = Game.Instance.Player.IsInCombat;
             exit["height"] = product.OwnedAltitude(a);
@@ -204,6 +206,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (Game.Instance.IsPaused) yield return SecondsRealtime(.5f);
             row["committed"] = product.AimOrdersCommitted - committed;
             row["message"] = product.PlayerMessage;
+            row["lastOrder"] = product.AimLastOrder;
+            row["selected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+            row["pointerMode"] = Game.Instance.ClickEventsController?.Mode.ToString();
+            row["gameMode"] = Game.Instance.CurrentMode.ToString();
+            row["aiCommand"] = a.Commands.HasAiCommand();
+            row["commands"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")).Cast<object>().ToArray());
+            row["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(12).Reverse().Cast<object>().ToArray());
             row["moveCommand"] = a.Commands.Move?.GetType().Name;
         }
 
