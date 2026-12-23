@@ -2118,7 +2118,8 @@ namespace KingmakerFlight.Native
         // turn-based combat, charges the distance walked.
         private static UnitMoveTo MoveCommand(UnitEntityData unit, List<Vector3> route, Vector3 destination)
         {
-            var move = new UnitMoveTo(destination, 0.3f) { ShowTargetMarker = false };
+            // The player's order, as each piece of a segmented route is: the party AI never takes it for an idle character.
+            var move = new UnitMoveTo(destination, 0.3f) { ShowTargetMarker = false, CreatedByPlayer = true };
             if (route != null && route.Count >= 2)
             {
                 // The forced path starts where the unit is (its airborne position over the route's first point) and runs
