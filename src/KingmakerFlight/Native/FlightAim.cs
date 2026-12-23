@@ -3397,9 +3397,7 @@ namespace KingmakerFlight.Native
                         && (unit.Position - run.WalkFrom).To2D().magnitude < 0.1f)
                     {
                         run.WalkRetries++;
-                        var again = new UnitMoveTo(piece[piece.Count - 1], 0.3f) { ShowTargetMarker = false, CreatedByPlayer = true };
-                        RunOwn(unit, again);
-                        run.Move = again;
+                        run.Move = WalkMove(unit, piece);
                         return null;
                     }
                     break;
@@ -3484,6 +3482,23 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        // The walk of a planned course: along the approved route's own points (a navmesh path) from where the landing
+        // ended (Pro review R7). Given as the move's forced path: in turn-based combat a move without one follows the
+        // game's path display's stored path, which leads wherever the pointer last was (the walk ended at once, run
+        // 20261223T193612Z).
+        private static UnitMoveTo WalkMove(UnitEntityData unit, List<Vector3> piece)
+        {
+            var points = new List<Vector3> { unit.Position };
+            for (int i = 1; i < piece.Count; i++) points.Add(piece[i]);
+            if (points.Count < 2) points.Add(piece[piece.Count - 1]);
+            var move = new UnitMoveTo(piece[piece.Count - 1], 0.3f)
+            {
+                ShowTargetMarker = false, CreatedByPlayer = true, ForcedPath = new ForcedPath(points),
+            };
+            RunOwn(unit, move);
+            return move;
+        }
+
         // A held passage is forgotten once its move is over and its descent or landing is done.
         private static void TickNativePassages()
         {
@@ -3532,12 +3547,8 @@ namespace KingmakerFlight.Native
                 }
                 default:
                 {
-                    // The walk is the game's own path to the route's end (Pro review R7): never a forced straight segment.
-                    List<Vector3> piece = run.Pieces[run.Stage];
-                    var move = new UnitMoveTo(piece[piece.Count - 1], 0.3f) { ShowTargetMarker = false, CreatedByPlayer = true };
                     run.WalkFrom = unit.Position;
-                    RunOwn(unit, move);
-                    run.Move = move;
+                    run.Move = WalkMove(unit, run.Pieces[run.Stage]);
                     return null;
                 }
             }

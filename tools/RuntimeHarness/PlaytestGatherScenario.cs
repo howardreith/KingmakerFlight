@@ -104,9 +104,10 @@ namespace KingmakerFlight.RuntimeHarness
             ordinary["through"] = (a.Position - near).To2D().magnitude;
             Check("gather ordinary: a move through an ordinary doorway starts no exit gather", (int)ordinary["checks"] == 0
                 && (int)ordinary["descents"] == 0, ordinary);
-            // Everyone back in the air for the exit cells.
+            // Everyone back in the air for the exit cells, clear of the low doorway (no takeoff fits beside it).
+            yield return WorldStart(a, startPoint, "gather-again", false);
             if (!product.OwnedAltitude(a).HasValue) Outcome(a, "ascend", ordinary, "retakeA");
-            if (!product.OwnedAltitude(b).HasValue) Outcome(b, "ascend", ordinary, "retakeB");
+            if (second && !product.OwnedAltitude(b).HasValue) Outcome(b, "ascend", ordinary, "retakeB");
             yield return Seconds(1.5f);
             product.TrySetAltitude(a, 1.1f);
             product.TrySetAltitude(b, .9f);
