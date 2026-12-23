@@ -81,11 +81,12 @@ namespace KingmakerFlight.RuntimeHarness
             inward.y = 0f;
             Vector3 deeper = door + inward.normalized * 2.5f;
             if (Beneath(deeper, door.y, out RaycastHit deeperHit)) deeper = deeperHit.point;
+            // The doorway first: a third fight in a row in the tavern has not reached turn-based combat (run 20261223T192938Z).
             var cells = new[]
             {
+                new { Name = "doorway", From = deeper, Height = .5f, Enemy = back, Text = "through the low doorway, an out-of-range enemy click reaches legal range and casts once, or stops with one reason" },
                 new { Name = "low", From = door, Height = .5f, Enemy = common, Text = "indoors at 0.5 m, an out-of-range enemy click approaches to legal range and casts once" },
                 new { Name = "cap", From = door, Height = 3f, Enemy = common, Text = "indoors at the indoor limit, an out-of-range enemy click approaches to legal range and casts once" },
-                new { Name = "doorway", From = deeper, Height = .5f, Enemy = back, Text = "through the low doorway, an out-of-range enemy click reaches legal range and casts once, or stops with one reason" },
             };
             foreach (var cell in cells)
             {

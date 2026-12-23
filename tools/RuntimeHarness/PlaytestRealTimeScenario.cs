@@ -120,7 +120,8 @@ namespace KingmakerFlight.RuntimeHarness
             // of its own, as it takes an idle walker), and the closest it came.
             float closest = float.MaxValue, atEnd = -1f;
             int endFrame = -1;
-            for (float w = 0f; w < 8f; w += Time.unscaledDeltaTime)
+            // Up to 25 real seconds (the clip's capture slows each frame); the loop ends when the order does.
+            for (float w = 0f; w < 25f; w += Time.unscaledDeltaTime)
             {
                 if (Time.frameCount % 3 == 0) yield return realtimeClip.Capture();
                 else yield return null;
