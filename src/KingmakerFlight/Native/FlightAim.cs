@@ -3291,6 +3291,9 @@ namespace KingmakerFlight.Native
             public UnitMoveTo Move;
             public float Since;
             public int ModeWaits;
+            public float LandedAt = -1f;
+            public int WalkRetries;
+            public Vector3 WalkFrom;
 
             public CourseStage Current => Plan.Stages[Stage];
         }
@@ -3372,6 +3375,12 @@ namespace KingmakerFlight.Native
                 case CourseStep.Land:
                     seen.FlightEnded = false;
                     seen.Running = FlightApi.IsHeldAirborne(unit) || FlightApi.LandingPending(unit);
+                    // A finished landing settles a moment before the walk is ordered (CourseRules.LandingSettleSeconds).
+                    if (!seen.Running)
+                    {
+                        if (run.LandedAt < 0f) run.LandedAt = Time.realtimeSinceStartup;
+                        seen.Running = Time.realtimeSinceStartup - run.LandedAt < CourseRules.LandingSettleSeconds;
+                    }
                     seen.Completed = !seen.Running;
                     seen.Replaced = legs.ContainsKey(id) || OtherCommand(unit);
                     break;
@@ -3383,6 +3392,16 @@ namespace KingmakerFlight.Native
                     seen.Completed = run.Move != null && run.Move.IsFinished && !OtherCommand(unit);
                     List<Vector3> piece = run.Pieces[run.Stage];
                     seen.OffMetres = (unit.Position - piece[piece.Count - 1]).To2D().magnitude;
+                    // The game dropped the walk before it moved (nothing else asked of the character): ordered again.
+                    if (seen.Completed && seen.OffMetres > CourseRules.WalkArrivalMetres && run.WalkRetries < CourseRules.WalkRetries
+                        && (unit.Position - run.WalkFrom).To2D().magnitude < 0.1f)
+                    {
+                        run.WalkRetries++;
+                        var again = new UnitMoveTo(piece[piece.Count - 1], 0.3f) { ShowTargetMarker = false, CreatedByPlayer = true };
+                        RunOwn(unit, again);
+                        run.Move = again;
+                        return null;
+                    }
                     break;
             }
             string judged = CourseRules.Judge(step, seen);
@@ -3516,6 +3535,7 @@ namespace KingmakerFlight.Native
                     // The walk is the game's own path to the route's end (Pro review R7): never a forced straight segment.
                     List<Vector3> piece = run.Pieces[run.Stage];
                     var move = new UnitMoveTo(piece[piece.Count - 1], 0.3f) { ShowTargetMarker = false, CreatedByPlayer = true };
+                    run.WalkFrom = unit.Position;
                     RunOwn(unit, move);
                     run.Move = move;
                     return null;

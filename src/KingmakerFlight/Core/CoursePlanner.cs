@@ -264,6 +264,15 @@ namespace KingmakerFlight.Core
         public const float LandingSeconds = 8f;
 
         /// <summary>
+        /// How long a finished landing settles before the walk is ordered (seconds): in turn-based combat the game drops a
+        /// move ordered in the very frame the flight is released.
+        /// </summary>
+        public const float LandingSettleSeconds = 0.3f;
+
+        /// <summary>A walk the game drops before it moved is ordered again this many times.</summary>
+        public const int WalkRetries = 2;
+
+        /// <summary>
         /// Null while the stage runs; "next" when it completed; otherwise why the course ends (shown to the player).
         /// </summary>
         public static string Judge(CourseStep step, StageObservation o)
