@@ -95,6 +95,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, entry);
 
             // 2 · An order in real time: flown at its height on game time (clicks with an injected pointer and floor point).
+            Game.Instance.IsPaused = false;
             var input = new DestinationSample();
             StartInjector();
             AimInjector.Destination = input;
@@ -137,11 +138,16 @@ namespace KingmakerFlight.RuntimeHarness
             var rounds = new JObject();
             record["rounds"] = rounds;
             int judged = (int?)product.Optional("PilotRealTimeRounds") ?? 0, sustain = product.PilotCheckCounts[3];
-            int logged = (int?)product.Optional("CombatLogWritten") ?? 0;
-            yield return Seconds(13f);
+            int roundLines = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Count(l => l.Contains("at round end"));
+            // Two rounds of game time: the game's auto-pause can stop the clock on combat events, so it is resumed throughout.
+            for (float w = 0f; w < 45f && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - judged < 2; w += .1f)
+            {
+                Game.Instance.IsPaused = false;
+                yield return SecondsRealtime(.1f);
+            }
             rounds["judged"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - judged;
             rounds["checks"] = product.PilotCheckCounts[3] - sustain;
-            rounds["logged"] = ((int?)product.Optional("CombatLogWritten") ?? 0) - logged;
+            rounds["logged"] = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Count(l => l.Contains("at round end")) - roundLines;
             rounds["enemyAttacks"] = attacks.Attacks;
             rounds["height"] = product.OwnedAltitude(a);
             rounds["combatLog"] = new JArray(((string[])product.Optional("CombatLogRecent") ?? new string[0]).Cast<object>().ToArray());
