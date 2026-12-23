@@ -284,6 +284,7 @@ namespace KingmakerFlight.Native
                     if (left.Angle > LiveAimLimitDegrees || right.Angle > LiveAimLimitDegrees)
                     {
                         // Nothing stays written this frame (the frame began at the animator's pose).
+                        rig.Steady.Revert();
                         rigs[body.Id] = new Rig
                         {
                             View = view, Avatar = rig.Avatar, BlendStart = Time.time, BuiltFrame = Time.frameCount, Flight = flight,
@@ -720,7 +721,6 @@ namespace KingmakerFlight.Native
             public void Revert()
             {
                 Upper?.Restore();
-                Steady.Revert();
                 if (Unsupported != null || Left == null) return;
                 foreach (Bone bone in Bones)
                 {

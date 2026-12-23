@@ -417,7 +417,7 @@ namespace KingmakerFlight.Native
         private sealed class RealTimeRound
         {
             public long Flight;
-            public double Start;
+            public double Start, Seen;
             public Vector3 Last;
             public float Airborne;
         }
@@ -436,8 +436,14 @@ namespace KingmakerFlight.Native
                 rounds.Clear();
                 return;
             }
-            // Switching to turn-based and back never restarts a round: the clock simply waits (owner item 7).
-            if (FlightInput.CurrentCombatMode() != CombatMode.RealTime) return;
+            CombatMode mode = FlightInput.CurrentCombatMode();
+            if (mode == CombatMode.OutOfCombat)
+            {
+                rounds.Clear();
+                return;
+            }
+            // Switching to turn-based and back never restarts a round: its clock stands still meanwhile (owner item 7).
+            if (mode != CombatMode.RealTime) return;
             if (Game.Instance.IsPaused) return;
             double now = Game.Instance.TimeController.GameTime.TotalSeconds;
             float delta = Game.Instance.TimeController.GameDeltaTime;
@@ -454,9 +460,13 @@ namespace KingmakerFlight.Native
                 Vector3 at = unit.Position;
                 if (!rounds.TryGetValue(unit.UniqueId, out RealTimeRound round) || round.Flight != flight)
                 {
-                    rounds[unit.UniqueId] = new RealTimeRound { Flight = flight, Start = now, Last = at };
+                    rounds[unit.UniqueId] = new RealTimeRound { Flight = flight, Start = now, Last = at, Seen = now };
                     continue;
                 }
+                // Time spent outside real time (turn-based combat) is not part of the round.
+                double gap = now - round.Seen - delta;
+                if (gap > 0.25) round.Start += gap;
+                round.Seen = now;
                 // Only the flyer's own movement counts, never more than its speed allows in this frame plus 10 cm.
                 float step = new Vector2(at.x - round.Last.x, at.z - round.Last.z).magnitude;
                 round.Last = at;

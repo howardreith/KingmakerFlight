@@ -2036,7 +2036,8 @@ namespace KingmakerFlight.Native
             flight.Sequence = quote.Sequence.ToString();
             // In real-time combat the route is one native move: between pieces the party AI would take the idle flyer for an
             // attack of its own and replace the order (owner item 7).
-            flight.Segmented = route != null && route.Count >= 2 && FlightInput.CurrentCombatMode() != CombatMode.RealTime;
+            flight.Segmented = route != null && route.Count >= 2
+                && (FlightInput.CurrentCombatMode() != CombatMode.RealTime || route.Count == 2 || quote.Sequence == AimSequence.Diagonal);
             if (quote.Sequence == AimSequence.Diagonal)
             {
                 if (quote.Charged)
@@ -3086,7 +3087,12 @@ namespace KingmakerFlight.Native
             public int Segment = 1;
             public UnitMoveTo Move;
             public float Since;
+            public int ModeWaits;
         }
+
+        // Another live command on the character: not one of Flight's own (finished or interrupted moves wait to be removed).
+        private static bool OtherCommand(UnitEntityData unit) =>
+            unit.Commands.Raw.Any(c => c != null && !c.IsFinished && !(c is UnitMoveTo move && issued.Contains(move)));
 
         private static readonly Dictionary<string, LandWalk> landWalks = new Dictionary<string, LandWalk>(StringComparer.Ordinal);
 
@@ -3119,7 +3125,11 @@ namespace KingmakerFlight.Native
         {
             UnitEntityData unit = walk.Unit;
             if (unit == null || unit.Destroyed) return "the character is gone";
-            if (!ReferenceEquals(CurrentTurn(), walk.Turn) || FlightInput.CurrentCombatMode() != walk.Mode) return "the turn changed before the walk through the passage";
+            if (!ReferenceEquals(CurrentTurn(), walk.Turn)) return "the turn changed before the walk through the passage";
+            // Just after a turn-based move the game can read as out of its mode for a moment (see TickLeg): wait it out.
+            if (FlightInput.CurrentCombatMode() != walk.Mode)
+                return ++walk.ModeWaits > 60 ? "the combat mode changed before the walk through the passage" : null;
+            walk.ModeWaits = 0;
             if (GamePaused()) return null;
             switch (walk.Stage)
             {
@@ -3127,7 +3137,7 @@ namespace KingmakerFlight.Native
                     LandWalkStage = "flying";
                     if (legs.TryGetValue(unit.UniqueId, out PendingLeg leg))
                         return ReferenceEquals(leg, walk.Leg) ? null : "a newer order replaced the walk through the passage";
-                    if (!unit.Commands.Empty) return "a newer order replaced the walk through the passage";
+                    if (OtherCommand(unit)) return "a newer order replaced the walk through the passage";
                     if (FlightApi.FlightSerialOf(unit) != walk.Flight || !FlightApi.IsHeldAirborne(unit)) return "the flight ended before the landing";
                     if ((unit.Position - walk.LandAt).To2D().magnitude > 0.5f) return "the flight to the passage was interrupted";
                     ControlResult down = OwnExecuteTo(unit, null, FlightApi.OwnedAltitude(unit));
@@ -3139,7 +3149,7 @@ namespace KingmakerFlight.Native
                 case 1:
                     if (FlightApi.IsHeldAirborne(unit) || FlightApi.LandingPending(unit))
                         return Time.realtimeSinceStartup - walk.Since > 8f ? "the landing before the passage did not finish" : null;
-                    if (!unit.Commands.Empty || legs.ContainsKey(unit.UniqueId)) return "a newer order replaced the walk through the passage";
+                    if (OtherCommand(unit) || legs.ContainsKey(unit.UniqueId)) return "a newer order replaced the walk through the passage";
                     walk.Stage = 2;
                     walk.Segment = 1;
                     walk.Move = WalkPiece(walk);

@@ -1642,7 +1642,7 @@ namespace KingmakerFlight.Native
                 if (room.GroundOnly)
                 {
                     RelocationsLowered++;
-                    FlightPilot.QueueLanding(unit.UniqueId, record.Serial);
+                    Controller.Land(record.Body);
                     FlightInput.ShowMessage(unit.CharacterName + ": no room to hover here after the teleport; landing.");
                     continue;
                 }
