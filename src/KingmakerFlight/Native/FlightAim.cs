@@ -319,6 +319,8 @@ namespace KingmakerFlight.Native
         private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
             NoteCommandEvent(__instance, cmd, "run");
+            try { NoteTeleportCast(__instance, cmd); }
+            catch (Exception) { }
             // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
             // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
             // While the Fly spell's descent runs, the player's own move orders for that character are refused, with the

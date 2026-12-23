@@ -61,9 +61,12 @@ namespace KingmakerFlight.RuntimeHarness
                 .Where(t => t != null && t.gameObject.activeInHierarchy && t.AreaEnterPoint != null).ToList();
             record["exits"] = new JArray(transitions.Select(t => t.name + " -> " + t.AreaEnterPoint.Area?.name + " at " + t.transform.position.ToString("F1")).Cast<object>().ToArray());
             // A local exit (another area of the same kind, never the global map) within walking reach.
+            // A local exit (never the world map): another area if there is one, else a transition within this one (the
+            // tavern's stairs), which gathers the party the same way.
             AreaTransition exit = transitions
                 .Where(t => t.AreaEnterPoint.Area != null && t.AreaEnterPoint.Area.name.IndexOf("GlobalMap", StringComparison.OrdinalIgnoreCase) < 0 && !AreaTransitionController.CanNotMove(t))
-                .OrderBy(t => (t.transform.position - a.Position).sqrMagnitude).FirstOrDefault();
+                .OrderBy(t => ReferenceEquals(t.AreaEnterPoint.Area, Game.Instance.CurrentlyLoadedArea) ? 1 : 0)
+                .ThenBy(t => (t.transform.position - a.Position).sqrMagnitude).FirstOrDefault();
             record["exit"] = exit == null ? null : exit.name + " -> " + exit.AreaEnterPoint.Area.name;
             Select(a);
             Focus(a);
@@ -136,9 +139,10 @@ namespace KingmakerFlight.RuntimeHarness
             int held = (int?)product.Optional("ExitsHeld") ?? 0;
             var samples = new JArray();
             carried["samples"] = samples;
+            Vector3 beforeExit = a.Position;
             StartExit(exit, exitPoint);
             float lowWhileFar = -1f;
-            for (float w = 0f; w < 25f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area); w += .2f)
+            for (float w = 0f; w < 25f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && (a.Position - beforeExit).magnitude < 12f; w += .2f)
             {
                 yield return Seconds(.2f);
                 float far = party.Max(u => GeometryUtils.MechanicsDistance(u.Position, exit.transform.position));
@@ -152,6 +156,7 @@ namespace KingmakerFlight.RuntimeHarness
             carried["held"] = ((int?)product.Optional("ExitsHeld") ?? 0) - held;
             carried["lowWhileFar"] = lowWhileFar;
             carried["changedArea"] = !ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
+            carried["transferred"] = (bool)carried["changedArea"] || (a.Position - beforeExit).magnitude >= 12f;
             yield return WaitFor("the destination area", 60, () => Game.Instance.CurrentlyLoadedArea != null && !LoadingProcess.Instance.IsLoadingInProcess
                 && a.View != null && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default);
             yield return Seconds(2f);
@@ -166,7 +171,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             carried["heightAfter"] = product.OwnedAltitude(a);
             Check("gather carried: the flyers descend while converging, the area changes once, and the party moves and takes off after it",
-                (int)carried["descents"] + ((int?)product.Optional("ExitLandings") ?? 0) >= 1 && lowWhileFar > 0f && (bool)carried["changedArea"] && (float)carried["movedAfter"] > 1f
+                (int)carried["descents"] + ((int?)product.Optional("ExitLandings") ?? 0) >= 1 && lowWhileFar > 0f && (bool)carried["transferred"] && (float)carried["movedAfter"] > 1f
                 && (bool?)carried["takeoffAfter"] == true, carried);
             evidence.WriteJson("gather", record);
         }

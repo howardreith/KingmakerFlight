@@ -46,9 +46,8 @@ namespace KingmakerFlight.Native
                 marked[unit.UniqueId] = until;
                 count++;
             }
-            float? pin = FlightAim.TeleportPinFor(caster);
+            float? pin = arrivals.TryGetValue(caster.UniqueId, out float pinned) ? pinned : FlightAim.TeleportPinFor(caster);
             if (pin.HasValue) arrivals[caster.UniqueId] = pin.Value;
-            else arrivals.Remove(caster.UniqueId);
             Last = (context.AbilityBlueprint?.name ?? "?") + " by " + caster.CharacterName + ": " + count + " marked" + (pin.HasValue ? ", arrival pinned at " + pin.Value.ToString("0.00") + " m" : "");
             Main.Log("Point teleport: " + Last);
         }
@@ -56,6 +55,12 @@ namespace KingmakerFlight.Native
         /// <summary>Whether a teleport's delivery may be placing this unit now.</summary>
         internal static bool Expected(UnitEntityData unit) =>
             unit != null && marked.TryGetValue(unit.UniqueId, out float until) && Time.realtimeSinceStartup <= until;
+
+        /// <summary>The caster's cast of a verified teleport was issued with this arrival height pinned.</summary>
+        internal static void Pin(UnitEntityData caster, float altitude)
+        {
+            if (caster != null) arrivals[caster.UniqueId] = altitude;
+        }
 
         /// <summary>The pinned arrival altitude for the unit's teleport, taken once (null when none was pinned).</summary>
         internal static float? TakeArrival(UnitEntityData unit)

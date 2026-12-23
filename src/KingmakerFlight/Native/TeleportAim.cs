@@ -91,6 +91,15 @@ namespace KingmakerFlight.Native
             teleportClover?.Hide();
         }
 
+        // The game drops its point targeting as the click issues the cast, before the teleport is delivered: the pin is taken
+        // with the cast command itself.
+        private static void NoteTeleportCast(Kingmaker.UnitLogic.Commands.UnitCommands commands, Kingmaker.UnitLogic.Commands.Base.UnitCommand command)
+        {
+            if (teleportCaster == null || !teleportHeight.HasValue || !ReferenceEquals(teleportCaster.Commands, commands)) return;
+            if (!(command is Kingmaker.UnitLogic.Commands.UnitUseAbility use) || !VerifiedTeleport(use.Spell?.Blueprint)) return;
+            PointTeleports.Pin(teleportCaster, teleportHeight.Value);
+        }
+
         /// <summary>The height the caster pinned for the teleport now being delivered, or null.</summary>
         internal static float? TeleportPinFor(UnitEntityData caster) =>
             caster != null && ReferenceEquals(caster, teleportCaster) ? teleportHeight : null;

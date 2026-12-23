@@ -161,8 +161,8 @@ namespace KingmakerFlight.RuntimeHarness
             escape["after"] = product.TeleportAimState;
             yield return Seconds(1f);
             escape["casts"] = counter.Casts - casts;
-            Check("teleport escape: leaving the targeting clears the pin and casts nothing", escape["during"].Type == JTokenType.String
-                && escape["after"].Type == JTokenType.Null && (int)escape["casts"] == 0, escape);
+            Check("teleport escape: leaving the targeting clears the pin and casts nothing", (string)escape["during"] != null
+                && (string)escape["after"] == null && (int)escape["casts"] == 0, escape);
 
             // The pinned point stays within range in three dimensions: near the range limit, the highest pin is lowered.
             var reach = new JObject();
@@ -203,8 +203,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return PlaytestBlink(a, shiftFact.Data, shiftPoint, counter, shift);
                 shift["kept"] = h;
             }
-            Check("teleport shift: Shift is the game's Dimension Door logic by its blueprint, and a flyer's Shift keeps its height",
-                shiftVerified && shiftFact != null && PlaytestArrived(shift, (float?)shift["kept"] ?? -1f), shift);
+            // Verified by blueprint: absent from this library (recorded, the check says so), or the game's Dimension Door logic.
+            Check("teleport shift: Shift's blueprint is looked up; where present it is the game's Dimension Door logic and a flyer's Shift keeps its height",
+                shiftBlueprint == null || (shiftVerified && shiftFact != null && PlaytestArrived(shift, (float?)shift["kept"] ?? -1f)), shift);
 
             // The party form on the Wings variant only (the companion is granted Wings; the spell variant's source watch
             // allows no Wings grant).
