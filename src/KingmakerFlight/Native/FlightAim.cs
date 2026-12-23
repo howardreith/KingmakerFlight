@@ -1486,7 +1486,7 @@ namespace KingmakerFlight.Native
             if (state.PassageRoute != null && ReferenceEquals(state.PassageRoute, state.Route) && Math.Abs(state.PassageFrom - from) < .005f
                 && Math.Abs(state.PassageTarget - state.Target) < .001f) return state.PassagePlan;
             List<HeadroomSample> caps = FloorProbe.CapsAlong(body, state.Route);
-            state.PassagePlan = PassagePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres, state.Unit.Corpulence + .3f);
+            state.PassagePlan = PassagePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres);
             PassagePlan p = state.PassagePlan;
             LastPassage = "from " + from.ToString("0.00") + " to " + state.Target.ToString("0.00") + " over " + state.RouteMetres.ToString("0.00") + " m: "
                 + (p.Unchanged ? "unchanged" : p.Lowered ? "lowered to " + p.Target.ToString("0.00") + " by " + p.ReachBy.ToString("0.00") + " m"
@@ -3062,6 +3062,15 @@ namespace KingmakerFlight.Native
                 if (holder != null && holder.activeSelf) holder.SetActive(false);
             }
 
+            /// <summary>Records where an order's endpoint is without drawing the lines (the game's indicator is drawn instead).</summary>
+            public void Mark(Vector3 ground, float height, Color colour)
+            {
+                Footprint = ground;
+                Endpoint = ground + Vector3.up * height;
+                Colour = colour;
+                Hide();
+            }
+
             private static void Paint(LineRenderer line, Color colour, float opacity)
             {
                 var c = new Color(colour.r, colour.g, colour.b, colour.a * opacity);
@@ -3149,6 +3158,8 @@ namespace KingmakerFlight.Native
             }
 
             previewMaterials.Clear();
+            orderClover?.Destroy();
+            orderClover = null;
             if (previewRoot != null) UnityEngine.Object.Destroy(previewRoot);
             previewRoot = null;
             routeLine = null;
@@ -3182,9 +3193,21 @@ namespace KingmakerFlight.Native
                 Selection = SelectionKey(), Mode = FlightInput.CurrentCombatMode(), FlightSerial = FlightApi.FlightSerialOf(unit),
             };
             EnsurePreview();
-            confirmationMarker.Show(ground, height, Confirmed);
+            // Kingmaker's own four-part indicator at the aerial endpoint (owner item 1); the line marker only where the
+            // game's pointer cannot be read.
+            orderClover = orderClover ?? OrderClover.Build(previewRoot.transform);
+            if (orderClover != null)
+            {
+                confirmationMarker.Mark(ground, height, Confirmed);
+                orderClover.Show(ground + Vector3.up * height);
+            }
+            else confirmationMarker.Show(ground, height, Confirmed);
             OrderMarkersShown++;
         }
+
+        private static OrderClover orderClover;
+
+        private static bool OrderMarkerShown => confirmationMarker != null && (confirmationMarker.Shown || orderClover?.Shown == true);
 
         // Per frame: the confirmation stays only while its order is being carried out in the situation it was given in
         // (AimPreview.MarkerEnds); anything else removes it in this same frame.
@@ -3196,6 +3219,7 @@ namespace KingmakerFlight.Native
             string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && (legs.ContainsKey(marker.Unit.UniqueId) || vertical.ContainsKey(marker.Unit.UniqueId)), Time.realtimeSinceStartup - marker.ShownAt,
                 SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, marker.Pad == GamepadMode());
             if (ends != null) ClearOrderMarker(ends);
+            else orderClover?.Tick(Game.Instance?.UI?.SelectionManager?.SelectedUnits?.Contains(marker.Unit) == true);
         }
 
         private static void ClearOrderMarker(string why)
@@ -3204,6 +3228,7 @@ namespace KingmakerFlight.Native
             orderMarker = null;
             LastOrderMarkerEnd = why;
             confirmationMarker?.Hide();
+            orderClover?.Hide();
         }
 
         /// <summary>Confirmation markers shown since load, and why the last one was removed (diagnostics).</summary>
@@ -3212,9 +3237,16 @@ namespace KingmakerFlight.Native
         public static string LastOrderMarkerEnd { get; private set; }
 
         /// <summary>The committed order's confirmation marker as drawn now: its aerial endpoint and its footprint, or null.</summary>
-        public static Vector3? OrderMarkerEndpoint => orderMarker != null && confirmationMarker != null && confirmationMarker.Shown ? confirmationMarker.Endpoint : (Vector3?)null;
+        public static Vector3? OrderMarkerEndpoint => orderMarker != null && OrderMarkerShown ? confirmationMarker.Endpoint : (Vector3?)null;
 
-        public static Vector3? OrderMarkerFootprint => orderMarker != null && confirmationMarker != null && confirmationMarker.Shown ? confirmationMarker.Footprint : (Vector3?)null;
+        public static Vector3? OrderMarkerFootprint => orderMarker != null && OrderMarkerShown ? confirmationMarker.Footprint : (Vector3?)null;
+
+        /// <summary>
+        /// Sprint 16: the game's indicator as drawn for the committed order: pieces drawn, shown (1/0), its position and its
+        /// alpha; null when none was built.
+        /// </summary>
+        public static float[] OrderCloverLive => orderClover == null ? null
+            : new[] { orderClover.Pieces, orderClover.Shown ? 1f : 0f, orderClover.Position.x, orderClover.Position.y, orderClover.Position.z, orderClover.Alpha };
 
         /// <summary>The preview as drawn now: how many points of the route line are drawn (0 out of combat), the footprint's centre, the aerial endpoint and whether it is drawn as refused.</summary>
         public static int PreviewRouteLinePoints => PreviewDrawn && routeLine != null ? routeLine.positionCount : 0;

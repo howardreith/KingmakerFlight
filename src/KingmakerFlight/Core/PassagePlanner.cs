@@ -54,8 +54,11 @@ namespace KingmakerFlight.Core
     /// </summary>
     public static class PassagePlanner
     {
-        /// <summary>How far ahead of the first sample that needs it the planned height is reached (metres along the route).</summary>
-        public const float DefaultLead = 0.6f;
+        /// <summary>
+        /// How far ahead of the first sample that needs it the planned height is reached (metres along the route): a sample step
+        /// and a little more. The headroom samples already account for the body's radius (the airspace clip and the edge rays).
+        /// </summary>
+        public const float DefaultLead = 0.25f;
 
         public static PassagePlan Plan(float from, float target, float minimum, IList<HeadroomSample> samples, float horizontalMetres, float lead = DefaultLead)
         {

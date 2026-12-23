@@ -375,6 +375,9 @@ namespace KingmakerFlight.Native
 
         public static string RouteRefusalAt => FloorProbe.LastRefusal;
 
+        /// <summary>Sprint 16: the committed order's game indicator (pieces, shown, x, y, z, alpha), or null.</summary>
+        public static float[] OrderCloverLive => FlightAim.OrderCloverLive;
+
         /// <summary>The Fly command's last click, as "name|decision|text" (tests; however it was dispatched).</summary>
         public static string FlyCommandLastClick => FlyActionBar.LastClick;
 

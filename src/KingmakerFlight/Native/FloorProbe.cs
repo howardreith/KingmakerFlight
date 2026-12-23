@@ -147,7 +147,7 @@ namespace KingmakerFlight.Native
                 if (!Low(ground, ground.y, out RaycastHit low)) return Headroom.Unknown;
                 float radius = unit.Corpulence;
                 float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
-                if (Contact(low.point, low.point.y + limits.Maximum + body + 2f, out float lift) != null) return Headroom.Unknown;
+                if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return Headroom.Unknown;
                 var names = new SceneNames();
                 // The body top at the normal maximum, lifted as the route sweep lifts it at this point.
                 AirColumn column = Column(low, low.point.y + lift + limits.Maximum + body, radius, ref names);
@@ -248,20 +248,26 @@ namespace KingmakerFlight.Native
         private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, ref AirColumn? prior, out string why)
         {
             why = "contact";
-            if (Contact(low.point, low.point.y + limits.Maximum + height + 2f, out float lift) != null) return float.NegativeInfinity;
+            if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return float.NegativeInfinity;
             AirColumn next = Column(low, low.point.y + lift + limits.Maximum + height, radius, ref names);
             Clearance clearance = RoomBook.Reviewed.Check(prior ?? next, next, radius);
             prior = next;
             float air = clearance.Limit == AirspaceLimit.Invalid ? float.NegativeInfinity
                 : float.IsPositiveInfinity(clearance.Remaining) ? limits.Maximum : limits.Maximum + clearance.Remaining;
-            // The first solid surface above the body at its lowest hover (initial overlaps are left to the full sweep).
-            float bottom = low.point.y + lift + radius + 0.05f;
-            int n = Physics.SphereCastNonAlloc(new Vector3(low.point.x, bottom, low.point.z), radius, Vector3.up, sweep,
-                limits.Maximum + height, Solid, QueryTriggerInteraction.Ignore);
+            // The first solid surface above the body: rays up from the centre and the body's edge (a lintel is often one
+            // mesh with its wall, which a sphere starting against the jamb never reports).
+            // (Started 0.3 m up so an edge ray on a slope does not begin inside the floor.)
+            float bottom = low.point.y + lift + 0.3f;
             float overhead = float.PositiveInfinity;
-            for (int k = 0; k < n; k++)
-                if (sweep[k].distance > 0f && Obstacle(sweep[k].collider)) overhead = Mathf.Min(overhead, sweep[k].distance);
-            float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead + radius - (low.point.y + lift) - height;
+            for (int k = 0; k < 5; k++)
+            {
+                Vector3 edge = k == 0 ? Vector3.zero : new Vector3(k == 1 ? radius : k == 2 ? -radius : 0f, 0f, k == 3 ? radius : k == 4 ? -radius : 0f);
+                int n = Physics.RaycastNonAlloc(new Vector3(low.point.x, bottom, low.point.z) + edge, Vector3.up, sweep, limits.Maximum + height,
+                    Solid, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < n; h++)
+                    if (Obstacle(sweep[h].collider)) overhead = Mathf.Min(overhead, sweep[h].distance);
+            }
+            float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead - (low.point.y + lift) - height;
             why = "air " + air.ToString("0.00") + " " + clearance.Limit + " physical " + physical.ToString("0.00") + " lift " + lift.ToString("0.00")
                 + " at " + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
             return Mathf.Min(air, physical) - Headroom.Margin;
