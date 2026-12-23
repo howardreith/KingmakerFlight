@@ -127,12 +127,15 @@ namespace KingmakerFlight.Native
         private static bool GestureHeld(AimInput input) =>
             input.ModifierHeld || input.ConfirmHeld || input.EnterHeld || input.EscapeHeld || input.PageHeld;
 
-        private static void RecoverDestination(AimInput input)
+        // `dismissed`: the player's own Escape, Shift or other click ended the preview, which then stays away under a still
+        // pointer even once no order is running (Pro review R19). Any other recovery (another unit's turn, a selection
+        // change) keeps an order's wait as it was, so the preview still returns once that order is over (owner item 6).
+        private static void RecoverDestination(AimInput input, bool dismissed = false)
         {
             pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
-            waitAfterOrder = false;
+            if (dismissed) waitAfterOrder = false;
             recoveryPointer = input.Pointer;
             Clear(null);
         }
@@ -262,7 +265,7 @@ namespace KingmakerFlight.Native
             {
                 if (input.CancelPressed && aim?.Destination?.OwnsCancel(aim.CommitRequested) == true)
                     escapePress.Claim(Time.frameCount);
-                RecoverDestination(input);
+                RecoverDestination(input, true);
                 return false;
             }
             if (aim?.CommitRequested == true && !resolved && !pin) return true;
