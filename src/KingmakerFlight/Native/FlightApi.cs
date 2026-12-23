@@ -375,6 +375,9 @@ namespace KingmakerFlight.Native
 
         public static string RouteRefusalAt => FloorProbe.LastRefusal;
 
+        /// <summary>Sprint 16: real-time pilot rounds judged since load.</summary>
+        public static int PilotRealTimeRounds => FlightPilot.RealTimeRounds;
+
         /// <summary>Sprint 16: the committed order's game indicator (pieces, shown, x, y, z, alpha), or null.</summary>
         public static float[] OrderCloverLive => FlightAim.OrderCloverLive;
 

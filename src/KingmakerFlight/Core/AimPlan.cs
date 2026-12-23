@@ -997,6 +997,7 @@ namespace KingmakerFlight.Core
             }
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
+            if (quote.Mode == CombatMode.RealTime) return height + " · real time: takes game time, no turn movement";
             if (!quote.Charged) return height + " · no movement cost";
             // Subtract in metres before formatting. Only horizontal travel
             // has a native final step whose length can differ from the quote.

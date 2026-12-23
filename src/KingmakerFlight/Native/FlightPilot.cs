@@ -173,6 +173,7 @@ namespace KingmakerFlight.Native
 
         internal static void Reset()
         {
+            rounds.Clear();
             confirmation = null;
             panelShown = null;
             landings.Clear();
@@ -362,13 +363,15 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // What an ended turn needs: rolled while turn-based combat goes on, for the flight it ended with.
-        private static void Settle(EndedTurn turn)
+        // What an ended turn needs: rolled while turn-based combat goes on, for the flight it ended with. In real-time combat
+        // the same judgement closes each creature round (owner item 7).
+        private static void Settle(EndedTurn turn, bool realTime = false)
         {
             UnitEntityData unit = turn.Unit;
             // Still this flight, still held (not releasing: a lost source's restoration may be pending), still in
-            // turn-based combat: otherwise nothing is rolled and nothing is said (owner review of S07).
-            if (unit == null || FlightApi.FlightSerialOf(unit) != turn.Flight || !FlightApi.IsHeldAirborne(unit) || FlightInput.CurrentCombatMode() != CombatMode.TurnBased) return;
+            // the same combat mode: otherwise nothing is rolled and nothing is said (owner review of S07).
+            if (unit == null || FlightApi.FlightSerialOf(unit) != turn.Flight || !FlightApi.IsHeldAirborne(unit)
+                || FlightInput.CurrentCombatMode() != (realTime ? CombatMode.RealTime : CombatMode.TurnBased)) return;
             if (FlyDescent.Descending(unit)) return;
             SustainKind kind = SustainRules.Classify(true, turn.Airborne, turn.NormalMove, turn.AutomaticHover);
             int? dc = SustainRules.Dc(kind);
@@ -387,7 +390,7 @@ namespace KingmakerFlight.Native
             }
 
             FlyCheckResult result = Roll(unit, modifier.Total, dc.Value);
-            string sustain = name + " at turn end (" + flown + ")";
+            string sustain = name + (realTime ? " at round end (" : " at turn end (") + flown + ")";
             if (result.Success)
             {
                 Tell(unit, name + " at the end of the turn (" + flown + "): " + result.Describe() + "; still aloft.");
@@ -400,9 +403,71 @@ namespace KingmakerFlight.Native
             landings.Add(new KeyValuePair<string, long>(unit.UniqueId, turn.Flight));
         }
 
+        // Sprint 16 (owner item 7): real-time combat has no turns to judge. Each airborne flyer's own flight is judged per
+        // creature round, 6 s of game time from when it was first seen airborne in real-time combat (pause stops the
+        // clock): the horizontal distance its own movement covered in that round decides hover (none), slow flight (up to
+        // half of one normal move, 3 s at its speed) or routine flight, once per completed round. Maneuver checks for
+        // turns and steep climbs stay with turn-based orders. Switching mode or landing starts afresh.
+        private sealed class RealTimeRound
+        {
+            public long Flight;
+            public double Start;
+            public Vector3 Last;
+            public float Airborne;
+        }
+
+        private static readonly Dictionary<string, RealTimeRound> rounds = new Dictionary<string, RealTimeRound>(StringComparer.Ordinal);
+
+        /// <summary>Real-time rounds judged since load (tests).</summary>
+        public static int RealTimeRounds { get; private set; }
+
+        private const double RoundSeconds = 6.0;
+
+        private static void TickRealTime()
+        {
+            if (!FlightApi.PilotEnabled || FlightInput.CurrentCombatMode() != CombatMode.RealTime)
+            {
+                rounds.Clear();
+                return;
+            }
+            if (Game.Instance.IsPaused) return;
+            double now = Game.Instance.TimeController.GameTime.TotalSeconds;
+            float delta = Game.Instance.TimeController.GameDeltaTime;
+            foreach (UnitEntityData unit in Game.Instance.Player.Party)
+            {
+                if (unit == null || !FlightApi.IsHeldAirborne(unit) || FlyDescent.Descending(unit))
+                {
+                    if (unit != null) rounds.Remove(unit.UniqueId);
+                    continue;
+                }
+                ManeuverProfile profile = FlightApi.ProfileOf(unit);
+                if (profile == null || !profile.PilotApplies) continue;
+                long flight = FlightApi.FlightSerialOf(unit);
+                Vector3 at = unit.Position;
+                if (!rounds.TryGetValue(unit.UniqueId, out RealTimeRound round) || round.Flight != flight)
+                {
+                    rounds[unit.UniqueId] = new RealTimeRound { Flight = flight, Start = now, Last = at };
+                    continue;
+                }
+                // Only the flyer's own movement counts, never more than its speed allows in this frame plus 10 cm.
+                float step = new Vector2(at.x - round.Last.x, at.z - round.Last.z).magnitude;
+                round.Last = at;
+                if (unit.View?.AgentASP?.IsReallyMoving == true) round.Airborne += Mathf.Min(step, unit.CurrentSpeedMps * delta + 0.1f);
+                if (now - round.Start < RoundSeconds) continue;
+                RealTimeRounds++;
+                float airborne = round.Airborne;
+                round.Start = now;
+                round.Airborne = 0f;
+                Settle(new EndedTurn { Unit = unit, Flight = flight, Airborne = airborne, NormalMove = unit.CurrentSpeedMps * 3f, AutomaticHover = profile.AutomaticHover }, true);
+            }
+        }
+
         /// <summary>Per frame: ended turns settled, the landings failed checks asked for, and the game's own moves stopped.</summary>
         internal static void Tick()
         {
+            try { TickRealTime(); }
+            catch (Exception exception) { Main.Log("Pilot real-time round failed: " + exception.Message); }
+
             if (ended.Count > 0)
             {
                 List<EndedTurn> due = ended.ToList();

@@ -1426,7 +1426,6 @@ namespace KingmakerFlight.Native
             string other = FlyDescent.Descending(state.Unit) ? MagicalDescent.Refusal
                 : !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
                 : FlightSourceRegistry.ActiveSource(state.Unit) == null ? FlightController.SourceEndedDuring
-                : mode == CombatMode.RealTime ? "flight orders are not available in real-time combat"
                 : !Replaceable(state.Unit) ? AimPlan.Busy
                 : state.VerticalOnly && (state.Unit.Position - state.Ground).To2D().magnitude > AimPlan.VerticalOnlyRadius ? "the character has moved off that point; aim again"
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
@@ -1452,7 +1451,11 @@ namespace KingmakerFlight.Native
                         var travel = new Trajectory(Points(state.Route), from, passage.Target, passage.ReachBy);
                         string planned = FloorProbe.Route(body, from, passage.Target, state.Route, planned: travel);
                         if (planned == null) { other = null; target = passage.Target; }
-                        else passage = default(PassagePlan);
+                        else
+                        {
+                            LastPassage += "; planned sweep refused: " + FloorProbe.LastRefusal;
+                            passage = default(PassagePlan);
+                        }
                     }
                     else if (passage.NeedsLanding) other = passage.Refusal ?? FloorSafety.LandFirst;
                     else if (passage.Refusal != null) other = passage.Refusal;
@@ -1889,7 +1892,8 @@ namespace KingmakerFlight.Native
                 Unit = unit, Route = route, Destination = destination, Target = target,
                 FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
                 StartFrom = unit.Position,
-                Exploration = FlightInput.CurrentCombatMode() == CombatMode.OutOfCombat
+                // Out of combat and in real-time combat there is no turn clock: the walk is traced (owner item 7).
+                Exploration = FlightInput.CurrentCombatMode() != CombatMode.TurnBased
                     ? new WalkTrace(unit.Position.x, unit.Position.z) : null,
                 StartTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved ?? 0f,
             };
@@ -2061,10 +2065,16 @@ namespace KingmakerFlight.Native
             bool sameFlight = pending.Unit != null && !pending.Unit.Destroyed && FlightApi.IsHeldAirborne(pending.Unit)
                 && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial && ReferenceEquals(CurrentTurn(), pending.Turn);
             // An order given out of combat ends when combat begins, before any turn is assigned (independent review: the
-            // turns compared equal, both none, and the free flight went on under combat).
+            // turns compared equal, both none, and the free flight went on under combat). A real-time order ends when the
+            // game switches to turn-based combat (owner item 7); combat ending lets it finish.
             if (pending.Mode == CombatMode.OutOfCombat && FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat)
             {
                 Report(pending.Unit, pending.Sequence, "combat began; " + Rest(pending) + ".");
+                return false;
+            }
+            if (pending.Mode == CombatMode.RealTime && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+            {
+                Report(pending.Unit, pending.Sequence, "turn-based combat began; " + Rest(pending) + ".");
                 return false;
             }
 
@@ -2619,12 +2629,12 @@ namespace KingmakerFlight.Native
         // Follow that step in its movement frame, using the engine's recorded start, end and tick time.
         internal static void FollowSteepMovement()
         {
-            if (legs.Count == 0 || GamePaused() || !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat) return;
+            if (legs.Count == 0 || GamePaused() || !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() == CombatMode.TurnBased) return;
             foreach (PendingLeg pending in legs.Values.ToList())
             {
                 UnitEntityData unit = pending.Unit;
                 Trajectory glide = pending.Glide;
-                if (pending.Mode != CombatMode.OutOfCombat || glide == null || !glide.NeedsMovementTick || pending.GlideHeld || pending.BlockedAt.HasValue
+                if (pending.Mode == CombatMode.TurnBased || glide == null || !glide.NeedsMovementTick || pending.GlideHeld || pending.BlockedAt.HasValue
                     || pending.Cancelled != null || pending.Move == null || unit == null || unit.Destroyed || !CanMove(pending)
                     || unit.LastMoveTime != Game.Instance.TimeController.GameTime || !unit.HasMotionThisTick
                     || FlightApi.FlightSerialOf(unit) != pending.FlightSerial || !FlightApi.IsHeldAirborne(unit)) continue;

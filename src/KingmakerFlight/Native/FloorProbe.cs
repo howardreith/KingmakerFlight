@@ -149,12 +149,11 @@ namespace KingmakerFlight.Native
                 float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
                 if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return Headroom.Unknown;
                 var names = new SceneNames();
-                // The body top at the normal maximum, lifted as the route sweep lifts it at this point.
-                AirColumn column = Column(low, low.point.y + lift + limits.Maximum + body, radius, ref names);
-                Clearance clearance = RoomBook.Reviewed.Check(column, column, radius);
-                if (clearance.Limit == AirspaceLimit.Invalid) return Headroom.Unknown;
-                string reason = clearance.Limit == AirspaceLimit.Unverified || clearance.Region == null ? "indoor limit" : "room ceiling";
-                return Headroom.From(limits, clearance.Remaining, 0f, reason);
+                float air = AirCap(low, lift, radius, body, limits, ref names, out AirspaceLimit binding);
+                if (binding == AirspaceLimit.Invalid) return Headroom.Unknown;
+                if (binding == AirspaceLimit.None) return Headroom.From(limits, float.PositiveInfinity, 0f, null);
+                string reason = binding == AirspaceLimit.Unverified ? "indoor limit" : binding == AirspaceLimit.Passage ? "low passage" : "room ceiling";
+                return Headroom.From(limits, air - limits.Maximum, 0f, reason);
             }
             catch (Exception) { return Headroom.Unknown; }
         }
@@ -245,15 +244,38 @@ namespace KingmakerFlight.Native
             return caps;
         }
 
+        /// <summary>
+        /// The highest altitude the reviewed airspace allows over one support point, and the limit that binds there. The check
+        /// reports one limit at a time (a low roof before the unverified indoor band, say), so it is asked again at each
+        /// lower height it names until none binds.
+        /// </summary>
+        private static float AirCap(RaycastHit low, float lift, float radius, float height, AltitudeLimits limits, ref SceneNames names, out AirspaceLimit binding)
+        {
+            float altitude = limits.Maximum;
+            binding = AirspaceLimit.None;
+            for (int i = 0; i < 6; i++)
+            {
+                AirColumn column = Column(low, low.point.y + lift + altitude + height, radius, ref names);
+                Clearance clearance = RoomBook.Reviewed.Check(column, column, radius);
+                if (clearance.Limit == AirspaceLimit.Invalid)
+                {
+                    binding = AirspaceLimit.Invalid;
+                    return float.NegativeInfinity;
+                }
+                if (clearance.Limit == AirspaceLimit.None) return altitude;
+                binding = clearance.Limit;
+                // Remaining is negative: how far the body top at this altitude is above the binding limit.
+                altitude += clearance.Remaining;
+                if (altitude < 0f) return altitude;
+            }
+            return altitude;
+        }
+
         private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, ref AirColumn? prior, out string why)
         {
             why = "contact";
             if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return float.NegativeInfinity;
-            AirColumn next = Column(low, low.point.y + lift + limits.Maximum + height, radius, ref names);
-            Clearance clearance = RoomBook.Reviewed.Check(prior ?? next, next, radius);
-            prior = next;
-            float air = clearance.Limit == AirspaceLimit.Invalid ? float.NegativeInfinity
-                : float.IsPositiveInfinity(clearance.Remaining) ? limits.Maximum : limits.Maximum + clearance.Remaining;
+            float air = AirCap(low, lift, radius, height, limits, ref names, out AirspaceLimit binding);
             // The first solid surface above the body: rays up from the centre and the body's edge (a lintel is often one
             // mesh with its wall, which a sphere starting against the jamb never reports).
             // (Started 0.3 m up so an edge ray on a slope does not begin inside the floor.)
@@ -268,7 +290,7 @@ namespace KingmakerFlight.Native
                     if (Obstacle(sweep[h].collider)) overhead = Mathf.Min(overhead, sweep[h].distance);
             }
             float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead - (low.point.y + lift) - height;
-            why = "air " + air.ToString("0.00") + " " + clearance.Limit + " physical " + physical.ToString("0.00") + " lift " + lift.ToString("0.00")
+            why = "air " + air.ToString("0.00") + " " + binding + " physical " + physical.ToString("0.00") + " lift " + lift.ToString("0.00")
                 + " at " + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
             return Mathf.Min(air, physical) - Headroom.Margin;
         }
@@ -351,6 +373,7 @@ namespace KingmakerFlight.Native
                     last = end;
                 }
 
+                if (unverified != null) LastRefusal = unverified + " @ somewhere along the route (the unverified band, reported last)";
                 return unverified;
             }
             catch (Exception e)

@@ -543,15 +543,17 @@ namespace KingmakerFlight.Core
             return pending;
         }
 
-        /// <summary>The defined combat outcome of this build: every airborne unit is landed. Returns pending landings.</summary>
-        public int OnCombatStarted(bool turnBased) => turnBased ? 0 : Controller.ReleaseAll(ReleaseReason.CombatStarted);
+        /// <summary>
+        /// Sprint 16 (owner item 7): combat starting, in turn-based or real-time mode, lands nobody. Flyers keep their safe
+        /// airborne state; orders given before it end with their own settlement. Returns pending landings (none).
+        /// </summary>
+        public int OnCombatStarted(bool turnBased) => 0;
 
         /// <summary>
-        /// The defined outcome of switching combat mode while flying: switching to real time during combat lands every
-        /// airborne unit (real-time combat is outside this build's support); switching to turn-based changes nothing.
-        /// Returns pending landings.
+        /// Sprint 16 (owner item 7): switching between turn-based and real-time combat lands nobody. Orders of the old mode
+        /// end once with their own settlement; the actual height and source stay. Returns pending landings (none).
         /// </summary>
-        public int OnCombatModeChanged(bool turnBased, bool inCombat) => !turnBased && inCombat ? Controller.ReleaseAll(ReleaseReason.CombatModeChanged) : 0;
+        public int OnCombatModeChanged(bool turnBased, bool inCombat) => 0;
 
         private static string Name(FlightCommand command, bool airborne) =>
             command == FlightCommand.Land ? "land" : command == FlightCommand.Ascend && !airborne ? "takeoff" : "altitude";
