@@ -5,7 +5,12 @@ using System.Linq;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Blueprints;
+using Kingmaker.Enums.Damage;
 using Kingmaker.PubSubSystem;
+using Kingmaker.RuleSystem;
+using Kingmaker.RuleSystem.Rules.Damage;
+using Kingmaker.UnitLogic;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UI.SettingsUI;
 using Kingmaker.UnitLogic.Commands;
@@ -251,6 +256,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("realtime modes: real time to turn-based and back keeps the flyer airborne at its height", (bool)modes["turnBased"]
                 && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
 
+            // Pro review R13 · the flyer's own attack and spellcast, a Stop, and (by source) a wing hit or the spell ending.
+            yield return PlaytestRealTimeMore(a, enemy, input, right, record);
+
             // 7 · Combat ends: still flying.
             Game.Instance.IsPaused = false;
             var exit = new JObject();
@@ -294,6 +302,103 @@ namespace KingmakerFlight.RuntimeHarness
             row["commands"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")).Cast<object>().ToArray());
             row["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(12).Reverse().Cast<object>().ToArray());
             row["moveCommand"] = a.Commands.Move?.GetType().Name;
+        }
+
+        private IEnumerator PlaytestRealTimeMore(UnitEntityData a, UnitEntityData enemy, DestinationSample input, Vector3 right, JObject record)
+        {
+            Game.Instance.IsPaused = false;
+            if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend"); yield return Seconds(1.5f); }
+            // The flyer's own melee attack (the game's unit click) and its own spell (a cast command), airborne throughout.
+            var own = new JObject();
+            record["own"] = own;
+            var swings = new AttackCounter { Attacker = a };
+            EventBus.Subscribe(swings);
+            var casts = new CastCounter { Caster = a };
+            EventBus.Subscribe(casts);
+            Select(a);
+            own["clicked"] = Game.Instance.ClickEventsController.GetHandler<Kingmaker.Controllers.Clicks.Handlers.ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
+            for (float w = 0f; w < 10f && swings.Attacks == 0; w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
+            own["attacks"] = swings.Attacks;
+            own["heightAfterAttack"] = product.OwnedAltitude(a);
+            var acid = ResourcesLibrary.TryGetBlueprint<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility>(AcidSplashGuid);
+            var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
+            if (fact != null)
+            {
+                a.Commands.InterruptAll();
+                a.Commands.Run(Kingmaker.UnitLogic.Commands.UnitUseAbility.CreateCastCommand(fact.Data, new Kingmaker.Utility.TargetWrapper(enemy)));
+                for (float w = 0f; w < 10f && casts.Casts == 0; w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
+            }
+            own["casts"] = casts.Casts;
+            own["height"] = product.OwnedAltitude(a);
+            EventBus.Unsubscribe(swings);
+            EventBus.Unsubscribe(casts);
+            Check("realtime own: the flyer's own attack and its own spell in real-time combat, airborne throughout", swings.Attacks >= 1
+                && casts.Casts >= 1 && product.OwnedAltitude(a).HasValue && ((float?)own["heightAfterAttack"]).HasValue, own);
+
+            // A Stop during a real-time order: the order ends there and nothing more of it runs.
+            var stop = new JObject();
+            record["stop"] = stop;
+            a.Commands.InterruptAll();
+            yield return Seconds(.5f);
+            Vector3 far = GroundOf(a) - right * 6f;
+            yield return PlaytestRealTimeClick(a, far, stop, input);
+            yield return Seconds(.4f);
+            Game.Instance.UI.SelectionManager.Stop();
+            yield return Seconds(.3f);
+            Vector3 stoppedAt = a.Position;
+            yield return Seconds(2f);
+            stop["after"] = (a.Position - stoppedAt).To2D().magnitude;
+            stop["legs"] = product.AimLegCount;
+            stop["lastOrder"] = product.AimLastOrder;
+            stop["height"] = product.OwnedAltitude(a);
+            Check("realtime stop: Stop during a real-time order ends it where it is and nothing more of it runs", (int)stop["committed"] == 1
+                && product.AimLegCount == 0 && (float)stop["after"] < .3f && product.OwnedAltitude(a).HasValue, stop);
+
+            if (!playtestSpell)
+            {
+                // A hit to the wings in real time: one DC 10 check, logged once (the die fixed at 20: it stays aloft).
+                var hit = new JObject();
+                record["winghit"] = hit;
+                int[] before = (int[])product.Optional("WingHitCounts") ?? new int[4];
+                int logged = (int?)product.Optional("CombatLogWritten") ?? 0;
+                Rulebook.Trigger(new RuleDealDamage(enemy, a, new DamageBundle(new PhysicalDamage(new DiceFormula(1, DiceType.D4), PhysicalDamageForm.Bludgeoning))));
+                yield return Seconds(1.5f);
+                int[] after = (int[])product.Optional("WingHitCounts") ?? new int[4];
+                hit["checks"] = after[0] - before[0];
+                hit["logged"] = ((int?)product.Optional("CombatLogWritten") ?? 0) - logged;
+                hit["height"] = product.OwnedAltitude(a);
+                Check("realtime winghit: a hit to the wings in real-time combat makes one DC 10 check, logged, and the flyer stays aloft on a success",
+                    (int)hit["checks"] == 1 && (int)hit["logged"] >= 1 && product.OwnedAltitude(a).HasValue, hit);
+                yield break;
+            }
+
+            // The spell running out in real time: the magical descent lands the flyer safely; then a dispel does the same.
+            foreach (string how in new[] { "expiry", "dispel" })
+            {
+                var row = new JObject();
+                record[how] = row;
+                var buff = a.Buffs.Enumerable.FirstOrDefault(x => x.Blueprint != null && (x.Blueprint.name == flySpellBuff || x.Blueprint.AssetGuid == flySpellBuff));
+                row["buff"] = buff?.Blueprint?.name;
+                int hp = a.HPLeft;
+                if (buff != null)
+                {
+                    if (how == "expiry") buff.EndTime = Game.Instance.TimeController.GameTime + TimeSpan.FromSeconds(1);
+                    else buff.Remove();
+                }
+                for (float w = 0f; w < 20f && !LandedState(a); w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
+                row["landed"] = LandedState(a);
+                row["damage"] = hp - a.HPLeft;
+                row["message"] = product.PlayerMessage;
+                Check("realtime " + how + ": the Fly spell " + (how == "expiry" ? "running out" : "dispelled") + " in real-time combat lands the flyer safely",
+                    buff != null && LandedState(a) && hp - a.HPLeft <= 0, row);
+                if (playtestWizard != null)
+                {
+                    yield return CastFlyAgain(playtestWizard, a, row, "recast");
+                    Outcome(a, "ascend");
+                    yield return Seconds(2f);
+                    row["airborneAgain"] = product.OwnedAltitude(a).HasValue;
+                }
+            }
         }
 
         private static IEnumerator SecondsRealtime(float seconds)

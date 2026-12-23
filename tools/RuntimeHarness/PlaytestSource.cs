@@ -45,7 +45,8 @@ namespace KingmakerFlight.RuntimeHarness
             var spell = new JObject { ["option"] = product.SpellFlightOption, ["stack"] = WithCallOfTheWild ? "Call of the Wild" : "Flight alone" };
             record["source"] = spell;
             UnitEntityData wizard = null;
-            yield return CastFlyWithWizard(a, spell, w => wizard = w);
+            // Three copies prepared: the real-time cells recast after the spell's expiry and its dispel.
+            yield return CastFlyWithWizard(a, spell, w => wizard = w, 3);
             string[] effects = product.FlyEffects(a);
             spell["effectsAfterCast"] = new JArray(effects);
             string[] effect = effects.Length == 1 ? effects[0].Split('|') : null;

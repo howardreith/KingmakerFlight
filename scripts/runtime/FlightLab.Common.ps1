@@ -924,8 +924,12 @@ function Resolve-FixtureMaster($lab, [string] $Fixture) {
 
 # Whether the native gate runs a scenario: every scenario the verdict has required checks for, except the supervised
 # fixture tool (the one run that writes a save; it is run by hand).
+# Scenarios whose expectations a later sprint replaced (their verdict rules stay for the recorded results). Sprint 16
+# continuation (Pro review R13): the forced-grounding real-time contract of Sprint 13 is replaced by s16-realtime-spell-open.
+$script:RetiredScenarios = @('s13-fly-realtime-open')
+
 function Test-GateScenario([string] $Scenario) {
-    return ($Scenario -cne 's00-make-fixture') -and (@($script:RequiredChecks.Keys) -ccontains $Scenario)
+    return ($Scenario -cne 's00-make-fixture') -and (@($script:RequiredChecks.Keys) -ccontains $Scenario) -and ($Scenario -cnotin $script:RetiredScenarios)
 }
 
 # Copies the fixture master into the run profile and verifies the staged bytes against the master's recorded identity;
@@ -5980,7 +5984,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
-        'realtime modes:' = 1; 'realtime exit:' = 1
+        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime expiry:' = 1; 'realtime dispel:' = 1
     }
     's16-passage-turn' = [ordered]@{
         'product loaded and enabled' = 1
@@ -6024,7 +6028,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
-        'realtime modes:' = 1; 'realtime exit:' = 1
+        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime winghit:' = 1
     }
     's16-attack-open' = [ordered]@{
         'flight source:' = 1

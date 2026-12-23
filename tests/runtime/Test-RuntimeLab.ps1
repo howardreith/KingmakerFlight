@@ -666,6 +666,12 @@ try {
         Assert-That ((Compare-Inventory $a ([ordered]@{ k = [string[]] @('x', 'y') })).Count -eq 0) 'identical lists differed'
     }
 
+    Test-Case 'a retired scenario is not run by the gate' {
+        param($lab)
+        Assert-That (-not (Test-GateScenario 's13-fly-realtime-open')) 'the retired forced-grounding real-time scenario is still admitted'
+        Assert-That (Test-GateScenario 's16-realtime-spell-open') 'its replacement is not admitted'
+    }
+
     Test-Case 'the preflight counts inventory differences correctly' {
         param($lab)
         $a = [ordered]@{ k = [string[]] @('x', 'y') }
