@@ -204,6 +204,7 @@ namespace KingmakerFlight.RuntimeHarness
             row["landed"] = !product.OwnedAltitude(a).HasValue;
             row["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             row["floorStop"] = product.PlayerMessage;
+            row["stalePathsCleared"] = (int?)product.Optional("StaleApproachPathsCleared");
             row["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
         }
     }

@@ -214,8 +214,35 @@ namespace KingmakerFlight.Native
         }
 
         // Never lets a failure escape into the game's command loop: on any error the engine's approach runs unchanged.
+        /// <summary>Stale turn-based paths cleared before an airborne flyer's approach followed them (owner item 4; the lab).</summary>
+        internal static int StalePathsCleared { get; private set; }
+
+        /// <summary>
+        /// Sprint 16 continuation (Pro review R2, owner item 4): in turn-based combat the game's approach (to attack or cast)
+        /// follows the path its turn-based path display last computed for the acting unit (PathVisualizer.CurrentPathForUnit),
+        /// not a path to its own target. With Flight's destination controls holding the pointer for a flyer, that stored path
+        /// can lead to the last point aimed at instead of the enemy: the flyer walked part of it and the cast was given up,
+        /// silently (Acid Splash on an enemy did nothing). Before an airborne flyer's approach starts, a stored path that does
+        /// not end within the command's approach radius of its target (the game's own test, IsCurrentPathForPoint) is cleared,
+        /// and the game then paths to the approach point itself. A path cut short by the turn's movement is the game's and is
+        /// kept.
+        /// </summary>
+        private static void FreshApproachPath(UnitCommand command)
+        {
+            if (command == null || command.IsStarted || command.IsFinished || command.ForcedPath != null || !command.ShouldUnitApproach) return;
+            UnitEntityData executor = command.Executor;
+            if (executor?.View == null || !FlightApi.IsHeldAirborne(executor) || !TurnBased.Controllers.CombatController.IsInTurnBasedCombat()) return;
+            var visualizer = Kingmaker.TurnBasedMode.PathVisualizer.Instance;
+            if (visualizer == null || visualizer.CurrentPathForUnit(executor.View) == null) return;
+            if (visualizer.IsCurrentPathForPoint(executor.Position, command.ApproachPoint, command.ApproachRadius)) return;
+            visualizer.ClearPath();
+            StalePathsCleared++;
+        }
+
         private static bool Prefix(UnitCommand __instance)
         {
+            try { FreshApproachPath(__instance); }
+            catch (Exception) { }
             try
             {
                 if (!(__instance is UnitAttack attack) || attack.IsStarted || attack.IsFinished) return true;
