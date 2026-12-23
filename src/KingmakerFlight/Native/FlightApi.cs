@@ -383,6 +383,10 @@ namespace KingmakerFlight.Native
 
         public static int ExitsHeld => FlightAim.ExitsHeld;
 
+        public static int ExitLandings => FlightAim.ExitLandings;
+
+        public static int ExitChecks => FlightAim.ExitChecks;
+
         /// <summary>Sprint 16: orders that landed before a passage and walked through (completed, dropped) and the latest stage.</summary>
         public static int LandWalksCompleted => FlightAim.LandWalksCompleted;
 

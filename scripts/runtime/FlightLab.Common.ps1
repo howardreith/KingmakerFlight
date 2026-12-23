@@ -5981,6 +5981,12 @@ $script:RequiredChecks = @{
         'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
         'realtime modes:' = 1; 'realtime exit:' = 1
     }
+    's16-gather-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'gather setup:' = 1; 'gather ordinary:' = 1; 'gather cancelled:' = 1; 'gather carried:' = 1
+    }
     's16-bounce-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

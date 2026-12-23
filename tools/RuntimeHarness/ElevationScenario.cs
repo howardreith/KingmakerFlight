@@ -563,6 +563,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s16-gather")
+            {
+                yield return WithSourceWatch(PlaytestGather(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-bounce")
             {
                 yield return WithSourceWatch(PlaytestBounce(flyer, ally), flyer, ally);

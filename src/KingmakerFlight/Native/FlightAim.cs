@@ -197,44 +197,56 @@ namespace KingmakerFlight.Native
 
         private static MethodInfo exitCanStart;
 
-        // Exits the party is gathering at, and when each first found everyone gathered (real time).
-        private static readonly Dictionary<object, float> exitWaits = new Dictionary<object, float>();
+        // Exits the party is gathering at, and the game time each first found everyone gathered (null: still gathering).
+        private static readonly Dictionary<object, TimeSpan?> exitWaits = new Dictionary<object, TimeSpan?>();
 
-        /// <summary>Descents an exit started, and exits held for them (tests).</summary>
+        /// <summary>Descents and landings an exit started, exits held for them, and gather checks seen (tests).</summary>
         public static int ExitDescents { get; private set; }
+
+        public static int ExitLandings { get; private set; }
 
         public static int ExitsHeld { get; private set; }
 
-        // Sprint 16 (owner item 3): when the game's own gather for an exit is complete, each participating flyer above the
-        // minimum hover first descends to it (out of combat, free), and the exit waits for those descents, at most six
-        // seconds: a refused or stuck descent never holds the party back, and the area change then lands everyone as
-        // before. Walking members, the game's slots, locks and the single transition are the game's own.
+        public static int ExitChecks { get; private set; }
+
+        // Sprint 16 (owner item 3), Pro review R17: the game asks its exit command whether it can start on every tick of the
+        // gather. From the first ask, each participating flyer above the minimum hover descends to it (out of combat,
+        // free), or lands when it may not descend, so it converges low; once everyone is gathered the exit waits for
+        // descents still under way, for at most ExitGather.MaxWaitSeconds of game time (a pause adds none). Walking members,
+        // the game's slots, locks and the single transition are the game's own.
         private static void ExitGatherPostfix(Kingmaker.UnitLogic.Commands.AreaTransitionGroupCommand __instance, ref bool __result)
         {
-            if (!__result || __instance == null || !FlightApi.Active) return;
+            if (__instance == null || !FlightApi.Active) return;
             try
             {
-                float now = Time.realtimeSinceStartup;
-                if (exitWaits.Count > 16)
-                    foreach (object stale in exitWaits.Where(e => now - e.Value > 30f).Select(e => e.Key).ToList()) exitWaits.Remove(stale);
-                if (!exitWaits.TryGetValue(__instance, out float since)) since = now;
-                if (now - since > 6f) return;
-                bool waiting = false;
+                ExitChecks++;
+                TimeSpan now = Game.Instance.TimeController.GameTime;
+                if (exitWaits.Count > 16) exitWaits.Clear();
+                exitWaits.TryGetValue(__instance, out TimeSpan? since);
+                int descending = 0;
                 foreach (UnitEntityData unit in __instance.Units)
                 {
-                    float? height = FlightApi.OwnedAltitude(unit);
-                    if (unit == null || !height.HasValue || height.Value <= Main.Limits.Minimum + 0.01f) continue;
-                    if (VerticalFor(unit) == null)
+                    float? height = unit == null ? null : FlightApi.OwnedAltitude(unit);
+                    if (!ExitGather.ShouldDescend(height, Main.Limits.Minimum)) continue;
+                    if (VerticalFor(unit) == null && !FlightApi.LandingPending(unit))
                     {
                         ControlResult down = OwnExecuteTo(unit, Main.Limits.Minimum, height);
-                        if (!down.Accepted) continue;
-                        ExitDescents++;
+                        if (down.Accepted) ExitDescents++;
+                        else
+                        {
+                            // No room to hover lower here (or any other refusal): land instead (owner item 9's landing).
+                            down = OwnExecuteTo(unit, null, height);
+                            if (!down.Accepted) continue;
+                            ExitLandings++;
+                        }
                     }
-                    waiting = true;
+                    descending++;
                 }
-                if (!waiting) return;
-                if (!exitWaits.ContainsKey(__instance)) ExitsHeld++;
+                if (__result && !since.HasValue) since = now;
                 exitWaits[__instance] = since;
+                double waited = since.HasValue ? (now - since.Value).TotalSeconds : 0.0;
+                if (!ExitGather.Hold(__result, descending, waited)) return;
+                if (waited == 0.0) ExitsHeld++;
                 __result = false;
             }
             catch (Exception exception) { Main.Log("Flight aim: exit gather failed: " + exception.Message); }
