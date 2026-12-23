@@ -400,12 +400,14 @@ namespace KingmakerFlight.Native
             SustainChecks++;
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             string name = SustainRules.Name(kind).ToLowerInvariant();
+            // A real-time round's check says so (Pro review R13); a turn-based one names the turn.
+            string when = realTime ? " at the end of the round" : " at the end of the turn";
             string flown = "flew " + FlightPanelText.Feet(turn.Airborne) + " of " + (turn.NormalMove.HasValue ? FlightPanelText.Feet(turn.NormalMove.Value) : "an unknown move");
             if (!modifier.Available)
             {
                 // No modifier is made up: without one the check cannot be made, and staying aloft is not risked.
                 Tell(unit, name + " (" + flown + "): the Fly check cannot be made (" + modifier.Missing + " unavailable); the character lands.");
-                FlightCombatLog.Write(PilotLog.Note(unit.CharacterName, name + " at the end of the turn", "The Fly check cannot be made (" + modifier.Missing + " unavailable); lands safely."));
+                FlightCombatLog.Write(PilotLog.Note(unit.CharacterName, name + when, "The Fly check cannot be made (" + modifier.Missing + " unavailable); lands safely."));
                 landings.Add(new KeyValuePair<string, long>(unit.UniqueId, turn.Flight));
                 return;
             }
@@ -414,12 +416,12 @@ namespace KingmakerFlight.Native
             string sustain = name + (realTime ? " at round end (" : " at turn end (") + flown + ")";
             if (result.Success)
             {
-                Tell(unit, name + " at the end of the turn (" + flown + "): " + result.Describe() + "; still aloft.");
+                Tell(unit, name + when + " (" + flown + "): " + result.Describe() + "; still aloft.");
                 FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, sustain, result, "Stays aloft."), PilotLog.Breakdown(modifier));
                 return;
             }
 
-            Tell(unit, name + " at the end of the turn (" + flown + "): " + result.Describe() + "; the character lands.");
+            Tell(unit, name + when + " (" + flown + "): " + result.Describe() + "; the character lands.");
             FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, sustain, result, "Lands safely; no damage."), PilotLog.Breakdown(modifier));
             landings.Add(new KeyValuePair<string, long>(unit.UniqueId, turn.Flight));
         }
