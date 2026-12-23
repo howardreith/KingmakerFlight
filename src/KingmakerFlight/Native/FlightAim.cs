@@ -1806,15 +1806,23 @@ namespace KingmakerFlight.Native
 
         private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn, float target, List<Vector3> route, float routeMetres)
         {
-            // Turn-based: the flyer's own turn. Real time (Pro review R11/R12): every order, judged from no prior heading.
+            // Turn-based: the flyer's own turn. Real time (Pro review R11/R12): every order; one that replaces a moving order is
+            // judged from that order's heading where the flyer is (R24), an idle hovering flyer's from none.
             if (!FlightApi.PilotEnabled || !(mode == CombatMode.TurnBased && ownTurn || mode == CombatMode.RealTime)) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
             if (profile == null || !profile.PilotApplies) return null;
             TurnTravel travel = mode == CombatMode.TurnBased ? FlightTravel.Current(state.Unit) : null;
             bool heading = travel != null && travel.HasHeading;
+            float? inX = heading ? travel.HeadingX : (float?)null, inZ = heading ? travel.HeadingZ : (float?)null;
+            if (mode == CombatMode.RealTime && legs.TryGetValue(state.Unit.UniqueId, out PendingLeg moving) && moving.Route != null
+                && PilotRules.HeadingAt(Points(moving.Route), state.Unit.Position.x, state.Unit.Position.z, out float mx, out float mz))
+            {
+                inX = mx;
+                inZ = mz;
+            }
             BendPlan plan = state.VerticalOnly || route == null || state.RouteProblem != null
                 ? new BendPlan(null, null, 0f)
-                : PilotRules.Plan(Points(route), heading ? travel.HeadingX : (float?)null, heading ? travel.HeadingZ : (float?)null, travel?.Prior, travel?.MetresSincePrior ?? 0f);
+                : PilotRules.Plan(Points(route), inX, inZ, travel?.Prior, travel?.MetresSincePrior ?? 0f);
             return ManeuverCost.Of(state.VerticalOnly ? 0f : routeMetres, from, target, plan, profile.Rates.DescentShare);
         }
 
@@ -3570,10 +3578,11 @@ namespace KingmakerFlight.Native
             nativeWalk = null;
             ownCommands.Clear();
             slots.Clear();
-            // A continuous order's account is published, not discarded, when Flight is disabled or unloaded mid-order.
+            // A continuous order's account is published, not discarded, when Flight is disabled or unloaded mid-order, and
+            // a real-time order's pace is given back to the agent (Pro review R24).
             foreach (PendingLeg pending in legs.Values.ToList())
             {
-                try { SettleGlide(pending); }
+                try { ReleasePace(pending); SettleGlide(pending); }
                 catch (Exception exception) { Main.Log("Flight aim could not settle an order at reset: " + exception.Message); }
             }
 

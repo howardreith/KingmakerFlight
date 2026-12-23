@@ -48,5 +48,19 @@ namespace KingmakerFlight.Tests
             Assert.True(RealTimePace.Fraction(4f, 4f) == null, "a level order pays for itself");
             Assert.True(RealTimePace.Fraction(0f, 4f) == null, "a vertical-only order is paced by its own motion");
         }
+
+        public static void ARealTimeReversalGivenAsANewOrderIsJudgedFromTheMovingOrdersHeading()
+        {
+            // Flying east along a 10 m order, 4 m in, a new order straight back west (Pro review R24).
+            var moving = new System.Collections.Generic.List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(10f, 0f, 0f) };
+            Assert.True(PilotRules.HeadingAt(moving, 4f, .1f, out float hx, out float hz) && hx > 0f && System.Math.Abs(hz) < 1e-4f, "heading east");
+            var back = new System.Collections.Generic.List<RoutePoint> { new RoutePoint(4f, 0f, 0f), new RoutePoint(0f, 0f, 0f) };
+            BendPlan judged = PilotRules.Plan(back, hx, hz, null, 0f);
+            Assert.True(judged.Bends.Count == 1 && judged.Bends[0].Kind == BendKind.Reversal, "a reversal, checked as in turn-based combat");
+            Assert.True(PilotRules.Plan(back, null, null, null, 0f).Bends.Count == 0, "an idle hovering flyer turns freely");
+            // On a bent route the heading is the piece the flyer is on.
+            var bent = new System.Collections.Generic.List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(5f, 0f, 0f), new RoutePoint(5f, 0f, 5f) };
+            Assert.True(PilotRules.HeadingAt(bent, 5.1f, 3f, out float bx, out float bz) && bz > 0f && System.Math.Abs(bx) < 1e-4f, "heading north after the corner");
+        }
     }
 }
