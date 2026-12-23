@@ -328,6 +328,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The message the product's player display shows now (null when none).</summary>
         public string PlayerMessage => (string)api.GetProperty("PlayerMessage").GetValue(null, null);
 
+        /// <summary>Sprint 16: a property an earlier product may not have (the comparison build reports null, never throws).</summary>
+        public object Optional(string name) => api.GetProperty(name)?.GetValue(null, null);
+
         /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
         public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);
 

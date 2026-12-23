@@ -5922,6 +5922,13 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1
     }
+    's16-orders-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'orders setup:' = 1; 'orders wobble:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
+        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1
+    }
     's15-direct-open' = [ordered]@{
         'native level:' = 1
         'flight source:' = 1

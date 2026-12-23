@@ -549,6 +549,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s16-orders")
+            {
+                yield return WithSourceWatch(PlaytestOrders(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s15-pose")
             {
                 yield return DirectPose(flyer, ally);
