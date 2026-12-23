@@ -133,6 +133,32 @@ namespace KingmakerFlight.Native
             return RoomBook.Reviewed.Check(col, col, radius);
         }
 
+        /// <summary>
+        /// Sprint 16 (owner item 10): the legal altitude range for this flyer over one support point, from the same decision
+        /// source as a live route: the low ray, the sphere contact's lift, the body and the reviewed airspace. Unknown when the
+        /// floor or the airspace cannot be read (the route sweep then decides, as before).
+        /// </summary>
+        internal static Headroom HeadroomAt(UnitEntityData unit, Vector3 ground)
+        {
+            try
+            {
+                if (unit?.View == null || !FloorGuard.Ready) return Headroom.Unknown;
+                AltitudeLimits limits = Main.Limits;
+                if (!Low(ground, ground.y, out RaycastHit low)) return Headroom.Unknown;
+                float radius = unit.Corpulence;
+                float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
+                if (Contact(low.point, low.point.y + limits.Maximum + body + 2f, out float lift) != null) return Headroom.Unknown;
+                var names = new SceneNames();
+                // The body top at the normal maximum, lifted as the route sweep lifts it at this point.
+                AirColumn column = Column(low, low.point.y + lift + limits.Maximum + body, radius, ref names);
+                Clearance clearance = RoomBook.Reviewed.Check(column, column, radius);
+                if (clearance.Limit == AirspaceLimit.Invalid) return Headroom.Unknown;
+                string reason = clearance.Limit == AirspaceLimit.Unverified || clearance.Region == null ? "indoor limit" : "room ceiling";
+                return Headroom.From(limits, clearance.Remaining, 0f, reason);
+            }
+            catch (Exception) { return Headroom.Unknown; }
+        }
+
         // Standing placement starts at the verified low ray. It never uses
         // the high movement cast. Only the swept descent to this support
         // matters, not permission for the height the flyer is leaving.
@@ -163,8 +189,73 @@ namespace KingmakerFlight.Native
             catch (Exception) { return FloorSafety.Missing; }
         }
 
+        /// <summary>
+        /// Sprint 16 (owner item 9): the highest legal altitude at each sample of a route, sampled as the route sweep samples it:
+        /// the reviewed airspace with the support lift, and the first solid surface above the body (a lintel, a beam), less
+        /// the headroom margin. A sample whose floor cannot be followed ends the list with an impossible cap.
+        /// </summary>
+        internal static List<HeadroomSample> CapsAlong(UnitFlightBody body, List<Vector3> path)
+        {
+            var caps = new List<HeadroomSample>();
+            try
+            {
+                UnitEntityData unit = body.Unit;
+                if (unit?.View == null || !FloorGuard.Ready || path == null || path.Count < 2) return caps;
+                AltitudeLimits limits = Main.Limits;
+                Vector3 here = unit.View.transform.position;
+                float floorY = body.Support ?? here.y;
+                if (!Low(here, floorY, out RaycastHit start)) return caps;
+                float radius = unit.Corpulence;
+                float height = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
+                var names = new SceneNames();
+                AirColumn? prior = null;
+                float along = 0f;
+                Vector3 last = start.point;
+                floorY = start.point.y;
+                foreach (Vector3 end in path)
+                {
+                    float distance = (end - last).To2D().magnitude;
+                    int steps = Mathf.CeilToInt(distance / FloorSafety.Step);
+                    for (int j = 1; j <= steps; j++)
+                    {
+                        float fraction = (float)j / steps;
+                        if (!Low(Vector3.Lerp(last, end, fraction), floorY, out RaycastHit low))
+                        {
+                            caps.Add(new HeadroomSample(along + distance * fraction, float.NegativeInfinity));
+                            return caps;
+                        }
+                        floorY = low.point.y;
+                        caps.Add(new HeadroomSample(along + distance * fraction, CapAt(low, radius, height, limits, ref names, ref prior)));
+                    }
+                    along += distance;
+                    last = end;
+                }
+            }
+            catch (Exception e) { Main.Log("Headroom sampling unavailable: " + e.Message); }
+            return caps;
+        }
+
+        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, ref AirColumn? prior)
+        {
+            if (Contact(low.point, low.point.y + limits.Maximum + height + 2f, out float lift) != null) return float.NegativeInfinity;
+            AirColumn next = Column(low, low.point.y + lift + limits.Maximum + height, radius, ref names);
+            Clearance clearance = RoomBook.Reviewed.Check(prior ?? next, next, radius);
+            prior = next;
+            float air = clearance.Limit == AirspaceLimit.Invalid ? float.NegativeInfinity
+                : float.IsPositiveInfinity(clearance.Remaining) ? limits.Maximum : limits.Maximum + clearance.Remaining;
+            // The first solid surface above the body at its lowest hover (initial overlaps are left to the full sweep).
+            float bottom = low.point.y + lift + radius + 0.05f;
+            int n = Physics.SphereCastNonAlloc(new Vector3(low.point.x, bottom, low.point.z), radius, Vector3.up, sweep,
+                limits.Maximum + height, Solid, QueryTriggerInteraction.Ignore);
+            float overhead = float.PositiveInfinity;
+            for (int k = 0; k < n; k++)
+                if (sweep[k].distance > 0f && Obstacle(sweep[k].collider)) overhead = Mathf.Min(overhead, sweep[k].distance);
+            float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead + radius - (low.point.y + lift) - height;
+            return Mathf.Min(air, physical) - Headroom.Margin;
+        }
+
         internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
-            Trajectory travel = null, int piece = 0, bool held = false)
+            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null)
         {
             try
             {
@@ -224,7 +315,8 @@ namespace KingmakerFlight.Native
                         Vector3 point = Vector3.Lerp(last, end, fraction);
                         if (!Low(point, floorY, out RaycastHit low)) return FloorSafety.Missing;
                         floorY = low.point.y;
-                        float altitude = travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
+                        float altitude = planned != null ? planned.AltitudeAt(along + distance * fraction)
+                            : travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
                             : travel.Forecast(piece, point.x, point.z, from, held);
                         string refusal = Inspect(low, altitude);
                         if (refusal != null) return refusal;

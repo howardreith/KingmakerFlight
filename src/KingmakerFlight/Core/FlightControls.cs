@@ -89,6 +89,12 @@ namespace KingmakerFlight.Core
         public Func<IFlightBody, FlightQuote, ControlContext, ControlResult> BeginMotion;
         public float OutstandingMetres;
 
+        /// <summary>
+        /// Sprint 16 (owner item 10): the headroom over the flyer's own support, when known. A climb step stops at its cap
+        /// instead of being refused by the clearance sweep.
+        /// </summary>
+        public Headroom Headroom;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -322,14 +328,17 @@ namespace KingmakerFlight.Core
                 return ChangeTo(body, TakeoffAltitude, context);
             }
 
+            float maximum = context.Headroom.Limits(Controller.Limits).Maximum;
             float target = command == FlightCommand.Ascend
-                ? Math.Min(current.Value + Step, Controller.Limits.Maximum)
+                ? Math.Min(current.Value + Step, maximum)
                 : Math.Max(current.Value - Step, Controller.Limits.Minimum);
-            if (target == current.Value)
+            if (command == FlightCommand.Ascend && target <= current.Value)
             {
-                string limit = command == FlightCommand.Ascend ? "already at the maximum altitude" : "already at the minimum altitude; land instead";
-                return Result(limit);
+                return Result(maximum < Controller.Limits.Maximum
+                    ? "already at the " + context.Headroom.Reason + " (" + maximum.ToString("0.00") + " m)"
+                    : "already at the maximum altitude");
             }
+            if (target == current.Value) return Result("already at the minimum altitude; land instead");
 
             return ChangeTo(body, target, context);
         }

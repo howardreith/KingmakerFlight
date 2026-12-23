@@ -1239,6 +1239,8 @@ namespace KingmakerFlight.Native
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
                 PilotClimbGate = !preview && FlightPilot.SettledDepth == 0 && PilotAppliesTo(unit, mode) ? GateFor(unit) : null,
+                // The one headroom decision over the flyer's own support (owner item 10).
+                Headroom = unit == null || !IsHeldAirborne(unit) ? Headroom.Unknown : FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * (OwnedAltitude(unit) ?? 0f)),
             };
         }
 

@@ -129,7 +129,8 @@ namespace KingmakerFlight.Native
                 float current = FlightApi.OwnedAltitude(unit).Value;
                 var plan = edit.ForMember(current, FlightApi.FlightSerialOf(unit), FlightApi.SourcedFlightOf(unit), CurrentTurn());
                 var state = BuildAim(unit, slot.Ground, plan, false);
-                state.Target = plan.Height;
+                // Each member within the headroom over its own slot (owner item 10).
+                state.Target = FloorProbe.HeadroomAt(unit, state.Ground).Clamp(plan.Height);
                 state.CommitRequested = true;
                 state.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 slot.Order = state;
@@ -225,7 +226,7 @@ namespace KingmakerFlight.Native
                     else
                     {
                         RetireCourse(unit);
-                        LaunchCourse(unit, state.Route, state.Ground, state.Target, from, quote, slot);
+                        LaunchCourse(unit, state.Route, state.Ground, quote.Passage != null ? quote.ToHeight : state.Target, from, quote, slot);
                     }
                     OrdersCommitted++;
                     if (!slotMarkers.TryGetValue(pair.Key, out var marker)) slotMarkers[pair.Key] = marker = FormationMarker();

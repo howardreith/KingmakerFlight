@@ -131,18 +131,27 @@ namespace KingmakerFlight.Native
             recoveryPointer = input.Pointer;
             Clear(null);
         }
-        // The room book is a cheap upper bound. A route still needs a full physical sweep.
-        private static AltitudeLimits EndpointLimits(UnitEntityData unit, Vector3 ground)
+        // The one headroom decision (owner item 10). A route still needs a full physical sweep.
+        private static AltitudeLimits EndpointLimits(UnitEntityData unit, Vector3 ground) => HeadroomOf(unit, ground).Limits(Main.Limits);
+
+        // One reading per aim and support point: the label, the drag, the handoff and the commit use the same answer.
+        private static Headroom HeadroomOf(UnitEntityData unit, Vector3 ground)
         {
-            var limits = Main.Limits;
-            if (unit.View == null) return limits;
-            float radius = unit.Corpulence;
-            float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
-            var column = FloorProbe.InspectColumn(ground, ground.y + body + limits.Maximum, radius);
-            float highest = limits.Maximum + column.Remaining;
-            return highest >= limits.Minimum && highest < limits.Maximum
-                ? new AltitudeLimits(limits.Minimum, highest) : limits;
+            var state = aim;
+            if (state != null && ReferenceEquals(state.Unit, unit) && state.HeadroomRead && (state.HeadroomAt - ground).sqrMagnitude < .0001f) return state.Headroom;
+            Headroom room = FloorProbe.HeadroomAt(unit, ground);
+            if (state != null && ReferenceEquals(state.Unit, unit))
+            {
+                state.Headroom = room;
+                state.HeadroomAt = ground;
+                state.HeadroomRead = true;
+            }
+            return room;
         }
+
+        // The aim's target height within the headroom over its endpoint: a level click at a height the endpoint cannot
+        // hold becomes a priced descent to the cap instead of a refusal.
+        private static float WithinHeadroom(AimState state, float target) => HeadroomOf(state.Unit, state.Ground).Clamp(target);
 
 
         // Native Tick resolves the press, drag duration, selection rectangle, UI and button-up.
@@ -313,7 +322,7 @@ namespace KingmakerFlight.Native
             // pin retains its original hit, even if the old course moves away.
             if (plan.OverFlyer) aim.SnappedPoint = aim.DestinationPoint = foot;
             if (aim.VerticalOnly) aim.Ground = foot;
-            float target = plan.Explicit ? plan.Height : height;
+            float target = WithinHeadroom(aim, plan.Explicit ? plan.Height : height);
             bool changedHeight = target != aim.Target && (plan.Explicit || MovingOwner(aim) == null);
             if (changedHeight || ((input.Pointer - aim.Pointer).sqrMagnitude > 0.01f && !anchored))
             {
@@ -385,7 +394,7 @@ namespace KingmakerFlight.Native
                         state.Route = new List<Vector3>(state.ShownRoute);
                     if (state.Route != null) FollowFlyer(state);
                 }
-                state.Target = state.Destination.AtHandoff(from);
+                state.Target = WithinHeadroom(state, state.Destination.AtHandoff(from));
                 state.CommitRequested = false;
                 state.Quote = Quote(from);
                 bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;

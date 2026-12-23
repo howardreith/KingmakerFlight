@@ -44,6 +44,17 @@ namespace KingmakerFlight.Core
         public const string Blocked = "there is not enough clearance for the flyer";
         public const string Unknown = "higher airspace is unverified indoors. Try a low hover";
 
+        /// <summary>Sprint 16: a low passage on the route where even the minimum hover does not fit.</summary>
+        public const string LandFirst = "even the lowest hover does not fit through the passage; land before it and walk through";
+
+        /// <summary>
+        /// Sprint 16 (owner item 9): a refusal that a lower flight could avoid (headroom, a low opening or an obstruction at
+        /// the body's height), as opposed to a missing floor or a different floor.
+        /// </summary>
+        public static bool HeightBound(string refusal) =>
+            refusal == Unknown || refusal == Blocked || (refusal != null && (refusal.StartsWith("too high for", StringComparison.Ordinal)
+                || refusal.StartsWith("too little clearance", StringComparison.Ordinal)));
+
         public static string Support(float previous, float? floor, float? placement, float? sphereLift)
         {
             if (!floor.HasValue || !(Math.Abs(floor.Value - previous) <= Rise)

@@ -477,6 +477,16 @@ namespace KingmakerFlight.Native
             /// <summary>Where the pointer was when this level preview started; it keeps its floor point near there (DestinationPlan.KeepsDrawnPoint).</summary>
             public Vector2 AnchorPointer;
             public bool Anchored;
+
+            /// <summary>The headroom over the support point it was read for (FlightAim.HeadroomOf).</summary>
+            public Headroom Headroom;
+            public Vector3 HeadroomAt;
+            public bool HeadroomRead;
+
+            /// <summary>The passage decision for a route, height and request (FlightAim.Passage).</summary>
+            public PassagePlan PassagePlan;
+            public List<Vector3> PassageRoute;
+            public float PassageFrom, PassageTarget;
             public int Refreshes;
             public object DrawnOwner, ApprovedOwner;
             public float DrawnMovement, ApprovedMovement;
@@ -571,12 +581,21 @@ namespace KingmakerFlight.Native
         // The label: the order's quote and, under the pilot, what the end of the turn would need after it.
         private static string LabelText(AimState state)
         {
+            // A target held at the headroom cap says so quietly instead of turning red (owner item 10).
+            string room = state.Destination != null ? HeadroomOf(state.Unit, state.Ground).Label(state.Target) : null;
             if (QuietPreview(state) || (!state.Pad && state.Mode == CombatMode.OutOfCombat && (state.Quote.Allowed || state.Quote.Unsettled)))
-                return state.Destination?.Explicit == true ? state.Target.ToString("0.00") + " m" : "";
+                return room ?? (state.Destination?.Explicit == true ? state.Target.ToString("0.00") + " m" : "");
+            if (room != null) return room + "\n" + LabelBody(state);
+            return LabelBody(state);
+        }
+
+        private static string LabelBody(AimState state)
+        {
             if (state.Pad && state.Quote.Refusal == AimPlan.NothingToDo)
                 return state.Target.ToString("0.0") + " m · current height · D-pad up/down to adjust";
             string projection = AimPlan.ProjectionText(state.Quote);
-            return AimPlan.Label(state.Quote, state.Destination != null) + (projection == null ? "" : "\n" + projection);
+            return AimPlan.Label(state.Quote, state.Destination != null) + (state.Quote.Passage == null ? "" : "\n" + state.Quote.Passage)
+                + (projection == null ? "" : "\n" + projection);
         }
 
         /// <summary>The widest the endpoint label is drawn (pixels); longer text wraps within it and the screen.</summary>
@@ -714,7 +733,7 @@ namespace KingmakerFlight.Native
             if (aim.CommitRequested)
             {
                 if (aim.Destination != null)
-                    aim.Target = aim.Destination.AtHandoff(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    aim.Target = WithinHeadroom(aim, aim.Destination.AtHandoff(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight));
                 aim.CommitRequested = false;
                 if (aim.Route == null || !SameApprovedPath(aim))
                 {
@@ -1417,14 +1436,36 @@ namespace KingmakerFlight.Native
             // the returned route immediately before any roll or first dispatch.
             if (other == null && PilotRules.CheckStep(pilot != null, state.Destination != null, state.VerticalOnly))
                 other = FlightPilot.StepRefusal(state.Unit);
+            float target = state.Target;
+            PassagePlan passage = default(PassagePlan);
             if (other == null && (state.VerticalOnly || state.Route != null))
             {
                 var body = FloorGuard.Body(state.Unit);
                 other = body == null ? FloorSafety.Missing
                     : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route);
+                // A straight height change that a low passage refuses is planned through it instead (owner item 9).
+                if (body != null && other != null && !state.VerticalOnly && FloorSafety.HeightBound(other))
+                {
+                    passage = Passage(state, body, from);
+                    if (passage.Lowered)
+                    {
+                        var travel = new Trajectory(Points(state.Route), from, passage.Target, passage.ReachBy);
+                        string planned = FloorProbe.Route(body, from, passage.Target, state.Route, planned: travel);
+                        if (planned == null) { other = null; target = passage.Target; }
+                        else passage = default(PassagePlan);
+                    }
+                    else if (passage.NeedsLanding) other = passage.Refusal ?? FloorSafety.LandFirst;
+                    else if (passage.Refusal != null) other = passage.Refusal;
+                }
             }
-            AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
+            if (pilot != null && target != state.Target) pilot = PilotCost(state, from, mode, ownTurn, target);
+            AimQuote quote = AimPlan.Quote(from, target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null, FlightApi.RatesOf(state.Unit));
+            if (passage.Lowered && quote.Allowed)
+            {
+                quote.ReachByMetres = passage.ReachBy;
+                quote.Passage = PassagePlanner.Notice(state.Unit.CharacterName, passage, "low passage");
+            }
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
             if (pilot != null) FlightPilot.ProjectInto(state.Unit, ref quote);
             quote.Terms = FlightApi.OrderTerms(state.Unit);
@@ -1436,7 +1477,22 @@ namespace KingmakerFlight.Native
         /// not the flyer's own turn-based turn, or a source without a qualified or profiled maneuverability profile. Bends
         /// are measured on the accepted route, from the heading the flyer arrived with this turn.
         /// </summary>
-        private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn)
+        // One passage decision per route, height and request (sampling the route's headroom is a sweep of its own).
+        private static PassagePlan Passage(AimState state, UnitFlightBody body, float from)
+        {
+            if (state.PassageRoute != null && ReferenceEquals(state.PassageRoute, state.Route) && Math.Abs(state.PassageFrom - from) < .005f
+                && Math.Abs(state.PassageTarget - state.Target) < .001f) return state.PassagePlan;
+            List<HeadroomSample> caps = FloorProbe.CapsAlong(body, state.Route);
+            state.PassagePlan = PassagePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres, state.Unit.Corpulence + .3f);
+            state.PassageRoute = state.Route;
+            state.PassageFrom = from;
+            state.PassageTarget = state.Target;
+            return state.PassagePlan;
+        }
+
+        private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn) => PilotCost(state, from, mode, ownTurn, state.Target);
+
+        private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn, float target)
         {
             if (!FlightApi.PilotEnabled || mode != CombatMode.TurnBased || !ownTurn) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
@@ -1446,7 +1502,7 @@ namespace KingmakerFlight.Native
             BendPlan plan = state.VerticalOnly || state.Route == null || state.RouteProblem != null
                 ? new BendPlan(null, null, 0f)
                 : PilotRules.Plan(Points(state.Route), heading ? travel.HeadingX : (float?)null, heading ? travel.HeadingZ : (float?)null, travel?.Prior, travel?.MetresSincePrior ?? 0f);
-            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, plan, profile.Rates.DescentShare);
+            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, target, plan, profile.Rates.DescentShare);
         }
 
         /// <summary>Why the aim no longer applies (the preview is cleared), or null.</summary>
@@ -1714,7 +1770,8 @@ namespace KingmakerFlight.Native
 
             List<Vector3> route = state.Route == null ? null : new List<Vector3>(state.Route);
             Vector3 destination = state.Ground;
-            float target = state.Target;
+            // A passage lowers the order to the height its quote was approved at (owner item 9).
+            float target = quote.Passage != null ? quote.ToHeight : state.Target;
             // The order's one Fly check, at its commitment, against its highest DC: on a failure the order is not carried out
             // (the flyer stays as it was, nothing is charged) and its maneuvers cannot be tried again this turn.
             if (quote.Pilot?.CheckDc != null)
@@ -1764,6 +1821,11 @@ namespace KingmakerFlight.Native
             }
 
             OrdersCommitted++;
+            if (quote.Passage != null)
+            {
+                FlightCombatLog.Write(quote.Passage);
+                outcome += " " + quote.Passage;
+            }
             if (state.Destination != null && !state.Pad)
             {
                 // Keep the confirmation alone until the player actually aims again.
@@ -1802,7 +1864,8 @@ namespace KingmakerFlight.Native
                     flight.GlideRemainingAtApproval = quotedRemainingSeconds;
                     flight.GlideSpeedAtApproval = quotedSpeed;
                 }
-                flight.Travel = new Trajectory(Points(route ?? new List<Vector3> { unit.Position, destination }), from, target);
+                flight.Travel = new Trajectory(Points(route ?? new List<Vector3> { unit.Position, destination }), from, target,
+                    quote.ReachByMetres ?? float.PositiveInfinity);
                 flight.Glide.Observe(1, unit.Position.x, unit.Position.z, false);
             }
             LastCommittedRoute = route?.ToArray();

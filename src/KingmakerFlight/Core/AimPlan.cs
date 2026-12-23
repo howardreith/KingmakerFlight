@@ -244,6 +244,13 @@ namespace KingmakerFlight.Core
         public float FromHeight;
         public float ToHeight;
 
+        /// <summary>
+        /// Sprint 16 (owner item 9): when the order was lowered for a low passage, how far along the route its height change is
+        /// complete, and the notice it leaves; null when it flies its own straight height change.
+        /// </summary>
+        public float? ReachByMetres;
+        public string Passage;
+
         /// <summary>The native ground route's horizontal length in metres (0 for a vertical-only order).</summary>
         public float RouteMetres;
 
