@@ -68,12 +68,20 @@ namespace KingmakerFlight.RuntimeHarness
             // 1 · The pictured start (exploration): already in the doorway at 0.5 m, a level order into the back room.
             var pictured = new JObject();
             record["pictured"] = pictured;
-            // The doorway itself is too low to take off in: just outside it, on the common-room side, within its low band.
-            Vector3 outside = doorway + (doorSide - doorway).normalized * .8f;
-            if (Beneath(outside, doorway.y, out RaycastHit outsideHit)) outside = outsideHit.point;
-            yield return WorldStart(a, outside, "pictured");
-            Outcome(a, "ascend", pictured, "takeoff");
-            yield return Seconds(1.5f);
+            // The doorway itself is too low to take off in: the nearest point outside it, on the common-room side, where a
+            // takeoff is allowed (the distance is recorded).
+            var tries = new JArray();
+            pictured["tries"] = tries;
+            foreach (float d in new[] { .8f, 1.2f, 1.6f, 2f, 2.5f })
+            {
+                Vector3 outside = doorway + (doorSide - doorway).normalized * d;
+                if (Beneath(outside, doorway.y, out RaycastHit outsideHit)) outside = outsideHit.point;
+                yield return WorldStart(a, outside, "pictured");
+                var up = Outcome(a, "ascend");
+                tries.Add(d + ": " + (up?.Accepted == true ? "ok" : up?.Refusal));
+                yield return Seconds(1.5f);
+                if (product.OwnedAltitude(a).HasValue) { pictured["fromDoorway"] = d; break; }
+            }
             pictured["height"] = product.OwnedAltitude(a);
             yield return PlaytestPassageClick(a, input, backRoom, null, pictured);
             Check("passage pictured: a flyer already standing in the low doorway is carried into the back room instead of refused",
@@ -195,6 +203,13 @@ namespace KingmakerFlight.RuntimeHarness
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, r, 0, false, false);
                 yield return Frames(3);
                 input.Ctrl = false;
+                // A redirect whose price changed asks for one more confirmation (the destination controls' rule).
+                yield return Seconds(.4f);
+                if ((product.PlayerMessage ?? "").Contains("click again"))
+                {
+                    Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, r, 0, false, false);
+                    row["confirmedAgain"] = true;
+                }
                 point = r;
             }
             yield return PlaytestSettle(a, 20f);

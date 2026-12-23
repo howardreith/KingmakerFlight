@@ -461,7 +461,7 @@ namespace KingmakerFlight.Native
         {
             if (pending?.Unit == null || pending.Move == null || !pending.Move.IsFinished) return false;
             if (pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count - 1) return false;
-            return (pending.Unit.Position - pending.Destination).To2D().magnitude <= 0.15f;
+            return (pending.Unit.Position - pending.Destination).To2D().magnitude <= pending.ArrivalRadius;
         }
 
         // Stop can precede the next Flight poll, even during an ordinary climb. Close the walk account before the
@@ -1871,6 +1871,9 @@ namespace KingmakerFlight.Native
             /// <summary>Its move had finished at its last point when another command was run for the unit (an arrival).</summary>
             public bool ReachedBeforeOther;
 
+            /// <summary>How close to its last point the move must end to have arrived (0.15 m; wider before a planned landing).</summary>
+            public float ArrivalRadius = 0.15f;
+
             /// <summary>The speed a real-time leg is held to (its route paced to its price), while it lasts; null when unpaced.</summary>
             public float? PacedSpeed;
 
@@ -2620,7 +2623,7 @@ namespace KingmakerFlight.Native
             // airborne forced-path move that arrived 4 cm from its point with Interrupt). A stop or a newer order is not an
             // arrival wherever it happens: those ended the order above (Cancelled), before this point.
             bool replaced = !pending.ReachedBeforeOther && pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
-            bool arrived = pending.Move != null && off <= 0.15f && !replaced;
+            bool arrived = pending.Move != null && off <= pending.ArrivalRadius && !replaced;
             if (!arrived || !sameFlight)
             {
                 if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
@@ -3498,6 +3501,8 @@ namespace KingmakerFlight.Native
                     LaunchCourse(unit, piece, piece[piece.Count - 1], stage.ToHeight, height ?? stage.FromHeight, run.Quotes[run.Stage], null);
                     if (!legs.TryGetValue(unit.UniqueId, out PendingLeg leg)) return "the flight of the course could not start";
                     leg.Quiet = true;
+                    if (run.Stage + 1 < run.Plan.Stages.Count && run.Plan.Stages[run.Stage + 1].Step == CourseStep.Land)
+                        leg.ArrivalRadius = CourseRules.LandingApproachMetres;
                     run.Leg = leg;
                     return null;
                 }

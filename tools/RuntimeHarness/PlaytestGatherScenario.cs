@@ -76,9 +76,13 @@ namespace KingmakerFlight.RuntimeHarness
             record["climbA"] = product.TrySetAltitude(a, 1.1f);
             record["climbB"] = product.TrySetAltitude(b, .9f);
             yield return Seconds(3f);
-            bool setup = exit != null && walker != null && ReachedStep(a, 1.1f) && ReachedStep(b, .9f) && product.OwnedAltitude(walker) == null
+            // A second flyer only where the game lets the character be flown (in the capital tavern companions and recruits
+            // are not directly controllable): recorded, not required.
+            bool second = product.OwnedAltitude(b).HasValue;
+            record["secondFlyer"] = second;
+            bool setup = exit != null && walker != null && ReachedStep(a, 1.1f) && product.OwnedAltitude(walker) == null
                 && !product.DestinationControls && !product.PilotEnabled;
-            Check("gather setup: two Wings flyers at 1.1 m and 0.9 m and a walker on defaults in the tavern, its street exit in reach", setup, record);
+            Check("gather setup: a Wings flyer at 1.1 m (and a second at 0.9 m where the game allows it) and a walker on defaults in the tavern, a local exit in reach", setup, record);
             if (!setup) yield break;
             Vector3 exitPoint = ObstacleAnalyzer.GetDeepNavmeshPoint(exit.transform.position, 1.5f);
             var party = new[] { a, b, walker };
@@ -124,7 +128,7 @@ namespace KingmakerFlight.RuntimeHarness
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
             Check("gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
-                (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue, cancelled);
+                (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
             yield return Seconds(1f);
             record["reclimbA"] = product.TrySetAltitude(a, 1.1f);
             record["reclimbB"] = product.TrySetAltitude(b, .9f);
@@ -148,7 +152,7 @@ namespace KingmakerFlight.RuntimeHarness
                 samples.Add(new JArray(Math.Round(far, 2), product.OwnedAltitude(a), product.OwnedAltitude(b)));
                 // Low (or landed for a passage) before everyone is gathered (the game gathers within 6 m): the descent ran
                 // while converging.
-                if (far > 6.5f && (product.OwnedAltitude(a) ?? 0f) <= .51f && (product.OwnedAltitude(b) ?? 0f) <= .51f && lowWhileFar < 0f) lowWhileFar = far;
+                if (far > 6.5f && (product.OwnedAltitude(a) ?? 0f) <= .51f && (!second || (product.OwnedAltitude(b) ?? 0f) <= .51f) && lowWhileFar < 0f) lowWhileFar = far;
             }
             carried["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;
             carried["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;

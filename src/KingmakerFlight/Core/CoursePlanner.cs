@@ -254,6 +254,12 @@ namespace KingmakerFlight.Core
         /// <summary>A walk that finished this far from its point was stopped short.</summary>
         public const float WalkArrivalMetres = 0.35f;
 
+        /// <summary>
+        /// A flight stage that only brings the flyer to its landing has arrived within this distance of its point (the game
+        /// can end the move a little short beside the passage's jamb; the flyer lands where it is). Other flights: 0.15 m.
+        /// </summary>
+        public const float LandingApproachMetres = 0.35f;
+
         /// <summary>A landing still unfinished after this long (seconds) ends the course.</summary>
         public const float LandingSeconds = 8f;
 
