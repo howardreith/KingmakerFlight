@@ -8,7 +8,9 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UI.SettingsUI;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
+using Kingmaker.View;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -110,6 +112,11 @@ namespace KingmakerFlight.RuntimeHarness
             order["rest"] = (GroundOf(a) - p1).To2D().magnitude;
             order["height"] = product.OwnedAltitude(a);
             order["message"] = product.PlayerMessage;
+            // Pro review R10: what replaced the order, and who asked for it (the product's record of the newer command).
+            order["superseded"] = product.AimLastSuperseded;
+            order["replacing"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")
+                + (c is UnitMoveTo m ? " to " + m.Target.ToString("F2") + (m.CreatedByPlayer ? " player" : " game") : "")
+                + (c.AiAction != null ? " ai" : "")).Cast<object>().ToArray());
             Check("realtime order: a real-time order flies to its point at its height", (int)order["committed"] == 1 && (float)order["rest"] < .6f
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, order);
 
@@ -123,7 +130,8 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 q1 = b.Position - right * 4f;
             if (Physics.Raycast(q1 + Vector3.up * 3f, Vector3.down, out RaycastHit walkFloor, 6f, NativeProbe.GroundMask)) q1 = walkFloor.point;
             Vector3 walkStart = b.Position;
-            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, q1, 0, false, false);
+            // The move a player's click gives a walker (Flight's destination controls would read a click as the flyer's).
+            b.Commands.Run(new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(q1).clampedPosition, 0.3f) { CreatedByPlayer = true });
             var walkSamples = new JArray();
             for (float w = 0f; w < 6f; w += .25f)
             {
