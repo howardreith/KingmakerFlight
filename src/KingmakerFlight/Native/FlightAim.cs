@@ -2176,6 +2176,7 @@ namespace KingmakerFlight.Native
             {
                 // Keep the confirmation alone until the player actually aims again.
                 waitForIntent = waitAfterOrder = true;
+                waitTurn = CurrentTurn();
                 recoveryPointer = pointer;
             }
             // The click was Flight's and was acted on: the press of Ctrl it was made with, if it has been down ever since,
@@ -3382,6 +3383,12 @@ namespace KingmakerFlight.Native
                     break;
             }
             string judged = CourseRules.Judge(step, seen);
+            // A flight stage that ended without arriving: its leg's own last word says why (a floor stop, a mode change).
+            if (step == CourseStep.Fly && judged != null && judged != "next" && !seen.Replaced && !seen.TurnChanged && LastOrder != null)
+            {
+                string[] parts = LastOrder.Split(new[] { '|' }, 3);
+                if (parts.Length == 3 && !string.IsNullOrEmpty(parts[2])) judged += " (" + parts[2].TrimEnd('.') + ")";
+            }
             if (judged != "next") return judged;
             if (run.Stage + 1 >= run.Plan.Stages.Count) return "done";
             return NextStage(run);

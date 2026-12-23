@@ -68,7 +68,10 @@ namespace KingmakerFlight.RuntimeHarness
             // 1 · The pictured start (exploration): already in the doorway at 0.5 m, a level order into the back room.
             var pictured = new JObject();
             record["pictured"] = pictured;
-            yield return WorldStart(a, doorway, "pictured");
+            // The doorway itself is too low to take off in: just outside it, on the common-room side, within its low band.
+            Vector3 outside = doorway + (doorSide - doorway).normalized * .8f;
+            if (Beneath(outside, doorway.y, out RaycastHit outsideHit)) outside = outsideHit.point;
+            yield return WorldStart(a, outside, "pictured");
             Outcome(a, "ascend", pictured, "takeoff");
             yield return Seconds(1.5f);
             pictured["height"] = product.OwnedAltitude(a);
@@ -187,8 +190,11 @@ namespace KingmakerFlight.RuntimeHarness
                 input.Ground = r;
                 input.X = rs.x;
                 input.Y = rs.y;
+                input.Ctrl = true;
                 yield return Seconds(.6f);
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, r, 0, false, false);
+                yield return Frames(3);
+                input.Ctrl = false;
                 point = r;
             }
             yield return PlaytestSettle(a, 20f);

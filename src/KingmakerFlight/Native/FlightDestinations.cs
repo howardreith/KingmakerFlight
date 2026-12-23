@@ -24,6 +24,9 @@ namespace KingmakerFlight.Native
         // The wait was armed by an order Flight carried out (not by a cancel or an Escape): only such a wait ends by itself
         // once that order is over in turn-based combat (Pro review R19).
         private static bool waitAfterOrder;
+
+        // The turn the wait was armed in: on a later turn a still pointer previews again whatever armed it (owner item 6).
+        private static object waitTurn;
         private static Vector2 recoveryPointer;
         private static readonly HeightRepeat pageRepeat = new HeightRepeat();
         private static readonly DestinationPress enterPress = new DestinationPress();
@@ -135,7 +138,11 @@ namespace KingmakerFlight.Native
             pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
-            if (dismissed) waitAfterOrder = false;
+            if (dismissed)
+            {
+                waitAfterOrder = false;
+                waitTurn = CurrentTurn();
+            }
             recoveryPointer = input.Pointer;
             Clear(null);
         }
@@ -272,7 +279,7 @@ namespace KingmakerFlight.Native
             if (heldAfterConfirm && ctrlClick.Duplicate(ctrl, SelectionKey())) return false;
             // Once the confirmed turn-based order is over, a still pointer previews again: otherwise the first click after an
             // arrival always found no drawn offer and asked for another confirmation (owner item 6).
-            bool orderOver = waitAfterOrder && FlightInput.CurrentCombatMode() == CombatMode.TurnBased && aim == null
+            bool orderOver = (waitAfterOrder || !ReferenceEquals(CurrentTurn(), waitTurn)) && FlightInput.CurrentCombatMode() == CombatMode.TurnBased && aim == null
                 && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId) && !stagedRuns.ContainsKey(flyer.UniqueId);
             if (waitForIntent && !resolved && !pin && input.PageSteps == 0 && !orderOver
                 && (recoveryPointer - input.Pointer).sqrMagnitude <= DestinationPlan.RetargetPixels * DestinationPlan.RetargetPixels) return false;

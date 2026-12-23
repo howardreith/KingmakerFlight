@@ -44,19 +44,18 @@ namespace KingmakerFlight.RuntimeHarness
             var startPoint = new Vector3(site.X, site.Y, site.Z);
             if (Beneath(startPoint, site.Y, out RaycastHit startHit)) startPoint = startHit.point;
             yield return WorldStart(a, startPoint, "gather", false);
-            b.Position = ObstacleAnalyzer.GetNearestNode(startPoint + a.View.transform.right * 1.2f).clampedPosition;
             var wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
             if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
+            // The second flyer: a recruited, directly controllable character (a companion can arrive not directly controllable
+            // in the tavern); the companion walks.
+            UnitEntityData walker = b;
+            UnitEntityData recruit = null;
+            BlueprintUnit pregen = BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None).FirstOrDefault(p => p.name.IndexOf("Fighter", StringComparison.Ordinal) >= 0)
+                ?? BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None).FirstOrDefault();
+            if (pregen != null) yield return RecruitBody(pregen, a, a.Position + a.View.transform.right * 1.5f, u => recruit = u, record, "flyer2");
+            if (recruit != null) b = recruit;
             var wingsB = GrantWingsAbility(b, DiagnoseWings[1][2], "B");
             if (wingsB != null && !wingsB.IsOn) wingsB.IsOn = true;
-            // The walker: a third party member, recruited when the fixture has none.
-            UnitEntityData walker = Game.Instance.Player.Party.FirstOrDefault(u => u != a && u != b && u.View != null);
-            if (walker == null)
-            {
-                BlueprintUnit pregen = BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None).FirstOrDefault(p => p.name.IndexOf("Fighter", StringComparison.Ordinal) >= 0)
-                    ?? BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None).FirstOrDefault();
-                if (pregen != null) yield return RecruitBody(pregen, a, a.Position + a.View.transform.right * 3f, u => walker = u, record, "walker");
-            }
             var transitions = UnityEngine.Object.FindObjectsOfType<AreaTransition>()
                 .Where(t => t != null && t.gameObject.activeInHierarchy && t.AreaEnterPoint != null).ToList();
             record["exits"] = new JArray(transitions.Select(t => t.name + " -> " + t.AreaEnterPoint.Area?.name + " at " + t.transform.position.ToString("F1")).Cast<object>().ToArray());

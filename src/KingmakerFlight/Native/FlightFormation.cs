@@ -128,6 +128,7 @@ namespace KingmakerFlight.Native
             Clear(null);
             heldAfterConfirm = lastModifier;
             waitForIntent = waitAfterOrder = true;
+            waitTurn = CurrentTurn();
             recoveryPointer = pointer;
             foreach (var slot in group)
             {
