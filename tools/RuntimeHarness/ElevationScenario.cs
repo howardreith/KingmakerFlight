@@ -129,7 +129,8 @@ namespace KingmakerFlight.RuntimeHarness
                 || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
                 || request.Scenario.StartsWith("s15-mass-", StringComparison.Ordinal)
                 || request.Scenario == "s15-pose-open" || request.Scenario == "s15-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
-                || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write" || PlaytestSpellScenario(request.Scenario))
+                || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write" || PlaytestSpellScenario(request.Scenario)
+                || request.Scenario == "s16-configs-open")
                 ChooseSpellFlight();
             if (MassSave || HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
@@ -573,6 +574,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario.StartsWith("s15-mass", StringComparison.Ordinal))
             {
                 yield return SharedCast(flyer, ally, scenario == "s15-mass-baseline", scenario == "s15-mass-dispel");
+                yield break;
+            }
+
+            if (scenario == "s16-configs")
+            {
+                yield return PlaytestConfigs(flyer, ally);
                 yield break;
             }
 
