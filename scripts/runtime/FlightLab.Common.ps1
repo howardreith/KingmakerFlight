@@ -4597,11 +4597,12 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             if ($lines[0] -lt 3 -or $lines[1] -ne 2 -or $lines[2] -lt 3 -or $lines[3] -ne 0 -or $lines[4] -ne 0 -or
                 [math]::Abs($lines[9]-$lines[6]-.45) -ge .001) { throw 'wrong native marker count or altitude' }
         }
-        foreach ($axis in 0..2) {
+        # The line marker's own geometry (before Sprint 16's game indicator replaced it at the endpoint).
+        if ($null -eq $clover) { foreach ($axis in 0..2) {
             if ([math]::Abs($lines[5+$axis]-$lines[11+$axis]) -ge .001 -or
                 [math]::Abs($lines[8+$axis]-$lines[14+$axis]) -ge .001 -or
                 ($axis -ne 1 -and [math]::Abs($lines[5+$axis]-$lines[8+$axis]) -ge .001)) { throw 'displaced marker' }
-        }
+        } }
         foreach ($key in 'red','pendingCaptions','sweepSearches','afterPause','ordersDuringDrag','pointerTicksSuppressed') {
             if ((Read-FlightNumber $Record $key) -ne 0) { throw "unexpected $key" }
         }
