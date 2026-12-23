@@ -207,6 +207,13 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Seconds(2);
 
+            if (request.Scenario == "s16-passage-turn" || request.Scenario == "s16-passage-turn-off")
+            {
+                passagePilot = request.Scenario == "s16-passage-turn";
+                yield return PlaytestPassageTurn(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s16-gather")
             {
                 yield return PlaytestGather(flyer, ally);

@@ -5982,6 +5982,18 @@ $script:RequiredChecks = @{
         'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
         'realtime modes:' = 1; 'realtime exit:' = 1
     }
+    's16-passage-turn' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1
+    }
+    's16-passage-turn-off' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1
+    }
     's16-gather' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1

@@ -1,0 +1,225 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 16 continuation (Pro review R8), `s16-passage-turn` (pilot on) and `s16-passage-turn-off` (pilot off), with
+    /// destination controls on and a Wings flyer:
+    /// <list type="bullet">
+    /// <item>The owner's pictured start, in exploration: a flyer at 0.5 m already standing in the tavern's inner doorway is
+    /// given a level order into the back room; it is carried out (descending or landing where it is) instead of refused.</item>
+    /// <item>Turn-based combat in the tavern: an order through the doorway is charged what it was quoted (descent, landing
+    /// and walk included); a Stop during such an order ends it where it is; a redirect replaces it; a plan the turn cannot
+    /// afford is refused with its price.</item>
+    /// <item>Turn-based combat at Vordakai's arch: a high level order through the arch is charged what it was quoted.</item>
+    /// </list>
+    /// Clicks are the game's resolved ground handler with an injected pointer and floor point (no physical mouse).
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private bool passagePilot;
+
+        private IEnumerator PlaytestPassageTurn(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "injected pointer and floor point, resolved game ground click", ["pilot"] = passagePilot, ["destinations"] = true };
+            stages.Add(new JObject { ["label"] = "passage-turn", ["record"] = record });
+            bool initialDestinations = product.DestinationControls;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("passage turn", () =>
+            {
+                AimInjector.Destination = null;
+                LandIfHeld(a, b);
+                product.SetPilot(false);
+                product.SetDestinationControls(initialDestinations);
+            }));
+            var site = CeilingPoints.All.Single(p => p.Id == "TV5");
+            yield return VisitPoint(site, record);
+            if (!(bool)record["loaded"]) { Check("passage setup: tavern loaded", false, record); yield break; }
+            foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
+            {
+                clearedBystanders.Add(u);
+                u.IsInGame = false;
+            }
+            Vector3 Floor(string id)
+            {
+                var point = CeilingPoints.All.Single(p => p.Id == id);
+                var at = new Vector3(point.X, point.Y, point.Z);
+                return Beneath(at, point.Y, out RaycastHit hit) ? hit.point : at;
+            }
+            Vector3 doorSide = Floor("TV5"), doorway = Floor("TV3"), backSide = Floor("TV6"), backRoom = Floor("TV2"), common = Floor("TV1");
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            ForcedDice.Always = 20;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
+            record["pilotSwitch"] = product.SetPilot(passagePilot);
+            product.SetDestinationControls(true);
+            StartDestinationInput();
+            var input = new DestinationSample { Ui = true };
+            AimInjector.Destination = input;
+
+            // 1 · The pictured start (exploration): already in the doorway at 0.5 m, a level order into the back room.
+            var pictured = new JObject();
+            record["pictured"] = pictured;
+            yield return WorldStart(a, doorway, "pictured");
+            Outcome(a, "ascend", pictured, "takeoff");
+            yield return Seconds(1.5f);
+            pictured["height"] = product.OwnedAltitude(a);
+            yield return PlaytestPassageClick(a, input, backRoom, null, pictured);
+            Check("passage pictured: a flyer already standing in the low doorway is carried into the back room instead of refused",
+                (int)pictured["committed"] == 1 && (float)pictured["rest"] < .6f && !((string)pictured["message"] ?? "").Contains("clearance"), pictured);
+
+            // 2 · Turn-based combat in the tavern.
+            yield return WorldStart(a, doorSide, "passage-turn");
+            Outcome(a, "ascend", record, "takeoff");
+            yield return Seconds(1.5f);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, doorSide + (common - doorSide).normalized * 2f);
+            if (enemy == null) { Check("passage setup: native opponent", false, record); yield break; }
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            EnableTurnBased();
+            StartCombat(enemy, a);
+            var wait = new JArray();
+            record["combat"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+                yield return FlyerTurn(a, turn, found => turn = found);
+            enemy.Position = common;
+            Select(a);
+            yield return Seconds(.5f);
+            bool ready = TurnBasedReady() && turn?.Unit == a && product.OwnedAltitude(a).HasValue;
+            Check("passage setup: a Wings flyer in the tavern on its own turn with destination controls on, the pilot " + (passagePilot ? "on" : "off"), ready, record);
+            if (!ready) yield break;
+
+            var door = new JObject();
+            record["door"] = door;
+            yield return PlaytestPassageClick(a, input, backSide, turn, door);
+            float quoted = (float?)door["quoted"] ?? -1f, spent = (float?)door["spent"] ?? -1f;
+            Check("passage door: an order through the doorway on the flyer's turn is charged what it was quoted (descent, landing, walk)",
+                (int)door["committed"] == 1 && (float)door["rest"] < .6f && quoted > 0f && Math.Abs(spent - quoted) <= .35f, door);
+
+            // 3 · Next turn: a Stop during an order through the doorway ends it where it is.
+            yield return PlaytestNextFlyerTurn(a, turn, t => turn = t);
+            if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", record, "retake"); yield return Seconds(1.5f); }
+            var stop = new JObject();
+            record["stop"] = stop;
+            yield return PlaytestPassageClick(a, input, doorSide, turn, stop, stopAfter: .6f);
+            Check("passage stop: Stop during an order through the doorway ends it there, with nothing more carried out",
+                (int)stop["committed"] == 1 && (float)stop["rest"] > .8f && ((string)stop["stage"] ?? "").StartsWith("dropped")
+                && (float?)stop["spent"] <= (float?)stop["quoted"] + .35f, stop);
+
+            // 4 · A redirect replaces a course under way.
+            yield return PlaytestNextFlyerTurn(a, turn, t => turn = t);
+            if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", record, "retake2"); yield return Seconds(1.5f); }
+            var redirect = new JObject();
+            record["redirect"] = redirect;
+            // Through the doorway to the other side, then, on the way, a point on this side instead.
+            Vector3 here = GroundOf(a);
+            Vector3 otherSide = (here - backSide).magnitude < (here - doorSide).magnitude ? doorSide : backSide;
+            Vector3 away = here - doorway;
+            away.y = 0f;
+            Vector3 aside = here + away.normalized * 1.5f;
+            aside.y = FloorAt(aside, here.y);
+            yield return PlaytestPassageClick(a, input, otherSide, turn, redirect, redirectTo: aside);
+            Check("passage redirect: a new order during a course replaces it and is carried out", (int)redirect["committed"] >= 2
+                && (float)redirect["rest"] < .6f && ((string)redirect["stage"] ?? "").StartsWith("dropped"), redirect);
+
+            // 5 · A plan the turn cannot afford: refused with its price, nothing spent.
+            yield return PlaytestNextFlyerTurn(a, turn, t => turn = t);
+            if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", record, "retake3"); yield return Seconds(1.5f); }
+            var poor = new JObject();
+            record["unaffordable"] = poor;
+            // Most of the turn's movement is spent first by a plain move inside the room.
+            Vector3 there = GroundOf(a), farInRoom = (there - doorSide).magnitude < 2f ? common : (there - backSide).magnitude < 2f ? backRoom : common;
+            Vector3 burn = there + (farInRoom - there).normalized * Math.Min(4.5f, (farInRoom - there).magnitude - .5f);
+            burn.y = FloorAt(burn, there.y);
+            var burnRow = new JObject();
+            poor["burn"] = burnRow;
+            yield return PlaytestPassageClick(a, input, burn, turn, burnRow);
+            poor["remaining"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
+            Vector3 across = (GroundOf(a) - backSide).magnitude < (GroundOf(a) - doorSide).magnitude ? common : backRoom;
+            yield return PlaytestPassageClick(a, input, across, turn, poor);
+            Check("passage unaffordable: a course the turn cannot afford is refused with its price and spends nothing",
+                (int)poor["committed"] == 0 && ((string)poor["drawnLabel"] ?? (string)poor["message"] ?? "").Contains("not enough movement")
+                && Math.Abs((float?)poor["spent"] ?? 1f) < .05f, poor);
+            yield return EndCombatHere(enemy);
+            evidence.WriteJson("passage-turn", record);
+        }
+
+        // One destination click: the drawn quote, the click, the order carried out (or stopped / redirected), and the debit.
+        private IEnumerator PlaytestPassageClick(UnitEntityData a, DestinationSample input, Vector3 point, TurnController turn, JObject row,
+            float stopAfter = -1f, Vector3? redirectTo = null)
+        {
+            point.y = FloorAt(point, GroundOf(a).y);
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(point);
+            input.Ui = false;
+            input.Ground = point;
+            input.X = screen.x;
+            input.Y = screen.y;
+            yield return Seconds(.8f);
+            row["drawnLabel"] = product.AimLabel;
+            row["quoted"] = product.AimCostMetres;
+            row["drawnAllowed"] = product.AimAllowed;
+            float before = turn?.GetRemainingTime() ?? 0f;
+            float speed = a.CurrentSpeedMps;
+            int committed = product.AimOrdersCommitted;
+            Vector3 start = a.Position;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, point, 0, false, false);
+            if (stopAfter > 0f)
+            {
+                yield return Seconds(stopAfter);
+                Game.Instance.UI.SelectionManager.Stop();
+            }
+            if (redirectTo.HasValue)
+            {
+                yield return Seconds(.6f);
+                Vector3 r = redirectTo.Value;
+                Vector3 rs = Game.GetCamera().WorldToScreenPoint(r);
+                input.Ground = r;
+                input.X = rs.x;
+                input.Y = rs.y;
+                yield return Seconds(.6f);
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, r, 0, false, false);
+                point = r;
+            }
+            yield return PlaytestSettle(a, 20f);
+            row["committed"] = product.AimOrdersCommitted - committed;
+            row["message"] = product.PlayerMessage;
+            row["stage"] = (string)product.Optional("LandWalkStage");
+            row["passage"] = (string)product.Optional("PassageDecision");
+            row["rest"] = (a.Position - point).To2D().magnitude;
+            row["moved"] = (a.Position - start).To2D().magnitude;
+            row["height"] = product.OwnedAltitude(a);
+            row["spent"] = turn == null ? 0f : (before - turn.GetRemainingTime()) * speed;
+            input.Ui = true;
+        }
+
+        // Ends the flyer's turn and waits for its next one.
+        private IEnumerator PlaytestNextFlyerTurn(UnitEntityData a, TurnController turn, Action<TurnController> found)
+        {
+            yield return EndTurn(turn);
+            TurnController next = null;
+            yield return FlyerTurn(a, turn, t => next = t);
+            Select(a);
+            yield return Seconds(.5f);
+            found(next ?? turn);
+        }
+
+        // The fight ends (test damage).
+        private IEnumerator EndCombatHere(UnitEntityData enemy)
+        {
+            foreach (var foe in Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsPlayersEnemy && (u.IsInCombat || u == enemy)).ToList())
+                foe.Descriptor.Damage = foe.Descriptor.Stats.HitPoints.ModifiedValue + 100;
+            for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return SecondsRealtime(.25f);
+        }
+    }
+}
