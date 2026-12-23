@@ -169,6 +169,18 @@ namespace KingmakerFlight.Tests
                 && far.Stages[2].Step == CourseStep.Walk, far.ToString());
         }
 
+        public static void ARefusedClimbBackLeavesTheOrderAtItsPassageHeight()
+        {
+            var samples = Doorway(1.2f, doorAt: 4f);
+            CoursePlan plan = CoursePlanner.Plan(3f, 3f, .5f, samples, 10f);
+            CoursePlan lower = CoursePlanner.WithoutClimb(plan);
+            Assert.True(lower != null && !lower.ClimbsBack && lower.Stages.Count == plan.Stages.Count - 1, lower?.ToString());
+            Assert.Near(10f, lower.Stages[lower.Stages.Count - 1].ToAlong, "flies to the route's end");
+            Assert.Near(1.2f, lower.EndHeight, "ends at the passage height");
+            UnderEveryCap(lower, samples);
+            Assert.True(CoursePlanner.WithoutClimb(CoursePlanner.Plan(1f, 1f, .5f, Doorway(4f), 10f)) == null, "nothing to leave out");
+        }
+
         public static void ADescendingOrderEndsAtItsOwnLowerHeight()
         {
             var samples = Doorway(1.2f, doorAt: 4f);

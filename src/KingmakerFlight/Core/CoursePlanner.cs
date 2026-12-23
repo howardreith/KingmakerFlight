@@ -80,6 +80,9 @@ namespace KingmakerFlight.Core
         /// <summary>A landing on the near side needs this much route before the passage; less, and the flyer lands in place.</summary>
         public const float MinimumApproachMetres = 0.2f;
 
+        /// <summary>The climb back stays this far under every sampled cap (the sweep samples between the planner's samples).</summary>
+        public const float ClimbMargin = 0.05f;
+
         public static CoursePlan Plan(float from, float target, float minimum, IList<HeadroomSample> samples, float routeMetres, float lead = PassagePlanner.DefaultLead)
         {
             var plan = new CoursePlan { EndHeight = target };
@@ -142,8 +145,8 @@ namespace KingmakerFlight.Core
             {
                 if (s.Along <= passed) continue;
                 float fraction = (s.Along - passed) / (routeMetres - passed);
-                // The straight climb's height here must stay under the cap: top ≤ low + (cap − low) / fraction.
-                if (fraction > 1e-4f) top = Math.Min(top, low + (s.Cap - low) / fraction);
+                // The straight climb's height here must stay under the cap (less a margin): top ≤ low + (cap − low) / fraction.
+                if (fraction > 1e-4f) top = Math.Min(top, low + (s.Cap - ClimbMargin - low) / fraction);
             }
             if (top <= low + 0.01f) return plan;
             plan.Stages.Add(Flight(passed, routeMetres, low, top, routeMetres - passed));
@@ -174,6 +177,21 @@ namespace KingmakerFlight.Core
             string text = actor + (plan.DescendsFirst ? " descends here to " : " descends to ") + h(pass.ToHeight) + " to pass the " + what;
             if (plan.ClimbsBack) text += ", then climbs back to " + h(plan.EndHeight);
             return text + ".";
+        }
+
+        /// <summary>The same course ending at its passage height: its climb back left out (the sweep refused it).</summary>
+        public static CoursePlan WithoutClimb(CoursePlan plan)
+        {
+            if (plan == null || !plan.ClimbsBack) return null;
+            var lower = new CoursePlan { LowestCap = plan.LowestCap, LowestAt = plan.LowestAt };
+            for (int i = 0; i < plan.Stages.Count - 1; i++) lower.Stages.Add(plan.Stages[i]);
+            CourseStage last = lower.Stages[lower.Stages.Count - 1];
+            float routeEnd = plan.Stages[plan.Stages.Count - 1].ToAlong;
+            last.ToAlong = routeEnd;
+            last.ReachBy = Math.Min(last.ReachBy, routeEnd - last.FromAlong);
+            lower.Stages[lower.Stages.Count - 1] = last;
+            lower.EndHeight = last.ToHeight;
+            return lower;
         }
 
         /// <summary>

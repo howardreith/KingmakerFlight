@@ -412,7 +412,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (clover != null)
             {
                 row["clover"] = new JArray(clover);
-                row["cloverGround"] = far.y;
+                // The floor under the indicator itself (the game's formation helper places the move's target, which on a
+                // slope is not at the clicked point's height).
+                var over = new Vector3(clover[2], clover[3] + 1f, clover[4]);
+                row["cloverGround"] = Physics.Raycast(over, Vector3.down, out RaycastHit under, 4f, NativeProbe.GroundMask) ? under.point.y : far.y;
             }
             row["orders"] = product.AimOrdersCommitted - orders;
             row["searches"] = product.AimRouteRequests - requests;

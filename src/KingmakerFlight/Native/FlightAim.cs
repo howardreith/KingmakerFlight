@@ -1568,11 +1568,22 @@ namespace KingmakerFlight.Native
                     float refusedAt = FloorProbe.LastRefusalAlong;
                     CoursePlan course = Course(state, body, from);
                     AimQuote? staged = course.Refusal == null && !course.Unchanged ? Staged(state, body, from, course, mode, ownTurn, remaining) : null;
+                    string attempts = LastPassageNote;
+                    // A refused climb back is left out: the order then ends at its passage height.
+                    if (!staged.HasValue && course.Refusal == null && course.ClimbsBack)
+                    {
+                        staged = Staged(state, body, from, CoursePlanner.WithoutClimb(course), mode, ownTurn, remaining);
+                        attempts += " | without the climb back: " + LastPassageNote;
+                    }
                     // The sweep refused even the planned course (a jamb or lintel the samples missed): land before the place
                     // it refused, or here, and walk.
                     if (!staged.HasValue)
+                    {
                         staged = Staged(state, body, from, CoursePlanner.LandAndWalk(from, Main.Limits.Minimum, refusedAt - 0.4f, state.RouteMetres),
                             mode, ownTurn, remaining);
+                        attempts += " | land and walk: " + LastPassageNote;
+                    }
+                    LastPassageNote = attempts;
                     if (staged.HasValue)
                     {
                         AimQuote planned = staged.Value;
