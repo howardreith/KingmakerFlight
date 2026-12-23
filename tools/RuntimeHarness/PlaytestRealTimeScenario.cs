@@ -1,0 +1,206 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
+using Kingmaker.RuleSystem.Rules;
+using Kingmaker.UI.SettingsUI;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 16 E1 (owner item 7), `s16-realtime-open`: real-time combat with pause, a Wings flyer, the pilot on (the die fixed
+    /// at 20) and destination controls on, against an enemy whose AI acts. The flyer is airborne when combat starts and stays
+    /// so; an order in real time flies at its height on game time; during pause an order is replaced and only the final one
+    /// runs after resume, nothing moving meanwhile; each completed creature round of 6 s game time is judged once; a landing
+    /// and a takeoff in combat; turn-based and back keep the flight; combat ending keeps it too.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private sealed class AttackCounter : IGlobalRulebookHandler<RuleAttackRoll>
+        {
+            public UnitEntityData Attacker;
+            public int Attacks;
+
+            public void OnEventAboutToTrigger(RuleAttackRoll evt) { }
+
+            public void OnEventDidTrigger(RuleAttackRoll evt)
+            {
+                if (evt.Initiator == Attacker) Attacks++;
+            }
+        }
+
+        private IEnumerator PlaytestRealTime(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "resolved game ground clicks, API keys, the game's turn-based setting" };
+            stages.Add(new JObject { ["label"] = "realtime", ["record"] = record });
+            SettingsEntityBool turnBased = SettingsRoot.Instance.EnableTurnBasedMode;
+            bool turnBasedBefore = turnBased.CurrentValue;
+            bool initialDestinations = product.DestinationControls;
+            var attacks = new AttackCounter();
+            EventBus.Subscribe(attacks);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("realtime", () =>
+            {
+                EventBus.Unsubscribe(attacks);
+                Game.Instance.IsPaused = false;
+                LandIfHeld(a, b);
+                product.SetPilot(false);
+                product.SetDestinationControls(initialDestinations);
+                turnBased.CurrentValue = turnBasedBefore;
+            }));
+            if (turnBasedBefore) turnBased.CurrentValue = false;
+            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            yield return Seconds(.5f);
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            ForcedDice.Always = 20;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
+            record["pilotSwitch"] = product.SetPilot(true);
+            product.SetDestinationControls(true);
+            Focus(a);
+            Outcome(a, "ascend", record, "takeoff");
+            yield return Seconds(1.5f);
+            record["climb"] = product.TrySetAltitude(a, 1.5f);
+            yield return Seconds(2.5f);
+            Vector3 home = GroundOf(a);
+            Vector3 forward = AwayFromCamera(a);
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+
+            // 1 · Real-time combat starts with the flyer airborne; the enemy's AI acts.
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 5f);
+            if (enemy == null) { Check("realtime entry: native opponent", false, record); yield break; }
+            attacks.Attacker = enemy;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            StartCombat(enemy, a);
+            yield return Seconds(3f);
+            var entry = new JObject { ["inCombat"] = Game.Instance.Player.IsInCombat, ["turnBased"] = TurnBasedReady(), ["height"] = product.OwnedAltitude(a),
+                ["brain"] = enemy.IsBrainActive };
+            record["entry"] = entry;
+            Check("realtime entry: a flyer airborne when real-time combat starts stays airborne at its height", Game.Instance.Player.IsInCombat && !TurnBasedReady()
+                && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, entry);
+
+            // 2 · An order in real time: flown at its height on game time.
+            var order = new JObject();
+            record["order"] = order;
+            Vector3 p1 = home + forward * 4f;
+            yield return PlaytestRealTimeClick(a, p1, order);
+            yield return PlaytestSettle(a, 8f);
+            order["rest"] = (GroundOf(a) - p1).To2D().magnitude;
+            order["height"] = product.OwnedAltitude(a);
+            order["message"] = product.PlayerMessage;
+            Check("realtime order: a real-time order flies to its point at its height", (int)order["committed"] == 1 && (float)order["rest"] < .6f
+                && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, order);
+
+            // 3 · Pause: one order replaced by another, nothing moves while paused, only the final order runs after resume.
+            var pause = new JObject();
+            record["pause"] = pause;
+            Vector3 here = GroundOf(a);
+            Game.Instance.IsPaused = true;
+            yield return Frames(4);
+            Vector3 pausedAt = a.Position;
+            var first = new JObject();
+            yield return PlaytestRealTimeClick(a, here + right * 3f, first);
+            var second = new JObject();
+            Vector3 p2 = here - right * 3f;
+            yield return PlaytestRealTimeClick(a, p2, second);
+            yield return SecondsRealtime(1f);
+            pause["first"] = first;
+            pause["second"] = second;
+            pause["movedWhilePaused"] = (a.Position - pausedAt).magnitude;
+            Game.Instance.IsPaused = false;
+            yield return PlaytestSettle(a, 8f);
+            pause["rest"] = (GroundOf(a) - p2).To2D().magnitude;
+            pause["height"] = product.OwnedAltitude(a);
+            Check("realtime pause: a paused order is replaced, nothing moves while paused, and only the final order runs after resume",
+                (float)pause["movedWhilePaused"] < .01f && (float)pause["rest"] < .6f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, pause);
+
+            // 4 · Two creature rounds: each completed round judged once; the enemy acted.
+            var rounds = new JObject();
+            record["rounds"] = rounds;
+            int judged = (int?)product.Optional("PilotRealTimeRounds") ?? 0, sustain = product.PilotCheckCounts[3];
+            int logged = (int?)product.Optional("CombatLogWritten") ?? 0;
+            yield return Seconds(13f);
+            rounds["judged"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - judged;
+            rounds["checks"] = product.PilotCheckCounts[3] - sustain;
+            rounds["logged"] = ((int?)product.Optional("CombatLogWritten") ?? 0) - logged;
+            rounds["enemyAttacks"] = attacks.Attacks;
+            rounds["height"] = product.OwnedAltitude(a);
+            rounds["combatLog"] = new JArray(((string[])product.Optional("CombatLogRecent") ?? new string[0]).Cast<object>().ToArray());
+            Check("realtime rounds: each completed 6 s round is judged once with one log line, the flyer stays aloft and the enemy acts",
+                (int)rounds["judged"] >= 2 && (int)rounds["checks"] == (int)rounds["judged"] && (int)rounds["logged"] == (int)rounds["judged"]
+                && attacks.Attacks >= 1 && product.OwnedAltitude(a).HasValue, rounds);
+
+            // 5 · Landing and a takeoff in real-time combat.
+            var landing = new JObject();
+            record["landing"] = landing;
+            var land = Outcome(a, "land");
+            yield return Seconds(3f);
+            landing["land"] = land?.Accepted;
+            landing["grounded"] = LandedState(a);
+            var launch = Outcome(a, "ascend");
+            yield return Seconds(2f);
+            landing["takeoff"] = launch?.Accepted;
+            landing["takeoffText"] = launch?.Text ?? launch?.Refusal;
+            landing["height"] = product.OwnedAltitude(a);
+            Check("realtime takeoff: a landing and a takeoff in real-time combat", land != null && land.Accepted && (bool)landing["grounded"]
+                && launch != null && launch.Accepted && ReachedStep(a, .5f), landing);
+
+            // 6 · Turn-based and back: the flight stays.
+            var modes = new JObject();
+            record["modes"] = modes;
+            turnBased.CurrentValue = true;
+            var wait = new JArray();
+            modes["toTurnBased"] = wait;
+            yield return WaitForTurnBased(30f, wait);
+            modes["turnBased"] = TurnBasedReady();
+            modes["heightInTurnBased"] = product.OwnedAltitude(a);
+            turnBased.CurrentValue = false;
+            yield return Seconds(3f);
+            modes["realTimeAgain"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+            modes["heightBack"] = product.OwnedAltitude(a);
+            Check("realtime modes: real time to turn-based and back keeps the flyer airborne at its height", (bool)modes["turnBased"]
+                && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
+
+            // 7 · Combat ends: still flying.
+            var exit = new JObject();
+            record["exit"] = exit;
+            enemy.IsInGame = false;
+            for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return Seconds(.25f);
+            exit["inCombat"] = Game.Instance.Player.IsInCombat;
+            exit["height"] = product.OwnedAltitude(a);
+            Check("realtime exit: combat ending keeps the flyer airborne", !Game.Instance.Player.IsInCombat && ReachedStep(a, .5f), exit);
+            evidence.WriteJson("realtime", record);
+        }
+
+        private IEnumerator PlaytestRealTimeClick(UnitEntityData a, Vector3 point, JObject row)
+        {
+            Vector3 floor = point;
+            if (Physics.Raycast(point + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 6f, NativeProbe.GroundMask)) floor = hit.point;
+            int committed = product.AimOrdersCommitted;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, floor, 0, false, false);
+            float end = Time.realtimeSinceStartup + 2f;
+            while (Time.realtimeSinceStartup < end && product.AimOrdersCommitted == committed && !Game.Instance.IsPaused) yield return null;
+            if (Game.Instance.IsPaused) yield return SecondsRealtime(.5f);
+            row["committed"] = product.AimOrdersCommitted - committed;
+            row["message"] = product.PlayerMessage;
+            row["moveCommand"] = a.Commands.Move?.GetType().Name;
+        }
+
+        private static IEnumerator SecondsRealtime(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end) yield return null;
+        }
+    }
+}

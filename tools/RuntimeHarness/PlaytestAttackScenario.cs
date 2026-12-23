@@ -81,7 +81,7 @@ namespace KingmakerFlight.RuntimeHarness
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 18f);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
             if (enemy == null) { Check("attack setup: native opponent", false, record); yield break; }
             enemy.IsBrainActive = false;
             RaiseHitPoints(enemy);
@@ -94,6 +94,11 @@ namespace KingmakerFlight.RuntimeHarness
             for (int round = 0; round < 4 && turn?.Unit != a; round++)
                 yield return FlyerTurn(a, turn, found => turn = found);
             Select(a);
+            yield return Seconds(.5f);
+            // Combat starts only near the enemy: on the flyer's turn it is moved out of Acid Splash's range (test setup).
+            Vector3 away = home + right * 16f;
+            if (Physics.Raycast(away + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) away = floor.point;
+            enemy.Position = away;
             yield return Seconds(.5f);
             float range = a.AutoUseAbility?.GetApproachDistance(enemy) ?? 0f;
             record["approachRadius"] = range;

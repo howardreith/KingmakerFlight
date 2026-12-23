@@ -59,6 +59,14 @@ namespace KingmakerFlight.RuntimeHarness
             forward.y = 0f;
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+
+            // C1 · The game's own ground pointer for a walker and Flight's indicator for the flyer, at one camera pose.
+            var compare = new JObject();
+            record["markerCompare"] = compare;
+            yield return PlaytestMarkerCompare(a, b, home + forward * 2.5f - right * 1.5f, home + forward * 2.5f + right * 1.5f, compare);
+            Check("orders marker compare: a walker's game pointer and the flyer's indicator photographed at one camera pose", (bool?)compare["nativeVisible"] == true
+                && (compare["flightClover"] as JArray)?.Count >= 6 && (float)compare["flightClover"][1] == 1f && (bool?)compare["flyerGroundPointer"] == false, compare);
+            home = GroundOf(a);
             EnableTurnBased();
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
             if (enemy == null) { Check("orders setup: native opponent", false, record); yield break; }
@@ -279,6 +287,48 @@ namespace KingmakerFlight.RuntimeHarness
         private static bool OrderOnce(JObject row, int rolls) =>
             (int?)row["committed"] == 1 && ((JArray)row["prompts"])?.Count == 0 && (int?)row["rolled"] == rolls && (bool?)row["arrived"] == true
             && (bool?)row["sameTurn"] == true && ((float?)row["spent"] ?? 0f) > .05f && ((float?)row["moved"] ?? 0f) > .5f;
+
+        // Out of combat: the walker is sent by the game's own ground click (its pointer appears), then the flyer by Flight's.
+        private IEnumerator PlaytestMarkerCompare(UnitEntityData flyer, UnitEntityData walker, Vector3 walkTo, Vector3 flyTo, JObject row)
+        {
+            walkTo.y = FloorAt(walkTo, GroundOf(flyer).y);
+            flyTo.y = FloorAt(flyTo, GroundOf(flyer).y);
+            Vector3 middle = (walkTo + flyTo) * .5f;
+            Focus(flyer);
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(middle);
+            yield return Frames(10);
+            AimInjector.Destination = null;
+            Select(walker);
+            Game.Instance.UI.SelectionManager.UnselectUnit(flyer);
+            yield return Frames(4);
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, walkTo, 0, false, false);
+            yield return Seconds(.35f);
+            row["nativeVisible"] = NativePointerVisible(walker);
+            evidence.Shot("marker-native-ground");
+            yield return Seconds(2f);
+            Select(flyer);
+            Game.Instance.UI.SelectionManager.UnselectUnit(walker);
+            yield return Frames(4);
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(middle);
+            yield return Frames(6);
+            var input = new DestinationSample();
+            StartInjector();
+            AimInjector.Destination = input;
+            Camera camera = Game.GetCamera();
+            Vector3 screen = camera.WorldToScreenPoint(flyTo);
+            input.X = screen.x;
+            input.Y = screen.y;
+            input.Ground = flyTo;
+            yield return Seconds(.4f);
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, flyTo, 0, false, false);
+            yield return Seconds(.35f);
+            row["flightClover"] = Floats((float[])product.Optional("OrderCloverLive"));
+            row["flightLines"] = Floats(product.AimOrderMarkerLive);
+            row["flyerGroundPointer"] = NativePointerVisible(flyer);
+            evidence.Shot("marker-flight-aerial");
+            yield return PlaytestSettle(flyer, 6f);
+            AimInjector.Destination = null;
+        }
 
         // The floor the game's pointer would hit at this point (the product's ground mask), or the fallback height.
         private static float FloorAt(Vector3 point, float fallback) =>
