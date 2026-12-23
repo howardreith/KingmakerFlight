@@ -5973,6 +5973,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'teleport setup:' = 1; 'teleport level:' = 1; 'teleport floor:' = 1; 'teleport next:' = 1
+        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1
     }
     's16-realtime-spell-open' = [ordered]@{
         'flight source:' = 1
@@ -6004,6 +6005,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'teleport setup:' = 1; 'teleport level:' = 1; 'teleport floor:' = 1; 'teleport next:' = 1
+        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1; 'teleport party:' = 1
     }
     's16-realtime-open' = [ordered]@{
         'flight source:' = 1

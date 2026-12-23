@@ -760,7 +760,7 @@ namespace KingmakerFlight.Native
             object press = landing == null ? null : HoldGlide(landing, "controller landing");
             try { TickPendingLegs(); }
             finally { ReleaseGlide(landing, press); }
-            try { TickStaged(); TickNativePassages(); }
+            try { TickStaged(); TickNativePassages(); TickTeleportAim(); }
             catch (Exception exception) { Main.Log("Flight aim: a landing walk failed: " + exception.Message); }
             TickFormation();
             TickOrderMarker();
@@ -3471,6 +3471,7 @@ namespace KingmakerFlight.Native
             Clear(null);
             stagedRuns.Clear();
             heldPassages.Clear();
+            EndTeleportAim();
             PointTeleports.Reset();
             FlightCombatLog.Reset();
             exitWaits.Clear();
@@ -3733,6 +3734,8 @@ namespace KingmakerFlight.Native
 
         private static void DestroyPreview()
         {
+            teleportClover?.Destroy();
+            teleportClover = null;
             formationPreview.Clear();
             spareMarkers.Clear();
             slotMarkers.Clear();

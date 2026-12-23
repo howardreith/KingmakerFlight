@@ -24,6 +24,9 @@ namespace KingmakerFlight.Native
 
         private static readonly Dictionary<string, float> marked = new Dictionary<string, float>(StringComparer.Ordinal);
 
+        // The altitude a caster pinned for its teleport's arrival (FlightAim's teleport height), until it arrives.
+        private static readonly Dictionary<string, float> arrivals = new Dictionary<string, float>(StringComparer.Ordinal);
+
         /// <summary>Teleports seen since load, and the latest: its ability and how many units it marked (the lab).</summary>
         internal static int Seen { get; private set; }
 
@@ -43,7 +46,10 @@ namespace KingmakerFlight.Native
                 marked[unit.UniqueId] = until;
                 count++;
             }
-            Last = (context.AbilityBlueprint?.name ?? "?") + " by " + caster.CharacterName + ": " + count + " marked";
+            float? pin = FlightAim.TeleportPinFor(caster);
+            if (pin.HasValue) arrivals[caster.UniqueId] = pin.Value;
+            else arrivals.Remove(caster.UniqueId);
+            Last = (context.AbilityBlueprint?.name ?? "?") + " by " + caster.CharacterName + ": " + count + " marked" + (pin.HasValue ? ", arrival pinned at " + pin.Value.ToString("0.00") + " m" : "");
             Main.Log("Point teleport: " + Last);
         }
 
@@ -51,6 +57,18 @@ namespace KingmakerFlight.Native
         internal static bool Expected(UnitEntityData unit) =>
             unit != null && marked.TryGetValue(unit.UniqueId, out float until) && Time.realtimeSinceStartup <= until;
 
-        internal static void Reset() => marked.Clear();
+        /// <summary>The pinned arrival altitude for the unit's teleport, taken once (null when none was pinned).</summary>
+        internal static float? TakeArrival(UnitEntityData unit)
+        {
+            if (unit == null || !arrivals.TryGetValue(unit.UniqueId, out float pin)) return null;
+            arrivals.Remove(unit.UniqueId);
+            return pin;
+        }
+
+        internal static void Reset()
+        {
+            marked.Clear();
+            arrivals.Clear();
+        }
     }
 }

@@ -75,4 +75,18 @@ namespace KingmakerFlight.Core
         public static float Seconds(float routeMetres, float priceMetres, float speedMetresPerSecond) =>
             speedMetresPerSecond > 0f ? Math.Max(routeMetres, priceMetres) / speedMetresPerSecond : 0f;
     }
+
+    /// <summary>
+    /// Pro review R16: a point teleport's pinned target stays within the ability's range in three dimensions (the game
+    /// measures it on the floor alone). The highest arrival altitude above the target floor that keeps the aerial point
+    /// within range of the caster; unbounded when the floor point itself is out of range (the game then refuses it).
+    /// </summary>
+    public static class PointTeleportReach
+    {
+        public static float HighestArrival(float range, float flatMetres, float casterY, float floorY)
+        {
+            if (!(flatMetres < range)) return float.PositiveInfinity;
+            return casterY + (float)Math.Sqrt(range * range - flatMetres * flatMetres) - floorY;
+        }
+    }
 }

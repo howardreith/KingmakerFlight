@@ -1647,6 +1647,13 @@ namespace KingmakerFlight.Native
 
         public static int RelocationsLowered { get; private set; }
 
+        /// <summary>Teleports that arrived at a pinned height (Pro review R16), the pin as drawn now, and the lab's way to set it.</summary>
+        public static int TeleportArrivals { get; private set; }
+
+        public static string TeleportAimState => FlightAim.TeleportAimState;
+
+        public static void SetTeleportAimHeight(float metres) => FlightAim.TeleportHeightRequest = metres;
+
         // A relocated flyer keeps its height above the destination floor, within that floor's headroom (owner item 5).
         private static void SettleRelocations()
         {
@@ -1667,13 +1674,18 @@ namespace KingmakerFlight.Native
                     FlightInput.ShowMessage(unit.CharacterName + ": no room to hover here after the teleport; landing.");
                     continue;
                 }
-                float allowed = Math.Max(Main.Limits.Minimum, room.Clamp(height.Value));
-                string why = allowed < height.Value - 0.005f ? Controller.TryDescendTo(body, allowed) : null;
-                if (allowed < height.Value - 0.005f && why == null)
+                // The pinned arrival height when the caster set one while aiming (Pro review R16), else the height it had.
+                float? pinned = PointTeleports.TakeArrival(unit);
+                float wanted = pinned ?? height.Value;
+                float allowed = Math.Max(Main.Limits.Minimum, room.Clamp(wanted));
+                string why = allowed < height.Value - 0.005f ? Controller.TryDescendTo(body, allowed)
+                    : allowed > height.Value + 0.005f ? Controller.TrySetAltitude(body, allowed) : null;
+                if (allowed < wanted - 0.005f && why == null)
                 {
                     RelocationsLowered++;
                     FlightInput.ShowMessage(unit.CharacterName + ": arrived at " + allowed.ToString("0.00") + " m, the " + room.Reason + " here.");
                 }
+                if (pinned.HasValue) TeleportArrivals++;
                 Main.Log("Relocation: " + unit.CharacterName + " followed to a new floor at " + (Controller.OwnedAltitude(body.Id) ?? 0f).ToString("0.00") + " m" + (why == null ? "" : " (" + why + ")"));
             }
         }

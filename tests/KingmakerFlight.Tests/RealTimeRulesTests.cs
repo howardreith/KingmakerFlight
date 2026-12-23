@@ -30,6 +30,14 @@ namespace KingmakerFlight.Tests
             Assert.True(both.Count == 2, "a check sees the turn's and the carried failures once each");
         }
 
+        public static void APinnedTeleportTargetStaysWithinRangeInThreeDimensions()
+        {
+            // A caster at 2 m over a floor at 0, range 10 m, a target 8 m away on the same floor: at most 2 + 6 = 8 m up.
+            Assert.Near(8f, PointTeleportReach.HighestArrival(10f, 8f, 2f, 0f), "6 m of rise left within range");
+            Assert.Near(5f, PointTeleportReach.HighestArrival(10f, 8f, 2f, 3f), "a floor 3 m higher leaves 3 m less");
+            Assert.True(float.IsPositiveInfinity(PointTeleportReach.HighestArrival(10f, 11f, 2f, 0f)), "out of range on the floor: the game's refusal");
+        }
+
         public static void ACombinedOrderInRealTimeTakesItsTurnBasedPriceInGameTime()
         {
             // 2 m forward and 4 m up under the pilot costs max(2, 4) + 4 = 8 m: flown at a quarter of the speed, the route takes
