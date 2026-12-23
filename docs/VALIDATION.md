@@ -68,9 +68,35 @@ Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTAR
 - `s16-bounce-open` (item 2): a measurement. Four steady level passes at 0.5 m and 3 m record per frame the floor, carrier,
   root, pelvis and spine; detrended peak-to-peak and RMS are reported for the body against the carrier and against its root.
 
-Not covered by a run: Shift as a school ability and the 3D Ctrl target while point-targeting, a cancelled exit and a real
-area transition with flyers, magical Fly hit exemption, a physical controller, and visual judgement. These are listed with
-the owner checks in the evidence.
+**Continuation (Pro review of `629ee87`).** Run the protected no-launch preflight first:
+`scripts/runtime/Test-NativePreflight.ps1 -Scenario <s> -GateLog evidence/s16/gate-<sha7>.txt [-WithMods CallOfTheWild] -WhatIf`
+(with `-OwnerSnapshot "<the owner's confirmation>"` once, when the owner confirms saves made between sessions as their own).
+
+- `-spell` variants of `s16-orders`, `s16-attack`, `s16-indoor`, `s16-teleport` and `s16-realtime` (R1): the owner's
+  configuration, spell flight on and a Wizard's Fly (Call of the Wild's on that stack) on the wingless flyer, no Wings.
+  The orders variant also checks the spell's parts in a roll's combat log tooltip.
+- `s16-configs-open` (R1, Call of the Wild): an ordinary level click on one click for a Fly-spell flyer with the pilot off,
+  on the original controls, and a Wings flyer on defaults; with Wings and Fly both present, a hit on the spell-bound flyer
+  rolls nothing.
+- `s16-attack-indoor` and `-spell` (R2, item 4; capital tavern): Acid Splash on an out-of-range enemy at 0.5 m, at the
+  indoor limit (climbed with the key) and through the low doorway: legal range and one cast, or one reason; movement spent
+  beyond the move and the cast's own 20 ft is a reported descent or landing. `s16-attack-open` keeps the outdoor cell.
+- `s16-passage-turn` and `-off` (R8; tavern): the pictured start already in the doorway; in turn-based combat an order
+  through the doorway charged what it was quoted, a Stop, a redirect and an unaffordable plan.
+- `s16-indoor` now also expects the Vordakai order to climb back after the arch, and records the door's clip.
+- `s16-teleport-open` (R16) adds the arrival height pinned in the game's own point targeting (Ctrl+wheel, then an exact
+  pin), Escape, the 3D range limit, Shift by its blueprint (absent from the Flight-alone library) and, on Wings, Dimension
+  Door's party form with an airborne companion.
+- `s16-realtime-open` (R10, R13) judges the order where it ends (the party AI may then take the idle flyer, as it does a
+  walker, recorded with a walker control), and adds the flyer's own attack and spell, a Stop, a wing hit (Wings) and the
+  spell's expiry and dispel (spell); `s13-fly-realtime-open` is retired.
+- `s16-gather` (R17; tavern): two flyers and a walker on defaults: an ordinary doorway starts no gather, an exit cancelled
+  while converging transitions nothing, and an exit carried out has the flyers low before everyone is gathered.
+
+Not covered by a run: the remaining B2 controls (a locked and a reopened door, an uneven sill, a truly impassable path,
+the palace chandelier, Vordakai's wrong floor, the pictured dungeon corridor), the arch in turn-based combat, the pelvis on
+a tiled floor, a scripted relocation (left to the game by code), a physical controller, and visual judgement. These are
+listed with the owner checks in the evidence.
 
 ### Sprint 15 movement
 
