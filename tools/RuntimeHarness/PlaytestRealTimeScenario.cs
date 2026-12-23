@@ -113,6 +113,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["order"] = order;
             // Away from the enemy, which walks in to attack and can stand in the way (the game then ends the move, as it should).
             Vector3 p1 = home - right * 4f;
+            var realtimeClip = new ClipRecorder(720, .8f);
+            ClipRecorder.CloseHoverTooltips();
             yield return PlaytestRealTimeClick(a, p1, order, input);
             // Pro review R10: where the flyer is when its order ends (the party AI may then take the idle flyer for an attack
             // of its own, as it takes an idle walker), and the closest it came.
@@ -120,7 +122,8 @@ namespace KingmakerFlight.RuntimeHarness
             int endFrame = -1;
             for (float w = 0f; w < 8f; w += Time.unscaledDeltaTime)
             {
-                yield return null;
+                if (Time.frameCount % 3 == 0) yield return realtimeClip.Capture();
+                else yield return null;
                 float off = (GroundOf(a) - p1).To2D().magnitude;
                 closest = Math.Min(closest, off);
                 if (product.AimLegCount == 0 && atEnd < 0f)
@@ -136,6 +139,9 @@ namespace KingmakerFlight.RuntimeHarness
             order["lastOrderAtEnd"] = product.AimLastOrder;
             order["heightAtEnd"] = product.OwnedAltitude(a);
             order["eventsAtEnd"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
+            // The real-time sequence's clip: the order's end and what the fight does with the flyer next.
+            yield return realtimeClip.Record(4f, 3);
+            order["clipBytes"] = realtimeClip.Save(System.IO.Path.Combine(evidence.Directory, "clips", "realtime.gif"));
             yield return PlaytestSettle(a, 8f);
             order["rest"] = (GroundOf(a) - p1).To2D().magnitude;
             order["height"] = product.OwnedAltitude(a);

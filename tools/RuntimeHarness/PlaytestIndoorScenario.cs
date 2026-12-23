@@ -136,7 +136,12 @@ namespace KingmakerFlight.RuntimeHarness
             orders = product.AimOrdersCommitted;
             Vector3 before = a.Position;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, beyond, 0, false, false);
-            yield return PlaytestSettle(a, 20f);
+            // The door's clip (the finish line's matched clips): the course through the doorway as it is carried out.
+            var doorClip = new ClipRecorder(720, .8f);
+            ClipRecorder.CloseHoverTooltips();
+            yield return doorClip.Record(14f, 3, () => product.AimLegCount == 0 && a.View?.AgentASP?.IsReallyMoving != true && !PlaytestStaged());
+            yield return PlaytestSettle(a, 6f);
+            tavern["doorClipBytes"] = doorClip.Save(System.IO.Path.Combine(evidence.Directory, "clips", "door.gif"));
             tavern["doorMessage"] = product.PlayerMessage;
             tavern["doorTravel"] = (a.Position - before).To2D().magnitude;
             tavern["doorRest"] = (a.Position - beyond).To2D().magnitude;

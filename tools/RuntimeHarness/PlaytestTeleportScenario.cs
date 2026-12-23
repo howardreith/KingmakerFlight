@@ -133,8 +133,12 @@ namespace KingmakerFlight.RuntimeHarness
             int arrivals = (int?)product.Optional("TeleportArrivals") ?? 0;
             int casts = counter.Casts;
             pinned["clicked"] = handler.OnClick(null, pinPoint, 0, false, false);
-            for (float w = 0f; w < 10f && counter.Casts == casts; w += .1f) yield return Seconds(.1f);
-            yield return Seconds(2.5f);
+            // The teleport's clip: the pinned cast and the arrival at its height.
+            var teleportClip = new ClipRecorder(720, .8f);
+            yield return teleportClip.Record(6f, 3);
+            pinned["clipBytes"] = teleportClip.Save(System.IO.Path.Combine(evidence.Directory, "clips", "teleport.gif"));
+            for (float w = 0f; w < 4f && counter.Casts == casts; w += .1f) yield return Seconds(.1f);
+            yield return Seconds(1f);
             pinned["casts"] = counter.Casts - casts;
             pinned["arrivals"] = ((int?)product.Optional("TeleportArrivals") ?? 0) - arrivals;
             pinned["owned"] = product.OwnedAltitude(a);
