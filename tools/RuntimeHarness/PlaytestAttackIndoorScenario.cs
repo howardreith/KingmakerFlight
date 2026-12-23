@@ -94,11 +94,10 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return PlaytestIndoorAttackCell(a, b, cell.From, cell.Height, cell.Enemy, counter, row);
                 bool cast = (int?)row["casts"] == 1 && (float?)row["finalDistance"] <= (float?)row["approachRadius"] + .25f;
                 string message = (string)row["message"] ?? "";
-                // Movement spent beyond the move itself and the cast's own 20 ft of turn time (measured outdoors, in range:
-                // 6.096 m) is a descent or a landing Flight reported (never silent).
-                float extra = ((float?)row["spentMove"] ?? 0f) - ((float?)row["moved"] ?? 0f) - ((int?)row["casts"] > 0 ? 6.096f : 0f);
-                row["extra"] = extra;
-                bool reported = extra <= .3f || ((JArray)row["passageLog"])?.Count > 0;
+                // Nothing spent silently: Flight's own debits during the click (the game's move and actions are the game's)
+                // are only a descent or landing it reported.
+                float flightSpent = (float?)row["flightSpent"] ?? 0f;
+                bool reported = flightSpent <= .01f || ((JArray)row["passageLog"])?.Count > 0;
                 bool stoppedWithReason = (int?)row["casts"] == 0 && message.Length > 0 && !message.Contains("Check the movement cost");
                 bool ok = (bool?)row["ready"] == true && reported && (cell.Name == "doorway" ? cast || stoppedWithReason : cast);
                 Check("attack indoor " + cell.Name + ": " + cell.Text, ok, row);
@@ -158,10 +157,14 @@ namespace KingmakerFlight.RuntimeHarness
             bool ready = TurnBasedReady() && turn?.Unit == a && product.OwnedAltitude(a).HasValue && a.DistanceTo(enemy) > range + .5f
                 && a.GetAvailableAutoUseAbility() != null;
             row["ready"] = ready;
+            row["readyParts"] = new JObject { ["turnBased"] = TurnBasedReady(), ["actor"] = turn?.Unit?.CharacterName, ["airborne"] = product.OwnedAltitude(a).HasValue,
+                ["autoAvailable"] = a.GetAvailableAutoUseAbility()?.Blueprint?.name };
             if (ready)
             {
                 int logBefore = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Length;
+                float flightBefore = (float?)product.Optional("FlightSpentSeconds") ?? 0f;
                 yield return PlaytestEnemyClick(a, enemy, turn, counter, row);
+                row["flightSpent"] = ((float?)product.Optional("FlightSpentSeconds") ?? 0f) - flightBefore;
                 string[] log = (string[])product.Optional("CombatLogRecent") ?? new string[0];
                 row["passageLog"] = new JArray(log.Skip(Math.Min(logBefore, log.Length)).Where(l => l.Contains("low passage")).Cast<object>().ToArray());
                 row["nativePassage"] = (string)product.Optional("LastNativePassage");

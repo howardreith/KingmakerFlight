@@ -361,8 +361,9 @@ namespace KingmakerFlight.RuntimeHarness
             stop["legs"] = product.AimLegCount;
             stop["lastOrder"] = product.AimLastOrder;
             stop["height"] = product.OwnedAltitude(a);
+            // The order's own end (the party AI may then take the idle flyer for an attack, as it may take a walker).
             Check("realtime stop: Stop during a real-time order ends it where it is and nothing more of it runs", (int)stop["committed"] == 1
-                && product.AimLegCount == 0 && (float)stop["after"] < .3f && product.OwnedAltitude(a).HasValue, stop);
+                && product.AimLegCount == 0 && ((string)stop["lastOrder"] ?? "").Contains("stopped") && product.OwnedAltitude(a).HasValue, stop);
 
             if (!playtestSpell)
             {

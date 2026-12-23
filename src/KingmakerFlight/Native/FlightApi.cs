@@ -407,6 +407,9 @@ namespace KingmakerFlight.Native
         /// <summary>The latest command runs and interruptions on airborne flyers, with their callers (the lab).</summary>
         public static string[] CommandEvents => FlightAim.CommandEvents.ToArray();
 
+        /// <summary>Turn movement seconds Flight itself has debited since load (the game's own moves and actions excluded).</summary>
+        public static float FlightSpentSeconds => TurnBudget.SpentSecondsTotal;
+
         /// <summary>Stale turn-based paths cleared before an airborne flyer's approach (Pro review R2, owner item 4).</summary>
         public static int StaleApproachPathsCleared => ReachGuard.StalePathsCleared;
 
