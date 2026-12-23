@@ -140,7 +140,9 @@ namespace KingmakerFlight.RuntimeHarness
             // The door's clip (the finish line's matched clips): the course through the doorway as it is carried out.
             var doorClip = new ClipRecorder(720, .8f);
             ClipRecorder.CloseHoverTooltips();
-            yield return doorClip.Record(14f, 3, () => product.AimLegCount == 0 && a.View?.AgentASP?.IsReallyMoving != true && !PlaytestStaged());
+            float clipStart = Time.realtimeSinceStartup;
+            yield return doorClip.Record(14f, 3, () => Time.realtimeSinceStartup - clipStart > 3f && product.AimLegCount == 0
+                && a.View?.AgentASP?.IsReallyMoving != true && !PlaytestStaged());
             yield return PlaytestSettle(a, 6f);
             tavern["doorClipBytes"] = doorClip.Save(System.IO.Path.Combine(evidence.Directory, "clips", "door.gif"));
             tavern["doorMessage"] = product.PlayerMessage;
