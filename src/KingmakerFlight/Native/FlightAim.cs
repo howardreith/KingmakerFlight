@@ -3353,7 +3353,10 @@ namespace KingmakerFlight.Native
         // Starts the descent to `low` (or, null, the landing) the held move waits for: null when it started.
         private static string HoldFor(UnitEntityData unit, string id, float height, float? low)
         {
-            ControlResult down = OwnExecuteTo(unit, low, height);
+            ControlResult down;
+            keepingWalk++;
+            try { down = OwnExecuteTo(unit, low, height); }
+            finally { keepingWalk--; }
             if (!down.Accepted) return (low.HasValue ? "cannot descend for the low passage: " : "cannot land for the low passage: ") + down.Refusal;
             heldPassages[id] = new HeldPassage { Unit = unit, Landing = !low.HasValue, Since = Time.realtimeSinceStartup };
             string notice = unit.CharacterName + (low.HasValue ? " descends to " + low.Value.ToString("0.00") + " m to pass the low passage." : " lands to walk through the low passage.");

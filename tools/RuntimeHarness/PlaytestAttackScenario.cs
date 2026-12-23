@@ -172,6 +172,10 @@ namespace KingmakerFlight.RuntimeHarness
             row["spentMove"] = (before - turn.GetRemainingTime()) * speed;
             row["standardAfter"] = a.HasStandardAction();
             row["message"] = product.PlayerMessage;
+            // How the click's command ended, and whatever replaced or stopped it.
+            row["commandsAfter"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(" + c.Result + ")" : "")).Cast<object>().ToArray());
+            row["superseded"] = product.AimLastSuperseded;
+            row["landed"] = !product.OwnedAltitude(a).HasValue;
             row["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
         }
     }

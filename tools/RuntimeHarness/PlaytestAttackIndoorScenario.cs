@@ -68,6 +68,10 @@ namespace KingmakerFlight.RuntimeHarness
             product.SetDestinationControls(true);
             Unarmour(a, record);
             RaiseHitPoints(a);
+            // The pilot's own checks (end-of-turn slow flight) succeed, so a cell is decided by its approach alone.
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            ForcedDice.Always = 20;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
             bool setup = sourced && fact != null && a.AutoUseAbility != null;
             Check("attack indoor setup: a " + PlaytestSourceName + " in the tavern with Acid Splash as its default attack, pilot and destinations on", setup, record);
             if (!setup) yield break;
@@ -90,8 +94,10 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return PlaytestIndoorAttackCell(a, b, cell.From, cell.Height, cell.Enemy, counter, row);
                 bool cast = (int?)row["casts"] == 1 && (float?)row["finalDistance"] <= (float?)row["approachRadius"] + .25f;
                 string message = (string)row["message"] ?? "";
-                // Movement spent beyond the move itself is a descent or a landing Flight reported (never silent).
-                float extra = ((float?)row["spentMove"] ?? 0f) - ((float?)row["moved"] ?? 0f);
+                // Movement spent beyond the move itself and the cast's own 20 ft of turn time (measured outdoors, in range:
+                // 6.096 m) is a descent or a landing Flight reported (never silent).
+                float extra = ((float?)row["spentMove"] ?? 0f) - ((float?)row["moved"] ?? 0f) - ((int?)row["casts"] > 0 ? 6.096f : 0f);
+                row["extra"] = extra;
                 bool reported = extra <= .3f || ((JArray)row["passageLog"])?.Count > 0;
                 bool stoppedWithReason = (int?)row["casts"] == 0 && message.Length > 0 && !message.Contains("Check the movement cost");
                 bool ok = (bool?)row["ready"] == true && reported && (cell.Name == "doorway" ? cast || stoppedWithReason : cast);
@@ -114,8 +120,16 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             if (height > .5f)
             {
-                row["climb"] = product.TrySetAltitude(a, height);
-                yield return Seconds(3f);
+                // Up to the indoor limit with the climb key, which stops there and says so.
+                var climbs = new JArray();
+                row["climb"] = climbs;
+                for (int press = 0; press < 8; press++)
+                {
+                    var step = Outcome(a, "ascend");
+                    climbs.Add(step?.Refusal ?? step?.Text);
+                    yield return Seconds(1.2f);
+                    if (step == null || !step.Accepted) break;
+                }
             }
             row["heightBefore"] = product.OwnedAltitude(a);
             Vector3 toward = enemyAt - from;
