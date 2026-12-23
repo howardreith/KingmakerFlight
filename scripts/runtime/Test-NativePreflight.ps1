@@ -51,7 +51,14 @@ try {
     $seed = Resolve-FixtureMaster $lab $Fixture
     if ((Get-Sha256 $seed) -ne $script:SeedHash) { throw 'Fixture mismatch' }
     if ($WriterRunId) { [void](Get-VerifiedTransfer $lab $Scenario $WriterRunId $b $WithMods) }
-    $latest = Get-ChildItem -LiteralPath $lab.Evidence -Directory | Where-Object { $_.Name -match '^\d{8}T\d{6}Z-' } | Sort-Object Name -Descending | Select-Object -First 1
+    # The newest run that finished (a run interrupted before it wrote a summary is named, with its recovery record).
+    $runs = @(Get-ChildItem -LiteralPath $lab.Evidence -Directory | Where-Object { $_.Name -match '^\d{8}T\d{6}Z-' } | Sort-Object Name -Descending)
+    $latest = $runs | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'run-summary.json') } | Select-Object -First 1
+    foreach ($skipped in @($runs | Where-Object { $_.Name -gt $latest.Name })) {
+        $recovered = Join-Path $lab.State ('recovered-' + $skipped.Name + '.json')
+        if (-not (Test-Path -LiteralPath $recovered)) { throw "Run $($skipped.Name) has neither a summary nor a recovery record" }
+        Write-Host "Interrupted run $($skipped.Name) recovered: $(Get-Sha256 $recovered)"
+    }
     $prior = Get-Content -Raw (Join-Path $latest.FullName 'run-summary.json') | ConvertFrom-Json
     if ($prior.outcome -ne 'final' -or $prior.release.reservation -ne 'released' -or !$prior.release.flight_lock_released -or
         $prior.restoration.leak -or !$prior.restoration.owner_matches_baseline -or !$prior.restoration.copy_mods_empty -or !$prior.restoration.copy_params_restored) { throw 'Prior transaction unresolved' }
