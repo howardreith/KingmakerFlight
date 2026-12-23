@@ -126,6 +126,7 @@ namespace KingmakerFlight.Native
             if (root == null) return;
             root.transform.position = endpoint;
             root.transform.rotation = Quaternion.identity;
+            Level();
             if (!root.activeSelf)
             {
                 alpha = 0f;
@@ -138,10 +139,24 @@ namespace KingmakerFlight.Native
         public void Tick(bool selected)
         {
             if (!Shown) return;
+            Level();
             float goal = selected ? 1f : .5f;
             float step = Time.unscaledDeltaTime / .1f;
             alpha = alpha < goal ? Mathf.Min(goal, alpha + step) : Mathf.Max(goal, alpha - step);
             Paint();
+        }
+
+        // The game's decals sit below the pointer's root, inside the box they project down from; each face is drawn at the
+        // decal's own horizontal place and rotation, at the endpoint's height, and follows the decal's animation there.
+        private void Level()
+        {
+            float y = root.transform.position.y + 0.02f;
+            foreach (Transform face in faces)
+            {
+                if (face == null || face.parent == null) continue;
+                Vector3 at = face.parent.position;
+                face.position = new Vector3(at.x, y, at.z);
+            }
         }
 
         public void Hide()
