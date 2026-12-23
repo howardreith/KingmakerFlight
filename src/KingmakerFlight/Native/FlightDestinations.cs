@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
@@ -252,7 +253,11 @@ namespace KingmakerFlight.Native
             }
             if (aim?.CommitRequested == true && !resolved && !pin) return true;
             if (heldAfterConfirm && ctrlClick.Duplicate(ctrl, SelectionKey())) return false;
-            if (waitForIntent && !resolved && !pin && input.PageSteps == 0
+            // Once the confirmed turn-based order is over, a still pointer previews again: otherwise the first click after an
+            // arrival always found no drawn offer and asked for another confirmation (owner item 6).
+            bool orderOver = FlightInput.CurrentCombatMode() == CombatMode.TurnBased && aim == null
+                && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId);
+            if (waitForIntent && !resolved && !pin && input.PageSteps == 0 && !orderOver
                 && (recoveryPointer - input.Pointer).sqrMagnitude <= DestinationPlan.RetargetPixels * DestinationPlan.RetargetPixels) return false;
             waitForIntent = false;
             if (aim?.CommitRequested == true) Clear(null);
@@ -289,6 +294,11 @@ namespace KingmakerFlight.Native
             Vector3 foot = flyer.Position - Vector3.up * height;
             bool retarget = follow || (resolved && !plan.Explicit);
             Vector3? point = startHere ? foot : retarget ? input.Ground : aim?.DestinationPoint;
+            // A pointer wobble, a settling camera or the mouse-down hit of the click itself must not replace a drawn
+            // level offer with an unseen one (each replacement needed another confirmation: owner item 6).
+            bool anchored = retarget && !startHere && point.HasValue && aim != null && aim.Anchored
+                && plan.KeepsDrawnPoint(aim.AnchorPointer.x, aim.AnchorPointer.y, input.Pointer.x, input.Pointer.y, (aim.DestinationPoint - point.Value).magnitude);
+            if (anchored) point = aim.DestinationPoint;
             bool changed = point.HasValue && (aim == null || (aim.DestinationPoint - point.Value).sqrMagnitude > .0001f);
             if (aim == null || startHere || changed || plan.NeedsColumnRefresh(aim.VerticalOnly,
                 (aim.SnappedPoint - foot).To2D().magnitude, aim.SnappedPoint.y - foot.y))
@@ -296,6 +306,8 @@ namespace KingmakerFlight.Native
                 if (!point.HasValue) return false;
                 if (changed) plan.ChangePoint();
                 Start(flyer, point.Value, plan, startHere);
+                aim.AnchorPointer = input.Pointer;
+                aim.Anchored = !startHere && !plan.Explicit;
             }
             // Only an unretargeted Page edit follows a moving footprint. A Ctrl
             // pin retains its original hit, even if the old course moves away.
@@ -303,7 +315,7 @@ namespace KingmakerFlight.Native
             if (aim.VerticalOnly) aim.Ground = foot;
             float target = plan.Explicit ? plan.Height : height;
             bool changedHeight = target != aim.Target && (plan.Explicit || MovingOwner(aim) == null);
-            if (changedHeight || (input.Pointer - aim.Pointer).sqrMagnitude > 0.01f)
+            if (changedHeight || ((input.Pointer - aim.Pointer).sqrMagnitude > 0.01f && !anchored))
             {
                 aim.Search.Motion(Time.unscaledTime);
                 aim.Pointer = input.Pointer;
@@ -361,9 +373,16 @@ namespace KingmakerFlight.Native
                 {
                     if (GamePaused()) return;
                 }
-                else
+                bool samePath = state.VerticalOnly;
+                if (!state.VerticalOnly)
                 {
                     if (AwaitVerification(state)) return;
+                    SettleEndedOwner(state);
+                    samePath = SameApprovedPath(state);
+                    // An order from rest flies the route that was drawn once the fresh search confirms it, as the
+                    // original mouse path does: pathfinder variance alone never changes its price (owner item 6).
+                    if (samePath && !Continuing(state) && state.ShownRoute != null && state.ShownRoute.Count >= 2)
+                        state.Route = new List<Vector3>(state.ShownRoute);
                     if (state.Route != null) FollowFlyer(state);
                 }
                 state.Target = state.Destination.AtHandoff(from);
@@ -371,8 +390,7 @@ namespace KingmakerFlight.Native
                 state.Quote = Quote(from);
                 bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
                 if (needsTerms && state.Quote.Allowed && (!state.Approval.HasValue ||
-                    ApprovalProblem(state, state.Quote, from) != null ||
-                    (!state.VerticalOnly && !SameApprovedPath(state))))
+                    ApprovalProblem(state, state.Quote, from) != null || !samePath))
                 {
                     state.Approval = null;
                     state.Destination.OfferTerms();

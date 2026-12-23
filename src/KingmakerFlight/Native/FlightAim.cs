@@ -473,6 +473,10 @@ namespace KingmakerFlight.Native
             public float Offset;
             public readonly RouteWindow Search = new RouteWindow(Time.unscaledTime);
             public Vector2 Pointer;
+
+            /// <summary>Where the pointer was when this level preview started; it keeps its floor point near there (DestinationPlan.KeepsDrawnPoint).</summary>
+            public Vector2 AnchorPointer;
+            public bool Anchored;
             public int Refreshes;
             public object DrawnOwner, ApprovedOwner;
             public float DrawnMovement, ApprovedMovement;

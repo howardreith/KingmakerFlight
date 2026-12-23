@@ -916,13 +916,31 @@ namespace KingmakerFlight.Core
             {
                 foreach (ManeuverReason reason in pilot.Reasons)
                 {
-                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn";
+                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn" + FailedAlternatives(reason.Key);
                 }
             }
 
             if (check?.Modifier == null) return "the Fly check cannot be made: the Fly modifier could not be read";
             if (!check.Modifier.Available) return "the Fly check cannot be made: " + check.Modifier.Missing + " unavailable";
             return null;
+        }
+
+        /// <summary>
+        /// What remains open after a failed maneuver (owner item 6): the restriction is the turn's, so the player is told which
+        /// orders still fly and when it ends. A turn is measured from the heading the flyer arrived with.
+        /// </summary>
+        public static string FailedAlternatives(string key)
+        {
+            switch (key)
+            {
+                case "sharp turn":
+                case "reversal":
+                    return ". Fly on within 45° of your heading, change height in place or land; turning is open again next turn";
+                case "steep climb":
+                    return ". Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn";
+                default:
+                    return "; it is open again next turn";
+            }
         }
 
         /// <summary>
