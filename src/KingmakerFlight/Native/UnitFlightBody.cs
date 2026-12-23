@@ -6,6 +6,7 @@ using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Parts;
 using KingmakerFlight.Core;
+using UnityEngine;
 
 namespace KingmakerFlight.Native
 {
@@ -47,11 +48,24 @@ namespace KingmakerFlight.Native
             set { if (value.HasValue) anchor.Bind(Unit.View, Scene, value.Value); }
         }
 
+        /// <summary>Native relocations this flight followed to a new floor (Sprint 16, owner item 5), and whether one awaits its headroom check.</summary>
+        internal int Relocations { get; private set; }
+
+        internal bool RelocationPending { get; set; }
+
         internal bool ResolveSupport()
         {
             var p = Unit.View.transform.position;
             float? prior = Support;
-            if (!FloorProbe.Low(p, prior ?? p.y, out var low)) return false;
+            if (!FloorProbe.Low(p, prior ?? p.y, out var low))
+            {
+                // Sprint 16 (owner item 5): a native point teleport (Dimension Door, a school blink) puts the entity on its
+                // target floor, which can be far above or below the old support. Only that relocation is followed: the feet
+                // stand at a walkable contact while Flight owns a height, which no flight or walk of its own produces.
+                if (!prior.HasValue || NativeHeight <= 0f || !Relocated(p, out low)) return false;
+                Relocations++;
+                RelocationPending = true;
+            }
             if (!prior.HasValue && anchor.Bound)
             {
                 // The controller has to restore the carrier first. Verify the
@@ -66,6 +80,14 @@ namespace KingmakerFlight.Native
             Support = low.point.y;
             return true;
         }
+        private static bool Relocated(Vector3 feet, out RaycastHit low)
+        {
+            if (!FloorProbe.Low(feet, feet.y, out low)) return false;
+            var nearest = ObstacleAnalyzer.GetNearestNode(low.point);
+            return nearest.node != null && nearest.node.Walkable
+                && FloorReference.Grounded(feet.y, low.point.y, low.normal.y, (nearest.clampedPosition - low.point).magnitude);
+        }
+
         internal string StopReason { get; set; }
 
         public string CheckHeight(float target) => FloorProbe.Route(this, NativeHeight, target);

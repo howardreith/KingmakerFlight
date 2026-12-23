@@ -369,17 +369,26 @@ namespace KingmakerFlight.Native
         public static string[] CombatLogRecent => FlightCombatLog.Recent;
 
         /// <summary>Sprint 16: the last passage decision, its sampled headroom and where the last route sweep refused (diagnostics).</summary>
-        public static string PassageDecision => FlightAim.LastPassage;
+        public static string PassageDecision => FlightAim.LastPassage + (FlightAim.LastPassageNote == null ? "" : "; " + FlightAim.LastPassageNote);
 
         public static string[] PassageCaps => FloorProbe.LastCaps.ToArray();
 
         public static string RouteRefusalAt => FloorProbe.LastRefusal;
+
+        /// <summary>Sprint 16: orders that landed before a passage and walked through (completed, dropped) and the latest stage.</summary>
+        public static int LandWalksCompleted => FlightAim.LandWalksCompleted;
+
+        public static int LandWalksDropped => FlightAim.LandWalksDropped;
+
+        public static string LandWalkStage => FlightAim.LandWalkStage;
 
         /// <summary>Sprint 16: real-time pilot rounds judged since load.</summary>
         public static int PilotRealTimeRounds => FlightPilot.RealTimeRounds;
 
         /// <summary>Sprint 16: the committed order's game indicator (pieces, shown, x, y, z, alpha), or null.</summary>
         public static float[] OrderCloverLive => FlightAim.OrderCloverLive;
+
+        public static string[] OrderCloverDescribe => FlightAim.OrderCloverDescribe;
 
         /// <summary>The Fly command's last click, as "name|decision|text" (tests; however it was dispatched).</summary>
         public static string FlyCommandLastClick => FlyActionBar.LastClick;
@@ -1592,6 +1601,35 @@ namespace KingmakerFlight.Native
 
         public static float? OwnedAltitude(UnitEntityData unit) => unit == null ? null : Controller?.OwnedAltitude(unit.UniqueId);
 
+        /// <summary>Sprint 16: native relocations followed to a new floor since load, and arrivals lowered to the destination's headroom.</summary>
+        public static int Relocations { get; private set; }
+
+        public static int RelocationsLowered { get; private set; }
+
+        // A relocated flyer keeps its height above the destination floor, within that floor's headroom (owner item 5).
+        private static void SettleRelocations()
+        {
+            if (Controller == null) return;
+            foreach (FlightRecord record in new List<FlightRecord>(Controller.Owned))
+            {
+                if (!(record.Body is UnitFlightBody body) || !body.RelocationPending) continue;
+                body.RelocationPending = false;
+                Relocations++;
+                float? height = Controller.OwnedAltitude(body.Id);
+                UnitEntityData unit = body.Unit;
+                if (!height.HasValue || unit == null) continue;
+                Headroom room = FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * height.Value);
+                float allowed = Math.Max(Main.Limits.Minimum, room.Clamp(height.Value));
+                string why = allowed < height.Value - 0.005f ? Controller.TryDescendTo(body, allowed) : null;
+                if (allowed < height.Value - 0.005f && why == null)
+                {
+                    RelocationsLowered++;
+                    FlightInput.ShowMessage(unit.CharacterName + ": arrived at " + allowed.ToString("0.00") + " m, the " + room.Reason + " here.");
+                }
+                Main.Log("Relocation: " + unit.CharacterName + " followed to a new floor at " + (Controller.OwnedAltitude(body.Id) ?? 0f).ToString("0.00") + " m" + (why == null ? "" : " (" + why + ")"));
+            }
+        }
+
         public static string[] RecentEvents()
         {
             lock (events)
@@ -1607,6 +1645,8 @@ namespace KingmakerFlight.Native
             // A Fly spell's descent goes down first (its hold ends at the bottom), then the source check releases what has
             // lost its source, before the controller's upkeep, so a lost source is seen before a pending landing is retried
             // (and charged) or a lost view chooses another release reason.
+            try { SettleRelocations(); }
+            catch (Exception exception) { Main.Log("Relocation settlement failed: " + exception.Message); }
             try { FlyDescent.Tick(); }
             catch (Exception exception) { Main.Log("Fly descent failed: " + exception.Message); }
             CheckSources();

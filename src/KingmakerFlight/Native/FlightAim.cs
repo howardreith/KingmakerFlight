@@ -483,6 +483,11 @@ namespace KingmakerFlight.Native
             public Vector3 HeadroomAt;
             public bool HeadroomRead;
 
+            /// <summary>An order that lands before a passage: the flown part, where it lands, the walked part and the flight's own quote.</summary>
+            public List<Vector3> LandPrefix, LandSuffix;
+            public Vector3 LandAt;
+            public AimQuote LandFlight;
+
             /// <summary>The passage decision for a route, height and request (FlightAim.Passage).</summary>
             public PassagePlan PassagePlan;
             public List<Vector3> PassageRoute;
@@ -646,6 +651,8 @@ namespace KingmakerFlight.Native
             object press = landing == null ? null : HoldGlide(landing, "controller landing");
             try { TickPendingLegs(); }
             finally { ReleaseGlide(landing, press); }
+            try { TickLandWalks(); }
+            catch (Exception exception) { Main.Log("Flight aim: a landing walk failed: " + exception.Message); }
             TickFormation();
             TickOrderMarker();
             if (landPressed)
@@ -1453,12 +1460,26 @@ namespace KingmakerFlight.Native
                         if (planned == null) { other = null; target = passage.Target; }
                         else
                         {
-                            LastPassage += "; planned sweep refused: " + FloorProbe.LastRefusal;
+                            LastPassageNote = "planned sweep refused: " + FloorProbe.LastRefusal;
                             passage = default(PassagePlan);
                         }
                     }
-                    else if (passage.NeedsLanding) other = passage.Refusal ?? FloorSafety.LandFirst;
-                    else if (passage.Refusal != null) other = passage.Refusal;
+                    else if (passage.Refusal != null && !passage.NeedsLanding) other = passage.Refusal;
+                    // Even the lowest hover is refused (a too low opening, or a body that only fits walking): land on the near
+                    // side and walk through on the order's own ground route (owner item 9).
+                    if (other != null && FloorSafety.HeightBound(other))
+                    {
+                        float landBy = passage.NeedsLanding ? passage.LandBy : FloorProbe.LastRefusalAlong - 0.4f;
+                        passage = default(PassagePlan);
+                        AimQuote? walking = LandAndWalk(state, body, from, landBy, mode, ownTurn, remaining);
+                        state.LandFlight = walking ?? default(AimQuote);
+                        if (walking.HasValue)
+                        {
+                            AimQuote landed = walking.Value;
+                            landed.Terms = FlightApi.OrderTerms(state.Unit);
+                            return landed;
+                        }
+                    }
                 }
             }
             if (pilot != null && target != state.Target) pilot = PilotCost(state, from, mode, ownTurn, target);
@@ -1480,8 +1501,67 @@ namespace KingmakerFlight.Native
         /// not the flyer's own turn-based turn, or a source without a qualified or profiled maneuverability profile. Bends
         /// are measured on the accepted route, from the heading the flyer arrived with this turn.
         /// </summary>
-        /// <summary>The last passage decision, as text (diagnostics and the lab).</summary>
+        // The order that flies to the near side of a passage at the minimum hover, lands and walks the rest of its route: the
+        // flown part checked as a flight, the landing priced at the source's descent share, the walk at its length. Null when
+        // it cannot be flown or there is no room to land before the passage.
+        private static AimQuote? LandAndWalk(AimState state, UnitFlightBody body, float from, float landBy, CombatMode mode, bool ownTurn, float remaining)
+        {
+            state.LandPrefix = state.LandSuffix = null;
+            if (state.Route == null || state.Route.Count < 2 || !(landBy > 0.2f) || landBy >= state.RouteMetres - 0.2f) return null;
+            var prefix = new List<Vector3> { state.Route[0] };
+            var suffix = new List<Vector3>();
+            float along = 0f;
+            Vector3 split = state.Route[state.Route.Count - 1];
+            int next = state.Route.Count;
+            for (int i = 1; i < state.Route.Count; i++)
+            {
+                float piece = (state.Route[i] - state.Route[i - 1]).To2D().magnitude;
+                if (along + piece >= landBy)
+                {
+                    split = Vector3.Lerp(state.Route[i - 1], state.Route[i], piece > 1e-4f ? (landBy - along) / piece : 1f);
+                    next = i;
+                    break;
+                }
+                along += piece;
+                prefix.Add(state.Route[i]);
+            }
+            prefix.Add(split);
+            suffix.Add(split);
+            for (int i = next; i < state.Route.Count; i++) suffix.Add(state.Route[i]);
+            float minimum = Main.Limits.Minimum;
+            float flown = AimRoute.Length(Points(prefix));
+            string flight = FloorProbe.Route(body, from, minimum, prefix, planned: new Trajectory(Points(prefix), from, minimum));
+            LastPassageNote = "land and walk: fly " + flown.ToString("0.00") + " m, walk " + (state.RouteMetres - flown).ToString("0.00") + " m"
+                + (flight == null ? "" : " (refused: " + flight + ")");
+            if (flight != null) return null;
+            ManeuverCost pilot = PilotCost(state, from, mode, ownTurn, minimum);
+            AimQuote quote = AimPlan.Quote(from, minimum, flown, state.RouteProblem, mode, ownTurn, remaining, null, pilot,
+                pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null, FlightApi.RatesOf(state.Unit));
+            if (!quote.Allowed) return quote;
+            AimQuote flownPart = quote;
+            float landing = minimum * FlightApi.RatesOf(state.Unit).DescentShare;
+            float walk = Math.Max(0f, state.RouteMetres - flown);
+            if (quote.Charged)
+            {
+                quote.CostMetres += landing + walk;
+                if (quote.CostMetres > remaining + AimApproval.CostRounding)
+                    quote.Refusal = "not enough movement left to land and walk through the passage (" + FlightPanelText.Feet(quote.CostMetres) + ", "
+                        + FlightPanelText.Feet(remaining) + " left)";
+            }
+            quote.RouteMetres = state.RouteMetres;
+            quote.LandsToWalk = true;
+            quote.Passage = state.Unit.CharacterName + " lands to pass through the low passage and walks on.";
+            state.LandPrefix = prefix;
+            state.LandSuffix = suffix;
+            state.LandAt = split;
+            state.LandFlight = flownPart;
+            return quote;
+        }
+
+        /// <summary>The last passage decision, and what became of it, as text (diagnostics and the lab).</summary>
         internal static string LastPassage { get; private set; }
+
+        internal static string LastPassageNote { get; private set; }
 
         // One passage decision per route, height and request (sampling the route's headroom is a sweep of its own).
         private static PassagePlan Passage(AimState state, UnitFlightBody body, float from)
@@ -1804,6 +1884,25 @@ namespace KingmakerFlight.Native
                 }
             }
 
+            if (quote.LandsToWalk && state.LandPrefix != null && state.LandSuffix != null)
+            {
+                RetireCourse(unit);
+                quotedRemainingSeconds = new TurnBudget().RemainingSeconds(unit.UniqueId);
+                List<Vector3> prefix = new List<Vector3>(state.LandPrefix), suffix = new List<Vector3>(state.LandSuffix);
+                AimQuote flownPart = state.LandFlight;
+                Vector3 landAt = state.LandAt;
+                Clear(null);
+                LaunchCourse(unit, prefix, landAt, Main.Limits.Minimum, from.Value, flownPart, null);
+                if (legs.TryGetValue(unit.UniqueId, out PendingLeg flying))
+                    landWalks[unit.UniqueId] = new LandWalk { Unit = unit, Leg = flying, LandAt = landAt, Walk = suffix, Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
+                        Flight = FlightApi.FlightSerialOf(unit), Since = Time.realtimeSinceStartup };
+                OrdersCommitted++;
+                FlightCombatLog.Write(quote.Passage);
+                LastOrder = unit.CharacterName + "|" + quote.Sequence + "|landing to walk through";
+                FlightInput.ShowMessage(unit.CharacterName + ": " + FlightPilot.WithCheck(unit, "flying to the passage, landing and walking through."));
+                if (legs.ContainsKey(unit.UniqueId)) ShowOrderMarker(unit, suffix[suffix.Count - 1], 0f, true);
+                return;
+            }
             if (quote.Sequence != AimSequence.VerticalOnly) RetireCourse(unit);
             quotedRemainingSeconds = new TurnBudget().RemainingSeconds(unit.UniqueId);
             Clear(null);
@@ -2897,9 +2996,111 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>Flight disabled or unloading: the aim, its preview and any later leg are dropped.</summary>
+        // An order that lands before a passage and walks on (owner item 9): flying, then landing, then walking its ground route
+        // piece by piece (as Flight's own moves, which the game charges in turn-based combat). Anything else asked of the
+        // character, another turn or mode, or the flight ending otherwise drops it.
+        private sealed class LandWalk
+        {
+            public UnitEntityData Unit;
+            public PendingLeg Leg;
+            public Vector3 LandAt;
+            public List<Vector3> Walk;
+            public object Turn;
+            public CombatMode Mode;
+            public long Flight;
+            public int Stage;
+            public int Segment = 1;
+            public UnitMoveTo Move;
+            public float Since;
+        }
+
+        private static readonly Dictionary<string, LandWalk> landWalks = new Dictionary<string, LandWalk>(StringComparer.Ordinal);
+
+        /// <summary>Landing walks completed and dropped since load, and the stage of the latest (tests).</summary>
+        public static int LandWalksCompleted { get; private set; }
+
+        public static int LandWalksDropped { get; private set; }
+
+        public static string LandWalkStage { get; private set; }
+
+        private static void TickLandWalks()
+        {
+            if (landWalks.Count == 0) return;
+            foreach (LandWalk walk in landWalks.Values.ToList())
+            {
+                string ended = StepLandWalk(walk);
+                if (ended == null) continue;
+                landWalks.Remove(walk.Unit.UniqueId);
+                if (ended == "done") { LandWalksCompleted++; LandWalkStage = "done"; }
+                else
+                {
+                    LandWalksDropped++;
+                    LandWalkStage = "dropped: " + ended;
+                    FlightInput.ShowMessage(walk.Unit.CharacterName + ": " + ended + ".");
+                }
+            }
+        }
+
+        private static string StepLandWalk(LandWalk walk)
+        {
+            UnitEntityData unit = walk.Unit;
+            if (unit == null || unit.Destroyed) return "the character is gone";
+            if (!ReferenceEquals(CurrentTurn(), walk.Turn) || FlightInput.CurrentCombatMode() != walk.Mode) return "the turn changed before the walk through the passage";
+            if (GamePaused()) return null;
+            switch (walk.Stage)
+            {
+                case 0:
+                    LandWalkStage = "flying";
+                    if (legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && ReferenceEquals(leg, walk.Leg)) return null;
+                    if (FlightApi.FlightSerialOf(unit) != walk.Flight || !FlightApi.IsHeldAirborne(unit)) return "the flight ended before the landing";
+                    if ((unit.Position - walk.LandAt).To2D().magnitude > 0.5f) return "the flight to the passage was interrupted";
+                    ControlResult down = OwnExecuteTo(unit, null, FlightApi.OwnedAltitude(unit));
+                    if (!down.Accepted) return "could not land before the passage: " + down.Refusal;
+                    walk.Stage = 1;
+                    walk.Since = Time.realtimeSinceStartup;
+                    LandWalkStage = "landing";
+                    return null;
+                case 1:
+                    if (FlightApi.IsHeldAirborne(unit) || FlightApi.LandingPending(unit))
+                        return Time.realtimeSinceStartup - walk.Since > 8f ? "the landing before the passage did not finish" : null;
+                    walk.Stage = 2;
+                    walk.Segment = 1;
+                    walk.Move = WalkPiece(walk);
+                    LandWalkStage = "walking";
+                    return null;
+                default:
+                    if (walk.Move == null) return "the walk could not start";
+                    if (!walk.Move.IsFinished)
+                    {
+                        // Something else asked of the character ends the walk (never fought over).
+                        return ReferenceEquals(unit.Commands.Move, walk.Move) || unit.Commands.Queue.Contains(walk.Move) ? null : "the walk was replaced by another order";
+                    }
+                    if ((unit.Position - walk.Walk[walk.Segment]).To2D().magnitude > 0.35f) return "the walk through the passage was interrupted";
+                    if (++walk.Segment >= walk.Walk.Count)
+                    {
+                        FlightInput.ShowMessage(unit.CharacterName + ": walked through the passage and arrived.");
+                        return "done";
+                    }
+                    walk.Move = WalkPiece(walk);
+                    return null;
+            }
+        }
+
+        private static UnitMoveTo WalkPiece(LandWalk walk)
+        {
+            var move = new UnitMoveTo(walk.Walk[walk.Segment], 0.3f)
+            {
+                ShowTargetMarker = false, CreatedByPlayer = true,
+                ForcedPath = new ForcedPath(new List<Vector3> { walk.Unit.Position, walk.Walk[walk.Segment] })
+            };
+            RunOwn(walk.Unit, move);
+            return move;
+        }
+
         internal static void Reset()
         {
             Clear(null);
+            landWalks.Clear();
             nativeWalk = null;
             ownCommands.Clear();
             slots.Clear();
@@ -3255,6 +3456,8 @@ namespace KingmakerFlight.Native
         /// Sprint 16: the game's indicator as drawn for the committed order: pieces drawn, shown (1/0), its position and its
         /// alpha; null when none was built.
         /// </summary>
+        public static string[] OrderCloverDescribe => orderClover?.Describe();
+
         public static float[] OrderCloverLive => orderClover == null ? null
             : new[] { orderClover.Pieces, orderClover.Shown ? 1f : 0f, orderClover.Position.x, orderClover.Position.y, orderClover.Position.z, orderClover.Alpha };
 

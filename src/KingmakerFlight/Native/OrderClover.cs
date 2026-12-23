@@ -21,6 +21,8 @@ namespace KingmakerFlight.Native
         private readonly GameObject root;
         private readonly List<Material> materials = new List<Material>();
         private readonly List<Color> tints = new List<Color>();
+        private readonly List<string> sources = new List<string>();
+        private readonly List<Transform> faces = new List<Transform>();
         private float alpha;
 
         private OrderClover(GameObject root)
@@ -36,6 +38,19 @@ namespace KingmakerFlight.Native
         public Vector3 Position => root == null ? Vector3.zero : root.transform.position;
 
         public float Alpha => alpha;
+
+        /// <summary>Each piece as drawn: the game decal it copies (shader, tint, textures, local box) and the face's world box (diagnostics).</summary>
+        public string[] Describe()
+        {
+            var lines = new List<string>();
+            for (int i = 0; i < faces.Count; i++)
+            {
+                Transform face = faces[i];
+                lines.Add(sources[i] + " | face at " + (face == null ? "-" : face.position + " scale " + face.lossyScale + " up " + face.forward
+                    + " active " + face.gameObject.activeInHierarchy + " alpha " + (materials[i] == null ? -1f : materials[i].color.a)));
+            }
+            return lines.ToArray();
+        }
 
         /// <summary>A copy of the game's click pointer under <paramref name="parent"/>, hidden; null when the game has none.</summary>
         internal static OrderClover Build(Transform parent)
@@ -72,6 +87,13 @@ namespace KingmakerFlight.Native
                 renderer.sharedMaterial = material;
                 clover.materials.Add(material);
                 clover.tints.Add(tint);
+                clover.faces.Add(face.transform);
+                var names = new List<string>();
+                foreach (string property in new[] { "_MainTex", "_BaseMap", "_MaskTex", "_Mask", "_Texture", "_AlphaTex", "_Decal" })
+                    if (source.HasProperty(property) && source.GetTexture(property) != null)
+                        names.Add(property + "=" + source.GetTexture(property).name + " " + source.GetTexture(property).width + "x" + source.GetTexture(property).height);
+                clover.sources.Add(source.shader?.name + " tint " + tint + " [" + string.Join(", ", names.ToArray()) + "] local scale " + decal.transform.localScale
+                    + " rotation " + decal.transform.localEulerAngles);
             }
             // The game's own pointer behaviour would drive the disabled decals; this copy is driven here.
             UnityEngine.Object.Destroy(pointer);

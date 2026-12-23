@@ -332,7 +332,7 @@ namespace KingmakerFlight.Core
             float target = command == FlightCommand.Ascend
                 ? Math.Min(current.Value + Step, maximum)
                 : Math.Max(current.Value - Step, Controller.Limits.Minimum);
-            if (command == FlightCommand.Ascend && target <= current.Value)
+            if (command == FlightCommand.Ascend && target <= current.Value + 0.005f)
             {
                 return Result(maximum < Controller.Limits.Maximum
                     ? "already at the " + context.Headroom.Reason + " (" + maximum.ToString("0.00") + " m)"

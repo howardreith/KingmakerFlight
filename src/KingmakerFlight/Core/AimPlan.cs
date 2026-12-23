@@ -251,6 +251,13 @@ namespace KingmakerFlight.Core
         public float? ReachByMetres;
         public string Passage;
 
+        /// <summary>
+        /// Sprint 16 (owner item 9): even the lowest hover does not fit through a passage on the route, so the order flies to the
+        /// near side at the minimum hover, lands there and walks the rest of its route on the ground. The price includes the
+        /// landing and the walk; <see cref="ToHeight"/> is the hover it lands from.
+        /// </summary>
+        public bool LandsToWalk;
+
         /// <summary>The native ground route's horizontal length in metres (0 for a vertical-only order).</summary>
         public float RouteMetres;
 

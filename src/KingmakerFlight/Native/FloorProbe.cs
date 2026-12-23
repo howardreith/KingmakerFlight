@@ -199,6 +199,9 @@ namespace KingmakerFlight.Native
         /// <summary>Where the last refused route sweep refused: "reason @ along m, altitude m, x z" (diagnostics and the lab).</summary>
         internal static string LastRefusal { get; private set; }
 
+        /// <summary>How far along its route the last refused sweep refused (metres; 0 at the start).</summary>
+        internal static float LastRefusalAlong { get; private set; }
+
         internal static List<HeadroomSample> CapsAlong(UnitFlightBody body, List<Vector3> path)
         {
             var caps = new List<HeadroomSample>();
@@ -342,7 +345,11 @@ namespace KingmakerFlight.Native
                 }
 
                 string refusalAtStart = Inspect(start, total > 0.001f ? from : target);
-                if (refusalAtStart != null) LastRefusal = refusalAtStart + " @ start, " + from.ToString("0.00") + " m";
+                if (refusalAtStart != null)
+                {
+                    LastRefusal = refusalAtStart + " @ start, " + from.ToString("0.00") + " m";
+                    LastRefusalAlong = 0f;
+                }
                 if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
                 last = start.point;
                 floorY = start.point.y;
@@ -363,6 +370,7 @@ namespace KingmakerFlight.Native
                         string refusal = Inspect(low, altitude);
                         if (refusal != null)
                         {
+                            LastRefusalAlong = along + distance * fraction;
                             LastRefusal = refusal + " @ " + (along + distance * fraction).ToString("0.00") + " m along, " + altitude.ToString("0.00") + " m, at "
                                 + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
                             return refusal;
