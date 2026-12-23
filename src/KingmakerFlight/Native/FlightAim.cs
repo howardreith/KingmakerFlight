@@ -1585,7 +1585,7 @@ namespace KingmakerFlight.Native
             AimQuote quote = AimPlan.Quote(from, target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null, FlightApi.RatesOf(state.Unit));
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
-            if (pilot != null) FlightPilot.ProjectInto(state.Unit, ref quote);
+            if (pilot != null && mode == CombatMode.TurnBased) FlightPilot.ProjectInto(state.Unit, ref quote);
             quote.Terms = FlightApi.OrderTerms(state.Unit);
             return quote;
         }
@@ -1753,10 +1753,11 @@ namespace KingmakerFlight.Native
 
         private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn, float target, List<Vector3> route, float routeMetres)
         {
-            if (!FlightApi.PilotEnabled || mode != CombatMode.TurnBased || !ownTurn) return null;
+            // Turn-based: the flyer's own turn. Real time (Pro review R11/R12): every order, judged from no prior heading.
+            if (!FlightApi.PilotEnabled || !(mode == CombatMode.TurnBased && ownTurn || mode == CombatMode.RealTime)) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
             if (profile == null || !profile.PilotApplies) return null;
-            TurnTravel travel = FlightTravel.Current(state.Unit);
+            TurnTravel travel = mode == CombatMode.TurnBased ? FlightTravel.Current(state.Unit) : null;
             bool heading = travel != null && travel.HasHeading;
             BendPlan plan = state.VerticalOnly || route == null || state.RouteProblem != null
                 ? new BendPlan(null, null, 0f)
@@ -1813,6 +1814,9 @@ namespace KingmakerFlight.Native
 
             /// <summary>The leg ended by arriving at its point (not stopped, replaced or released).</summary>
             public bool Arrived;
+
+            /// <summary>The speed a real-time leg is held to (its route paced to its price), while it lasts; null when unpaced.</summary>
+            public float? PacedSpeed;
 
             /// <summary>A stage of a planned course: its arrival says nothing (the course speaks at its end).</summary>
             public bool Quiet;
@@ -2158,7 +2162,19 @@ namespace KingmakerFlight.Native
                 flight.Glide.Observe(1, unit.Position.x, unit.Position.z, false);
             }
             LastCommittedRoute = route?.ToArray();
+            if (legs.TryGetValue(unit.UniqueId, out PendingLeg previous)) ReleasePace(previous);
             legs[unit.UniqueId] = flight;
+            // Real time pays the order's height and turns in game time (Pro review R11): its route is flown at the fraction
+            // of the flyer's speed that makes it take its turn-based price's time.
+            float? pace = FlightInput.CurrentCombatMode() == CombatMode.RealTime ? RealTimePace.Fraction(quote.RouteMetres, quote.PriceMetres) : null;
+            var agent = unit.View?.AgentASP;
+            if (pace.HasValue && agent != null && !agent.MaxSpeedOverride.HasValue)
+            {
+                flight.PacedSpeed = unit.CurrentSpeedMps * pace.Value;
+                agent.MaxSpeedOverride = flight.PacedSpeed;
+                RealTimePaced++;
+                LastPace = quote.RouteMetres.ToString("0.00") + " m priced " + quote.PriceMetres.ToString("0.00") + " m: " + pace.Value.ToString("0.000") + " of the speed";
+            }
             flight.Move = IssueMove(flight);
         }
 
@@ -2294,8 +2310,24 @@ namespace KingmakerFlight.Native
         // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
         // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
         // game never reported finished): the move never goes on, or resumes, after Flight has said the order ended.
+        /// <summary>Real-time orders paced to their price since load, and the latest pace (the lab).</summary>
+        public static int RealTimePaced { get; private set; }
+
+        public static string LastPace { get; private set; }
+
+        // The leg's pace is the agent's only while the leg lasts (and only if nothing else set its own since).
+        private static void ReleasePace(PendingLeg pending)
+        {
+            if (pending?.PacedSpeed == null) return;
+            var agent = pending.Unit?.View?.AgentASP;
+            if (agent != null && agent.MaxSpeedOverride.HasValue && Math.Abs(agent.MaxSpeedOverride.Value - pending.PacedSpeed.Value) < 1e-4f)
+                agent.MaxSpeedOverride = null;
+            pending.PacedSpeed = null;
+        }
+
         private static void Abandon(PendingLeg pending)
         {
+            ReleasePace(pending);
             SettleGlide(pending);
             try
             {

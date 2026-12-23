@@ -258,6 +258,11 @@ namespace KingmakerFlight.Core
         /// </summary>
         public bool LandsToWalk;
 
+        /// <summary>
+        /// What the order costs at turn-based prices, charged or not (Pro review R11): real time pays it in elapsed game time.
+        /// </summary>
+        public float PriceMetres;
+
         /// <summary>The order is a planned course carried out in stages (CoursePlanner), its cost the sum of theirs.</summary>
         public bool Staged;
 
@@ -880,7 +885,10 @@ namespace KingmakerFlight.Core
             };
             quote.Sequence = SequenceFor(quote.RouteMetres, fromHeight, toHeight, mode == CombatMode.TurnBased);
             quote.Charged = mode == CombatMode.TurnBased && ownTurn;
-            quote.Pilot = quote.Charged ? pilot : null;
+            // In real-time combat the pilot still judges the order (its check, its maneuvers' failures), though nothing is
+            // charged against a turn: its price is paid in game time instead (Pro review R11/R12).
+            quote.Pilot = quote.Charged || mode == CombatMode.RealTime ? pilot : null;
+            quote.PriceMetres = quote.Pilot != null ? quote.Pilot.TotalMetres : rates.Ordinary(quote.RouteMetres, fromHeight, toHeight);
             quote.CostMetres = !quote.Charged ? 0f : quote.Pilot != null ? quote.Pilot.TotalMetres : rates.Ordinary(quote.RouteMetres, fromHeight, toHeight);
             quote.RemainingMetres = quote.Charged ? Math.Max(0f, remainingMetres) : 0f;
             // Known refusals come before anything still undecided (independent review of Sprint 08 A): another character's

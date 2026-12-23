@@ -181,11 +181,21 @@ namespace KingmakerFlight.Native
             freshUnit = freshText = null;
         }
 
-        /// <summary>The check context for the unit's orders now: its Fly modifier and the maneuvers it failed this turn.</summary>
+        /// <summary>
+        /// Maneuvers failed and still locked out, carried across combat-mode switches until a round of combat time completes
+        /// (Pro review R12): a turn-based turn ending in turn-based combat, or a real-time round.
+        /// </summary>
+        internal static readonly ManeuverLockout Lockout = new ManeuverLockout();
+
+        // Turn-based turns that ended, counted as completed rounds once combat is seen still turn-based (a switch to real
+        // time ends the turn too, and must not count).
+        private static readonly List<KeyValuePair<string, int>> turnRounds = new List<KeyValuePair<string, int>>();
+
+        /// <summary>The check context for the unit's orders now: its Fly modifier and the maneuvers it failed and may not retry.</summary>
         internal static PilotCheckContext CheckContext(UnitEntityData unit)
         {
             TurnTravel travel = FlightTravel.Current(unit);
-            return new PilotCheckContext { Modifier = FlightApi.FlyModifierOf(unit), FailedThisTurn = travel?.FailedManeuvers };
+            return new PilotCheckContext { Modifier = FlightApi.FlyModifierOf(unit), FailedThisTurn = ManeuverLockout.Union(travel?.FailedManeuvers, Lockout.Active(unit.UniqueId)) };
         }
 
         /// <summary>
@@ -196,14 +206,18 @@ namespace KingmakerFlight.Native
         internal static FlyCheckResult? RollOrder(UnitEntityData unit, ManeuverCost cost, FlyModifier modifier, string what, out string refusal)
         {
             // The decision the click approved: the revalidated quote's own modifier, with this turn's failures as they are now.
-            PilotCheckContext context = new PilotCheckContext { Modifier = modifier, FailedThisTurn = FlightTravel.Current(unit)?.FailedManeuvers };
+            PilotCheckContext context = new PilotCheckContext { Modifier = modifier, FailedThisTurn = ManeuverLockout.Union(FlightTravel.Current(unit)?.FailedManeuvers, Lockout.Active(unit.UniqueId)) };
             refusal = AimPlan.PilotCheckRefusal(cost, context);
             if (refusal != null || cost?.CheckDc == null) return null;
             FlyCheckResult result = Roll(unit, context.Modifier.Total, cost.CheckDc.Value);
             if (!result.Success)
             {
                 TurnTravel travel = FlightTravel.Current(unit);
-                foreach (ManeuverReason reason in cost.Reasons) travel?.MarkFailed(reason.Key);
+                foreach (ManeuverReason reason in cost.Reasons)
+                {
+                    travel?.MarkFailed(reason.Key);
+                    Lockout.Fail(unit.UniqueId, reason.Key);
+                }
             }
 
             string maneuvers = string.Join(", ", cost.Reasons.Select(r => r.What).ToArray());
@@ -354,6 +368,7 @@ namespace KingmakerFlight.Native
                 if (FlyDescent.Descending(unit)) return;
                 if (settledTurns.TryGetValue(turn, out object _)) return;
                 settledTurns.Add(turn, null);
+                turnRounds.Add(new KeyValuePair<string, int>(unit.UniqueId, Time.frameCount));
                 ManeuverProfile profile = FlightApi.ProfileOf(unit);
                 if (profile == null || !profile.PilotApplies) return;
                 TurnTravel travel = FlightTravel.Finish(unit, turn);
@@ -434,12 +449,22 @@ namespace KingmakerFlight.Native
             if (!FlightApi.PilotEnabled)
             {
                 rounds.Clear();
+                turnRounds.Clear();
+                Lockout.Clear();
                 return;
             }
             CombatMode mode = FlightInput.CurrentCombatMode();
+            // A turn-based turn that ended counts as a completed round once combat is still turn-based two frames on.
+            for (int i = turnRounds.Count - 1; i >= 0; i--)
+            {
+                if (Time.frameCount - turnRounds[i].Value < 2) continue;
+                if (mode == CombatMode.TurnBased) Lockout.RoundCompleted(turnRounds[i].Key);
+                turnRounds.RemoveAt(i);
+            }
             if (mode == CombatMode.OutOfCombat)
             {
                 rounds.Clear();
+                Lockout.Clear();
                 return;
             }
             // Switching to turn-based and back never restarts a round: its clock stands still meanwhile (owner item 7).
@@ -469,6 +494,7 @@ namespace KingmakerFlight.Native
                 float? completed = round.Clock.Tick(now, delta, step, unit.View?.AgentASP?.IsReallyMoving == true, unit.CurrentSpeedMps);
                 if (!completed.HasValue) continue;
                 RealTimeRounds++;
+                Lockout.RoundCompleted(unit.UniqueId);
                 float airborne = completed.Value;
                 Settle(new EndedTurn { Unit = unit, Flight = flight, Airborne = airborne, NormalMove = FlyReadings.NormalMoveMetres(unit), AutomaticHover = profile.AutomaticHover }, true);
             }
