@@ -55,7 +55,7 @@ namespace KingmakerFlight.Tests
             FlyModifier modifier = FlyModifier.Compose(inputs, ManeuverProfile.ForSpell(SpellSources.CallOfTheWildFly, 6, 40));
             string tip = PilotLog.Breakdown(modifier);
             Assert.True(tip.StartsWith("Fly +9: Dex +2"), tip);
-            Assert.True(!tip.EndsWith(")"), tip);
+            Assert.True(tip.EndsWith(", good +4, Fly CL 6 (half) +3"), tip);
             Assert.True(PilotLog.Breakdown(null) == null, "no modifier, no tooltip");
         }
     }

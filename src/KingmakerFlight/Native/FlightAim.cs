@@ -1037,7 +1037,10 @@ namespace KingmakerFlight.Native
             // The flyer's own ground point: its position less its carrier height (a planar navmesh keeps a raised query's Y).
             Vector3 anchor = flyer.Position - Vector3.up * (FlightApi.OwnedAltitude(flyer) ?? 0f);
             float height = FlightApi.OwnedAltitude(flyer) ?? Main.TakeoffAltitude;
-            bool vertical = ownColumn || (DestinationPlan.InOwnColumn((snapped - anchor).To2D().magnitude, snapped.y - anchor.y)
+            // A click beside a flyer that is still travelling (Sprint 16 continuation, R9) is a short level order to that point,
+            // as a walker stops where it is clicked; only a flyer at rest reads its own column as straight up or down.
+            bool travelling = !ownColumn && (legs.ContainsKey(flyer.UniqueId) || (flyer.Commands.Move != null && !flyer.Commands.Move.IsFinished));
+            bool vertical = ownColumn || (!travelling && DestinationPlan.InOwnColumn((snapped - anchor).To2D().magnitude, snapped.y - anchor.y)
                 && SameRegion(flyer, nearest.node) && FloorProbe.Low(snapped, anchor.y, out var support)
                 && Mathf.Abs(support.point.y - snapped.y) <= FloorSafety.Rise);
             Vector3 endpoint = vertical ? anchor : snapped;

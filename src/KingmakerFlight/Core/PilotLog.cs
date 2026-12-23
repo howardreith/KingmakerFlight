@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace KingmakerFlight.Core
 {
@@ -40,8 +41,13 @@ namespace KingmakerFlight.Core
             return "No movement spent." + (blocked == null ? "" : " " + blocked + " unavailable until next turn.");
         }
 
-        /// <summary>The tooltip: the modifier's parts ("Fly +9: Dex +3, armor check +0, size +0, good +4, spell +2").</summary>
+        /// <summary>
+        /// The tooltip: the modifier's parts ("Fly +9: Dex +3, armor check +0, size +0, good +4, Fly CL 5 (half) +2"). Built
+        /// from the parts, so a part's own parentheses stay intact.
+        /// </summary>
         public static string Breakdown(FlyModifier modifier) =>
-            modifier == null ? null : modifier.Available ? "Fly " + modifier.Describe().Replace(" (", ": ").TrimEnd(')') : "Fly modifier " + modifier.Describe();
+            modifier == null ? null : modifier.Available
+                ? "Fly " + FlyCheckText.Signed(modifier.Total) + ": " + string.Join(", ", modifier.Parts.Select(p => p.ToString()).ToArray())
+                : "Fly modifier " + modifier.Describe();
     }
 }
