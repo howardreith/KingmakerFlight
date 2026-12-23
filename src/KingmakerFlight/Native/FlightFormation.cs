@@ -209,9 +209,14 @@ namespace KingmakerFlight.Native
                 }
                     slots.Remove(pair.Key);
                     float from = FlightApi.OwnedAltitude(unit).Value;
-                    state.Target = state.Destination.AtHandoff(from);
+                    state.Target = FloorProbe.HeadroomAt(unit, state.Ground).Clamp(state.Destination.AtHandoff(from));
                     FollowFlyer(state);
                     AimQuote quote = Quote(from, state);
+                    if (quote.LandsToWalk)
+                    {
+                        BlockedSlot(unit, "the passage is too low to fly through: give this character its own order to land and walk");
+                        continue;
+                    }
                     if (!quote.Allowed || quote.Charged || quote.Pilot != null)
                     {
                         if (quote.Refusal != AimPlan.NothingToDo)

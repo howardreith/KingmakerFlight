@@ -63,6 +63,10 @@ namespace KingmakerFlight.Native
             holder.SetActive(false);
             holder.transform.SetParent(parent, false);
             GameObject copy = UnityEngine.Object.Instantiate(prefab.gameObject, holder.transform, false);
+            // The game places its pointer by setting the root's local position to the click (ClickPointerManager.AddPointer),
+            // replacing whatever the prefab root carried: the copy sits exactly on its holder.
+            copy.transform.localPosition = Vector3.zero;
+            copy.transform.localRotation = Quaternion.identity;
             copy.SetActive(true);
             var pointer = copy.GetComponent<ClickPointerPrefab>();
             var clover = new OrderClover(holder);

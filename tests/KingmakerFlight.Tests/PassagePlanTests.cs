@@ -70,6 +70,25 @@ namespace KingmakerFlight.Tests
             Assert.True(plan.Refusal != null && !plan.Lowered, "no instant drop at the start");
         }
 
+        public static void APassageTooCloseForASmoothDescentIsRefusedNotDroppedInto()
+        {
+            // 3 m to 1 m with the doorway's first sample 0.6 m ahead: 2 m of height over 0.35 m is steeper than 4:1.
+            var samples = new List<HeadroomSample> { new HeadroomSample(0.2f, 5f), new HeadroomSample(0.6f, 1f), new HeadroomSample(4f, 1f) };
+            PassagePlan plan = PassagePlanner.Plan(3f, 3f, 0.5f, samples, 5f);
+            Assert.True(!plan.Lowered && plan.Refusal != null && plan.Refusal.Contains("descend first"), "refused: " + plan.Refusal);
+            var gentle = new List<HeadroomSample> { new HeadroomSample(0.2f, 5f), new HeadroomSample(1.0f, 2.5f), new HeadroomSample(4f, 2.5f) };
+            PassagePlan ok = PassagePlanner.Plan(3f, 3f, 0.5f, gentle, 5f);
+            Assert.True(ok.Lowered && (3f - ok.Target) / ok.ReachBy <= PassagePlanner.MaxDescentSlope + 1e-4f, "a 0.5 m descent over 0.75 m is planned");
+        }
+
+        public static void ARebasedEarlyDescentKeepsItsOwnSlope()
+        {
+            var early = new Trajectory(Straight(10f), 3f, 1f, 4f);
+            early.Rebase(2.5f);
+            Assert.True(early.AltitudeAt(1f) <= 2.5f + 1e-4f, "a release resumes from the held height");
+            Assert.Near(1f, early.AltitudeAt(10f), "and still reaches the target");
+        }
+
         public static void AnEarlyDescentEarnsAndPricesLikeTheSameDescentSpreadOut()
         {
             var early = new Trajectory(Straight(10f), 3f, 1f, 4f);

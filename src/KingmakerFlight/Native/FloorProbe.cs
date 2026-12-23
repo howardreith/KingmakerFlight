@@ -301,6 +301,7 @@ namespace KingmakerFlight.Native
         internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
             Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null)
         {
+            LastRefusalAlong = -1f;
             try
             {
                 UnitEntityData unit = body.Unit;

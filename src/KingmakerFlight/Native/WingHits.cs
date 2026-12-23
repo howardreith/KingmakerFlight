@@ -58,6 +58,8 @@ namespace KingmakerFlight.Native
             {
                 UnitEntityData unit = evt?.Target;
                 if (unit == null || evt.Damage <= 0 || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit) || FlightApi.FlyingOnSpell(unit)) return;
+                // Only a flyer the pilot covers (a qualified or profiled wing source); others keep their 0.1.2 rules.
+                if (FlightApi.ProfileOf(unit)?.PilotApplies != true) return;
                 if (seen.TryGetValue(evt, out object _)) return;
                 seen.Add(evt, null);
                 // Settled on the next frame, never inside the game's damage resolution.
@@ -89,7 +91,7 @@ namespace KingmakerFlight.Native
             {
                 FlightCombatLog.Write(PilotLog.Note(unit.CharacterName, "hit while flying", "The Fly check cannot be made (" + modifier.Missing + " unavailable); lands safely."));
                 Touchdowns++;
-                FlightApi.LandAfterFailedCheck(unit.UniqueId, flight);
+                FlightPilot.QueueLanding(unit.UniqueId, flight);
                 return;
             }
             FlyCheckResult roll = FlightPilot.RollFor(unit, modifier.Total, Dc);
@@ -107,7 +109,7 @@ namespace KingmakerFlight.Native
             {
                 Touchdowns++;
                 FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, "Drops 10 ft and touches down safely; no damage."), PilotLog.Breakdown(modifier));
-                FlightApi.LandAfterFailedCheck(unit.UniqueId, flight);
+                FlightPilot.QueueLanding(unit.UniqueId, flight);
                 return;
             }
             string refused = FlightApi.DropTo(unit, after);
@@ -117,7 +119,7 @@ namespace KingmakerFlight.Native
             if (refused != null)
             {
                 Touchdowns++;
-                FlightApi.LandAfterFailedCheck(unit.UniqueId, flight);
+                FlightPilot.QueueLanding(unit.UniqueId, flight);
             }
         }
     }

@@ -60,6 +60,9 @@ namespace KingmakerFlight.Core
         /// </summary>
         public const float DefaultLead = 0.25f;
 
+        /// <summary>The steepest planned descent (metres of height per metre of route): a smooth glide down, never a drop.</summary>
+        public const float MaxDescentSlope = 4f;
+
         public static PassagePlan Plan(float from, float target, float minimum, IList<HeadroomSample> samples, float horizontalMetres, float lead = DefaultLead)
         {
             var plan = new PassagePlan { Target = target, ReachBy = horizontalMetres, LowestCap = float.PositiveInfinity, LowestAt = 0f };
@@ -124,6 +127,11 @@ namespace KingmakerFlight.Core
                 reach = Math.Min(reach, ahead * (from - low) / (from - s.Cap));
             }
 
+            if ((from - low) / Math.Max(0.05f, reach) > MaxDescentSlope)
+            {
+                plan.Refusal = "the passage is too close to descend to it smoothly; descend first";
+                return plan;
+            }
             plan.Lowered = true;
             plan.ReachBy = Math.Max(0.05f, reach);
             return plan;

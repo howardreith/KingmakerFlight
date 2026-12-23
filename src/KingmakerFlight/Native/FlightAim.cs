@@ -185,6 +185,8 @@ namespace KingmakerFlight.Native
             try
             {
                 float now = Time.realtimeSinceStartup;
+                if (exitWaits.Count > 16)
+                    foreach (object stale in exitWaits.Where(e => now - e.Value > 30f).Select(e => e.Key).ToList()) exitWaits.Remove(stale);
                 if (!exitWaits.TryGetValue(__instance, out float since)) since = now;
                 if (now - since > 6f) return;
                 bool waiting = false;
@@ -555,6 +557,7 @@ namespace KingmakerFlight.Native
             /// <summary>The passage decision for a route, height and request (FlightAim.Passage).</summary>
             public PassagePlan PassagePlan;
             public List<Vector3> PassageRoute;
+            public Vector3 PassageStart;
             public float PassageFrom, PassageTarget;
             public int Refreshes;
             public object DrawnOwner, ApprovedOwner;
@@ -1536,7 +1539,6 @@ namespace KingmakerFlight.Native
                         float landBy = passage.NeedsLanding ? passage.LandBy : FloorProbe.LastRefusalAlong - 0.4f;
                         passage = default(PassagePlan);
                         AimQuote? walking = LandAndWalk(state, body, from, landBy, mode, ownTurn, remaining);
-                        state.LandFlight = walking ?? default(AimQuote);
                         if (walking.HasValue)
                         {
                             AimQuote landed = walking.Value;
@@ -1598,7 +1600,8 @@ namespace KingmakerFlight.Native
             LastPassageNote = "land and walk: fly " + flown.ToString("0.00") + " m, walk " + (state.RouteMetres - flown).ToString("0.00") + " m"
                 + (flight == null ? "" : " (refused: " + flight + ")");
             if (flight != null) return null;
-            ManeuverCost pilot = PilotCost(state, from, mode, ownTurn, minimum);
+            // The pilot judges the flown part only: its length and its bends (the walk is the game's own movement).
+            ManeuverCost pilot = PilotCost(state, from, mode, ownTurn, minimum, prefix, flown);
             AimQuote quote = AimPlan.Quote(from, minimum, flown, state.RouteProblem, mode, ownTurn, remaining, null, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null, FlightApi.RatesOf(state.Unit));
             if (!quote.Allowed) return quote;
@@ -1631,7 +1634,7 @@ namespace KingmakerFlight.Native
         private static PassagePlan Passage(AimState state, UnitFlightBody body, float from)
         {
             if (state.PassageRoute != null && ReferenceEquals(state.PassageRoute, state.Route) && Math.Abs(state.PassageFrom - from) < .005f
-                && Math.Abs(state.PassageTarget - state.Target) < .001f) return state.PassagePlan;
+                && Math.Abs(state.PassageTarget - state.Target) < .001f && (state.Route[0] - state.PassageStart).sqrMagnitude < .0025f) return state.PassagePlan;
             List<HeadroomSample> caps = FloorProbe.CapsAlong(body, state.Route);
             state.PassagePlan = PassagePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres);
             PassagePlan p = state.PassagePlan;
@@ -1640,6 +1643,7 @@ namespace KingmakerFlight.Native
                 : p.NeedsLanding ? "landing by " + p.LandBy.ToString("0.00") + " m" : "refused") + (p.Refusal == null ? "" : " (" + p.Refusal + ")")
                 + "; lowest " + p.LowestCap.ToString("0.00") + " at " + p.LowestAt.ToString("0.00") + " m; " + caps.Count + " samples";
             state.PassageRoute = state.Route;
+            state.PassageStart = state.Route[0];
             state.PassageFrom = from;
             state.PassageTarget = state.Target;
             return state.PassagePlan;
@@ -1647,17 +1651,20 @@ namespace KingmakerFlight.Native
 
         private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn) => PilotCost(state, from, mode, ownTurn, state.Target);
 
-        private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn, float target)
+        private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn, float target) =>
+            PilotCost(state, from, mode, ownTurn, target, state.Route, state.RouteMetres);
+
+        private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn, float target, List<Vector3> route, float routeMetres)
         {
             if (!FlightApi.PilotEnabled || mode != CombatMode.TurnBased || !ownTurn) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
             if (profile == null || !profile.PilotApplies) return null;
             TurnTravel travel = FlightTravel.Current(state.Unit);
             bool heading = travel != null && travel.HasHeading;
-            BendPlan plan = state.VerticalOnly || state.Route == null || state.RouteProblem != null
+            BendPlan plan = state.VerticalOnly || route == null || state.RouteProblem != null
                 ? new BendPlan(null, null, 0f)
-                : PilotRules.Plan(Points(state.Route), heading ? travel.HeadingX : (float?)null, heading ? travel.HeadingZ : (float?)null, travel?.Prior, travel?.MetresSincePrior ?? 0f);
-            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, target, plan, profile.Rates.DescentShare);
+                : PilotRules.Plan(Points(route), heading ? travel.HeadingX : (float?)null, heading ? travel.HeadingZ : (float?)null, travel?.Prior, travel?.MetresSincePrior ?? 0f);
+            return ManeuverCost.Of(state.VerticalOnly ? 0f : routeMetres, from, target, plan, profile.Rates.DescentShare);
         }
 
         /// <summary>Why the aim no longer applies (the preview is cleared), or null.</summary>
@@ -2027,7 +2034,9 @@ namespace KingmakerFlight.Native
             flight.WatchFrom = unit.Position;
             flight.WatchUntil = Time.realtimeSinceStartup + 0.3f;
             flight.Sequence = quote.Sequence.ToString();
-            flight.Segmented = route != null && route.Count >= 2;
+            // In real-time combat the route is one native move: between pieces the party AI would take the idle flyer for an
+            // attack of its own and replace the order (owner item 7).
+            flight.Segmented = route != null && route.Count >= 2 && FlightInput.CurrentCombatMode() != CombatMode.RealTime;
             if (quote.Sequence == AimSequence.Diagonal)
             {
                 if (quote.Charged)
@@ -3115,7 +3124,9 @@ namespace KingmakerFlight.Native
             {
                 case 0:
                     LandWalkStage = "flying";
-                    if (legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && ReferenceEquals(leg, walk.Leg)) return null;
+                    if (legs.TryGetValue(unit.UniqueId, out PendingLeg leg))
+                        return ReferenceEquals(leg, walk.Leg) ? null : "a newer order replaced the walk through the passage";
+                    if (!unit.Commands.Empty) return "a newer order replaced the walk through the passage";
                     if (FlightApi.FlightSerialOf(unit) != walk.Flight || !FlightApi.IsHeldAirborne(unit)) return "the flight ended before the landing";
                     if ((unit.Position - walk.LandAt).To2D().magnitude > 0.5f) return "the flight to the passage was interrupted";
                     ControlResult down = OwnExecuteTo(unit, null, FlightApi.OwnedAltitude(unit));
@@ -3127,6 +3138,7 @@ namespace KingmakerFlight.Native
                 case 1:
                     if (FlightApi.IsHeldAirborne(unit) || FlightApi.LandingPending(unit))
                         return Time.realtimeSinceStartup - walk.Since > 8f ? "the landing before the passage did not finish" : null;
+                    if (!unit.Commands.Empty || legs.ContainsKey(unit.UniqueId)) return "a newer order replaced the walk through the passage";
                     walk.Stage = 2;
                     walk.Segment = 1;
                     walk.Move = WalkPiece(walk);

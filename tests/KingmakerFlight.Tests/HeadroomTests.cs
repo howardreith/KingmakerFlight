@@ -80,9 +80,24 @@ namespace KingmakerFlight.Tests
         public static void AClimbKeyStopsAtTheCapInsteadOfBeingRefused()
         {
             Headroom room = Headroom.From(Normal, Remaining(1.8f), 0f, null);
+            var controls = new FlightControls(new FlightController(Normal), 0.5f, 1f);
+            var body = new FakeBody("valerie");
             var context = new ControlContext { PartyControllable = true, Headroom = room };
-            float maximum = context.Headroom.Limits(Normal).Maximum;
-            Assert.Near(1.18f, System.Math.Min(0.5f + FlightDefaults.Step, maximum), "Page Up from 0.5 m stops at 1.18 m, not 1.5 m");
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, context).Accepted, "takeoff to the minimum hover");
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, context);
+            Assert.True(climb.Accepted, "the climb is made: " + climb);
+            Assert.Near(1.18f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "Page Up from 0.5 m stops at the 1.18 m cap, not 1.5 m");
+            ControlResult again = controls.Execute(body, FlightCommand.Ascend, context);
+            Assert.True(!again.Accepted && again.Refusal.Contains("indoor limit") && again.Refusal.Contains("1.18"), "at the cap it says so: " + again);
+            Assert.Near(1.18f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "and changes nothing");
+        }
+
+        public static void AGroundOnlyPointKeepsTheMinimumAndSaysSo()
+        {
+            Headroom room = Headroom.From(Normal, Remaining(2.6f), 0f, null);
+            Assert.True(room.GroundOnly, "ground only");
+            Assert.Near(3f, room.Clamp(3f), "Clamp leaves the height to the caller, who must land (a teleport) or walk (an order)");
+            Assert.Near(Normal.Minimum, room.Limits(Normal).Maximum, "the controls offer nothing above the minimum");
         }
     }
 }

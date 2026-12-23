@@ -316,6 +316,9 @@ namespace KingmakerFlight.Native
             return FlyCheckText.WithCheck(check, text);
         }
 
+        /// <summary>A controlled landing after a failed check, made on the next frame and retried while Flight is busy (Sprint 16: a hit to the wings).</summary>
+        internal static void QueueLanding(string unitId, long flight) => landings.Add(new KeyValuePair<string, long>(unitId, flight));
+
         /// <summary>One check with the game's own d20, counted as the pilot's other checks (Sprint 16: a hit to the wings).</summary>
         internal static FlyCheckResult RollFor(UnitEntityData unit, int modifier, int dc) => Roll(unit, modifier, dc);
 
@@ -428,11 +431,13 @@ namespace KingmakerFlight.Native
 
         private static void TickRealTime()
         {
-            if (!FlightApi.PilotEnabled || FlightInput.CurrentCombatMode() != CombatMode.RealTime)
+            if (!FlightApi.PilotEnabled)
             {
                 rounds.Clear();
                 return;
             }
+            // Switching to turn-based and back never restarts a round: the clock simply waits (owner item 7).
+            if (FlightInput.CurrentCombatMode() != CombatMode.RealTime) return;
             if (Game.Instance.IsPaused) return;
             double now = Game.Instance.TimeController.GameTime.TotalSeconds;
             float delta = Game.Instance.TimeController.GameDeltaTime;
@@ -461,7 +466,7 @@ namespace KingmakerFlight.Native
                 float airborne = round.Airborne;
                 round.Start = now;
                 round.Airborne = 0f;
-                Settle(new EndedTurn { Unit = unit, Flight = flight, Airborne = airborne, NormalMove = unit.CurrentSpeedMps * 3f, AutomaticHover = profile.AutomaticHover }, true);
+                Settle(new EndedTurn { Unit = unit, Flight = flight, Airborne = airborne, NormalMove = FlyReadings.NormalMoveMetres(unit), AutomaticHover = profile.AutomaticHover }, true);
             }
         }
 

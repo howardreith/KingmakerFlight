@@ -1639,6 +1639,13 @@ namespace KingmakerFlight.Native
                 UnitEntityData unit = body.Unit;
                 if (!height.HasValue || unit == null) continue;
                 Headroom room = FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * height.Value);
+                if (room.GroundOnly)
+                {
+                    RelocationsLowered++;
+                    FlightPilot.QueueLanding(unit.UniqueId, record.Serial);
+                    FlightInput.ShowMessage(unit.CharacterName + ": no room to hover here after the teleport; landing.");
+                    continue;
+                }
                 float allowed = Math.Max(Main.Limits.Minimum, room.Clamp(height.Value));
                 string why = allowed < height.Value - 0.005f ? Controller.TryDescendTo(body, allowed) : null;
                 if (allowed < height.Value - 0.005f && why == null)
