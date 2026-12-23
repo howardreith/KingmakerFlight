@@ -617,6 +617,22 @@ function Compare-Inventory($before, $after) {
     return ,$differences
 }
 
+# True when two inventories are identical. Compare-Inventory returns its difference list as one array (`return ,$x`):
+# wrapping the call in @() counts that array as a single item and reports a change every time.
+function Test-InventoryUnchanged($before, $after) { return (Compare-Inventory $before $after).Count -eq 0 }
+
+# The owner's save files (path|size|time|hash lines) in an inventory.
+function Get-SaveLines($inventory) { return ,([string[]] @(@($inventory.owner_profile) | Where-Object { $_ -match '\.zks\|' })) }
+
+# The saves a new session must find unchanged: the owner's recorded snapshot when it was taken after the newest run,
+# otherwise that run's closing inventory. A later run supersedes the snapshot.
+function Resolve-SaveBaseline([string] $LatestRunId, $RunEnd, $Snapshot) {
+    if ($Snapshot -and ([string] $Snapshot.after_run) -ceq $LatestRunId) {
+        return [pscustomobject]@{ Source = "owner snapshot $($Snapshot.taken_utc)"; Saves = [string[]] @($Snapshot.saves) }
+    }
+    return [pscustomobject]@{ Source = "run $LatestRunId"; Saves = Get-SaveLines $RunEnd }
+}
+
 function Get-InventoryDigest($inventory) {
     $text = ($inventory.Keys | ForEach-Object { $_ + "`n" + (@($inventory[$_]) -join "`n") }) -join "`n--`n"
     $hasher = [Security.Cryptography.SHA256]::Create()
@@ -5921,6 +5937,39 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1
+    }
+    's16-orders-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
+        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1
+        'orders spell:' = 1
+    }
+    's16-attack-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack setup:' = 1; 'attack approach:' = 1; 'attack in range:' = 1
+    }
+    's16-indoor-spell' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor arch:' = 1
+    }
+    's16-teleport-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'teleport setup:' = 1; 'teleport level:' = 1; 'teleport floor:' = 1; 'teleport next:' = 1
+    }
+    's16-realtime-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
+        'realtime modes:' = 1; 'realtime exit:' = 1
     }
     's16-bounce-open' = [ordered]@{
         'flight source:' = 1

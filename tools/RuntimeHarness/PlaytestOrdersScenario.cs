@@ -7,6 +7,7 @@ using System.Reflection;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UI.Log;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
@@ -36,11 +37,13 @@ namespace KingmakerFlight.RuntimeHarness
                 product.SetPilot(false);
                 product.SetDestinationControls(initialDestinations);
             }));
-            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
-            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            ActivatableAbility wings = null;
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r, w => wings = w);
+            if (!sourced) { Check("orders setup: the flight source", false, record); yield break; }
             Select(a);
             yield return Frames(6);
-            record["wingsSlot"] = EnsureWingsSlot(a, wings);
+            record["wingsSlot"] = wings != null ? EnsureWingsSlot(a, wings) : (JToken)"spell";
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
             yield return Seconds(.5f);
@@ -86,7 +89,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["destinations"] = product.DestinationControls, ["height"] = product.OwnedAltitude(a), ["inCombat"] = Game.Instance.Player.IsInCombat };
             bool ready = TurnBasedReady() && turn?.Unit == a && ReferenceEquals(CurrentTurn, turn) && product.PilotEnabled
                 && product.DestinationControls && ReachedStep(a, .5f);
-            Check("orders setup: Wings flyer at 0.5 m on its own turn with pilot and destinations on", ready, record);
+            Check("orders setup: " + PlaytestSourceName + " at 0.5 m on its own turn with pilot and destinations on", ready, record);
             if (!ready) yield break;
 
             var input = new DestinationSample();
@@ -190,6 +193,14 @@ namespace KingmakerFlight.RuntimeHarness
             bool channel = flightLines.Length > 0 && flightLines.Distinct().All(l => combat.Count(m => m == l) == flightLines.Count(f => f == l));
             Check("orders log: every pilot roll is in the game's scrollable combat channel exactly once", channel
                 && flightLines.Length == product.PilotCheckCounts[0], record);
+            if (playtestSpell)
+            {
+                // On the spell (R1): a roll's tooltip carries the spell's own parts, its Good maneuverability and its caster-level bonus.
+                string[] tips = (string[])product.Optional("CombatLogRecentTooltips") ?? new string[0];
+                record["tooltips"] = new JArray(tips.Cast<object>().ToArray());
+                Check("orders spell: a pilot roll's combat log breakdown names the spell's Good maneuverability and its caster-level bonus",
+                    tips.Any(x => x.Contains("good +4") && x.Contains("Fly CL 5 (half) +2")), record);
+            }
             record["frames"] = clip.FrameCount;
             record["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "second-click.gif"));
             evidence.WriteJson("orders", record);

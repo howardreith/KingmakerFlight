@@ -666,6 +666,28 @@ try {
         Assert-That ((Compare-Inventory $a ([ordered]@{ k = [string[]] @('x', 'y') })).Count -eq 0) 'identical lists differed'
     }
 
+    Test-Case 'the preflight counts inventory differences correctly' {
+        param($lab)
+        $a = [ordered]@{ k = [string[]] @('x', 'y') }
+        Assert-That (Test-InventoryUnchanged $a ([ordered]@{ k = [string[]] @('x', 'y') })) 'identical inventories reported as changed'
+        Assert-That (-not (Test-InventoryUnchanged $a ([ordered]@{ k = [string[]] @('x') }))) 'a removed line was missed'
+        $preflight = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Test-NativePreflight.ps1')
+        Assert-That ($preflight -notmatch '@\(Compare-Inventory') 'the preflight wraps Compare-Inventory in @(), which always counts one'
+        Assert-That ($preflight -match 'Test-InventoryUnchanged \$old \$end' -and $preflight -match 'Test-InventoryUnchanged \$a \$z') 'the preflight no longer compares both inventories'
+    }
+
+    Test-Case 'save continuity starts from the newest run or a later owner snapshot' {
+        param($lab)
+        $runEnd = [ordered]@{ owner_profile = [string[]] @('Saved Games\\a.zks|1|1|h1', 'Settings\\x.json|1|1|h2') }
+        $baseline = Resolve-SaveBaseline 'run-2' $runEnd $null
+        Assert-That ($baseline.Source -eq 'run run-2' -and @($baseline.Saves).Count -eq 1 -and $baseline.Saves[0] -like '*a.zks*') "run baseline wrong: $($baseline.Source) $($baseline.Saves -join ';')"
+        $snapshot = [pscustomobject]@{ taken_utc = 't'; after_run = 'run-2'; saves = @('Saved Games\\a.zks|1|1|h1', 'Saved Games\\b.zks|2|2|h3') }
+        $baseline = Resolve-SaveBaseline 'run-2' $runEnd $snapshot
+        Assert-That ($baseline.Source -eq 'owner snapshot t' -and @($baseline.Saves).Count -eq 2) 'a snapshot taken after the newest run was ignored'
+        $baseline = Resolve-SaveBaseline 'run-3' $runEnd $snapshot
+        Assert-That ($baseline.Source -eq 'run run-3' -and @($baseline.Saves).Count -eq 1) 'a snapshot older than the newest run was used'
+    }
+
     Test-Case 'a Steam mirror created during the run is a leak' {
         param($lab)
         $journal = New-StagedRun $lab 'mirror'

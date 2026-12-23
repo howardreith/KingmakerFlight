@@ -60,8 +60,10 @@ namespace KingmakerFlight.RuntimeHarness
                 product.SetDestinationControls(initialDestinations);
                 try { a.AutoUseAbility = null; } catch (Exception) { }
             }));
-            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
-            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility wings = null;
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r, w => wings = w);
+            if (!sourced) { Check("attack setup: the flight source", false, record); yield break; }
             var acid = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(AcidSplashGuid);
             var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
             if (fact != null) a.AutoUseAbility = fact.Data;

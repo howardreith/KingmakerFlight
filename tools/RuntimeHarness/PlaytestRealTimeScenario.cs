@@ -55,8 +55,10 @@ namespace KingmakerFlight.RuntimeHarness
                 turnBased.CurrentValue = turnBasedBefore;
             }));
             if (turnBasedBefore) turnBased.CurrentValue = false;
-            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
-            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility wings = null;
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r, w => wings = w);
+            if (!sourced) { Check("realtime entry setup: the flight source", false, record); yield break; }
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
             yield return Seconds(.5f);

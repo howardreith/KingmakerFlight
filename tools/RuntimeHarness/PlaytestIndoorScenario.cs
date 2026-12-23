@@ -52,7 +52,13 @@ namespace KingmakerFlight.RuntimeHarness
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
             if (!Beneath(new Vector3(site.X, site.Y, site.Z), site.Y, out RaycastHit start)) { Check("indoor cap: tavern loaded with a hovering flyer", false, tavern); yield break; }
-            yield return WorldStart(a, start.point, "tavern");
+            yield return WorldStart(a, start.point, "tavern", !playtestSpell);
+            if (playtestSpell)
+            {
+                bool sourced = false;
+                yield return PlaytestSource(a, tavern, r => sourced = r);
+                if (!sourced) { Check("indoor cap: the flight source", false, tavern); yield break; }
+            }
             var launch = Outcome(a, "ascend");
             yield return Frames(12);
             bool hovering = launch.Accepted && ReachedStep(a, .5f);
@@ -159,7 +165,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
-            yield return WorldStart(a, South, "arch");
+            yield return WorldStart(a, South, "arch", !playtestSpell);
             var launch = Outcome(a, "ascend");
             yield return Frames(12);
             // 2.5 m on the granted approach, as Sprint 11's crossing does (an API altitude: free out of combat).

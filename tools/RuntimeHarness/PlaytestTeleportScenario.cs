@@ -43,8 +43,10 @@ namespace KingmakerFlight.RuntimeHarness
             record["ability"] = door?.name;
             record["abilityGuid"] = door?.AssetGuid;
             var fact = door == null ? null : a.Descriptor.AddFact(door) as Ability;
-            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
-            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility wings = null;
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r, w => wings = w);
+            if (!sourced) { Check("teleport setup: the flight source", false, record); yield break; }
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
             Focus(a);
@@ -54,7 +56,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["climb"] = product.TrySetAltitude(a, 2f);
             yield return Seconds(3f);
             bool ready = fact != null && ReachedStep(a, 2f);
-            Check("teleport setup: a Wings flyer at 2 m with the game's Dimension Door", ready, record);
+            Check("teleport setup: a " + PlaytestSourceName + " at 2 m with the game's Dimension Door", ready, record);
             if (!ready) yield break;
 
             Vector3 home = GroundOf(a);
