@@ -386,7 +386,7 @@ namespace KingmakerFlight.Tests
             var budget = new FakeBudget();
             FakeBody body = Airborne(controls, budget);
             body.FailWrites = 1;
-            Assert.Equal(1, controls.Controller.ReleaseAll(ReleaseReason.CombatModeChanged), "the emergency release leaves one landing pending");
+            Assert.Equal(1, controls.Controller.ReleaseAll(ReleaseReason.Fault), "the emergency release leaves one landing pending");
             controls.Controller.Tick();
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "landed");
             Assert.Equal(1, budget.Spent.Count, "the emergency release charged nothing");
@@ -397,7 +397,7 @@ namespace KingmakerFlight.Tests
             FlightControls controls = NewControls();
             var body = new FakeBody("valerie");
             controls.Execute(body, FlightCommand.Ascend, Party);
-            Assert.Equal(0, controls.Controller.ReleaseAll(ReleaseReason.CombatModeChanged), "an emergency release lands without a budget");
+            Assert.Equal(0, controls.Controller.ReleaseAll(ReleaseReason.Fault), "an emergency release lands without a budget");
             Assert.True(body.Grounded, "grounded");
         }
     }

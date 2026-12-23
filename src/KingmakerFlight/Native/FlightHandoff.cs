@@ -43,6 +43,14 @@ namespace KingmakerFlight.Native
             if (__state == null) return;
             __state.Move = __state.Commands.Move;
             nativeWalk = __state.Current ? __state : null;
+            // The game's own turn-based move keeps its path and price, but its floor pointer gives way to the indicator at
+            // the aerial endpoint (owner item 1; Pro review R19): the game hides its pointer for a move that shows no marker.
+            float? height = nativeWalk == null ? null : FlightApi.OwnedAltitude(nativeWalk.Unit);
+            if (height.HasValue && FloorProbe.Low(nativeWalk.Move.Target, nativeWalk.Move.Target.y, out var floor))
+            {
+                nativeWalk.Move.ShowTargetMarker = false;
+                ShowOrderMarker(nativeWalk.Unit, floor.point, height.Value, false);
+            }
         }
 
         // Capture the running order with the displayed quote, before an

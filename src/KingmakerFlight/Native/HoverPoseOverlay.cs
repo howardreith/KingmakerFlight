@@ -479,7 +479,7 @@ namespace KingmakerFlight.Native
             private Transform pelvis;
             private Vector3 baseLocal, writtenLocal;
             private bool written, started;
-            private float average;
+            private float average, share;
 
             /// <summary>The offset written this frame (metres, + up), for the lab.</summary>
             public float LastOffset { get; private set; }
@@ -508,7 +508,8 @@ namespace KingmakerFlight.Native
                     started = true;
                 }
                 else if (seconds > 0f) average += (height - average) * (1f - Mathf.Exp(-seconds / Seconds));
-                float offset = (average - height) * Mathf.Clamp01(travel);
+                share = HoverPose.PelvisShare(share, travel, seconds);
+                float offset = (average - height) * share;
                 if (Mathf.Abs(offset) < .0001f) return;
                 pelvis.position += Vector3.up * offset;
                 writtenLocal = pelvis.localPosition;
@@ -530,7 +531,11 @@ namespace KingmakerFlight.Native
                 LastOffset = 0f;
             }
 
-            public void Reset() => started = false;
+            public void Reset()
+            {
+                started = false;
+                share = 0f;
+            }
         }
 
         private sealed class Bone

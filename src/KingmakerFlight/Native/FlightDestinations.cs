@@ -20,6 +20,10 @@ namespace KingmakerFlight.Native
         private static long nextDestinationGeneration;
         private static bool needNeutral;
         private static bool waitForIntent;
+
+        // The wait was armed by an order Flight carried out (not by a cancel or an Escape): only such a wait ends by itself
+        // once that order is over in turn-based combat (Pro review R19).
+        private static bool waitAfterOrder;
         private static Vector2 recoveryPointer;
         private static readonly HeightRepeat pageRepeat = new HeightRepeat();
         private static readonly DestinationPress enterPress = new DestinationPress();
@@ -103,7 +107,7 @@ namespace KingmakerFlight.Native
             // Changing the option invalidates the plan. An already-consumed physical key or button
             // stays ours through release even if the owner switches back to the legacy scheme.
             needNeutral = true;
-            waitForIntent = false;
+            waitForIntent = waitAfterOrder = false;
             lastModifier = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             ctrlClick.Release();
             heldAfterConfirm = editingBlocked = false;
@@ -112,7 +116,7 @@ namespace KingmakerFlight.Native
         private static void ResetDestinationInput()
         {
             needNeutral = true;
-            waitForIntent = false;
+            waitForIntent = waitAfterOrder = false;
             pressedSelection = null;
             editingBlocked = false;
             ctrlClick.Release();
@@ -128,6 +132,7 @@ namespace KingmakerFlight.Native
             pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
+            waitAfterOrder = false;
             recoveryPointer = input.Pointer;
             Clear(null);
         }
@@ -264,11 +269,11 @@ namespace KingmakerFlight.Native
             if (heldAfterConfirm && ctrlClick.Duplicate(ctrl, SelectionKey())) return false;
             // Once the confirmed turn-based order is over, a still pointer previews again: otherwise the first click after an
             // arrival always found no drawn offer and asked for another confirmation (owner item 6).
-            bool orderOver = FlightInput.CurrentCombatMode() == CombatMode.TurnBased && aim == null
-                && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId);
+            bool orderOver = waitAfterOrder && FlightInput.CurrentCombatMode() == CombatMode.TurnBased && aim == null
+                && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId) && !stagedRuns.ContainsKey(flyer.UniqueId);
             if (waitForIntent && !resolved && !pin && input.PageSteps == 0 && !orderOver
                 && (recoveryPointer - input.Pointer).sqrMagnitude <= DestinationPlan.RetargetPixels * DestinationPlan.RetargetPixels) return false;
-            waitForIntent = false;
+            waitForIntent = waitAfterOrder = false;
             if (aim?.CommitRequested == true) Clear(null);
             bool world = !input.OverUi && input.Ground.HasValue;
             if (pin && !world) editingBlocked = true;

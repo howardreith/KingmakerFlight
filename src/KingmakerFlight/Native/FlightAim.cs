@@ -2115,7 +2115,7 @@ namespace KingmakerFlight.Native
             if (state.Destination != null && !state.Pad)
             {
                 // Keep the confirmation alone until the player actually aims again.
-                waitForIntent = true;
+                waitForIntent = waitAfterOrder = true;
                 recoveryPointer = pointer;
             }
             // The click was Flight's and was acted on: the press of Ctrl it was made with, if it has been down ever since,
@@ -3151,7 +3151,7 @@ namespace KingmakerFlight.Native
             }
 
             if (aim != null && aim.Unit != null && aim.Unit.UniqueId == unitId) Clear("flight order cancelled: the flight ended");
-            if (orderMarker != null && orderMarker.Unit != null && orderMarker.Unit.UniqueId == unitId) ClearOrderMarker("the flight ended");
+            if (orderMarker != null && orderMarker.Unit != null && orderMarker.Unit.UniqueId == unitId && !stagedRuns.ContainsKey(unitId)) ClearOrderMarker("the flight ended");
         }
 
         /// <summary>Orders ended because their unit's flight was released.</summary>
@@ -3426,6 +3426,7 @@ namespace KingmakerFlight.Native
             stagedRuns.Clear();
             heldPassages.Clear();
             PointTeleports.Reset();
+            FlightCombatLog.Reset();
             exitWaits.Clear();
             nativeWalk = null;
             ownCommands.Clear();
@@ -3689,6 +3690,8 @@ namespace KingmakerFlight.Native
             formationPreview.Clear();
             spareMarkers.Clear();
             slotMarkers.Clear();
+            foreach (OrderClover clover in slotClovers.Values) clover?.Destroy();
+            slotClovers.Clear();
             foreach (Material material in previewMaterials)
             {
                 if (material != null) UnityEngine.Object.Destroy(material);
@@ -3753,8 +3756,10 @@ namespace KingmakerFlight.Native
             OrderMarker marker = orderMarker;
             if (marker == null) return;
             bool sameFlight = marker.Unit != null && !marker.Unit.Destroyed && FlightApi.IsHeldAirborne(marker.Unit) && FlightApi.FlightSerialOf(marker.Unit) == marker.FlightSerial;
-            string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && (legs.ContainsKey(marker.Unit.UniqueId) || vertical.ContainsKey(marker.Unit.UniqueId)), Time.realtimeSinceStartup - marker.ShownAt,
-                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, marker.Pad == GamepadMode());
+            // A planned course keeps its marker through its landing and walk (its flight ends on purpose there).
+            bool staged = marker.Unit != null && stagedRuns.ContainsKey(marker.Unit.UniqueId);
+            string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, staged || (sameFlight && (legs.ContainsKey(marker.Unit.UniqueId) || vertical.ContainsKey(marker.Unit.UniqueId))), Time.realtimeSinceStartup - marker.ShownAt,
+                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight || staged, marker.Pad == GamepadMode());
             if (ends != null) ClearOrderMarker(ends);
             else orderClover?.Tick(Game.Instance?.UI?.SelectionManager?.SelectedUnits?.Contains(marker.Unit) == true);
         }

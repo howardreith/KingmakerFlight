@@ -1606,23 +1606,23 @@ namespace KingmakerFlight.Native
         public static float ReadoutLeft => FlightInput.LastDrawnLeft;
 
         /// <summary>
-        /// The build's combat outcome: in the game's native turn-based combat (the supported combat mode) flyers stay
-        /// airborne; when real-time combat starts every airborne unit lands.
+        /// Combat starting (Sprint 16, owner item 7): in turn-based and real-time combat alike, flyers stay airborne; only the
+        /// flight sources are checked again.
         /// </summary>
         internal static void OnCombatStarted() => Guarded(() =>
         {
             CheckSources();
             int pending = Controls?.OnCombatStarted(FlightInput.CurrentCombatMode() == CombatMode.TurnBased) ?? 0;
-            if (pending > 0) Main.Log(pending + " landing(s) at combat start could not complete yet; retrying every frame.");
+            if (pending > 0) Main.Log(pending + " landing(s) pending at combat start; retrying every frame.");
             return true;
         });
 
-        /// <summary>The defined outcome of a combat-mode switch: to real time during combat, every flyer lands.</summary>
+        /// <summary>A combat-mode switch (Sprint 16, owner item 7): either way, nobody lands; the flight sources are checked again.</summary>
         internal static void OnCombatModeChanged(bool turnBased) => Guarded(() =>
         {
             CheckSources();
             int pending = Controls?.OnCombatModeChanged(turnBased, FlightInput.InCombat()) ?? 0;
-            if (pending > 0) Main.Log(pending + " landing(s) after the switch to real time could not complete yet; retrying every frame.");
+            if (pending > 0) Main.Log(pending + " landing(s) pending after the combat mode switch; retrying every frame.");
             return true;
         });
 
