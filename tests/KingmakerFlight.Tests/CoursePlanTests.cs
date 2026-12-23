@@ -181,6 +181,110 @@ namespace KingmakerFlight.Tests
             Assert.True(CoursePlanner.WithoutClimb(CoursePlanner.Plan(1f, 1f, .5f, Doorway(4f), 10f)) == null, "nothing to leave out");
         }
 
+        // Pro review R20: every plan without a refusal covers the whole route, its flown and walked parts in order with no gap.
+        private static string Gap(CoursePlan plan, float routeMetres)
+        {
+            float covered = 0f;
+            foreach (CourseStage s in plan.Stages)
+            {
+                if (s.Step == CourseStep.DescendInPlace || s.Step == CourseStep.Land) continue;
+                if (System.Math.Abs(s.FromAlong - covered) > 1e-3f) return "gap at " + covered.ToString("0.00") + " m";
+                covered = s.ToAlong;
+            }
+            return System.Math.Abs(covered - routeMetres) > 1e-3f ? "stops at " + covered.ToString("0.00") + " of " + routeMetres.ToString("0.00") + " m" : null;
+        }
+
+        private static string OverACap(CoursePlan plan, List<HeadroomSample> samples)
+        {
+            foreach (HeadroomSample s in samples)
+                if (HeightAt(plan, s.Along) > s.Cap + 1e-3f)
+                    return "over the cap at " + s.Along.ToString("0.00") + ": " + HeightAt(plan, s.Along).ToString("0.000") + " > " + s.Cap.ToString("0.000");
+            return null;
+        }
+
+        // A route sampled every 0.2 m: rooms of varied height with one to three low stretches whose headroom varies by up to 6 cm.
+        private static List<HeadroomSample> RandomRoute(System.Random random, float routeMetres)
+        {
+            float room = 1.18f + (float)random.NextDouble() * 3.8f;
+            var caps = new float[(int)(routeMetres / 0.2f + 0.5f)];
+            for (int i = 0; i < caps.Length; i++) caps[i] = room;
+            int stretches = 1 + random.Next(3);
+            for (int k = 0; k < stretches; k++)
+            {
+                int at = random.Next(caps.Length), width = 1 + random.Next(10);
+                float cap = 0.3f + (float)random.NextDouble() * 1.3f;
+                for (int i = at; i < System.Math.Min(caps.Length, at + width); i++)
+                    caps[i] = System.Math.Min(caps[i], cap - (float)random.NextDouble() * 0.06f);
+            }
+            var samples = new List<HeadroomSample>();
+            for (int i = 0; i < caps.Length; i++) samples.Add(new HeadroomSample((i + 1) * 0.2f, caps[i]));
+            return samples;
+        }
+
+        public static void EveryPlanCoversTheWholeRouteUnderEverySampledCap()
+        {
+            var random = new System.Random(20);
+            int planned = 0;
+            for (int n = 0; n < 20000; n++)
+            {
+                float routeMetres = 0.2f * (15 + random.Next(60));
+                List<HeadroomSample> samples = RandomRoute(random, routeMetres);
+                float from = 0.5f + (float)random.NextDouble() * 2.5f, target = 0.5f + (float)random.NextDouble() * 2.5f;
+                CoursePlan plan = CoursePlanner.Plan(from, target, .5f, samples, routeMetres);
+                if (plan.Refusal != null) continue;
+                planned++;
+                string fault = Gap(plan, routeMetres) ?? OverACap(plan, samples);
+                Assert.True(fault == null, "route " + n + " from " + from.ToString("0.00") + " to " + target.ToString("0.00") + " over " + routeMetres.ToString("0.0") + " m: " + fault + " (" + plan + ")");
+            }
+            Assert.True(planned > 15000, "most routes plan: " + planned);
+        }
+
+        public static void ALevelOrderAtTheIndoorLimitOverASillReachesItsDestination()
+        {
+            // The order at the indoor limit, the support lifted 0 to 4 cm on a tenth of the samples (a ramp, a sill, rubble).
+            var random = new System.Random(1180);
+            for (int n = 0; n < 2000; n++)
+            {
+                var samples = new List<HeadroomSample>();
+                for (int i = 1; i <= 50; i++)
+                    samples.Add(new HeadroomSample(i * 0.2f, 1.18f - (random.NextDouble() < 0.1 ? (float)random.NextDouble() * 0.04f : 0f)));
+                CoursePlan plan = CoursePlanner.Plan(1.18f, 1.18f, .5f, samples, 10f);
+                Assert.True(plan.Refusal == null, "plans: " + plan);
+                string fault = Gap(plan, 10f) ?? OverACap(plan, samples);
+                Assert.True(fault == null, "sample set " + n + ": " + fault + " (" + plan + ")");
+            }
+            // The review's case: caps of 1.18 m except 1.12 m at 3 m and 1.15 m at 6 m.
+            var dips = new List<HeadroomSample>();
+            for (int i = 1; i <= 50; i++)
+                dips.Add(new HeadroomSample(i * 0.2f, i == 15 ? 1.12f : i == 30 ? 1.15f : 1.18f));
+            CoursePlan dipped = CoursePlanner.Plan(1.18f, 1.18f, .5f, dips, 10f);
+            Assert.True(Gap(dipped, 10f) == null && OverACap(dipped, dips) == null, dipped.ToString());
+            Assert.Near(1.12f, dipped.EndHeight, "finishes at the lowest dip's height (the climb back stays under the caps by its margin)");
+        }
+
+        public static void ALandingApproachStaysUnderAnEarlierLowStretch()
+        {
+            // A flyable 1 m stretch at 2 m, then a 0.3 m passage at 7 m: the approach must not glide straight over the first.
+            var samples = new List<HeadroomSample>();
+            for (int i = 1; i <= 50; i++)
+            {
+                float along = i * 0.2f;
+                samples.Add(new HeadroomSample(along, along >= 1.8f && along <= 2.6f ? 1f : along >= 6.6f && along <= 7.4f ? .3f : 5f));
+            }
+            CoursePlan plan = CoursePlanner.Plan(2.5f, 2.5f, .5f, samples, 10f);
+            Assert.True(plan.Refusal == null && plan.Lands, plan.ToString());
+            Assert.True(OverACap(plan, samples) == null && Gap(plan, 10f) == null, OverACap(plan, samples) + " (" + plan + ")");
+            // Too near to glide under: the descent is made in place first.
+            var near = new List<HeadroomSample>();
+            for (int i = 1; i <= 50; i++)
+            {
+                float along = i * 0.2f;
+                near.Add(new HeadroomSample(along, along <= 0.6f ? .8f : along >= 6.6f && along <= 7.4f ? .3f : 5f));
+            }
+            CoursePlan first = CoursePlanner.Plan(2.5f, 2.5f, .5f, near, 10f);
+            Assert.True(first.Refusal == null && first.Lands && OverACap(first, near) == null && Gap(first, 10f) == null, OverACap(first, near) + " (" + first + ")");
+        }
+
         public static void ADescendingOrderEndsAtItsOwnLowerHeight()
         {
             var samples = Doorway(1.2f, doorAt: 4f);

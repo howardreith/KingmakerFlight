@@ -68,9 +68,10 @@ namespace KingmakerFlight.Core
     /// Sprint 16 continuation (Pro review R4, R5): plans a whole order through the low passages on its route, as stages carried
     /// out in order under one quote and one approval. Low enough to hover: a descent before the passage (made in place first
     /// when the passage is too near to glide down to it), the passage flown low, then a climb back toward the requested height
-    /// where the rest of the route allows it. Too low to hover: a flight to the near side at the minimum hover (or, with no
-    /// room before the passage, a landing where the flyer is), a landing, and a walk through. No stage ever exceeds the
-    /// headroom sampled along its part of the route.
+    /// where the rest of the route allows it (none fits: the passage height to the end). Too low to hover: a flight to the near
+    /// side at the minimum hover, reached early enough for any low stretch before it (or, with no room before the passage, a
+    /// landing where the flyer is), a landing, and a walk through. Every plan covers the route to its end, and no stage
+    /// exceeds the headroom sampled along its part of the route.
     /// </summary>
     public static class CoursePlanner
     {
@@ -106,7 +107,15 @@ namespace KingmakerFlight.Core
                 }
                 else
                 {
-                    plan.Stages.Add(Flight(0f, landBy, from, minimum, landBy));
+                    // The approach reaches the minimum hover early enough to stay under any flyable low stretch before the
+                    // landing (Pro review R20); too near to glide under one, it descends where it is first.
+                    float approach = ApproachReach(from, minimum, samples, landBy, lead);
+                    if (approach > 0f) plan.Stages.Add(Flight(0f, landBy, from, minimum, approach));
+                    else
+                    {
+                        plan.Stages.Add(new CourseStage { Step = CourseStep.DescendInPlace, FromHeight = from, ToHeight = minimum });
+                        plan.Stages.Add(Flight(0f, landBy, minimum, minimum, landBy));
+                    }
                     plan.Stages.Add(new CourseStage { Step = CourseStep.Land, FromAlong = landBy, ToAlong = landBy, FromHeight = minimum, ToHeight = 0f });
                     plan.Stages.Add(new CourseStage { Step = CourseStep.Walk, FromAlong = landBy, ToAlong = routeMetres });
                 }
@@ -148,10 +157,36 @@ namespace KingmakerFlight.Core
                 // The straight climb's height here must stay under the cap (less a margin): top ≤ low + (cap − low) / fraction.
                 if (fraction > 1e-4f) top = Math.Min(top, low + (s.Cap - ClimbMargin - low) / fraction);
             }
-            if (top <= low + 0.01f) return plan;
+            if (top <= low + 0.01f)
+            {
+                // No climb fits under the rest of the route (at the indoor limit, a dip of a few centimetres): the passage height
+                // is kept to the destination instead of the route ending at the bottleneck (Pro review R20).
+                CourseStage held = plan.Stages[plan.Stages.Count - 1];
+                held.ToAlong = routeMetres;
+                plan.Stages[plan.Stages.Count - 1] = held;
+                return plan;
+            }
             plan.Stages.Add(Flight(passed, routeMetres, low, top, routeMetres - passed));
             plan.EndHeight = top;
             return plan;
+        }
+
+        /// <summary>
+        /// How far along a landing approach from `from` must reach `minimum` to stay under every sample before `landBy`
+        /// (metres), or 0 when no glide does (a low stretch right ahead, or steeper than a planned descent allows).
+        /// </summary>
+        public static float ApproachReach(float from, float minimum, IList<HeadroomSample> samples, float landBy, float lead = PassagePlanner.DefaultLead)
+        {
+            float reach = landBy;
+            if (samples != null && from > minimum)
+                foreach (HeadroomSample s in samples)
+                {
+                    if (s.Along >= landBy || s.Cap >= from) continue;
+                    float ahead = s.Along - lead;
+                    if (ahead <= 0.05f) return 0f;
+                    reach = Math.Min(reach, ahead * (from - minimum) / (from - Math.Max(minimum, s.Cap)));
+                }
+            return (from - minimum) / Math.Max(0.05f, reach) > PassagePlanner.MaxDescentSlope ? 0f : Math.Max(0.05f, reach);
         }
 
         /// <summary>
