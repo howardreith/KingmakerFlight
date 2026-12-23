@@ -368,6 +368,13 @@ namespace KingmakerFlight.Native
 
         public static string[] CombatLogRecent => FlightCombatLog.Recent;
 
+        /// <summary>Sprint 16: the last passage decision, its sampled headroom and where the last route sweep refused (diagnostics).</summary>
+        public static string PassageDecision => FlightAim.LastPassage;
+
+        public static string[] PassageCaps => FloorProbe.LastCaps.ToArray();
+
+        public static string RouteRefusalAt => FloorProbe.LastRefusal;
+
         /// <summary>The Fly command's last click, as "name|decision|text" (tests; however it was dispatched).</summary>
         public static string FlyCommandLastClick => FlyActionBar.LastClick;
 

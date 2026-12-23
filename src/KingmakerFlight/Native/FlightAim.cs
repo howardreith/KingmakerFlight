@@ -1477,6 +1477,9 @@ namespace KingmakerFlight.Native
         /// not the flyer's own turn-based turn, or a source without a qualified or profiled maneuverability profile. Bends
         /// are measured on the accepted route, from the heading the flyer arrived with this turn.
         /// </summary>
+        /// <summary>The last passage decision, as text (diagnostics and the lab).</summary>
+        internal static string LastPassage { get; private set; }
+
         // One passage decision per route, height and request (sampling the route's headroom is a sweep of its own).
         private static PassagePlan Passage(AimState state, UnitFlightBody body, float from)
         {
@@ -1484,6 +1487,11 @@ namespace KingmakerFlight.Native
                 && Math.Abs(state.PassageTarget - state.Target) < .001f) return state.PassagePlan;
             List<HeadroomSample> caps = FloorProbe.CapsAlong(body, state.Route);
             state.PassagePlan = PassagePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres, state.Unit.Corpulence + .3f);
+            PassagePlan p = state.PassagePlan;
+            LastPassage = "from " + from.ToString("0.00") + " to " + state.Target.ToString("0.00") + " over " + state.RouteMetres.ToString("0.00") + " m: "
+                + (p.Unchanged ? "unchanged" : p.Lowered ? "lowered to " + p.Target.ToString("0.00") + " by " + p.ReachBy.ToString("0.00") + " m"
+                : p.NeedsLanding ? "landing by " + p.LandBy.ToString("0.00") + " m" : "refused") + (p.Refusal == null ? "" : " (" + p.Refusal + ")")
+                + "; lowest " + p.LowestCap.ToString("0.00") + " at " + p.LowestAt.ToString("0.00") + " m; " + caps.Count + " samples";
             state.PassageRoute = state.Route;
             state.PassageFrom = from;
             state.PassageTarget = state.Target;

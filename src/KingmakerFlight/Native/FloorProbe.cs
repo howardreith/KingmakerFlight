@@ -194,9 +194,16 @@ namespace KingmakerFlight.Native
         /// the reviewed airspace with the support lift, and the first solid surface above the body (a lintel, a beam), less
         /// the headroom margin. A sample whose floor cannot be followed ends the list with an impossible cap.
         /// </summary>
+        /// <summary>The last route's sampled headroom, one "along air physical lift x z" line per sample (diagnostics and the lab).</summary>
+        internal static readonly List<string> LastCaps = new List<string>();
+
+        /// <summary>Where the last refused route sweep refused: "reason @ along m, altitude m, x z" (diagnostics and the lab).</summary>
+        internal static string LastRefusal { get; private set; }
+
         internal static List<HeadroomSample> CapsAlong(UnitFlightBody body, List<Vector3> path)
         {
             var caps = new List<HeadroomSample>();
+            LastCaps.Clear();
             try
             {
                 UnitEntityData unit = body.Unit;
@@ -222,10 +229,13 @@ namespace KingmakerFlight.Native
                         if (!Low(Vector3.Lerp(last, end, fraction), floorY, out RaycastHit low))
                         {
                             caps.Add(new HeadroomSample(along + distance * fraction, float.NegativeInfinity));
+                            LastCaps.Add((along + distance * fraction).ToString("0.00") + " floor lost");
                             return caps;
                         }
                         floorY = low.point.y;
-                        caps.Add(new HeadroomSample(along + distance * fraction, CapAt(low, radius, height, limits, ref names, ref prior)));
+                        float cap = CapAt(low, radius, height, limits, ref names, ref prior, out string why);
+                        caps.Add(new HeadroomSample(along + distance * fraction, cap));
+                        if (LastCaps.Count < 240) LastCaps.Add((along + distance * fraction).ToString("0.00") + " " + cap.ToString("0.00") + " " + why);
                     }
                     along += distance;
                     last = end;
@@ -235,8 +245,9 @@ namespace KingmakerFlight.Native
             return caps;
         }
 
-        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, ref AirColumn? prior)
+        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, ref AirColumn? prior, out string why)
         {
+            why = "contact";
             if (Contact(low.point, low.point.y + limits.Maximum + height + 2f, out float lift) != null) return float.NegativeInfinity;
             AirColumn next = Column(low, low.point.y + lift + limits.Maximum + height, radius, ref names);
             Clearance clearance = RoomBook.Reviewed.Check(prior ?? next, next, radius);
@@ -251,6 +262,8 @@ namespace KingmakerFlight.Native
             for (int k = 0; k < n; k++)
                 if (sweep[k].distance > 0f && Obstacle(sweep[k].collider)) overhead = Mathf.Min(overhead, sweep[k].distance);
             float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead + radius - (low.point.y + lift) - height;
+            why = "air " + air.ToString("0.00") + " " + clearance.Limit + " physical " + physical.ToString("0.00") + " lift " + lift.ToString("0.00")
+                + " at " + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
             return Mathf.Min(air, physical) - Headroom.Margin;
         }
 
@@ -301,6 +314,7 @@ namespace KingmakerFlight.Native
                 }
 
                 string refusalAtStart = Inspect(start, total > 0.001f ? from : target);
+                if (refusalAtStart != null) LastRefusal = refusalAtStart + " @ start, " + from.ToString("0.00") + " m";
                 if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
                 last = start.point;
                 floorY = start.point.y;
@@ -319,7 +333,12 @@ namespace KingmakerFlight.Native
                             : travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
                             : travel.Forecast(piece, point.x, point.z, from, held);
                         string refusal = Inspect(low, altitude);
-                        if (refusal != null) return refusal;
+                        if (refusal != null)
+                        {
+                            LastRefusal = refusal + " @ " + (along + distance * fraction).ToString("0.00") + " m along, " + altitude.ToString("0.00") + " m, at "
+                                + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
+                            return refusal;
+                        }
                     }
 
                     along += distance;
