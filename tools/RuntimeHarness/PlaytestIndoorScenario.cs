@@ -60,7 +60,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!sourced) { Check("indoor cap: the flight source", false, tavern); yield break; }
             }
             var launch = Outcome(a, "ascend");
-            yield return Frames(12);
+            // The takeoff takes about 0.45 game-s: waited for, not a fixed count of frames.
+            for (float w = 0f; w < 4f && launch.Accepted && !ReachedStep(a, .5f); w += .1f) yield return Seconds(.1f);
             bool hovering = launch.Accepted && ReachedStep(a, .5f);
             tavern["hover"] = hovering;
             if (!hovering) { Check("indoor cap: tavern loaded with a hovering flyer", false, tavern); yield break; }
