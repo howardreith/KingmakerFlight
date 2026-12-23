@@ -404,6 +404,9 @@ namespace KingmakerFlight.Native
 
         public static string LastNativePassage => FlightAim.LastNativePassage;
 
+        /// <summary>The latest command runs and interruptions on airborne flyers, with their callers (the lab).</summary>
+        public static string[] CommandEvents => FlightAim.CommandEvents.ToArray();
+
         /// <summary>Point teleports observed since load and the latest (Pro review R15).</summary>
         public static int TeleportsSeen => PointTeleports.Seen;
 

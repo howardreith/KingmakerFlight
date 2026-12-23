@@ -294,9 +294,31 @@ namespace KingmakerFlight.Native
 
         public static string LastSuperseded { get; private set; }
 
+        /// <summary>
+        /// The latest command runs and interruptions on airborne flyers, with who asked (diagnostics and the lab): what ends a
+        /// game command under a flyer is otherwise invisible.
+        /// </summary>
+        internal static readonly List<string> CommandEvents = new List<string>();
+
+        private static void NoteCommandEvent(UnitCommands commands, UnitCommand cmd, string what)
+        {
+            try
+            {
+                if (commands == null || FlightApi.Controller == null) return;
+                UnitEntityData unit = null;
+                foreach (FlightRecord record in FlightApi.Controller.Owned)
+                    if (record.Body is UnitFlightBody body && body.Unit != null && ReferenceEquals(body.Unit.Commands, commands)) { unit = body.Unit; break; }
+                if (unit == null) return;
+                CommandEvents.Add(Time.frameCount + " " + unit.CharacterName + " " + what + " " + (cmd?.GetType().Name ?? "") + " from " + Caller());
+                if (CommandEvents.Count > 24) CommandEvents.RemoveAt(0);
+            }
+            catch (Exception) { }
+        }
+
         // A command run or queued for a unit. Never throws; the game's call always goes ahead.
         private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
+            NoteCommandEvent(__instance, cmd, "run");
             // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
             // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
             // While the Fly spell's descent runs, the player's own move orders for that character are refused, with the
@@ -311,6 +333,7 @@ namespace KingmakerFlight.Native
         // An interruption of a unit's commands (the game's Stop and Hold among them).
         private static void CommandInterruptPrefix(UnitCommands __instance)
         {
+            NoteCommandEvent(__instance, null, "interrupt");
             try { NoteForeign(__instance, null, "stopped"); }
             catch (Exception) { }
         }
