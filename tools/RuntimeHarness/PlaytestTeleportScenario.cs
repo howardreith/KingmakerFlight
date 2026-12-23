@@ -172,7 +172,7 @@ namespace KingmakerFlight.RuntimeHarness
             var reach = new JObject();
             record["reach"] = reach;
             float range = fact.Data.GetVisualDistance();
-            Vector3 edgePoint = GroundOf(a) + forward * Math.Max(1f, range - 1.5f);
+            Vector3 edgePoint = GroundOf(a) + forward * Math.Max(1f, range - .5f);
             edgePoint.y = FloorAt(edgePoint, GroundOf(a).y);
             reach["range"] = range;
             yield return PlaytestAimTeleport(input, handler, fact.Data, edgePoint);

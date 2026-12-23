@@ -134,6 +134,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 toward = enemyAt - from;
             toward.y = 0f;
             toward.Normalize();
+            if (Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Pause) Game.Instance.StopMode(Kingmaker.GameModes.GameModeType.Pause);
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, from + toward * 2f);
             if (enemy == null) { row["ready"] = false; yield break; }
             enemy.IsBrainActive = false;

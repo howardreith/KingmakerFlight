@@ -187,7 +187,9 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 10f && Game.Instance.CurrentMode != Kingmaker.GameModes.GameModeType.Default; w += .1f)
             {
                 Game.Instance.IsPaused = false;
-                yield return Seconds(.1f);
+                // A pause still pending ignores IsPaused; the mode itself is stopped (as the game's own cheat does).
+                if (Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Pause) Game.Instance.StopMode(Kingmaker.GameModes.GameModeType.Pause);
+                yield return SecondsRealtime(.1f);
             }
             a.Position = p;
             Select(a);
