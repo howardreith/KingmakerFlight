@@ -275,7 +275,7 @@ namespace KingmakerFlight.Core
         /// <summary>How far the character is from the stage's end point (metres, horizontally).</summary>
         public float OffMetres;
 
-        /// <summary>How long the stage has run (seconds of real time; only a landing is bounded by it).</summary>
+        /// <summary>How long the stage has run (game seconds, which a pause stops; only a landing is bounded by it).</summary>
         public float Seconds;
     }
 

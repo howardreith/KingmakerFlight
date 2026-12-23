@@ -2997,6 +2997,9 @@ namespace KingmakerFlight.Native
 
         private static bool GamePaused() => Game.Instance != null && Game.Instance.IsPaused;
 
+        /// <summary>The game's clock (seconds): it stops while the game is paused, so rule deadlines run on it (Pro review R21).</summary>
+        internal static double GameSeconds() => Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0.0;
+
         // Update can run before Kingmaker's movement tick. On a steep approach one genuine last step can otherwise
         // remain unwritten until arrival, where the 25 cm correction limit must still apply to the whole correction.
         // Follow that step in its movement frame, using the engine's recorded start, end and tick time.
@@ -3289,9 +3292,10 @@ namespace KingmakerFlight.Native
             public int Stage = -1;
             public PendingLeg Leg;
             public UnitMoveTo Move;
-            public float Since;
+            // Game seconds (Pro review R21: a pause stops these clocks).
+            public double Since;
             public int ModeWaits;
-            public float LandedAt = -1f;
+            public double LandedAt = -1.0;
             public int WalkRetries;
             public Vector3 WalkFrom;
 
@@ -3357,7 +3361,7 @@ namespace KingmakerFlight.Native
             {
                 TurnChanged = !ReferenceEquals(CurrentTurn(), run.Turn),
                 FlightEnded = FlightApi.FlightSerialOf(unit) != run.Flight || !FlightApi.IsHeldAirborne(unit),
-                Seconds = Time.realtimeSinceStartup - run.Since,
+                Seconds = (float)(GameSeconds() - run.Since),
             };
             switch (step)
             {
@@ -3378,8 +3382,8 @@ namespace KingmakerFlight.Native
                     // A finished landing settles a moment before the walk is ordered (CourseRules.LandingSettleSeconds).
                     if (!seen.Running)
                     {
-                        if (run.LandedAt < 0f) run.LandedAt = Time.realtimeSinceStartup;
-                        seen.Running = Time.realtimeSinceStartup - run.LandedAt < CourseRules.LandingSettleSeconds;
+                        if (run.LandedAt < 0.0) run.LandedAt = GameSeconds();
+                        seen.Running = GameSeconds() - run.LandedAt < CourseRules.LandingSettleSeconds;
                     }
                     seen.Completed = !seen.Running;
                     seen.Replaced = legs.ContainsKey(id) || OtherCommand(unit);
@@ -3421,7 +3425,7 @@ namespace KingmakerFlight.Native
         {
             public UnitEntityData Unit;
             public bool Landing;
-            public float Since;
+            public GameDeadline Deadline;
         }
 
         private static readonly Dictionary<string, HeldPassage> heldPassages = new Dictionary<string, HeldPassage>(StringComparer.Ordinal);
@@ -3450,7 +3454,7 @@ namespace KingmakerFlight.Native
             if (heldPassages.TryGetValue(body.Id, out HeldPassage held))
             {
                 if (vertical.ContainsKey(body.Id) || FlightApi.LandingPending(unit))
-                    return Time.realtimeSinceStartup - held.Since > 8f ? "the descent for the low passage did not finish" : null;
+                    return held.Deadline.Passed(GameSeconds()) ? "the descent for the low passage did not finish" : null;
                 // Low enough by the samples and still refused (a jamb or lintel at any hover): land and walk, once.
                 if (held.Landing) return refusal;
                 return HoldFor(unit, body.Id, height.Value, null);
@@ -3473,7 +3477,7 @@ namespace KingmakerFlight.Native
             try { down = OwnExecuteTo(unit, low, height); }
             finally { keepingWalk--; }
             if (!down.Accepted) return (low.HasValue ? "cannot descend for the low passage: " : "cannot land for the low passage: ") + down.Refusal;
-            heldPassages[id] = new HeldPassage { Unit = unit, Landing = !low.HasValue, Since = Time.realtimeSinceStartup };
+            heldPassages[id] = new HeldPassage { Unit = unit, Landing = !low.HasValue, Deadline = new GameDeadline(GameSeconds(), RuleDeadlines.NativePassageHoldSeconds) };
             string notice = unit.CharacterName + (low.HasValue ? " descends to " + low.Value.ToString("0.00") + " m to pass the low passage." : " lands to walk through the low passage.");
             if (low.HasValue) NativePassageDescents++;
             else NativePassageLandings++;
@@ -3515,7 +3519,7 @@ namespace KingmakerFlight.Native
         private static string NextStage(StagedRun run)
         {
             run.Stage++;
-            run.Since = Time.realtimeSinceStartup;
+            run.Since = GameSeconds();
             run.Leg = null;
             run.Move = null;
             UnitEntityData unit = run.Unit;

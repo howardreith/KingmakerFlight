@@ -3,26 +3,23 @@ using System.Collections.Generic;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Abilities;
-using UnityEngine;
+using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Native
 {
     /// <summary>
     /// Sprint 16 continuation (Pro review R14, R15): the game's own point teleports a flyer may take part in. The game's
     /// Dimension Door logic (AbilityCustomDimensionDoor, which Dimension Door and its party form use) moves its caster and
-    /// the party members beside it; when its delivery starts, those units are marked for a few seconds. Only a marked unit's
+    /// the party members beside it; when its delivery starts, those units are marked for a few game seconds (a pause adds none). Only a marked unit's
     /// relocation is followed to another floor level, so a scripted move or a cutscene placement stays the game's alone, and
     /// every marked relocation, on the same floor level or another, gets the destination's headroom check.
     /// </summary>
     internal static class PointTeleports
     {
-        /// <summary>How long after its delivery starts a teleport may still place its units (real seconds; its projectiles fly first).</summary>
-        internal const float WindowSeconds = 6f;
-
         /// <summary>How far from the caster a party member may be carried along (metres, beyond the component's own radius).</summary>
         internal const float CarriedMetres = 15f;
 
-        private static readonly Dictionary<string, float> marked = new Dictionary<string, float>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, GameDeadline> marked = new Dictionary<string, GameDeadline>(StringComparer.Ordinal);
 
         // The altitude a caster pinned for its teleport's arrival (FlightAim's teleport height), until it arrives.
         private static readonly Dictionary<string, float> arrivals = new Dictionary<string, float>(StringComparer.Ordinal);
@@ -38,7 +35,7 @@ namespace KingmakerFlight.Native
             if (caster == null) return;
             Seen++;
             int count = 0;
-            float until = Time.realtimeSinceStartup + WindowSeconds;
+            var until = new GameDeadline(FlightAim.GameSeconds(), RuleDeadlines.TeleportWindowSeconds);
             foreach (UnitEntityData unit in Game.Instance.State.Units)
             {
                 if (unit == null || unit.Destroyed || !unit.IsInGame) continue;
@@ -54,7 +51,7 @@ namespace KingmakerFlight.Native
 
         /// <summary>Whether a teleport's delivery may be placing this unit now.</summary>
         internal static bool Expected(UnitEntityData unit) =>
-            unit != null && marked.TryGetValue(unit.UniqueId, out float until) && Time.realtimeSinceStartup <= until;
+            unit != null && marked.TryGetValue(unit.UniqueId, out GameDeadline until) && !until.Passed(FlightAim.GameSeconds());
 
         /// <summary>The caster's cast of a verified teleport was issued with this arrival height pinned.</summary>
         internal static void Pin(UnitEntityData caster, float altitude)
