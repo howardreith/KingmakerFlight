@@ -64,10 +64,14 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
 
 ## Combat (Sprint 2): mode, reach and targeting
 
-- **Combat mode.** The supported combat mode is the game's native turn-based combat (`SettingsRoot.Instance
-  .EnableTurnBasedMode`; `CombatController.IsInTurnBasedCombat()`). Flyers stay airborne when turn-based combat starts.
-  When real-time combat starts they land, and switching to real time during combat lands every flyer
-  (`ITurnBasedModeEnabledHandler`). Real-time combat with altitude is a separate, unclaimed requirement.
+- **Combat mode.** Turn-based combat (`SettingsRoot.Instance.EnableTurnBasedMode`;
+  `CombatController.IsInTurnBasedCombat()`) and, since Sprint 16, real-time combat with pause. Flyers stay airborne when
+  combat starts in either mode, and a switch between them (`ITurnBasedModeEnabledHandler`) lands nobody. Real time has
+  no turn budget: an order pays its turn-based price in elapsed game time (its route paced through the movement agent's
+  `MaxSpeedOverride`, released with the leg; the game ignores `UnitCommand.SpeedLimit` in combat). Under the pilot a
+  real-time round is six game seconds per creature (Core `RoundClock`), and a failed maneuver is locked out until the
+  creature completes a round in either mode (Core `ManeuverLockout`). The party AI (`AiBrainController`) selects an
+  action for a flyer only when all its commands are finished or AI-interruptible, as for any unit.
 - **Reach.** An attack command may start only when `GeometryUtils.SqrMechanicsDistance(target, attacker) <=
   ApproachRadius²` (`UnitCommand.IsUnitEnoughClose`, plus a 2D line-of-sight test from the attacker's eye). For a
   `UnitAttack` the radius is both corpulences plus the weapon range: about 1.61 m for medium units with 5-ft weapons.
@@ -119,7 +123,8 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   - Native turn-based combat (`CombatController.IsInTurnBasedCombat()`): each change needs the unit's own live turn,
     in status preparing or acting, and remaining movement that covers it. A missing budget is a refusal, never free
     altitude.
-  - Real-time combat: discretionary flight is refused.
+  - Real-time combat (Sprint 16): no turn budget is charged; the change takes its price's time (a climb at half
+    speed, a descent at full speed, a combined order's route paced to its price).
 - **Cost (experimental rule).** The engine budgets turn-based movement in seconds. A move action is 3 s and a
   standard action spent moving another 3 s (`TurnController.GetRemainingTime()`). A change of `m` metres spends
   `m / CurrentSpeedMps` seconds, added to `CombatState.Cooldown.MoveAction` as `TurnController.TickMovement` does,
@@ -132,8 +137,8 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   `charge-forfeited` event). The write counts only if no other writer called the setter during it and the carrier
   then reads back the ground value; a store the gate withheld (a nested copy-back) is a takeover, not a descent. A
   prevented descent (another writer, the entity gone) cancels it. Until the outcome is
-  known the command reports `Pending`, not done. Emergency release (the switch to real time, disable, unload, the
-  API's `Land`) is free.
+  known the command reports `Pending`, not done. Emergency release (disable, unload, a lost source, the API's `Land`) is
+  free.
 - **Ground hazards.** Area-effect membership (`AreaEffectEntityData.ShouldUnitBeInside`) uses a cylinder 100 m tall,
   so a raised unit is "inside" every floor effect below it. `GroundHazardGuard` (a postfix) answers "outside" for a
   unit Flight holds airborne, but only for the area blueprints named in `GroundHazards` (pinned by GUID from the
