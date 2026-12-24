@@ -110,6 +110,11 @@ namespace KingmakerFlight.RuntimeHarness
             AimInjector.Destination = null;
             bool measured = passes.Count == 4 && passes.All(p => (int)p["steadyFrames"] >= 20 && p["pelvisVsCarrier"] is JObject);
             Check("bounce measured: four steady level passes at 0.5 m and 3 m with per-frame floor, carrier, root, pelvis and spine", measured, record);
+            // S2-2: "measured" passes on the 0.1.5 product too (its body bob is 0.12 m peak to peak against the carrier); the
+            // Sprint 16 behaviour is the steady body: under 6 cm peak to peak on every pass.
+            record["steadyLimit"] = .06f;
+            Check("bounce steady: the body stays within 6 cm (peak to peak, pelvis against the carrier) on every level pass",
+                measured && passes.All(p => (float)p["pelvisVsCarrier"]["peakToPeak"] < .06f), record);
             evidence.WriteJson("bounce", record);
         }
 

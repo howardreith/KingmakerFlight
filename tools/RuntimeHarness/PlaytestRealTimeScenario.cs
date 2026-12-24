@@ -304,6 +304,8 @@ namespace KingmakerFlight.RuntimeHarness
             // Every enemy in the fight is defeated (test damage), as a won fight ends.
             var foes = Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsPlayersEnemy && (u.IsInCombat || u == enemy)).ToList();
             exit["foes"] = foes.Count;
+            float? exitBefore = product.OwnedAltitude(a);
+            exit["heightBefore"] = exitBefore;
             foreach (var foe in foes) foe.Descriptor.Damage = foe.Descriptor.Stats.HitPoints.ModifiedValue + 100;
             for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f)
             {
@@ -312,7 +314,10 @@ namespace KingmakerFlight.RuntimeHarness
             }
             exit["inCombat"] = Game.Instance.Player.IsInCombat;
             exit["height"] = product.OwnedAltitude(a);
-            Check("realtime exit: combat ending keeps the flyer airborne", !Game.Instance.Player.IsInCombat && ReachedStep(a, .5f), exit);
+            // S2-2: on 0.1.5 this passed for a flyer re-raised after it had been dropped; now airborne before the end too, at the same height.
+            float? exitAfter = product.OwnedAltitude(a);
+            Check("realtime exit: combat ending keeps the flyer airborne at the height it fought at", !Game.Instance.Player.IsInCombat
+                && exitBefore.HasValue && exitAfter.HasValue && Math.Abs(exitAfter.Value - exitBefore.Value) < .05f && ReachedStep(a, exitBefore.Value), exit);
             evidence.WriteJson("realtime", record);
         }
 
