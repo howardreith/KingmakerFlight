@@ -109,9 +109,21 @@ namespace KingmakerFlight.RuntimeHarness
             if (!product.OwnedAltitude(a).HasValue) Outcome(a, "ascend", ordinary, "retakeA");
             if (second && !product.OwnedAltitude(b).HasValue) Outcome(b, "ascend", ordinary, "retakeB");
             yield return Seconds(1.5f);
+            // S17: a takeoff still pending here never completed in the final S16 matrix (run 20261224T062658Z), so the exit
+            // cells ran grounded: waited for, asked once more, and reported as the exit cells' precondition.
+            for (int attempt = 0; attempt < 2 && !(product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue)); attempt++)
+            {
+                for (float w = 0f; w < 4f && !(product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue)); w += .1f) yield return Seconds(.1f);
+                if (!product.OwnedAltitude(a).HasValue) Outcome(a, "ascend", ordinary, "retakeA" + (attempt + 2));
+                if (second && !product.OwnedAltitude(b).HasValue) Outcome(b, "ascend", ordinary, "retakeB" + (attempt + 2));
+            }
+            yield return Seconds(1.5f);
             product.TrySetAltitude(a, 1.1f);
             product.TrySetAltitude(b, .9f);
             yield return Seconds(2f);
+            bool aloft = product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue);
+            record["aloftForExit"] = aloft;
+            Check("gather exit setup: every flyer airborne before the exit cells", aloft, record);
             Vector3 toward = exitPoint - a.Position;
             toward.y = 0f;
 
