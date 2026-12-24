@@ -138,9 +138,16 @@ namespace KingmakerFlight.Native
         // with the cast command itself.
         private static void NoteTeleportCast(Kingmaker.UnitLogic.Commands.UnitCommands commands, Kingmaker.UnitLogic.Commands.Base.UnitCommand command)
         {
-            if (teleportCaster == null || !teleportHeight.HasValue || !ReferenceEquals(teleportCaster.Commands, commands)) return;
             if (!(command is Kingmaker.UnitLogic.Commands.UnitUseAbility use) || !VerifiedTeleport(use.Spell?.Blueprint)) return;
-            PointTeleports.Pin(teleportCaster, teleportHeight.Value);
+            if (teleportCaster != null && teleportHeight.HasValue && ReferenceEquals(teleportCaster.Commands, commands))
+            {
+                PointTeleports.Pin(teleportCaster, teleportHeight.Value);
+                return;
+            }
+            // A cast without this targeting's pin (S17-1): an earlier pin whose cast never arrived (interrupted) is dropped,
+            // so it cannot stand for this teleport.
+            UnitEntityData caster = use.Spell?.Caster?.Unit;
+            if (caster != null) PointTeleports.Unpin(caster);
         }
 
         /// <summary>The height the caster pinned for the teleport now being delivered, or null.</summary>

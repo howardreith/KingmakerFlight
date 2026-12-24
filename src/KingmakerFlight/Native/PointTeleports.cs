@@ -59,6 +59,12 @@ namespace KingmakerFlight.Native
             if (caster != null) arrivals[caster.UniqueId] = altitude;
         }
 
+        /// <summary>A verified teleport was cast without a pin: an earlier one left by a cast that never arrived is dropped.</summary>
+        internal static void Unpin(UnitEntityData caster)
+        {
+            if (caster != null) arrivals.Remove(caster.UniqueId);
+        }
+
         /// <summary>The pinned arrival altitude for the unit's teleport, taken once (null when none was pinned).</summary>
         internal static float? TakeArrival(UnitEntityData unit)
         {
