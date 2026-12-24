@@ -471,6 +471,8 @@ namespace KingmakerFlight.RuntimeHarness
                 catch (Exception exception) { turnRow["clickThrew"] = exception.GetType().Name + ": " + exception.Message; }
                 // S17 (s17-b 20261224T094238Z): who took the click (Flight's order or the game's own move) and why.
                 turnRow["groundClick"] = (string)product.Optional("LastGroundClick");
+                turnRow["groundClickErrors"] = (int?)product.Optional("GroundClickErrors");
+                turnRow["groundClickError"] = (string)product.Optional("LastGroundClickError");
                 turnRow["commandsAfterClick"] = a.Commands.Empty ? "empty" : string.Join(",", new[] { a.Commands.Standard, a.Commands.Move }.Where(c => c != null).Select(c => c.GetType().Name).ToArray());
                 turnRow["moveAfterClick"] = a.Commands.Move == null ? null : a.Commands.Move.GetType().Name + (a.Commands.Move.CreatedByPlayer ? " player" : "");
                 yield return Seconds(.5f);

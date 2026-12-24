@@ -40,6 +40,12 @@ namespace KingmakerFlight.Native
 
         private static void GroundClickPostfix(NativeWalk __state)
         {
+            try { GroundClickPostfixUnguarded(__state); }
+            catch (Exception exception) { NoteGroundClickError("postfix", exception); }
+        }
+
+        private static void GroundClickPostfixUnguarded(NativeWalk __state)
+        {
             if (__state == null) return;
             __state.Move = __state.Commands.Move;
             nativeWalk = __state.Current ? __state : null;

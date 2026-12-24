@@ -404,6 +404,12 @@ namespace KingmakerFlight.Native
 
         public static string LastGroundClick => FlightAim.LastGroundClick;
 
+        /// <summary>Errors inside Flight's ground-click patches since load, after which the game's click ran unchanged (the lab).</summary>
+        public static int GroundClickErrors => FlightAim.GroundClickErrors;
+
+        /// <summary>The latest such error (the lab).</summary>
+        public static string LastGroundClickError => FlightAim.LastGroundClickError;
+
         public static string LastWalkResult => FlightAim.LastWalkResult;
 
         /// <summary>Real-time orders paced to their price since load, and the latest pace (Pro review R24, the lab).</summary>

@@ -201,7 +201,34 @@ namespace KingmakerFlight.Native
                 && !Input.GetMouseButton(1) && !Input.GetMouseButtonUp(1)) pressedSelection = null;
         }
 
+        /// <summary>Errors inside Flight's ground-click patches since load, after which the game's click ran unchanged (the lab).</summary>
+        internal static int GroundClickErrors { get; private set; }
+
+        /// <summary>The latest of those errors (the lab).</summary>
+        internal static string LastGroundClickError { get; private set; }
+
+        // R39: never lets a failure escape into the game's click. On any error the game's own click runs unchanged and the
+        // error is counted.
         private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
+        {
+            try { return GroundClickPrefixUnguarded(worldPosition, button, simulate, ref __result, ref __state); }
+            catch (Exception exception)
+            {
+                __state = null;
+                NoteGroundClickError("prefix", exception);
+                return true;
+            }
+        }
+
+        private static void NoteGroundClickError(string where, Exception exception)
+        {
+            GroundClickErrors++;
+            LastGroundClickError = where + ": " + exception.GetType().Name + ": " + exception.Message;
+            LastGroundClick = "the game's: Flight's " + where + " failed";
+            Main.Log("Ground click " + LastGroundClickError);
+        }
+
+        private static bool GroundClickPrefixUnguarded(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
         {
             __state = null;
             // Where a click went (the lab): the gate that left it to the game, or Flight's.
