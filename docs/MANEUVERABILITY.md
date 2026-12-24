@@ -340,8 +340,9 @@ Confirm rolls it.
   is Flight's: the move waits while the flyer descends, or lands, at a height key's price.
 - **Low passages.** A planned course's descents and climbs are priced as any descent or climb of the same size along its
   route; a landing at the source's descent share; a walk at its length. Formation members follow the same plan, out of
-  combat only. A climb back after the passage stays 5 cm under every sampled ceiling; where none fits (a flyer at the
-  indoor limit over a sill or ramp a few centimetres high) the course keeps the passage height to its end.
+  combat only. A climb back after the passage is planned to the requested height under the sampled ceilings first, the
+  route check judging it; refused, 5 cm under them; where none fits (a flyer at the indoor limit over a sill or ramp a few
+  centimetres high) the course keeps the passage height to its end.
 - **Deadlines.** Every deadline an order keeps (a native move held for a passage's descent or landing, a planned
   landing, the window in which a point teleport places its units, the exit's wait for descents) runs on the game's clock,
   which a pause stops.
