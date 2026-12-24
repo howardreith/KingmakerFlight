@@ -3528,6 +3528,9 @@ namespace KingmakerFlight.Native
                     break;
             }
             string judged = CourseRules.Judge(step, seen);
+            // The player's own Stop is named as one (CourseRules reads it as any newer order).
+            if (run.Stopped == "stopped" && judged != null && judged != "next" && (step == CourseStep.Land || step == CourseStep.Walk))
+                judged = "the course was stopped";
             // A flight stage that ended without arriving: its leg's own last word says why (a floor stop, a mode change).
             if (step == CourseStep.Fly && judged != null && judged != "next" && !seen.Replaced && !seen.TurnChanged && LastOrder != null)
             {

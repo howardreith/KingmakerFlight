@@ -108,8 +108,6 @@ namespace KingmakerFlight.RuntimeHarness
             Check("passage stop landing: Stop during a course's landing ends the course; she lands where she is and walks no further",
                 (string)landStop["stepAtStop"] == "landing" && ((float?)landStop["afterStop"] ?? 9f) < .3f
                 && (int?)landStop["coursesDroppedByStop"] == 1 && !product.OwnedAltitude(a).HasValue, landStop);
-            // The fight below starts where the pictured course left her (grounded in the back room).
-            if (pictured["fromDoorway"] != null) yield return WorldStart(a, backRoom, "after landStop");
 
             // 2 · Turn-based combat in the tavern.
             yield return WorldStart(a, doorSide, "passage-turn");
