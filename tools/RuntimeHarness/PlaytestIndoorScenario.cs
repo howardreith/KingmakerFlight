@@ -500,8 +500,12 @@ namespace KingmakerFlight.RuntimeHarness
                 // R39/R40 (s17-j 20261224T170217Z): the click ran with nothing selected ("0 selected") and threw inside the game's
                 // own handler (Flight's guarded patches counted no error). The flyer is selected before the click; a selection
                 // other than the flyer alone is this cell's missing precondition.
-                Select(a);
-                yield return Frames(2);
+                // s17-l (20261224T173518Z): one Select left nothing selected in turn-based combat; asked again for up to 3 s.
+                for (float w = 0f; w < 3f && !(Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a); w += .25f)
+                {
+                    Select(a);
+                    yield return Seconds(.25f);
+                }
                 turnRow["selectedAtClick"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
                 turnRow["selectedName"] = string.Join(",", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName + (u == a ? " (the flyer)" : "")).ToArray());
                 turnRow["heldAtClick"] = product.OwnedAltitude(a);
