@@ -215,6 +215,8 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var lockout = new JObject();
             record["lockout"] = lockout;
+            // The scenario's input was given back after the log check: injected again for this cell.
+            AimInjector.Destination = input;
             if (turn == null || turn.Unit != a || !ReferenceEquals(CurrentTurn, turn))
             {
                 Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken", false, lockout);
@@ -263,6 +265,7 @@ namespace KingmakerFlight.RuntimeHarness
             lockout["taken"] = taken;
             yield return RealTimeTurnPair(a, right, forward, input, taken);
             SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = true;
+            AimInjector.Destination = null;
             string refusal = (string)refused["message"] ?? "";
             Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
                 (int?)failed["rolled"] == 1 && (int?)failed["committed"] == 0 && (bool)lockout["realTime"]

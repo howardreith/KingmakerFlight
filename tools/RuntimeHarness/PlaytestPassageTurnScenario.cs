@@ -178,7 +178,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 across = (GroundOf(a) - backSide).magnitude < (GroundOf(a) - doorSide).magnitude ? common : backRoom;
             yield return PlaytestPassageClick(a, input, across, turn, poor);
             Check("passage unaffordable: a course the turn cannot afford is refused with its price and spends nothing",
-                (bool)poor["ownTurn"] && (int)poor["committed"] == 0 && ((string)poor["drawnLabel"] ?? (string)poor["message"] ?? "").Contains("not enough movement")
+                (bool)poor["ownTurn"] && (int)poor["committed"] == 0 && (((string)poor["drawnLabel"] ?? "") + " " + ((string)poor["message"] ?? "")).Contains("not enough movement")
                 && Math.Abs((float?)poor["spent"] ?? 1f) < .05f, poor);
             // Pro review R20 · at the indoor limit across a sill, turn-based, with the pilot off (with it on, the climb to the limit
             // is a DC 20 vertical climb the test flyer cannot make): on the flyer's next turn.

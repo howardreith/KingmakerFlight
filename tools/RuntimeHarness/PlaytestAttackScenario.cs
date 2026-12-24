@@ -173,6 +173,7 @@ namespace KingmakerFlight.RuntimeHarness
             float before = turn.GetRemainingTime();
             bool standard = a.HasStandardAction();
             row["standardBefore"] = standard;
+            int stale = (int?)product.Optional("StaleApproachPathsCleared") ?? 0;
             bool clicked = Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
             row["clicked"] = clicked;
             yield return Frames(2);
@@ -216,6 +217,7 @@ namespace KingmakerFlight.RuntimeHarness
             row["height"] = product.OwnedAltitude(a);
             row["spentMove"] = (before - turn.GetRemainingTime()) * speed;
             row["standardAfter"] = a.HasStandardAction();
+            row["stalePathsCleared"] = ((int?)product.Optional("StaleApproachPathsCleared") ?? 0) - stale;
             row["message"] = product.PlayerMessage;
             // How the click's command ended, and whatever replaced or stopped it.
             row["commandsAfter"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(" + c.Result + ")" : "")).Cast<object>().ToArray());

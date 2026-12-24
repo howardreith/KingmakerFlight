@@ -237,12 +237,18 @@ namespace KingmakerFlight.RuntimeHarness
             if (turn?.Unit == a)
             {
                 grounded["land"] = Outcome(a, "land")?.Text;
-                for (float w = 0f; w < 6f && product.OwnedAltitude(a).HasValue; w += .1f) yield return Seconds(.1f);
+                for (float w = 0f; w < 12f && product.OwnedAltitude(a).HasValue; w += .1f) yield return Seconds(.1f);
+                grounded["landed"] = !product.OwnedAltitude(a).HasValue;
                 yield return CellsNextTurn(a, turn, t => turn = t);
                 if (turn?.Unit == a)
                 {
                     second.Position = Away(far);
                     yield return Seconds(.5f);
+                    // A grounded caster's approach is the game's own: in turn-based combat it follows the path the path display
+                    // last drew, which a player's pointer over the enemy draws and the harness's does not. Cleared first, as the
+                    // pointer moving onto the enemy would replace it (test setup; the airborne cells need no help: Flight
+                    // clears it itself).
+                    Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
                     yield return AttackCell(a, second, turn, counter, swings, grounded, () => UnitClick(second));
                 }
             }
