@@ -2527,6 +2527,25 @@ namespace KingmakerFlight.Native
         /// <summary>How the latest legs ended (the lab; R38): frame, character, arrived, metres from the move's target, the move's state, why cancelled, and the caller.</summary>
         internal static readonly List<string> LegEnds = new List<string>();
 
+        // The leg's end with Flight's own frames named too (Caller skips them; R38 needs which of Flight's paths ended a leg).
+        private static string OwnCaller()
+        {
+            try
+            {
+                var names = new List<string>();
+                foreach (System.Diagnostics.StackFrame frame in new System.Diagnostics.StackTrace(3, false).GetFrames() ?? new System.Diagnostics.StackFrame[0])
+                {
+                    MethodBase method = frame.GetMethod();
+                    Type type = method?.DeclaringType;
+                    if (type == null || (type.Namespace ?? "").StartsWith("Harmony")) continue;
+                    names.Add(type.Name + "." + method.Name);
+                    if (names.Count == 5) break;
+                }
+                return string.Join(" < ", names.ToArray());
+            }
+            catch (Exception) { return "?"; }
+        }
+
         private static void NoteLegEnd(PendingLeg pending)
         {
             try
@@ -2537,7 +2556,7 @@ namespace KingmakerFlight.Native
                 string left = move == null ? "no move" : (unit.Position - move.Target).To2D().magnitude.ToString("0.00") + " m from the move's target";
                 string state = move == null ? "" : move.IsFinished ? "finished " + move.Result : move.IsStarted ? "running" : "not started";
                 LegEnds.Add(Time.frameCount + " " + unit.CharacterName + (pending.Arrived ? " arrived" : " not arrived") + ", " + left + ", " + state
-                    + (pending.Cancelled != null ? ", cancelled: " + pending.Cancelled : "") + ", from " + Caller());
+                    + (pending.Cancelled != null ? ", cancelled: " + pending.Cancelled : "") + ", from " + OwnCaller());
                 if (LegEnds.Count > 24) LegEnds.RemoveAt(0);
             }
             catch (Exception) { }
