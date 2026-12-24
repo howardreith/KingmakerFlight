@@ -383,7 +383,9 @@ namespace KingmakerFlight.Native
 
         private static void WatchApproach(UnitCommand cmd)
         {
-            if (cmd == null || cmd.AiAction != null || !cmd.ShouldUnitApproach || cmd.IsStarted) return;
+            // Whether it must approach is known only once the game sets it up, so every such command is watched; one that starts
+            // (in reach, or after its approach) is let go.
+            if (cmd == null || cmd.AiAction != null || cmd.IsStarted) return;
             if (!(cmd is UnitUseAbility) && !(cmd is UnitAttack)) return;
             UnitEntityData unit = cmd.Executor;
             if (unit == null || !FlightApi.IsHeldAirborne(unit) || !unit.IsDirectlyControllable) return;

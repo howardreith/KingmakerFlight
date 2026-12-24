@@ -252,6 +252,28 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                 Vector3 shiftPoint = higher ?? floorHere + forward * Math.Max(1f, Math.Min(4f, shiftRange - .5f));
                 if (!higher.HasValue) shiftPoint.y = FloorAt(shiftPoint, floorHere.y);
+                // R35 (s17-l 20261224T174031Z): the chosen point's screen position lay on the hovering flyer itself, so the pin and
+                // the click were the flyer's own spot and Shift arrived 1.6 m aside, 4.77 m from the intended point. The point
+                // must be the floor the game's own click sees at its screen position: otherwise others around are tried.
+                bool Visible(Vector3 point)
+                {
+                    Vector3 sp = Game.GetCamera().WorldToScreenPoint(point);
+                    if (sp.z <= 0f) return false;
+                    Game.Instance.ClickEventsController.SelectClickObject(new Vector2(sp.x, sp.y), out GameObject seen, out Vector3 hitAt, out var seenHandler);
+                    return seenHandler is Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler && (hitAt - point).To2D().magnitude < .3f;
+                }
+                shift["pointVisible"] = Visible(shiftPoint);
+                if (!(bool)shift["pointVisible"])
+                {
+                    for (float ring = Math.Min(3.5f, shiftRange - .5f); ring >= 1.5f && !Visible(shiftPoint); ring -= .5f)
+                        for (int k = 0; k < 16; k++)
+                        {
+                            Vector3 probe = floorHere + Quaternion.Euler(0f, k * 22.5f, 0f) * forward * ring;
+                            probe.y = FloorAt(probe, floorHere.y);
+                            if (Visible(probe)) { shiftPoint = probe; break; }
+                        }
+                    shift["pointVisibleAfterSearch"] = Visible(shiftPoint);
+                }
                 shift["higherFloor"] = higher.HasValue;
                 shift["floorDelta"] = shiftPoint.y - floorHere.y;
                 float kept = product.OwnedAltitude(a) ?? -1f;

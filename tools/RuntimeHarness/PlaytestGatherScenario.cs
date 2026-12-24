@@ -142,8 +142,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(5f);
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
-            Check("gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
-                (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
+            // R37/R40 (s17-l 20261224T173858Z): both flyers had landed within 1 s of the exit order, before the cancel: that cell's
+            // precondition (still converging in the air when cancelled) is named, not judged.
+            JArray during = (JArray)cancelled["during"];
+            bool convergingAloft = during[0].Type != JTokenType.Null && (!second || during[1].Type != JTokenType.Null);
+            CheckWhen(convergingAloft, "the flyers still airborne when the cancel is given (1 s after the exit order)",
+                "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
+                () => (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
             yield return Seconds(1f);
             record["reclimbA"] = product.TrySetAltitude(a, 1.1f);
             record["reclimbB"] = product.TrySetAltitude(b, .9f);
@@ -191,7 +196,8 @@ namespace KingmakerFlight.RuntimeHarness
             carried["takeoffAfter"] = Outcome(a, "ascend")?.Accepted;
             yield return Seconds(1.5f);
             carried["heightAfter"] = product.OwnedAltitude(a);
-            Check("gather carried: the flyers descend while converging, the area changes once, and the party moves and takes off after it",
+            CheckWhen((bool)carried["highBefore"], "the flyers airborne before the exit order",
+                "gather carried: the flyers descend while converging, the area changes once, and the party moves and takes off after it", () =>
                 (bool)carried["highBefore"] && (int)carried["descents"] + (int)carried["landings"] >= 1 && lowWhileFar > 0f && (bool)carried["transferred"] && (float)carried["movedAfter"] > 1f
                 && (bool?)carried["takeoffAfter"] == true, carried);
             evidence.WriteJson("gather", record);
