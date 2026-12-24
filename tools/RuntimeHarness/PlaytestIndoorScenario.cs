@@ -479,6 +479,8 @@ namespace KingmakerFlight.RuntimeHarness
                 turnRow["committed"] = product.AimOrdersCommitted - turnOrders;
                 turnRow["spent"] = (left - turn.GetRemainingTime()) * speed;
                 turnRow["message"] = product.PlayerMessage;
+                // S17: why the course was not planned (s17-a 20261224T092139Z: no preview, then "too high for the archway").
+                PlaytestPassageDiagnostics(turnRow);
                 turnRow["rest"] = (a.Position - South).To2D().magnitude;
                 turnRow["final"] = product.OwnedAltitude(a);
             }
