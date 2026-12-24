@@ -351,6 +351,8 @@ namespace KingmakerFlight.Native
         private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
             NoteCommandEvent(__instance, cmd, "run");
+            try { WatchApproach(cmd); }
+            catch (Exception) { }
             try { NoteTeleportCast(__instance, cmd); }
             catch (Exception) { }
             // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
@@ -362,6 +364,46 @@ namespace KingmakerFlight.Native
             try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
             catch (Exception) { }
             return true;
+        }
+
+        // R31 (owner item 4): an airborne flyer's own attack or ability that has to approach its target can end at the edge of
+        // reach without ever starting, its action spent and nothing cast (s17-i/j: 16 of 20 open-sky clicks; a grounded caster
+        // the same, so it is the game's behaviour). The game says nothing; Flight tells the flyer's player why nothing happened.
+        private sealed class WatchedApproach
+        {
+            public UnitEntityData Unit;
+            public UnitCommand Command;
+            public string What;
+        }
+
+        private static readonly List<WatchedApproach> approaches = new List<WatchedApproach>();
+
+        /// <summary>Approaches that ended without their action, told to the player, since load (the lab).</summary>
+        internal static int ApproachesEndedUnused { get; private set; }
+
+        private static void WatchApproach(UnitCommand cmd)
+        {
+            if (cmd == null || cmd.AiAction != null || !cmd.ShouldUnitApproach || cmd.IsStarted) return;
+            if (!(cmd is UnitUseAbility) && !(cmd is UnitAttack)) return;
+            UnitEntityData unit = cmd.Executor;
+            if (unit == null || !FlightApi.IsHeldAirborne(unit) || !unit.IsDirectlyControllable) return;
+            if (approaches.Count > 8) approaches.RemoveAt(0);
+            string what = cmd is UnitUseAbility use ? use.Spell?.Blueprint?.Name ?? "the ability" : "the attack";
+            approaches.Add(new WatchedApproach { Unit = unit, Command = cmd, What = what });
+        }
+
+        private static void TickApproaches()
+        {
+            for (int i = approaches.Count - 1; i >= 0; i--)
+            {
+                WatchedApproach w = approaches[i];
+                if (w.Command.IsStarted || w.Unit == null || w.Unit.Destroyed) { approaches.RemoveAt(i); continue; }
+                if (!w.Command.IsFinished) continue;
+                approaches.RemoveAt(i);
+                if (w.Command.Result == UnitCommand.ResultType.Interrupt) continue; // the player's own Stop or a newer order
+                ApproachesEndedUnused++;
+                FlightInput.ShowMessage(w.Unit.CharacterName + ": " + w.What + " was not used: the approach ended out of reach or sight of the target.");
+            }
         }
 
         // An interruption of a unit's commands (the game's Stop and Hold among them).
@@ -845,6 +887,8 @@ namespace KingmakerFlight.Native
             finally { ReleaseGlide(landing, press); }
             try { TickStaged(); }
             catch (Exception exception) { Main.Log("Flight aim: a landing walk failed: " + exception.Message); }
+            try { TickApproaches(); }
+            catch (Exception) { }
             try { TickNativePassages(); }
             catch (Exception exception) { Main.Log("Flight aim: a held passage failed: " + exception.Message); }
             try { TickTeleportAim(); }
@@ -3754,6 +3798,7 @@ namespace KingmakerFlight.Native
             exitWaits.Clear();
             nativeWalk = null;
             ownCommands.Clear();
+            approaches.Clear();
             slots.Clear();
             // A continuous order's account is published, not discarded, when Flight is disabled or unloaded mid-order, and
             // a real-time order's pace is given back to the agent (Pro review R24).

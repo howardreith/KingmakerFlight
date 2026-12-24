@@ -176,6 +176,11 @@ namespace KingmakerFlight.RuntimeHarness
             Check("attack repeat open: every out-of-range enemy click approaches the enemy and casts once (" + AttackRepeats + " clicks, one launch)",
                 cast == AttackRepeats - notShown && notShown < AttackRepeats, record["summary"]);
             Check("attack repeat away: no enemy click walks the flyer away from the enemy", away == 0 && notShown < AttackRepeats, record["summary"]);
+            // R31: a click that cast nothing tells the flyer's player why (the game's own approach ended short of a cast).
+            int silent = clicks.Count(c => (string)c["verdict"] == "nothing cast" && !(((string)c["message"]) ?? "").Contains("was not used"));
+            record["silentNothingCast"] = silent;
+            CheckWhen(nothing > 0, "a click that cast nothing", "attack repeat told: every click that cast nothing tells the player why",
+                () => silent == 0, record["summary"]);
         }
 
         // One click and its approach, recorded as the game built it.
