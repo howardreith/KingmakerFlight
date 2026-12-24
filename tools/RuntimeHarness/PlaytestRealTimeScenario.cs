@@ -348,7 +348,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (priced > .5f) yield return RealTimeTimedOrder(a, from + right * priced, 0f, input, level);
             float sc = (float?)combined["seconds"] ?? -1f, sl = (float?)level["seconds"] ?? -1f;
             row["ratio"] = sl > 0f ? sc / sl : -1f;
-            bool held = Math.Abs(((float?)combined["overrideWhileMoving"] ?? -1f) - a.CurrentSpeedMps * fraction) < .05f;
+            // The paced speed is the lower of the pace and an override the agent already carried (named in the product's pace).
+            float expected = a.CurrentSpeedMps * fraction;
+            int prior = lastPace.IndexOf("an override of ", StringComparison.Ordinal);
+            if (prior >= 0 && float.TryParse(lastPace.Substring(prior + 15).Split(' ')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float before))
+                expected = Math.Min(expected, before);
+            row["expectedOverride"] = expected;
+            bool held = Math.Abs(((float?)combined["overrideWhileMoving"] ?? -1f) - expected) < .05f;
             row["overrideHeld"] = held;
             bool measured = priced > 2.5f && sc > 0f && sl > 0f && Math.Abs(sc / sl - 1f) < .2f && held && (int?)combined["committed"] == 1;
             yield return RealTimeHeight(a, heightBefore);

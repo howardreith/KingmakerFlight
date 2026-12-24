@@ -347,6 +347,8 @@ namespace KingmakerFlight.RuntimeHarness
                 clearedBystanders.Add(u);
                 u.IsInGame = false;
             }
+            // The input injector again: loading the arch's area destroyed the tavern's (an area change destroys scene objects).
+            StartInjector();
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
             yield return WorldStart(a, South, "arch", !playtestSpell);

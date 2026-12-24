@@ -237,7 +237,8 @@ namespace KingmakerFlight.RuntimeHarness
                 input.X = rs.x;
                 input.Y = rs.y;
                 input.Ctrl = true;
-                yield return Seconds(.6f);
+                // Within a few frames: the flight stage before a landing is short, and a landing under way is not redirected.
+                yield return Frames(4);
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, r, 0, false, false);
                 yield return Frames(3);
                 row["messageAtRedirect"] = product.PlayerMessage;
