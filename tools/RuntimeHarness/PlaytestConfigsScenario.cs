@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
+using Kingmaker.UI.SettingsUI;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Enums.Damage;
@@ -48,9 +49,14 @@ namespace KingmakerFlight.RuntimeHarness
             record["diceInstalled"] = ForcedDice.Install(harmony);
             ForcedDice.Always = 20;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
+            // Pro review R28: the pilot changes only out of combat with everyone landed (PilotSwitchRefusal), so the cells run in
+            // two fights: the pilot on (the original controls, both sources), then, landed and out of combat, the pilot off (the
+            // pilot-off click, a Wings flyer on defaults).
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
             Focus(a);
+            record["pilotOn"] = product.SetPilot(true) ?? "on";
+            record["pilotOnState"] = product.PilotEnabled;
             Outcome(a, "ascend", record, "takeoff");
             yield return Seconds(1.5f);
             Vector3 home = GroundOf(a);
@@ -58,45 +64,27 @@ namespace KingmakerFlight.RuntimeHarness
             forward.y = 0f;
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
-            if (enemy == null) { Check("configs setup: native opponent", false, record); yield break; }
-            enemy.IsBrainActive = false;
-            RaiseHitPoints(enemy);
-            RaiseHitPoints(a);
-            EnableTurnBased();
-            StartCombat(enemy, a);
-            var wait = new JArray();
-            record["combat"] = wait;
-            yield return WaitForTurnBased(45f, wait);
-            TurnController turn = null;
-            for (int round = 0; round < 4 && turn?.Unit != a; round++)
-                yield return FlyerTurn(a, turn, found => turn = found);
-            Select(a);
-            yield return Seconds(.5f);
-            bool ready = TurnBasedReady() && turn?.Unit == a && product.OwnedAltitude(a).HasValue && product.FlyingOnSpell(a);
-            Check("configs setup: a Fly-spell flyer on its own turn in turn-based combat", ready, record);
-            if (!ready) yield break;
             var input = new DestinationSample();
             StartInjector();
             AimInjector.Destination = input;
 
-            // 1 · The pilot off, destination controls on.
-            product.SetPilot(false);
-            product.SetDestinationControls(true);
-            var pilotOff = new JObject();
-            record["pilotOff"] = pilotOff;
-            yield return PlaytestConfigClick(a, input, GroundOf(a) + forward * 2.5f, pilotOff);
-            Check("configs pilot off: on the spell with the pilot off, a level click flies on that one click", PlaytestConfigFlew(pilotOff), pilotOff);
+            TurnController turn = null;
+            UnitEntityData enemy = null;
+            yield return ConfigsFight(a, home + right * 8f, record, "combat", e => enemy = e, t => turn = t);
+            bool ready = enemy != null && TurnBasedReady() && turn?.Unit == a && product.OwnedAltitude(a).HasValue && product.FlyingOnSpell(a) && product.PilotEnabled;
+            Check("configs setup: a Fly-spell flyer on its own turn in turn-based combat, the pilot on", ready, record);
+            if (!ready) yield break;
 
-            // 2 · The original controls (destination controls off), the pilot on.
-            product.SetPilot(true);
+            // 1 · The original controls (destination controls off), the pilot on.
             product.SetDestinationControls(false);
             var original = new JObject();
             record["original"] = original;
+            original["pilot"] = product.PilotEnabled;
+            original["destinations"] = product.DestinationControls;
             yield return PlaytestConfigClick(a, input, GroundOf(a) + forward * 2.5f, original);
-            Check("configs original: on the spell with the original controls, a level click moves on that one click", PlaytestConfigFlew(original), original);
+            Check("configs original: on the spell with the original controls and the pilot on, a level click moves on that one click", PlaytestConfigFlew(original), original);
 
-            // 3 · Wings granted too, while the flight stays bound to the spell: a hit rolls nothing.
+            // 2 · Wings granted too, while the flight stays bound to the spell: a hit rolls nothing.
             var both = new JObject();
             record["both"] = both;
             var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
@@ -112,8 +100,31 @@ namespace KingmakerFlight.RuntimeHarness
             Check("configs both: with Wings and the Fly spell both present, the bound source decides: a hit on the spell-bound flyer rolls nothing",
                 (bool)both["onSpell"] && (int)both["checks"] == 0 && product.OwnedAltitude(a).HasValue, both);
 
-            // 4 · A Wings flyer on defaults (the ally, granted Wings; every option off).
-            product.SetPilot(false);
+            // The first fight ends; everyone lands; the pilot is switched off out of combat.
+            foreach (var foe in Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsPlayersEnemy && (u.IsInCombat || u == enemy)).ToList())
+                foe.Descriptor.Damage = foe.Descriptor.Stats.HitPoints.ModifiedValue + 100;
+            for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return SecondsRealtime(.25f);
+            LandIfHeld(a, b);
+            for (float w = 0f; w < 6f && product.OwnedAltitude(a).HasValue; w += .1f) yield return Seconds(.1f);
+            yield return Seconds(1f);
+            record["pilotOff"] = product.SetPilot(false) ?? "off";
+            record["pilotOffState"] = product.PilotEnabled;
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            Outcome(a, "ascend", record, "retake");
+            yield return Seconds(1.5f);
+            yield return ConfigsFight(a, GroundOf(a) + right * 8f, record, "combat2", e => enemy = e, t => turn = t);
+
+            // 3 · The pilot off, destination controls on.
+            product.SetDestinationControls(true);
+            var pilotOff = new JObject();
+            record["pilotOffCell"] = pilotOff;
+            pilotOff["pilot"] = product.PilotEnabled;
+            if (turn?.Unit == a && product.OwnedAltitude(a).HasValue) yield return PlaytestConfigClick(a, input, GroundOf(a) + forward * 2.5f, pilotOff);
+            Check("configs pilot off: on the spell with the pilot off, a level click flies on that one click",
+                turn?.Unit == a && !product.PilotEnabled && PlaytestConfigFlew(pilotOff), pilotOff);
+
+            // 4 · A Wings flyer on defaults (the ally, granted Wings; every option off). Recorded, not counted (below).
             product.SetDestinationControls(false);
             var defaults = new JObject();
             record["defaults"] = defaults;
@@ -137,8 +148,45 @@ namespace KingmakerFlight.RuntimeHarness
             // only. The owner checks it by hand.
             defaults["counted"] = false;
             defaults["flewToThePoint"] = (bool)defaults["turn"] && (bool)defaults["optionsOff"] && PlaytestConfigFlew(defaults);
+
+            // 5 · Pro review R24: the real-time pace with the pilot off (it changes only out of combat): this fight switched to
+            // real time, the spell flyer timed on the CONTROLS example against a level order of its price.
+            SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = false;
+            for (float w = 0f; w < 10f && TurnBasedReady(); w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
+            Game.Instance.IsPaused = false;
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            product.SetDestinationControls(true);
+            yield return SecondsRealtime(1f);
+            var paceRecord = new JObject { ["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady() };
+            record["realTime"] = paceRecord;
+            if ((bool)paceRecord["realTime"] && product.OwnedAltitude(a).HasValue) yield return PlaytestRealTimePace(a, enemy, input, right, paceRecord, "configs pace");
+            else Check("configs pace: the CONTROLS example in real time with the pilot off", false, paceRecord);
+            SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = true;
             AimInjector.Destination = null;
             evidence.WriteJson("configs", record);
+        }
+
+        // A fight beside the flyer (an enemy `at`, its brain off), waited to the flyer's own turn.
+        private IEnumerator ConfigsFight(UnitEntityData a, Vector3 at, JObject record, string key, Action<UnitEntityData> spawned, Action<TurnController> found)
+        {
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, at);
+            spawned(enemy);
+            if (enemy == null) yield break;
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            EnableTurnBased();
+            StartCombat(enemy, a);
+            var wait = new JArray();
+            record[key] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+                yield return FlyerTurn(a, turn, t => turn = t);
+            Select(a);
+            yield return Seconds(.5f);
+            found(turn);
         }
 
         private IEnumerator PlaytestConfigClick(UnitEntityData a, DestinationSample input, Vector3 point, JObject row)

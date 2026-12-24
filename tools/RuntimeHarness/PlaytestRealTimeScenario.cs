@@ -272,6 +272,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("realtime takeoff: a landing and a takeoff in real-time combat", land != null && land.Accepted && (bool)landing["grounded"]
                 && launch != null && launch.Accepted && ReachedStep(a, .5f), landing);
 
+            // Pro review R24 · the pace measured in game time (before the turn-based round trip).
+            yield return PlaytestRealTimePace(a, enemy, input, right, record);
+
             // 6 · Turn-based and back: the flight stays.
             var modes = new JObject();
             record["modes"] = modes;
@@ -287,9 +290,6 @@ namespace KingmakerFlight.RuntimeHarness
             modes["heightBack"] = product.OwnedAltitude(a);
             Check("realtime modes: real time to turn-based and back keeps the flyer airborne at its height", (bool)modes["turnBased"]
                 && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
-
-            // Pro review R24 · the pace measured in game time.
-            yield return PlaytestRealTimePace(a, enemy, input, right, record);
 
             // Pro review R13 · the flyer's own attack and spellcast, a Stop, and (by source) a wing hit or the spell ending.
             yield return PlaytestRealTimeMore(a, enemy, input, right, record);
@@ -314,14 +314,13 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         // Pro review R24: the CONTROLS example (2 m ahead and 4 m up, one aimed order) against a level order of the price the
-        // product paced it at, in game seconds from the leg's start to its end, with the pilot on and off; and the movement
-        // agent's speed override as read while the paced move runs.
-        private IEnumerator PlaytestRealTimePace(UnitEntityData a, UnitEntityData enemy, DestinationSample input, Vector3 right, JObject record)
+        // product paced it at, in game seconds from the leg's start to its end, and the movement agent's speed override as read
+        // while the paced move runs; with the pilot as it is (it changes only out of combat: on here, off in s16-configs-open).
+        private IEnumerator PlaytestRealTimePace(UnitEntityData a, UnitEntityData enemy, DestinationSample input, Vector3 right, JObject record, string check = "realtime pace")
         {
-            var pace = new JObject();
-            record["pace"] = pace;
+            var row = new JObject();
+            record["pace"] = row;
             ForcedDice.Always = 20;
-            bool measured = true;
             // The measurement without the fight's interference (test setup): the enemy held 20 m away with its brain off, so
             // neither it nor the party AI takes the flyer; both restored after.
             float heightBefore = product.OwnedAltitude(a) ?? 1.5f;
@@ -329,39 +328,32 @@ namespace KingmakerFlight.RuntimeHarness
             bool brain = enemy.IsBrainActive;
             enemy.IsBrainActive = false;
             enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + right * 20f).clampedPosition;
-            foreach (bool pilot in new[] { true, false })
-            {
-                product.SetPilot(pilot);
-                var row = new JObject();
-                pace[pilot ? "pilotOn" : "pilotOff"] = row;
-                yield return RealTimeHeight(a, 1.5f);
-                Vector3 start = GroundOf(a);
-                var combined = new JObject();
-                row["combined"] = combined;
-                yield return RealTimeTimedOrder(a, start - right * 2f, 4f, input, combined);
-                string lastPace = (string)product.Optional("LastPace") ?? "";
-                row["lastPace"] = lastPace;
-                float priced = PacePriced(lastPace), fraction = PaceFraction(lastPace);
-                row["priced"] = priced;
-                row["speed"] = a.CurrentSpeedMps;
-                row["expectedOverride"] = a.CurrentSpeedMps * fraction;
-                var level = new JObject();
-                row["level"] = level;
-                Vector3 from = GroundOf(a);
-                if (priced > .5f) yield return RealTimeTimedOrder(a, from + right * priced, 0f, input, level);
-                float sc = (float?)combined["seconds"] ?? -1f, sl = (float?)level["seconds"] ?? -1f;
-                row["ratio"] = sl > 0f ? sc / sl : -1f;
-                bool held = Math.Abs(((float?)combined["overrideWhileMoving"] ?? -1f) - a.CurrentSpeedMps * fraction) < .05f;
-                row["overrideHeld"] = held;
-                measured &= priced > 2.5f && sc > 0f && sl > 0f && Math.Abs(sc / sl - 1f) < .2f && held && (int?)combined["committed"] == 1;
-                yield return RealTimeHeight(a, 1.5f);
-            }
-            product.SetPilot(true);
+            row["pilot"] = product.PilotEnabled;
+            yield return RealTimeHeight(a, 1.5f);
+            Vector3 start = GroundOf(a);
+            var combined = new JObject();
+            row["combined"] = combined;
+            yield return RealTimeTimedOrder(a, start - right * 2f, 4f, input, combined);
+            string lastPace = (string)product.Optional("LastPace") ?? "";
+            row["lastPace"] = lastPace;
+            float priced = PacePriced(lastPace), fraction = PaceFraction(lastPace);
+            row["priced"] = priced;
+            row["speed"] = a.CurrentSpeedMps;
+            row["expectedOverride"] = a.CurrentSpeedMps * fraction;
+            var level = new JObject();
+            row["level"] = level;
+            Vector3 from = GroundOf(a);
+            if (priced > .5f) yield return RealTimeTimedOrder(a, from + right * priced, 0f, input, level);
+            float sc = (float?)combined["seconds"] ?? -1f, sl = (float?)level["seconds"] ?? -1f;
+            row["ratio"] = sl > 0f ? sc / sl : -1f;
+            bool held = Math.Abs(((float?)combined["overrideWhileMoving"] ?? -1f) - a.CurrentSpeedMps * fraction) < .05f;
+            row["overrideHeld"] = held;
+            bool measured = priced > 2.5f && sc > 0f && sl > 0f && Math.Abs(sc / sl - 1f) < .2f && held && (int?)combined["committed"] == 1;
             yield return RealTimeHeight(a, heightBefore);
             enemy.Position = enemyAt;
             enemy.IsBrainActive = brain;
-            Check("realtime pace: the CONTROLS example (2 m ahead, 4 m up) takes as long in game time as a level order of its price, with the pilot on and off, its paced speed held while it moves",
-                measured, pace);
+            Check(check + ": the CONTROLS example (2 m ahead, 4 m up) takes as long in game time as a level order of its price, its paced speed held while it moves, the pilot "
+                + (product.PilotEnabled ? "on" : "off"), measured, row);
         }
 
         // "2.00 m priced 8.00 m: 0.250 of the speed" (the product's LastPace).

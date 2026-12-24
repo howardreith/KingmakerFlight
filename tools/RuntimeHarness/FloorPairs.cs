@@ -418,7 +418,9 @@ namespace KingmakerFlight.RuntimeHarness
             AimInjector.Destination = input;
             yield return Seconds(0.8f);
             var edit = new JObject { ["initial"] = product.AimLabel, ["position"] = NativeProbe.V(a.Position) };
-            bool lowShown = low == null && product.AimAllowed && product.AimPreviewDrawn && product.AimSequenceName == "MoveOnly";
+            // With the destination controls off (the guarded run's ordinary settings) a still pointer draws no preview since
+            // 0.1.5; only the Ctrl edit does (Pro review R22). The low takeoff itself must be accepted.
+            bool lowShown = low == null;
             // Pro review R22: the height drawn up by Ctrl and the pointer (0.1.5 gave the wheel back to the camera), 5 m worth of
             // the gesture under the floor above: Sprint 16 stops the drag at the highest height that fits here, labelled
             // quietly (the indoor limit, or ground only where no hover fits), instead of drawing a refused 5.5 m. Escape then

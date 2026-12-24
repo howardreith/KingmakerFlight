@@ -7,6 +7,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
+using Kingmaker.UI.SettingsUI;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.Utility;
@@ -35,6 +36,11 @@ namespace KingmakerFlight.RuntimeHarness
             var swings = new AttackCounter { Attacker = a };
             EventBus.Subscribe(counter);
             EventBus.Subscribe(swings);
+            // The game's automatic end of a turn off (a turn with no movement left would end before its next action).
+            var autoEnd = SettingsRoot.Instance.AutoEndTurn;
+            bool autoEndBefore = autoEnd.CurrentValue;
+            autoEnd.CurrentValue = false;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("auto end turn", () => autoEnd.CurrentValue = autoEndBefore));
             // The die fixed at 20 (a pilot roll at a turn's end never grounds the flyer between cells).
             record["diceInstalled"] = ForcedDice.Install(harmony);
             ForcedDice.Always = 20;
@@ -92,7 +98,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (!ready) yield break;
             float range = fact.Data.GetApproachDistance(enemy);
             record["approachRadius"] = range;
-            float far = range + 6f;
+            // Beyond the range by 3 m: an approach a 20 ft move affords, leaving the standard action for the cast.
+            float far = range + 3f;
 
             // The enemy put out of range on the flyer's turn (test setup): `metres` away in the first direction (from `right`)
             // where the navmesh reaches that far, else the farthest found.
@@ -104,6 +111,11 @@ namespace KingmakerFlight.RuntimeHarness
                     Vector3 p = GroundOf(a) + Quaternion.Euler(0f, k * 22.5f, 0f) * right * metres;
                     if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) p = floor.point;
                     Vector3 node = ObstacleAnalyzer.GetNearestNode(p).clampedPosition;
+                    // Open sky along the way (nothing overhead within 6 m), so the approach meets no low passage.
+                    bool sky = true;
+                    for (float f = .1f; f <= 1f && sky; f += .15f)
+                        sky = !Physics.Raycast(Vector3.Lerp(GroundOf(a), node, f) + Vector3.up * .3f, Vector3.up, 6f, NativeProbe.GroundMask);
+                    if (!sky) continue;
                     if ((node - p).To2D().magnitude < .5f) return node;
                     if ((node - GroundOf(a)).To2D().magnitude > (best - GroundOf(a)).To2D().magnitude) best = node;
                 }
@@ -140,19 +152,19 @@ namespace KingmakerFlight.RuntimeHarness
                 turn?.Unit == a && (int?)stop["casts"] == 0 && (float?)stop["midwayAt"] > .2f && ((float?)stop["moved"] ?? 99f) < (float)stop["startDistance"] - range - .3f
                 && (bool?)stop["commandsEmpty"] == true && ((float?)stop["afterStop"] ?? 1f) < .3f && Math.Abs(((float?)stop["height"] ?? -1f) - .5f) < .02f, stop);
 
-            // 3 · The enemy moves 2 m farther away during the approach: followed to legal range and cast, or stopped with a reason.
+            // 3 · The enemy moves 1 m farther away during the approach: followed to legal range and cast, or stopped with a reason.
             yield return CellsNextTurn(a, turn, t => turn = t);
             var moving = new JObject { ["case"] = "moving enemy" };
             record["moving"] = moving;
             if (turn?.Unit == a)
             {
-                enemy.Position = Away(far - 2f);
+                enemy.Position = Away(far);
                 yield return Seconds(.5f);
                 yield return AttackCell(a, enemy, turn, counter, swings, moving, () => UnitClick(enemy), .3f, () =>
                 {
                     Vector3 farther = enemy.Position - a.Position;
                     farther.y = 0f;
-                    enemy.Position = ObstacleAnalyzer.GetNearestNode(enemy.Position + farther.normalized * 2f).clampedPosition;
+                    enemy.Position = ObstacleAnalyzer.GetNearestNode(enemy.Position + farther.normalized * 1f).clampedPosition;
                 });
             }
             string movingMessage = (string)moving["message"] ?? "";
@@ -166,7 +178,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["spent"] = spent;
             if (turn?.Unit == a)
             {
-                enemy.Position = Away(far - 2f);
+                enemy.Position = Away(far);
                 // The turn's movement used up (test setup: the move-action cooldown the game's remaining time reads).
                 a.CombatState.Cooldown.MoveAction += turn.GetRemainingTime();
                 spent["remaining"] = turn.GetRemainingTime();
@@ -229,7 +241,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return CellsNextTurn(a, turn, t => turn = t);
                 if (turn?.Unit == a)
                 {
-                    second.Position = Away(far - 2f);
+                    second.Position = Away(far);
                     yield return Seconds(.5f);
                     yield return AttackCell(a, second, turn, counter, swings, grounded, () => UnitClick(second));
                 }

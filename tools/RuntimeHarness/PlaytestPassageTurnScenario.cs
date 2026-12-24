@@ -151,6 +151,15 @@ namespace KingmakerFlight.RuntimeHarness
             // waited for (up to three turn changes; a burn move used to end it), and most of its movement used up by test
             // setup (the move-action cooldown), leaving 1.5 m.
             TurnController own = null;
+            // The fight may have ended with the course (the enemy out of sight): started again beside the flyer.
+            if (!Game.Instance.Player.IsInCombat)
+            {
+                record["restarted"] = true;
+                enemy.Position = Kingmaker.View.ObstacleAnalyzer.GetNearestNode(GroundOf(a) + (common - GroundOf(a)).normalized * 3f).clampedPosition;
+                StartCombat(enemy, a);
+                yield return WaitForTurnBased(45f, new JArray());
+                turn = null;
+            }
             for (int tries2 = 0; tries2 < 3 && (own == null || own.Unit != a || !ReferenceEquals(CurrentTurn, own)); tries2++)
                 yield return PlaytestNextFlyerTurn(a, turn, t => { turn = t; own = t; });
             if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", record, "retake3"); yield return Seconds(1.5f); }
@@ -229,6 +238,8 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(3);
                 row["messageAtRedirect"] = product.PlayerMessage;
                 row["notReplaceable"] = (string)product.Optional("LastNotReplaceable");
+                row["groundClick"] = (string)product.Optional("LastGroundClick");
+                row["traceAtRedirect"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(14).Reverse().Cast<object>().ToArray());
                 input.Ctrl = false;
                 // A redirect whose price changed asks for one more confirmation (the destination controls' rule).
                 yield return Seconds(.4f);
@@ -244,6 +255,7 @@ namespace KingmakerFlight.RuntimeHarness
             row["message"] = product.PlayerMessage;
             row["stage"] = (string)product.Optional("LandWalkStage");
             row["passage"] = (string)product.Optional("PassageDecision");
+            row["walkResult"] = (string)product.Optional("LastWalkResult");
             row["rest"] = (a.Position - point).To2D().magnitude;
             row["moved"] = (a.Position - start).To2D().magnitude;
             row["height"] = product.OwnedAltitude(a);

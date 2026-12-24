@@ -200,13 +200,15 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 exitPoint = ObstacleAnalyzer.GetDeepNavmeshPoint(exit.transform.position, 1.5f);
             // A start 14 m from the exit under open sky (nothing overhead within 12 m), the approach walkable.
             Vector3? start = null;
-            for (int k = 0; k < 24 && !start.HasValue; k++)
+            for (int k = 0; k < 48 && !start.HasValue; k++)
             {
-                Vector3 probe = exitPoint + Quaternion.Euler(0f, k * 15f, 0f) * Vector3.forward * 14f;
+                Vector3 probe = exitPoint + Quaternion.Euler(0f, k * 7.5f, 0f) * Vector3.forward * (k % 2 == 0 ? 14f : 12f);
                 var node = ObstacleAnalyzer.GetNearestNode(probe);
                 if (node.node == null || !node.node.Walkable || (node.clampedPosition - probe).To2D().magnitude > 1f) continue;
                 Vector3 p = node.clampedPosition;
                 if (Physics.Raycast(p + Vector3.up * .5f, Vector3.up, 12f, NativeProbe.GroundMask)) continue;
+                // Room for the three around the start (a takeoff needs clearance on every side).
+                if (Physics.CheckSphere(p + Vector3.up * 1.6f, 2f, NativeProbe.GroundMask)) continue;
                 bool sky = true;
                 for (float f = .2f; f < 1f && sky; f += .2f)
                     sky = !Physics.Raycast(Vector3.Lerp(p, exitPoint, f) + Vector3.up * .5f, Vector3.up, 12f, NativeProbe.GroundMask);
