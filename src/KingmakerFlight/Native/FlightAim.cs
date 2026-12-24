@@ -2476,8 +2476,28 @@ namespace KingmakerFlight.Native
             pending.PacedSpeed = null;
         }
 
+        /// <summary>How the latest legs ended (the lab; R38): frame, character, arrived, metres from the move's target, the move's state, why cancelled, and the caller.</summary>
+        internal static readonly List<string> LegEnds = new List<string>();
+
+        private static void NoteLegEnd(PendingLeg pending)
+        {
+            try
+            {
+                UnitEntityData unit = pending?.Unit;
+                if (unit == null) return;
+                UnitMoveTo move = pending.Move;
+                string left = move == null ? "no move" : (unit.Position - move.Target).To2D().magnitude.ToString("0.00") + " m from the move's target";
+                string state = move == null ? "" : move.IsFinished ? "finished " + move.Result : move.IsStarted ? "running" : "not started";
+                LegEnds.Add(Time.frameCount + " " + unit.CharacterName + (pending.Arrived ? " arrived" : " not arrived") + ", " + left + ", " + state
+                    + (pending.Cancelled != null ? ", cancelled: " + pending.Cancelled : "") + ", from " + Caller());
+                if (LegEnds.Count > 24) LegEnds.RemoveAt(0);
+            }
+            catch (Exception) { }
+        }
+
         private static void Abandon(PendingLeg pending)
         {
+            NoteLegEnd(pending);
             ReleasePace(pending);
             SettleGlide(pending);
             try

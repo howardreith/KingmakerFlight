@@ -174,6 +174,8 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["frames"] = clip.FrameCount;
                 cell["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "formation-" + name + ".gif"));
                 cell["trace"] = new JArray(product.AimTrace);
+                // R38: how each member's legs ended (the Wings member stopped 1.5-3.7 m short with no height change ending).
+                cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
                 bool ok = setup && frozen && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
                     && (int)cell["orders"] == 4 && product.AimLegCount == 0 && misses.All(m => m < .5f)
