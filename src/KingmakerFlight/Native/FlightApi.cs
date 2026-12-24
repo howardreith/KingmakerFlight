@@ -400,6 +400,10 @@ namespace KingmakerFlight.Native
 
         public static string CourseStepNow => FlightAim.CourseStepNow;
 
+        public static string LastNotReplaceable => FlightAim.LastNotReplaceable;
+
+        public static string LastGroundClick => FlightAim.LastGroundClick;
+
         public static int NativePassageDescents => FlightAim.NativePassageDescents;
 
         public static int NativePassageLandings => FlightAim.NativePassageLandings;

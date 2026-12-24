@@ -214,6 +214,19 @@ namespace KingmakerFlight.Core
             return text + ".";
         }
 
+        /// <summary>
+        /// The samples lowered by `by` metres (Pro review R20): the sweep checks between the planner's samples, and where it
+        /// finds a passage a few centimetres lower than they did, the course is planned again this much under every sample
+        /// before it falls back to a landing.
+        /// </summary>
+        public static List<HeadroomSample> Lowered(IList<HeadroomSample> samples, float by)
+        {
+            var lower = new List<HeadroomSample>();
+            if (samples != null)
+                foreach (HeadroomSample s in samples) lower.Add(new HeadroomSample(s.Along, s.Cap - by));
+            return lower;
+        }
+
         /// <summary>The same course ending at its passage height: its climb back left out (the sweep refused it).</summary>
         public static CoursePlan WithoutClimb(CoursePlan plan)
         {

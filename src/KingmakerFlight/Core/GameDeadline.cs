@@ -1,9 +1,9 @@
 namespace KingmakerFlight.Core
 {
     /// <summary>
-    /// Sprint 16 continuation (Pro review R21): a rule deadline on the game's clock. The mission keeps pause absolute for
-    /// motion, cost and rule deadlines, so a deadline is measured in game seconds: a pause stops the clock and adds nothing,
-    /// however long it lasts in real time.
+    /// Sprint 16 continuation (Pro review R21): a rule deadline in game time. The mission keeps pause absolute for motion,
+    /// cost and rule deadlines, so a deadline is measured in game seconds as motion is (the game's delta time, summed frame by
+    /// frame): a pause adds nothing, however long it lasts in real time, and a turn-based turn's frames count as its moves do.
     /// </summary>
     public struct GameDeadline
     {

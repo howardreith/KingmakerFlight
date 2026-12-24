@@ -817,6 +817,7 @@ namespace KingmakerFlight.Native
         /// <summary>Tick movement once, then adapt one input device into the shared approval path.</summary>
         internal static void Poll(bool pageHandled)
         {
+            AdvanceRuleClock();
             if (nativeWalk != null && !nativeWalk.Current) nativeWalk = null;
             issued.RemoveAll(m => m == null || m.IsFinished);
             RefreshOwnCommands();
@@ -1644,6 +1645,23 @@ namespace KingmakerFlight.Native
                     {
                         staged = Staged(state, body, from, CoursePlanner.WithoutClimb(course), mode, ownTurn, remaining);
                         attempts += " | without the climb back: " + LastPassageNote;
+                    }
+                    // The sweep found the passage a little lower than the samples (it checks between them): planned again 5 cm
+                    // under every sample, with and without its climb back (Pro review R20), before any landing.
+                    if (!staged.HasValue && course.Refusal == null && !course.Lands)
+                    {
+                        CoursePlan lower = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum,
+                            CoursePlanner.Lowered(FloorProbe.CapsAlong(body, state.Route), CoursePlanner.ClimbMargin), state.RouteMetres);
+                        if (lower.Refusal == null && !lower.Unchanged && !lower.Lands)
+                        {
+                            staged = Staged(state, body, from, lower, mode, ownTurn, remaining);
+                            attempts += " | 5 cm lower: " + LastPassageNote;
+                            if (!staged.HasValue && lower.ClimbsBack)
+                            {
+                                staged = Staged(state, body, from, CoursePlanner.WithoutClimb(lower), mode, ownTurn, remaining);
+                                attempts += " | 5 cm lower without the climb back: " + LastPassageNote;
+                            }
+                        }
                     }
                     // The sweep refused even the planned course (a jamb or lintel the samples missed): land before the place
                     // it refused, or here, and walk.
@@ -3033,8 +3051,21 @@ namespace KingmakerFlight.Native
 
         private static bool GamePaused() => Game.Instance != null && Game.Instance.IsPaused;
 
-        /// <summary>The game's clock (seconds): it stops while the game is paused, so rule deadlines run on it (Pro review R21).</summary>
-        internal static double GameSeconds() => Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0.0;
+        // The rule deadlines' clock (Pro review R21): the game's delta time summed frame by frame, nothing while paused. Not the
+        // game's own clock, which stands still during a turn-based turn (CombatController.TickTime) while each frame still
+        // passes game delta time, as a move or a landing does: a deadline on it never ran in turn-based combat.
+        private static double ruleClock;
+        private static int ruleClockFrame = -1;
+
+        private static void AdvanceRuleClock()
+        {
+            if (ruleClockFrame == Time.frameCount) return;
+            ruleClockFrame = Time.frameCount;
+            if (!GamePaused()) ruleClock += Math.Max(0f, Game.Instance?.TimeController?.GameDeltaTime ?? 0f);
+        }
+
+        /// <summary>Seconds of game time passed in play (paused frames add none, turn-based frames add their delta time).</summary>
+        internal static double GameSeconds() => ruleClock;
 
         // Update can run before Kingmaker's movement tick. On a steep approach one genuine last step can otherwise
         // remain unwritten until arrival, where the 25 cm correction limit must still apply to the whole correction.
@@ -3435,7 +3466,7 @@ namespace KingmakerFlight.Native
                     seen.Completed = run.Move != null && run.Move.IsFinished && !OtherCommand(unit);
                     seen.MoveSucceeded = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Success;
                     List<Vector3> piece = run.Pieces[run.Stage];
-                    seen.OffMetres = (unit.Position - piece[piece.Count - 1]).To2D().magnitude;
+                    seen.OffMetres = (unit.Position - WalkGoal(piece)).To2D().magnitude;
                     // The game dropped the walk before it moved (nothing else asked of the character): ordered again.
                     if (seen.Completed && seen.OffMetres > CourseRules.WalkArrivalMetres && run.WalkRetries < CourseRules.WalkRetries
                         && (unit.Position - run.WalkFrom).To2D().magnitude < 0.1f)
@@ -3547,15 +3578,25 @@ namespace KingmakerFlight.Native
         // 20261223T193612Z).
         private static UnitMoveTo WalkMove(UnitEntityData unit, List<Vector3> piece)
         {
+            Vector3 goal = WalkGoal(piece);
             var points = new List<Vector3> { unit.Position };
-            for (int i = 1; i < piece.Count; i++) points.Add(piece[i]);
-            if (points.Count < 2) points.Add(piece[piece.Count - 1]);
-            var move = new UnitMoveTo(piece[piece.Count - 1], 0.3f)
+            for (int i = 1; i < piece.Count - 1; i++) points.Add(piece[i]);
+            points.Add(goal);
+            var move = new UnitMoveTo(goal, 0.3f)
             {
                 ShowTargetMarker = false, CreatedByPlayer = true, ForcedPath = new ForcedPath(points),
             };
             RunOwn(unit, move);
             return move;
+        }
+
+        // Where a course's walk ends: the walkable point nearest the route's end, as the game moves a walker's click onto its
+        // navmesh (Pro review R26: a clicked point beside furniture left the walk 0.6 m short of a point it could not reach).
+        private static Vector3 WalkGoal(List<Vector3> piece)
+        {
+            Vector3 end = piece[piece.Count - 1];
+            var node = ObstacleAnalyzer.GetNearestNode(end);
+            return node.node != null && node.node.Walkable ? node.clampedPosition : end;
         }
 
         // A held passage is forgotten once its move is over and its descent or landing is done.

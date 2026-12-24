@@ -287,6 +287,16 @@ namespace KingmakerFlight.Tests
             Assert.True(first.Refusal == null && first.Lands && OverACap(first, near) == null && Gap(first, 10f) == null, OverACap(first, near) + " (" + first + ")");
         }
 
+        public static void ACourseThatTheSweepRefusesIsPlannedAgainFiveCentimetresLower()
+        {
+            var samples = Doorway(1.2f, doorAt: 4f);
+            CoursePlan lower = CoursePlanner.Plan(3f, 3f, .5f, CoursePlanner.Lowered(samples, CoursePlanner.ClimbMargin), 10f);
+            Assert.True(lower.Refusal == null && !lower.Lands, lower.ToString());
+            Assert.Near(1.15f, lower.Stages[0].ToHeight, "the passage 5 cm lower");
+            UnderEveryCap(lower, samples);
+            Assert.True(Gap(lower, 10f) == null, Gap(lower, 10f));
+        }
+
         public static void ADescendingOrderEndsAtItsOwnLowerHeight()
         {
             var samples = Doorway(1.2f, doorAt: 4f);

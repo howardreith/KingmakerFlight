@@ -190,14 +190,22 @@ namespace KingmakerFlight.Native
         private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
         {
             __state = null;
+            // Where a click went (the lab): the gate that left it to the game, or Flight's.
+            LastGroundClick = "the game's: not a plain left click, or Flight inactive";
             if (button != 0 || simulate || !Ready || !FlightApi.Active || GamepadMode()) return true;
             var input = Peek();
+            LastGroundClick = "the game's: no destination context, or not a world move";
             if (!DestinationContext(input) || !DestinationPlan.WorldMove(true, input.OverUi, input.Shift, NativeStepSelected())) return true;
+            LastGroundClick = "the game's: pressed for another selection";
             if (pressedSelection != null && pressedFrame <= Time.frameCount && pressedSelection != SelectionKey()) return true;
             var flyer = MouseFlyer();
+            LastGroundClick = "the game's: no flyer to aim for";
             if (flyer == null) return true;
+            LastGroundClick = "the game's: Ctrl editing blocked";
             if (input.ModifierHeld && (editingBlocked || needNeutral)) return true;
+            LastGroundClick = "the game's: another aim";
             if (aim != null && !MatchesDestination(flyer)) return true;
+            LastGroundClick = "native walk or Flight's";
             bool edit = MatchesDestination(flyer) && aim.Destination.NeedsDecision && !aim.CommitRequested;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
             if (!GroupSelected && !DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
@@ -223,6 +231,7 @@ namespace KingmakerFlight.Native
                     return false;
                 }
             }
+            LastGroundClick = "Flight's";
             __result = false; // no duplicate ground confirmation
             if (ctrlClick.Duplicate(input.ModifierHeld, SelectionKey())) return false;
             input.Ground = worldPosition;
@@ -230,6 +239,9 @@ namespace KingmakerFlight.Native
             PrepareMouse(input, true);
             return false;
         }
+
+        /// <summary>Where the latest ground click went (the lab).</summary>
+        internal static string LastGroundClick { get; private set; }
 
         private static void NativeLevel(UnitEntityData unit, Vector3 point)
         {
@@ -449,13 +461,28 @@ namespace KingmakerFlight.Native
 
         private static bool Replaceable(UnitEntityData unit)
         {
-            if (vertical.TryGetValue(unit.UniqueId, out var rise) && !rise.Motion.CanRedirect) return false;
+            string why = ReplaceRefusal(unit);
+            if (why != null) LastNotReplaceable = unit.CharacterName + ": " + why;
+            return why == null;
+        }
+
+        /// <summary>Why the latest order could not be replaced (the lab).</summary>
+        internal static string LastNotReplaceable { get; private set; }
+
+        private static string ReplaceRefusal(UnitEntityData unit)
+        {
+            if (vertical.TryGetValue(unit.UniqueId, out var rise) && !rise.Motion.CanRedirect) return "a height change that cannot be redirected";
             var move = unit.Commands.Move;
             if (!legs.TryGetValue(unit.UniqueId, out var previous))
-                return move == null || move.IsFinished || (move.CreatedByPlayer && !unit.Commands.HasAiCommand());
-            return previous.Cancelled == null && previous.FlightSerial == FlightApi.FlightSerialOf(unit)
-                && ReferenceEquals(previous.Turn, CurrentTurn()) && previous.Mode == FlightInput.CurrentCombatMode()
-                && FlightPilot.PlayerDirected(unit) && (move == null || ReferenceEquals(move, previous.Move));
+                return move == null || move.IsFinished || (move.CreatedByPlayer && !unit.Commands.HasAiCommand()) ? null
+                    : "another move (" + move.GetType().Name + (move.CreatedByPlayer ? ", the player's" : "") + (unit.Commands.HasAiCommand() ? ", an AI command" : "") + ")";
+            if (previous.Cancelled != null) return "the order was cancelled: " + previous.Cancelled;
+            if (previous.FlightSerial != FlightApi.FlightSerialOf(unit)) return "another flight";
+            if (!ReferenceEquals(previous.Turn, CurrentTurn())) return "another turn";
+            if (previous.Mode != FlightInput.CurrentCombatMode()) return "another combat mode";
+            if (!FlightPilot.PlayerDirected(unit)) return "not directed by the player";
+            if (move != null && !ReferenceEquals(move, previous.Move)) return "the move under way is not the order's (" + move.GetType().Name + ")";
+            return null;
         }
 
         internal static float InterruptionDue(UnitEntityData unit)
