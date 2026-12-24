@@ -495,8 +495,10 @@ namespace KingmakerFlight.Native
                 foreach (var pair in vertical.ToArray())
                     if (IsOwnList(pair.Value.Unit, commands)) StopVertical(pair.Key, false);
             // S17-1: a planned course's landing and walk end on the player's Stop or newer order too (a landing below the
-            // minimum hover cannot be stopped, and a walk stopped as it began was ordered again).
-            if (stagedRuns.Count != 0)
+            // minimum hover cannot be stopped, and a walk stopped as it began was ordered again). Not on the party AI's own
+            // decision (the lifecycle matrix's gap 1, the R36 class: a course landing in real time leaves the character idle
+            // to the AI, which would otherwise end the course before its walk).
+            if (stagedRuns.Count != 0 && HeightChangeEnds.EndsByCommand(command?.AiAction != null))
                 foreach (StagedRun run in stagedRuns.Values)
                     if (run.Stopped == null && IsOwnList(run.Unit, commands)) run.Stopped = what;
             AimState waiting = aim;
@@ -3502,8 +3504,10 @@ namespace KingmakerFlight.Native
         }
 
         // Another live command on the character: not one of Flight's own (finished or interrupted moves wait to be removed).
+        // Another command than the course's own: the party AI's own decisions excepted (the lifecycle matrix's gap 1; the
+        // course's next order replaces them as any player's order would).
         private static bool OtherCommand(UnitEntityData unit) =>
-            unit.Commands.Raw.Any(c => c != null && !c.IsFinished && !(c is UnitMoveTo move && issued.Contains(move)));
+            unit.Commands.Raw.Any(c => c != null && !c.IsFinished && c.AiAction == null && !(c is UnitMoveTo move && issued.Contains(move)));
 
         private static readonly Dictionary<string, StagedRun> stagedRuns = new Dictionary<string, StagedRun>(StringComparer.Ordinal);
 

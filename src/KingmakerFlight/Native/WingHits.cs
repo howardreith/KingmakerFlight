@@ -85,6 +85,9 @@ namespace KingmakerFlight.Native
         private static void Resolve(UnitEntityData unit, long flight)
         {
             if (unit == null || FlightApi.FlightSerialOf(unit) != flight || !FlightApi.IsHeldAirborne(unit)) return;
+            // The lifecycle matrix's gap 3: a hit that left the character dead or unconscious rolls no Fly check (what happens
+            // to an unconscious flyer is not this check's to decide).
+            if (unit.Descriptor.State.IsDead || !unit.Descriptor.State.IsConscious) return;
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             float? height = FlightApi.OwnedAltitude(unit);
             if (!height.HasValue) return;
