@@ -351,7 +351,7 @@ namespace KingmakerFlight.Native
         private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
             NoteCommandEvent(__instance, cmd, "run");
-            try { WatchApproach(cmd); }
+            try { WatchApproach(__instance, cmd); }
             catch (Exception) { }
             try { NoteTeleportCast(__instance, cmd); }
             catch (Exception) { }
@@ -381,13 +381,17 @@ namespace KingmakerFlight.Native
         /// <summary>Approaches that ended without their action, told to the player, since load (the lab).</summary>
         internal static int ApproachesEndedUnused { get; private set; }
 
-        private static void WatchApproach(UnitCommand cmd)
+        private static void WatchApproach(UnitCommands commands, UnitCommand cmd)
         {
             // Whether it must approach is known only once the game sets it up, so every such command is watched; one that starts
             // (in reach, or after its approach) is let go.
             if (cmd == null || cmd.AiAction != null || cmd.IsStarted) return;
             if (!(cmd is UnitUseAbility) && !(cmd is UnitAttack)) return;
-            UnitEntityData unit = cmd.Executor;
+            // The command's executor is bound inside Run, after this prefix (s17-m: the watch never started): the character is
+            // the airborne flyer whose own command list this is.
+            UnitEntityData unit = null;
+            foreach (FlightRecord record in FlightApi.Controller.Owned)
+                if (record.Body is UnitFlightBody body && body.Unit != null && ReferenceEquals(body.Unit.Commands, commands)) { unit = body.Unit; break; }
             if (unit == null || !FlightApi.IsHeldAirborne(unit) || !unit.IsDirectlyControllable) return;
             if (approaches.Count > 8) approaches.RemoveAt(0);
             string what = cmd is UnitUseAbility use ? use.Spell?.Blueprint?.Name ?? "the ability" : "the attack";
@@ -3605,6 +3609,7 @@ namespace KingmakerFlight.Native
                     seen.Completed = run.Move != null && run.Move.IsFinished && !OtherCommand(unit);
                     seen.MoveSucceeded = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Success;
                     seen.MoveInterrupted = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Interrupt;
+                    seen.InterruptedByGame = seen.MoveInterrupted && run.Stopped == null;
                     if (seen.Completed) LastWalkResult = run.Move.Result + " " + (unit.Position - WalkGoal(run.Pieces[run.Stage])).To2D().magnitude.ToString("0.00") + " m";
                     List<Vector3> piece = run.Pieces[run.Stage];
                     seen.OffMetres = (unit.Position - WalkGoal(piece)).To2D().magnitude;

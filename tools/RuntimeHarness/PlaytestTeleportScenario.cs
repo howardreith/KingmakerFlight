@@ -255,12 +255,16 @@ namespace KingmakerFlight.RuntimeHarness
                 // R35 (s17-l 20261224T174031Z): the chosen point's screen position lay on the hovering flyer itself, so the pin and
                 // the click were the flyer's own spot and Shift arrived 1.6 m aside, 4.77 m from the intended point. The point
                 // must be the floor the game's own click sees at its screen position: otherwise others around are tried.
+                var seenAt = new JArray();
+                shift["visibilityTried"] = seenAt;
                 bool Visible(Vector3 point)
                 {
                     Vector3 sp = Game.GetCamera().WorldToScreenPoint(point);
                     if (sp.z <= 0f) return false;
                     Game.Instance.ClickEventsController.SelectClickObject(new Vector2(sp.x, sp.y), out GameObject seen, out Vector3 hitAt, out var seenHandler);
-                    return seenHandler is Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler && (hitAt - point).To2D().magnitude < .3f;
+                    // s17-m: no point passed; what the hit-test saw is recorded for the first few tried.
+                    if (seenAt.Count < 6) seenAt.Add((seenHandler?.GetType().Name ?? "none") + " " + (seen != null ? seen.name : "-") + " " + Math.Round((hitAt - point).To2D().magnitude, 2));
+                    return seenHandler != null && !(seen != null && seen.GetComponentInParent<Kingmaker.View.UnitEntityView>() != null) && (hitAt - point).To2D().magnitude < .3f;
                 }
                 shift["pointVisible"] = Visible(shiftPoint);
                 if (!(bool)shift["pointVisible"])
