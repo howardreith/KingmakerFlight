@@ -527,6 +527,10 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 stoppedAt = a.Position;
             yield return Seconds(2f);
             stop["after"] = (a.Position - stoppedAt).To2D().magnitude;
+            // S17: who ran the move seen after the Stop (final S16 matrix: a UnitMoveTo, not an AI command, 0.6-1.3 m).
+            var moveNow = a.Commands.Move;
+            stop["moveAfter"] = moveNow == null ? null : moveNow.GetType().Name + (moveNow.CreatedByPlayer ? " player" : "") + (moveNow.AiAction != null ? " ai" : "");
+            stop["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             stop["legs"] = product.AimLegCount;
             stop["lastOrder"] = product.AimLastOrder;
             stop["height"] = product.OwnedAltitude(a);
