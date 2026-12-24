@@ -525,8 +525,20 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.UI.SelectionManager.Stop();
             yield return Seconds(.3f);
             Vector3 stoppedAt = a.Position;
-            yield return Seconds(2f);
-            stop["after"] = (a.Position - stoppedAt).To2D().magnitude;
+            // S17: the party AI may take the idle flyer for an attack right after the Stop, as it may a walker (run
+            // 20261224T091536Z: AiBrainController ran UnitAttack the frame after the Stop and its approach moved 0.61 m). The
+            // order's own end is judged until the AI's first command; the AI's movement is recorded apart.
+            Vector3 untilAi = a.Position;
+            float aiAt = -1f;
+            for (float w = 0f; w < 2f; w += Time.deltaTime)
+            {
+                if (aiAt < 0f && (a.Commands.Standard?.AiAction != null || a.Commands.Move?.AiAction != null)) aiAt = w;
+                if (aiAt < 0f) untilAi = a.Position;
+                yield return null;
+            }
+            stop["afterAll"] = (a.Position - stoppedAt).To2D().magnitude;
+            stop["aiTookAt"] = aiAt;
+            stop["after"] = (untilAi - stoppedAt).To2D().magnitude;
             // S17: who ran the move seen after the Stop (final S16 matrix: a UnitMoveTo, not an AI command, 0.6-1.3 m).
             var moveNow = a.Commands.Move;
             stop["moveAfter"] = moveNow == null ? null : moveNow.GetType().Name + (moveNow.CreatedByPlayer ? " player" : "") + (moveNow.AiAction != null ? " ai" : "");
