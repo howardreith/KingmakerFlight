@@ -154,21 +154,38 @@ namespace KingmakerFlight.Native
             if (lines.Count == 0)
             {
                 LastDrawnLines = new string[0];
+                readoutLinesText = null;
                 return;
             }
 
             string text = string.Join("\n", lines.ToArray());
             // Lines of different lengths (a flyer's line, the aim's two hints, a message) read as a list from the left.
-            var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
-            Vector2 size = style.CalcSize(new GUIContent(text));
+            if (readoutStyle == null) readoutStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
+            GUIStyle style = readoutStyle;
             // Under the pilot, long lines (a roll and its result) wrap within half the screen rather than run off it, while
             // the panel is hidden (so they never grow down into it); otherwise the readout is as in 0.1.2.
             float widest = Mathf.Max(240f, Screen.width * 0.5f);
-            if (((FlightApi.PilotEnabled && !FlightPanel.Visible) || GamepadFlightInput.DestinationLayer) && size.x > widest)
+            bool mayWrap = (FlightApi.PilotEnabled && !FlightPanel.Visible) || GamepadFlightInput.DestinationLayer;
+            // Sprint 17 (S17-5): the style is made once and the box measured only when its text or wrapping changes; a
+            // hovering flyer's unchanged readout otherwise allocated a style and two measurements on every GUI call.
+            if (!string.Equals(text, readoutText, StringComparison.Ordinal) || mayWrap != readoutMayWrap || widest != readoutWidest)
             {
-                style.wordWrap = true;
-                size = new Vector2(widest, style.CalcHeight(new GUIContent(text), widest));
+                readoutContent.text = text;
+                style.wordWrap = false;
+                Vector2 measured = style.CalcSize(readoutContent);
+                readoutWrapped = mayWrap && measured.x > widest;
+                if (readoutWrapped)
+                {
+                    style.wordWrap = true;
+                    measured = new Vector2(widest, style.CalcHeight(readoutContent, widest));
+                }
+                readoutText = text;
+                readoutMayWrap = mayWrap;
+                readoutWidest = widest;
+                readoutSize = measured;
             }
+            style.wordWrap = readoutWrapped;
+            Vector2 size = readoutSize;
             // With mouse and keyboard the readout sits at the left edge. The game's controller interface has the party's
             // portraits there (a column about a sixth of the screen's height wide), so in its gamepad mode the readout
             // starts to the right of them, where the flight panel also opens (run 20261210T054846Z drew the line across
@@ -181,10 +198,18 @@ namespace KingmakerFlight.Native
             var box = new Rect(left, 120f, size.x + 16f, size.y + 8f);
             GUI.Box(box, text, style);
             LastDrawnLeft = left;
-            LastDrawnRect = new[] { box.x, box.y, box.width, box.height };
+            if (LastDrawnFrame != Time.frameCount || LastDrawnRect == null) LastDrawnRect = new[] { box.x, box.y, box.width, box.height };
+            else { LastDrawnRect[0] = box.x; LastDrawnRect[1] = box.y; LastDrawnRect[2] = box.width; LastDrawnRect[3] = box.height; }
+            if (!ReferenceEquals(readoutLinesText, readoutText)) { LastDrawnLines = lines.ToArray(); readoutLinesText = readoutText; }
             LastDrawnFrame = Time.frameCount;
-            LastDrawnLines = lines.ToArray();
         }
+
+        private static GUIStyle readoutStyle;
+        private static readonly GUIContent readoutContent = new GUIContent();
+        private static string readoutText, readoutLinesText;
+        private static bool readoutMayWrap, readoutWrapped;
+        private static float readoutWidest;
+        private static Vector2 readoutSize;
 
         /// <summary>Where the readout starts in the game's gamepad mode, as a fraction of the screen's height from the left edge.</summary>
         internal const float GamepadReadoutLeft = 0.19f;
