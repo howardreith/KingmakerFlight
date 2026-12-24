@@ -291,12 +291,13 @@ namespace KingmakerFlight.RuntimeHarness
             // on all four frozen runs): the move's result and target, where its forced path ends, the agent, the nearest other
             // unit, the commands then and the turn's remaining movement.
             Kingmaker.UnitLogic.Commands.UnitMoveTo walk = null;
+            Vector3? walkStart = null;
             var walkEnd = new JObject();
             row["walkEnd"] = walkEnd;
             void WatchWalk()
             {
                 var move = a.Commands.Move as Kingmaker.UnitLogic.Commands.UnitMoveTo;
-                if (move != null && !move.IsFinished && !ReferenceEquals(move, walk) && product.OwnedAltitude(a) == null) walk = move;
+                if (move != null && !move.IsFinished && !ReferenceEquals(move, walk) && product.OwnedAltitude(a) == null) { walk = move; walkStart = a.Position; }
                 if (walk == null || walkEnd["result"] != null || !walk.IsFinished) return;
                 walkEnd["result"] = walk.Result.ToString();
                 walkEnd["target"] = walk.Target.ToString("F2");
@@ -315,6 +316,24 @@ namespace KingmakerFlight.RuntimeHarness
                 walkEnd["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             }
             yield return PlaytestSettle(a, 20f, seen, WatchWalk);
+            // R33 control: a walk the game interrupted short of its point, walked again by the grounded character from the same
+            // start with the game's own click (no Flight course). Does the game alone stop the same distance short?
+            if ((string)walkEnd["result"] == "Interrupt" && walkStart.HasValue && walk != null && product.OwnedAltitude(a) == null && turn == null)
+            {
+                var control = new JObject();
+                walkEnd["control"] = control;
+                Vector3 goal = walk.Target;
+                a.Position = walkStart.Value;
+                yield return Seconds(.5f);
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, goal, 0, false, false);
+                yield return Frames(2);
+                var controlMove = a.Commands.Move as Kingmaker.UnitLogic.Commands.UnitMoveTo;
+                control["command"] = controlMove == null ? null : (JToken)(controlMove.GetType().Name + (controlMove.CreatedByPlayer ? " player" : ""));
+                for (float w = 0f; w < 12f && controlMove != null && !controlMove.IsFinished; w += .1f) yield return Seconds(.1f);
+                control["result"] = controlMove == null ? null : (JToken)controlMove.Result.ToString();
+                control["toTarget"] = (a.Position - goal).To2D().magnitude;
+                control["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(4).Reverse().Cast<object>().ToArray());
+            }
             if (row["stoppedAt"] is JArray at)
             {
                 row["afterStop"] = new Vector2(a.Position.x - (float)at[0], a.Position.z - (float)at[1]).magnitude;
