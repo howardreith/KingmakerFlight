@@ -259,8 +259,19 @@ namespace KingmakerFlight.RuntimeHarness
                 int shiftCasts = counter.Casts;
                 handler.SetAbility(shiftFact.Data);
                 yield return RawTeleportPin(shiftPoint, 0f, shift);
+                Vector3 shiftStart = a.Position;
                 shift["clicked"] = RawTeleportClick(handler, shift);
                 yield return Frames(2);
+                // R35: the start, the pin and the point the game's command actually carried (the arrival was 4.78 m from the
+                // pin on both frozen Call of the Wild runs), and the ability's own range readings.
+                var shiftCommand = a.Commands.Standard as Kingmaker.UnitLogic.Commands.UnitUseAbility;
+                shift["start"] = shiftStart.ToString("F2");
+                shift["pin"] = shiftPoint.ToString("F2");
+                shift["pinDistance"] = (shiftPoint - shiftStart).To2D().magnitude;
+                shift["commandTarget"] = shiftCommand?.Target == null ? null : (JToken)shiftCommand.Target.Point.ToString("F2");
+                shift["commandTargetFromPin"] = shiftCommand?.Target == null ? null : (JToken)(shiftCommand.Target.Point - shiftPoint).To2D().magnitude;
+                shift["rangeType"] = shiftBlueprint.Range.ToString();
+                try { shift["rangeMetres"] = shiftFact.Data.GetApproachDistance(null); } catch (Exception e) { shift["rangeMetres"] = e.GetType().Name; }
                 product.ClearRawInput();
                 for (float w = 0f; w < 6f && counter.Casts == shiftCasts; w += .1f) yield return Seconds(.1f);
                 yield return Seconds(2f);
@@ -268,6 +279,8 @@ namespace KingmakerFlight.RuntimeHarness
                 float floorThere = Physics.Raycast(at + Vector3.up * .3f, Vector3.down, out RaycastHit below, 30f, NativeProbe.GroundMask) ? below.point.y : float.NaN;
                 shift["casts"] = counter.Casts - shiftCasts;
                 shift["offset"] = (at - shiftPoint).To2D().magnitude;
+                shift["arrival"] = at.ToString("F2");
+                shift["travelled"] = (at - shiftStart).To2D().magnitude;
                 shift["owned"] = product.OwnedAltitude(a);
                 shift["aboveFloor"] = at.y - floorThere;
                 if (resource != null) shift["resourceAfter"] = a.Descriptor.Resources.GetResourceAmount(resource);
