@@ -101,6 +101,7 @@ namespace KingmakerFlight.RuntimeHarness
             var frameMs = new List<float>();
             int gen0 = GC.CollectionCount(0);
             long heap = GC.GetTotalMemory(false);
+            int firstFrame = Time.frameCount;
             product.StartFrameCost();
             float until = Time.realtimeSinceStartup + CostWindowSeconds;
             while (Time.realtimeSinceStartup < until)
@@ -112,7 +113,9 @@ namespace KingmakerFlight.RuntimeHarness
             product.StopFrameCost();
             string[] report = (string[])product.Optional("FrameCostReport") ?? new string[0];
             int flightFrames = (int?)product.Optional("FrameCostFrames") ?? 0;
-            window["frames"] = frameMs.Count;
+            // Frames the window spanned (the flying window's orders wait inside it, so the sampled list is shorter).
+            window["frames"] = Time.frameCount - firstFrame;
+            window["sampledFrames"] = frameMs.Count;
             window["flightFrames"] = flightFrames;
             window["gameMsMean"] = frameMs.Count == 0 ? 0f : frameMs.Average();
             var sorted = frameMs.OrderBy(x => x).ToList();
