@@ -1978,22 +1978,27 @@ namespace KingmakerFlight.Native
             private void OnGUI()
             {
                 if (!Active) return;
-                FrameCost.Mark cost = FrameCost.Begin();
-                try { DrawGui(); }
-                finally { FrameCost.End("gui", cost); }
+                DrawGui();
             }
 
+            // Each part is its own system in the lab's frame cost (S17-5).
             private void DrawGui()
             {
                 // The keyboard readout names keys; in the game's gamepad mode it shows instead the one line that says how
                 // to open flight mode (while the mode is closed; open, the panel carries the gamepad hints), and Flight's
                 // messages (an attack refused for height, whoever is selected) are still drawn (Pro S04-10-F2).
+                FrameCost.Mark cost = FrameCost.Begin();
                 try { FlightInput.Draw(keyHints: !GamepadFlightInput.Available); }
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
+                FrameCost.End("gui readout", cost);
+                cost = FrameCost.Begin();
                 try { WingsActionBar.Draw(); }
                 catch (Exception exception) { Main.Log("Wings hint failed: " + exception.Message); }
+                FrameCost.End("gui wings", cost);
+                cost = FrameCost.Begin();
                 try { FlightAim.DrawGui(); }
                 catch (Exception exception) { Main.Log("Flight aim display failed: " + exception.Message); }
+                FrameCost.End("gui aim", cost);
             }
         }
     }
