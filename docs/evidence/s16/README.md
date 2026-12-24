@@ -1,6 +1,6 @@
 # Sprint 16 · Make a flight order feel like a normal Kingmaker order
 
-**Draft candidate on `claude/flight-s16-playtest`. Not released; keep 0.1.5 for play.** Version stays 0.1.5 with the three
+**Draft candidate on `claude/flight-s16-playtest`. Not released; keep 0.1.5 for play.** The frozen candidate is `b71c642`; its status by owner item is in Continuation 2 below (four items met, five not met, one not shown; corrected after the Pro review of `3774216`, which also added the second pass). Version stays 0.1.5 with the three
 current defaults (spell flight, destination controls and the maneuverability pilot off).
 
 All game runs below used the guarded native gate on the disposable, profile-isolated lab copy with
@@ -8,6 +8,260 @@ All game runs below used the guarded native gate on the disposable, profile-isol
 before and after (no difference), and released its lock and reservation. Run IDs name the private evidence folders; clips,
 stills, logs and saves stay private. The baseline comparison runs the same Sprint 16 harness on the unchanged 0.1.5
 product source (`worktrees/s16-baseline2`, product source byte-identical to `3ee2e2f`).
+
+## Continuation 2 (Pro review of `ffa52ae`) — final
+
+The review (R20–R28) found the continuation's status table untrue under three rules, which this section follows: a status
+is "Met" only when every cell passes on the final product on a named stack and source; a failing cell the harness
+explains is "not shown"; an explanation stays a hypothesis until a run tests it; and the harness is frozen with the
+product, every scenario a later commit touches run again.
+
+**Frozen candidate: commit `b71c642`.** Product `KingmakerFlight.dll` SHA-256
+`e582e90eb842d282d829ae332b79c7b4b98c1b7494bc68c31d3e1b4e8778c32e`, harness SHA-256
+`c8fd732f7edd28721e33678b464fe1a1dbec7e30c954b655959e8afc5b705cb1`, `Info.json` SHA-256
+`6ab44cc428484db71b44fa820124bc82a82e7426f0515f87cdfcf458f61370c8` (0.1.5). `scripts/Test.ps1` on `b71c642`: 809 behavior,
+7 build and 110 lab checks passed, before any run. The no-launch preflight passed on both stacks first. Every run in the
+tables below is on that one commit (matrix `final5`): every `s16-*` scenario and its `-spell` variant on Flight alone and
+with Call of the Wild 1.14.4c-2.1, the older Sprint 13/15 and floor cells, a fresh hover writer and cold reader per stack,
+and the real-time scenarios twice per stack and source. Later commits on this branch change documents only.
+
+### Disposition, R20–R28 and the overnight checks
+
+| Finding | Disposition | Commits |
+|---|---|---|
+| R20 planner drops the rest of a route | **Fixed.** Reproduced first by two property tests (20,000 random routes; 2,000 sills at the indoor limit): "stops at 9.05 of 10.00 m", and a landing approach gliding over an earlier low stretch. Every plan now covers its route and no flown stage exceeds a sampled cap; a landing approach reaches the minimum early or descends in place. Owner decision tonight: the climb back is tried to the requested height first (the sweep judging), then 5 cm under the caps, then not at all; where the sweep refuses a course, it is planned 5 cm lower before any landing. In game: see S16-15 (the sill in exploration and in turn-based combat). **Frozen matrix:** the planner property holds offline; in game the sill in exploration fails on both stacks (caps 1.11 m, sweep refuses; Sprint 17 diagnosis); the sill in turn-based combat fails on Flight alone and passes on Call of the Wild. | `c907fbb`, `2de6fdb`, `2da098d` |
+| R21 wall-clock deadlines | **Fixed.** The native hold, the planned landing (and its settle) and the teleport window run on game time. The first version used the game's clock, which stands still during a turn-based turn, and hung a turn-based landing (probe `20261224T005141Z`); the rule clock is now the game's delta time summed frame by frame. Offline: a 10 s pause inside each deadline. In game: a 10 s pause inside a teleport's delivery and inside a planned landing; inside a held native approach not shown (the approach from the limit needed no hold). **Frozen matrix:** the pause inside a held approach from the indoor limit is not shown on all four runs (the approach cast without a hold). | `bb54587`, `2de6fdb` |
+| R22 older runs fail | **Diagnosed per scenario** (table below). Protected descent, floor guard, floor pairs, the S15 turn and hover cells were harness faults, mostly 0.1.5's input change (`ab15b7a`) leaving the old aim helpers blind; one product fault new in Sprint 16 (a scripted move held for a passage) fixed. Not fixed: the pad's reversal preview (product, same on 0.1.5) and the S15 formation's Wings member stopping short (not determined, same on 0.1.5). | `84e3d66`, `396a4dd`, `f3abd40`, `c5c8cc1`, `65d5dd9` |
+| R23 teleports | **Fixed.** The arrival height by Ctrl and vertical mouse motion on a pinned floor point (no wheel; no controller equivalent in this candidate), the same guide, the click routed to the pinned point; proven through Flight's own input path by a raw keyboard and mouse sample (`RawInput`), with no injected floor point, wheel or setter. Shift cast with its resource on Call of the Wild; on Flight alone its check is named "not applicable". The range cell binds the 3D limit. The scripted-placement control passes. The indoor-ceiling arrival is **not shown**: indoors the game's hit test returns no walkable point under the harness's pointer. **Frozen matrix:** Shift on Call of the Wild casts with its swift action and charge but arrives 4.78 m from the pin (fail, both runs); range on Call of the Wild not shown (the pin never took). | `ec79bfa`, `e79d5d5`, `cb50299`, `53cecb5` |
+| R24 real time | **Fixed.** The pause cell waits for the held order's commit and leg and checks that the first order never ran (passes). The pace was not applied in game at all (the agent already carried a speed override in combat); fixed, then measured: the CONTROLS example (5.02 m of route, 1.5 to 5.5 m, priced 9.02 m) took 4.78 game seconds against 4.52 s for a level order of its price, the override held at 1.13 m/s. Turns between orders: the moving order's heading carried (owner decision). The lockout cell: see S16-24. Reset gives the pace back. **Frozen matrix:** pace passes on 5 of 8 runs (on 3 the Ctrl climb never took: unstable); Stop fails on all 8 (a further `UnitMoveTo`, neither Flight's nor AI, moves 0.6–1.3 m); lockout not shown (the clicks went to a group of two; Sprint 17 `71d6448`). | `dd420c7`, `fab9152` |
+| R25 Acid Splash | **Fixed (harness) and covered.** The cap cell runs from a fresh load; the doorway cell reports its outcome (cast on every run) and counts a stop only with a reason and a next action; the new attack cells: explicit cast, Stop, moving enemy, weapon and target's death pass; no movement left and the grounded caster as the matrix shows; line of sight needs a fixture. **Frozen matrix:** moving enemy and no movement left fail on both stacks. Both are open faults; 0.1.5 has them too, which classifies them and does not close the item. | `f3abd40`, `94a471d`, `168dac8` |
+| R26 low passages | Walk: **reproduced, not fixed in game**: the game interrupts the walk about 0.5 m short of its walkable point (its move ends Interrupt, not a Stop); a walk that ends on its own near its point now arrives. Redirect: **fixed (harness timing)**: the Ctrl redirect during the flight stage is taken after its price confirmation; a landing under way is not redirectable. Unaffordable: **fixed (harness)**. B2 controls: the sill runs (exploration and turn-based); the chandelier (hover reader) and the wrong floor (floor guard) run; locked/reopened door, impassable path and the dungeon corridor need fixtures (listed). The arch in turn-based combat runs. Native moves: a second passage lowers again; no climb back (stated in CONTROLS). **Frozen matrix:** pictured walk interrupted 0.56 m short (all four runs); door, redirect, Stop, Stop in landing and unaffordable pass; arch in turn-based combat not shown (start held). | `84e3d66`, `e79d5d5`, `dd8eee5`, `9fa7967` |
+| R27 gather | **Code reading right, fixed:** the transition's move is the player's `UnitAreaTransition`; the descent interrupted it (`VerticalOrders.cs:72`); it now keeps the walk. The attach line: "Flight aim: exit gather attached to Kingmaker.UnitLogic.Commands.AreaTransitionGroupCommand.get_CanStart". In game **not shown**: at the outdoor area's world-map exit the harness's exit command started no move; the tavern's route is too low. **Frozen matrix:** still not shown; under open sky the exit command starts no move on either stack, and the tavern flyers were never airborne for the exit cells. | `84e3d66` |
+| R28 configurations | **Code reading right; the page's cause was wrong:** the harness switched the pilot in combat, which Flight refuses, so "original (pilot on)" ran with the pilot off. Restructured into two fights; original controls with the pilot on fly on one click (owner decision recorded). Defaults are recorded, not counted (owner check). **Frozen matrix:** the pilot-off cell not shown on Flight alone (it flew on Wings; Sprint 17 `e24aa1d`), the setup not shown on Call of the Wild (takeoff refused, turn-based start held). | `94a6e59`, `e79d5d5` |
+| S2-1 checks that could not fail | **Fixed (harness):** 21 findings from a read-only audit, among them Shift passing on an absent blueprint, gather counters since load, expiry/dispel without an airborne start, stale notices and messages read after they expired. | `55b4dea` |
+| S2-2 checks against 0.1.5 | See the S2-2 table: each check that passes on the 0.1.5 product names the behaviour 0.1.5 already had. | — |
+| S17-1 found tonight | Reset kept the teleport guide and the pilot's lockout; an interrupted teleport cast left its pin. Fixed before the freeze. | `ca1e740`, `53cecb5` |
+
+### S2-1 · checks that could not fail
+
+A read-only audit of every `s16-*` check found 21 conditions that could not fail; all were fixed in `55b4dea` before the
+freeze. Among them: Shift "passed" when its blueprint was absent (now a check named "not applicable"); gather counters
+read since load instead of for the cell; a flyer that was not airborne counted as "low"; expiry and dispel judged without
+an airborne start; notices and messages read after they had expired (a refusal lives 4 s; every message is now sampled
+while the cell settles). Three cells that passed before now fail or are "not shown" because of these fixes (see the
+status table).
+
+### S2-2 · every s16 check against 0.1.5
+
+Every `s16-*` scenario ran against the 0.1.5 product (DLL `afd36158…`, the shipped release) with the current harness
+(lab-only build, never pushed). A Sprint 16 behaviour check must fail there. The two that passed without naming a 0.1.5
+behaviour were tightened (`7fb1d0b`) and run again on 0.1.5, where "bounce steady" fails as it should:
+
+| Check passing on 0.1.5 | What 0.1.5 already did | Action |
+|---|---|---|
+| bounce measured | a measurement (0.1.5's body bob: 0.117–0.118 m peak to peak against the carrier) | added "bounce steady" (< 6 cm): fails on 0.1.5, candidate 0.022–0.030 m |
+| realtime exit | kept a flyer at its height when real-time combat ends | tightened to "same height before and after": still passes, so 0.1.5 already had it |
+| orders onward; realtime stop; teleport level | a straight continuation after a failed check; Stop ending a real-time order; a scripted same-floor teleport keeping its height | regression cells |
+| attack stop, death, grounded (and approach, in range, explicit, weapon on one of two runs) | the Sprint 15 open-sky attack approach | regression cells; see the 0.1.5 fault below |
+| winghit zero / off; gather ordinary | negative controls | controls |
+| configs original, both | flight in those configurations | regression cells |
+
+**Open faults, also present in 0.1.5** (seen in these runs, not fixed; that 0.1.5 has them classifies them and closes nothing): an out-of-range enemy click under open sky sometimes walks
+the flyer about 8 m away from the enemy, spends the standard action and casts nothing (intermittent: one of two 0.1.5
+runs, and on the candidate); with no movement left the same click moves the flyer about 2.3 m for free and casts nothing;
+an enemy that moves away during the approach leaves the flyer out of range with nothing cast and no message.
+
+### Native results on the frozen product
+
+Every run: guarded native gate, the disposable profile-isolated copy, `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`,
+commit `b71c642`, DLL `e582e90e…`; the copy restored and the protected inventory unchanged after every run. "Call of the
+Wild" is CallOfTheWild 1.14.4c-2.1. Cells list every launched run.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-orders-open` | **fail**: orders lockout · 20261224T060323Z | **fail**: orders lockout · 20261224T071647Z |
+| `s16-attack-open` | pass · 20261224T060528Z | pass · 20261224T071913Z |
+| `s16-attack-cells-open` | **fail**: attack moving, attack spent · 20261224T060651Z | **fail**: attack moving, attack spent · 20261224T072056Z |
+| `s16-indoor` | **fail**: indoor arch turn, indoor sill, indoor teleport · 20261224T060945Z | **fail**: indoor sill, indoor teleport · 20261224T072411Z |
+| `s16-attack-indoor` | pass · 20261224T061146Z | pass · 20261224T072633Z |
+| `s16-attack-indoor-cap` | **fail**: attack indoor doorway high · 20261224T061313Z | **fail**: attack indoor doorway high · 20261224T072818Z |
+| `s16-teleport-open` | pass · 20261224T061443Z | **fail**: teleport range, teleport shift · 20261224T073007Z |
+| `s16-realtime-open` | **fail**: realtime stop · 20261224T061640Z<br>**fail**: realtime stop · 20261224T071147Z | **fail**: realtime pace, realtime stop · 20261224T073224Z<br>**fail**: realtime stop · 20261224T083825Z |
+| `s16-winghit-open` | pass · 20261224T061904Z | pass · 20261224T073502Z |
+| `s16-bounce-open` | pass · 20261224T062030Z | pass · 20261224T073654Z |
+| `s16-passage-turn` | **fail**: passage pictured · 20261224T062215Z | **fail**: passage pictured · 20261224T073858Z |
+| `s16-passage-turn-off` | **fail**: passage pictured, passage sill · 20261224T062432Z | **fail**: passage pictured · 20261224T074136Z |
+| `s16-gather` | **fail**: gather cancelled, gather carried · 20261224T062658Z | **fail**: gather cancelled, gather carried · 20261224T074428Z |
+| `s16-gather-open` | **fail**: gather carried, gather ordinary · 20261224T085040Z | **fail**: gather carried · 20261224T074621Z |
+| `s16-configs-open` | **fail**: configs pilot off · 20261224T062906Z | **fail**: configs setup · 20261224T074902Z |
+| `s16-orders-spell-open` | **fail**: orders lockout · 20261224T063109Z | **fail**: orders lockout · 20261224T075037Z |
+| `s16-attack-spell-open` | pass · 20261224T063320Z | pass · 20261224T075318Z |
+| `s16-indoor-spell` | **fail**: indoor arch turn, indoor sill, indoor teleport · 20261224T063454Z | **fail**: indoor arch turn, indoor sill, indoor teleport · 20261224T075509Z |
+| `s16-teleport-spell-open` | pass · 20261224T063704Z | **fail**: teleport range, teleport shift · 20261224T075739Z |
+| `s16-realtime-spell-open` | **fail**: realtime pace, realtime stop · 20261224T063859Z<br>**fail**: realtime stop · 20261224T071410Z | **fail**: realtime expiry, realtime modes, realtime own, realtime pace, realtime stop, realtime takeoff · 20261224T075959Z<br>**fail**: realtime stop · 20261224T084109Z |
+| `s16-attack-indoor-spell` | pass · 20261224T064151Z | pass · 20261224T080353Z |
+| `s16-attack-indoor-cap-spell` | **fail**: attack indoor doorway high · 20261224T064318Z | **fail**: attack indoor doorway high · 20261224T080543Z |
+| `s15-direct-open` | pass · 20261224T064452Z | **fail**: Sprint 15 evidence: missing touchdown · 20261224T080739Z |
+| `s15-formation-open` | **fail**: formation off, formation on · 20261224T064658Z | **fail**: formation off, formation on · 20261224T081007Z |
+| `s15-pad-open` | **fail**: moving pad · 20261224T064844Z | **fail**: moving pad · 20261224T081218Z |
+| `s15-pose-open` | pass · 20261224T065145Z | pass · 20261224T081537Z |
+| `s15-turn-wings-open` | **fail**: direct reversal, direct turn take · 20261224T065329Z | **fail**: direct reversal, direct turn take · 20261224T081742Z |
+| `s15-turn-wings-pilot-open` | **fail**: Sprint 15 evidence: unverified combat reversal · 20261224T065541Z | **fail**: Sprint 15 evidence: unverified combat reversal · 20261224T082019Z |
+| `s15-turn-spell-open` | **fail**: Sprint 15 evidence: unverified combat reversal · 20261224T065740Z | **fail**: Sprint 15 evidence: unverified combat reversal · 20261224T082242Z |
+| `s15-turn-spell-pilot-open` | **fail**: Sprint 15 evidence: unverified combat reversal · 20261224T065954Z | **fail**: Sprint 15 evidence: unverified combat reversal · 20261224T082456Z |
+| `s13-fly-descent-open` | pass · 20261224T070146Z | pass · 20261224T082710Z |
+| `s13-fly-descent-turn-open` | pass · 20261224T070517Z | pass · 20261224T083104Z |
+| `r01-floor-pairs` | **fail**: floor pair · 20261224T070748Z | pass · 20261224T083341Z |
+| `r01-floor-guard` | pass · 20261224T070948Z | pass · 20261224T083603Z |
+
+Hover pairs (a fresh writer, then a cold reader of its save, per stack): Flight alone `20261224T084406Z` →
+`20261224T084450Z`, Call of the Wild `20261224T084540Z` → `20261224T084646Z`, all four pass.
+
+Launch failures (the game never reached the harness; no result, copy restored): `s16-gather-open` twice
+(`20261224T062827Z`, `20261224T062847Z`; launched a third time afterwards on the same commit, `20261224T085040Z`, shown in
+the table), `s16-attack-indoor-spell` (`20261224T064131Z`), `s15-turn-spell-pilot-open` (`20261224T065935Z`) and
+`r01-floor-pairs` (`20261224T070728Z`), each retried once and shown by its retry.
+
+Readings of the failing cells that are not product faults (rule 2: hypotheses until a run tests them; Sprint 17 carries
+the harness change that tests each):
+
+- `s16-orders*` lockout: after the switch from turn-based to real time the clicks went to a group of two selected
+  characters, so the lockout was never asked of the flyer alone (Sprint 17 `71d6448` selects the flyer alone).
+- `s16-gather` cancelled/carried: neither flyer was airborne when the exit cells began ("takeoff pending"); `s16-gather-open`
+  carried: the exit command started no move (Sprint 17 `de08d1e` waits for and retries the takeoff and checks it).
+- `s16-configs-open` pilot off (Flight alone): the flyer flew on Wings, not the spell (Sprint 17 `e24aa1d`); setup (Call
+  of the Wild): the takeoff was refused and the turn-based start held.
+- `s16-attack-indoor-cap*` doorway high: the approach from the indoor limit cast without needing a hold, so the pause
+  inside the hold never happened.
+- `s16-indoor*` arch turn: the turn-based start held (`waitingForUI`); indoor teleport: the indoor hit test returns no
+  walkable point under the pointer.
+- `s16-teleport*` range (Call of the Wild): the pin never took, the pointer at the screen edge.
+- `s16-realtime-spell-open@cotw` `20261224T075959Z`: the takeoff stayed pending, and every later cell of that run read no
+  height; the second run (`20261224T084109Z`) fails only Stop.
+- `s15-direct-open@cotw`: all the runtime checks pass; the Sprint 15 evidence validator found no touchdown in the clip
+  record (passes on Flight alone).
+
+Product failures on the frozen commit: realtime stop (all eight runs), the sill (exploration on both stacks; turn-based on Flight alone),
+the pictured land-and-walk (the game's walk interrupted 0.56 m short), Shift on Call of the Wild (arrives 4.78 m from the
+pin), and the 0.1.5 faults (attack moving, attack spent, the pad's reversal, the formation's Wings member).
+
+### Acceptance cases
+
+Each case lists the checks that stand for it (the acceptance script in the private packet); "pass" means every listed check
+passed in every run on that stack, "fail" names each failing check and run, and "Unobserved" means no run covered it. Read
+the failing cells with the readings above: several are "not shown", not product failures. Parts of a case no run covers
+are in the last column.
+
+| Case | Flight alone | With Call of the Wild | Not covered by a run |
+|---|---|---|---|
+| S16-01 | pass · 20261224T060323Z, 20261224T063109Z | pass · 20261224T071647Z, 20261224T075037Z | — |
+| S16-02 | pass · 20261224T060323Z, 20261224T063109Z | pass · 20261224T071647Z, 20261224T075037Z | two floor materials not varied |
+| S16-03 | **fail**: direct reversal (20261224T065329Z) · 20261224T065329Z, 20261224T065541Z, 20261224T065740Z, 20261224T065954Z | **fail**: direct reversal (20261224T081742Z) · 20261224T081742Z, 20261224T082019Z, 20261224T082242Z, 20261224T082456Z | — |
+| S16-04 | **fail**: orders lockout (20261224T060323Z); orders lockout (20261224T063109Z) · 20261224T060323Z, 20261224T063109Z | **fail**: orders lockout (20261224T071647Z); orders lockout (20261224T075037Z) · 20261224T071647Z, 20261224T075037Z | another actor not varied |
+| S16-05 | **fail**: attack spent (20261224T060651Z) · 20261224T060651Z, 20261224T062215Z, 20261224T062432Z | **fail**: attack spent (20261224T072056Z) · 20261224T072056Z, 20261224T073858Z, 20261224T074136Z | five-foot step not run |
+| S16-06 | pass · 20261224T060323Z, 20261224T063109Z | pass · 20261224T071647Z, 20261224T075037Z | HUD wait-out and legibility by eye: owner check |
+| S16-07 | pass · 20261224T061904Z | pass · 20261224T073502Z | — |
+| S16-08 | pass · 20261224T061904Z | pass · 20261224T073502Z | — |
+| S16-09 | pass · 20261224T061904Z, 20261224T062906Z | pass · 20261224T073502Z | — |
+| S16-10 | **fail**: attack indoor doorway high (20261224T061313Z); attack indoor doorway high (20261224T064318Z) · 20261224T060528Z, 20261224T061146Z, 20261224T061313Z, 20261224T063320Z, 20261224T064151Z, 20261224T064318Z | **fail**: attack indoor doorway high (20261224T072818Z); attack indoor doorway high (20261224T080543Z) · 20261224T071913Z, 20261224T072633Z, 20261224T072818Z, 20261224T075318Z, 20261224T080353Z, 20261224T080543Z | the real mouse indoors: owner check |
+| S16-11 | pass · 20261224T060528Z, 20261224T060651Z, 20261224T063320Z | pass · 20261224T071913Z, 20261224T072056Z, 20261224T075318Z | — |
+| S16-12 | **fail**: attack indoor doorway high (20261224T061313Z); attack indoor doorway high (20261224T064318Z); attack moving (20261224T060651Z); attack spent (20261224T060651Z) · 20261224T060651Z, 20261224T061146Z, 20261224T061313Z, 20261224T064151Z, 20261224T064318Z | **fail**: attack indoor doorway high (20261224T072818Z); attack indoor doorway high (20261224T080543Z); attack moving (20261224T072056Z); attack spent (20261224T072056Z) · 20261224T072056Z, 20261224T072633Z, 20261224T072818Z, 20261224T080353Z, 20261224T080543Z | line of sight needs a fixture with an obstacle between flyer and enemy |
+| S16-13 | pass · 20261224T060945Z, 20261224T063454Z | pass · 20261224T072411Z, 20261224T075509Z | retarget outdoors not run |
+| S16-14 | pass · 20261224T060945Z, 20261224T063454Z | pass · 20261224T072411Z, 20261224T075509Z | controller, mixed slots, changed support not run |
+| S16-15 | **fail**: indoor arch turn (20261224T060945Z); indoor arch turn (20261224T063454Z); indoor sill (20261224T060945Z); indoor sill (20261224T063454Z); passage sill (20261224T062432Z) · 20261224T060945Z, 20261224T062432Z, 20261224T063454Z, 20261224T084450Z | **fail**: indoor arch turn (20261224T075509Z); indoor sill (20261224T072411Z); indoor sill (20261224T075509Z) · 20261224T072411Z, 20261224T074136Z, 20261224T075509Z, 20261224T084646Z | — |
+| S16-16 | **fail**: passage pictured (20261224T062215Z); passage pictured (20261224T062432Z) · 20261224T060945Z, 20261224T062215Z, 20261224T062432Z, 20261224T063454Z | **fail**: passage pictured (20261224T073858Z); passage pictured (20261224T074136Z) · 20261224T072411Z, 20261224T073858Z, 20261224T074136Z, 20261224T075509Z | — |
+| S16-17 | **fail**: indoor sill (20261224T060945Z); indoor sill (20261224T063454Z) · 20261224T060945Z, 20261224T063454Z, 20261224T070948Z | **fail**: indoor sill (20261224T072411Z); indoor sill (20261224T075509Z) · 20261224T072411Z, 20261224T075509Z, 20261224T083603Z | locked and reopened doors, a blocked route, the dungeon corridor: no fixture |
+| S16-18 | **fail**: gather cancelled (20261224T062658Z); gather carried (20261224T062658Z); gather carried (20261224T085040Z); gather ordinary (20261224T085040Z) · 20261224T062658Z, 20261224T085040Z | **fail**: gather cancelled (20261224T074428Z); gather carried (20261224T074428Z); gather carried (20261224T074621Z) · 20261224T074428Z, 20261224T074621Z | — |
+| S16-19 | pass · 20261224T060323Z, 20261224T063109Z | pass · 20261224T071647Z, 20261224T075037Z | look and lifetime by eye: owner check |
+| S16-20 | pass · 20261224T062030Z | pass · 20261224T073654Z | the look of the glide: owner check |
+| S16-21 | pass · 20261224T061443Z, 20261224T063704Z | **fail**: teleport shift (20261224T073007Z); teleport shift (20261224T075739Z) · 20261224T073007Z, 20261224T075739Z | the height by hand: owner check |
+| S16-22 | **fail**: indoor teleport (20261224T060945Z); indoor teleport (20261224T063454Z) · 20261224T060945Z, 20261224T061443Z, 20261224T063454Z, 20261224T063704Z | **fail**: indoor teleport (20261224T072411Z); indoor teleport (20261224T075509Z); teleport range (20261224T073007Z); teleport range (20261224T075739Z) · 20261224T072411Z, 20261224T073007Z, 20261224T075509Z, 20261224T075739Z | chasm, blocked point, loss of source not run |
+| S16-23 | **fail**: realtime pace (20261224T063859Z) · 20261224T061640Z, 20261224T062906Z, 20261224T063859Z, 20261224T071147Z, 20261224T071410Z | **fail**: realtime own (20261224T075959Z); realtime pace (20261224T073224Z); realtime pace (20261224T075959Z); realtime takeoff (20261224T075959Z) · 20261224T073224Z, 20261224T075959Z, 20261224T083825Z, 20261224T084109Z | — |
+| S16-24 | **fail**: orders lockout (20261224T060323Z); orders lockout (20261224T063109Z) · 20261224T060323Z, 20261224T061640Z, 20261224T063109Z, 20261224T063859Z, 20261224T071147Z, 20261224T071410Z | **fail**: orders lockout (20261224T071647Z); orders lockout (20261224T075037Z); realtime modes (20261224T075959Z) · 20261224T071647Z, 20261224T073224Z, 20261224T075037Z, 20261224T075959Z, 20261224T083825Z, 20261224T084109Z | — |
+| S16-25 | pass · 20261224T061640Z, 20261224T063859Z, 20261224T071147Z, 20261224T071410Z | **fail**: realtime expiry (20261224T075959Z) · 20261224T073224Z, 20261224T075959Z, 20261224T083825Z, 20261224T084109Z | — |
+| S16-26 | **fail**: direct reversal (20261224T065329Z); direct turn take (20261224T065329Z); floor pair (20261224T070748Z); formation off (20261224T064658Z); formation on (20261224T064658Z); moving pad (20261224T064844Z) · 20261224T064452Z, 20261224T064658Z, 20261224T064844Z, 20261224T065145Z, 20261224T065329Z, 20261224T065541Z, 20261224T065740Z, 20261224T065954Z, 20261224T070146Z, 20261224T070517Z, 20261224T070748Z, 20261224T070948Z, 20261224T084406Z, 20261224T084450Z | **fail**: direct reversal (20261224T081742Z); direct turn take (20261224T081742Z); formation off (20261224T081007Z); formation on (20261224T081007Z); moving pad (20261224T081218Z) · 20261224T080739Z, 20261224T081007Z, 20261224T081218Z, 20261224T081537Z, 20261224T081742Z, 20261224T082019Z, 20261224T082242Z, 20261224T082456Z, 20261224T082710Z, 20261224T083104Z, 20261224T083341Z, 20261224T083603Z, 20261224T084540Z, 20261224T084646Z | see the regression table |
+
+### Second pass (`final6`) and the checks that changed
+
+The whole matrix ran a second time on `b71c642` (`final6`, the same scenarios, stacks and harness; preflight passed on both
+stacks; every run restored the copy with the protected inventory unchanged; hover pairs pass on both stacks). Over every
+launched run of both passes 831 checks read the same and 31 did not. The status table above already counts a check that
+failed in either pass; the 31 are listed here. A result of "not reached" means the run stopped before that check. Rule 1
+is applied to both passes together: the four met items (8, 1, 2, 10) read the same in both. No third pass ran on this
+commit; stability is to be established on the next frozen commit (three identical passes).
+
+| Scenario · stack | Check | Every launched run (final5, then final6) | Cause class |
+|---|---|---|---|
+| `r01-floor-pairs` · Flight alone | floor pair: seam | **fail** 20261224T070748Z; pass 20261224T114623Z | unknown (timing or product; not diagnosed) |
+| `s15-turn-spell-open` · Flight alone | direct moving launch | pass 20261224T065740Z; not reached 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-spell-open` · Flight alone | direct turn redirect | pass 20261224T065740Z; not reached 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-spell-open` · Flight alone | direct timed key: complete | pass 20261224T065740Z; not reached 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-spell-open` · Flight alone | direct timed key: newer | pass 20261224T065740Z; not reached 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-spell-open` · Flight alone | direct timed key: stop | pass 20261224T065740Z; not reached 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-spell-open` · Flight alone | direct dispel | pass 20261224T065740Z; not reached 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-spell-open` · Flight alone | direct moving turn | pass 20261224T065740Z; not reached 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-spell-open` · Flight alone | direct turn take | pass 20261224T065740Z; **fail** 20261224T113647Z | final6 run stopped at "direct turn take"; later checks not reached. Cause of the failing term not named yet (R34) |
+| `s15-turn-wings-open` · Flight alone | paid opposite edit before arrival: Ctrl | pass 20261224T065329Z; not reached 20261224T113257Z | final5 run stopped at "direct reversal: inTime"; later checks not reached. Cause not named yet (R34) |
+| `s15-turn-wings-open` · Flight alone | paid opposite edit before arrival: Ctrl | pass 20261224T065329Z; not reached 20261224T113257Z | final5 run stopped at "direct reversal: inTime"; later checks not reached. Cause not named yet (R34) |
+| `s15-turn-wings-open` · Flight alone | direct reversal: inTime | **fail** 20261224T065329Z; not reached 20261224T113257Z | final5 run stopped at "direct reversal: inTime"; later checks not reached. Cause not named yet (R34) |
+| `s16-configs-open` · Call of the Wild | configs setup | **fail** 20261224T074902Z; pass 20261224T123033Z | final5 stopped at setup (precondition: the flyer did not start its turn on the spell); final6 reached the cells and "pilot off" fails as on Flight alone |
+| `s16-configs-open` · Call of the Wild | configs original | not reached 20261224T074902Z; pass 20261224T123033Z | final5 stopped at setup (precondition: the flyer did not start its turn on the spell); final6 reached the cells and "pilot off" fails as on Flight alone |
+| `s16-configs-open` · Call of the Wild | configs both | not reached 20261224T074902Z; pass 20261224T123033Z | final5 stopped at setup (precondition: the flyer did not start its turn on the spell); final6 reached the cells and "pilot off" fails as on Flight alone |
+| `s16-configs-open` · Call of the Wild | configs pilot off | not reached 20261224T074902Z; **fail** 20261224T123033Z | final5 stopped at setup (precondition: the flyer did not start its turn on the spell); final6 reached the cells and "pilot off" fails as on Flight alone |
+| `s16-configs-open` · Call of the Wild | configs pace | not reached 20261224T074902Z; pass 20261224T123033Z | final5 stopped at setup (precondition: the flyer did not start its turn on the spell); final6 reached the cells and "pilot off" fails as on Flight alone |
+| `s16-indoor` · Call of the Wild | indoor sill | **fail** 20261224T072411Z; pass 20261224T120450Z | sill: planner and sweep disagree near the step (diagnosed in Sprint 17, R32); arch turn: on Sprint 17 runs the click went to the game because no single eligible flyer was found (R39); not recorded on this commit |
+| `s16-indoor` · Call of the Wild | indoor arch turn | pass 20261224T072411Z; **fail** 20261224T120450Z | sill: planner and sweep disagree near the step (diagnosed in Sprint 17, R32); arch turn: on Sprint 17 runs the click went to the game because no single eligible flyer was found (R39); not recorded on this commit |
+| `s16-passage-turn-off` · Call of the Wild | passage sill | pass 20261224T074136Z; **fail** 20261224T122253Z | the same sill disagreement (R32) |
+| `s16-realtime-open` · Call of the Wild | realtime pace | **fail** 20261224T073224Z; pass 20261224T083825Z; pass 20261224T121326Z; pass 20261224T132309Z | pace: the Ctrl climb did not take on one run (precondition, R36) |
+| `s16-realtime-spell-open` · Call of the Wild | realtime takeoff | **fail** 20261224T075959Z; pass 20261224T084109Z; pass 20261224T124250Z; pass 20261224T132608Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Call of the Wild | realtime pace | **fail** 20261224T075959Z; pass 20261224T084109Z; pass 20261224T124250Z; pass 20261224T132608Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Call of the Wild | realtime modes | **fail** 20261224T075959Z; pass 20261224T084109Z; pass 20261224T124250Z; pass 20261224T132608Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Call of the Wild | realtime own | **fail** 20261224T075959Z; pass 20261224T084109Z; pass 20261224T124250Z; pass 20261224T132608Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Call of the Wild | realtime expiry | **fail** 20261224T075959Z; pass 20261224T084109Z; pass 20261224T124250Z; pass 20261224T132608Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Flight alone | realtime takeoff | pass 20261224T063859Z; pass 20261224T071410Z; pass 20261224T111711Z; **fail** 20261224T115320Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Flight alone | realtime pace | **fail** 20261224T063859Z; pass 20261224T071410Z; pass 20261224T111711Z; **fail** 20261224T115320Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Flight alone | realtime modes | pass 20261224T063859Z; pass 20261224T071410Z; pass 20261224T111711Z; **fail** 20261224T115320Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Flight alone | realtime own | pass 20261224T063859Z; pass 20261224T071410Z; pass 20261224T111711Z; **fail** 20261224T115320Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+| `s16-realtime-spell-open` · Flight alone | realtime expiry | pass 20261224T063859Z; pass 20261224T071410Z; pass 20261224T111711Z; **fail** 20261224T115320Z | product: the Fly-spell takeoff after a landing stopped under 0.5 m and the flyer landed; every later cell of the run followed (R36, under diagnosis on Sprint 17) |
+
+### Status by owner item
+
+Rule 1 applied to the frozen matrix: "Met" only where every cell for the item passed on `b71c642` on the named stacks and
+sources. "Not shown" names a failing cell whose precondition the run did not reach (recorded in the run). "Unstable" names a
+cell with different results on identical runs.
+
+| Item | Status on `b71c642` | Observed on (source · stack · mode) · runs |
+|---|---|---|
+| 6 · move again on the same turn | **Not met** (corrected: reported "Met" before the Pro review of `3774216`). The second click is met: again, wobble, failed check, refused, onward, next turn, marker and log cells pass (the lockout cell belongs to item 7). Fail on both stacks: the reversal (S16-03, "direct reversal") and no movement left (S16-05, "attack spent"). | Wings and Call of the Wild's Fly · both stacks · turn-based · S16-01..05 |
+| 8 · readable Fly decisions | **Met.** Combat log line per roll with its tooltip parts; wing hits high, low, deduplicated, off, zero, success. Font and legibility: owner check. | both sources · both stacks · turn-based and real time · S16-06..09 |
+| 1 · the marker after a click | **Met** (measured). Look and lifetime: owner check. | Wings · both stacks · S16-19 |
+| 2 · bouncing | **Met** (measured): the body against the carrier 0.022–0.030 m peak to peak on every pass (0.1.5: 0.117 m). The glide's look: owner check. | Wings · both stacks · S16-20 |
+| 10 · usable indoor heights | **Met** in exploration (cap, order, keys). Controller, mixed slots and changed support not run. | both sources · both stacks · exploration · S16-13, -14 |
+| 4 · Acid Splash on an enemy | **Not met.** Pass: open sky, indoors low, at the limit, through the doorway, in range, explicit, weapon, grounded, Stop, death. Fail: an enemy moving away (no cast, no message) and no movement left (2.3 m free move, no cast): both open (0.1.5 has them too, which closes nothing), as is the intermittent wrong-way walk under open sky listed above. Not shown: the 10 s pause inside a held approach from the indoor limit (the approach cast without needing a hold, all four runs). The real mouse indoors: owner check. | Wings and Fly · both stacks · turn-based · S16-10..12 |
+| 9 · low passages | **Not met.** Pass: arch in exploration, door, redirect, Stop, Stop in landing, unaffordable, floor guard, hover reader's high route. Fail: the sill in exploration on both stacks and in turn-based combat on Flight alone (the sampled caps allow 1.11 m, the clearance sweep refuses it: a planner/sweep disagreement in the product, diagnosed in Sprint 17; the turn-based sill passes on Call of the Wild); the pictured land-and-walk course (the game interrupts the walk 0.56 m short). Not shown: the arch in turn-based combat (the turn-based start held). | Wings and Fly · both stacks · exploration and turn-based · S16-15..17 |
+| 5 · teleports | **Not met.** Pass on both stacks: level, floor, pinned height through the raw Ctrl + mouse path, escape, party, control; range on Flight alone. Fail: Shift on Call of the Wild (cast with a swift action and a charge, arrived 4.78 m from the pin, both runs). Not shown: range on Call of the Wild (the pin never took, the pointer at the screen edge); the indoor-ceiling arrival (the indoor hit test returns no point under the pointer). Shift on Flight alone: not applicable (no blueprint). Height by hand: owner check. | Wings and Fly · both stacks · exploration · S16-21, -22 |
+| 7 · real time with pause | **Not met.** Pass: entry, orders, takeoff, own attack and spell, exit, pause, rounds, modes, expiry, dispel, wing hit. Fail: Stop (all eight runs: after Stop a `UnitMoveTo` that is neither Flight's order nor an AI command moves the flyer 0.6–1.3 m more). Unstable: the CONTROLS pace example (passes on 5 of 8 runs; on 3 the Ctrl climb never took and a level order ran). Fail, intermittent: the Fly-spell takeoff after a landing stops under 0.5 m and the flyer lands (one Call of the Wild run in the first pass, one Flight-alone run in the second; every later cell of those runs followed). Not shown: the lockout across a mode switch (the real-time clicks went to a group of two). A Sprint 17 run attributes the movement after Stop to the party AI's attack; that needs a rerun before it changes this row. | Wings and Fly · both stacks · real time · S16-23..25 |
+| 3 · gather to leave | **Not shown.** Cancelled passes under open sky on both stacks; carried never starts (the exit command starts no move: 15.09 m to the exit throughout, both stacks); in the tavern the flyers were never airborne for the exit cells. Ordinary failed once on Flight alone (the second flyer's height was not read) and passed on Call of the Wild: unstable. | Wings · both stacks · exploration · S16-18 |
+
+### R22 · why the older runs failed at `ffa52ae`
+
+| Scenario | Failing checks at `ffa52ae` | Harness or product, and the line | Fix |
+|---|---|---|---|
+| `s13-fly-descent-open` | aim, Wings action, spell-only aim | **Harness.** 0.1.5's input change (`ab15b7a`, removing the older Ctrl-aim path) left `AimScenario.cs` `AimTo`/`CommitAim` blind: `AimInject` never sets `Focused`, and clicks reach Flight only through the game's ground handler. A descending flyer starts no aim since 0.1.5: its Ctrl click reaches the game's move, which the descent refuses with its reason (`FlyDescent.RefuseNativeMove`). | The cell clicks as Flight reads input now and checks that refusal (`FlyDescentScenario.cs` `DescentClick`); the verdict and the lab's fixtures follow. |
+| `s13-fly-descent-turn-open` | turn dispel, settlement | **Harness**, the same blind aim. | `DestinationAim`/`DestinationCommit` (`AimScenario.cs`). |
+| `r01-floor-guard` | VT6 aimed, ridge landing, TR2 walks, unforced move | **Harness** for VT6 (Ctrl+wheel; the edit is Ctrl and the pointer, and Sprint 16 caps it quietly), the ridge landing (six frames for a timed landing) and the TR2 walks (5 cm on the game's own walk, which ends 3–9 cm off with nothing owned). **Product** for the unforced move: Sprint 16's passage hold adapted a scripted move (`FlightAim.cs` `NativePassage`). | Harness: pointer edit, landing waited for, 0.12 m for the game's walk. Product: only the player's moves are held (`PlayersMove`). |
+| `r01-floor-pairs` | VT6/TR2 high legs, seam | **Harness**: 5 m and 9 m under a floor above are refused since Sprint 12 (floor-guard asserts the refusal); the seam strip bends the game's own walk by 0.2 m. | The legs fly at the highest height that fits; the seam is judged against the walker's own path. |
+| `s15-formation-open` | off, on, take | **Harness** for take (`LandedState` needs nothing owned while the spell flyer flies) and the waits (real seconds while recording clips). Off/on still fail with the waits on game time and arrival: the Wings member stops 3.3–3.7 m short mid-climb after the selection swap while the spell member and the walker arrive. **Not determined** (fails the same on 0.1.5). | Take passes. Off/on recorded with each member's commanded target. |
+| `s15-pad-open` | paid pad, moving pad reverse | **Harness** for the paid pad (the console combat start window holds the turn until its button). **Product** for the reversal, the same on 0.1.5: the pad's preview never requests a route while the earlier order still moves (`routeStateAtStill` "finding the route...", no request in 1.5 s). | Paid pad passes. Reversal not fixed. |
+| `s15-turn-wings-open` | direct turn take | **Harness**: a 2 s real-time wait for a 2.5 s landing; with it waited for, the reversal loop runs for the first time. | Waited for; the loop's first cell is in the matrix. |
+| `s15-turn-wings-pilot-open` | none | Passed on all runs (the page listed it in error). | — |
+| `s15-turn-spell-open`, `-pilot-open` | flight source | **Harness**: the moving turn grants Wings in every variant (a deliberate second source), and the spell watch forbade any Wings. | The watch accepts that grant and judges takeoffs by binding. |
+| `s15-hover-read` | high route blocked | **Contract**: Sprint 15 expected a refusal under the chandelier; Sprint 16 plans the course. | The cell expects the planned course, then the crossing back, landing and walk (the reload's later cells now run). |
+
+On the frozen commit the S15 turn cells still fail ("direct reversal", "direct turn take" on Wings; the S15 evidence
+validator's "unverified combat reversal" on the other three), as do the formation (off, on) and the moving pad, on both
+stacks; `r01-floor-pairs` fails "floor pair" on Flight alone and passes on Call of the Wild; the descents, the floor guard,
+the pose and the hover pairs pass.
 
 ## Continuation (Pro review of `629ee87`)
 

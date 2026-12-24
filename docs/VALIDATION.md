@@ -114,9 +114,11 @@ Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTAR
   turn-based move follows its path display for the real mouse) and times the real-time pace with the pilot off.
 - The older cells drive input as Flight reads it since 0.1.5 and wait on game time (the protected descent, floor, S15
   formation, pad and turn scenarios); the hover reader expects the planned course under the chandelier.
-- Continuation 2 adds `bounce steady` (the body within 6 cm peak to peak against the carrier on every pass; 0.1.5 fails
-  it) and `passage stop landing` (the pictured course stopped once it is on its landing: she lands where she is and walks
-  no further; last in the passage scenario). S2-1 made 21 checks able to fail; S2-2 ran every check against 0.1.5.
+- Continuation 2 added after the review: `s16-passage-turn` ends with "passage stop landing" (Stop during the landing
+  stage lands where the flyer is, starts no walk and names the player's Stop); `s16-bounce-open` adds "bounce steady" (the
+  body within 6 cm peak to peak of the carrier on every pass); every Sprint 16 check was run against the 0.1.5 product and
+  each one still passing there names a behaviour 0.1.5 already had. The frozen matrix's results, the acceptance cases and
+  the status by owner item are in the evidence. S2-1 made 21 checks able to fail.
 
 ### Sprint 17 qualification
 
