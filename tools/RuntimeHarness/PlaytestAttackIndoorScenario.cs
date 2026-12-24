@@ -87,12 +87,15 @@ namespace KingmakerFlight.RuntimeHarness
                 new { Name = "doorway", From = deeper, Height = .5f, Enemy = back, Text = "through the low doorway, an out-of-range enemy click reaches legal range and casts once, or stops with one reason" },
                 new { Name = "low", From = door, Height = .5f, Enemy = common, Text = "indoors at 0.5 m, an out-of-range enemy click approaches to legal range and casts once" },
                 new { Name = "cap", From = door, Height = 3f, Enemy = common, Text = "indoors at the indoor limit, an out-of-range enemy click approaches to legal range and casts once" },
+                // Pro review R21: from the indoor limit the approach through the doorway is held for a descent; a 10 s pause
+                // inside the hold must not end it.
+                new { Name = "doorway high", From = deeper, Height = 3f, Enemy = back, Text = "from the indoor limit through the low doorway, the approach held for a descent survives a 10 s pause inside the hold and casts once, or stops with one reason" },
             };
-            foreach (var cell in cells.Where(c => attackIndoorCap ? c.Name == "cap" : c.Name != "cap"))
+            foreach (var cell in cells.Where(c => attackIndoorCap ? c.Name == "cap" || c.Name == "doorway high" : c.Name != "cap" && c.Name != "doorway high"))
             {
                 var row = new JObject { ["case"] = cell.Name };
-                record[cell.Name] = row;
-                pauseNativeHold = cell.Name == "doorway";
+                record[cell.Name.Replace(' ', '-')] = row;
+                pauseNativeHold = cell.Name.StartsWith("doorway", StringComparison.Ordinal);
                 yield return PlaytestIndoorAttackCell(a, b, cell.From, cell.Height, cell.Enemy, counter, row);
                 pauseNativeHold = false;
                 bool cast = (int?)row["casts"] == 1 && (float?)row["finalDistance"] <= (float?)row["approachRadius"] + .25f;
@@ -106,7 +109,8 @@ namespace KingmakerFlight.RuntimeHarness
                 bool stoppedWithReason = (int?)row["casts"] == 0 && message.Length > 0 && message != (string)row["messageBefore"]
                     && !message.Contains("Check the movement cost") && (int?)row["nextCasts"] == 1;
                 row["outcome"] = cast ? "cast" : stoppedWithReason ? "stopped with a reason, the next action succeeded" : "neither";
-                bool ok = (bool?)row["ready"] == true && reported && (cell.Name == "doorway" ? cast || stoppedWithReason : cast);
+                bool ok = (bool?)row["ready"] == true && reported && (cell.Name == "doorway" ? cast || stoppedWithReason
+                    : cell.Name == "doorway high" ? (cast || stoppedWithReason) && (bool?)row["pausedHold"] == true : cast);
                 Check("attack indoor " + cell.Name + ": " + cell.Text, ok, row);
             }
             evidence.WriteJson("attack-indoor", record);

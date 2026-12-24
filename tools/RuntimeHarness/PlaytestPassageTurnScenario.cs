@@ -149,7 +149,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             // 5 · A plan the turn cannot afford: refused with its price, nothing spent. Pro review R26: the flyer's own turn
             // waited for (up to three turn changes; a burn move used to end it), and most of its movement used up by test
-            // setup (the game's own record of time moved), leaving 1.5 m.
+            // setup (the move-action cooldown), leaving 1.5 m.
             TurnController own = null;
             for (int tries2 = 0; tries2 < 3 && (own == null || own.Unit != a || !ReferenceEquals(CurrentTurn, own)); tries2++)
                 yield return PlaytestNextFlyerTurn(a, turn, t => { turn = t; own = t; });
@@ -159,9 +159,9 @@ namespace KingmakerFlight.RuntimeHarness
             poor["ownTurn"] = own != null && own.Unit == a && ReferenceEquals(CurrentTurn, own);
             if (own != null)
             {
+                // The move-action cooldown the game's remaining time reads, raised to leave 1.5 m.
                 float leave = 1.5f / Math.Max(.1f, a.CurrentSpeedMps);
-                float moved = own.TimeMoved + Math.Max(0f, own.GetRemainingTime() - leave);
-                typeof(TurnController).GetProperty("TimeMoved")?.GetSetMethod(true)?.Invoke(own, new object[] { moved });
+                a.CombatState.Cooldown.MoveAction += Math.Max(0f, own.GetRemainingTime() - leave);
             }
             yield return Seconds(.3f);
             poor["remaining"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
@@ -228,6 +228,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, r, 0, false, false);
                 yield return Frames(3);
                 row["messageAtRedirect"] = product.PlayerMessage;
+                row["notReplaceable"] = (string)product.Optional("LastNotReplaceable");
                 input.Ctrl = false;
                 // A redirect whose price changed asks for one more confirmation (the destination controls' rule).
                 yield return Seconds(.4f);

@@ -122,6 +122,9 @@ namespace KingmakerFlight.RuntimeHarness
             int injectedBefore = product.AimInjectedFrames;
             int rawBefore = (int?)product.Optional("RawInputFrames") ?? 0;
             float startHeight = product.OwnedAltitude(a) ?? -1f;
+            // The pin point mid-screen, so the pointer has room to rise (at the screen's edge the gesture keeps rising).
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(pinPoint);
+            yield return Frames(4);
             handler.SetAbility(fact.Data);
             yield return RawTeleportPin(pinPoint, 90f, pinned);
             float chosen = PinHeight((string)pinned["pinnedState"]) ?? -1f;
@@ -161,6 +164,11 @@ namespace KingmakerFlight.RuntimeHarness
                 && (float?)pinned["pointerFloorOff"] > 1.5f && (int)pinned["clicksPinned"] == 1 && (int)pinned["casts"] == 1 && (int)pinned["arrivals"] == 1
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - chosen) < .03f && (float)pinned["offset"] < 1.5f
                 && (int)pinned["injectedFrames"] == 0 && (int)pinned["rawFrames"] > 0, pinned);
+            // Back to 2.5 m for the cells after (the range cell's limit binds near the caster's height; the party form
+            // carries companions near the caster).
+            Focus(a);
+            pinned["lowered"] = product.TrySetAltitude(a, 2.5f);
+            for (float w = 0f; w < 8f && !ReachedStep(a, 2.5f); w += .1f) yield return Seconds(.1f);
 
             // Escape ends the targeting and the pin with it: nothing is cast.
             var escape = new JObject();
@@ -195,7 +203,7 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(edgePoint);
             yield return Frames(4);
             handler.SetAbility(fact.Data);
-            yield return RawTeleportPin(edgePoint, 600f, reach);
+            yield return RawTeleportPin(edgePoint, 600f, reach, holdAtEdge: true);
             reach["state"] = product.TeleportAimState;
             handler.DropAbility();
             yield return Frames(2);
@@ -334,7 +342,7 @@ namespace KingmakerFlight.RuntimeHarness
         // A raw Ctrl press over the floor point and `risePixels` of upward mouse motion with Ctrl held (10 px a frame; at the
         // screen's top edge, where the gesture keeps rising with time, held until the height stops changing). Ctrl stays
         // held. No rise: the pointer only rests over the point.
-        private IEnumerator RawTeleportPin(Vector3 floor, float risePixels, JObject row)
+        private IEnumerator RawTeleportPin(Vector3 floor, float risePixels, JObject row, bool holdAtEdge = false)
         {
             Vector3 s = Game.GetCamera().WorldToScreenPoint(floor);
             row["screen"] = new JArray(s.x, s.y, s.z);
@@ -355,7 +363,7 @@ namespace KingmakerFlight.RuntimeHarness
                     product.SetRawInput(s.x, y, new[] { ctrl }, new int[0], false, false, true);
                     yield return null;
                 }
-                if (y >= top)
+                if (y >= top && holdAtEdge)
                 {
                     float? last = null;
                     for (float w = 0f; w < 8f; w += .25f)

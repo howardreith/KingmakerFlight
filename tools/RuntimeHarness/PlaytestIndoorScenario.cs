@@ -226,7 +226,9 @@ namespace KingmakerFlight.RuntimeHarness
                     if (Physics.Linecast(from + Vector3.up * 1f, hit.point + Vector3.up * 1f, NativeProbe.GroundMask)) { clear = false; break; }
                     rise = Math.Max(rise, hit.point.y - from.y);
                     last = hit.point;
-                    if (d >= 3f && rise >= .02f && rise <= .10f && Mathf.Abs(hit.point.y - from.y) < .05f && rise > bestRise) { bestRise = rise; end = hit.point; }
+                    // An end clear of walls and furniture (0.7 m around at chest height), on the start's level.
+                    if (d >= 3f && rise >= .02f && rise <= .10f && Mathf.Abs(hit.point.y - from.y) < .05f && rise > bestRise
+                        && !Physics.CheckSphere(hit.point + Vector3.up * 1f, .7f, NativeProbe.GroundMask)) { bestRise = rise; end = hit.point; }
                 }
             }
             row["rise"] = bestRise;
@@ -272,8 +274,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (!product.OwnedAltitude(a).HasValue)
             {
                 var up = Outcome(a, "ascend");
+                ceiling["takeoff"] = up?.Refusal ?? up?.Text;
                 for (float w = 0f; w < 4f && up.Accepted && !ReachedStep(a, .5f); w += .1f) yield return Seconds(.1f);
             }
+            ceiling["airborne"] = product.OwnedAltitude(a).HasValue;
             var door = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintAbility>()
                 .Where(x => x.GetComponent<AbilityCustomDimensionDoor>() != null)
                 .OrderBy(x => x.name == "DimensionDoorCasterOnly" ? 0 : x.name == "DimensionDoor" ? 1 : 2).FirstOrDefault();
@@ -397,6 +401,82 @@ namespace KingmakerFlight.RuntimeHarness
                 && underArch.Count > 0 && underArch.Max() < 2.4f && notice != null
                 && (back >= 0 ? Math.Abs(final - climbed) < .05f && climbed > underArch.Max() + .1f : final <= underArch.Max() + .02f);
             Check("indoor arch: a high level order descends before the arch, passes low, climbs back where it can and arrives", crossed, arch);
+
+            // Pro review R26 · the arch in turn-based combat: back across it from the north side at 2.5 m on the flyer's turn,
+            // charged what it was quoted.
+            var turnRow = new JObject();
+            record["archTurn"] = turnRow;
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, North + (North - South).normalized * 7f);
+            TurnController turn = null;
+            if (enemy != null)
+            {
+                enemy.IsBrainActive = false;
+                RaiseHitPoints(enemy);
+                RaiseHitPoints(a);
+                EnableTurnBased();
+                StartCombat(enemy, a);
+                var wait = new JArray();
+                turnRow["combat"] = wait;
+                yield return WaitForTurnBased(45f, wait);
+                for (int round = 0; round < 4 && turn?.Unit != a; round++)
+                    yield return FlyerTurn(a, turn, found => turn = found);
+                Select(a);
+                yield return Seconds(.5f);
+            }
+            bool ownTurn = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn) && product.OwnedAltitude(a).HasValue;
+            turnRow["ownTurn"] = ownTurn;
+            if (ownTurn && !ReachedStep(a, 2.5f))
+            {
+                turnRow["climb"] = product.TrySetAltitude(a, 2.5f);
+                yield return Seconds(3f);
+            }
+            turnRow["heightBefore"] = product.OwnedAltitude(a);
+            var turnHeights = new JArray();
+            if (ownTurn)
+            {
+                screen = camera.WorldToScreenPoint(South);
+                input.Ui = false;
+                input.Ground = South;
+                input.X = screen.x;
+                input.Y = screen.y;
+                yield return Seconds(.8f);
+                turnRow["label"] = product.AimLabel;
+                turnRow["quoted"] = product.AimCostMetres;
+                float speed = a.CurrentSpeedMps, left = turn.GetRemainingTime();
+                int turnOrders = product.AimOrdersCommitted;
+                Vector3 from = a.Position;
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false);
+                yield return Seconds(.5f);
+                if (product.AimOrdersCommitted == turnOrders && (product.PlayerMessage ?? "").Contains("click again"))
+                {
+                    Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false);
+                    turnRow["confirmedAgain"] = true;
+                }
+                float until = Time.realtimeSinceStartup + 16f;
+                while (Time.realtimeSinceStartup < until && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true || PlaytestStaged()))
+                {
+                    yield return new WaitForEndOfFrame();
+                    turnHeights.Add(new JArray(Math.Round((a.Position - from).To2D().magnitude, 3), Math.Round(product.OwnedAltitude(a) ?? -1f, 3), Math.Round(a.Position.z, 3)));
+                }
+                yield return Frames(6);
+                turnRow["committed"] = product.AimOrdersCommitted - turnOrders;
+                turnRow["spent"] = (left - turn.GetRemainingTime()) * speed;
+                turnRow["message"] = product.PlayerMessage;
+                turnRow["rest"] = (a.Position - South).To2D().magnitude;
+                turnRow["final"] = product.OwnedAltitude(a);
+            }
+            turnRow["samples"] = turnHeights;
+            var underTurn = turnHeights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
+            turnRow["underArchMax"] = underTurn.Count == 0 ? (JToken)null : underTurn.Max();
+            float quotedTurn = (float?)turnRow["quoted"] ?? -1f, spentTurn = (float?)turnRow["spent"] ?? -1f;
+            Check("indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted",
+                ownTurn && (int?)turnRow["committed"] == 1 && ((float?)turnRow["rest"] ?? 9f) < .6f && underTurn.Count > 0 && underTurn.Max() < 2.4f
+                && quotedTurn > 0f && Math.Abs(spentTurn - quotedTurn) <= .35f, turnRow);
+            if (enemy != null)
+            {
+                enemy.Descriptor.Damage = enemy.Descriptor.Stats.HitPoints.ModifiedValue + 100;
+                for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return SecondsRealtime(.25f);
+            }
             AimInjector.Destination = null;
         }
 

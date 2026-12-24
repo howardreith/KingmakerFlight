@@ -155,6 +155,9 @@ namespace KingmakerFlight.RuntimeHarness
                     && beforeOrders == product.AimOrdersCommitted && searches == product.AimRouteRequests;
                 Game.Instance.IsPaused = false;
                 yield return clip.Record(.22f);
+                // Pro review R22 probe: where each member was actually sent (the walker's move, a flyer's move under its leg).
+                cell["sentTo"] = new JArray(group.Select(u => u.Commands.Move == null ? null : new JArray(u.Commands.Move.Target.x, u.Commands.Move.Target.z)).Cast<object>().ToArray());
+                cell["expected"] = new JArray(expected.Select(e => new JArray(e.x, e.z)).Cast<object>().ToArray());
                 input.Ctrl = false;
                 Select(walker);
                 // Until the group has arrived (its legs over and nobody moving), at least 1 s of game time, at most 25 s.

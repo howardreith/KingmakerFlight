@@ -289,7 +289,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
 
             // Pro review R24 · the pace measured in game time.
-            yield return PlaytestRealTimePace(a, input, right, record);
+            yield return PlaytestRealTimePace(a, enemy, input, right, record);
 
             // Pro review R13 · the flyer's own attack and spellcast, a Stop, and (by source) a wing hit or the spell ending.
             yield return PlaytestRealTimeMore(a, enemy, input, right, record);
@@ -316,12 +316,19 @@ namespace KingmakerFlight.RuntimeHarness
         // Pro review R24: the CONTROLS example (2 m ahead and 4 m up, one aimed order) against a level order of the price the
         // product paced it at, in game seconds from the leg's start to its end, with the pilot on and off; and the movement
         // agent's speed override as read while the paced move runs.
-        private IEnumerator PlaytestRealTimePace(UnitEntityData a, DestinationSample input, Vector3 right, JObject record)
+        private IEnumerator PlaytestRealTimePace(UnitEntityData a, UnitEntityData enemy, DestinationSample input, Vector3 right, JObject record)
         {
             var pace = new JObject();
             record["pace"] = pace;
             ForcedDice.Always = 20;
             bool measured = true;
+            // The measurement without the fight's interference (test setup): the enemy held 20 m away with its brain off, so
+            // neither it nor the party AI takes the flyer; both restored after.
+            float heightBefore = product.OwnedAltitude(a) ?? 1.5f;
+            Vector3 enemyAt = enemy.Position;
+            bool brain = enemy.IsBrainActive;
+            enemy.IsBrainActive = false;
+            enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + right * 20f).clampedPosition;
             foreach (bool pilot in new[] { true, false })
             {
                 product.SetPilot(pilot);
@@ -350,6 +357,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return RealTimeHeight(a, 1.5f);
             }
             product.SetPilot(true);
+            yield return RealTimeHeight(a, heightBefore);
+            enemy.Position = enemyAt;
+            enemy.IsBrainActive = brain;
             Check("realtime pace: the CONTROLS example (2 m ahead, 4 m up) takes as long in game time as a level order of its price, with the pilot on and off, its paced speed held while it moves",
                 measured, pace);
         }
@@ -394,6 +404,7 @@ namespace KingmakerFlight.RuntimeHarness
             input.Ground = floor;
             input.X = screen.x;
             input.Y = screen.y;
+            a.Commands.InterruptAll();
             yield return Frames(4);
             if (rise > 0f)
             {
@@ -431,6 +442,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["rest"] = (GroundOf(a) - floor).To2D().magnitude;
             row["height"] = product.OwnedAltitude(a);
             row["lastOrder"] = product.AimLastOrder;
+            row["message"] = product.PlayerMessage;
+            row["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
         }
 
         private IEnumerator PlaytestRealTimeClick(UnitEntityData a, Vector3 point, JObject row, DestinationSample input)

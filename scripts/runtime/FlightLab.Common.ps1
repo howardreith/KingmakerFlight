@@ -2408,9 +2408,10 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         (Get-RawProperty $x 'restored') -ne $true -or -not (Test-Near (Get-RawProperty $x 'carrierAfterRestore') 0 0.001) -or -not ((Get-RawProperty $x 'walkAfter') -gt 1)) {
         $p += 'descent: the descent interrupted by another writer (admitted, let go, released by another cause, restored, a walk) was not measured'
     }
-    # A Ctrl aim during the descent (the game paused by the harness, then undone and read back), with the Wings still on and on
-    # the spell alone: the preview and the confirmed click both refused with the descent's reason (the click's frame recorded,
-    # nothing committed, at least one refused, no move order dispatched), no leg, move, roll or settlement; landed.
+    # A Ctrl click during the descent (the game paused by the harness, then undone and read back), with the Wings still on and on
+    # the spell alone. Since 0.1.5 (ab15b7a) a descending flyer starts no Flight aim: the click reaches the game's own move, which
+    # the descent refuses with its reason (Pro review R22): no aim, nothing committed, at least one move refused, the reason
+    # shown; no leg, move, roll or settlement; landed.
     $aimHeld = {
         param($Aim)
         $commit = Get-RawProperty $Aim 'commit'
@@ -2418,15 +2419,11 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         $null -ne $Aim -and (& $cellBound $Aim 'Expired') -and (Get-RawProperty $Aim 'onSpell') -eq $true -and (Get-RawProperty $Aim 'shortened') -eq $true -and (Get-RawProperty $Aim 'descending') -eq $true -and
             (Get-RawProperty $Aim 'paused') -eq $true -and (Get-RawProperty $Aim 'aimPausePausedBefore') -eq $false -and [string] (Get-RawProperty $Aim 'aimPauseUndo') -ceq 'restored to the captured value' -and
             (Test-DescentNumber (Get-RawProperty $Aim 'heightAtPause')) -and (Test-Near (Get-RawProperty $Aim 'heightWhilePaused') ([double] (Get-RawProperty $Aim 'heightAtPause')) 0.001) -and
-            ([string] (Get-RawProperty $Aim 'label')).Contains('drifting down') -and $null -ne $commit -and (Get-RawProperty $commit 'committed') -eq 0 -and (Get-RawProperty $commit 'refused') -ge 1 -and
-            (Get-RawProperty $commit 'moveOrders') -eq 0 -and (Get-RawProperty $commit 'capturedAtClick') -eq $true -and (Test-DescentNumber (Get-RawProperty $commit 'confirmFrame')) -and (Get-RawProperty $commit 'confirmFrame') -gt 0 -and
-            ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|") -and ([string] (Get-RawProperty $commit 'lastOrder')).Contains('drifting down') -and
-            (Get-RawProperty $Aim 'committed') -eq 0 -and (Get-RawProperty $Aim 'ordersRefused') -ge 1 -and [string] (Get-RawProperty $Aim 'lastOrder') -ceq [string] (Get-RawProperty $commit 'lastOrder') -and
+            $null -ne $commit -and (Get-RawProperty $commit 'aimActive') -eq $false -and (Get-RawProperty $commit 'committed') -eq 0 -and
+            ([string] (Get-RawProperty $commit 'message')).Contains('drifting down') -and (Get-RawProperty $Aim 'movesRefused') -ge 1 -and
+            (Get-RawProperty $Aim 'committed') -eq 0 -and
             (Get-RawProperty $Aim 'legsAfter') -eq 0 -and (Test-DescentNumber $moved) -and $moved -ge 0 -and $moved -le 0.05 -and (Get-RawProperty $Aim 'rolled') -eq 0 -and (Get-RawProperty $Aim 'settlementsAdded') -eq 0 -and
-            (Get-RawProperty $Aim 'landed') -eq $true -and ([string] (Get-RawProperty $Aim 'last')).Contains('|landed|') -and
-            # The preview itself (Codex R1-F11 of stage C, round 4): drawn, refused, naming the descent.
-            $null -ne (Get-RawProperty $Aim 'probe') -and (Get-RawProperty (Get-RawProperty $Aim 'probe') 'active') -eq $true -and (Get-RawProperty (Get-RawProperty $Aim 'probe') 'allowed') -eq $false -and
-            ([string] (Get-RawProperty (Get-RawProperty $Aim 'probe') 'label')).Contains('drifting down')
+            (Get-RawProperty $Aim 'landed') -eq $true -and ([string] (Get-RawProperty $Aim 'last')).Contains('|landed|')
     }
     $aim = Get-RawProperty $Record 'aim'
     if (-not (& $aimHeld $aim) -or (Get-RawProperty $aim 'wingsOn') -ne $true -or -not ([string] (Get-RawProperty $aim 'activeSourceDuring')).StartsWith('BuffWings') -or
@@ -2603,8 +2600,8 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     $commit = Get-RawProperty $order 'commit'
     if ((Get-RawProperty $probe 'allowed') -ne $true -or -not (Test-DescentNumber (Get-RawProperty $probe 'costMetres')) -or -not (Test-Near (Get-RawProperty $probe 'costMetres') ([double] (Get-RawProperty $order 'quoted')) 0.0005) -or
         -not (Test-DescentNumber (Get-RawProperty $probe 'routeMetres')) -or -not ((Get-RawProperty $probe 'routeMetres') -gt 0) -or -not (Test-DescentNumber (Get-RawProperty $probe 'target')) -or
-        $null -eq $commit -or (Get-RawProperty $commit 'refused') -ne 0 -or (Get-RawProperty $commit 'moveOrders') -ne 1 -or (Get-RawProperty $commit 'capturedAtClick') -ne $true -or
-        -not (Test-DescentNumber (Get-RawProperty $commit 'confirmFrame')) -or -not ((Get-RawProperty $commit 'confirmFrame') -gt 0) -or -not ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|")) {
+        $null -eq $commit -or (Get-RawProperty $commit 'refused') -ne 0 -or (Get-RawProperty $commit 'moveOrders') -ne 1 -or
+        -not ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|")) {
         $p += 'descent turn: the paid order''s approved terms (the preview''s cost, route and target, the recipient''s one committed click) were not recorded'
     }
     # The settlement: one receipt at the removal whose walk and climb charge are what the turn's movement lost since the order
@@ -5971,7 +5968,7 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1
+        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1; 'indoor arch turn:' = 1
     }
     's16-teleport-spell-open' = [ordered]@{
         'flight source:' = 1
@@ -6046,13 +6043,13 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'attack indoor setup:' = 1; 'attack indoor cap:' = 1
+        'attack indoor setup:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway high:' = 1
     }
     's16-attack-indoor-cap-spell' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'attack indoor setup:' = 1; 'attack indoor cap:' = 1
+        'attack indoor setup:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway high:' = 1
     }
     's16-attack-cells-open' = [ordered]@{
         'flight source:' = 1
@@ -6082,7 +6079,7 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1
+        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1; 'indoor arch turn:' = 1
     }
     's16-orders-open' = [ordered]@{
         'flight source:' = 1

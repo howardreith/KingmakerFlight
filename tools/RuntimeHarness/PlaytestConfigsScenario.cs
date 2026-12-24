@@ -156,6 +156,7 @@ namespace KingmakerFlight.RuntimeHarness
             int committed = product.AimOrdersCommitted;
             yield return Frames(2);
             row["messageAfterClick"] = product.PlayerMessage;
+            row["groundClick"] = (string)product.Optional("LastGroundClick");
             yield return PlaytestSettle(a, 8f);
             // Pro review R28: what Flight made of the click (the original controls with the pilot on were 4.6 m off).
             row["committed"] = product.AimOrdersCommitted - committed;

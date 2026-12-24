@@ -237,14 +237,32 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             Focus(a);
             yield return Seconds(.8f);
+            var raises = new JArray();
+            record["raises"] = raises;
             IEnumerator Raise()
             {
-                if (!product.OwnedAltitude(a).HasValue) Outcome(a, "ascend");
-                if (!product.OwnedAltitude(b).HasValue) Outcome(b, "ascend");
-                yield return Seconds(1.5f);
-                product.TrySetAltitude(a, 1.5f);
-                product.TrySetAltitude(b, 1.2f);
-                yield return Seconds(2.5f);
+                for (int attempt = 0; attempt < 2 && !(ReachedStep(a, 1.5f) && ReachedStep(b, 1.2f)); attempt++)
+                {
+                    var row = new JObject();
+                    raises.Add(row);
+                    foreach (var pair in new[] { new { U = a, H = 1.5f, K = "a" }, new { U = b, H = 1.2f, K = "b" } })
+                    {
+                        row[pair.K + "Controllable"] = pair.U.IsDirectlyControllable;
+                        row[pair.K + "Source"] = product.ActiveFlightSource(pair.U);
+                        if (!product.OwnedAltitude(pair.U).HasValue)
+                        {
+                            Select(pair.U);
+                            var up = Outcome(pair.U, "ascend");
+                            row[pair.K + "Takeoff"] = up?.Refusal ?? up?.Text;
+                        }
+                    }
+                    yield return Seconds(1.5f);
+                    row["aSet"] = product.TrySetAltitude(a, 1.5f);
+                    row["bSet"] = product.TrySetAltitude(b, 1.2f);
+                    yield return Seconds(3f);
+                    row["heights"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
+                }
+                Select(a);
             }
             yield return Raise();
             bool setup = walker != null && ReachedStep(a, 1.5f) && ReachedStep(b, 1.2f) && !product.OwnedAltitude(walker).HasValue;

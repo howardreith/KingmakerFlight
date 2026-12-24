@@ -35,6 +35,10 @@ namespace KingmakerFlight.RuntimeHarness
             var swings = new AttackCounter { Attacker = a };
             EventBus.Subscribe(counter);
             EventBus.Subscribe(swings);
+            // The die fixed at 20 (a pilot roll at a turn's end never grounds the flyer between cells).
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            ForcedDice.Always = 20;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
             scenarioCleanups.Add(new KeyValuePair<string, Action>("attack cells", () =>
             {
                 EventBus.Unsubscribe(counter);
@@ -88,13 +92,22 @@ namespace KingmakerFlight.RuntimeHarness
             if (!ready) yield break;
             float range = fact.Data.GetApproachDistance(enemy);
             record["approachRadius"] = range;
+            float far = range + 6f;
 
-            // The enemy put out of range on the flyer's turn (test setup), `metres` away along `right`.
+            // The enemy put out of range on the flyer's turn (test setup): `metres` away in the first direction (from `right`)
+            // where the navmesh reaches that far, else the farthest found.
             Vector3 Away(float metres)
             {
-                Vector3 p = GroundOf(a) + right * metres;
-                if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) p = floor.point;
-                return ObstacleAnalyzer.GetNearestNode(p).clampedPosition;
+                Vector3 best = GroundOf(a);
+                for (int k = 0; k < 16; k++)
+                {
+                    Vector3 p = GroundOf(a) + Quaternion.Euler(0f, k * 22.5f, 0f) * right * metres;
+                    if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) p = floor.point;
+                    Vector3 node = ObstacleAnalyzer.GetNearestNode(p).clampedPosition;
+                    if ((node - p).To2D().magnitude < .5f) return node;
+                    if ((node - GroundOf(a)).To2D().magnitude > (best - GroundOf(a)).To2D().magnitude) best = node;
+                }
+                return best;
             }
             bool UnitClick(UnitEntityData target) =>
                 Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(target.View.gameObject, target.Position, 0, false, false);
@@ -102,7 +115,7 @@ namespace KingmakerFlight.RuntimeHarness
             // 1 · An explicit cast through the game's own ability targeting on an out-of-range enemy: approach, one cast.
             var explicitCast = new JObject { ["case"] = "explicit cast" };
             record["explicit"] = explicitCast;
-            enemy.Position = Away(16f);
+            enemy.Position = Away(far);
             yield return Seconds(.5f);
             yield return AttackCell(a, enemy, turn, counter, swings, explicitCast, () =>
             {
@@ -119,7 +132,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["stop"] = stop;
             if (turn?.Unit == a)
             {
-                enemy.Position = Away(16f);
+                enemy.Position = Away(far);
                 yield return Seconds(.5f);
                 yield return AttackCell(a, enemy, turn, counter, swings, stop, () => UnitClick(enemy), .3f, () => Game.Instance.UI.SelectionManager.Stop());
             }
@@ -133,7 +146,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["moving"] = moving;
             if (turn?.Unit == a)
             {
-                enemy.Position = Away(14f);
+                enemy.Position = Away(far - 2f);
                 yield return Seconds(.5f);
                 yield return AttackCell(a, enemy, turn, counter, swings, moving, () => UnitClick(enemy), .3f, () =>
                 {
@@ -153,9 +166,9 @@ namespace KingmakerFlight.RuntimeHarness
             record["spent"] = spent;
             if (turn?.Unit == a)
             {
-                enemy.Position = Away(14f);
-                // The turn's movement used up (test setup: the game's own record of time moved).
-                typeof(TurnController).GetProperty("TimeMoved")?.GetSetMethod(true)?.Invoke(turn, new object[] { 60f });
+                enemy.Position = Away(far - 2f);
+                // The turn's movement used up (test setup: the move-action cooldown the game's remaining time reads).
+                a.CombatState.Cooldown.MoveAction += turn.GetRemainingTime();
                 spent["remaining"] = turn.GetRemainingTime();
                 yield return Seconds(.5f);
                 yield return AttackCell(a, enemy, turn, counter, swings, spent, () => UnitClick(enemy));
@@ -195,7 +208,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["death"] = death;
             if (turn?.Unit == a)
             {
-                enemy.Position = Away(16f);
+                enemy.Position = Away(far);
                 yield return Seconds(.5f);
                 yield return AttackCell(a, enemy, turn, counter, swings, death, () => UnitClick(enemy), .3f,
                     () => enemy.Descriptor.Damage = enemy.Descriptor.Stats.HitPoints.ModifiedValue + 100);
@@ -216,7 +229,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return CellsNextTurn(a, turn, t => turn = t);
                 if (turn?.Unit == a)
                 {
-                    second.Position = Away(14f);
+                    second.Position = Away(far - 2f);
                     yield return Seconds(.5f);
                     yield return AttackCell(a, second, turn, counter, swings, grounded, () => UnitClick(second));
                 }
@@ -246,6 +259,7 @@ namespace KingmakerFlight.RuntimeHarness
             float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
             row["messageBefore"] = product.PlayerMessage;
             row["startDistance"] = a.DistanceTo(enemy);
+            row["approachRadius"] = a.AutoUseAbility?.GetApproachDistance(enemy);
             row["clicked"] = click();
             float begun = Time.realtimeSinceStartup;
             Vector3? atMidway = null;

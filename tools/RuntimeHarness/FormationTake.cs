@@ -150,6 +150,9 @@ namespace KingmakerFlight.RuntimeHarness
             float from = wings.FlyHeight;
             yield return Change(GroundOf(wings), 5.65f);
             yield return clip.Record(4f, 1, () => wings.FlyHeight >= (5.65f + from) * .5f);
+            // Pro review R22 probe: what the vertical edit at the flyer's own point gave.
+            scene["afterChange"] = new JObject { ["message"] = product.PlayerMessage, ["lastOrder"] = product.AimLastOrder, ["from"] = from, ["height"] = wings.FlyHeight,
+                ["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray()) };
             Mark("stop");
             selection.Stop();
             float stopped = wings.FlyHeight;

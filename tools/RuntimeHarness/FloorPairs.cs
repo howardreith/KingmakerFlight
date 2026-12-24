@@ -413,7 +413,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             string low = product.TryTakeOff(a, 0.5f);
             StartDestinationInput();
-            var input = new DestinationSample { Ground = end };
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(end);
+            var input = new DestinationSample { Ground = end, X = screen.x, Y = screen.y };
             AimInjector.Destination = input;
             yield return Seconds(0.8f);
             var edit = new JObject { ["initial"] = product.AimLabel, ["position"] = NativeProbe.V(a.Position) };
@@ -422,10 +423,6 @@ namespace KingmakerFlight.RuntimeHarness
             // the gesture under the floor above: Sprint 16 stops the drag at the highest height that fits here, labelled
             // quietly (the indoor limit, or ground only where no hover fits), instead of drawing a refused 5.5 m. Escape then
             // leaves without an order.
-            Vector3 screen = Game.GetCamera().WorldToScreenPoint(end);
-            input.X = screen.x;
-            input.Y = screen.y;
-            yield return Frames(3);
             input.Ctrl = true;
             yield return Frames(3);
             float pixels = (5f + 60f * 5f) * Screen.height / 1080f;
@@ -730,7 +727,7 @@ namespace KingmakerFlight.RuntimeHarness
                 data["finished"] = walkCommand.IsFinished;
                 data["viewMiss"] = (a.View.transform.position - start).To2D().magnitude;
                 Sample("walkAway", 0f);
-                valid &= (bool)data["groundedBeforeWalk"] && (bool)data["finished"] && (float)data["viewMiss"] <= 0.05f;
+                valid &= (bool)data["groundedBeforeWalk"] && (bool)data["finished"] && (float)data["viewMiss"] <= WalkMissMetres;
                 data["walkBackMiss"] = (a.Position - start).To2D().magnitude;
                 // As near as the game's own walk gets (TR2-ground: 0.03-0.09 m with nothing owned; its approach radius is 0.3 m).
                 valid &= (float)data["walkBackMiss"] <= WalkMissMetres;
@@ -747,7 +744,9 @@ namespace KingmakerFlight.RuntimeHarness
             data["peak"] = peak;
             data["valid"] = valid;
             evidence.WriteJson("floor-" + name + ".json", data);
-            Check("floor: " + name, valid && completed && peak <= Math.Max(0.05f, missTolerance) && (bool)data["released"]
+            // The height held within 5 cm, or within the floor's own relief under the footprint where that is more (a hover
+            // over uneven floor keeps its height over the support, not over every bump).
+            Check("floor: " + name, valid && completed && peak <= Math.Max(Math.Max(0.05f, missTolerance), footprint) && (bool)data["released"]
                 && (height == 0f || (bool?)data["land"] == true)
                 && (!name.StartsWith("sky-", StringComparison.Ordinal) || footprint <= 0.05f), data);
         }

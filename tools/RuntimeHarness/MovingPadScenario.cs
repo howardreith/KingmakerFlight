@@ -67,8 +67,9 @@ namespace KingmakerFlight.RuntimeHarness
                 row["sweep"] = product.AimPreviewRequests - previews;
                 var at = GroundOf(a);
                 var floor = product.AimGround;
+                // Up to 1.5 s for the preview while the old order runs (0.24 s was a handful of frames at the lab's frame rate).
                 float still = Time.unscaledTime;
-                while (Time.unscaledTime - still < .24f) yield return null;
+                while (Time.unscaledTime - still < 1.5f && !(product.AimPreviewDrawn && product.AimAllowed)) yield return null;
                 yield return new WaitForEndOfFrame();
                 row["seconds"] = Time.unscaledTime - still;
                 row["advance"] = (GroundOf(a) - at).To2D().magnitude;

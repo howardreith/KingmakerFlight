@@ -220,13 +220,21 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken", false, lockout);
                 yield break;
             }
-            ForcedDice.Always = 1;
+            // A fresh turn: its first order (free heading) straight along `forward`, then 154 degrees from it, the die at 1.
+            yield return EndTurn(turn);
+            TurnController fresh = null;
+            yield return FlyerTurn(a, turn, t => fresh = t);
+            Select(a);
+            yield return Seconds(.5f);
+            if (fresh == null || fresh.Unit != a) { Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken", false, lockout); yield break; }
+            turn = fresh;
             Vector3 at = GroundOf(a);
             var straight = new JObject { ["case"] = "turn-based straight" };
             lockout["straight"] = straight;
-            yield return PlaytestOrder(a, turn, input, at + right * 1.5f, at + right * 1.5f, Vector2.zero, speed, straight, clip);
+            yield return PlaytestOrder(a, turn, input, at + forward * 1.5f, at + forward * 1.5f, Vector2.zero, speed, straight, clip);
+            ForcedDice.Always = 1;
             at = GroundOf(a);
-            Vector3 sharp = at - right * 1.8f + forward * .88f;
+            Vector3 sharp = at - forward * 1.8f + right * .88f;
             var failed = new JObject { ["case"] = "turn-based sharp turn, failed" };
             lockout["failed"] = failed;
             yield return PlaytestOrder(a, turn, input, sharp, sharp, Vector2.zero, speed, failed, clip);
@@ -263,19 +271,19 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int?)taken["turnCommitted"] == 1 && (int?)taken["turnRolled"] == 1, lockout);
         }
 
-        // In real time: a straight order, and 0.6 s into it, a new order 154° from its heading. Records the second order's
+        // In real time: a straight order along `forward`, and 0.6 s into it, a new order 154° from its heading. Records the second order's
         // commit, its rolls and the message.
         private IEnumerator RealTimeTurnPair(UnitEntityData a, Vector3 right, Vector3 forward, DestinationSample input, JObject row)
         {
             var first = new JObject();
             row["first"] = first;
-            yield return PlaytestRealTimeClick(a, GroundOf(a) + right * 4f, first, input);
+            yield return PlaytestRealTimeClick(a, GroundOf(a) + forward * 4f, first, input);
             for (float w = 0f; w < .6f; w += .05f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.05f); }
             int rolled = product.PilotCheckCounts[0];
             var second = new JObject();
             row["second"] = second;
             Vector3 at = GroundOf(a);
-            yield return PlaytestRealTimeClick(a, at - right * 1.8f + forward * .88f, second, input);
+            yield return PlaytestRealTimeClick(a, at - forward * 1.8f + right * .88f, second, input);
             row["turnCommitted"] = (int)second["committed"];
             row["turnRolled"] = product.PilotCheckCounts[0] - rolled;
             row["message"] = (string)second["message"];
