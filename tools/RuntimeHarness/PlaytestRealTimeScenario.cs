@@ -268,7 +268,22 @@ namespace KingmakerFlight.RuntimeHarness
             landing["land"] = land?.Accepted;
             landing["grounded"] = LandedState(a);
             var launch = Outcome(a, "ascend");
-            yield return Seconds(2f);
+            // S17: what ended a launch that never reached its height (final6 run 20261224T115320Z: the climb was stopped at
+            // 0.483 m and the low launch landed). The party AI's first command and the moment the flyer was last held are
+            // recorded with the command log.
+            float takeoffAiAt = -1f, takeoffLostAt = -1f, takeoffTop = 0f;
+            for (float w = 0f; w < 2f; w += Time.unscaledDeltaTime)
+            {
+                if (takeoffAiAt < 0f && (a.Commands.Standard?.AiAction != null || a.Commands.Move?.AiAction != null)) takeoffAiAt = w;
+                float? held = product.OwnedAltitude(a);
+                if (held.HasValue) takeoffTop = Math.Max(takeoffTop, held.Value);
+                else if (takeoffLostAt < 0f && w > .05f) takeoffLostAt = w;
+                yield return null;
+            }
+            landing["aiTookAt"] = takeoffAiAt;
+            landing["lostAt"] = takeoffLostAt;
+            landing["top"] = takeoffTop;
+            landing["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             landing["takeoff"] = launch?.Accepted;
             landing["takeoffText"] = launch?.Text ?? launch?.Refusal;
             landing["height"] = product.OwnedAltitude(a);
