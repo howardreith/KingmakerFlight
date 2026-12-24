@@ -207,19 +207,32 @@ namespace KingmakerFlight.RuntimeHarness
             pause["second"] = second;
             pause["movedWhilePaused"] = (a.Position - pausedAt).magnitude;
             Game.Instance.IsPaused = false;
-            // Judged where the final order ends (afterwards the party AI may take the idle flyer, as it may a walker).
-            float pauseEnd = -1f;
-            for (float w = 0f; w < 20f && pauseEnd < 0f; w += Time.unscaledDeltaTime)
+            // Pro review R24: a click during pause is held and committed after resume. Judged on that order: the cell waits for
+            // its commit, then for its leg to end, and checks that the first order never ran (the flyer never went toward its
+            // point). The game's auto-pause on combat events is resumed, as a player resumes it.
+            int committedAtResume = product.AimOrdersCommitted;
+            Vector3 resumedAt = GroundOf(a);
+            float towardFirst = 0f, pauseEnd = -1f;
+            int commitFrame = -1, legFrames = 0;
+            for (float w = 0f; w < 25f && pauseEnd < 0f; w += Time.unscaledDeltaTime)
             {
                 yield return null;
-                if (product.AimLegCount == 0) pauseEnd = (GroundOf(a) - p2).To2D().magnitude;
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                towardFirst = Math.Max(towardFirst, Vector3.Dot(GroundOf(a) - resumedAt, right));
+                if (commitFrame < 0 && product.AimOrdersCommitted > committedAtResume) commitFrame = Time.frameCount;
+                if (commitFrame >= 0 && product.AimLegCount > 0) legFrames++;
+                if (commitFrame >= 0 && legFrames > 0 && product.AimLegCount == 0) pauseEnd = (GroundOf(a) - p2).To2D().magnitude;
             }
-            pause["restAfterSettle"] = (GroundOf(a) - p2).To2D().magnitude;
-            pause["rest"] = pauseEnd < 0f ? (GroundOf(a) - p2).To2D().magnitude : pauseEnd;
+            pause["committedAfterResume"] = product.AimOrdersCommitted - committedAtResume;
+            pause["legFrames"] = legFrames;
+            pause["towardFirst"] = towardFirst;
+            pause["rest"] = pauseEnd;
             pause["lastOrderAtEnd"] = product.AimLastOrder;
             pause["height"] = product.OwnedAltitude(a);
             Check("realtime pause: a paused order is replaced, nothing moves while paused, and only the final order runs after resume",
-                (float)pause["movedWhilePaused"] < .01f && (float)pause["rest"] < .6f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, pause);
+                (float)pause["movedWhilePaused"] < .01f && (int)first["committed"] == 0 && (int)second["committed"] == 0
+                && (int)pause["committedAfterResume"] == 1 && legFrames > 0 && pauseEnd >= 0f && pauseEnd < .6f && towardFirst < .3f
+                && ((string)pause["lastOrderAtEnd"] ?? "").Contains("arrived") && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f, pause);
 
             // 4 · Two creature rounds: each completed round judged once; the enemy acted.
             Game.Instance.IsPaused = false;
@@ -275,6 +288,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("realtime modes: real time to turn-based and back keeps the flyer airborne at its height", (bool)modes["turnBased"]
                 && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
 
+            // Pro review R24 · the pace measured in game time.
+            yield return PlaytestRealTimePace(a, input, right, record);
+
             // Pro review R13 · the flyer's own attack and spellcast, a Stop, and (by source) a wing hit or the spell ending.
             yield return PlaytestRealTimeMore(a, enemy, input, right, record);
 
@@ -295,6 +311,126 @@ namespace KingmakerFlight.RuntimeHarness
             exit["height"] = product.OwnedAltitude(a);
             Check("realtime exit: combat ending keeps the flyer airborne", !Game.Instance.Player.IsInCombat && ReachedStep(a, .5f), exit);
             evidence.WriteJson("realtime", record);
+        }
+
+        // Pro review R24: the CONTROLS example (2 m ahead and 4 m up, one aimed order) against a level order of the price the
+        // product paced it at, in game seconds from the leg's start to its end, with the pilot on and off; and the movement
+        // agent's speed override as read while the paced move runs.
+        private IEnumerator PlaytestRealTimePace(UnitEntityData a, DestinationSample input, Vector3 right, JObject record)
+        {
+            var pace = new JObject();
+            record["pace"] = pace;
+            ForcedDice.Always = 20;
+            bool measured = true;
+            foreach (bool pilot in new[] { true, false })
+            {
+                product.SetPilot(pilot);
+                var row = new JObject();
+                pace[pilot ? "pilotOn" : "pilotOff"] = row;
+                yield return RealTimeHeight(a, 1.5f);
+                Vector3 start = GroundOf(a);
+                var combined = new JObject();
+                row["combined"] = combined;
+                yield return RealTimeTimedOrder(a, start - right * 2f, 4f, input, combined);
+                string lastPace = (string)product.Optional("LastPace") ?? "";
+                row["lastPace"] = lastPace;
+                float priced = PacePriced(lastPace), fraction = PaceFraction(lastPace);
+                row["priced"] = priced;
+                row["speed"] = a.CurrentSpeedMps;
+                row["expectedOverride"] = a.CurrentSpeedMps * fraction;
+                var level = new JObject();
+                row["level"] = level;
+                Vector3 from = GroundOf(a);
+                if (priced > .5f) yield return RealTimeTimedOrder(a, from + right * priced, 0f, input, level);
+                float sc = (float?)combined["seconds"] ?? -1f, sl = (float?)level["seconds"] ?? -1f;
+                row["ratio"] = sl > 0f ? sc / sl : -1f;
+                bool held = Math.Abs(((float?)combined["overrideWhileMoving"] ?? -1f) - a.CurrentSpeedMps * fraction) < .05f;
+                row["overrideHeld"] = held;
+                measured &= priced > 2.5f && sc > 0f && sl > 0f && Math.Abs(sc / sl - 1f) < .2f && held && (int?)combined["committed"] == 1;
+                yield return RealTimeHeight(a, 1.5f);
+            }
+            product.SetPilot(true);
+            Check("realtime pace: the CONTROLS example (2 m ahead, 4 m up) takes as long in game time as a level order of its price, with the pilot on and off, its paced speed held while it moves",
+                measured, pace);
+        }
+
+        // "2.00 m priced 8.00 m: 0.250 of the speed" (the product's LastPace).
+        private static float PacePriced(string pace)
+        {
+            int i = pace.IndexOf("priced ", StringComparison.Ordinal);
+            if (i < 0) return -1f;
+            string rest = pace.Substring(i + 7);
+            int j = rest.IndexOf(' ');
+            return j > 0 && float.TryParse(rest.Substring(0, j), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : -1f;
+        }
+
+        private static float PaceFraction(string pace)
+        {
+            int i = pace.IndexOf(": ", StringComparison.Ordinal), j = pace.IndexOf(" of the speed", StringComparison.Ordinal);
+            return i >= 0 && j > i && float.TryParse(pace.Substring(i + 2, j - i - 2), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : -1f;
+        }
+
+        // A height order in real time, waited for (the game's auto-pause resumed).
+        private IEnumerator RealTimeHeight(UnitEntityData a, float height)
+        {
+            if (Math.Abs((product.OwnedAltitude(a) ?? -1f) - height) < .03f) yield break;
+            product.TrySetAltitude(a, height);
+            for (float w = 0f; w < 15f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - height) > .02f; w += .1f)
+            {
+                Game.Instance.IsPaused = false;
+                yield return SecondsRealtime(.1f);
+            }
+            yield return SecondsRealtime(.5f);
+        }
+
+        // One order in real time by the destination controls (raised `rise` metres by Ctrl and the pointer when above zero),
+        // timed in game seconds from the leg's first frame to its end; the agent's speed override read while it moves.
+        private IEnumerator RealTimeTimedOrder(UnitEntityData a, Vector3 point, float rise, DestinationSample input, JObject row)
+        {
+            Vector3 floor = point;
+            if (Physics.Raycast(point + Vector3.up * 8f, Vector3.down, out RaycastHit hit, 16f, NativeProbe.GroundMask)) floor = hit.point;
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(floor);
+            input.Ui = false;
+            input.Ground = floor;
+            input.X = screen.x;
+            input.Y = screen.y;
+            yield return Frames(4);
+            if (rise > 0f)
+            {
+                input.Ctrl = true;
+                yield return Frames(3);
+                float pixels = (5f + 60f * rise) * Screen.height / 1080f;
+                for (float moved = 0f; moved < pixels; moved += 8f)
+                {
+                    input.Y += Math.Min(8f, pixels - moved);
+                    yield return null;
+                }
+                yield return Frames(4);
+                row["aimTarget"] = product.AimTarget;
+                input.Ctrl = false;
+                yield return Frames(3);
+            }
+            int committed = product.AimOrdersCommitted;
+            Game.Instance.IsPaused = false;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, floor, 0, false, false);
+            double started = -1, ended = -1;
+            float? overrideSeen = null;
+            for (float w = 0f; w < 30f && ended < 0; w += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                double now = Game.Instance.TimeController.GameTime.TotalSeconds;
+                if (started < 0 && product.AimOrdersCommitted > committed && product.AimLegCount > 0) started = now;
+                if (started >= 0 && !overrideSeen.HasValue && a.View?.AgentASP?.IsReallyMoving == true && now - started > .3)
+                    overrideSeen = a.View.AgentASP.MaxSpeedOverride ?? -1f;
+                if (started >= 0 && product.AimLegCount == 0) ended = now;
+            }
+            row["committed"] = product.AimOrdersCommitted - committed;
+            row["seconds"] = started >= 0 && ended >= 0 ? (float)(ended - started) : -1f;
+            row["overrideWhileMoving"] = overrideSeen;
+            row["rest"] = (GroundOf(a) - floor).To2D().magnitude;
+            row["height"] = product.OwnedAltitude(a);
+            row["lastOrder"] = product.AimLastOrder;
         }
 
         private IEnumerator PlaytestRealTimeClick(UnitEntityData a, Vector3 point, JObject row, DestinationSample input)

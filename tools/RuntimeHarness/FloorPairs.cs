@@ -118,7 +118,10 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                 }
                 else Check("floor: sky strip", false, new JObject());
-                if (!guarded) yield return MatchedLegs(a, "seam", start, target.Value);
+                // The seam strip crosses two navmesh pieces: the game's own walk there bends off the straight line by about
+                // 0.2 m with nothing owned (forced paths apply in turn-based combat only), so the flyer is judged against the
+                // walker's own path across it, not an absolute 5 cm (Pro review R22).
+                if (!guarded) yield return MatchedLegs(a, "seam", start, target.Value, .3f);
                 yield break;
             }
 
@@ -137,6 +140,11 @@ namespace KingmakerFlight.RuntimeHarness
             }
             else
             {
+                // Under the floor above, 5 m and 9 m are refused since Sprint 12 (a different floor; r01-floor-guard asserts the
+                // refusal): the legs fly at the highest height that fits here instead (Pro review R22).
+                float fit = high;
+                yield return FitHeight(a, start, high, h => fit = h);
+                high = fit;
                 // Each release precedes the next reset. Only the final
                 // independent flight receives an induced placement.
                 if (id == "TR2") yield return FloorLeg(a, id + "-idle", start, start, high);
@@ -198,7 +206,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             float miss = (a.Position - target).To2D().magnitude;
             Check("floor: TR2-ground", grounded && (before - from).To2D().magnitude < 0.05f && (target - raw).To2D().magnitude < 0.05f
-                && move.IsFinished && miss <= 0.05f && (a.View.transform.position - target).To2D().magnitude <= 0.05f,
+                && move.IsFinished && miss <= WalkMissMetres && (a.View.transform.position - target).To2D().magnitude <= WalkMissMetres,
                 new JObject { ["start"] = NativeProbe.V(before), ["target"] = NativeProbe.V(target), ["miss"] = miss,
                     ["grounded"] = grounded, ["finished"] = move.IsFinished, ["samples"] = samples, ["end"] = NativeProbe.V(a.Position) });
         }
@@ -410,17 +418,30 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.8f);
             var edit = new JObject { ["initial"] = product.AimLabel, ["position"] = NativeProbe.V(a.Position) };
             bool lowShown = low == null && product.AimAllowed && product.AimPreviewDrawn && product.AimSequenceName == "MoveOnly";
-            input.Ctrl = true;
-            input.Wheel = 5;
+            // Pro review R22: the height drawn up by Ctrl and the pointer (0.1.5 gave the wheel back to the camera), 5 m worth of
+            // the gesture under the floor above: Sprint 16 stops the drag at the highest height that fits here, labelled
+            // quietly (the indoor limit, or ground only where no hover fits), instead of drawing a refused 5.5 m. Escape then
+            // leaves without an order.
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(end);
+            input.X = screen.x;
+            input.Y = screen.y;
             yield return Frames(3);
+            input.Ctrl = true;
+            yield return Frames(3);
+            float pixels = (5f + 60f * 5f) * Screen.height / 1080f;
+            for (float moved = 0f; moved < pixels; moved += 8f)
+            {
+                input.Y += Math.Min(8f, pixels - moved);
+                yield return null;
+            }
+            yield return Frames(6);
             input.Ctrl = false;
             yield return Seconds(0.6f);
             edit["high"] = product.AimLabel;
             edit["target"] = product.AimTarget;
-            bool refused = product.AimTarget >= 5f && product.AimDrawnRefused && !product.AimAllowed
-                && (product.AimLabel ?? "").Contains("floor");
-            input.Mouse = true;
-            yield return Seconds(1f);
+            string label = product.AimLabel ?? "";
+            bool refused = product.AimTarget < 5f && !product.AimDrawnRefused
+                && (label.Contains("indoor limit") || label.Contains("overhead") || label.Contains("ground only"));
             input.Escape = true;
             yield return Frames(5);
             input.Ui = true;
@@ -430,7 +451,7 @@ namespace KingmakerFlight.RuntimeHarness
             edit["clicks"] = input.ClicksSent;
             edit["after"] = NativeProbe.V(a.Position);
             edit["released"] = !product.AimCapturing && !product.AimCommitPending && !product.AimDescentPending;
-            Check("floor aimed: VT6", lowShown && refused && input.ClicksSent == 1 && (bool)edit["released"]
+            Check("floor aimed: VT6", lowShown && refused && input.ClicksSent == 0 && (bool)edit["released"]
                 && (int)edit["orders"] == 0 && (int)edit["rolls"] == 0 && ReachedStep(a, 0.5f)
                 && (a.Position - start).To2D().magnitude < 0.01f && !a.View.MovementAgent.IsReallyMoving, edit);
             AimInjector.Destination = null;
@@ -440,12 +461,18 @@ namespace KingmakerFlight.RuntimeHarness
             bool hit = Physics.SphereCast(p + Vector3.up * (r + 0.3f), r, Vector3.down, out RaycastHit rim, r + 0.5f,
                 NativeProbe.GroundMask, QueryTriggerInteraction.Ignore);
             string landing = product.Command(a, "land");
+            // Landing is a timed order (since Sprint 12): waited for, up to 4 s.
+            for (float w = 0f; w < 4f && product.OwnedAltitude(a).HasValue; w += .1f) yield return Seconds(.1f);
             yield return Frames(6);
             Check("floor: ridge landing", hit && !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f)
                 && (a.Position - start).magnitude <= 0.05f && (a.View.transform.position - start).magnitude <= 0.05f,
                 new JObject { ["landing"] = landing, ["radius"] = r, ["lift"] = 0.3f - rim.distance,
                     ["up"] = rim.normal.y, ["floor"] = NativeProbe.V(start), ["position"] = NativeProbe.V(a.Position) });
         }
+
+        // Pro review R22: where the game's own walk on the ground ends (no flight involved, approach radius 0.3 m): 0.031-0.085 m
+        // from its target in Sprints 12 to 16. The 0.05 m once used passed only by chance.
+        private const float WalkMissMetres = 0.12f;
 
         private static Vector3? LowRoute(Vector3 start)
         {
@@ -473,23 +500,52 @@ namespace KingmakerFlight.RuntimeHarness
             return null;
         }
 
-        private IEnumerator MatchedLegs(UnitEntityData a, string name, Vector3 start, Vector3 end)
+        private IEnumerator MatchedLegs(UnitEntityData a, string name, Vector3 start, Vector3 end, float walkMiss = 0.05f)
         {
             var ground = new JObject();
             var air = new JObject();
-            yield return FloorLeg(a, name + "-ground", start, end, 0f, report: ground);
-            yield return FloorLeg(a, name + "-air", start, end, 9f, report: air);
+            yield return FloorLeg(a, name + "-ground", start, end, 0f, report: ground, missTolerance: walkMiss);
+            yield return FloorLeg(a, name + "-air", start, end, 9f, report: air, missTolerance: walkMiss);
+            // The flyer's path is the walker's: the same start, heading and speed, and (where the walk itself bends) the same
+            // miss and drift within 0.1 m; elsewhere both within 0.2 m of the straight line.
+            bool sameWalk = walkMiss > 0.05f
+                ? Mathf.Abs((float)ground["miss"] - (float)air["miss"]) < 0.1f && Mathf.Abs((float)ground["drift"] - (float)air["drift"]) < 0.1f
+                : (float)ground["drift"] < 0.2f && (float)air["drift"] < 0.2f;
             Check("floor pair: " + name, (bool?)ground["completed"] == true && (bool?)air["completed"] == true
                 && Near((float)ground["heading"], (float)air["heading"], 0.001f)
                 && Near((float)ground["speed"], (float)air["speed"], 0.001f)
                 && Mathf.Abs((float)ground["x0"] - (float)air["x0"]) < 0.002f
                 && Mathf.Abs((float)ground["z0"] - (float)air["z0"]) < 0.002f
-                && (float)ground["drift"] < 0.2f && (float)air["drift"] < 0.2f,
+                && sameWalk,
                 new JObject { ["start"] = NativeProbe.V(start), ["target"] = NativeProbe.V(end) });
         }
 
+        // The highest height (in 0.5 m steps from `high`) a takeoff here is accepted at, the flyer landed again after.
+        private IEnumerator FitHeight(UnitEntityData a, Vector3 start, float high, Action<float> found)
+        {
+            a.Commands.InterruptAll();
+            LandIfHeld(a);
+            a.Position = start;
+            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], "fit");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            Game.Instance.IsPaused = false;
+            yield return Seconds(0.6f);
+            float h = high;
+            for (; h > 0.5f; h -= 0.5f)
+            {
+                if (product.TryTakeOff(a, h) == null) break;
+                yield return Frames(2);
+            }
+            h = Math.Max(0.5f, h);
+            for (float w = 0f; w < 6f && !ReachedStep(a, h); w += .1f) yield return Seconds(.1f);
+            LandIfHeld(a);
+            for (float w = 0f; w < 4f && product.OwnedAltitude(a).HasValue; w += .1f) yield return Seconds(.1f);
+            yield return Seconds(0.5f);
+            found(h);
+        }
+
         private IEnumerator FloorLeg(UnitEntityData a, string name, Vector3 start, Vector3 target, float height,
-            bool induced = false, bool walkAway = false, JObject report = null, bool nativeWalk = false)
+            bool induced = false, bool walkAway = false, JObject report = null, bool nativeWalk = false, float missTolerance = 0.05f)
         {
             bool walk = (target - start).To2D().magnitude > 1.9f;
             var data = report ?? new JObject();
@@ -605,8 +661,8 @@ namespace KingmakerFlight.RuntimeHarness
             float travel = (a.Position - before).To2D().magnitude;
             bool Saw(string writer, string kind) => trace.Any(t => (string)t["writer"] == writer && (string)t["cast"] == kind
                 && (bool)t["hit"] && (int)t["mask"] == NativeProbe.GroundMask);
-            bool completed = seen && miss <= 0.05f && (height == 0f || Saw("place", "ray"))
-                && (!walk || (movingFrames >= 2 && Near(travel, 2f, 0.05f) && Saw("move", "ray") && Saw("move", "sphere")));
+            bool completed = seen && miss <= missTolerance && (height == 0f || Saw("place", "ray"))
+                && (!walk || (movingFrames >= 2 && Near(travel, 2f, Math.Max(0.05f, missTolerance)) && Saw("move", "ray") && Saw("move", "sphere")));
             data["completed"] = completed;
             data["miss"] = miss;
             data["distance"] = travel;
@@ -676,7 +732,8 @@ namespace KingmakerFlight.RuntimeHarness
                 Sample("walkAway", 0f);
                 valid &= (bool)data["groundedBeforeWalk"] && (bool)data["finished"] && (float)data["viewMiss"] <= 0.05f;
                 data["walkBackMiss"] = (a.Position - start).To2D().magnitude;
-                valid &= (float)data["walkBackMiss"] <= 0.05f;
+                // As near as the game's own walk gets (TR2-ground: 0.03-0.09 m with nothing owned; its approach radius is 0.3 m).
+                valid &= (float)data["walkBackMiss"] <= WalkMissMetres;
             }
             else valid &= !walkAway;
             if (film != null)
@@ -690,7 +747,7 @@ namespace KingmakerFlight.RuntimeHarness
             data["peak"] = peak;
             data["valid"] = valid;
             evidence.WriteJson("floor-" + name + ".json", data);
-            Check("floor: " + name, valid && completed && peak <= 0.05f && (bool)data["released"]
+            Check("floor: " + name, valid && completed && peak <= Math.Max(0.05f, missTolerance) && (bool)data["released"]
                 && (height == 0f || (bool?)data["land"] == true)
                 && (!name.StartsWith("sky-", StringComparison.Ordinal) || footprint <= 0.05f), data);
         }

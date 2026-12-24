@@ -3,6 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.View;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
@@ -157,6 +164,74 @@ namespace KingmakerFlight.RuntimeHarness
                 product.AimOrdersCommitted == orders + 1 && (float)tavern["doorRest"] < .6f
                 && (product.OwnedAltitude(a).HasValue || ((string)tavern["landWalk"] == "done" && LandedState(a))), tavern);
             AimInjector.Destination = null;
+            yield return PlaytestCeilingTeleport(a, beyond, capped, tavern);
+        }
+
+        // Pro review R14/R23 · Dimension Door pinned well above the tavern's ceiling, by a raw Ctrl press and upward mouse
+        // motion in the game's point targeting: the arrival is lowered to the indoor limit there (the headroom settlement).
+        private IEnumerator PlaytestCeilingTeleport(UnitEntityData a, Vector3 here, float capped, JObject tavern)
+        {
+            var ceiling = new JObject();
+            tavern["ceilingTeleport"] = ceiling;
+            if (!product.OwnedAltitude(a).HasValue)
+            {
+                var up = Outcome(a, "ascend");
+                for (float w = 0f; w < 4f && up.Accepted && !ReachedStep(a, .5f); w += .1f) yield return Seconds(.1f);
+            }
+            var door = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintAbility>()
+                .Where(x => x.GetComponent<AbilityCustomDimensionDoor>() != null)
+                .OrderBy(x => x.name == "DimensionDoorCasterOnly" ? 0 : x.name == "DimensionDoor" ? 1 : 2).FirstOrDefault();
+            var doorFact = door == null ? null : a.Descriptor.AddFact(door) as Ability;
+            var counter = new CastCounter { Caster = a };
+            EventBus.Subscribe(counter);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("ceiling teleport", () =>
+            {
+                EventBus.Unsubscribe(counter);
+                product.ClearRawInput();
+                try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { }
+            }));
+            // A floor point 2 m from the flyer in the same room (walkable, nothing between at chest height).
+            Vector3 from = GroundOf(a);
+            Vector3? target = null;
+            for (int k = 0; k < 16 && !target.HasValue; k++)
+            {
+                Vector3 probe = from + Quaternion.Euler(0f, k * 22.5f, 0f) * Vector3.forward * 2f;
+                if (!Beneath(probe + Vector3.up * .5f, from.y, out RaycastHit hit)) continue;
+                var node = ObstacleAnalyzer.GetNearestNode(hit.point);
+                if (node.node == null || !node.node.Walkable || (node.clampedPosition - hit.point).magnitude > .2f || Mathf.Abs(hit.point.y - from.y) > .3f) continue;
+                if (Physics.Linecast(from + Vector3.up * 1f, hit.point + Vector3.up * 1f, NativeProbe.GroundMask)) continue;
+                target = hit.point;
+            }
+            ceiling["found"] = target.HasValue && doorFact != null;
+            if (!target.HasValue || doorFact == null || !product.OwnedAltitude(a).HasValue)
+            {
+                Check("indoor teleport: Dimension Door pinned above the tavern's ceiling arrives lowered to the indoor limit there", false, ceiling);
+                yield break;
+            }
+            Focus(a);
+            yield return Frames(4);
+            var handler = Game.Instance.SelectedAbilityHandler;
+            int lowered = (int?)product.Optional("RelocationsLowered") ?? 0, casts = counter.Casts;
+            handler.SetAbility(doorFact.Data);
+            yield return RawTeleportPin(target.Value, 240f, ceiling);
+            float pin = PinHeight((string)ceiling["pinnedState"]) ?? -1f;
+            ceiling["clicked"] = RawTeleportClick(handler, ceiling);
+            yield return Frames(2);
+            product.ClearRawInput();
+            for (float w = 0f; w < 6f && counter.Casts == casts; w += .1f) yield return Seconds(.1f);
+            yield return Seconds(2f);
+            ceiling["pin"] = pin;
+            ceiling["capped"] = capped;
+            ceiling["casts"] = counter.Casts - casts;
+            ceiling["offset"] = (a.Position - target.Value).To2D().magnitude;
+            ceiling["owned"] = product.OwnedAltitude(a);
+            ceiling["lowered"] = ((int?)product.Optional("RelocationsLowered") ?? 0) - lowered;
+            ceiling["lastTeleport"] = (string)product.Optional("LastTeleport");
+            ceiling["message"] = product.PlayerMessage;
+            float owned = product.OwnedAltitude(a) ?? -1f;
+            Check("indoor teleport: Dimension Door pinned above the tavern's ceiling arrives lowered to the indoor limit there",
+                (int)ceiling["casts"] == 1 && (float)ceiling["offset"] < 1.5f && pin > capped + .5f && (int)ceiling["lowered"] == 1
+                && owned >= .5f - .01f && owned <= capped + .05f, ceiling);
         }
 
         private IEnumerator PlaytestArch(UnitEntityData a, UnitEntityData b, JObject record)

@@ -107,109 +107,178 @@ namespace KingmakerFlight.RuntimeHarness
             after["moved"] = (a.Position - start).To2D().magnitude;
             Check("teleport next: a legal height order works after the relocation", string.IsNullOrEmpty((string)after["order"]) && ReachedStep(a, 2.5f), after);
 
-            // Pro review R16 · the game's own point targeting with the arrival height pinned (Ctrl+wheel, then an exact pin).
+            // Pro review R23 · the arrival height chosen as a player does: the game's own point targeting, a raw Ctrl press over
+            // the floor point, vertical mouse motion, and the game's click where the pointer ended. No injected floor point,
+            // wheel or height setter: Flight's own input path (raw keys and pointer, the frame's input, the destination input
+            // gated off in ability targeting, the teleport gesture) reads it.
             var handler = Game.Instance.SelectedAbilityHandler;
-            var input = new DestinationSample();
-            StartInjector();
-            AimInjector.Destination = input;
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("teleport aim", () => { AimInjector.Destination = null; try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { } }));
+            AimInjector.Destination = null;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("teleport aim", () => { product.ClearRawInput(); try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { } }));
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             Vector3 pinPoint = GroundOf(a) + right * 5f;
             pinPoint.y = FloorAt(pinPoint, GroundOf(a).y);
-            var pinned = new JObject { ["case"] = "pinned height" };
+            var pinned = new JObject { ["case"] = "pinned height by Ctrl and the mouse" };
             record["pinned"] = pinned;
-            yield return PlaytestAimTeleport(input, handler, fact.Data, pinPoint);
-            pinned["before"] = product.TeleportAimState;
-            input.Ctrl = true;
-            input.Wheel = 2;
-            yield return Frames(3);
-            input.Wheel = 0;
-            input.Ctrl = false;
-            yield return Frames(2);
-            pinned["afterWheel"] = product.TeleportAimState;
-            product.SetTeleportAimHeight(3.5f);
-            yield return Frames(3);
-            pinned["pinned"] = product.TeleportAimState;
+            int injectedBefore = product.AimInjectedFrames;
+            int rawBefore = (int?)product.Optional("RawInputFrames") ?? 0;
+            float startHeight = product.OwnedAltitude(a) ?? -1f;
+            handler.SetAbility(fact.Data);
+            yield return RawTeleportPin(pinPoint, 90f, pinned);
+            float chosen = PinHeight((string)pinned["pinnedState"]) ?? -1f;
             int arrivals = (int?)product.Optional("TeleportArrivals") ?? 0;
+            int clicksPinned = (int?)product.Optional("TeleportClicksPinned") ?? 0;
             int casts = counter.Casts;
-            pinned["clicked"] = handler.OnClick(null, pinPoint, 0, false, false);
+            pinned["clicked"] = RawTeleportClick(handler, pinned);
+            yield return Frames(2);
+            product.ClearRawInput();
             // The teleport's clip: the pinned cast and the arrival at its height.
             var teleportClip = new ClipRecorder(720, .8f);
             yield return teleportClip.Record(6f, 3);
             pinned["clipBytes"] = teleportClip.Save(System.IO.Path.Combine(evidence.Directory, "clips", "teleport.gif"));
             for (float w = 0f; w < 4f && counter.Casts == casts; w += .1f) yield return Seconds(.1f);
             yield return Seconds(1f);
+            pinned["start"] = startHeight;
+            pinned["chosen"] = chosen;
             pinned["casts"] = counter.Casts - casts;
             pinned["arrivals"] = ((int?)product.Optional("TeleportArrivals") ?? 0) - arrivals;
+            pinned["clicksPinned"] = ((int?)product.Optional("TeleportClicksPinned") ?? 0) - clicksPinned;
+            pinned["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
+            pinned["rawFrames"] = ((int?)product.Optional("RawInputFrames") ?? 0) - rawBefore;
             pinned["owned"] = product.OwnedAltitude(a);
             pinned["offset"] = (a.Position - pinPoint).To2D().magnitude;
             pinned["lastTeleport"] = (string)product.Optional("LastTeleport");
-            float? wheelBefore = PinHeight((string)pinned["before"]), wheelAfter = PinHeight((string)pinned["afterWheel"]);
-            Check("teleport pinned: point targeting takes Ctrl+wheel as the arrival height, and the cast arrives at the pinned 3.5 m",
-                wheelBefore.HasValue && wheelAfter.HasValue && Math.Abs(wheelAfter.Value - wheelBefore.Value - .5f) < .01f
-                && (int)pinned["casts"] == 1 && (int)pinned["arrivals"] == 1 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 3.5f) < .03f
-                && (float)pinned["offset"] < 1.5f, pinned);
+            Check("teleport pinned: a raw Ctrl press over a floor point and upward mouse motion raise the arrival height; the game's click where the pointer ended casts at the pinned point and arrives at the chosen height",
+                ((string)pinned["pinnedState"] ?? "").EndsWith("|pinned") && chosen > startHeight + 1f
+                && (float?)pinned["pointerFloorOff"] > 1.5f && (int)pinned["clicksPinned"] == 1 && (int)pinned["casts"] == 1 && (int)pinned["arrivals"] == 1
+                && Math.Abs((product.OwnedAltitude(a) ?? -1f) - chosen) < .03f && (float)pinned["offset"] < 1.5f
+                && (int)pinned["injectedFrames"] == 0 && (int)pinned["rawFrames"] > 0, pinned);
 
             // Escape ends the targeting and the pin with it: nothing is cast.
             var escape = new JObject();
             record["escape"] = escape;
             Vector3 escapePoint = GroundOf(a) - right * 4f;
             escapePoint.y = FloorAt(escapePoint, GroundOf(a).y);
-            yield return PlaytestAimTeleport(input, handler, fact.Data, escapePoint);
-            product.SetTeleportAimHeight(5f);
-            yield return Frames(3);
+            handler.SetAbility(fact.Data);
+            yield return RawTeleportPin(escapePoint, 60f, escape);
             escape["during"] = product.TeleportAimState;
             casts = counter.Casts;
             handler.DropAbility(); // what the game's Escape does in point targeting
             yield return Frames(4);
+            product.ClearRawInput();
             escape["after"] = product.TeleportAimState;
             yield return Seconds(1f);
             escape["casts"] = counter.Casts - casts;
-            Check("teleport escape: leaving the targeting clears the pin and casts nothing", (string)escape["during"] != null
+            Check("teleport escape: leaving the targeting clears the pin and casts nothing", ((string)escape["during"] ?? "").EndsWith("|pinned")
                 && (string)escape["after"] == null && (int)escape["casts"] == 0, escape);
 
-            // The pinned point stays within range in three dimensions: near the range limit, the highest pin is lowered.
+            // The pinned point stays within range in three dimensions: just inside the range on the floor, where a pin pushed
+            // to the top must be lowered to the height that keeps the aerial point within range.
             var reach = new JObject();
             record["reach"] = reach;
             float range = fact.Data.GetVisualDistance();
-            Vector3 edgePoint = GroundOf(a) + forward * Math.Max(1f, range - .5f);
+            Vector3 edgePoint = GroundOf(a) + forward * Math.Max(1f, range - .15f);
             edgePoint.y = FloorAt(edgePoint, GroundOf(a).y);
+            float flatToEdge = (edgePoint - a.Position).To2D().magnitude;
+            float expected = flatToEdge < range ? a.Position.y + Mathf.Sqrt(range * range - flatToEdge * flatToEdge) - edgePoint.y : float.PositiveInfinity;
             reach["range"] = range;
-            yield return PlaytestAimTeleport(input, handler, fact.Data, edgePoint);
-            product.SetTeleportAimHeight(9f);
-            yield return Frames(3);
+            reach["flat"] = flatToEdge;
+            reach["expected"] = expected;
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(edgePoint);
+            yield return Frames(4);
+            handler.SetAbility(fact.Data);
+            yield return RawTeleportPin(edgePoint, 600f, reach);
             reach["state"] = product.TeleportAimState;
             handler.DropAbility();
             yield return Frames(2);
+            product.ClearRawInput();
+            Focus(a);
             string[] parts = ((string)reach["state"] ?? "").Split('|');
             float shown = parts.Length >= 5 && float.TryParse(parts[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float d) ? d : 99f;
+            float lowered = PinHeight((string)reach["state"]) ?? 99f;
             reach["distance3d"] = shown;
-            Check("teleport range: near the range limit the highest pin is lowered so the aerial point stays within range in 3D",
-                PinHeight((string)reach["state"]) < 9f && shown <= range + .05f, reach);
+            reach["height"] = lowered;
+            Check("teleport range: just inside the range, a pin pushed to the top is lowered to the height that keeps the aerial point within range in 3D",
+                expected < 8.5f && Math.Abs(lowered - expected) < .05f && shown <= range + .05f, reach);
 
-            // Shift (the Teleportation school's blink) by its blueprint and rank variants, and Dimension Door's party form.
+            // Shift (Pro review R23): its blueprint, its resource granted, cast through the game's point targeting at a point
+            // within its range (a higher floor where one is in reach): one swift action, one charge, the height kept.
             var shift = new JObject();
             record["shift"] = shift;
             var shiftBlueprint = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(ShiftGuid);
             shift["found"] = shiftBlueprint?.name;
-            shift["components"] = shiftBlueprint == null ? null : new JArray(shiftBlueprint.ComponentsArray.Select(c => c?.GetType().Name).Cast<object>().ToArray());
-            shift["variants"] = new JArray(ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintAbility>()
-                .Where(x => x.name.IndexOf("Shift", StringComparison.OrdinalIgnoreCase) >= 0 && x.name.IndexOf("Shifter", StringComparison.OrdinalIgnoreCase) < 0)
-                .Select(x => x.name + " " + x.AssetGuid + (x.GetComponent<AbilityCustomDimensionDoor>() != null ? " (Dimension Door logic)" : "")).Cast<object>().ToArray());
-            var shiftFact = shiftBlueprint == null ? null : a.Descriptor.AddFact(shiftBlueprint) as Ability;
+            shift["applicable"] = shiftBlueprint != null;
             bool shiftVerified = shiftBlueprint?.GetComponent<AbilityCustomDimensionDoor>() != null;
             shift["verified"] = shiftVerified;
+            var shiftFact = shiftBlueprint == null ? null : a.Descriptor.AddFact(shiftBlueprint) as Ability;
             if (shiftFact != null && shiftVerified)
             {
-                Vector3 shiftPoint = GroundOf(a) + forward * 4f;
-                shiftPoint.y = FloorAt(shiftPoint, GroundOf(a).y);
-                float h = product.OwnedAltitude(a) ?? -1f;
-                yield return PlaytestBlink(a, shiftFact.Data, shiftPoint, counter, shift);
-                shift["kept"] = h;
+                var resource = shiftBlueprint.GetComponent<AbilityResourceLogic>()?.RequiredResource;
+                shift["resource"] = resource?.name;
+                if (resource != null)
+                {
+                    a.Descriptor.Resources.Add(resource, true);
+                    shift["resourceBefore"] = a.Descriptor.Resources.GetResourceAmount(resource);
+                }
+                shift["actionType"] = shiftBlueprint.ActionType.ToString();
+                float shiftRange = shiftFact.Data.GetVisualDistance();
+                shift["range"] = shiftRange;
+                Vector3 floorHere = GroundOf(a);
+                Vector3? higher = null;
+                for (float ring = 1f; ring <= shiftRange - .3f && !higher.HasValue; ring += .5f)
+                    for (int k = 0; k < 24 && !higher.HasValue; k++)
+                    {
+                        Vector3 probe = floorHere + Quaternion.Euler(0f, k * 15f, 0f) * Vector3.forward * ring;
+                        if (!Physics.Raycast(probe + Vector3.up * 8f, Vector3.down, out RaycastHit hit, 20f, NativeProbe.GroundMask)) continue;
+                        var node = ObstacleAnalyzer.GetNearestNode(hit.point);
+                        if (hit.point.y - floorHere.y >= .3f && node.node != null && node.node.Walkable && (node.clampedPosition - hit.point).magnitude < .2f) higher = hit.point;
+                    }
+                Vector3 shiftPoint = higher ?? floorHere + forward * Math.Max(1f, Math.Min(4f, shiftRange - .5f));
+                if (!higher.HasValue) shiftPoint.y = FloorAt(shiftPoint, floorHere.y);
+                shift["higherFloor"] = higher.HasValue;
+                shift["floorDelta"] = shiftPoint.y - floorHere.y;
+                float kept = product.OwnedAltitude(a) ?? -1f;
+                shift["kept"] = kept;
+                int shiftCasts = counter.Casts;
+                handler.SetAbility(shiftFact.Data);
+                yield return RawTeleportPin(shiftPoint, 0f, shift);
+                shift["clicked"] = RawTeleportClick(handler, shift);
+                yield return Frames(2);
+                product.ClearRawInput();
+                for (float w = 0f; w < 6f && counter.Casts == shiftCasts; w += .1f) yield return Seconds(.1f);
+                yield return Seconds(2f);
+                Vector3 at = a.Position;
+                float floorThere = Physics.Raycast(at + Vector3.up * .3f, Vector3.down, out RaycastHit below, 30f, NativeProbe.GroundMask) ? below.point.y : float.NaN;
+                shift["casts"] = counter.Casts - shiftCasts;
+                shift["offset"] = (at - shiftPoint).To2D().magnitude;
+                shift["owned"] = product.OwnedAltitude(a);
+                shift["aboveFloor"] = at.y - floorThere;
+                if (resource != null) shift["resourceAfter"] = a.Descriptor.Resources.GetResourceAmount(resource);
+                shift["message"] = product.PlayerMessage;
             }
-            // Verified by blueprint: absent from this library (recorded, the check says so), or the game's Dimension Door logic.
-            Check("teleport shift: Shift's blueprint is looked up; where present it is the game's Dimension Door logic and a flyer's Shift keeps its height",
-                shiftBlueprint == null || (shiftVerified && shiftFact != null && PlaytestArrived(shift, (float?)shift["kept"] ?? -1f)), shift);
+            Check("teleport shift: Shift with its resource, cast through the game's point targeting, takes one swift action and one charge and keeps the flyer's height at the destination (not applicable where its blueprint is absent)",
+                shiftBlueprint == null || (shiftVerified && shiftFact != null && (string)shift["actionType"] == "Swift" && (int?)shift["casts"] == 1
+                    && ((int?)shift["resourceBefore"] ?? 0) - ((int?)shift["resourceAfter"] ?? 0) == 1 && ((float?)shift["offset"] ?? 9f) < 1.5f
+                    && Math.Abs(((float?)shift["owned"] ?? -1f) - (float)shift["kept"]) < .03f && Math.Abs(((float?)shift["aboveFloor"] ?? -1f) - (float)shift["kept"]) < .1f), shift);
+
+            // A scripted placement is the game's own (Pro review R15/R23): the flyer put 3 m away on its floor by script, with no
+            // teleport, is not followed as one (no relocation, no headroom settlement, no pinned arrival).
+            var scripted = new JObject();
+            record["scripted"] = scripted;
+            yield return Seconds(6.5f); // past the Shift's own teleport window (six game seconds)
+            int relocations0 = (int?)product.Optional("Relocations") ?? 0, arrivals0 = (int?)product.Optional("TeleportArrivals") ?? 0;
+            float scriptedHeight = product.OwnedAltitude(a) ?? -1f;
+            Vector3 placedFrom = a.Position;
+            a.Position = a.Position + right * 3f;
+            yield return Seconds(1.5f);
+            scripted["moved"] = (a.Position - placedFrom).To2D().magnitude;
+            scripted["relocations"] = ((int?)product.Optional("Relocations") ?? 0) - relocations0;
+            scripted["arrivals"] = ((int?)product.Optional("TeleportArrivals") ?? 0) - arrivals0;
+            scripted["before"] = scriptedHeight;
+            scripted["owned"] = product.OwnedAltitude(a);
+            Check("teleport control: a scripted placement of the flyer (no teleport) is not followed as a teleport",
+                (float)scripted["moved"] > 2f && (int)scripted["relocations"] == 0 && (int)scripted["arrivals"] == 0, scripted);
+            a.Position = placedFrom;
+            yield return Seconds(1f);
 
             // The party form on the Wings variant only (the companion is granted Wings; the spell variant's source watch
             // allows no Wings grant).
@@ -253,19 +322,74 @@ namespace KingmakerFlight.RuntimeHarness
         // The Teleportation school's Shift (Pro review R16).
         private const string ShiftGuid = "a3c404bd6b1d42528dc2d731bb49afe6";
 
-        // The game's point targeting for the ability, its pointer injected over the target point.
-        private IEnumerator PlaytestAimTeleport(DestinationSample input, Kingmaker.Controllers.Clicks.Handlers.ClickWithSelectedAbilityHandler handler, AbilityData ability, Vector3 point)
+        // A raw Ctrl press over the floor point and `risePixels` of upward mouse motion with Ctrl held (10 px a frame; at the
+        // screen's top edge, where the gesture keeps rising with time, held until the height stops changing). Ctrl stays
+        // held. No rise: the pointer only rests over the point.
+        private IEnumerator RawTeleportPin(Vector3 floor, float risePixels, JObject row)
         {
-            Vector3 screen = Game.GetCamera().WorldToScreenPoint(point);
-            input.Ui = false;
-            input.Ground = point;
-            input.X = screen.x;
-            input.Y = screen.y;
-            handler.SetAbility(ability);
-            yield return Frames(4);
+            Vector3 s = Game.GetCamera().WorldToScreenPoint(floor);
+            row["screen"] = new JArray(s.x, s.y, s.z);
+            row["screenHeight"] = Screen.height;
+            int ctrl = (int)KeyCode.LeftControl;
+            product.SetRawInput(s.x, s.y, new int[0], new int[0], false, false, true);
+            yield return Frames(3);
+            row["underPointer"] = product.TeleportAimState;
+            float y = s.y;
+            if (risePixels > 0f)
+            {
+                product.SetRawInput(s.x, s.y, new[] { ctrl }, new[] { ctrl }, false, false, true);
+                yield return Frames(2);
+                float top = Screen.height - 1f;
+                for (float moved = 0f; moved < risePixels && y < top; moved += 10f)
+                {
+                    y = Math.Min(top, y + 10f);
+                    product.SetRawInput(s.x, y, new[] { ctrl }, new int[0], false, false, true);
+                    yield return null;
+                }
+                if (y >= top)
+                {
+                    float? last = null;
+                    for (float w = 0f; w < 8f; w += .25f)
+                    {
+                        yield return SecondsRealtime(.25f);
+                        float? h = PinHeight(product.TeleportAimState);
+                        if (h == last) break;
+                        last = h;
+                    }
+                }
+                yield return Frames(3);
+            }
+            row["pinnedState"] = product.TeleportAimState;
+            row["endPointer"] = new JArray(s.x, y);
         }
 
-        // The height of a pin state "caster|height|point|range|distance", or null.
+        // The game's click for the pointer where it ended: its own hit test there, then its ability handler with that object
+        // and point (what the game's pointer controller does with a click).
+        private bool RawTeleportClick(Kingmaker.Controllers.Clicks.Handlers.ClickWithSelectedAbilityHandler handler, JObject row)
+        {
+            var end = (JArray)row["endPointer"];
+            var pointer = new Vector2((float)end[0], (float)end[1]);
+            Game.Instance.ClickEventsController.SelectClickObject(pointer, out GameObject obj, out Vector3 at, out var hitHandler);
+            row["pointerFloor"] = new JArray(at.x, at.y, at.z);
+            row["pointerHandler"] = hitHandler?.GetType().Name;
+            Vector3? pin = PinPoint((string)row["pinnedState"]);
+            row["pointerFloorOff"] = pin.HasValue ? (at - pin.Value).To2D().magnitude : -1f;
+            return handler.OnClick(obj, at, 0, false, false);
+        }
+
+        // The floor point of a pin state "caster|height|(x, y, z)|range|distance|mode", or null.
+        private static Vector3? PinPoint(string state)
+        {
+            string[] parts = (state ?? "").Split('|');
+            if (parts.Length < 3) return null;
+            string[] xyz = parts[2].Trim('(', ')', ' ').Split(',');
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            return xyz.Length == 3 && float.TryParse(xyz[0], System.Globalization.NumberStyles.Float, c, out float x)
+                && float.TryParse(xyz[1], System.Globalization.NumberStyles.Float, c, out float y)
+                && float.TryParse(xyz[2], System.Globalization.NumberStyles.Float, c, out float z) ? new Vector3(x, y, z) : (Vector3?)null;
+        }
+
+        // The height of a pin state "caster|height|point|range|distance|mode", or null.
         private static float? PinHeight(string state)
         {
             string[] parts = (state ?? "").Split('|');

@@ -331,10 +331,14 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Sprint 16: a property an earlier product may not have (the comparison build reports null, never throws).</summary>
         public object Optional(string name) => api.GetProperty(name)?.GetValue(null, null);
 
-        /// <summary>Sprint 16 continuation (R16): the teleport height pin as drawn, and the lab's way to set it.</summary>
+        /// <summary>Sprint 16 continuation (R16, R23): the teleport height pin as drawn.</summary>
         public string TeleportAimState => (string)Optional("TeleportAimState");
 
-        public void SetTeleportAimHeight(float metres) => Call("SetTeleportAimHeight", metres);
+        /// <summary>R23: a raw keyboard and mouse sample in place of the devices (KeyCode values), and giving them back.</summary>
+        public void SetRawInput(float x, float y, int[] held, int[] pressed, bool leftHeld, bool leftPressed, bool focused) =>
+            Call("SetRawInput", x, y, held, pressed, leftHeld, leftPressed, focused);
+
+        public void ClearRawInput() => Call("ClearRawInput");
 
         /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
         public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);

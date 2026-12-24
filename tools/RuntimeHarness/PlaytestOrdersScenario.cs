@@ -9,6 +9,7 @@ using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UI.Log;
+using Kingmaker.UI.SettingsUI;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
@@ -201,9 +202,84 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("orders spell: a pilot roll's combat log breakdown names the spell's Good maneuverability and its caster-level bonus",
                     tips.Any(x => x.Contains("good +4") && x.Contains("Fly CL 5 (half) +2")), record);
             }
+            yield return PlaytestLockout(a, next, input, right, forward, speed, record, clip);
             record["frames"] = clip.FrameCount;
             record["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "second-click.gif"));
             evidence.WriteJson("orders", record);
+        }
+
+        // Pro review R24 · a failed maneuver stays locked across a switch to real time: a sharp turn (154°) failed in turn-based
+        // combat; in real time the same maneuver, given as a new order that turns a moving flyer, is refused with no roll until a
+        // 6 s round of combat time completes, and taken after it.
+        private IEnumerator PlaytestLockout(UnitEntityData a, TurnController turn, DestinationSample input, Vector3 right, Vector3 forward, float speed, JObject record, ClipRecorder clip)
+        {
+            var lockout = new JObject();
+            record["lockout"] = lockout;
+            if (turn == null || turn.Unit != a || !ReferenceEquals(CurrentTurn, turn))
+            {
+                Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken", false, lockout);
+                yield break;
+            }
+            ForcedDice.Always = 1;
+            Vector3 at = GroundOf(a);
+            var straight = new JObject { ["case"] = "turn-based straight" };
+            lockout["straight"] = straight;
+            yield return PlaytestOrder(a, turn, input, at + right * 1.5f, at + right * 1.5f, Vector2.zero, speed, straight, clip);
+            at = GroundOf(a);
+            Vector3 sharp = at - right * 1.8f + forward * .88f;
+            var failed = new JObject { ["case"] = "turn-based sharp turn, failed" };
+            lockout["failed"] = failed;
+            yield return PlaytestOrder(a, turn, input, sharp, sharp, Vector2.zero, speed, failed, clip);
+            ForcedDice.Always = 20;
+
+            // To real time (the game's own setting), combat going on.
+            SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = false;
+            for (float w = 0f; w < 10f && TurnBasedReady(); w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
+            Game.Instance.IsPaused = false;
+            yield return SecondsRealtime(1f);
+            lockout["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+            int roundsBefore = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
+
+            var refused = new JObject { ["case"] = "real time: the same turn from a moving order" };
+            lockout["refused"] = refused;
+            yield return RealTimeTurnPair(a, right, forward, input, refused);
+            lockout["roundsWhenRefused"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - roundsBefore;
+
+            // A round of combat time completes.
+            int roundsNow = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
+            for (float w = 0f; w < 12f && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) == roundsNow; w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
+            lockout["roundCompleted"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsNow;
+            yield return SecondsRealtime(.5f);
+
+            var taken = new JObject { ["case"] = "real time: the same turn after the round" };
+            lockout["taken"] = taken;
+            yield return RealTimeTurnPair(a, right, forward, input, taken);
+            SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = true;
+            string refusal = (string)refused["message"] ?? "";
+            Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
+                (int?)failed["rolled"] == 1 && (int?)failed["committed"] == 0 && (bool)lockout["realTime"]
+                && (int?)refused["turnCommitted"] == 0 && (int?)refused["turnRolled"] == 0 && (refusal.Contains("within 45°") || refusal.Contains("unavailable"))
+                && (int)lockout["roundsWhenRefused"] == 0 && (bool)lockout["roundCompleted"]
+                && (int?)taken["turnCommitted"] == 1 && (int?)taken["turnRolled"] == 1, lockout);
+        }
+
+        // In real time: a straight order, and 0.6 s into it, a new order 154° from its heading. Records the second order's
+        // commit, its rolls and the message.
+        private IEnumerator RealTimeTurnPair(UnitEntityData a, Vector3 right, Vector3 forward, DestinationSample input, JObject row)
+        {
+            var first = new JObject();
+            row["first"] = first;
+            yield return PlaytestRealTimeClick(a, GroundOf(a) + right * 4f, first, input);
+            for (float w = 0f; w < .6f; w += .05f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.05f); }
+            int rolled = product.PilotCheckCounts[0];
+            var second = new JObject();
+            row["second"] = second;
+            Vector3 at = GroundOf(a);
+            yield return PlaytestRealTimeClick(a, at - right * 1.8f + forward * .88f, second, input);
+            row["turnCommitted"] = (int)second["committed"];
+            row["turnRolled"] = product.PilotCheckCounts[0] - rolled;
+            row["message"] = (string)second["message"];
+            for (float w = 0f; w < 6f && product.AimLegCount > 0; w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
         }
 
         // An order offered at `drawn` (pointer still for 0.7 s), then clicked at `clicked` with the pointer moved by
