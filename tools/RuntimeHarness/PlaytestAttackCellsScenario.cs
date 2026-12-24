@@ -255,6 +255,22 @@ namespace KingmakerFlight.RuntimeHarness
             }
             Check("attack grounded: a grounded caster's out-of-range enemy click is the game's own approach and one cast",
                 turn?.Unit == a && !product.OwnedAltitude(a).HasValue && (int?)grounded["casts"] == 1 && (float)grounded["moved"] > 1f, grounded);
+
+            // S17 · the 'spent' cell on the ground, for comparison: what the game itself does with a walker's out-of-range
+            // enemy click when no movement is left (the airborne cell moved about 2.3 m on the candidate and on 0.1.5). A
+            // measurement for the Sprint 17 diagnosis, not a verdict.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var spentGround = new JObject { ["case"] = "no movement left, grounded" };
+            record["spentGround"] = spentGround;
+            if (turn?.Unit == a && !product.OwnedAltitude(a).HasValue)
+            {
+                second.Position = Away(far);
+                a.CombatState.Cooldown.MoveAction += turn.GetRemainingTime();
+                spentGround["remaining"] = turn.GetRemainingTime();
+                yield return Seconds(.5f);
+                Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
+                yield return AttackCell(a, second, turn, counter, swings, spentGround, () => UnitClick(second));
+            }
             evidence.WriteJson("attack-cells", record);
         }
 
