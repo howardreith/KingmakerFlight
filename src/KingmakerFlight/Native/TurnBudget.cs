@@ -28,7 +28,11 @@ namespace KingmakerFlight.Native
             if (turn == null || !(seconds > 0f)) return;
             turn.Unit.CombatState.Cooldown.MoveAction += seconds;
             turn.ActionsStates.UpdateMoveDistance();
+            SpentSecondsTotal += seconds;
         }
+
+        /// <summary>Every second of turn movement Flight itself has debited since load (the lab: nothing is spent silently).</summary>
+        internal static float SpentSecondsTotal { get; private set; }
 
         /// <summary>The live TurnController itself: CombatController.StartTurn constructs a new one for every turn.</summary>
         public object TurnIdentity(string unitId) => Acting(unitId);

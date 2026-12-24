@@ -103,6 +103,21 @@ namespace KingmakerFlight.Core
         public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>
             floor && !ui && !shift && !nativeStep;
 
+        /// <summary>How far the floor under a still pointer may drift (camera settling, a different hit) and keep a level preview.</summary>
+        public const float KeepWorldMetres = 0.25f;
+
+        /// <summary>
+        /// Sprint 16 (owner item 6): a level preview stays on the floor point it was drawn for while the pointer stays within
+        /// the retarget tolerance of where it was drawn, so a click there approves the drawn offer instead of starting a new,
+        /// unseen one. An explicit plan has its own pin and retarget rule.
+        /// </summary>
+        public bool KeepsDrawnPoint(float anchorX, float anchorY, float x, float y, float worldMetres)
+        {
+            if (Explicit || !(worldMetres <= KeepWorldMetres)) return false;
+            float dx = x - anchorX, dy = y - anchorY;
+            return dx * dx + dy * dy <= RetargetPixels * RetargetPixels;
+        }
+
         public bool Pinned { get; private set; }
         private float initial, lastY, offset;
         public float Offset => offset;

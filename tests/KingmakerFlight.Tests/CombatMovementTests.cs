@@ -168,12 +168,15 @@ namespace KingmakerFlight.Tests
             Assert.Equal(2, budget.Spent.Count, "charged once");
         }
 
-        public static void RealTimeCombatRefusesFlightButOutOfCombatNothingIsCharged()
+        public static void RealTimeCombatFliesOnGameTimeAndOutOfCombatNothingIsCharged()
         {
             FlightControls controls = NewControls();
             var body = new FakeBody("valerie");
-            ControlResult realTime = controls.Execute(body, FlightCommand.Ascend, new ControlContext { PartyControllable = true, InCombat = true, TurnBased = false });
-            Assert.True(!realTime.Accepted && realTime.Refusal.Contains("turn-based"), "real-time combat refused: " + realTime);
+            var unused = new FakeBudget();
+            ControlResult realTime = controls.Execute(body, FlightCommand.Ascend, new ControlContext { PartyControllable = true, InCombat = true, TurnBased = false, Budget = unused });
+            Assert.True(realTime.Accepted && realTime.SpentSeconds == 0f, "real-time combat takes off with no turn budget: " + realTime);
+            Assert.Equal(0, unused.Spent.Count, "no budget is debited in real time");
+            controls.Execute(body, FlightCommand.Land, new ControlContext { PartyControllable = true, InCombat = true, TurnBased = false });
             var budget = new FakeBudget();
             var outside = new ControlContext { PartyControllable = true, InCombat = false, TurnBased = true, Budget = budget };
             Assert.True(controls.Execute(body, FlightCommand.Ascend, outside).Accepted, "out of combat");
@@ -204,7 +207,7 @@ namespace KingmakerFlight.Tests
             ControlResult result = controls.Execute(body, FlightCommand.Ascend, noBudget);
             Assert.True(!result.Accepted && result.Refusal.Contains("own turn"), "a missing budget is no licence for free altitude: " + result);
             Assert.True(body.Grounded, "nothing changed");
-            Assert.True(CombatMovement.Refusal(CombatMode.RealTime, new FakeBudget(), "valerie", 1f) != null, "real-time combat refuses even with a budget");
+            Assert.Null(CombatMovement.Refusal(CombatMode.RealTime, new FakeBudget(), "valerie", 1f), "real-time combat takes game time, not a turn budget");
             Assert.Null(CombatMovement.Refusal(CombatMode.OutOfCombat, null, "valerie", 1f), "out of combat is free");
         }
 
@@ -383,7 +386,7 @@ namespace KingmakerFlight.Tests
             var budget = new FakeBudget();
             FakeBody body = Airborne(controls, budget);
             body.FailWrites = 1;
-            Assert.Equal(1, controls.OnCombatModeChanged(false, true), "the switch to real time leaves one landing pending");
+            Assert.Equal(1, controls.Controller.ReleaseAll(ReleaseReason.Fault), "the emergency release leaves one landing pending");
             controls.Controller.Tick();
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "landed");
             Assert.Equal(1, budget.Spent.Count, "the emergency release charged nothing");
@@ -394,7 +397,7 @@ namespace KingmakerFlight.Tests
             FlightControls controls = NewControls();
             var body = new FakeBody("valerie");
             controls.Execute(body, FlightCommand.Ascend, Party);
-            Assert.Equal(0, controls.OnCombatModeChanged(false, true), "the switch to real time lands without a budget");
+            Assert.Equal(0, controls.Controller.ReleaseAll(ReleaseReason.Fault), "an emergency release lands without a budget");
             Assert.True(body.Grounded, "grounded");
         }
     }

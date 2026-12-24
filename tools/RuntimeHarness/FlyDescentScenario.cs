@@ -951,9 +951,12 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 start = a.Position;
             int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused, rolled = product.PilotCheckCounts[0], settlements = product.Settlements;
             Vector3 far = Node(GroundOf(a) + a.View.transform.forward * 3f);
-            yield return AimTo(a, far, 0f, c, "probe");
-            c["label"] = product.AimLabel;
-            yield return CommitAim(a, far, 0f, c, "commit");
+            // Since 0.1.5 (ab15b7a) a descending flyer starts no Flight aim: a Ctrl click on the ground reaches the game's own
+            // move, which the descent refuses with its reason (FlyDescent.RefuseNativeMove). Injected as Flight reads input now
+            // (focused, Ctrl held over the floor point) and clicked through the game's ground click handler (Pro review R22).
+            int movesRefused = product.FlyDescentMovesRefused;
+            yield return DescentClick(a, far, c);
+            c["movesRefused"] = product.FlyDescentMovesRefused - movesRefused;
             if (withWings)
             {
                 // Codex R1-F2 of stage C, round 4: the Wings action during the spell's descent (the Wings available): its
@@ -1012,11 +1015,11 @@ namespace KingmakerFlight.RuntimeHarness
             c["settlementsAdded"] = product.Settlements - settlements;
             c["landed"] = product.OwnedAltitude(a) == null;
             c["last"] = product.FlyDescentLast;
-            bool reasoned = ((string)c["label"] ?? "").Contains("drifting down") && ((string)c["lastOrder"] ?? "").Contains("drifting down");
-            bool refusedClick = (int?)c["commit"]?["committed"] == 0 && (int?)c["commit"]?["refused"] >= 1 && (int?)c["commit"]?["moveOrders"] == 0 && c["commit"]?["confirmFrame"] != null;
+            bool reasoned = ((string)c["commit"]?["message"] ?? "").Contains("drifting down");
+            bool refusedClick = (bool?)c["commit"]?["aimActive"] == false && (int?)c["commit"]?["committed"] == 0 && (int)c["movesRefused"] >= 1;
             bool held = (bool)c["onSpell"] && (bool)c["shortened"] && (bool)c["descending"] && (bool)c["paused"]
                 && c["heightWhilePaused"] != null && c["heightAtPause"] != null && Math.Abs((float)c["heightWhilePaused"] - (float)c["heightAtPause"]) < 0.001f
-                && (int)c["committed"] == 0 && (int)c["ordersRefused"] >= 1 && refusedClick && reasoned && (int)c["legsAfter"] == 0 && (float)c["moved"] < 0.05f && (int)c["rolled"] == 0
+                && (int)c["committed"] == 0 && refusedClick && reasoned && (int)c["legsAfter"] == 0 && (float)c["moved"] < 0.05f && (int)c["rolled"] == 0
                 && (int)c["settlementsAdded"] == 0 && (bool)c["landed"] && ((string)c["last"] ?? "").Contains("|landed|");
             if (withWings)
             {
@@ -1043,6 +1046,28 @@ namespace KingmakerFlight.RuntimeHarness
             c["walkAfter"] = (a.Position - before).To2D().magnitude;
             Check("fly descent spell-only aim: with no Wings, a fresh level Ctrl aim started and confirmed during the descent (the game paused) is refused with the descent's reason, not a missing source: no order dispatched, no leg, no move, no roll, nothing spent; after landing the character walks",
                 held && !(bool)c["wingsOn"] && (float)c["walkAfter"] > 1f, c);
+        }
+
+        // A Ctrl click on the floor point during the spell's descent, as Flight reads input since 0.1.5: the destination input
+        // focused, Ctrl held over the point, the click through the game's ground click handler. Records whether a Flight aim
+        // started, what was committed and the message the player sees.
+        private IEnumerator DescentClick(UnitEntityData a, Vector3 far, JObject c)
+        {
+            StartInjector();
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(far);
+            var sample = new DestinationSample { Ground = far, X = screen.x, Y = screen.y, Focused = true };
+            AimInjector.Destination = sample;
+            yield return Frames(3);
+            sample.Ctrl = true;
+            yield return Frames(4);
+            int committed = product.AimOrdersCommitted;
+            bool active = product.AimActive;
+            Game.Instance.ClickEventsController.GetHandler<Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler>().OnClick(null, far, 0, false, false);
+            yield return Frames(3);
+            sample.Ctrl = false;
+            yield return Frames(3);
+            c["commit"] = new JObject { ["aimActive"] = active || product.AimActive, ["committed"] = product.AimOrdersCommitted - committed, ["message"] = product.PlayerMessage };
+            AimInjector.Destination = null;
         }
 
         /// <summary>
@@ -1443,7 +1468,7 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 30f);
             yield return Seconds(0.2f);
             Vector3 far = Node(GroundOf(a) + forward * 8f);
-            yield return AimTo(a, far, 13f, order, "probe");
+            yield return DestinationAim(a, far, 1f, order, "probe");
             float quoted = product.AimCostMetres ?? 0f;
             order["quoted"] = quoted;
             float speed = a.CurrentSpeedMps;
@@ -1453,7 +1478,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 from = GroundOf(a);
             order["beforeOrder"] = TurnReading(a, turn);
             float before = turn.GetRemainingTime();
-            yield return CommitAim(a, far, 13f, order);
+            yield return DestinationCommit(far, order);
             for (float w = 0f; w < 3f && (GroundOf(a) - from).To2D().magnitude < 2f; w += 0.02f) yield return null;
             Buff effect = FlyBuffOn(a);
             order["dispelled"] = effect != null;

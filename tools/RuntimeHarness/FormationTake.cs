@@ -150,20 +150,25 @@ namespace KingmakerFlight.RuntimeHarness
             float from = wings.FlyHeight;
             yield return Change(GroundOf(wings), 5.65f);
             yield return clip.Record(4f, 1, () => wings.FlyHeight >= (5.65f + from) * .5f);
+            // Pro review R22 probe: what the vertical edit at the flyer's own point gave.
+            scene["afterChange"] = new JObject { ["message"] = product.PlayerMessage, ["lastOrder"] = product.AimLastOrder, ["from"] = from, ["height"] = wings.FlyHeight,
+                ["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray()) };
             Mark("stop");
             selection.Stop();
             float stopped = wings.FlyHeight;
             yield return clip.Record(.46f, 1);
             Mark("hover");
             var result = Outcome(wings, "land");
-            yield return clip.Record(6f, 1, () => wings.FlyHeight < .01f);
+            yield return clip.Record(20f, 1, () => wings.FlyHeight < .01f && !product.OwnedAltitude(wings).HasValue);
             yield return clip.Record(.6f, 2);
             Mark("land");
             scene["frames"] = clip.FrameCount;
             scene["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "party-take.gif"));
             scene["trace"] = new JArray(product.AimTrace);
             bool ok = (bool)scene["box"] && (int)scene["dragOrders"] == 0 && handoff > 1.37f && handoff < 2.65f
-                && stopped > from && stopped < 5.65f && result?.Accepted == true && LandedState(wings)
+                // The Wings flyer landed (Pro review R22: LandedState asks that nothing at all is owned, never true while the
+                // spell flyer is still airborne).
+                && stopped > from && stopped < 5.65f && result?.Accepted == true && !product.OwnedAltitude(wings).HasValue && wings.FlyHeight < .01f
                 && product.OwnedAltitude(spell).HasValue && !product.OwnedAltitude(walker).HasValue
                 && walker.FlyHeight == 0 && clip.Failure == null && (long)scene["bytes"] > 0;
             Check("formation take: moving selection through individual Stop and landing", ok, scene);

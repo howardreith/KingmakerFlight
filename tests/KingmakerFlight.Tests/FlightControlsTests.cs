@@ -115,30 +115,30 @@ namespace KingmakerFlight.Tests
             Assert.True(body.Grounded, "grounded unit changed");
         }
 
-        public static void CombatRefusesTakeoffAndClimbButAlwaysAllowsLanding()
+        // Sprint 16 (owner item 7): real-time combat allows takeoff, climbs and landing on game time, with no turn budget.
+        public static void RealTimeCombatAllowsTakeoffClimbAndLandingWithoutABudget()
         {
             FlightControls controls = NewControls();
             var body = new FakeBody("valerie");
             var combat = new ControlContext { PartyControllable = true, InCombat = true };
-            Assert.Contains("combat", controls.Execute(body, FlightCommand.Ascend, combat).Refusal, "takeoff in combat");
-            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "a refused takeoff wrote");
-            controls.Execute(body, FlightCommand.Ascend, Party);
-            Assert.Contains("combat", controls.Execute(body, FlightCommand.Ascend, combat).Refusal, "climb in combat");
-            Assert.Near(3f, body.NativeHeight, "a refused climb wrote");
-            Assert.True(controls.Execute(body, FlightCommand.Land, combat).Accepted, "landing refused in combat");
-            Assert.True(body.Grounded, "not grounded after landing in combat");
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, combat).Accepted, "takeoff in real-time combat");
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, combat).Accepted, "climb in real-time combat");
+            Assert.Near(4f, body.NativeHeight, "climbed one step");
+            Assert.True(controls.Execute(body, FlightCommand.Land, combat).Accepted, "landing in combat");
+            Assert.True(body.Grounded, "grounded after landing in combat");
         }
 
-        public static void RealTimeCombatStartingLandsEveryAirborneUnit()
+        // Sprint 16 (owner item 7): real-time combat with pause is supported; nobody is grounded when it starts.
+        public static void RealTimeCombatStartingKeepsEveryFlyerAirborne()
         {
             FlightControls controls = NewControls();
             var valerie = new FakeBody("valerie");
             var amiri = new FakeBody("amiri", 2f);
             controls.Execute(valerie, FlightCommand.Ascend, Party);
             controls.Execute(amiri, FlightCommand.Ascend, Party);
-            Assert.Equal(0, controls.OnCombatStarted(false), "pending landings");
-            Assert.True(valerie.Grounded && amiri.Grounded, "a flyer stayed airborne into real-time combat");
-            Assert.Equal(0, controls.Controller.OwnedCount, "ownership kept");
+            Assert.Equal(0, controls.OnCombatStarted(false), "nothing to land");
+            Assert.True(!valerie.Grounded && !amiri.Grounded, "both flyers stay airborne into real-time combat");
+            Assert.Equal(2, controls.Controller.OwnedCount, "ownership kept");
         }
 
         public static void TurnBasedCombatStartingKeepsFlyersAirborne()
@@ -150,16 +150,16 @@ namespace KingmakerFlight.Tests
             Assert.Equal(3f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "still flying at 3 m in turn-based combat");
         }
 
-        public static void SwitchingToRealTimeDuringCombatLandsFlyersButNotOutsideCombat()
+        public static void SwitchingCombatModesBothWaysKeepsFlyersAirborne()
         {
             FlightControls controls = NewControls();
             var valerie = new FakeBody("valerie");
             controls.Execute(valerie, FlightCommand.Ascend, Party);
             Assert.Equal(0, controls.OnCombatModeChanged(true, true), "switching to turn-based changes nothing");
-            Assert.Equal(0, controls.OnCombatModeChanged(false, false), "outside combat nothing lands");
+            Assert.Equal(0, controls.OnCombatModeChanged(false, true), "switching to real time in combat lands nobody");
+            Assert.Equal(0, controls.OnCombatModeChanged(true, true), "and back again");
             Assert.True(controls.Controller.IsAirborne("valerie"), "still flying");
-            Assert.Equal(0, controls.OnCombatModeChanged(false, true), "the switch to real time in combat lands at once");
-            Assert.True(valerie.Grounded && controls.Controller.OwnedCount == 0, "landed and released");
+            Assert.Equal(3f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "at the same height");
         }
 
         public static void NonPartyUnitsCannotBeFlown()

@@ -22,6 +22,10 @@ namespace KingmakerFlight.Native
         }
 
         private static readonly Dictionary<string, RiseOrDescent> vertical = new Dictionary<string, RiseOrDescent>();
+
+        // Set while a descent or landing for a low passage is started under one of the game's own moves (NativePassage):
+        // that move is held, never replaced, and goes on once the height is made.
+        private static int keepingWalk;
         internal static bool Landing(UnitEntityData unit) => unit != null && vertical.TryGetValue(unit.UniqueId, out var v)
             && !v.Motion.Finished && v.Motion.Landing;
 
@@ -46,7 +50,7 @@ namespace KingmakerFlight.Native
             if (vertical.TryGetValue(id, out var old) && old.Motion.Quote.To == quote.To)
                 return Refuse("already on the way");
             var walk = unit.Commands.Move;
-            if (walk != null && !walk.IsFinished && !IsOwnLegMove(unit, walk) && (!walk.CreatedByPlayer || unit.Commands.HasAiCommand()))
+            if (keepingWalk == 0 && walk != null && !walk.IsFinished && !IsOwnLegMove(unit, walk) && (!walk.CreatedByPlayer || unit.Commands.HasAiCommand()))
                 return Refuse("another movement is controlling this character");
             float speed = FlightApi.FlightSpeedMps(unit);
             if (!(speed > 0f)) return Refuse("no movement speed");
@@ -58,10 +62,11 @@ namespace KingmakerFlight.Native
             }
             if (!FlightApi.Active || !ReferenceEquals(walk, unit.Commands.Move) || FlightApi.OwnedAltitude(unit) != quote.From)
                 return Refuse("the command changed during approval");
+            bool keepWalk = keepingWalk > 0;
             var motion = new VerticalMotion(FlightApi.Controller, body, quote, context.Source, context.Budget, speed,
                 token => FlightApi.TakeoffSpeed(unit, token));
             RetireCourse(unit);
-            if (walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
+            if (!keepWalk && walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
             {
                 issuing++;
                 try { walk.Interrupt(false); }
@@ -83,6 +88,15 @@ namespace KingmakerFlight.Native
                     + " height=" + motion.Height.ToString("0.0000") + " outcome=" + motion.Reason);
             if (orderMarker != null && orderMarker.Unit == order.Unit) ClearOrderMarker("vertical order ended");
             order.KeyReceipt?.Invoke(motion);
+        }
+
+        /// <summary>
+        /// Ends a height change under way for the unit where it is, settled for the height actually made (a hit to the wings
+        /// during a paid ascent, Pro review R18 / S16-08).
+        /// </summary>
+        internal static void StopVerticalFor(UnitEntityData unit)
+        {
+            if (unit != null) StopVertical(unit.UniqueId, false);
         }
 
         private static void StopVertical(string id, bool transfer)

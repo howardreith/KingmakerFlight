@@ -82,15 +82,20 @@ namespace KingmakerFlight.RuntimeHarness
                     var film = new ClipRecorder(560, .6f);
                     var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
                     Vector3 last = unit.Position;
-                    float elapsed = 0;
+                    float elapsed = 0, peak = float.MinValue;
                     var phases = new[] { "hover", "travel", "reverse", "stop" };
                     foreach (string phase in phases)
                     {
                         if (phase == "travel") handler.OnClick(null, far, 0, false, false);
                         if (phase == "reverse") handler.OnClick(null, home, 0, false, false);
                         if (phase == "stop") Game.Instance.UI.SelectionManager.Stop();
-                        float interval = phase == "travel" ? 1.15f : phase == "reverse" ? .8f : .9f;
-                        float until = Time.realtimeSinceStartup + interval;
+                        // R9: each phase ends on what it is meant to show, in game time (the per-frame capture holds the game
+                        // to about 0.04 game-s a frame, so fixed real-time windows cut the reversal and the uprighting short):
+                        // the hover once upright, the travel 2 m out, the reversal 0.6 m back from its peak, the stop after
+                        // three still upright samples. A real-time cap ends a phase that never gets there.
+                        float phaseStart = elapsed;
+                        float until = Time.realtimeSinceStartup + (phase == "hover" ? 4f : 8f);
+                        int still = 0;
                         while (Time.realtimeSinceStartup < until)
                         {
                             camera?.ScrollToImmediately(unit.Position);
@@ -114,6 +119,13 @@ namespace KingmakerFlight.RuntimeHarness
                                 ["pose"] = product.HoverPoseStatus(unit),
                             });
                             last = current;
+                            float ahead = Vector3.Dot(current - home, heading), lean = Vector3.Angle(axis, Vector3.up);
+                            if (phase == "travel") peak = Math.Max(peak, ahead);
+                            still = phase == "stop" && (float)rows.Last["step"] < .01f && lean < 25f ? still + 1 : 0;
+                            if (phase == "hover" && elapsed - phaseStart >= .6f && lean < 25f) break;
+                            if (phase == "travel" && ahead >= 2f) break;
+                            if (phase == "reverse" && ahead <= peak - .6f) break;
+                            if (phase == "stop" && still >= 3 && elapsed - phaseStart >= .3f) break;
                         }
                     }
                     cell["frames"] = film.FrameCount;

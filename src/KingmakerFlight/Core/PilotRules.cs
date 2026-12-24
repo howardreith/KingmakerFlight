@@ -547,6 +547,34 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
+        /// The heading of a route under way where the flyer now is (Pro review R24): the simplified course's piece nearest the
+        /// point. A real-time order that replaces a moving one is judged from this heading, so a reversal given as a new order
+        /// is checked as it would be in turn-based combat.
+        /// </summary>
+        public static bool HeadingAt(IList<RoutePoint> route, float x, float z, out float headingX, out float headingZ)
+        {
+            headingX = headingZ = 0f;
+            if (route == null || route.Count < 2) return false;
+            List<int> kept = Simplify(route);
+            if (kept.Count < 2) return false;
+            double best = double.PositiveInfinity;
+            for (int i = 1; i < kept.Count; i++)
+            {
+                RoutePoint a = route[kept[i - 1]], b = route[kept[i]];
+                float dx = b.X - a.X, dz = b.Z - a.Z;
+                double length2 = dx * dx + dz * dz;
+                if (Math.Sqrt(length2) < ZeroLengthMetres) continue;
+                double t = Math.Max(0.0, Math.Min(1.0, ((x - a.X) * dx + (z - a.Z) * dz) / length2));
+                double ox = a.X + t * dx - x, oz = a.Z + t * dz - z, off = ox * ox + oz * oz;
+                if (off >= best) continue;
+                best = off;
+                headingX = dx;
+                headingZ = dz;
+            }
+            return !double.IsPositiveInfinity(best);
+        }
+
+        /// <summary>
         /// The steepest slope (metres of height per metre of route) a climb resumed after a held Wings press may take without
         /// changing the maneuver the order was approved as (owner amendment of 2026-12-14, F2): under the pilot, an order
         /// approved as an ordinary ascent resumes no steeper than 45 degrees (the steep-climb boundary, DC 20), so the release

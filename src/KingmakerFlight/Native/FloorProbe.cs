@@ -133,6 +133,54 @@ namespace KingmakerFlight.Native
             return RoomBook.Reviewed.Check(col, col, radius);
         }
 
+        /// <summary>
+        /// Sprint 16 (owner item 10): the legal altitude range for this flyer over one support point. Pro review R6: the one
+        /// decision the route samples use too (CapOver): the low ray, the sphere contact's lift, the body, the reviewed airspace
+        /// and the first solid surface above the body (a beam, a chandelier, a lintel), so an endpoint is never offered at a
+        /// height the sweep refuses. Unknown when the floor or the airspace cannot be read (the route sweep then decides, as
+        /// before). Kept for a second per support point: previews ask for it on every refresh.
+        /// </summary>
+        internal static Headroom HeadroomAt(UnitEntityData unit, Vector3 ground)
+        {
+            try
+            {
+                if (unit?.View == null || !FloorGuard.Ready) return Headroom.Unknown;
+                string key = unit.UniqueId + "|" + Mathf.RoundToInt(ground.x * 20f) + "|" + Mathf.RoundToInt(ground.y * 20f) + "|" + Mathf.RoundToInt(ground.z * 20f);
+                if (headroomCache.TryGetValue(key, out KeyValuePair<float, Headroom> kept) && Time.realtimeSinceStartup - kept.Key < HeadroomCacheSeconds)
+                    return kept.Value;
+                Headroom room = ReadHeadroom(unit, ground);
+                if (headroomCache.Count > 256) headroomCache.Clear();
+                headroomCache[key] = new KeyValuePair<float, Headroom>(Time.realtimeSinceStartup, room);
+                HeadroomReads++;
+                return room;
+            }
+            catch (Exception) { return Headroom.Unknown; }
+        }
+
+        private const float HeadroomCacheSeconds = 1f;
+
+        private static readonly Dictionary<string, KeyValuePair<float, Headroom>> headroomCache = new Dictionary<string, KeyValuePair<float, Headroom>>(StringComparer.Ordinal);
+
+        /// <summary>Headroom probes actually made since load (cache misses), for the lab.</summary>
+        internal static int HeadroomReads { get; private set; }
+
+        internal static void ForgetHeadroom() => headroomCache.Clear();
+
+        private static Headroom ReadHeadroom(UnitEntityData unit, Vector3 ground)
+        {
+            AltitudeLimits limits = Main.Limits;
+            if (!Low(ground, ground.y, out RaycastHit low)) return Headroom.Unknown;
+            float radius = unit.Corpulence;
+            float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
+            var names = new SceneNames();
+            float cap = CapOver(low, radius, body, limits, ref names, out AirspaceLimit binding, out bool overhead, out string why);
+            if (float.IsNegativeInfinity(cap) || binding == AirspaceLimit.Invalid) return Headroom.Unknown;
+            if (binding == AirspaceLimit.None && !overhead) return Headroom.From(limits, float.PositiveInfinity, 0f, null);
+            string reason = overhead ? "overhead" : binding == AirspaceLimit.Unverified ? "indoor limit" : binding == AirspaceLimit.Passage ? "low passage" : "room ceiling";
+            // From() takes the room left above the band's top and applies the margin itself.
+            return Headroom.From(limits, cap + Headroom.Margin - limits.Maximum, 0f, reason);
+        }
+
         // Standing placement starts at the verified low ray. It never uses
         // the high movement cast. Only the swept descent to this support
         // matters, not permission for the height the flyer is leaving.
@@ -163,15 +211,135 @@ namespace KingmakerFlight.Native
             catch (Exception) { return FloorSafety.Missing; }
         }
 
-        internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
-            Trajectory travel = null, int piece = 0, bool held = false)
+        /// <summary>
+        /// Sprint 16 (owner item 9): the highest legal altitude at each sample of a route, sampled as the route sweep samples it:
+        /// the reviewed airspace with the support lift, and the first solid surface above the body (a lintel, a beam), less
+        /// the headroom margin. A sample whose floor cannot be followed ends the list with an impossible cap.
+        /// </summary>
+        /// <summary>The last route's sampled headroom, one "along air physical lift x z" line per sample (diagnostics and the lab).</summary>
+        internal static readonly List<string> LastCaps = new List<string>();
+
+        /// <summary>Where the last refused route sweep refused: "reason @ along m, altitude m, x z" (diagnostics and the lab).</summary>
+        internal static string LastRefusal { get; private set; }
+
+        /// <summary>How far along its route the last refused sweep refused (metres; 0 at the start).</summary>
+        internal static float LastRefusalAlong { get; private set; }
+
+        internal static List<HeadroomSample> CapsAlong(UnitFlightBody body, List<Vector3> path)
         {
+            var caps = new List<HeadroomSample>();
+            LastCaps.Clear();
+            try
+            {
+                UnitEntityData unit = body.Unit;
+                if (unit?.View == null || !FloorGuard.Ready || path == null || path.Count < 2) return caps;
+                AltitudeLimits limits = Main.Limits;
+                Vector3 here = unit.View.transform.position;
+                float floorY = body.Support ?? here.y;
+                if (!Low(here, floorY, out RaycastHit start)) return caps;
+                float radius = unit.Corpulence;
+                float height = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
+                var names = new SceneNames();
+                float along = 0f;
+                Vector3 last = start.point;
+                floorY = start.point.y;
+                foreach (Vector3 end in path)
+                {
+                    float distance = (end - last).To2D().magnitude;
+                    int steps = Mathf.CeilToInt(distance / FloorSafety.Step);
+                    for (int j = 1; j <= steps; j++)
+                    {
+                        float fraction = (float)j / steps;
+                        if (!Low(Vector3.Lerp(last, end, fraction), floorY, out RaycastHit low))
+                        {
+                            caps.Add(new HeadroomSample(along + distance * fraction, float.NegativeInfinity));
+                            LastCaps.Add((along + distance * fraction).ToString("0.00") + " floor lost");
+                            return caps;
+                        }
+                        floorY = low.point.y;
+                        float cap = CapAt(low, radius, height, limits, ref names, out string why);
+                        caps.Add(new HeadroomSample(along + distance * fraction, cap));
+                        if (LastCaps.Count < 240) LastCaps.Add((along + distance * fraction).ToString("0.00") + " " + cap.ToString("0.00") + " " + why);
+                    }
+                    along += distance;
+                    last = end;
+                }
+            }
+            catch (Exception e) { Main.Log("Headroom sampling unavailable: " + e.Message); }
+            return caps;
+        }
+
+        /// <summary>
+        /// The highest altitude the reviewed airspace allows over one support point, and the limit that binds there. The check
+        /// reports one limit at a time (a low roof before the unverified indoor band, say), so it is asked again at each
+        /// lower height it names until none binds.
+        /// </summary>
+        private static float AirCap(RaycastHit low, float lift, float radius, float height, AltitudeLimits limits, ref SceneNames names, out AirspaceLimit binding)
+        {
+            float altitude = limits.Maximum;
+            binding = AirspaceLimit.None;
+            for (int i = 0; i < 6; i++)
+            {
+                AirColumn column = Column(low, low.point.y + lift + altitude + height, radius, ref names);
+                Clearance clearance = RoomBook.Reviewed.Check(column, column, radius);
+                if (clearance.Limit == AirspaceLimit.Invalid)
+                {
+                    binding = AirspaceLimit.Invalid;
+                    return float.NegativeInfinity;
+                }
+                if (clearance.Limit == AirspaceLimit.None) return altitude;
+                binding = clearance.Limit;
+                // Remaining is negative: how far the body top at this altitude is above the binding limit.
+                altitude += clearance.Remaining;
+                if (altitude < 0f) return altitude;
+            }
+            return altitude;
+        }
+
+        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, out string why) =>
+            CapOver(low, radius, height, limits, ref names, out AirspaceLimit _, out bool _, out why);
+
+        // The one headroom decision over a support point (Pro review R6), for an endpoint and for every route sample: the
+        // highest legal altitude, less the margin; the airspace limit that binds and whether a solid surface binds instead.
+        private static float CapOver(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names,
+            out AirspaceLimit binding, out bool overheadBinds, out string why)
+        {
+            why = "contact";
+            binding = AirspaceLimit.Invalid;
+            overheadBinds = false;
+            if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return float.NegativeInfinity;
+            float air = AirCap(low, lift, radius, height, limits, ref names, out binding);
+            // The first solid surface above the body: rays up from the centre and the body's edge (a lintel is often one
+            // mesh with its wall, which a sphere starting against the jamb never reports).
+            // (Started 0.3 m up so an edge ray on a slope does not begin inside the floor.)
+            float bottom = low.point.y + lift + 0.3f;
+            float overhead = float.PositiveInfinity;
+            for (int k = 0; k < 5; k++)
+            {
+                Vector3 edge = k == 0 ? Vector3.zero : new Vector3(k == 1 ? radius : k == 2 ? -radius : 0f, 0f, k == 3 ? radius : k == 4 ? -radius : 0f);
+                int n = Physics.RaycastNonAlloc(new Vector3(low.point.x, bottom, low.point.z) + edge, Vector3.up, sweep, limits.Maximum + height,
+                    Solid, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < n; h++)
+                    if (Obstacle(sweep[h].collider)) overhead = Mathf.Min(overhead, sweep[h].distance);
+            }
+            float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead - (low.point.y + lift) - height;
+            overheadBinds = physical < air && physical < limits.Maximum;
+            why = "air " + air.ToString("0.00") + " " + binding + " physical " + physical.ToString("0.00") + " lift " + lift.ToString("0.00")
+                + " at " + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
+            return Mathf.Min(air, physical) - Headroom.Margin;
+        }
+
+        internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
+            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null, Vector3? origin = null)
+        {
+            LastRefusalAlong = -1f;
             try
             {
                 UnitEntityData unit = body.Unit;
                 if (unit?.View == null || !FloorGuard.Ready) return FloorSafety.Missing;
-                Vector3 here = unit.View.transform.position;
-                float floorY = body.Support ?? here.y;
+                // A later part of a planned course is swept from its own start (a ground point on the route), not from the flyer.
+                Vector3 here = origin ?? unit.View.transform.position;
+                float floorY = origin?.y ?? body.Support ?? here.y;
                 if (!Low(here, floorY, out RaycastHit start)) return FloorSafety.Missing;
                 float radius = unit.Corpulence;
                 float height = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
@@ -210,6 +378,11 @@ namespace KingmakerFlight.Native
                 }
 
                 string refusalAtStart = Inspect(start, total > 0.001f ? from : target);
+                if (refusalAtStart != null)
+                {
+                    LastRefusal = refusalAtStart + " @ start, " + from.ToString("0.00") + " m";
+                    LastRefusalAlong = 0f;
+                }
                 if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
                 last = start.point;
                 floorY = start.point.y;
@@ -224,16 +397,24 @@ namespace KingmakerFlight.Native
                         Vector3 point = Vector3.Lerp(last, end, fraction);
                         if (!Low(point, floorY, out RaycastHit low)) return FloorSafety.Missing;
                         floorY = low.point.y;
-                        float altitude = travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
+                        float altitude = planned != null ? planned.AltitudeAt(along + distance * fraction)
+                            : travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
                             : travel.Forecast(piece, point.x, point.z, from, held);
                         string refusal = Inspect(low, altitude);
-                        if (refusal != null) return refusal;
+                        if (refusal != null)
+                        {
+                            LastRefusalAlong = along + distance * fraction;
+                            LastRefusal = refusal + " @ " + (along + distance * fraction).ToString("0.00") + " m along, " + altitude.ToString("0.00") + " m, at "
+                                + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
+                            return refusal;
+                        }
                     }
 
                     along += distance;
                     last = end;
                 }
 
+                if (unverified != null) LastRefusal = unverified + " @ somewhere along the route (the unverified band, reported last)";
                 return unverified;
             }
             catch (Exception e)

@@ -207,6 +207,9 @@ namespace KingmakerFlight.Native
                 cruise.Observe(position.x, position.z, Kingmaker.Game.Instance?.TimeController?.GameDeltaTime ?? 0f, acting);
                 bool canLean = !acting && rig.Upper != null && rig.Upper.Valid(view.CenterTorso);
                 float travel = rig.LastTravel = cruise.Weight;
+                // The stride's rise and fall is taken out of the pelvis before the legs are solved, so the feet stay clear
+                // of the surface from where the hips then are; casting, hits and attacks keep their own motion.
+                rig.Steady.Apply(t, acting ? 0f : travel, Kingmaker.Game.Instance?.TimeController?.GameDeltaTime ?? 0f);
                 float posture = canLean ? cruise.UpperWeight : 0f;
                 Quaternion heading = Quaternion.Slerp(t.rotation, Quaternion.AngleAxis(cruise.Yaw, Vector3.up), travel * posture);
                 Quaternion legs = heading * Quaternion.AngleAxis(cruise.LegPitch * posture, Vector3.right);
@@ -281,6 +284,7 @@ namespace KingmakerFlight.Native
                     if (left.Angle > LiveAimLimitDegrees || right.Angle > LiveAimLimitDegrees)
                     {
                         // Nothing stays written this frame (the frame began at the animator's pose).
+                        rig.Steady.Revert();
                         rigs[body.Id] = new Rig
                         {
                             View = view, Avatar = rig.Avatar, BlendStart = Time.time, BuiltFrame = Time.frameCount, Flight = flight,
@@ -460,6 +464,80 @@ namespace KingmakerFlight.Native
         private static bool Same(Quaternion a, Quaternion b) => a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
 
         /// <summary>One written bone (rotation only): the animator's last rotation (base) and the overlay's last write.</summary>
+        /// <summary>
+        /// Sprint 16 (owner item 2): measured in game, the walking animation lifts and drops the pelvis about 12 cm each stride
+        /// while the flyer glides (the root, placed by the one position writer, is steady to the millimetre). While travelling,
+        /// the pelvis's height above the root follows a slow average of its animated height instead: the stride's sway and
+        /// every other bone are left alone, nothing outside the rendered body moves, and the animated value is restored before
+        /// the next simulation as the overlay's other writes are (a value the animator rewrote becomes the new base).
+        /// </summary>
+        internal sealed class PelvisSteady
+        {
+            /// <summary>The averaging time constant (seconds of game time): longer than a stride, short enough for a real slope.</summary>
+            public const float Seconds = .45f;
+
+            private Transform pelvis;
+            private Vector3 baseLocal, writtenLocal;
+            private bool written, started;
+            private float average, share;
+
+            /// <summary>The offset written this frame (metres, + up), for the lab.</summary>
+            public float LastOffset { get; private set; }
+
+            public void Begin(Transform bone)
+            {
+                if (pelvis != bone)
+                {
+                    pelvis = bone;
+                    written = started = false;
+                }
+                if (pelvis == null) return;
+                if (written && pelvis.localPosition == writtenLocal) pelvis.localPosition = baseLocal;
+                else baseLocal = pelvis.localPosition;
+                written = false;
+                LastOffset = 0f;
+            }
+
+            public void Apply(Transform root, float travel, float seconds)
+            {
+                if (pelvis == null || root == null) return;
+                float height = pelvis.position.y - root.position.y;
+                if (!started)
+                {
+                    average = height;
+                    started = true;
+                }
+                else if (seconds > 0f) average += (height - average) * (1f - Mathf.Exp(-seconds / Seconds));
+                share = HoverPose.PelvisShare(share, travel, seconds);
+                float offset = (average - height) * share;
+                if (Mathf.Abs(offset) < .0001f) return;
+                pelvis.position += Vector3.up * offset;
+                writtenLocal = pelvis.localPosition;
+                written = true;
+                LastOffset = offset;
+            }
+
+            public void Revert()
+            {
+                if (pelvis != null && written) pelvis.localPosition = baseLocal;
+                written = false;
+                LastOffset = 0f;
+            }
+
+            public void Restore()
+            {
+                if (pelvis != null && written && pelvis.localPosition == writtenLocal) pelvis.localPosition = baseLocal;
+                written = false;
+                LastOffset = 0f;
+            }
+
+            public void Reset()
+            {
+                started = false;
+                share = 0f;
+            }
+        }
+
         private sealed class Bone
         {
             public Bone(Transform transform, Transform character)
@@ -567,6 +645,7 @@ namespace KingmakerFlight.Native
 
             public void Withhold(string why, float now)
             {
+                Steady.Revert();
                 Withheld = why;
                 WithheldUntil = now + HoverPose.WithholdSeconds;
                 StayWithheld();
@@ -575,6 +654,7 @@ namespace KingmakerFlight.Native
             /// <summary>Another frame on which nothing is written (the reason and the time to try again stand).</summary>
             public void StayWithheld()
             {
+                Steady.Revert();
                 WithheldFrame = Time.frameCount;
                 WithheldFrames++;
                 LastFold = 0f;
@@ -590,7 +670,11 @@ namespace KingmakerFlight.Native
             {
                 LastTravel = LastLean = 0f;
                 Cruise.Reset();
+                Steady.Reset();
             }
+
+            /// <summary>Sprint 16 (owner item 2): the pelvis's height held steady through the walking stride while gliding.</summary>
+            public readonly PelvisSteady Steady = new PelvisSteady();
 
             public Leg Left;
             public Leg Right;
@@ -630,6 +714,7 @@ namespace KingmakerFlight.Native
             public void BeginFrame()
             {
                 Upper?.Restore();
+                Steady.Begin(Pelvis);
                 foreach (Bone bone in Bones) bone.Begin();
             }
 
@@ -652,6 +737,7 @@ namespace KingmakerFlight.Native
             public void Restore()
             {
                 Upper?.Restore();
+                Steady.Restore();
                 if (Unsupported != null || Left == null) return;
                 foreach (Bone bone in Bones)
                 {

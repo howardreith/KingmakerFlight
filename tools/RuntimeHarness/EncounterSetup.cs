@@ -266,10 +266,24 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private static IEnumerator WaitForTurnBased(float timeout, JArray diagnostics)
         {
-            float next = 0f;
+            float next = 0f, holding = 0f;
             for (float waited = 0f; waited < timeout && !TurnBasedReady(); waited += Time.unscaledDeltaTime)
             {
                 if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                // Pro review R22: the console interface's combat start window holds the first turn (WaitingForUI) until its
+                // button closes it; held for 5 s, it is closed as its button closes it (its view model's Close).
+                holding = Game.Instance.TurnBasedCombatController?.WaitingForUI.Value == true ? holding + Time.unscaledDeltaTime : 0f;
+                if (holding > 5f)
+                {
+                    holding = 0f;
+                    foreach (var view in UnityEngine.Object.FindObjectsOfType<Kingmaker.UI._ConsoleUI.CombatStartScreen.CombatStartWindowView>())
+                    {
+                        var model = view.GetType().GetProperty("ViewModel", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(view, null)
+                            as Kingmaker.UI._ConsoleUI.CombatStartScreen.CombatStartWindowVM;
+                        model?.Close();
+                        diagnostics?.Add(new JObject { ["t"] = Math.Round(waited, 1), ["closedStartWindow"] = model != null });
+                    }
+                }
                 if (waited >= next)
                 {
                     next += 1f;

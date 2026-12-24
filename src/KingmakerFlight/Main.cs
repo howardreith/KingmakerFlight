@@ -234,6 +234,7 @@ namespace KingmakerFlight
                 () =>
                 {
                     FlyDescent.Unsubscribe();
+                    WingHits.Stop();
                     if (areaWatcher == null) return;
                     EventBus.Unsubscribe(areaWatcher);
                     areaWatcher = null;

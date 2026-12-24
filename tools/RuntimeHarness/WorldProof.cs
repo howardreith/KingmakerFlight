@@ -183,6 +183,14 @@ namespace KingmakerFlight.RuntimeHarness
             a.Commands.InterruptAll();
             LandIfHeld(a);
             Game.Instance.IsPaused = false;
+            // An area can arrive in the game's Pause mode (seen in the tavern): resumed before the flyer is placed.
+            for (float w = 0f; w < 10f && Game.Instance.CurrentMode != Kingmaker.GameModes.GameModeType.Default; w += .1f)
+            {
+                Game.Instance.IsPaused = false;
+                // A pause still pending ignores IsPaused; the mode itself is stopped (as the game's own cheat does).
+                if (Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Pause) Game.Instance.StopMode(Kingmaker.GameModes.GameModeType.Pause);
+                yield return SecondsRealtime(.1f);
+            }
             a.Position = p;
             Select(a);
             if (grantWings)

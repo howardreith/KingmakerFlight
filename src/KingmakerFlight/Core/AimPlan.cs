@@ -244,6 +244,28 @@ namespace KingmakerFlight.Core
         public float FromHeight;
         public float ToHeight;
 
+        /// <summary>
+        /// Sprint 16 (owner item 9): when the order was lowered for a low passage, how far along the route its height change is
+        /// complete, and the notice it leaves; null when it flies its own straight height change.
+        /// </summary>
+        public float? ReachByMetres;
+        public string Passage;
+
+        /// <summary>
+        /// Sprint 16 (owner item 9): even the lowest hover does not fit through a passage on the route, so the order flies to the
+        /// near side at the minimum hover, lands there and walks the rest of its route on the ground. The price includes the
+        /// landing and the walk; <see cref="ToHeight"/> is the hover it lands from.
+        /// </summary>
+        public bool LandsToWalk;
+
+        /// <summary>
+        /// What the order costs at turn-based prices, charged or not (Pro review R11): real time pays it in elapsed game time.
+        /// </summary>
+        public float PriceMetres;
+
+        /// <summary>The order is a planned course carried out in stages (CoursePlanner), its cost the sum of theirs.</summary>
+        public bool Staged;
+
         /// <summary>The native ground route's horizontal length in metres (0 for a vertical-only order).</summary>
         public float RouteMetres;
 
@@ -863,7 +885,10 @@ namespace KingmakerFlight.Core
             };
             quote.Sequence = SequenceFor(quote.RouteMetres, fromHeight, toHeight, mode == CombatMode.TurnBased);
             quote.Charged = mode == CombatMode.TurnBased && ownTurn;
-            quote.Pilot = quote.Charged ? pilot : null;
+            // In real-time combat the pilot still judges the order (its check, its maneuvers' failures), though nothing is
+            // charged against a turn: its price is paid in game time instead (Pro review R11/R12).
+            quote.Pilot = quote.Charged || mode == CombatMode.RealTime ? pilot : null;
+            quote.PriceMetres = quote.Pilot != null ? quote.Pilot.TotalMetres : rates.Ordinary(quote.RouteMetres, fromHeight, toHeight);
             quote.CostMetres = !quote.Charged ? 0f : quote.Pilot != null ? quote.Pilot.TotalMetres : rates.Ordinary(quote.RouteMetres, fromHeight, toHeight);
             quote.RemainingMetres = quote.Charged ? Math.Max(0f, remainingMetres) : 0f;
             // Known refusals come before anything still undecided (independent review of Sprint 08 A): another character's
@@ -916,13 +941,31 @@ namespace KingmakerFlight.Core
             {
                 foreach (ManeuverReason reason in pilot.Reasons)
                 {
-                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn";
+                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn" + FailedAlternatives(reason.Key);
                 }
             }
 
             if (check?.Modifier == null) return "the Fly check cannot be made: the Fly modifier could not be read";
             if (!check.Modifier.Available) return "the Fly check cannot be made: " + check.Modifier.Missing + " unavailable";
             return null;
+        }
+
+        /// <summary>
+        /// What remains open after a failed maneuver (owner item 6): the restriction is the turn's, so the player is told which
+        /// orders still fly and when it ends. A turn is measured from the heading the flyer arrived with.
+        /// </summary>
+        public static string FailedAlternatives(string key)
+        {
+            switch (key)
+            {
+                case "sharp turn":
+                case "reversal":
+                    return ". Fly on within 45° of your heading, change height in place or land; turning is open again next turn";
+                case "steep climb":
+                    return ". Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn";
+                default:
+                    return "; it is open again next turn";
+            }
         }
 
         /// <summary>
@@ -972,6 +1015,7 @@ namespace KingmakerFlight.Core
             }
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
+            if (quote.Mode == CombatMode.RealTime) return height + " · real time: takes game time, no turn movement";
             if (!quote.Charged) return height + " · no movement cost";
             // Subtract in metres before formatting. Only horizontal travel
             // has a native final step whose length can differ from the quote.

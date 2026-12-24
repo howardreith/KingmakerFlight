@@ -186,11 +186,13 @@ namespace KingmakerFlight.Core
         public static string Refusal(CombatMode mode, IMovementBudget budget, string unitId, float metres) =>
             TurnRefusal(mode, budget, unitId) ?? (mode == CombatMode.TurnBased ? Affordability(metres, budget.SpeedMetresPerSecond(unitId), budget.RemainingSeconds(unitId)) : null);
 
-        /// <summary>The mode and turn part of <see cref="Refusal"/>: null out of combat and on the unit's own turn.</summary>
+        /// <summary>
+        /// The mode and turn part of <see cref="Refusal"/>: null out of combat, in real-time combat and on the unit's own turn.
+        /// Sprint 16 (owner item 7): real-time combat has no turn budget; a change takes game time at its rates, as out of combat.
+        /// </summary>
         public static string TurnRefusal(CombatMode mode, IMovementBudget budget, string unitId)
         {
-            if (mode == CombatMode.OutOfCombat) return null;
-            if (mode == CombatMode.RealTime) return "flight in combat needs the game's turn-based mode in this build";
+            if (mode == CombatMode.OutOfCombat || mode == CombatMode.RealTime) return null;
             if (budget == null || !budget.IsActing(unitId)) return "in turn-based combat, altitude changes only on this character's own turn";
             return null;
         }

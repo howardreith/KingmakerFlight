@@ -152,7 +152,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if (pad && product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
                 yield return Frames(5);
                 Outcome(a, "land");
-                yield return Seconds(2f);
+                // Landing from 4 m takes about 2.5 s: waited for, up to 6 s (Pro review R22).
+                for (float w = 0f; w < 6f && !LandedState(a); w += .1f) yield return Seconds(.1f);
                 row["landed"] = LandedState(a);
                 if (!LandedState(a)) yield break;
             }

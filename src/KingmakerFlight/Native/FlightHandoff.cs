@@ -43,6 +43,14 @@ namespace KingmakerFlight.Native
             if (__state == null) return;
             __state.Move = __state.Commands.Move;
             nativeWalk = __state.Current ? __state : null;
+            // The game's own turn-based move keeps its path and price, but its floor pointer gives way to the indicator at
+            // the aerial endpoint (owner item 1; Pro review R19): the game hides its pointer for a move that shows no marker.
+            float? height = nativeWalk == null ? null : FlightApi.OwnedAltitude(nativeWalk.Unit);
+            if (height.HasValue && FloorProbe.Low(nativeWalk.Move.Target, nativeWalk.Move.Target.y, out var floor))
+            {
+                nativeWalk.Move.ShowTargetMarker = false;
+                ShowOrderMarker(nativeWalk.Unit, floor.point, height.Value, false);
+            }
         }
 
         // Capture the running order with the displayed quote, before an
@@ -114,6 +122,19 @@ namespace KingmakerFlight.Native
             float elapsed = MovementSample(state.ApprovedOwner) - state.ApprovedMovement;
             if (state.Mode == CombatMode.OutOfCombat) return elapsed >= 0f && distance <= elapsed + .01f;
             return elapsed >= 0f && distance <= FlightTravel.DisplacementSlackMetres + elapsed * state.Unit.CurrentSpeedMps;
+        }
+
+        // An offer drawn in the last frames of an order that has since ended names that order as its owner. Once it is
+        // over and the flyer stands where the offer was drawn, the offer is an order from rest (owner item 6).
+        private static void SettleEndedOwner(AimState state)
+        {
+            object owner = state.ApprovedOwner;
+            if (owner == null || ReferenceEquals(owner, MovingOwner(state))) return;
+            string id = state.Unit.UniqueId;
+            bool ended = owner is PendingLeg leg ? !legs.TryGetValue(id, out var current) || !ReferenceEquals(current, leg) || leg.Move == null || leg.Move.IsFinished
+                : owner is RiseOrDescent rise ? !vertical.TryGetValue(id, out var running) || !ReferenceEquals(running, rise)
+                : !(owner is NativeWalk walk) || !walk.Current;
+            if (ended && (state.Unit.Position - state.ShownFrom).To2D().magnitude <= .1f) state.ApprovedOwner = null;
         }
 
         private static string ApprovalProblem(AimState state, AimQuote quote, float? height)

@@ -89,6 +89,12 @@ namespace KingmakerFlight.Core
         public Func<IFlightBody, FlightQuote, ControlContext, ControlResult> BeginMotion;
         public float OutstandingMetres;
 
+        /// <summary>
+        /// Sprint 16 (owner item 10): the headroom over the flyer's own support, when known. A climb step stops at its cap
+        /// instead of being refused by the clearance sweep.
+        /// </summary>
+        public Headroom Headroom;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -205,9 +211,9 @@ namespace KingmakerFlight.Core
     /// <summary>
     /// The Sprint 1 flight controls: take off, step altitude up and down, land. Every change goes through the single
     /// <see cref="FlightController"/>, so its ownership and restoration rules apply unchanged. Support boundary of this
-    /// build: controllable party members; the supported combat mode is the game's native turn-based combat, where flyers
-    /// stay airborne. A unit flying when real-time combat starts is landed (<see cref="OnCombatStarted"/>), and so is every
-    /// flyer when combat switches from turn-based to real time (<see cref="OnCombatModeChanged"/>).
+    /// build: controllable party members. Since Sprint 16 (owner item 7) flyers stay airborne in turn-based and in real-time
+    /// combat: combat starting and a switch between the modes land nobody (<see cref="OnCombatStarted"/>,
+    /// <see cref="OnCombatModeChanged"/>).
     /// Movement while airborne uses the native move order, which keeps the unit at its carrier height over the ground route.
     /// </summary>
     public sealed class FlightControls
@@ -322,14 +328,17 @@ namespace KingmakerFlight.Core
                 return ChangeTo(body, TakeoffAltitude, context);
             }
 
+            float maximum = context.Headroom.Limits(Controller.Limits).Maximum;
             float target = command == FlightCommand.Ascend
-                ? Math.Min(current.Value + Step, Controller.Limits.Maximum)
+                ? Math.Min(current.Value + Step, maximum)
                 : Math.Max(current.Value - Step, Controller.Limits.Minimum);
-            if (target == current.Value)
+            if (command == FlightCommand.Ascend && target <= current.Value + 0.005f)
             {
-                string limit = command == FlightCommand.Ascend ? "already at the maximum altitude" : "already at the minimum altitude; land instead";
-                return Result(limit);
+                return Result(maximum < Controller.Limits.Maximum
+                    ? "already at the " + context.Headroom.Reason + " (" + maximum.ToString("0.00") + " m)"
+                    : "already at the maximum altitude");
             }
+            if (target == current.Value) return Result("already at the minimum altitude; land instead");
 
             return ChangeTo(body, target, context);
         }
@@ -534,15 +543,17 @@ namespace KingmakerFlight.Core
             return pending;
         }
 
-        /// <summary>The defined combat outcome of this build: every airborne unit is landed. Returns pending landings.</summary>
-        public int OnCombatStarted(bool turnBased) => turnBased ? 0 : Controller.ReleaseAll(ReleaseReason.CombatStarted);
+        /// <summary>
+        /// Sprint 16 (owner item 7): combat starting, in turn-based or real-time mode, lands nobody. Flyers keep their safe
+        /// airborne state; orders given before it end with their own settlement. Returns pending landings (none).
+        /// </summary>
+        public int OnCombatStarted(bool turnBased) => 0;
 
         /// <summary>
-        /// The defined outcome of switching combat mode while flying: switching to real time during combat lands every
-        /// airborne unit (real-time combat is outside this build's support); switching to turn-based changes nothing.
-        /// Returns pending landings.
+        /// Sprint 16 (owner item 7): switching between turn-based and real-time combat lands nobody. Orders of the old mode
+        /// end once with their own settlement; the actual height and source stay. Returns pending landings (none).
         /// </summary>
-        public int OnCombatModeChanged(bool turnBased, bool inCombat) => !turnBased && inCombat ? Controller.ReleaseAll(ReleaseReason.CombatModeChanged) : 0;
+        public int OnCombatModeChanged(bool turnBased, bool inCombat) => 0;
 
         private static string Name(FlightCommand command, bool airborne) =>
             command == FlightCommand.Land ? "land" : command == FlightCommand.Ascend && !airborne ? "takeoff" : "altitude";

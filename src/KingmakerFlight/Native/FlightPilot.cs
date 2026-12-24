@@ -173,6 +173,11 @@ namespace KingmakerFlight.Native
 
         internal static void Reset()
         {
+            // S17-1: no lock or round left behind when Flight is disabled or reloaded (charter §7).
+            Lockout.Clear();
+            turnRounds.Clear();
+            rounds.Clear();
+            groundRounds.Clear();
             confirmation = null;
             panelShown = null;
             landings.Clear();
@@ -180,11 +185,21 @@ namespace KingmakerFlight.Native
             freshUnit = freshText = null;
         }
 
-        /// <summary>The check context for the unit's orders now: its Fly modifier and the maneuvers it failed this turn.</summary>
+        /// <summary>
+        /// Maneuvers failed and still locked out, carried across combat-mode switches until a round of combat time completes
+        /// (Pro review R12): a turn-based turn ending in turn-based combat, or a real-time round.
+        /// </summary>
+        internal static readonly ManeuverLockout Lockout = new ManeuverLockout();
+
+        // Turn-based turns that ended, counted as completed rounds once combat is seen still turn-based (a switch to real
+        // time ends the turn too, and must not count).
+        private static readonly List<KeyValuePair<string, int>> turnRounds = new List<KeyValuePair<string, int>>();
+
+        /// <summary>The check context for the unit's orders now: its Fly modifier and the maneuvers it failed and may not retry.</summary>
         internal static PilotCheckContext CheckContext(UnitEntityData unit)
         {
             TurnTravel travel = FlightTravel.Current(unit);
-            return new PilotCheckContext { Modifier = FlightApi.FlyModifierOf(unit), FailedThisTurn = travel?.FailedManeuvers };
+            return new PilotCheckContext { Modifier = FlightApi.FlyModifierOf(unit), FailedThisTurn = ManeuverLockout.Union(travel?.FailedManeuvers, Lockout.Active(unit.UniqueId)) };
         }
 
         /// <summary>
@@ -195,18 +210,25 @@ namespace KingmakerFlight.Native
         internal static FlyCheckResult? RollOrder(UnitEntityData unit, ManeuverCost cost, FlyModifier modifier, string what, out string refusal)
         {
             // The decision the click approved: the revalidated quote's own modifier, with this turn's failures as they are now.
-            PilotCheckContext context = new PilotCheckContext { Modifier = modifier, FailedThisTurn = FlightTravel.Current(unit)?.FailedManeuvers };
+            PilotCheckContext context = new PilotCheckContext { Modifier = modifier, FailedThisTurn = ManeuverLockout.Union(FlightTravel.Current(unit)?.FailedManeuvers, Lockout.Active(unit.UniqueId)) };
             refusal = AimPlan.PilotCheckRefusal(cost, context);
             if (refusal != null || cost?.CheckDc == null) return null;
             FlyCheckResult result = Roll(unit, context.Modifier.Total, cost.CheckDc.Value);
             if (!result.Success)
             {
                 TurnTravel travel = FlightTravel.Current(unit);
-                foreach (ManeuverReason reason in cost.Reasons) travel?.MarkFailed(reason.Key);
+                foreach (ManeuverReason reason in cost.Reasons)
+                {
+                    travel?.MarkFailed(reason.Key);
+                    Lockout.Fail(unit.UniqueId, reason.Key);
+                }
             }
 
-            Tell(unit, what + " (" + string.Join(", ", cost.Reasons.Select(r => r.What).ToArray()) + "): " + result.Describe()
+            string maneuvers = string.Join(", ", cost.Reasons.Select(r => r.What).ToArray());
+            Tell(unit, what + " (" + maneuvers + "): " + result.Describe()
                 + (result.Success ? "." : "; the order was not carried out, and that maneuver cannot be tried again this turn."));
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, maneuvers, result,
+                result.Success ? "The order goes ahead." : PilotLog.Blocked(cost.Reasons.Select(r => r.Key).ToArray())), PilotLog.Breakdown(context.Modifier));
             return result;
         }
 
@@ -281,14 +303,17 @@ namespace KingmakerFlight.Native
             }
 
             FlyCheckResult result = Roll(unit, context.Modifier.Total, cost.CheckDc.Value);
+            string climb = "vertical climb " + rise.ToString("0.0") + " m";
             if (result.Success)
             {
                 Tell(unit, "vertical climb: " + result.Describe() + ".");
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, climb, result, "The climb goes ahead."), PilotLog.Breakdown(context.Modifier));
                 return null;
             }
 
             FlightTravel.Current(unit)?.MarkFailed("steep climb");
             Tell(unit, "vertical climb: " + result.Describe() + "; the climb was not made, and cannot be tried again this turn.");
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, climb, result, PilotLog.Blocked("steep climb")), PilotLog.Breakdown(context.Modifier));
             return "the Fly check for the climb failed (" + result.Describe() + "); it cannot be tried again this turn";
         }
 
@@ -308,6 +333,12 @@ namespace KingmakerFlight.Native
             freshUnit = freshText = null;
             return FlyCheckText.WithCheck(check, text);
         }
+
+        /// <summary>A controlled landing after a failed check, made on the next frame and retried while Flight is busy (Sprint 16: a hit to the wings).</summary>
+        internal static void QueueLanding(string unitId, long flight) => landings.Add(new KeyValuePair<string, long>(unitId, flight));
+
+        /// <summary>One check with the game's own d20, counted as the pilot's other checks (Sprint 16: a hit to the wings).</summary>
+        internal static FlyCheckResult RollFor(UnitEntityData unit, int modifier, int dc) => Roll(unit, modifier, dc);
 
         private static FlyCheckResult Roll(UnitEntityData unit, int modifier, int dc)
         {
@@ -336,11 +367,20 @@ namespace KingmakerFlight.Native
         {
             try
             {
+                // S17-1: a lock waiting on a flyer that landed still ends with its turn (a round of combat time, airborne or not).
+                if (unit != null && turn != null && !FlightApi.IsHeldAirborne(unit) && Lockout.Active(unit.UniqueId).Count != 0
+                    && !settledTurns.TryGetValue(turn, out object _))
+                {
+                    settledTurns.Add(turn, null);
+                    turnRounds.Add(new KeyValuePair<string, int>(unit.UniqueId, Time.frameCount));
+                    return;
+                }
                 if (unit == null || turn == null || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit)) return;
                 // The Fly spell's descent is not flight the pilot judges (stage C, Codex R1-F4).
                 if (FlyDescent.Descending(unit)) return;
                 if (settledTurns.TryGetValue(turn, out object _)) return;
                 settledTurns.Add(turn, null);
+                turnRounds.Add(new KeyValuePair<string, int>(unit.UniqueId, Time.frameCount));
                 ManeuverProfile profile = FlightApi.ProfileOf(unit);
                 if (profile == null || !profile.PilotApplies) return;
                 TurnTravel travel = FlightTravel.Finish(unit, turn);
@@ -356,13 +396,15 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // What an ended turn needs: rolled while turn-based combat goes on, for the flight it ended with.
-        private static void Settle(EndedTurn turn)
+        // What an ended turn needs: rolled while turn-based combat goes on, for the flight it ended with. In real-time combat
+        // the same judgement closes each creature round (owner item 7).
+        private static void Settle(EndedTurn turn, bool realTime = false)
         {
             UnitEntityData unit = turn.Unit;
             // Still this flight, still held (not releasing: a lost source's restoration may be pending), still in
-            // turn-based combat: otherwise nothing is rolled and nothing is said (owner review of S07).
-            if (unit == null || FlightApi.FlightSerialOf(unit) != turn.Flight || !FlightApi.IsHeldAirborne(unit) || FlightInput.CurrentCombatMode() != CombatMode.TurnBased) return;
+            // the same combat mode: otherwise nothing is rolled and nothing is said (owner review of S07).
+            if (unit == null || FlightApi.FlightSerialOf(unit) != turn.Flight || !FlightApi.IsHeldAirborne(unit)
+                || FlightInput.CurrentCombatMode() != (realTime ? CombatMode.RealTime : CombatMode.TurnBased)) return;
             if (FlyDescent.Descending(unit)) return;
             SustainKind kind = SustainRules.Classify(true, turn.Airborne, turn.NormalMove, turn.AutomaticHover);
             int? dc = SustainRules.Dc(kind);
@@ -370,29 +412,120 @@ namespace KingmakerFlight.Native
             SustainChecks++;
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             string name = SustainRules.Name(kind).ToLowerInvariant();
+            // A real-time round's check says so (Pro review R13); a turn-based one names the turn.
+            string when = realTime ? " at the end of the round" : " at the end of the turn";
             string flown = "flew " + FlightPanelText.Feet(turn.Airborne) + " of " + (turn.NormalMove.HasValue ? FlightPanelText.Feet(turn.NormalMove.Value) : "an unknown move");
             if (!modifier.Available)
             {
                 // No modifier is made up: without one the check cannot be made, and staying aloft is not risked.
                 Tell(unit, name + " (" + flown + "): the Fly check cannot be made (" + modifier.Missing + " unavailable); the character lands.");
+                FlightCombatLog.Write(PilotLog.Note(unit.CharacterName, name + when, "The Fly check cannot be made (" + modifier.Missing + " unavailable); lands safely."));
                 landings.Add(new KeyValuePair<string, long>(unit.UniqueId, turn.Flight));
                 return;
             }
 
             FlyCheckResult result = Roll(unit, modifier.Total, dc.Value);
+            string sustain = name + (realTime ? " at round end (" : " at turn end (") + flown + ")";
             if (result.Success)
             {
-                Tell(unit, name + " at the end of the turn (" + flown + "): " + result.Describe() + "; still aloft.");
+                Tell(unit, name + when + " (" + flown + "): " + result.Describe() + "; still aloft.");
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, sustain, result, "Stays aloft."), PilotLog.Breakdown(modifier));
                 return;
             }
 
-            Tell(unit, name + " at the end of the turn (" + flown + "): " + result.Describe() + "; the character lands.");
+            Tell(unit, name + when + " (" + flown + "): " + result.Describe() + "; the character lands.");
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, sustain, result, "Lands safely; no damage."), PilotLog.Breakdown(modifier));
             landings.Add(new KeyValuePair<string, long>(unit.UniqueId, turn.Flight));
+        }
+
+        // Sprint 16 (owner item 7): real-time combat has no turns to judge. Each airborne flyer's own flight is judged per
+        // creature round, 6 s of game time from when it was first seen airborne in real-time combat (pause stops the
+        // clock): the horizontal distance its own movement covered in that round decides hover (none), slow flight (up to
+        // half of one normal move, 3 s at its speed) or routine flight, once per completed round. Maneuver checks for
+        // turns and steep climbs stay with turn-based orders. Switching mode or landing starts afresh.
+        // The round's clock is Core's (RoundClock); the flight it belongs to and the last position seen are the game's.
+        private sealed class RealTimeRound
+        {
+            public long Flight;
+            public RoundClock Clock;
+            public Vector3 Last;
+        }
+
+        private static readonly Dictionary<string, RealTimeRound> rounds = new Dictionary<string, RealTimeRound>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, RoundClock> groundRounds = new Dictionary<string, RoundClock>(StringComparer.Ordinal);
+
+        /// <summary>Real-time rounds judged since load (tests).</summary>
+        public static int RealTimeRounds { get; private set; }
+
+
+
+        private static void TickRealTime()
+        {
+            if (!FlightApi.PilotEnabled)
+            {
+                rounds.Clear();
+                turnRounds.Clear();
+                Lockout.Clear();
+                return;
+            }
+            CombatMode mode = FlightInput.CurrentCombatMode();
+            // A turn-based turn that ended counts as a completed round once combat is still turn-based two frames on.
+            for (int i = turnRounds.Count - 1; i >= 0; i--)
+            {
+                if (Time.frameCount - turnRounds[i].Value < 2) continue;
+                if (mode == CombatMode.TurnBased) Lockout.RoundCompleted(turnRounds[i].Key);
+                turnRounds.RemoveAt(i);
+            }
+            if (mode == CombatMode.OutOfCombat)
+            {
+                rounds.Clear();
+                Lockout.Clear();
+                return;
+            }
+            // Switching to turn-based and back never restarts a round: its clock stands still meanwhile (owner item 7).
+            if (mode != CombatMode.RealTime) return;
+            if (Game.Instance.IsPaused) return;
+            double now = Game.Instance.TimeController.GameTime.TotalSeconds;
+            float delta = Game.Instance.TimeController.GameDeltaTime;
+            foreach (UnitEntityData unit in Game.Instance.Player.Party)
+            {
+                if (unit == null || !FlightApi.IsHeldAirborne(unit) || FlyDescent.Descending(unit))
+                {
+                    if (unit == null) continue;
+                    rounds.Remove(unit.UniqueId);
+                    // S17-1: a lock waiting on a grounded unit ends with its own six-second round.
+                    if (Lockout.Active(unit.UniqueId).Count == 0) { groundRounds.Remove(unit.UniqueId); continue; }
+                    if (!groundRounds.TryGetValue(unit.UniqueId, out RoundClock ground)) groundRounds[unit.UniqueId] = new RoundClock(now);
+                    else if (ground.Tick(now, delta, 0f, false, 0f).HasValue) { groundRounds.Remove(unit.UniqueId); Lockout.RoundCompleted(unit.UniqueId); }
+                    continue;
+                }
+                ManeuverProfile profile = FlightApi.ProfileOf(unit);
+                if (profile == null || !profile.PilotApplies) continue;
+                long flight = FlightApi.FlightSerialOf(unit);
+                Vector3 at = unit.Position;
+                if (!rounds.TryGetValue(unit.UniqueId, out RealTimeRound round) || round.Flight != flight)
+                {
+                    rounds[unit.UniqueId] = new RealTimeRound { Flight = flight, Clock = new RoundClock(now), Last = at };
+                    continue;
+                }
+                // Only the flyer's own movement counts (RoundClock bounds it by its speed); time outside real time is not counted.
+                float step = new Vector2(at.x - round.Last.x, at.z - round.Last.z).magnitude;
+                round.Last = at;
+                float? completed = round.Clock.Tick(now, delta, step, unit.View?.AgentASP?.IsReallyMoving == true, unit.CurrentSpeedMps);
+                if (!completed.HasValue) continue;
+                RealTimeRounds++;
+                Lockout.RoundCompleted(unit.UniqueId);
+                float airborne = completed.Value;
+                Settle(new EndedTurn { Unit = unit, Flight = flight, Airborne = airborne, NormalMove = FlyReadings.NormalMoveMetres(unit), AutomaticHover = profile.AutomaticHover }, true);
+            }
         }
 
         /// <summary>Per frame: ended turns settled, the landings failed checks asked for, and the game's own moves stopped.</summary>
         internal static void Tick()
         {
+            try { TickRealTime(); }
+            catch (Exception exception) { Main.Log("Pilot real-time round failed: " + exception.Message); }
+
             if (ended.Count > 0)
             {
                 List<EndedTurn> due = ended.ToList();
