@@ -91,6 +91,26 @@ namespace KingmakerFlight.RuntimeHarness
                 (int)pictured["committed"] == 1 && (string)pictured["stage"] == "done" && (float)pictured["rest"] < 1f && ((float?)pictured["fromDoorway"] ?? 9f) <= 1.6f
                 && !(((JArray)pictured["messages"]) ?? new JArray()).Any(m => ((string)m).Contains("clearance")), pictured);
 
+            // S17-1 · the pictured course again, the Stop given once it is on its landing: she lands where she is and nothing
+            // more of the course runs (no walk after it). A landing below the minimum hover cannot be stopped; before
+            // cfc464e its walk followed.
+            var landStop = new JObject();
+            record["landStop"] = landStop;
+            if (pictured["fromDoorway"] != null)
+            {
+                Vector3 again = doorway + (doorSide - doorway).normalized * (float)pictured["fromDoorway"];
+                if (Beneath(again, doorway.y, out RaycastHit againHit)) again = againHit.point;
+                yield return WorldStart(a, again, "landStop");
+                Outcome(a, "ascend", landStop, "takeoff");
+                yield return Seconds(1.5f);
+                yield return PlaytestPassageClick(a, input, backRoom, null, landStop, stopAtStep: "landing");
+            }
+            Check("passage stop landing: Stop during a course's landing ends the course; she lands where she is and walks no further",
+                (string)landStop["stepAtStop"] == "landing" && ((float?)landStop["afterStop"] ?? 9f) < .3f
+                && (int?)landStop["coursesDroppedByStop"] == 1 && !product.OwnedAltitude(a).HasValue, landStop);
+            // The fight below starts where the pictured course left her (grounded in the back room).
+            if (pictured["fromDoorway"] != null) yield return WorldStart(a, backRoom, "after landStop");
+
             // 2 · Turn-based combat in the tavern.
             yield return WorldStart(a, doorSide, "passage-turn");
             Outcome(a, "ascend", record, "takeoff");
@@ -193,24 +213,6 @@ namespace KingmakerFlight.RuntimeHarness
                 if ((bool)sill["ownTurn"]) yield return PlaytestSill(a, input, sillTurn, sill);
                 Check("passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
                     (bool)sill["ownTurn"] && ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
-            }
-            // S17-1 · Stop during a course's landing: she lands and nothing more of the course runs (no walk after it).
-            {
-                TurnController landTurn = null;
-                yield return PassageOwnTurn(a, enemy, common, turn, t => { turn = t; landTurn = t; });
-                var landStop = new JObject();
-                record["landStop"] = landStop;
-                landStop["ownTurn"] = landTurn != null && landTurn.Unit == a && ReferenceEquals(CurrentTurn, landTurn);
-                if ((bool)landStop["ownTurn"])
-                {
-                    if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", landStop, "retake"); yield return Seconds(1.5f); }
-                    Vector3 far = (a.Position - backSide).To2D().magnitude > (a.Position - doorSide).To2D().magnitude ? backSide : doorSide;
-                    landStop["target"] = far == backSide ? "back room" : "front room";
-                    yield return PlaytestPassageClick(a, input, far, landTurn, landStop, stopAtStep: "landing");
-                }
-                Check("passage stop landing: Stop during a course's landing ends the course; she lands where she is and walks no further",
-                    (bool)landStop["ownTurn"] && (string)landStop["stepAtStop"] == "landing" && ((float?)landStop["afterStop"] ?? 9f) < .3f
-                    && (int?)landStop["coursesDroppedByStop"] == 1 && !product.OwnedAltitude(a).HasValue, landStop);
             }
             yield return EndCombatHere(enemy);
             evidence.WriteJson("passage-turn", record);
