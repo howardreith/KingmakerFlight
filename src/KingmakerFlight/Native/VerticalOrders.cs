@@ -25,6 +25,9 @@ namespace KingmakerFlight.Native
         /// <summary>How the latest height change that did not arrive ended, and what stopped it (the lab and the log; Sprint 17).</summary>
         internal static string LastVerticalEnd { get; private set; }
 
+        // Set when FinishVertical has told the player how a takeoff ended, so the tick adds no second line.
+        private static bool takeoffEndShown;
+
         private static readonly Dictionary<string, RiseOrDescent> vertical = new Dictionary<string, RiseOrDescent>();
 
         // Set while a descent or landing for a low passage is started under one of the game's own moves (NativePassage):
@@ -91,6 +94,12 @@ namespace KingmakerFlight.Native
                 LastVerticalEnd = Time.frameCount + " " + order.Unit?.CharacterName + " " + motion.Quote.Action + " " + motion.Reason + " at "
                     + motion.Height.ToString("0.000") + " m" + (order.StopCause != null ? " (" + order.StopCause + ")" : "");
                 Main.Log("Vertical order ended: " + LastVerticalEnd);
+                // R36: a takeoff that ends short says whether the flyer landed or still flies, whatever ended it.
+                if (motion.TakingOff && motion.Reason != "transferred" && order.Unit != null)
+                {
+                    takeoffEndShown = true;
+                    FlightInput.ShowMessage(HeightChangeEnds.TakeoffEnded(order.Unit.CharacterName, FlightApi.OwnedAltitude(order.Unit), FlightApi.Controller?.Limits.Minimum ?? Main.TakeoffAltitude));
+                }
             }
             if (motion.Quote.Charged)
                 FlightApi.RecordContinuousSettlement("vertical=" + motion.Quote.Action + " quote=" + motion.Quote.Metres.ToString("0.0000")
@@ -159,8 +168,9 @@ namespace KingmakerFlight.Native
                 }
                 if (motion.Finished)
                 {
+                    takeoffEndShown = false;
                     FinishVertical(pair.Key, order);
-                    if (order.KeyReceipt == null && motion.Reason != "arrived" && motion.Reason != "transferred" && motion.Reason != "stopped")
+                    if (!takeoffEndShown && order.KeyReceipt == null && motion.Reason != "arrived" && motion.Reason != "transferred" && motion.Reason != "stopped")
                         FlightInput.ShowMessage(unit.CharacterName + ": " + motion.Reason + ".");
                 }
             }

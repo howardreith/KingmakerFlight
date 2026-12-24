@@ -436,8 +436,10 @@ namespace KingmakerFlight.Native
             if (slots.Count != 0)
                 foreach (var pair in slots.ToArray())
                     if (IsOwnList(pair.Value.Unit, commands)) slots.Remove(pair.Key);
-            // A click still waiting for its route is an order too: it is not carried out after this.
-            if (vertical.Count != 0)
+            // A click still waiting for its route is an order too: it is not carried out after this. A height change under way
+            // ends on any command but the party AI's own decision (R36: in real time the AI gives a climbing flyer, idle to it,
+            // an attack of its own; that is not the player's newer order).
+            if (vertical.Count != 0 && HeightChangeEnds.EndsByCommand(command?.AiAction != null))
                 foreach (var pair in vertical.ToArray())
                     if (IsOwnList(pair.Value.Unit, commands)) StopVertical(pair.Key, false);
             // S17-1: a planned course's landing and walk end on the player's Stop or newer order too (a landing below the
