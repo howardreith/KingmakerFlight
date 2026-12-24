@@ -1710,6 +1710,7 @@ namespace KingmakerFlight.Native
                 Headroom room = FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * height.Value);
                 if (room.GroundOnly)
                 {
+                    PointTeleports.TakeArrival(unit); // S17-1: the pin is spent by this arrival, landed or not.
                     RelocationsLowered++;
                     Controller.Land(record.Body);
                     FlightInput.ShowMessage(unit.CharacterName + ": no room to hover here after the teleport; landing.");

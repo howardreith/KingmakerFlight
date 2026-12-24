@@ -41,6 +41,8 @@ namespace KingmakerFlight.Native
                 if (unit == null || unit.Destroyed || !unit.IsInGame) continue;
                 if (unit != caster && !(unit.IsPlayerFaction && unit.DistanceTo(caster) <= CarriedMetres)) continue;
                 marked[unit.UniqueId] = until;
+                // S17-1: a carried member arrives at its own height, never at a pin left by a cast of its own that never arrived.
+                if (unit != caster) arrivals.Remove(unit.UniqueId);
                 count++;
             }
             float? pin = arrivals.TryGetValue(caster.UniqueId, out float pinned) ? pinned : FlightAim.TeleportPinFor(caster);

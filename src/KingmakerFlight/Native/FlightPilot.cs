@@ -177,6 +177,7 @@ namespace KingmakerFlight.Native
             Lockout.Clear();
             turnRounds.Clear();
             rounds.Clear();
+            groundRounds.Clear();
             confirmation = null;
             panelShown = null;
             landings.Clear();
@@ -366,6 +367,14 @@ namespace KingmakerFlight.Native
         {
             try
             {
+                // S17-1: a lock waiting on a flyer that landed still ends with its turn (a round of combat time, airborne or not).
+                if (unit != null && turn != null && !FlightApi.IsHeldAirborne(unit) && Lockout.Active(unit.UniqueId).Count != 0
+                    && !settledTurns.TryGetValue(turn, out object _))
+                {
+                    settledTurns.Add(turn, null);
+                    turnRounds.Add(new KeyValuePair<string, int>(unit.UniqueId, Time.frameCount));
+                    return;
+                }
                 if (unit == null || turn == null || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit)) return;
                 // The Fly spell's descent is not flight the pilot judges (stage C, Codex R1-F4).
                 if (FlyDescent.Descending(unit)) return;
@@ -443,6 +452,7 @@ namespace KingmakerFlight.Native
         }
 
         private static readonly Dictionary<string, RealTimeRound> rounds = new Dictionary<string, RealTimeRound>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, RoundClock> groundRounds = new Dictionary<string, RoundClock>(StringComparer.Ordinal);
 
         /// <summary>Real-time rounds judged since load (tests).</summary>
         public static int RealTimeRounds { get; private set; }
@@ -481,7 +491,12 @@ namespace KingmakerFlight.Native
             {
                 if (unit == null || !FlightApi.IsHeldAirborne(unit) || FlyDescent.Descending(unit))
                 {
-                    if (unit != null) rounds.Remove(unit.UniqueId);
+                    if (unit == null) continue;
+                    rounds.Remove(unit.UniqueId);
+                    // S17-1: a lock waiting on a grounded unit ends with its own six-second round.
+                    if (Lockout.Active(unit.UniqueId).Count == 0) { groundRounds.Remove(unit.UniqueId); continue; }
+                    if (!groundRounds.TryGetValue(unit.UniqueId, out RoundClock ground)) groundRounds[unit.UniqueId] = new RoundClock(now);
+                    else if (ground.Tick(now, delta, 0f, false, 0f).HasValue) { groundRounds.Remove(unit.UniqueId); Lockout.RoundCompleted(unit.UniqueId); }
                     continue;
                 }
                 ManeuverProfile profile = FlightApi.ProfileOf(unit);

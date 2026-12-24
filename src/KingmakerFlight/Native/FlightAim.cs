@@ -397,6 +397,7 @@ namespace KingmakerFlight.Native
             foreach (PendingLeg pending in legs.Values) RememberCommands(pending.Unit);
             foreach (var slot in slots.Values) RememberCommands(slot.Unit);
             foreach (var order in vertical.Values) RememberCommands(order.Unit);
+            foreach (StagedRun run in stagedRuns.Values) RememberCommands(run.Unit);
             if (orderMarker != null) RememberCommands(orderMarker.Unit);
         }
 
@@ -439,6 +440,11 @@ namespace KingmakerFlight.Native
             if (vertical.Count != 0)
                 foreach (var pair in vertical.ToArray())
                     if (IsOwnList(pair.Value.Unit, commands)) StopVertical(pair.Key, false);
+            // S17-1: a planned course's landing and walk end on the player's Stop or newer order too (a landing below the
+            // minimum hover cannot be stopped, and a walk stopped as it began was ordered again).
+            if (stagedRuns.Count != 0)
+                foreach (StagedRun run in stagedRuns.Values)
+                    if (run.Stopped == null && IsOwnList(run.Unit, commands)) run.Stopped = what;
             AimState waiting = aim;
             bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && IsOwnList(waiting.Unit, commands);
             OrderMarker marker = orderMarker;
@@ -831,8 +837,12 @@ namespace KingmakerFlight.Native
             object press = landing == null ? null : HoldGlide(landing, "controller landing");
             try { TickPendingLegs(); }
             finally { ReleaseGlide(landing, press); }
-            try { TickStaged(); TickNativePassages(); TickTeleportAim(); }
+            try { TickStaged(); }
             catch (Exception exception) { Main.Log("Flight aim: a landing walk failed: " + exception.Message); }
+            try { TickNativePassages(); }
+            catch (Exception exception) { Main.Log("Flight aim: a held passage failed: " + exception.Message); }
+            try { TickTeleportAim(); }
+            catch (Exception exception) { Main.Log("Flight aim: the teleport aim failed: " + exception.Message); }
             TickFormation();
             TickOrderMarker();
             if (landPressed)
@@ -3390,6 +3400,8 @@ namespace KingmakerFlight.Native
             public double LandedAt = -1.0;
             public int WalkRetries;
             public Vector3 WalkFrom;
+            // The player's Stop or a newer order on the character's own list since the course began (NoteForeignCall).
+            public string Stopped;
 
             public CourseStage Current => Plan.Stages[Stage];
         }
@@ -3435,6 +3447,13 @@ namespace KingmakerFlight.Native
                 }
                 else
                 {
+                    // S17-1: what the course itself started does not run on after it (a walk left going on a mode change).
+                    UnitMoveTo walk = run.Move;
+                    if (walk != null && !walk.IsFinished && ReferenceEquals(run.Unit?.Commands.Move, walk))
+                    {
+                        try { walk.Interrupt(false); }
+                        catch (Exception exception) { Main.Log("Flight aim could not stop a dropped course's walk: " + exception.Message); }
+                    }
                     CoursesDropped++;
                     if (run.Plan.Lands) LandWalksDropped++;
                     FlightInput.ShowMessage(run.Unit.CharacterName + ": " + ended + ".");
@@ -3484,13 +3503,14 @@ namespace KingmakerFlight.Native
                         seen.Running = GameSeconds() - run.LandedAt < CourseRules.LandingSettleSeconds;
                     }
                     seen.Completed = !seen.Running;
-                    seen.Replaced = legs.ContainsKey(id) || OtherCommand(unit);
+                    seen.Replaced = legs.ContainsKey(id) || OtherCommand(unit) || run.Stopped != null;
                     break;
                 default:
                     seen.FlightEnded = false;
                     bool ours = run.Move != null && (ReferenceEquals(unit.Commands.Move, run.Move) || unit.Commands.Queue.Contains(run.Move));
                     seen.Running = run.Move != null && !run.Move.IsFinished && ours;
-                    seen.Replaced = run.Move != null && !run.Move.IsFinished && !ours;
+                    seen.Replaced = (run.Move != null && !run.Move.IsFinished && !ours) || run.Stopped != null
+                        || unit.Descriptor.State.IsDead || !unit.Descriptor.State.CanMove;
                     seen.Completed = run.Move != null && run.Move.IsFinished && !OtherCommand(unit);
                     seen.MoveSucceeded = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Success;
                     seen.MoveInterrupted = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Interrupt;
@@ -3498,7 +3518,7 @@ namespace KingmakerFlight.Native
                     List<Vector3> piece = run.Pieces[run.Stage];
                     seen.OffMetres = (unit.Position - WalkGoal(piece)).To2D().magnitude;
                     // The game dropped the walk before it moved (nothing else asked of the character): ordered again.
-                    if (seen.Completed && seen.OffMetres > CourseRules.WalkArrivalMetres && run.WalkRetries < CourseRules.WalkRetries
+                    if (!seen.Replaced && seen.Completed && seen.OffMetres > CourseRules.WalkArrivalMetres && run.WalkRetries < CourseRules.WalkRetries
                         && (unit.Position - run.WalkFrom).To2D().magnitude < 0.1f)
                     {
                         run.WalkRetries++;
