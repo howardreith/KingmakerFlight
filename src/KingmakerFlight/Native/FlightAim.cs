@@ -2176,7 +2176,14 @@ namespace KingmakerFlight.Native
                 }
             }
 
-            stagedRuns.Remove(unit.UniqueId);
+            // A new order replaces a course under way (Pro review R26): recorded as the course's end.
+            if (stagedRuns.TryGetValue(unit.UniqueId, out StagedRun replaced))
+            {
+                stagedRuns.Remove(unit.UniqueId);
+                CoursesDropped++;
+                if (replaced.Plan.Lands) LandWalksDropped++;
+                LandWalkStage = "dropped: a newer order replaced the rest of the course";
+            }
             if (quote.Sequence != AimSequence.VerticalOnly) RetireCourse(unit);
             quotedRemainingSeconds = new TurnBudget().RemainingSeconds(unit.UniqueId);
             Clear(null);
