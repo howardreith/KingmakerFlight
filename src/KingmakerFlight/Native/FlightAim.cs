@@ -1930,6 +1930,7 @@ namespace KingmakerFlight.Native
 
             /// <summary>The speed a real-time leg is held to (its route paced to its price), while it lasts; null when unpaced.</summary>
             public float? PacedSpeed;
+            public float? PriorSpeedOverride;
 
             /// <summary>A stage of a planned course: its arrival says nothing (the course speaks at its end).</summary>
             public bool Quiet;
@@ -2282,12 +2283,17 @@ namespace KingmakerFlight.Native
             // of the flyer's speed that makes it take its turn-based price's time.
             float? pace = FlightInput.CurrentCombatMode() == CombatMode.RealTime ? RealTimePace.Fraction(quote.RouteMetres, quote.PriceMetres) : null;
             var agent = unit.View?.AgentASP;
-            if (pace.HasValue && agent != null && !agent.MaxSpeedOverride.HasValue)
+            if (pace.HasValue && agent != null)
             {
-                flight.PacedSpeed = unit.CurrentSpeedMps * pace.Value;
+                // Paced even where the agent already carries a speed override (in real-time combat it can): the lower of the
+                // two, the earlier given back when the leg ends (probe 20261224T030309Z: no order was ever paced).
+                flight.PriorSpeedOverride = agent.MaxSpeedOverride;
+                flight.PacedSpeed = Math.Min(agent.MaxSpeedOverride ?? unit.CurrentSpeedMps, unit.CurrentSpeedMps * pace.Value);
                 agent.MaxSpeedOverride = flight.PacedSpeed;
                 RealTimePaced++;
-                LastPace = quote.RouteMetres.ToString("0.00") + " m priced " + quote.PriceMetres.ToString("0.00") + " m: " + pace.Value.ToString("0.000") + " of the speed";
+                LastPace = quote.RouteMetres.ToString("0.00") + " m priced " + quote.PriceMetres.ToString("0.00") + " m: " + pace.Value.ToString("0.000") + " of the speed"
+                    + (flight.PriorSpeedOverride.HasValue ? " (an override of " + flight.PriorSpeedOverride.Value.ToString("0.00") + " m/s was set)" : "");
+                Main.Log("Flight aim: real-time pace " + LastPace);
             }
             flight.Move = IssueMove(flight);
         }
@@ -2435,7 +2441,7 @@ namespace KingmakerFlight.Native
             if (pending?.PacedSpeed == null) return;
             var agent = pending.Unit?.View?.AgentASP;
             if (agent != null && agent.MaxSpeedOverride.HasValue && Math.Abs(agent.MaxSpeedOverride.Value - pending.PacedSpeed.Value) < 1e-4f)
-                agent.MaxSpeedOverride = null;
+                agent.MaxSpeedOverride = pending.PriorSpeedOverride;
             pending.PacedSpeed = null;
         }
 
