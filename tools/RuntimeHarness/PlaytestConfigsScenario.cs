@@ -150,18 +150,30 @@ namespace KingmakerFlight.RuntimeHarness
             defaults["counted"] = false;
             defaults["flewToThePoint"] = (bool)defaults["turn"] && (bool)defaults["optionsOff"] && PlaytestConfigFlew(defaults);
 
-            // 5 · Pro review R24: the real-time pace with the pilot off (it changes only out of combat): this fight switched to
-            // real time, the spell flyer timed on the CONTROLS example against a level order of its price.
+            // 5 · Pro review R24: the real-time pace with the pilot off (it changes only out of combat), in a real-time fight of
+            // its own (after a switch from turn-based in the same fight, a Ctrl edit drew nothing: recorded as a finding).
+            foreach (var foe in Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsPlayersEnemy && (u.IsInCombat || u == enemy)).ToList())
+                foe.Descriptor.Damage = foe.Descriptor.Stats.HitPoints.ModifiedValue + 100;
+            for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += .25f) yield return SecondsRealtime(.25f);
             SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = false;
-            for (float w = 0f; w < 10f && TurnBasedReady(); w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
-            Game.Instance.IsPaused = false;
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
             product.SetDestinationControls(true);
-            yield return SecondsRealtime(1f);
-            var paceRecord = new JObject { ["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady() };
+            if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend"); yield return Seconds(1.5f); }
+            UnitEntityData third = SpawnEnemy(MeleeEnemyName, GroundOf(a) + right * 8f);
+            var paceRecord = new JObject();
             record["realTime"] = paceRecord;
-            if ((bool)paceRecord["realTime"] && product.OwnedAltitude(a).HasValue) yield return PlaytestRealTimePace(a, enemy, input, right, paceRecord, "configs pace");
+            if (third != null)
+            {
+                third.IsBrainActive = false;
+                RaiseHitPoints(third);
+                StartCombat(third, a);
+                yield return SecondsRealtime(2f);
+                Game.Instance.IsPaused = false;
+                yield return SecondsRealtime(1f);
+            }
+            paceRecord["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+            if (third != null && (bool)paceRecord["realTime"] && product.OwnedAltitude(a).HasValue) yield return PlaytestRealTimePace(a, third, input, right, paceRecord, "configs pace");
             else Check("configs pace: the CONTROLS example in real time with the pilot off", false, paceRecord);
             SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = true;
             AimInjector.Destination = null;

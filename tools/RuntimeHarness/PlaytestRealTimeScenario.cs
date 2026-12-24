@@ -323,19 +323,21 @@ namespace KingmakerFlight.RuntimeHarness
             var row = new JObject();
             record["pace"] = row;
             ForcedDice.Always = 20;
-            // The measurement without the fight's interference (test setup): the enemy held 20 m away with its brain off, so
-            // neither it nor the party AI takes the flyer; both restored after.
+            // The measurement without the fight's interference (test setup): the enemy held 8 m away with its brain off (farther,
+            // the fight ends and the orders are no longer real-time ones), so it does not take the flyer; restored after.
             float heightBefore = product.OwnedAltitude(a) ?? 1.5f;
             Vector3 enemyAt = enemy.Position;
             bool brain = enemy.IsBrainActive;
             enemy.IsBrainActive = false;
-            enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + right * 20f).clampedPosition;
+            enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + right * 8f).clampedPosition;
             row["pilot"] = product.PilotEnabled;
+            row["inCombatBefore"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
             yield return RealTimeHeight(a, 1.5f);
             Vector3 start = GroundOf(a);
             var combined = new JObject();
             row["combined"] = combined;
             yield return RealTimeTimedOrder(a, start - right * 2f, 4f, input, combined);
+            row["inCombatDuring"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
             string lastPace = (string)product.Optional("LastPace") ?? "";
             row["lastPace"] = lastPace;
             float priced = PacePriced(lastPace), fraction = PaceFraction(lastPace);
@@ -345,9 +347,12 @@ namespace KingmakerFlight.RuntimeHarness
             var level = new JObject();
             row["level"] = level;
             Vector3 from = GroundOf(a);
-            if (priced > .5f) yield return RealTimeTimedOrder(a, from + right * priced, 0f, input, level);
+            // The level order away from the enemy.
+            if (priced > .5f) yield return RealTimeTimedOrder(a, from - right * priced, 0f, input, level);
             float sc = (float?)combined["seconds"] ?? -1f, sl = (float?)level["seconds"] ?? -1f;
             row["ratio"] = sl > 0f ? sc / sl : -1f;
+            row["inCombatAfter"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+            row["paced"] = (int?)product.Optional("RealTimePaced");
             // The paced speed is the lower of the pace and an override the agent already carried (named in the product's pace).
             float expected = a.CurrentSpeedMps * fraction;
             int prior = lastPace.IndexOf("an override of ", StringComparison.Ordinal);
