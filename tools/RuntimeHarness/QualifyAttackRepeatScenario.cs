@@ -187,6 +187,7 @@ namespace KingmakerFlight.RuntimeHarness
             int stale = (int?)product.Optional("StaleApproachPathsCleared") ?? 0;
             row["clicked"] = Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
             row["atClick"] = ApproachRecord(a, enemy);
+            UnitCommand clickedCommand = a.Commands.Standard ?? a.Commands.Move;
             bool started = false;
             float end = Time.realtimeSinceStartup + 12f;
             while (Time.realtimeSinceStartup < end && counter.Casts == casts && ReferenceEquals(turn, CurrentTurn))
@@ -217,6 +218,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["heightAfter"] = product.OwnedAltitude(a);
             row["stalePathsCleared"] = ((int?)product.Optional("StaleApproachPathsCleared") ?? 0) - stale;
             row["message"] = product.PlayerMessage;
+            // How the click's own command ended (the message Flight owes the flyer's player depends on it).
+            row["commandEnd"] = clickedCommand == null ? null : (JToken)(clickedCommand.GetType().Name + (clickedCommand.IsStarted ? " started" : " never started") + (clickedCommand.IsFinished ? ", finished " + clickedCommand.Result : ", not finished"));
             row["commandsAfter"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(" + c.Result + ")" : "")).Cast<object>().ToArray());
         }
 
