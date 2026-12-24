@@ -398,6 +398,8 @@ namespace KingmakerFlight.Native
 
         public static int CoursesDropped => FlightAim.CoursesDropped;
 
+        public static string CourseStepNow => FlightAim.CourseStepNow;
+
         public static int NativePassageDescents => FlightAim.NativePassageDescents;
 
         public static int NativePassageLandings => FlightAim.NativePassageLandings;
@@ -1665,7 +1667,7 @@ namespace KingmakerFlight.Native
 
         /// <summary>
         /// Native tests (Pro review R23): a labelled raw keyboard and mouse sample in place of the devices from this frame on
-        /// (held keys and the pointer persist; presses count on this frame only), read by Flight's own input path exactly as
+        /// (held keys and the pointer persist; presses count on the first frame Flight reads them), read by Flight's own input path exactly as
         /// a player's would be. Keys are UnityEngine.KeyCode values. ClearRawInput gives the devices back.
         /// </summary>
         public static void SetRawInput(float x, float y, int[] held, int[] pressed, bool leftHeld, bool leftPressed, bool focused)

@@ -20,8 +20,10 @@ namespace KingmakerFlight.Native
             public readonly bool[] ButtonDown = new bool[3];
             public bool Focused = true;
 
-            /// <summary>The frame the sample was given for: its presses (Down, ButtonDown) count on that frame only.</summary>
+            /// <summary>The frame the sample was given for, and the frame its presses (Down, ButtonDown) were first read on: a
+            /// press counts on that one frame (the test's coroutine may give it after Flight's tick of the same frame).</summary>
             public int Frame;
+            public int PressFrame = -1;
         }
 
         private static Sample lab;
@@ -51,12 +53,18 @@ namespace KingmakerFlight.Native
 
         internal static bool GetKey(KeyCode key) => Lab is Sample s ? s.Held.Contains(key) : Input.GetKey(key);
 
-        internal static bool GetKeyDown(KeyCode key) => Lab is Sample s ? s.Frame == Time.frameCount && s.Down.Contains(key) : Input.GetKeyDown(key);
+        internal static bool GetKeyDown(KeyCode key) => Lab is Sample s ? Pressing(s) && s.Down.Contains(key) : Input.GetKeyDown(key);
 
         internal static bool GetMouseButton(int button) => Lab is Sample s ? button >= 0 && button < 3 && s.Button[button] : Input.GetMouseButton(button);
 
         internal static bool GetMouseButtonDown(int button) =>
-            Lab is Sample s ? button >= 0 && button < 3 && s.Frame == Time.frameCount && s.ButtonDown[button] : Input.GetMouseButtonDown(button);
+            Lab is Sample s ? button >= 0 && button < 3 && Pressing(s) && s.ButtonDown[button] : Input.GetMouseButtonDown(button);
+
+        private static bool Pressing(Sample s)
+        {
+            if (s.PressFrame < 0) s.PressFrame = Time.frameCount;
+            return s.PressFrame == Time.frameCount;
+        }
 
         internal static Vector3 MousePosition => Lab is Sample s ? new Vector3(s.Pointer.x, s.Pointer.y, 0f) : Input.mousePosition;
 

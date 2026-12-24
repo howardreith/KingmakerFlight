@@ -250,15 +250,23 @@ namespace KingmakerFlight.Native
                     if (!ExitGather.ShouldDescend(height, Main.Limits.Minimum)) continue;
                     if (VerticalFor(unit) == null && !FlightApi.LandingPending(unit))
                     {
-                        ControlResult down = OwnExecuteTo(unit, Main.Limits.Minimum, height);
-                        if (down.Accepted) ExitDescents++;
-                        else
+                        // The unit's walk to the exit (the game's UnitAreaTransition) goes on while it descends: issued
+                        // without the guard, the descent interrupted that walk (Pro review R27).
+                        ControlResult down;
+                        keepingWalk++;
+                        try
                         {
-                            // No room to hover lower here (or any other refusal): land instead (owner item 9's landing).
-                            down = OwnExecuteTo(unit, null, height);
-                            if (!down.Accepted) continue;
-                            ExitLandings++;
+                            down = OwnExecuteTo(unit, Main.Limits.Minimum, height);
+                            if (down.Accepted) ExitDescents++;
+                            else
+                            {
+                                // No room to hover lower here (or any other refusal): land instead (owner item 9's landing).
+                                down = OwnExecuteTo(unit, null, height);
+                                if (down.Accepted) ExitLandings++;
+                            }
                         }
+                        finally { keepingWalk--; }
+                        if (!down.Accepted) continue;
                     }
                     descending++;
                 }
@@ -3343,6 +3351,9 @@ namespace KingmakerFlight.Native
 
         public static string LandWalkStage { get; private set; }
 
+        /// <summary>The stage the latest running course is on ("flying", "landing", "walking", "descending"), or null (the lab).</summary>
+        public static string CourseStepNow => stagedRuns.Count == 0 ? null : CourseRules.Name(stagedRuns.Values.Last().Current.Step);
+
         /// <summary>Planned courses (any) completed and dropped since load.</summary>
         public static int CoursesCompleted { get; private set; }
 
@@ -3422,6 +3433,7 @@ namespace KingmakerFlight.Native
                     seen.Running = run.Move != null && !run.Move.IsFinished && ours;
                     seen.Replaced = run.Move != null && !run.Move.IsFinished && !ours;
                     seen.Completed = run.Move != null && run.Move.IsFinished && !OtherCommand(unit);
+                    seen.MoveSucceeded = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Success;
                     List<Vector3> piece = run.Pieces[run.Stage];
                     seen.OffMetres = (unit.Position - piece[piece.Count - 1]).To2D().magnitude;
                     // The game dropped the walk before it moved (nothing else asked of the character): ordered again.
@@ -3477,15 +3489,18 @@ namespace KingmakerFlight.Native
         {
             UnitEntityData unit = body?.Unit;
             if (unit == null || path == null || legs.ContainsKey(body.Id) || stagedRuns.ContainsKey(body.Id) || !FloorSafety.HeightBound(refusal)) return refusal;
+            // Only the player's moves are adapted (R22): a scripted or AI move keeps the plain refusal it had before.
+            if (!PlayersMove(unit)) return refusal;
             float? height = FlightApi.OwnedAltitude(unit);
             if (!height.HasValue) return refusal;
             if (heldPassages.TryGetValue(body.Id, out HeldPassage held))
             {
                 if (vertical.ContainsKey(body.Id) || FlightApi.LandingPending(unit))
                     return held.Deadline.Passed(GameSeconds()) ? "the descent for the low passage did not finish" : null;
-                // Low enough by the samples and still refused (a jamb or lintel at any hover): land and walk, once.
+                // Landed for it and still refused: the plain refusal. Otherwise re-planned from the height now (R26): a second,
+                // lower passage on the same move lowers the flyer again; low enough by the samples and still refused (a jamb or
+                // lintel at any hover), it lands and walks.
                 if (held.Landing) return refusal;
-                return HoldFor(unit, body.Id, height.Value, null);
             }
             var route = new List<Vector3> { unit.Position - Vector3.up * height.Value };
             for (int i = Math.Max(0, first); i < path.Count; i++) route.Add(path[i]);
@@ -3495,6 +3510,18 @@ namespace KingmakerFlight.Native
             float? low = plan.Refusal != null || plan.Lands || plan.Unchanged ? (float?)null : firstStage.ToHeight;
             LastNativePassage = unit.CharacterName + " " + height.Value.ToString("0.00") + " m over " + metres.ToString("0.00") + " m: " + plan + " (" + refusal + ")";
             return HoldFor(unit, body.Id, height.Value, low.HasValue && low.Value < height.Value - 0.005f ? low : null);
+        }
+
+        // The move under way is the player's: an approach to attack or cast from a click (the game marks no command of its
+        // for an AI action), a click's or a formation's move. A bare move nobody clicked (a script's) or an AI action is not.
+        private static bool PlayersMove(UnitEntityData unit)
+        {
+            foreach (var command in unit.Commands.Raw)
+            {
+                if (command == null || command.IsFinished || !command.IsMoveUnit) continue;
+                return command.AiAction == null && (!(command is UnitMoveTo move) || move.CreatedByPlayer);
+            }
+            return false;
         }
 
         // Starts the descent to `low` (or, null, the landing) the held move waits for: null when it started.
