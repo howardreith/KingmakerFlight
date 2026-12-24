@@ -75,6 +75,41 @@ namespace KingmakerFlight.RuntimeHarness
             yield return PlaytestHit(a, b, .5f, 1, 1, low);
             Check("winghit low: a failed check at 0.5 m touches down safely", (int)low["checks"] == 1 && (int)low["touchdowns"] == 1 && LandedState(a), low);
 
+            // R41 (6c9fa6d: no wing-hit roll while paused): a hit dealt on the frame the game pauses rolls nothing and drops
+            // nothing while paused, then exactly once after the game resumes.
+            var pause = new JObject { ["case"] = "hit, then paused the same frame" };
+            record["pause"] = pause;
+            if (!product.OwnedAltitude(a).HasValue)
+            {
+                Outcome(a, "ascend");
+                yield return Seconds(1.5f);
+            }
+            if (product.OwnedAltitude(a).HasValue && Math.Abs((product.OwnedAltitude(a) ?? 0f) - 3f) > .01f)
+            {
+                product.TrySetAltitude(a, 3f);
+                yield return Seconds(4f);
+            }
+            ForcedDice.Always = 1;
+            int[] pauseBefore = (int[])product.Optional("WingHitCounts") ?? new int[4];
+            pause["before"] = product.OwnedAltitude(a);
+            Rulebook.Trigger(new RuleDealDamage(b, a, new DamageBundle(new PhysicalDamage(new DiceFormula(1, DiceType.D4), PhysicalDamageForm.Bludgeoning))));
+            Game.Instance.IsPaused = true;
+            yield return SecondsRealtime(3f);
+            int[] whilePaused = (int[])product.Optional("WingHitCounts") ?? new int[4];
+            pause["checksWhilePaused"] = whilePaused[0] - pauseBefore[0];
+            pause["dropsWhilePaused"] = whilePaused[2] - pauseBefore[2];
+            pause["heightWhilePaused"] = product.OwnedAltitude(a);
+            Game.Instance.IsPaused = false;
+            yield return Seconds(2f);
+            int[] resumed = (int[])product.Optional("WingHitCounts") ?? new int[4];
+            pause["checksAfter"] = resumed[0] - pauseBefore[0];
+            pause["dropsAfter"] = resumed[2] - pauseBefore[2];
+            pause["after"] = product.OwnedAltitude(a);
+            bool pausedAloft = Math.Abs(((float?)pause["before"] ?? -1f) - 3f) < .02f;
+            CheckWhen(pausedAloft, "the flyer hovering at 3 m with the pilot on", "winghit pause: a hit dealt as the game pauses rolls and drops nothing while paused, then exactly once after it resumes",
+                () => (int)pause["checksWhilePaused"] == 0 && (int)pause["dropsWhilePaused"] == 0 && Math.Abs(((float?)pause["heightWhilePaused"] ?? -1f) - 3f) < .02f
+                    && (int)pause["checksAfter"] == 1 && (int)pause["dropsAfter"] == 1, pause);
+
             var off = new JObject { ["case"] = "pilot off" };
             record["off"] = off;
             // The pilot changes only with everyone on the ground (its own rule).

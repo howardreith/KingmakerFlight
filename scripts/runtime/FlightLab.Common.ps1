@@ -6046,7 +6046,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'winghit high:' = 1; 'winghit success:' = 1; 'winghit zero:' = 1; 'winghit dedupe:' = 1; 'winghit low:' = 1; 'winghit off:' = 1
+        'winghit high:' = 1; 'winghit success:' = 1; 'winghit zero:' = 1; 'winghit dedupe:' = 1; 'winghit low:' = 1; 'winghit off:' = 1; 'winghit pause:' = 1
     }
     's16-teleport-open' = [ordered]@{
         'flight source:' = 1
