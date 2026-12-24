@@ -227,6 +227,14 @@ namespace KingmakerFlight.RuntimeHarness
                     var node = ObstacleAnalyzer.GetNearestNode(hit.point);
                     if (node.node == null || !node.node.Walkable || (node.clampedPosition - hit.point).To2D().magnitude > .2f) { clear = false; break; }
                     if (Physics.Linecast(from + Vector3.up * 1f, hit.point + Vector3.up * 1f, NativeProbe.GroundMask)) { clear = false; break; }
+                    // R32: the body itself, flown at the limit, must fit along the line (a jamb beside it is seen by the route
+                    // check's capsule and by no lower height): a capsule of the flyer's radius and height cast from the last
+                    // probe to this one.
+                    float radius = a.Corpulence, tall = Math.Max(2f * radius, 1.8f * (a.View?.GetSizeScale() ?? 1f));
+                    Vector3 lo = Vector3.up * (cap + radius + .03f), hi = Vector3.up * (cap + tall - radius);
+                    Vector3 shift = hit.point - last;
+                    if (shift.sqrMagnitude > .0001f && Physics.CapsuleCast(last + lo, last + hi, radius, shift.normalized, shift.magnitude, NativeProbe.GroundMask))
+                    { clear = false; break; }
                     rise = Math.Max(rise, hit.point.y - from.y);
                     last = hit.point;
                     // An end clear of walls and furniture (0.7 m around at chest height), on the start's level.
@@ -495,6 +503,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Select(a);
                 yield return Frames(2);
                 turnRow["selectedAtClick"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+                turnRow["selectedName"] = string.Join(",", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName + (u == a ? " (the flyer)" : "")).ToArray());
                 turnRow["heldAtClick"] = product.OwnedAltitude(a);
                 turnRow["eventsBeforeClick"] = new JArray(((string[])product.RecentEvents() ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
                 // S17 (s17-e 20261224T134156Z, 135326Z): this click threw a NullReferenceException inside the patched
