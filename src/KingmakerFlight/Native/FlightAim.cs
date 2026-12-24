@@ -3956,6 +3956,8 @@ namespace KingmakerFlight.Native
         {
             teleportClover?.Destroy();
             teleportClover = null;
+            // The teleport guide's lines go with the preview root (S17-1: kept, a disable and enable drew on destroyed lines).
+            teleportGuide = null;
             formationPreview.Clear();
             spareMarkers.Clear();
             slotMarkers.Clear();

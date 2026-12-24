@@ -173,6 +173,9 @@ namespace KingmakerFlight.Native
 
         internal static void Reset()
         {
+            // S17-1: no lock or round left behind when Flight is disabled or reloaded (charter §7).
+            Lockout.Clear();
+            turnRounds.Clear();
             rounds.Clear();
             confirmation = null;
             panelShown = null;
