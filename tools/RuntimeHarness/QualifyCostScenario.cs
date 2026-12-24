@@ -88,9 +88,18 @@ namespace KingmakerFlight.RuntimeHarness
             var hover = (JObject)windows["hover idle"];
             float extraMs = (float)hover["flightMsPerFrame"] - (float)ground["flightMsPerFrame"];
             record["hoverExtraMsPerFrame"] = extraMs;
-            // The margin is a chosen default (S17-5, recorded for Howie): 0.05 ms a frame over grounded idle, and no allocation.
-            Check("cost hover idle: hovering idle costs Flight at most 0.05 ms a frame more than grounded idle and allocates nothing a frame",
-                extraMs <= .05f && (float)hover["flightBytesPerFrame"] < 1f, record);
+            // Pro review R42 (Q3 as answered): the 0.05 ms bar is withdrawn; time is reported per system and no budget is set
+            // here. Work that must run every frame to hold a flyer (the carrier write, the pose) is expected. The defect is work
+            // that repeats an answer that cannot have changed (a route sample, a path request, an identity rebuild, a readout
+            // text built again), seen as allocation while nothing changes. The readout is judged on its own line.
+            var hoverSystems = (JObject)hover["systems"];
+            double readoutBytes = hoverSystems["gui readout"] is JObject r ? (double)r["bytesPerFrame"] : 0.0;
+            double otherBytes = hoverSystems.Properties().Where(p => p.Name != "gui readout").Sum(p => (double)p.Value["bytesPerFrame"]);
+            record["hoverReadoutBytesPerFrame"] = readoutBytes;
+            record["hoverOtherBytesPerFrame"] = otherBytes;
+            Check("cost readout: hovering idle, the readout allocates nothing while its text is unchanged", readoutBytes < 1.0, record);
+            Check("cost hover repeats: hovering idle, Flight's other systems allocate nothing a frame (no answer that cannot have changed is worked out again)",
+                otherBytes < 1.0, record);
         }
 
         // One sampling window: the product's per-system sample open for the window, and the game's frame times.

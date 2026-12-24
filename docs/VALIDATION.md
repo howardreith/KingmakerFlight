@@ -128,7 +128,9 @@ Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTAR
   enabled again, Flight is active), the character falling unconscious during the walk (no walk ordered again).
 - `s17-cost-open` (S17-5): 10 s windows grounded idle, hovering idle at 2 m and flying destination orders, each with
   Flight's per-system cost (its lab-only sample, closed otherwise) and the game's frame time, 95th percentile and
-  collections. Hovering idle may cost Flight at most 0.05 ms a frame more than grounded idle and must allocate nothing.
+  collections. Two rules, no time budget (the earlier 0.05 ms bar is withdrawn; time is reported per system): hovering
+  idle, the readout allocates nothing while its text is unchanged (`cost readout`), and Flight's other systems allocate
+  nothing a frame, so no answer that cannot have changed is worked out again (`cost hover repeats`).
 - Harness corrections carried into the Sprint 16 scenarios: the lockout cell selects the flyer alone after the switch to
   real time; the configs pilot-off cell takes off on the spell; the gather exit cells wait for their takeoff and report it
   (`gather exit setup`); the attack cells record the no-movement click on the ground for comparison.

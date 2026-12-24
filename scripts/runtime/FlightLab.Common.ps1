@@ -6040,7 +6040,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'cost measured:' = 1; 'cost hover idle:' = 1
+        'cost measured:' = 1; 'cost readout:' = 1; 'cost hover repeats:' = 1
     }
     's16-winghit-open' = [ordered]@{
         'flight source:' = 1
