@@ -194,13 +194,31 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
                     (bool)sill["ownTurn"] && ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
             }
+            // S17-1 · Stop during a course's landing: she lands and nothing more of the course runs (no walk after it).
+            {
+                TurnController landTurn = null;
+                yield return PassageOwnTurn(a, enemy, common, turn, t => { turn = t; landTurn = t; });
+                var landStop = new JObject();
+                record["landStop"] = landStop;
+                landStop["ownTurn"] = landTurn != null && landTurn.Unit == a && ReferenceEquals(CurrentTurn, landTurn);
+                if ((bool)landStop["ownTurn"])
+                {
+                    if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", landStop, "retake"); yield return Seconds(1.5f); }
+                    Vector3 far = (a.Position - backSide).To2D().magnitude > (a.Position - doorSide).To2D().magnitude ? backSide : doorSide;
+                    landStop["target"] = far == backSide ? "back room" : "front room";
+                    yield return PlaytestPassageClick(a, input, far, landTurn, landStop, stopAtStep: "landing");
+                }
+                Check("passage stop landing: Stop during a course's landing ends the course; she lands where she is and walks no further",
+                    (bool)landStop["ownTurn"] && (string)landStop["stepAtStop"] == "landing" && ((float?)landStop["afterStop"] ?? 9f) < .3f
+                    && (int?)landStop["coursesDroppedByStop"] == 1 && !product.OwnedAltitude(a).HasValue, landStop);
+            }
             yield return EndCombatHere(enemy);
             evidence.WriteJson("passage-turn", record);
         }
 
         // One destination click: the drawn quote, the click, the order carried out (or stopped / redirected), and the debit.
         private IEnumerator PlaytestPassageClick(UnitEntityData a, DestinationSample input, Vector3 point, TurnController turn, JObject row,
-            float stopAfter = -1f, Vector3? redirectTo = null)
+            float stopAfter = -1f, Vector3? redirectTo = null, string stopAtStep = null)
         {
             point.y = FloorAt(point, GroundOf(a).y);
             Vector3 screen = Game.GetCamera().WorldToScreenPoint(point);
@@ -217,6 +235,14 @@ namespace KingmakerFlight.RuntimeHarness
             int committed = product.AimOrdersCommitted;
             Vector3 start = a.Position;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, point, 0, false, false);
+            if (stopAtStep != null)
+            {
+                // S17-1: the Stop lands in a named stage of the course (its landing: a landing below the minimum hover runs on).
+                for (float w = 0f; w < 10f && (string)product.Optional("CourseStepNow") != stopAtStep; w += .05f)
+                    yield return Seconds(.05f);
+                row["stepAtStop"] = (string)product.Optional("CourseStepNow");
+                stopAfter = .01f;
+            }
             if (stopAfter > 0f)
             {
                 yield return Seconds(stopAfter);
