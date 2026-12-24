@@ -208,6 +208,12 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Seconds(2);
 
+            if (request.Scenario == "s17-lifecycle")
+            {
+                yield return QualifyLifecycle(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s16-passage-turn" || request.Scenario == "s16-passage-turn-off")
             {
                 passagePilot = request.Scenario == "s16-passage-turn";

@@ -1,0 +1,231 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 17 (S17-1), `s17-lifecycle`: the events that end, or must not end, a planned course, each once in game. In the
+    /// tavern, out of combat, with destination controls on and a Wings flyer: the owner's pictured course (beside the low
+    /// inner doorway at 0.5 m, an order into the back room: a short flight, a landing, a walk through). Each cell starts the
+    /// course afresh, fires one event in a named stage and records what the course and the character did after it.
+    /// Kept by design: a selection change and a pause (the walk goes on; nothing moves while paused), the Wings turned off
+    /// after the landing has begun (the rest is a ground walk). Ended: combat starting (the walk stops), Flight disabled
+    /// (every move Flight issued stops), the character falling unconscious (no walk is ordered again).
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator QualifyLifecycle(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "injected pointer and floor point, resolved game ground click", ["destinations"] = true };
+            stages.Add(new JObject { ["label"] = "lifecycle", ["record"] = record });
+            bool initialDestinations = product.DestinationControls;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("lifecycle", () =>
+            {
+                AimInjector.Destination = null;
+                Game.Instance.IsPaused = false;
+                if (!product.Active) product.SetEnabled(true);
+                a.Descriptor.Damage = 0;
+                LandIfHeld(a, b);
+                product.SetDestinationControls(initialDestinations);
+            }));
+            var site = CeilingPoints.All.Single(p => p.Id == "TV5");
+            yield return VisitPoint(site, record);
+            if (!(bool)record["loaded"]) { Check("lifecycle setup: tavern loaded", false, record); yield break; }
+            foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
+            {
+                clearedBystanders.Add(u);
+                u.IsInGame = false;
+            }
+            Vector3 Floor(string id)
+            {
+                var point = CeilingPoints.All.Single(p => p.Id == id);
+                var at = new Vector3(point.X, point.Y, point.Z);
+                return Beneath(at, point.Y, out RaycastHit hit) ? hit.point : at;
+            }
+            Vector3 doorSide = Floor("TV5"), doorway = Floor("TV3"), backRoom = Floor("TV2"), common = Floor("TV1");
+            product.SetDestinationControls(true);
+            StartDestinationInput();
+            var input = new DestinationSample { Ui = true };
+            AimInjector.Destination = input;
+            RaiseHitPoints(a);
+
+            // The pictured start: the nearest point beside the doorway where a takeoff fits.
+            float? fromDoorway = null;
+            foreach (float d in new[] { .8f, 1.2f, 1.6f, 2f, 2.5f })
+            {
+                Vector3 outside = doorway + (doorSide - doorway).normalized * d;
+                if (Beneath(outside, doorway.y, out RaycastHit outsideHit)) outside = outsideHit.point;
+                yield return WorldStart(a, outside, "lifecycle");
+                Outcome(a, "ascend");
+                yield return Seconds(1.5f);
+                if (product.OwnedAltitude(a).HasValue) { fromDoorway = d; break; }
+            }
+            record["fromDoorway"] = fromDoorway;
+            Check("lifecycle setup: a Wings flyer at 0.5 m beside the tavern's low doorway, destination controls on", fromDoorway.HasValue, record);
+            if (!fromDoorway.HasValue) yield break;
+            Vector3 start = doorway + (doorSide - doorway).normalized * fromDoorway.Value;
+            if (Beneath(start, doorway.y, out RaycastHit startHit)) start = startHit.point;
+
+            // One cell: the course afresh, the event in the named stage, then what followed.
+            IEnumerator Cell(string name, string atStep, Func<IEnumerator> fire, float watchSeconds, JObject row)
+            {
+                record[name] = row;
+                Game.Instance.IsPaused = false;
+                if (!product.Active) { product.SetEnabled(true); yield return Seconds(1f); }
+                yield return WorldStart(a, start, "lifecycle " + name);
+                Outcome(a, "ascend", row, "takeoff");
+                yield return Seconds(1.5f);
+                Select(a);
+                Game.Instance.UI.SelectionManager.UnselectUnit(b);
+                Focus(a);
+                yield return Seconds(.3f);
+                Vector3 goal = backRoom;
+                goal.y = FloorAt(goal, GroundOf(a).y);
+                Vector3 screen = Game.GetCamera().WorldToScreenPoint(goal);
+                input.Ui = false;
+                input.Ground = goal;
+                input.X = screen.x;
+                input.Y = screen.y;
+                yield return Seconds(.8f);
+                int dropped = (int?)product.Optional("CoursesDropped") ?? 0;
+                int completed = (int?)product.Optional("CoursesCompleted") ?? 0;
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, goal, 0, false, false);
+                for (float w = 0f; w < 10f && (string)product.Optional("CourseStepNow") != atStep; w += .05f)
+                    yield return Seconds(.05f);
+                row["stepAtEvent"] = (string)product.Optional("CourseStepNow");
+                // In the walk: a metre into it, so the event meets a walk under way.
+                if (atStep == "walking")
+                {
+                    Vector3 walkFrom = a.Position;
+                    for (float w = 0f; w < 4f && (a.Position - walkFrom).To2D().magnitude < 1f; w += .05f) yield return Seconds(.05f);
+                }
+                Vector3 at = a.Position;
+                row["at"] = new JArray(at.x, at.z);
+                yield return fire();
+                // The game needs a moment to act on the event (the walk's interrupt, a combat mode settling).
+                yield return Seconds(1.5f);
+                Vector3 settled = a.Position;
+                row["movedInSettle"] = (settled - at).To2D().magnitude;
+                yield return Seconds(watchSeconds);
+                row["movedAfter"] = (a.Position - settled).To2D().magnitude;
+                row["droppedDelta"] = ((int?)product.Optional("CoursesDropped") ?? 0) - dropped;
+                row["completedDelta"] = ((int?)product.Optional("CoursesCompleted") ?? 0) - completed;
+                row["stage"] = (string)product.Optional("LandWalkStage");
+                row["stepNow"] = (string)product.Optional("CourseStepNow");
+                row["walkResult"] = (string)product.Optional("LastWalkResult");
+                row["airborne"] = product.OwnedAltitude(a).HasValue;
+                row["legs"] = product.AimLegCount;
+                row["message"] = product.PlayerMessage;
+                row["commands"] = new JArray(a.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).Cast<object>().ToArray());
+            }
+
+            // 1 · A selection change during the walk: the walk goes on.
+            var selection = new JObject();
+            yield return Cell("selection", "walking", () => SelectOther(a, b), 3f, selection);
+            Check("lifecycle selection: a selection change during the course's walk leaves the walk going",
+                (string)selection["stepAtEvent"] == "walking" && (float)selection["movedInSettle"] + (float)selection["movedAfter"] > 1.5f, selection);
+
+            // 2 · A pause during the walk: nothing moves while paused, the walk goes on after.
+            var pause = new JObject();
+            yield return Cell("pause", "walking", () => PauseFor(3f, pause, a), 3f, pause);
+            Check("lifecycle pause: a pause during the course's walk moves nothing while paused, and the walk goes on after it",
+                (string)pause["stepAtEvent"] == "walking" && ((float?)pause["movedWhilePaused"] ?? 9f) < .05f
+                && (float)pause["movedInSettle"] + (float)pause["movedAfter"] > 1f, pause);
+
+            // 3 · The Wings turned off once the landing has begun: the rest is a ground walk.
+            var wingsOff = new JObject();
+            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility wings = null;
+            yield return Cell("wingsOff", "landing", () => WingsOff(a, w => wings = w), 4f, wingsOff);
+            if (wings != null) wings.IsOn = true;
+            Check("lifecycle wings off: the Wings turned off during the course's landing: she lands and walks on through the passage",
+                (string)wingsOff["stepAtEvent"] == "landing" && !(bool)wingsOff["airborne"]
+                && (float)wingsOff["movedInSettle"] + (float)wingsOff["movedAfter"] > 2f, wingsOff);
+
+            // 4 · Combat starts during the walk: the course ends and its walk stops.
+            var combat = new JObject();
+            UnitEntityData enemy = null;
+            yield return Cell("combat", "walking", () => StartFight(a, common, combat, e => enemy = e), 3f, combat);
+            Check("lifecycle combat: combat starting during the course's walk ends the course and stops its walk",
+                (string)combat["stepAtEvent"] == "walking" && (int)combat["droppedDelta"] == 1 && (float)combat["movedAfter"] < .3f, combat);
+            if (enemy != null) yield return EndCombatHere(enemy);
+
+            // 5 · Flight disabled during the walk: every move Flight issued stops; enabled again, Flight is back.
+            var disable = new JObject();
+            yield return Cell("disable", "walking", () => ToggleFlight(disable), 3f, disable);
+            product.SetEnabled(true);
+            yield return Seconds(1f);
+            disable["activeAfter"] = product.Active;
+            Check("lifecycle disable: Flight disabled during the course's walk stops it; enabled again, Flight is active",
+                (string)disable["stepAtEvent"] == "walking" && (float)disable["movedAfter"] < .3f && (bool)disable["activeAfter"], disable);
+
+            // 6 · The character falls unconscious during the walk: the walk is not ordered again (last: she is healed after).
+            var down = new JObject();
+            yield return Cell("unconscious", "walking", () => KnockOut(a, down), 3f, down);
+            a.Descriptor.Damage = 0;
+            yield return Seconds(1f);
+            down["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.CanMove;
+            Check("lifecycle unconscious: a character falling unconscious during the course's walk ends the course; no walk is ordered again",
+                (string)down["stepAtEvent"] == "walking" && (bool?)down["knockedOut"] == true && (float)down["movedAfter"] < .3f && (int)down["droppedDelta"] == 1, down);
+        }
+
+        private IEnumerator SelectOther(UnitEntityData a, UnitEntityData b)
+        {
+            Game.Instance.UI.SelectionManager.UnselectUnit(a);
+            Select(b);
+            yield return null;
+        }
+
+        private IEnumerator PauseFor(float seconds, JObject row, UnitEntityData a)
+        {
+            Vector3 before = a.Position;
+            Game.Instance.IsPaused = true;
+            yield return SecondsRealtime(seconds);
+            row["movedWhilePaused"] = (a.Position - before).To2D().magnitude;
+            Game.Instance.IsPaused = false;
+        }
+
+        private IEnumerator WingsOff(UnitEntityData a, Action<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility> found)
+        {
+            var wings = a.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(f => f.IsOn && f.Blueprint.name.IndexOf("Wings", StringComparison.OrdinalIgnoreCase) >= 0);
+            found(wings);
+            if (wings != null) wings.IsOn = false;
+            yield return null;
+        }
+
+        private IEnumerator StartFight(UnitEntityData a, Vector3 near, JObject row, Action<UnitEntityData> found)
+        {
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, near);
+            row["enemy"] = enemy != null;
+            found(enemy);
+            if (enemy == null) yield break;
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            StartCombat(enemy, a);
+            yield return null;
+            row["inCombat"] = Game.Instance.Player.IsInCombat;
+        }
+
+        private IEnumerator ToggleFlight(JObject row)
+        {
+            product.SetEnabled(false);
+            yield return null;
+            row["activeWhenDisabled"] = product.Active;
+        }
+
+        private IEnumerator KnockOut(UnitEntityData a, JObject row)
+        {
+            a.Descriptor.Damage = a.Descriptor.Stats.HitPoints.ModifiedValue + 1;
+            yield return null;
+            row["knockedOut"] = !a.Descriptor.State.CanMove;
+            row["dead"] = a.Descriptor.State.IsDead;
+        }
+    }
+}
