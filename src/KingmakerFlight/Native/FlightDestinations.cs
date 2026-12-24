@@ -543,9 +543,20 @@ namespace KingmakerFlight.Native
             StopVertical(unit.UniqueId, false);
             if (!legs.TryGetValue(unit.UniqueId, out var old)) return;
             legs.Remove(unit.UniqueId);
+            bool running = old.Move != null && !old.Move.IsFinished;
             issuing++;
             try { Abandon(old); }
             finally { issuing--; }
+            // R34 (item 6): interrupting the old leg's move alone leaves its native movement running a little further
+            // (FloorStop's note), and in turn-based combat that movement is charged: every combat reversal was charged
+            // 0.2-0.9 m over its quote, the flyer first carrying on 9-24 cm away from home (s17-j 20261224T165553Z,
+            // 165811Z). The agent is stopped as well, so the new order starts from where its quote was measured. Out of
+            // combat nothing is charged and the motion is left as it was.
+            if (running && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+            {
+                try { unit.View?.AgentASP?.Stop(); }
+                catch (Exception) { }
+            }
         }
     }
 }
