@@ -132,8 +132,11 @@ namespace KingmakerFlight.RuntimeHarness
             defaults["optionsOff"] = !product.PilotEnabled && !product.DestinationControls;
             if (next?.Unit == b && product.OwnedAltitude(b).HasValue)
                 yield return PlaytestConfigClick(b, input, GroundOf(b) + forward * 2.5f, defaults);
-            Check("configs defaults: a Wings flyer on defaults moves on one level click in turn-based combat",
-                (bool)defaults["turn"] && (bool)defaults["optionsOff"] && PlaytestConfigFlew(defaults), defaults);
+            // Pro review R28: recorded, not counted. On defaults a turn-based click is the game's own move, which follows its path
+            // display for the real mouse (ClickGroundHandler takes the displayed path's end); the harness drives Flight's pointer
+            // only. The owner checks it by hand.
+            defaults["counted"] = false;
+            defaults["flewToThePoint"] = (bool)defaults["turn"] && (bool)defaults["optionsOff"] && PlaytestConfigFlew(defaults);
             AimInjector.Destination = null;
             evidence.WriteJson("configs", record);
         }
@@ -150,7 +153,16 @@ namespace KingmakerFlight.RuntimeHarness
             float h = product.OwnedAltitude(a) ?? -1f;
             Vector3 start = a.Position;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, point, 0, false, false);
+            int committed = product.AimOrdersCommitted;
+            yield return Frames(2);
+            row["messageAfterClick"] = product.PlayerMessage;
             yield return PlaytestSettle(a, 8f);
+            // Pro review R28: what Flight made of the click (the original controls with the pilot on were 4.6 m off).
+            row["committed"] = product.AimOrdersCommitted - committed;
+            row["lastOrder"] = product.AimLastOrder;
+            float[] route = (float[])product.Optional("AimLastCommittedRoute");
+            row["routeEnd"] = route != null && route.Length >= 3 ? new JArray(route[route.Length - 3], route[route.Length - 2], route[route.Length - 1]) : null;
+            row["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(16).Reverse().Cast<object>().ToArray());
             row["moved"] = (a.Position - start).To2D().magnitude;
             row["rest"] = (a.Position - point).To2D().magnitude;
             row["heightBefore"] = h;

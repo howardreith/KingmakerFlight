@@ -221,9 +221,11 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (request.Scenario == "s16-attack-indoor" || request.Scenario == "s16-attack-indoor-spell")
+            if (request.Scenario.StartsWith("s16-attack-indoor", StringComparison.Ordinal))
             {
                 playtestSpell = PlaytestSpellScenario(request.Scenario);
+                // Pro review R25: the cap cell runs from a fresh load of its own (a third tavern fight in a row never started a turn).
+                attackIndoorCap = request.Scenario.Contains("-cap");
                 yield return PlaytestAttackIndoor(flyer, ally);
                 yield break;
             }
@@ -606,6 +608,18 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 playtestSpell = PlaytestSpellScenario(scenario);
                 yield return WithSourceWatch(PlaytestRealTime(flyer, ally), flyer, ally, PlaytestSpellBuff);
+                yield break;
+            }
+
+            if (scenario == "s16-gather")
+            {
+                yield return PlaytestGatherOpen(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s16-attack-cells")
+            {
+                yield return WithSourceWatch(PlaytestAttackCells(flyer, ally), flyer, ally);
                 yield break;
             }
 

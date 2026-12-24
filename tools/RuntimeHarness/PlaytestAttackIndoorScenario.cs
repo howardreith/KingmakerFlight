@@ -88,18 +88,24 @@ namespace KingmakerFlight.RuntimeHarness
                 new { Name = "low", From = door, Height = .5f, Enemy = common, Text = "indoors at 0.5 m, an out-of-range enemy click approaches to legal range and casts once" },
                 new { Name = "cap", From = door, Height = 3f, Enemy = common, Text = "indoors at the indoor limit, an out-of-range enemy click approaches to legal range and casts once" },
             };
-            foreach (var cell in cells)
+            foreach (var cell in cells.Where(c => attackIndoorCap ? c.Name == "cap" : c.Name != "cap"))
             {
                 var row = new JObject { ["case"] = cell.Name };
                 record[cell.Name] = row;
+                pauseNativeHold = cell.Name == "doorway";
                 yield return PlaytestIndoorAttackCell(a, b, cell.From, cell.Height, cell.Enemy, counter, row);
+                pauseNativeHold = false;
                 bool cast = (int?)row["casts"] == 1 && (float?)row["finalDistance"] <= (float?)row["approachRadius"] + .25f;
                 string message = (string)row["message"] ?? "";
                 // Nothing spent silently: Flight's own debits during the click (the game's move and actions are the game's)
                 // are only a descent or landing it reported.
                 float flightSpent = (float?)row["flightSpent"] ?? 0f;
                 bool reported = flightSpent <= .01f || ((JArray)row["passageLog"])?.Count > 0;
-                bool stoppedWithReason = (int?)row["casts"] == 0 && message.Length > 0 && !message.Contains("Check the movement cost");
+                // Pro review R25: a stop counts only with a reason written during the cell (not a message left from before the
+                // click) and a legal next action that then succeeds (the enemy brought into range and clicked: one cast).
+                bool stoppedWithReason = (int?)row["casts"] == 0 && message.Length > 0 && message != (string)row["messageBefore"]
+                    && !message.Contains("Check the movement cost") && (int?)row["nextCasts"] == 1;
+                row["outcome"] = cast ? "cast" : stoppedWithReason ? "stopped with a reason, the next action succeeded" : "neither";
                 bool ok = (bool?)row["ready"] == true && reported && (cell.Name == "doorway" ? cast || stoppedWithReason : cast);
                 Check("attack indoor " + cell.Name + ": " + cell.Text, ok, row);
             }
@@ -165,7 +171,20 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 int logBefore = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Length;
                 float flightBefore = (float?)product.Optional("FlightSpentSeconds") ?? 0f;
+                row["messageBefore"] = product.PlayerMessage;
                 yield return PlaytestEnemyClick(a, enemy, turn, counter, row);
+                if ((int?)row["casts"] == 0 && ReferenceEquals(turn, CurrentTurn) && a.HasStandardAction())
+                {
+                    // The legal next action after a stop: the enemy within range (test setup), clicked.
+                    var next = new JObject();
+                    row["next"] = next;
+                    Vector3 closer = enemy.Position - a.Position;
+                    closer.y = 0f;
+                    enemy.Position = Kingmaker.View.ObstacleAnalyzer.GetNearestNode(a.Position + closer.normalized * Math.Max(1f, range - 1f)).clampedPosition;
+                    yield return Seconds(.5f);
+                    yield return PlaytestEnemyClick(a, enemy, turn, counter, next);
+                    row["nextCasts"] = (int?)next["casts"];
+                }
                 row["flightSpent"] = ((float?)product.Optional("FlightSpentSeconds") ?? 0f) - flightBefore;
                 string[] log = (string[])product.Optional("CombatLogRecent") ?? new string[0];
                 row["passageLog"] = new JArray(log.Skip(Math.Min(logBefore, log.Length)).Where(l => l.Contains("low passage")).Cast<object>().ToArray());

@@ -84,8 +84,11 @@ namespace KingmakerFlight.RuntimeHarness
             }
             pictured["height"] = product.OwnedAltitude(a);
             yield return PlaytestPassageClick(a, input, backRoom, null, pictured);
+            // Pro review R26: the course's walk is judged by its own move (out of combat the game walks to the point as near as
+            // its floor allows), so the course completes; the rest is recorded and bounded by a metre.
             Check("passage pictured: a flyer already standing in the low doorway is carried into the back room instead of refused",
-                (int)pictured["committed"] == 1 && (float)pictured["rest"] < .6f && !((string)pictured["message"] ?? "").Contains("clearance"), pictured);
+                (int)pictured["committed"] == 1 && (string)pictured["stage"] == "done" && (float)pictured["rest"] < 1f
+                && !((string)pictured["message"] ?? "").Contains("clearance"), pictured);
 
             // 2 · Turn-based combat in the tavern.
             yield return WorldStart(a, doorSide, "passage-turn");
@@ -144,24 +147,39 @@ namespace KingmakerFlight.RuntimeHarness
             Check("passage redirect: a new order during a course replaces it and is carried out", (int)redirect["committed"] >= 2
                 && (float)redirect["rest"] < .6f && ((string)redirect["stage"] ?? "").StartsWith("dropped"), redirect);
 
-            // 5 · A plan the turn cannot afford: refused with its price, nothing spent.
-            yield return PlaytestNextFlyerTurn(a, turn, t => turn = t);
+            // 5 · A plan the turn cannot afford: refused with its price, nothing spent. Pro review R26: the flyer's own turn
+            // waited for (up to three turn changes; a burn move used to end it), and most of its movement used up by test
+            // setup (the game's own record of time moved), leaving 1.5 m.
+            TurnController own = null;
+            for (int tries2 = 0; tries2 < 3 && (own == null || own.Unit != a || !ReferenceEquals(CurrentTurn, own)); tries2++)
+                yield return PlaytestNextFlyerTurn(a, turn, t => { turn = t; own = t; });
             if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", record, "retake3"); yield return Seconds(1.5f); }
             var poor = new JObject();
             record["unaffordable"] = poor;
-            // Most of the turn's movement is spent first by a plain move inside the room.
-            Vector3 there = GroundOf(a), farInRoom = (there - doorSide).magnitude < 2f ? common : (there - backSide).magnitude < 2f ? backRoom : common;
-            Vector3 burn = there + (farInRoom - there).normalized * Math.Min(4.5f, (farInRoom - there).magnitude - .5f);
-            burn.y = FloorAt(burn, there.y);
-            var burnRow = new JObject();
-            poor["burn"] = burnRow;
-            yield return PlaytestPassageClick(a, input, burn, turn, burnRow);
+            poor["ownTurn"] = own != null && own.Unit == a && ReferenceEquals(CurrentTurn, own);
+            if (own != null)
+            {
+                float leave = 1.5f / Math.Max(.1f, a.CurrentSpeedMps);
+                float moved = own.TimeMoved + Math.Max(0f, own.GetRemainingTime() - leave);
+                typeof(TurnController).GetProperty("TimeMoved")?.GetSetMethod(true)?.Invoke(own, new object[] { moved });
+            }
+            yield return Seconds(.3f);
             poor["remaining"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
             Vector3 across = (GroundOf(a) - backSide).magnitude < (GroundOf(a) - doorSide).magnitude ? common : backRoom;
             yield return PlaytestPassageClick(a, input, across, turn, poor);
             Check("passage unaffordable: a course the turn cannot afford is refused with its price and spends nothing",
-                (int)poor["committed"] == 0 && ((string)poor["drawnLabel"] ?? (string)poor["message"] ?? "").Contains("not enough movement")
+                (bool)poor["ownTurn"] && (int)poor["committed"] == 0 && ((string)poor["drawnLabel"] ?? (string)poor["message"] ?? "").Contains("not enough movement")
                 && Math.Abs((float?)poor["spent"] ?? 1f) < .05f, poor);
+            // Pro review R20 · at the indoor limit across a sill, turn-based: on the flyer's next turn.
+            TurnController sillTurn = null;
+            for (int tries3 = 0; tries3 < 3 && (sillTurn == null || sillTurn.Unit != a || !ReferenceEquals(CurrentTurn, sillTurn)); tries3++)
+                yield return PlaytestNextFlyerTurn(a, turn, t => { turn = t; sillTurn = t; });
+            var sill = new JObject();
+            record["sill"] = sill;
+            sill["ownTurn"] = sillTurn != null && sillTurn.Unit == a && ReferenceEquals(CurrentTurn, sillTurn);
+            if ((bool)sill["ownTurn"]) yield return PlaytestSill(a, input, sillTurn, sill);
+            Check("passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
+                (bool)sill["ownTurn"] && SillCrossed(sill), sill);
             yield return EndCombatHere(enemy);
             evidence.WriteJson("passage-turn", record);
         }
@@ -192,7 +210,14 @@ namespace KingmakerFlight.RuntimeHarness
             }
             if (redirectTo.HasValue)
             {
-                yield return Seconds(.6f);
+                // Pro review R26: redirected while the course's flight stage is under way (the flyer airborne, so Flight's
+                // destination controls take the Ctrl edit); during the walk the game's own click follows its path display.
+                yield return Seconds(.2f);
+                for (float w = 0f; w < 3f && ((string)product.Optional("CourseStepNow") != "flying" || (a.Position - start).To2D().magnitude < .3f); w += .05f)
+                    yield return Seconds(.05f);
+                row["stepAtRedirect"] = (string)product.Optional("CourseStepNow");
+                row["airborneAtRedirect"] = product.OwnedAltitude(a).HasValue;
+                row["committedBeforeRedirect"] = product.AimOrdersCommitted - committed;
                 Vector3 r = redirectTo.Value;
                 Vector3 rs = Game.GetCamera().WorldToScreenPoint(r);
                 input.Ground = r;
@@ -202,6 +227,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.6f);
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, r, 0, false, false);
                 yield return Frames(3);
+                row["messageAtRedirect"] = product.PlayerMessage;
                 input.Ctrl = false;
                 // A redirect whose price changed asks for one more confirmation (the destination controls' rule).
                 yield return Seconds(.4f);

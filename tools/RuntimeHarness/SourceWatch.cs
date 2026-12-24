@@ -171,12 +171,16 @@ namespace KingmakerFlight.RuntimeHarness
             };
             string spell = spellBuff?.Invoke();
             record["spellBuff"] = spell;
-            bool grantsOk = spellBuff != null ? wingsGrants.Count == 0 && spell != null : wingsGrants.Count >= 1 && wingsGrants.All(g => (bool?)g["failed"] == false);
-            bool takeoffsOk = takeoffs.Count >= 1 && takeoffs.All(t => (bool?)t["bound"] == true && (bool?)t["otherFlyerActiveIsThisBinding"] == false
-                && (spellBuff == null || (string)t["boundSource"] == spell));
+            // On the spell, the only Wings granted are the moving turn's deliberate second source ("redirect", both sources on):
+            // a takeoff then binds to the spell's effect while the Wings, reported first as the active source, stay unused, so
+            // it is judged by its binding to the spell effect among the flyer's active sources (Pro review R22).
+            bool grantsOk = spellBuff != null ? spell != null && wingsGrants.All(g => (string)g["tag"] == "redirect")
+                : wingsGrants.Count >= 1 && wingsGrants.All(g => (bool?)g["failed"] == false);
+            bool takeoffsOk = takeoffs.Count >= 1 && takeoffs.All(t => (bool?)t["otherFlyerActiveIsThisBinding"] == false
+                && (spellBuff == null ? (bool?)t["bound"] == true : (string)t["binding"] == "bound" && (string)t["boundSource"] == spell));
             bool lossesOk = losses.All(l => (bool?)l["completed"] == true);
             if (spellBuff != null)
-                Check("flight source: the developer override off; no Wings granted; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's " + (spell ?? "(no spell)") + "; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+                Check("flight source: the developer override off; no Wings granted but the moving turn's deliberate second source; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's " + (spell ?? "(no spell)") + "; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
                     !product.AllowUnsourcedFlight && SourceWatchProbe.Failure == null && grantsOk && takeoffsOk && counts["unbound"] == 0 && counts["foreign"] == 0
                         && counts["substituted"] == 0 && lossesOk, record);
             else Check("flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",

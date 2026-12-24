@@ -5958,7 +5958,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
-        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1
+        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1; 'orders lockout:' = 1
         'orders spell:' = 1
     }
     's16-attack-spell-open' = [ordered]@{
@@ -5971,33 +5971,33 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor arch:' = 1
+        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1
     }
     's16-teleport-spell-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'teleport setup:' = 1; 'teleport level:' = 1; 'teleport floor:' = 1; 'teleport next:' = 1
-        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1
+        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1; 'teleport control:' = 1
     }
     's16-realtime-spell-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
-        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime expiry:' = 1; 'realtime dispel:' = 1
+        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime expiry:' = 1; 'realtime dispel:' = 1; 'realtime pace:' = 1
     }
     's16-passage-turn' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1
     }
     's16-passage-turn-off' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1
     }
     's16-gather' = [ordered]@{
         'product loaded and enabled' = 1
@@ -6008,7 +6008,7 @@ $script:RequiredChecks = @{
     's16-configs-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'configs setup:' = 1; 'configs pilot off:' = 1; 'configs original:' = 1; 'configs both:' = 1; 'configs defaults:' = 1
+        'configs setup:' = 1; 'configs pilot off:' = 1; 'configs original:' = 1; 'configs both:' = 1
     }
     's16-bounce-open' = [ordered]@{
         'flight source:' = 1
@@ -6027,14 +6027,14 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'teleport setup:' = 1; 'teleport level:' = 1; 'teleport floor:' = 1; 'teleport next:' = 1
-        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1; 'teleport party:' = 1
+        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1; 'teleport control:' = 1; 'teleport party:' = 1
     }
     's16-realtime-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
-        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime winghit:' = 1
+        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime winghit:' = 1; 'realtime pace:' = 1
     }
     's16-attack-open' = [ordered]@{
         'flight source:' = 1
@@ -6042,30 +6042,54 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'attack setup:' = 1; 'attack approach:' = 1; 'attack in range:' = 1
     }
+    's16-attack-indoor-cap' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor cap:' = 1
+    }
+    's16-attack-indoor-cap-spell' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor cap:' = 1
+    }
+    's16-attack-cells-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack cells setup:' = 1; 'attack explicit:' = 1; 'attack stop:' = 1; 'attack moving:' = 1; 'attack spent:' = 1
+        'attack weapon:' = 1; 'attack death:' = 1; 'attack grounded:' = 1
+    }
+    's16-gather-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'gather open setup:' = 1; 'gather ordinary:' = 1; 'gather cancelled:' = 1; 'gather carried:' = 1
+    }
     's16-attack-indoor' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway:' = 1
+        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor doorway:' = 1
     }
     's16-attack-indoor-spell' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway:' = 1
+        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor doorway:' = 1
     }
     's16-indoor' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor arch:' = 1
+        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1
     }
     's16-orders-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
-        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1
+        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1; 'orders lockout:' = 1
     }
     's15-direct-open' = [ordered]@{
         'native level:' = 1

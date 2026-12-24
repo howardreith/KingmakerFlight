@@ -128,9 +128,18 @@ namespace KingmakerFlight.RuntimeHarness
             int arrivals = (int?)product.Optional("TeleportArrivals") ?? 0;
             int clicksPinned = (int?)product.Optional("TeleportClicksPinned") ?? 0;
             int casts = counter.Casts;
+            string lastTeleport = (string)product.Optional("LastTeleport");
             pinned["clicked"] = RawTeleportClick(handler, pinned);
             yield return Frames(2);
             product.ClearRawInput();
+            // Pro review R21: a 10 s pause from the moment the delivery starts (its units marked): the mark runs on game time,
+            // so the arrival after the pause still gets the pinned height.
+            for (float w = 0f; w < 6f && (string)product.Optional("LastTeleport") == lastTeleport; w += Time.unscaledDeltaTime) yield return null;
+            pinned["deliveryStarted"] = (string)product.Optional("LastTeleport") != lastTeleport;
+            Game.Instance.IsPaused = true;
+            yield return SecondsRealtime(10f);
+            pinned["pausedDuringDelivery"] = Game.Instance.IsPaused;
+            Game.Instance.IsPaused = false;
             // The teleport's clip: the pinned cast and the arrival at its height.
             var teleportClip = new ClipRecorder(720, .8f);
             yield return teleportClip.Record(6f, 3);
@@ -147,8 +156,8 @@ namespace KingmakerFlight.RuntimeHarness
             pinned["owned"] = product.OwnedAltitude(a);
             pinned["offset"] = (a.Position - pinPoint).To2D().magnitude;
             pinned["lastTeleport"] = (string)product.Optional("LastTeleport");
-            Check("teleport pinned: a raw Ctrl press over a floor point and upward mouse motion raise the arrival height; the game's click where the pointer ended casts at the pinned point and arrives at the chosen height",
-                ((string)pinned["pinnedState"] ?? "").EndsWith("|pinned") && chosen > startHeight + 1f
+            Check("teleport pinned: a raw Ctrl press over a floor point and upward mouse motion raise the arrival height; the game's click where the pointer ended casts at the pinned point and arrives at the chosen height, after a 10 s pause from the delivery's start",
+                ((string)pinned["pinnedState"] ?? "").EndsWith("|pinned") && chosen > startHeight + 1f && (bool)pinned["deliveryStarted"] && (bool)pinned["pausedDuringDelivery"]
                 && (float?)pinned["pointerFloorOff"] > 1.5f && (int)pinned["clicksPinned"] == 1 && (int)pinned["casts"] == 1 && (int)pinned["arrivals"] == 1
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - chosen) < .03f && (float)pinned["offset"] < 1.5f
                 && (int)pinned["injectedFrames"] == 0 && (int)pinned["rawFrames"] > 0, pinned);

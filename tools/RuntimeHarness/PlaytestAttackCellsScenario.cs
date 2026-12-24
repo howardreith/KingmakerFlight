@@ -1,0 +1,276 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 16 continuation 2 (Pro review R25, owner item 4), `s16-attack-cells-open`: the rest of S16-11 and S16-12 in one
+    /// turn-based fight outdoors, a Wings flyer at 0.5 m with Acid Splash and the pilot and destination controls on, one cell
+    /// per flyer turn: an explicit cast through the game's ability targeting, a Stop during the approach, an enemy that moves
+    /// away during it, no movement left, the flyer's own weapon, the target's death during the approach, and a grounded caster.
+    /// Line of sight needs a fixture with an obstacle between flyer and enemy (the tavern doorway cell is the nearest).
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator PlaytestAttackCells(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "the game's unit click and ability targeting on an enemy" };
+            stages.Add(new JObject { ["label"] = "attack-cells", ["record"] = record });
+            bool initialDestinations = product.DestinationControls;
+            var counter = new CastCounter { Caster = a };
+            var swings = new AttackCounter { Attacker = a };
+            EventBus.Subscribe(counter);
+            EventBus.Subscribe(swings);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("attack cells", () =>
+            {
+                EventBus.Unsubscribe(counter);
+                EventBus.Unsubscribe(swings);
+                LandIfHeld(a, b);
+                product.SetPilot(false);
+                product.SetDestinationControls(initialDestinations);
+                try { a.AutoUseAbility = null; Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { }
+            }));
+            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility wings = null;
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r, w => wings = w);
+            if (!sourced) { Check("attack cells setup: the flight source", false, record); yield break; }
+            var acid = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(AcidSplashGuid);
+            var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
+            if (fact != null) a.AutoUseAbility = fact.Data;
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            product.SetPilot(true);
+            product.SetDestinationControls(true);
+            Focus(a);
+            yield return Seconds(.5f);
+            Outcome(a, "ascend", record, "takeoff");
+            yield return Seconds(1.5f);
+            Vector3 home = GroundOf(a);
+            Vector3 forward = AwayFromCamera(a);
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            EnableTurnBased();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
+            UnitEntityData second = SpawnEnemy(MeleeEnemyName, home + right * 9f + forward * 2f);
+            if (enemy == null || second == null) { Check("attack cells setup: native opponents", false, record); yield break; }
+            foreach (var foe in new[] { enemy, second })
+            {
+                foe.IsBrainActive = false;
+                RaiseHitPoints(foe);
+                StartCombat(foe, a);
+            }
+            RaiseHitPoints(a);
+            var wait = new JArray();
+            record["combat"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+                yield return FlyerTurn(a, turn, found => turn = found);
+            Select(a);
+            yield return Seconds(.5f);
+            bool ready = TurnBasedReady() && turn?.Unit == a && ReachedStep(a, .5f) && fact != null;
+            Check("attack cells setup: an airborne flyer with Acid Splash on its own turn, two enemies in the fight", ready, record);
+            if (!ready) yield break;
+            float range = fact.Data.GetApproachDistance(enemy);
+            record["approachRadius"] = range;
+
+            // The enemy put out of range on the flyer's turn (test setup), `metres` away along `right`.
+            Vector3 Away(float metres)
+            {
+                Vector3 p = GroundOf(a) + right * metres;
+                if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) p = floor.point;
+                return ObstacleAnalyzer.GetNearestNode(p).clampedPosition;
+            }
+            bool UnitClick(UnitEntityData target) =>
+                Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(target.View.gameObject, target.Position, 0, false, false);
+
+            // 1 · An explicit cast through the game's own ability targeting on an out-of-range enemy: approach, one cast.
+            var explicitCast = new JObject { ["case"] = "explicit cast" };
+            record["explicit"] = explicitCast;
+            enemy.Position = Away(16f);
+            yield return Seconds(.5f);
+            yield return AttackCell(a, enemy, turn, counter, swings, explicitCast, () =>
+            {
+                Game.Instance.SelectedAbilityHandler.SetAbility(fact.Data);
+                return Game.Instance.SelectedAbilityHandler.OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
+            });
+            Check("attack explicit: Acid Splash chosen and cast on an out-of-range enemy approaches at the flyer's height to legal range and casts once",
+                (int)explicitCast["casts"] == 1 && (float)explicitCast["moved"] > 1f && (float)explicitCast["finalDistance"] <= range + .25f
+                && Math.Abs(((float?)explicitCast["height"] ?? -1f) - .5f) < .02f, explicitCast);
+
+            // 2 · Stop during the approach: it ends where it is, nothing cast, the flyer still aloft.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var stop = new JObject { ["case"] = "Stop during the approach" };
+            record["stop"] = stop;
+            if (turn?.Unit == a)
+            {
+                enemy.Position = Away(16f);
+                yield return Seconds(.5f);
+                yield return AttackCell(a, enemy, turn, counter, swings, stop, () => UnitClick(enemy), .3f, () => Game.Instance.UI.SelectionManager.Stop());
+            }
+            Check("attack stop: Stop during an approach to cast ends it where it is: nothing cast, nothing more moved, the flyer aloft",
+                turn?.Unit == a && (int?)stop["casts"] == 0 && (float?)stop["midwayAt"] > .2f && ((float?)stop["moved"] ?? 99f) < (float)stop["startDistance"] - range - .3f
+                && (bool?)stop["commandsEmpty"] == true && ((float?)stop["afterStop"] ?? 1f) < .3f && Math.Abs(((float?)stop["height"] ?? -1f) - .5f) < .02f, stop);
+
+            // 3 · The enemy moves 2 m farther away during the approach: followed to legal range and cast, or stopped with a reason.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var moving = new JObject { ["case"] = "moving enemy" };
+            record["moving"] = moving;
+            if (turn?.Unit == a)
+            {
+                enemy.Position = Away(14f);
+                yield return Seconds(.5f);
+                yield return AttackCell(a, enemy, turn, counter, swings, moving, () => UnitClick(enemy), .3f, () =>
+                {
+                    Vector3 farther = enemy.Position - a.Position;
+                    farther.y = 0f;
+                    enemy.Position = ObstacleAnalyzer.GetNearestNode(enemy.Position + farther.normalized * 2f).clampedPosition;
+                });
+            }
+            string movingMessage = (string)moving["message"] ?? "";
+            Check("attack moving: an enemy that moves away during the approach is followed to legal range and cast at, or the approach stops with a reason",
+                turn?.Unit == a && (((int?)moving["casts"] == 1 && (float)moving["finalDistance"] <= range + .25f)
+                    || ((int?)moving["casts"] == 0 && movingMessage.Length > 0 && movingMessage != (string)moving["messageBefore"])), moving);
+
+            // 4 · No movement left: an out-of-range click moves nothing and says why; the enemy brought into range is cast at.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var spent = new JObject { ["case"] = "no movement left" };
+            record["spent"] = spent;
+            if (turn?.Unit == a)
+            {
+                enemy.Position = Away(14f);
+                // The turn's movement used up (test setup: the game's own record of time moved).
+                typeof(TurnController).GetProperty("TimeMoved")?.GetSetMethod(true)?.Invoke(turn, new object[] { 60f });
+                spent["remaining"] = turn.GetRemainingTime();
+                yield return Seconds(.5f);
+                yield return AttackCell(a, enemy, turn, counter, swings, spent, () => UnitClick(enemy));
+                if ((int?)spent["casts"] == 0 && ReferenceEquals(turn, CurrentTurn))
+                {
+                    var next = new JObject();
+                    spent["next"] = next;
+                    enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + right * Math.Max(1f, range - 1f)).clampedPosition;
+                    yield return Seconds(.5f);
+                    yield return AttackCell(a, enemy, turn, counter, swings, next, () => UnitClick(enemy));
+                }
+            }
+            string spentMessage = (string)spent["message"] ?? "";
+            Check("attack spent: with no movement left an out-of-range enemy click moves nothing and says why; an enemy in range is then cast at once",
+                turn?.Unit == a && (int?)spent["casts"] == 0 && ((float?)spent["moved"] ?? 1f) < .1f && spentMessage.Length > 0
+                && spentMessage != (string)spent["messageBefore"] && (int?)spent["next"]?["casts"] == 1, spent);
+
+            // 5 · The flyer's own weapon (no default ability): approach to reach and one attack, aloft.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var weapon = new JObject { ["case"] = "manual weapon" };
+            record["weapon"] = weapon;
+            if (turn?.Unit == a)
+            {
+                a.AutoUseAbility = null;
+                enemy.Position = Away(6f);
+                yield return Seconds(.5f);
+                weapon["weapon"] = a.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.name;
+                yield return AttackCell(a, enemy, turn, counter, swings, weapon, () => UnitClick(enemy));
+                a.AutoUseAbility = fact.Data;
+            }
+            Check("attack weapon: with no default ability an out-of-range enemy click approaches at the flyer's height and attacks once",
+                turn?.Unit == a && (int?)weapon["attacks"] == 1 && (float)weapon["moved"] > 1f && Math.Abs(((float?)weapon["height"] ?? -1f) - .5f) < .02f, weapon);
+
+            // 6 · The target dies during the approach: it ends, nothing cast, the flyer aloft (the second enemy keeps the fight).
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var death = new JObject { ["case"] = "target's death" };
+            record["death"] = death;
+            if (turn?.Unit == a)
+            {
+                enemy.Position = Away(16f);
+                yield return Seconds(.5f);
+                yield return AttackCell(a, enemy, turn, counter, swings, death, () => UnitClick(enemy), .3f,
+                    () => enemy.Descriptor.Damage = enemy.Descriptor.Stats.HitPoints.ModifiedValue + 100);
+                death["enemyDead"] = enemy.Descriptor.State.IsDead;
+            }
+            Check("attack death: the target dying during the approach ends it: nothing cast, the flyer aloft, the turn goes on",
+                turn?.Unit == a && (bool?)death["enemyDead"] == true && (int?)death["casts"] == 0 && (bool?)death["commandsEmpty"] == true
+                && Math.Abs(((float?)death["height"] ?? -1f) - .5f) < .02f && Game.Instance.Player.IsInCombat, death);
+
+            // 7 · A grounded caster: the flyer lands; an out-of-range click is the game's own approach and one cast.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var grounded = new JObject { ["case"] = "grounded caster" };
+            record["grounded"] = grounded;
+            if (turn?.Unit == a)
+            {
+                grounded["land"] = Outcome(a, "land")?.Text;
+                for (float w = 0f; w < 6f && product.OwnedAltitude(a).HasValue; w += .1f) yield return Seconds(.1f);
+                yield return CellsNextTurn(a, turn, t => turn = t);
+                if (turn?.Unit == a)
+                {
+                    second.Position = Away(14f);
+                    yield return Seconds(.5f);
+                    yield return AttackCell(a, second, turn, counter, swings, grounded, () => UnitClick(second));
+                }
+            }
+            Check("attack grounded: a grounded caster's out-of-range enemy click is the game's own approach and one cast",
+                turn?.Unit == a && !product.OwnedAltitude(a).HasValue && (int?)grounded["casts"] == 1 && (float)grounded["moved"] > 1f, grounded);
+            evidence.WriteJson("attack-cells", record);
+        }
+
+        private IEnumerator CellsNextTurn(UnitEntityData a, TurnController turn, Action<TurnController> found)
+        {
+            yield return EndTurn(turn);
+            TurnController next = null;
+            yield return FlyerTurn(a, turn, t => next = t);
+            Select(a);
+            yield return Seconds(.5f);
+            found(next);
+        }
+
+        // One click on an enemy and what follows on the flyer's turn, with `midway` done once the flyer has moved 0.2 m and
+        // `midwayAfter` real seconds have passed.
+        private IEnumerator AttackCell(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, AttackCounter swings, JObject row,
+            Func<bool> click, float midwayAfter = -1f, Action midway = null)
+        {
+            int casts = counter.Casts, attacks = swings.Attacks;
+            Vector3 start = a.Position;
+            float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
+            row["messageBefore"] = product.PlayerMessage;
+            row["startDistance"] = a.DistanceTo(enemy);
+            row["clicked"] = click();
+            float begun = Time.realtimeSinceStartup;
+            Vector3? atMidway = null;
+            while (Time.realtimeSinceStartup < begun + 12f && counter.Casts == casts && swings.Attacks == attacks && ReferenceEquals(turn, CurrentTurn))
+            {
+                yield return null;
+                if (!atMidway.HasValue && midway != null && Time.realtimeSinceStartup - begun >= midwayAfter && (a.Position - start).To2D().magnitude > .2f)
+                {
+                    midway();
+                    atMidway = a.Position;
+                    row["midwayAt"] = (a.Position - start).To2D().magnitude;
+                }
+                if (a.Commands.Empty && Time.realtimeSinceStartup > begun + 3f) break;
+            }
+            yield return Seconds(1.5f);
+            row["casts"] = counter.Casts - casts;
+            row["attacks"] = swings.Attacks - attacks;
+            row["moved"] = (a.Position - start).To2D().magnitude;
+            if (atMidway.HasValue) row["afterStop"] = (a.Position - atMidway.Value).To2D().magnitude;
+            row["finalDistance"] = a.DistanceTo(enemy);
+            row["height"] = product.OwnedAltitude(a);
+            row["spentMove"] = (before - turn.GetRemainingTime()) * speed;
+            row["commandsEmpty"] = a.Commands.Empty;
+            row["message"] = product.PlayerMessage;
+            row["events"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
+        }
+    }
+}

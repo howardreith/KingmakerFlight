@@ -14,6 +14,7 @@ using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
 using UnityEngine;
 
 namespace KingmakerFlight.RuntimeHarness
@@ -144,6 +145,18 @@ namespace KingmakerFlight.RuntimeHarness
             orders = product.AimOrdersCommitted;
             Vector3 before = a.Position;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, beyond, 0, false, false);
+            // Pro review R21: where the course lands for the doorway, a 10 s pause during the landing (its deadline runs on game
+            // time, so the course goes on after the pause).
+            for (float w = 0f; w < 10f && (string)product.Optional("CourseStepNow") != "landing" && product.AimOrdersCommitted == orders; w += Time.unscaledDeltaTime) yield return null;
+            for (float w = 0f; w < 10f && (string)product.Optional("CourseStepNow") != "landing" && (string)product.Optional("CourseStepNow") != null; w += Time.unscaledDeltaTime) yield return null;
+            tavern["stepAtPause"] = (string)product.Optional("CourseStepNow");
+            if ((string)tavern["stepAtPause"] == "landing")
+            {
+                Game.Instance.IsPaused = true;
+                yield return SecondsRealtime(10f);
+                Game.Instance.IsPaused = false;
+                tavern["landingPaused"] = true;
+            }
             // The door's clip (the finish line's matched clips): the course through the doorway as it is carried out.
             var doorClip = new ClipRecorder(720, .8f);
             ClipRecorder.CloseHoverTooltips();
@@ -160,12 +173,95 @@ namespace KingmakerFlight.RuntimeHarness
             tavern["landWalk"] = (string)product.Optional("LandWalkStage");
             tavern["landWalks"] = (int?)product.Optional("LandWalksCompleted");
             // Flown through, or (where even the lowest hover does not fit) flown to the near side, landed and walked through.
-            Check("indoor doorway: a level order through the tavern doorway arrives without height keys, landing to walk through when it must",
-                product.AimOrdersCommitted == orders + 1 && (float)tavern["doorRest"] < .6f
+            // Where the course lands, the 10 s pause during its landing must not end it (R21).
+            Check("indoor doorway: a level order through the tavern doorway arrives without height keys, landing to walk through when it must (a 10 s pause during the landing)",
+                product.AimOrdersCommitted == orders + 1 && (float)tavern["doorRest"] < .6f && ((string)tavern["landWalk"] != "done" || (bool?)tavern["landingPaused"] == true)
                 && (product.OwnedAltitude(a).HasValue || ((string)tavern["landWalk"] == "done" && LandedState(a))), tavern);
+            // Pro review R20 · at the indoor limit across a sill, exploration.
+            var sill = new JObject();
+            tavern["sill"] = sill;
+            yield return PlaytestSill(a, input, null, sill);
+            Check("indoor sill: a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
+                SillCrossed(sill), sill);
             AimInjector.Destination = null;
             yield return PlaytestCeilingTeleport(a, beyond, capped, tavern);
         }
+
+        // Pro review R20: a level order at the indoor limit across a sill or ramp (the floor rising 2 to 10 cm on the way) reaches
+        // its destination; it may finish a few centimetres lower (the climb back stays 5 cm under the caps). The flyer is
+        // raised to the limit with the climb key; the floor is searched within 6 m for such a rise along a clear line.
+        private IEnumerator PlaytestSill(UnitEntityData a, DestinationSample input, TurnController turn, JObject row)
+        {
+            if (!product.OwnedAltitude(a).HasValue)
+            {
+                var up = Outcome(a, "ascend");
+                for (float w = 0f; w < 4f && up.Accepted && !ReachedStep(a, .5f); w += .1f) yield return Seconds(.1f);
+            }
+            var climbs = new JArray();
+            row["climb"] = climbs;
+            for (int press = 0; press < 8; press++)
+            {
+                var step = Outcome(a, "ascend");
+                climbs.Add(step?.Refusal ?? step?.Text);
+                yield return Seconds(1.2f);
+                if (step == null || !step.Accepted) break;
+            }
+            float cap = product.OwnedAltitude(a) ?? -1f;
+            row["cap"] = cap;
+            Vector3 from = GroundOf(a);
+            Vector3? end = null;
+            float bestRise = 0f;
+            for (int k = 0; k < 24; k++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, k * 15f, 0f) * Vector3.forward;
+                float rise = 0f;
+                bool clear = true;
+                Vector3 last = from;
+                for (float d = .2f; d <= 6f && clear; d += .2f)
+                {
+                    Vector3 probe = from + dir * d;
+                    if (!Beneath(probe + Vector3.up * .5f, from.y, out RaycastHit hit)) { clear = false; break; }
+                    var node = ObstacleAnalyzer.GetNearestNode(hit.point);
+                    if (node.node == null || !node.node.Walkable || (node.clampedPosition - hit.point).To2D().magnitude > .2f) { clear = false; break; }
+                    if (Physics.Linecast(from + Vector3.up * 1f, hit.point + Vector3.up * 1f, NativeProbe.GroundMask)) { clear = false; break; }
+                    rise = Math.Max(rise, hit.point.y - from.y);
+                    last = hit.point;
+                    if (d >= 3f && rise >= .02f && rise <= .10f && Mathf.Abs(hit.point.y - from.y) < .05f && rise > bestRise) { bestRise = rise; end = hit.point; }
+                }
+            }
+            row["rise"] = bestRise;
+            row["found"] = end.HasValue;
+            if (!end.HasValue || cap < 0f) yield break;
+            row["end"] = end.Value.ToString("F2");
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(end.Value);
+            input.Ui = false;
+            input.Ctrl = false;
+            input.Ground = end.Value;
+            input.X = screen.x;
+            input.Y = screen.y;
+            yield return Seconds(.8f);
+            row["drawnLabel"] = product.AimLabel;
+            int committed = product.AimOrdersCommitted;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
+            yield return Seconds(.5f);
+            if (product.AimOrdersCommitted == committed && (product.PlayerMessage ?? "").Contains("click again"))
+            {
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
+                row["confirmedAgain"] = true;
+            }
+            for (float w = 0f; w < 20f && (product.AimLegCount > 0 || product.AimCommitPending || product.Optional("CourseStepNow") != null); w += .1f) yield return Seconds(.1f);
+            yield return Seconds(.5f);
+            row["committed"] = product.AimOrdersCommitted - committed;
+            row["message"] = product.PlayerMessage;
+            row["passage"] = (string)product.Optional("PassageDecision");
+            row["rest"] = (GroundOf(a) - end.Value).To2D().magnitude;
+            row["height"] = product.OwnedAltitude(a);
+            input.Ui = true;
+        }
+
+        private static bool SillCrossed(JObject row) =>
+            (bool?)row["found"] == true && (int?)row["committed"] == 1 && ((float?)row["rest"] ?? 9f) < .6f
+            && ((float?)row["height"] ?? -1f) >= ((float?)row["cap"] ?? 9f) - .1f && ((float?)row["height"] ?? 9f) <= ((float?)row["cap"] ?? -1f) + .01f;
 
         // Pro review R14/R23 · Dimension Door pinned well above the tavern's ceiling, by a raw Ctrl press and upward mouse
         // motion in the game's point targeting: the arrival is lowered to the indoor limit there (the headroom settlement).

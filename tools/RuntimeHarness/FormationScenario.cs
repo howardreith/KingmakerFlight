@@ -86,7 +86,9 @@ namespace KingmakerFlight.RuntimeHarness
                 var clip = new ClipRecorder(720, .8f);
                 ClipRecorder.CloseHoverTooltips();
                 handler.OnClick(null, outbound, 0, false, false);
-                yield return clip.Record(1.05f);
+                // 1.05 s of game time (Pro review R22: the clip's capture slows each frame, so real seconds gave less).
+                double outboundAt = Game.Instance.TimeController.GameTime.TotalSeconds;
+                yield return clip.Record(10f, 1, () => Game.Instance.TimeController.GameTime.TotalSeconds - outboundAt >= 1.05);
                 var travel = group.Select((u, i) => (starts[i] - u.Position).To2D().magnitude).ToArray();
                 cell["travel"] = new JArray(travel);
                 cell["outboundWings"] = wings.FlyHeight;
@@ -155,7 +157,11 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return clip.Record(.22f);
                 input.Ctrl = false;
                 Select(walker);
-                yield return clip.Record(5.5f);
+                // Until the group has arrived (its legs over and nobody moving), at least 1 s of game time, at most 25 s.
+                double redirectAt = Game.Instance.TimeController.GameTime.TotalSeconds;
+                yield return clip.Record(25f, 1, () => Game.Instance.TimeController.GameTime.TotalSeconds - redirectAt >= 1.0 && product.AimLegCount == 0
+                    && group.All(u => u.View?.AgentASP?.IsReallyMoving != true));
+                yield return clip.Record(.3f);
                 var misses = group.Select((u, i) => (expected[i] - u.Position).To2D().magnitude).ToArray();
                 cell["misses"] = new JArray(misses);
                 cell["orders"] = product.AimOrdersCommitted - orders;

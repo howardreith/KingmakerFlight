@@ -1,10 +1,12 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using Kingmaker;
 using Kingmaker.Assets.Console.GamepadInput;
 using Kingmaker.Blueprints.Console;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
@@ -74,6 +76,12 @@ namespace KingmakerFlight.RuntimeHarness
                 row["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
                 row["displayed"] = product.AimPreviewDrawn && product.AimAllowed;
                 row["target"] = product.AimTarget;
+                // Pro review R22 probe: what holds the pad's preview back while the earlier order runs.
+                row["legsAtStill"] = product.AimLegCount;
+                row["routeStateAtStill"] = product.AimRouteState;
+                row["commandsAtStill"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")
+                    + (c is UnitMoveTo m ? (m.CreatedByPlayer ? " player" : " game") : "")).Cast<object>().ToArray());
+                row["traceAtStill"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
                 row["oldMiss"] = PadDistance(a, oldMark);
                 ReadOrderOrigin(a, row);
                 if (action == "column") yield return VirtualPad.Press(PadOk);
@@ -126,7 +134,23 @@ namespace KingmakerFlight.RuntimeHarness
             RaiseHitPoints(enemy);
             RaiseHitPoints(a);
             StartCombat(enemy, a);
-            yield return WaitForTurnBased(45f, new JArray());
+            // Pro review R22: on the console interface the game's combat start window holds the first turn (WaitingForUI)
+            // until its button is pressed; pressed as a player presses it.
+            var started = new JArray();
+            data["combatStart"] = started;
+            for (int i = 0; i < 40 && !TurnBasedReady(); i++)
+            {
+                yield return SecondsRealtime(.5f);
+                var waiting = Game.Instance.TurnBasedCombatController?.WaitingForUI;
+                if (waiting != null && waiting.Value)
+                {
+                    started.Add(i);
+                    yield return VirtualPad.Press(8);
+                }
+            }
+            var turnWait = new JArray();
+            data["turnWait"] = turnWait;
+            yield return WaitForTurnBased(45f, turnWait);
             TurnController previous = null;
             foreach (bool pause in new[] { false, true })
             {

@@ -30,6 +30,12 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private const string AcidSplashGuid = "0c852a2405dd9f14a8bbcfaf245ff823";
 
+        // Pro review R25: the indoor attack scenario's cap cell alone, from a fresh load (`s16-attack-indoor-cap`).
+        private bool attackIndoorCap;
+
+        // Pro review R21: an enemy click whose approach is held for a passage pauses the game for 10 s inside the hold.
+        private bool pauseNativeHold;
+
         private sealed class CastCounter : IGlobalRulebookHandler<RuleCastSpell>
         {
             public UnitEntityData Caster;
@@ -180,9 +186,22 @@ namespace KingmakerFlight.RuntimeHarness
                 ["wizard"] = playtestWizard?.Position.ToString("F2") };
             var path = new JArray();
             float end = Time.realtimeSinceStartup + 12f;
+            int holds = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0);
+            bool paused = false;
             while (Time.realtimeSinceStartup < end && counter.Casts == casts && ReferenceEquals(turn, CurrentTurn))
             {
                 yield return null;
+                // Pro review R21: where the game's approach is held for a passage's descent or landing, a 10 s pause inside the
+                // hold (its deadline runs on game time, so the approach goes on after it).
+                if (pauseNativeHold && !paused && ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0) > holds)
+                {
+                    paused = true;
+                    Game.Instance.IsPaused = true;
+                    yield return SecondsRealtime(10f);
+                    Game.Instance.IsPaused = false;
+                    end = Time.realtimeSinceStartup + 12f;
+                    row["pausedHold"] = true;
+                }
                 if (Time.frameCount % 5 == 0) path.Add(new JArray(Math.Round(a.DistanceTo(enemy), 3), Math.Round(product.OwnedAltitude(a) ?? -1f, 3)));
                 if (a.Commands.Empty && Time.realtimeSinceStartup > end - 9f) break;
             }

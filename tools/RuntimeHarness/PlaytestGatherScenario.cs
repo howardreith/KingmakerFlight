@@ -180,6 +180,151 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.WriteJson("gather", record);
         }
 
+        // Pro review R27, `s16-gather-open`: the exit gather where the approach can be flown, at the outdoor area's exit to the
+        // world map under open sky: two Wings flyers (1.5 m and 1.2 m) and a recruited walker on defaults, out of combat. An
+        // ordinary move toward the exit (no exit command) starts no gather; an exit cancelled by a new move while converging
+        // transitions nothing and keeps both flyers up; the exit carried out has the flyers descending while they converge,
+        // their walk to the exit kept, and the area changes once.
+        private IEnumerator PlaytestGatherOpen(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "the game's exit group command and its per-unit transition moves; the game's ground move" };
+            stages.Add(new JObject { ["label"] = "gather-open", ["record"] = record });
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("gather open", () => LandIfHeld(a, b)));
+            var transitions = UnityEngine.Object.FindObjectsOfType<AreaTransition>()
+                .Where(t => t != null && t.gameObject.activeInHierarchy && t.AreaEnterPoint != null).ToList();
+            record["exits"] = new JArray(transitions.Select(t => t.name + " -> " + t.AreaEnterPoint.Area?.name + " at " + t.transform.position.ToString("F1")).Cast<object>().ToArray());
+            AreaTransition exit = transitions.Where(t => !AreaTransitionController.CanNotMove(t))
+                .OrderBy(t => (t.transform.position - a.Position).sqrMagnitude).FirstOrDefault();
+            record["exit"] = exit == null ? null : exit.name + " -> " + exit.AreaEnterPoint.Area?.name;
+            if (exit == null) { Check("gather open setup: an exit in this area", false, record); yield break; }
+            Vector3 exitPoint = ObstacleAnalyzer.GetDeepNavmeshPoint(exit.transform.position, 1.5f);
+            // A start 14 m from the exit under open sky (nothing overhead within 12 m), the approach walkable.
+            Vector3? start = null;
+            for (int k = 0; k < 24 && !start.HasValue; k++)
+            {
+                Vector3 probe = exitPoint + Quaternion.Euler(0f, k * 15f, 0f) * Vector3.forward * 14f;
+                var node = ObstacleAnalyzer.GetNearestNode(probe);
+                if (node.node == null || !node.node.Walkable || (node.clampedPosition - probe).To2D().magnitude > 1f) continue;
+                Vector3 p = node.clampedPosition;
+                if (Physics.Raycast(p + Vector3.up * .5f, Vector3.up, 12f, NativeProbe.GroundMask)) continue;
+                bool sky = true;
+                for (float f = .2f; f < 1f && sky; f += .2f)
+                    sky = !Physics.Raycast(Vector3.Lerp(p, exitPoint, f) + Vector3.up * .5f, Vector3.up, 12f, NativeProbe.GroundMask);
+                if (sky) start = p;
+            }
+            record["start"] = start.HasValue ? start.Value.ToString("F2") : null;
+            if (!start.HasValue) { Check("gather open setup: an exit in this area approached under open sky", false, record); yield break; }
+            UnitEntityData walker = null;
+            BlueprintUnit pregen = BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None).FirstOrDefault(p => p.name.IndexOf("Fighter", StringComparison.Ordinal) >= 0)
+                ?? BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None).FirstOrDefault();
+            if (pregen != null) yield return RecruitBody(pregen, a, start.Value + Vector3.right * 2f, u => walker = u, record, "walker");
+            var party = new[] { a, b, walker };
+            void Place()
+            {
+                a.Position = start.Value;
+                b.Position = ObstacleAnalyzer.GetNearestNode(start.Value + Vector3.right * 1.5f).clampedPosition;
+                if (walker != null) walker.Position = ObstacleAnalyzer.GetNearestNode(start.Value - Vector3.right * 1.5f).clampedPosition;
+            }
+            LandIfHeld(a, b);
+            yield return Seconds(1f);
+            Place();
+            var wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
+            var wingsB = GrantWingsAbility(b, DiagnoseWings[1][2], "B");
+            if (wingsB != null && !wingsB.IsOn) wingsB.IsOn = true;
+            product.SetPilot(false);
+            product.SetDestinationControls(false);
+            Select(a);
+            Focus(a);
+            yield return Seconds(.8f);
+            IEnumerator Raise()
+            {
+                if (!product.OwnedAltitude(a).HasValue) Outcome(a, "ascend");
+                if (!product.OwnedAltitude(b).HasValue) Outcome(b, "ascend");
+                yield return Seconds(1.5f);
+                product.TrySetAltitude(a, 1.5f);
+                product.TrySetAltitude(b, 1.2f);
+                yield return Seconds(2.5f);
+            }
+            yield return Raise();
+            bool setup = walker != null && ReachedStep(a, 1.5f) && ReachedStep(b, 1.2f) && !product.OwnedAltitude(walker).HasValue;
+            Check("gather open setup: two Wings flyers (1.5 m, 1.2 m) and a walker on defaults, 14 m from the area's exit under open sky", setup, record);
+            if (!setup) yield break;
+            var area = Game.Instance.CurrentlyLoadedArea;
+            Vector3 toward = exitPoint - start.Value;
+            toward.y = 0f;
+
+            // 1 · An ordinary move toward the exit (no exit command): no gather.
+            var ordinary = new JObject();
+            record["ordinary"] = ordinary;
+            int checks = (int?)product.Optional("ExitChecks") ?? 0, descents = (int?)product.Optional("ExitDescents") ?? 0;
+            Game.Instance.UI.SelectionManager.SelectAll();
+            ClickGroundHandler.MoveSelectedUnitsToPoint(ObstacleAnalyzer.GetNearestNode(start.Value + toward.normalized * 6f).clampedPosition, true);
+            yield return Seconds(5f);
+            ordinary["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;
+            ordinary["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;
+            ordinary["heights"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
+            Check("gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights",
+                (int)ordinary["checks"] == 0 && (int)ordinary["descents"] == 0 && ReachedStep(a, 1.5f) && ReachedStep(b, 1.2f), ordinary);
+
+            // 2 · An exit cancelled by a new move while converging: nothing transitions, both flyers stay up.
+            var cancelled = new JObject();
+            record["cancelled"] = cancelled;
+            Place();
+            yield return Seconds(1f);
+            yield return Raise();
+            StartExit(exit, exitPoint);
+            yield return Seconds(1.2f);
+            cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
+            cancelled["walkingDuring"] = new JArray(party.Select(u => u == null ? "none" : string.Join(",", u.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).ToArray())).Cast<object>().ToArray());
+            Game.Instance.UI.SelectionManager.SelectAll();
+            ClickGroundHandler.MoveSelectedUnitsToPoint(ObstacleAnalyzer.GetNearestNode(a.Position - toward.normalized * 4f).clampedPosition, true);
+            yield return Seconds(4f);
+            cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
+            cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
+            Check("gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
+                (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue, cancelled);
+
+            // 3 · The exit carried out: both flyers low before everyone is gathered, their walk to the exit kept, one change.
+            var carried = new JObject();
+            record["carried"] = carried;
+            Place();
+            yield return Seconds(1f);
+            yield return Raise();
+            checks = (int?)product.Optional("ExitChecks") ?? 0;
+            descents = (int?)product.Optional("ExitDescents") ?? 0;
+            int landings = (int?)product.Optional("ExitLandings") ?? 0;
+            var samples = new JArray();
+            carried["samples"] = samples;
+            StartExit(exit, exitPoint);
+            float lowWhileFar = -1f;
+            bool walkKept = true;
+            for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
+                && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default; w += .2f)
+            {
+                yield return Seconds(.2f);
+                if (!ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess) break;
+                float far = party.Max(u => GeometryUtils.MechanicsDistance(u.Position, exit.transform.position));
+                bool aWalks = a.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished), bWalks = b.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished);
+                samples.Add(new JArray(Math.Round(far, 2), product.OwnedAltitude(a), product.OwnedAltitude(b), aWalks, bWalks));
+                if (far > 6.5f && (product.OwnedAltitude(a).HasValue || product.OwnedAltitude(b).HasValue)
+                    && (product.OwnedAltitude(a) ?? 1f) < 1.45f && !aWalks && Math.Max(0f, (a.Position - exitPoint).To2D().magnitude) > 3f) walkKept = false;
+                if (far > 6.5f && (product.OwnedAltitude(a) ?? 0f) <= .51f && (product.OwnedAltitude(b) ?? 0f) <= .51f && lowWhileFar < 0f) lowWhileFar = far;
+            }
+            carried["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;
+            carried["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;
+            carried["landings"] = ((int?)product.Optional("ExitLandings") ?? 0) - landings;
+            carried["lowWhileFar"] = lowWhileFar;
+            carried["walkKept"] = walkKept;
+            yield return Seconds(3f);
+            carried["mode"] = Game.Instance.CurrentMode.ToString();
+            carried["changedArea"] = !ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess
+                || Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.GlobalMap;
+            Check("gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
+                (int)carried["descents"] >= 2 && lowWhileFar > 0f && walkKept && (bool)carried["changedArea"], carried);
+            evidence.WriteJson("gather-open", record);
+        }
+
         // The exit as the game's overtip starts it: a group command and a transition move for each member.
         private static void StartExit(AreaTransition exit, Vector3 point)
         {
