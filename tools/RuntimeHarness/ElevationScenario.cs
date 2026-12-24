@@ -585,6 +585,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s17-cost")
+            {
+                yield return WithSourceWatch(QualifyCost(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-bounce")
             {
                 yield return WithSourceWatch(PlaytestBounce(flyer, ally), flyer, ally);

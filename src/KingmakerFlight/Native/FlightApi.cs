@@ -1695,6 +1695,15 @@ namespace KingmakerFlight.Native
 
         public static int RawInputFrames => RawInput.LabFrames;
 
+        /// <summary>Sprint 17 (S17-5), the lab: opens and closes a per-system cost sample (FrameCost); closed, nothing is timed.</summary>
+        public static void StartFrameCost() => FrameCost.Start();
+
+        public static void StopFrameCost() => FrameCost.Stop();
+
+        public static string[] FrameCostReport => FrameCost.Report();
+
+        public static int FrameCostFrames => FrameCost.Frames;
+
         // A relocated flyer keeps its height above the destination floor, within that floor's headroom (owner item 5).
         private static void SettleRelocations()
         {
@@ -1899,8 +1908,10 @@ namespace KingmakerFlight.Native
             private void Update()
             {
                 FlightPersistence.CheckTimeout();
+                FrameCost.Mark cost = FrameCost.Begin();
                 try { Tick(); }
                 catch (Exception) { /* Guarded logged it and released every owned unit. */ }
+                FrameCost.End("controller", cost);
 
                 if (!Active)
                 {
@@ -1915,30 +1926,46 @@ namespace KingmakerFlight.Native
                 }
 
                 // Before any order or key reads it: the acting flyer's airborne travel up to this frame.
+                cost = FrameCost.Begin();
                 try { FlightTravel.Tick(); }
                 catch (Exception exception) { Main.Log("Flight travel accounting failed: " + exception.Message); }
+                FrameCost.End("travel", cost);
+                cost = FrameCost.Begin();
                 try { FlightPilot.Tick(); }
                 catch (Exception exception) { Main.Log("Pilot landing failed: " + exception.Message); }
+                FrameCost.End("pilot", cost);
                 bool pageHandled = true;
+                cost = FrameCost.Begin();
                 try { pageHandled = FlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
+                FrameCost.End("keyboard", cost);
+                cost = FrameCost.Begin();
                 try { FlightPanel.Refresh(); }
                 catch (Exception exception) { FlightPanel.Fail(exception); }
+                FrameCost.End("panel", cost);
+                cost = FrameCost.Begin();
                 try { GamepadFlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
+                FrameCost.End("gamepad", cost);
+                cost = FrameCost.Begin();
                 try { WingsActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
                 try { FlyActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Fly command failed: " + exception.Message); }
+                FrameCost.End("action bars", cost);
+                cost = FrameCost.Begin();
                 try { FlightAim.Poll(pageHandled); }
                 catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
+                FrameCost.End("orders", cost);
             }
 
             private void LateUpdate()
             {
                 if (!Active) return;
+                FrameCost.Mark cost = FrameCost.Begin();
                 try { FlightAim.FollowSteepMovement(); FlightPanel.SyncPadLanding(); }
                 catch (Exception exception) { Main.Log("Flight could not follow the native movement step: " + exception.Message); }
+                FrameCost.End("late update", cost);
             }
 
             private void OnDestroy()
@@ -1951,6 +1978,13 @@ namespace KingmakerFlight.Native
             private void OnGUI()
             {
                 if (!Active) return;
+                FrameCost.Mark cost = FrameCost.Begin();
+                try { DrawGui(); }
+                finally { FrameCost.End("gui", cost); }
+            }
+
+            private void DrawGui()
+            {
                 // The keyboard readout names keys; in the game's gamepad mode it shows instead the one line that says how
                 // to open flight mode (while the mode is closed; open, the panel carries the gamepad hints), and Flight's
                 // messages (an attack refused for height, whoever is selected) are still drawn (Pro S04-10-F2).
