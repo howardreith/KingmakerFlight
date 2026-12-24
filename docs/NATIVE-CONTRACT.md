@@ -229,3 +229,22 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   Before Sprint 12, saves retained this marked value. The [exploration experiment](SAVE-LIFECYCLE.md)
   now projects the verified ground state into the archive and keeps flight data in an optional entry.
   See the [measured limits](evidence/s12/QUALIFICATION.md) before testing.
+
+## Sprint 17 contracts
+
+- **Flight-source identity, kept for up to 30 frames.** An airborne flyer's source is checked every frame: the buff or
+  feature instance is still present, active and unsuppressed. The blueprint identity check (its components and the
+  Airborne feature's components compared with the published signatures) is cached per source while the same blueprint,
+  component array, components and Airborne feature array are in place, and rebuilt in full every 30 frames
+  (`FlightSourceRegistry.IdentityRecheckFrames`). A source removed or suppressed is therefore seen on the next frame; a
+  component's fields changed in place, without a new object, is seen within 30 frames.
+- **The lab's input sample (`FlightApi.SetRawInput`).** Public for the lab harness only; the product never calls it.
+  While a sample is set, Flight's own input path reads that sample instead of the player's devices (the game's own pointer
+  and click still follow the real mouse). `ClearRawInput` gives the devices back. Flight also clears it when it is
+  disabled and when an area begins to unload (`FlightAim.Reset`), so a sample never outlives a disable or a transition.
+- **Ground-click patches.** Flight's prefix and postfix on the game's ground click never let an error reach the game's
+  click: on any error the game's own click runs unchanged, and the error is counted for the lab
+  (`GroundClickErrors`).
+- **Height changes and the party AI.** A command the party AI decides for a character does not end that character's
+  height change under way; the player's commands, the game's Stop and a script's command do. A takeoff that ends below
+  the minimum hover lands the character and says so.
