@@ -132,6 +132,47 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             record["summary"] = new JObject { ["cast"] = cast, ["walkedAway"] = away, ["nothingCast"] = nothing, ["notShown"] = notShown };
+
+            // R31 control: the same clicks by the same caster on the ground (Flight on, not airborne), one per direction. If the
+            // game treats the walker the same way, it is the game's behaviour and Flight owes the flyer's player the message.
+            var grounded = new JArray();
+            record["grounded"] = grounded;
+            int groundCast = 0, groundShown = 0;
+            Outcome(a, "land", record, "landing");
+            yield return Seconds(2f);
+            for (int i = 0; i < directions.Length; i++)
+            {
+                var row = new JObject { ["i"] = i };
+                grounded.Add(row);
+                yield return FlyerTurn(a, turn, found => turn = found);
+                if (turn?.Unit != a || !ReferenceEquals(turn, CurrentTurn) || product.OwnedAltitude(a).HasValue)
+                {
+                    row["notShown"] = "the caster's own turn on the ground did not start";
+                    continue;
+                }
+                Select(a);
+                SetRemainingMetres(a, turn, 12f);
+                a.Position = home;
+                yield return Seconds(.5f);
+                Vector3 place = home + directions[i] * 16f;
+                if (Physics.Raycast(place + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) place = floor.point;
+                enemy.Position = place;
+                yield return Seconds(.5f);
+                float range = a.AutoUseAbility?.GetApproachDistance(enemy) ?? 0f;
+                row["approachRadius"] = range;
+                row["startDistance"] = a.DistanceTo(enemy);
+                if (!a.HasStandardAction() || a.GetAvailableAutoUseAbility() == null || a.DistanceTo(enemy) <= range + .5f)
+                {
+                    row["notShown"] = "a grounded caster with its standard action and the enemy out of range";
+                    continue;
+                }
+                groundShown++;
+                yield return AttackRepeatClick(a, enemy, turn, counter, row);
+                if ((int)row["casts"] == 1) groundCast++;
+            }
+            record["groundedSummary"] = new JObject { ["cast"] = groundCast, ["shown"] = groundShown };
+            Check("attack repeat grounded: the control, the same clicks by the caster on the ground, cast once each",
+                groundShown > 0 && groundCast == groundShown, record["groundedSummary"]);
             Check("attack repeat open: every out-of-range enemy click approaches the enemy and casts once (" + AttackRepeats + " clicks, one launch)",
                 cast == AttackRepeats - notShown && notShown < AttackRepeats, record["summary"]);
             Check("attack repeat away: no enemy click walks the flyer away from the enemy", away == 0 && notShown < AttackRepeats, record["summary"]);
@@ -165,6 +206,12 @@ namespace KingmakerFlight.RuntimeHarness
             row["moved"] = (a.Position - start).To2D().magnitude;
             row["farthest"] = farthest;
             row["finalDistance"] = a.DistanceTo(enemy);
+            // s17-i (20261224T160648Z): 16 of 20 clicks ended at the approach radius with nothing cast and the action spent;
+            // the four that cast had the enemy lower than the flyer. The vertical separation at the end, and the distances.
+            row["endRise"] = enemy.Position.y - a.Position.y;
+            row["endAltitude"] = product.OwnedAltitude(a);
+            row["endFlat"] = (a.Position - enemy.Position).To2D().magnitude;
+            row["end3d"] = Vector3.Distance(a.Position + Vector3.up * (product.OwnedAltitude(a) ?? 0f), enemy.Position);
             row["spentMove"] = (before - turn.GetRemainingTime()) * speed;
             row["standardAfter"] = a.HasStandardAction();
             row["heightAfter"] = product.OwnedAltitude(a);
