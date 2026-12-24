@@ -487,6 +487,10 @@ namespace KingmakerFlight.RuntimeHarness
                 float speed = a.CurrentSpeedMps, left = turn.GetRemainingTime();
                 int turnOrders = product.AimOrdersCommitted;
                 Vector3 from = a.Position;
+                // R39 (s17-g 20261224T143304Z): at the click Flight no longer held the flyer airborne ("no flyer to aim for (not
+                // held airborne)") although it read 2.5 m 1.3 s before. What Flight holds at the click, and its latest events.
+                turnRow["heldAtClick"] = product.OwnedAltitude(a);
+                turnRow["eventsBeforeClick"] = new JArray(((string[])product.RecentEvents() ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
                 // S17 (s17-e 20261224T134156Z, 135326Z): this click threw a NullReferenceException inside the patched
                 // handler. The exception and the last gate Flight's prefix reached are recorded and the cell goes on.
                 try { Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false); }
