@@ -114,6 +114,22 @@ Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTAR
   turn-based move follows its path display for the real mouse) and times the real-time pace with the pilot off.
 - The older cells drive input as Flight reads it since 0.1.5 and wait on game time (the protected descent, floor, S15
   formation, pad and turn scenarios); the hover reader expects the planned course under the chandelier.
+- Continuation 2 adds `bounce steady` (the body within 6 cm peak to peak against the carrier on every pass; 0.1.5 fails
+  it) and `passage stop landing` (the pictured course stopped once it is on its landing: she lands where she is and walks
+  no further; last in the passage scenario). S2-1 made 21 checks able to fail; S2-2 ran every check against 0.1.5.
+
+### Sprint 17 qualification
+
+- `s17-lifecycle` (S17-1; tavern, out of combat): the pictured planned course started afresh for each event, fired in a
+  named stage. Kept: a selection change and a pause during the walk (nothing moves while paused), the Wings turned off
+  during the landing. Ended: combat starting during the walk (the walk stops), Flight disabled during the walk (it stops;
+  enabled again, Flight is active), the character falling unconscious during the walk (no walk ordered again).
+- `s17-cost-open` (S17-5): 10 s windows grounded idle, hovering idle at 2 m and flying destination orders, each with
+  Flight's per-system cost (its lab-only sample, closed otherwise) and the game's frame time, 95th percentile and
+  collections. Hovering idle may cost Flight at most 0.05 ms a frame more than grounded idle and must allocate nothing.
+- Harness corrections carried into the Sprint 16 scenarios: the lockout cell selects the flyer alone after the switch to
+  real time; the configs pilot-off cell takes off on the spell; the gather exit cells wait for their takeoff and report it
+  (`gather exit setup`); the attack cells record the no-movement click on the ground for comparison.
 
 Not covered by a run: the remaining B2 controls (a locked and a reopened door, an uneven sill, a truly impassable path,
 the palace chandelier, Vordakai's wrong floor, the pictured dungeon corridor), the arch in turn-based combat, the pelvis on
