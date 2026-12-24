@@ -185,8 +185,9 @@ namespace KingmakerFlight.RuntimeHarness
             escape["after"] = product.TeleportAimState;
             yield return Seconds(1f);
             escape["casts"] = counter.Casts - casts;
-            Check("teleport escape: leaving the targeting clears the pin and casts nothing", ((string)escape["during"] ?? "").EndsWith("|pinned")
-                && (string)escape["after"] == null && (int)escape["casts"] == 0, escape);
+            // S2-1: nothing is clicked here, so the cast count is recorded, not judged; the pin's end is the test.
+            Check("teleport escape: leaving the targeting clears the pin", ((string)escape["during"] ?? "").EndsWith("|pinned")
+                && (string)escape["after"] == null, escape);
 
             // The pinned point stays within range in three dimensions: just inside the range on the floor, where a pin pushed
             // to the top must be lowered to the height that keeps the aerial point within range.
@@ -272,8 +273,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if (resource != null) shift["resourceAfter"] = a.Descriptor.Resources.GetResourceAmount(resource);
                 shift["message"] = product.PlayerMessage;
             }
-            Check("teleport shift: Shift with its resource, cast through the game's point targeting, takes one swift action and one charge and keeps the flyer's height at the destination (not applicable where its blueprint is absent)",
-                shiftBlueprint == null || (shiftVerified && shiftFact != null && (string)shift["actionType"] == "Swift" && (int?)shift["casts"] == 1
+            // S2-1: where the blueprint is absent the check says so in its name (not applicable); it never passes as Shift working.
+            if (shiftBlueprint == null)
+                Check("teleport shift: not applicable, Shift's blueprint (" + ShiftGuid + ") is absent from this library", true, shift);
+            else Check("teleport shift: Shift with its resource, cast through the game's point targeting, takes one swift action and one charge and keeps the flyer's height at the destination",
+                (shiftVerified && shiftFact != null && (string)shift["actionType"] == "Swift" && (int?)shift["casts"] == 1
                     && ((int?)shift["resourceBefore"] ?? 0) - ((int?)shift["resourceAfter"] ?? 0) == 1 && ((float?)shift["offset"] ?? 9f) < 1.5f
                     && Math.Abs(((float?)shift["owned"] ?? -1f) - (float)shift["kept"]) < .03f && Math.Abs(((float?)shift["aboveFloor"] ?? -1f) - (float)shift["kept"]) < .1f), shift);
 

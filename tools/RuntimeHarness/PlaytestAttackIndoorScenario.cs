@@ -109,7 +109,10 @@ namespace KingmakerFlight.RuntimeHarness
                 bool stoppedWithReason = (int?)row["casts"] == 0 && message.Length > 0 && message != (string)row["messageBefore"]
                     && !message.Contains("Check the movement cost") && (int?)row["nextCasts"] == 1;
                 row["outcome"] = cast ? "cast" : stoppedWithReason ? "stopped with a reason, the next action succeeded" : "neither";
-                bool ok = (bool?)row["ready"] == true && reported && (cell.Name == "doorway" ? cast || stoppedWithReason
+                // S2-1: the cells "at the indoor limit" are judged only from there (the climb key said so).
+                bool atLimit = cell.Height <= .5f || (((JArray)row["climb"])?.Last?.ToString() ?? "").Contains("indoor limit");
+                row["atLimit"] = atLimit;
+                bool ok = (bool?)row["ready"] == true && atLimit && reported && (cell.Name == "doorway" ? cast || stoppedWithReason
                     : cell.Name == "doorway high" ? (cast || stoppedWithReason) && (bool?)row["pausedHold"] == true : cast);
                 Check("attack indoor " + cell.Name + ": " + cell.Text, ok, row);
             }

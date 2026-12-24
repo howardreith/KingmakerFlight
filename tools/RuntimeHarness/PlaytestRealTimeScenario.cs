@@ -242,6 +242,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["rounds"] = rounds;
             int judged = (int?)product.Optional("PilotRealTimeRounds") ?? 0, sustain = product.PilotCheckCounts[3];
             int roundLines = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Count(l => l.Contains("at round end"));
+            int attacksBefore = attacks.Attacks;
             // Two rounds of game time: the game's auto-pause can stop the clock on combat events, so it is resumed throughout.
             for (float w = 0f; w < 45f && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - judged < 2; w += .1f)
             {
@@ -251,13 +252,13 @@ namespace KingmakerFlight.RuntimeHarness
             rounds["judged"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - judged;
             rounds["checks"] = product.PilotCheckCounts[3] - sustain;
             rounds["logged"] = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Count(l => l.Contains("at round end")) - roundLines;
-            rounds["enemyAttacks"] = attacks.Attacks;
+            rounds["enemyAttacks"] = attacks.Attacks - attacksBefore;
             rounds["height"] = product.OwnedAltitude(a);
             rounds["combatLog"] = new JArray(((string[])product.Optional("CombatLogRecent") ?? new string[0]).Cast<object>().ToArray());
             // A round with more than half a move of flight is routine (no roll); every roll leaves one log line.
             Check("realtime rounds: each completed 6 s round is judged once, every roll logged once, the flyer stays aloft and the enemy acts",
                 (int)rounds["judged"] >= 2 && (int)rounds["checks"] >= 1 && (int)rounds["checks"] <= (int)rounds["judged"]
-                && (int)rounds["logged"] == (int)rounds["checks"] && attacks.Attacks >= 1 && product.OwnedAltitude(a).HasValue, rounds);
+                && (int)rounds["logged"] == (int)rounds["checks"] && attacks.Attacks - attacksBefore >= 1 && product.OwnedAltitude(a).HasValue, rounds);
 
             // 5 · Landing and a takeoff in real-time combat.
             var landing = new JObject();
@@ -291,7 +292,7 @@ namespace KingmakerFlight.RuntimeHarness
             modes["realTimeAgain"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
             modes["heightBack"] = product.OwnedAltitude(a);
             Check("realtime modes: real time to turn-based and back keeps the flyer airborne at its height", (bool)modes["turnBased"]
-                && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
+                && modes["heightInTurnBased"]?.Type == Newtonsoft.Json.Linq.JTokenType.Float && (bool)modes["realTimeAgain"] && ReachedStep(a, .5f), modes);
 
             // Pro review R13 · the flyer's own attack and spellcast, a Stop, and (by source) a wing hit or the spell ending.
             yield return PlaytestRealTimeMore(a, enemy, input, right, record);
@@ -505,7 +506,7 @@ namespace KingmakerFlight.RuntimeHarness
             own["height"] = product.OwnedAltitude(a);
             EventBus.Unsubscribe(swings);
             EventBus.Unsubscribe(casts);
-            Check("realtime own: the flyer's own attack and its own spell in real-time combat, airborne throughout", swings.Attacks >= 1
+            Check("realtime own: the flyer's own attack and its own spell in real-time combat, airborne throughout", (bool)own["clicked"] && swings.Attacks >= 1
                 && casts.Casts >= 1 && product.OwnedAltitude(a).HasValue && ((float?)own["heightAfterAttack"]).HasValue, own);
 
             // A Stop during a real-time order: the order ends there and nothing more of it runs.
@@ -526,7 +527,7 @@ namespace KingmakerFlight.RuntimeHarness
             stop["height"] = product.OwnedAltitude(a);
             // The order's own end (the party AI may then take the idle flyer for an attack, as it may take a walker).
             Check("realtime stop: Stop during a real-time order ends it where it is and nothing more of it runs", (int)stop["committed"] == 1
-                && product.AimLegCount == 0 && ((string)stop["lastOrder"] ?? "").Contains("stopped") && product.OwnedAltitude(a).HasValue, stop);
+                && product.AimLegCount == 0 && ((string)stop["lastOrder"] ?? "").Contains("stopped") && (float)stop["after"] < .1f && product.OwnedAltitude(a).HasValue, stop);
 
             if (!playtestSpell)
             {
@@ -540,9 +541,10 @@ namespace KingmakerFlight.RuntimeHarness
                 int[] after = (int[])product.Optional("WingHitCounts") ?? new int[4];
                 hit["checks"] = after[0] - before[0];
                 hit["logged"] = ((int?)product.Optional("CombatLogWritten") ?? 0) - logged;
+                hit["hitLines"] = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Count(l => l.Contains("hit while flying"));
                 hit["height"] = product.OwnedAltitude(a);
                 Check("realtime winghit: a hit to the wings in real-time combat makes one DC 10 check, logged, and the flyer stays aloft on a success",
-                    (int)hit["checks"] == 1 && (int)hit["logged"] >= 1 && product.OwnedAltitude(a).HasValue, hit);
+                    (int)hit["checks"] == 1 && (int)hit["logged"] >= 1 && (int)hit["hitLines"] >= 1 && product.OwnedAltitude(a).HasValue, hit);
                 yield break;
             }
 
@@ -553,6 +555,7 @@ namespace KingmakerFlight.RuntimeHarness
                 record[how] = row;
                 var buff = a.Buffs.Enumerable.FirstOrDefault(x => x.Blueprint != null && (x.Blueprint.name == flySpellBuff || x.Blueprint.AssetGuid == flySpellBuff));
                 row["buff"] = buff?.Blueprint?.name;
+                row["aloftBefore"] = product.OwnedAltitude(a).HasValue;
                 int hp = a.HPLeft;
                 if (buff != null)
                 {
@@ -564,7 +567,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["damage"] = hp - a.HPLeft;
                 row["message"] = product.PlayerMessage;
                 Check("realtime " + how + ": the Fly spell " + (how == "expiry" ? "running out" : "dispelled") + " in real-time combat lands the flyer safely",
-                    buff != null && LandedState(a) && hp - a.HPLeft <= 0, row);
+                    buff != null && (bool)row["aloftBefore"] && LandedState(a) && hp - a.HPLeft <= 0, row);
                 if (playtestWizard != null)
                 {
                     yield return CastFlyAgain(playtestWizard, a, row, "recast");

@@ -117,12 +117,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(3);
             int orders = product.AimOrdersCommitted;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, goal, 0, false, false);
-            yield return PlaytestSettle(a, 8f);
+            var orderSeen = new JArray();
+            tavern["orderMessages"] = orderSeen;
+            yield return PlaytestSettle(a, 8f, orderSeen);
             tavern["orderMessage"] = product.PlayerMessage;
             tavern["orderHeight"] = product.OwnedAltitude(a);
             tavern["orderTravel"] = (a.Position - start.point).To2D().magnitude;
             bool flew = product.AimOrdersCommitted == orders + 1 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - capped) < .02f
-                && (float)tavern["orderTravel"] > 2f && !(product.PlayerMessage ?? "").Contains("clearance") && !(product.PlayerMessage ?? "").Contains("unverified");
+                && (float)tavern["orderTravel"] > 2f && !orderSeen.Any(m => ((string)m).Contains("clearance") || ((string)m).Contains("unverified"));
             Check("indoor order: the capped level order flies to its point with no clearance refusal", flew, tavern);
 
             // A climb key at the cap stops there.
@@ -378,6 +380,7 @@ namespace KingmakerFlight.RuntimeHarness
             arch["source"] = product.ActiveFlightSource(a);
             arch["traceBefore"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             int orders = product.AimOrdersCommitted;
+            int archLogBefore = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Length;
             Vector3 before = a.Position;
             var heights = new JArray();
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, North, 0, false, false);
@@ -400,7 +403,10 @@ namespace KingmakerFlight.RuntimeHarness
             // 2.5 m where the corridor allows (Pro review R4), to the height its one notice names.
             var underArch = heights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
             arch["underArchMax"] = underArch.Count == 0 ? (JToken)null : underArch.Max();
-            string notice = ((JArray)arch["combatLog"]).Select(l => (string)l).LastOrDefault(l => l.Contains("to pass the"));
+            // S2-1: the arch's own notice, written after its click (an earlier course's notice must not stand for it).
+            var archNotices = ((JArray)arch["combatLog"]).Select(l => (string)l).Skip(Math.Min(archLogBefore, ((JArray)arch["combatLog"]).Count)).Where(l => l.Contains("to pass the")).ToList();
+            arch["notices"] = archNotices.Count;
+            string notice = archNotices.Count == 1 ? archNotices[0] : null;
             arch["notice"] = notice;
             float climbed = -1f;
             int back = notice?.IndexOf("climbs back to ", StringComparison.Ordinal) ?? -1;
@@ -505,13 +511,18 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         // Waits for the order to finish moving.
-        private IEnumerator PlaytestSettle(UnitEntityData a, float seconds)
+        private IEnumerator PlaytestSettle(UnitEntityData a, float seconds, JArray seen = null)
         {
             float end = Time.realtimeSinceStartup + seconds;
-            yield return Frames(3);
+            void Sample()
+            {
+                string m = product.PlayerMessage;
+                if (seen != null && m != null && !seen.Any(x => (string)x == m)) seen.Add(m);
+            }
+            for (int f = 0; f < 3; f++) { Sample(); yield return null; }
             while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true
-                || PlaytestStaged())) yield return null;
-            yield return Frames(8);
+                || PlaytestStaged())) { Sample(); yield return null; }
+            for (int f = 0; f < 8; f++) { Sample(); yield return null; }
         }
     }
 }

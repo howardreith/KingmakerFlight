@@ -99,7 +99,7 @@ namespace KingmakerFlight.RuntimeHarness
             int[] after = (int[])product.Optional("WingHitCounts") ?? new int[4];
             both["checks"] = after[0] - before[0];
             Check("configs both: with Wings and the Fly spell both present, the bound source decides: a hit on the spell-bound flyer rolls nothing",
-                (bool)both["onSpell"] && (int)both["checks"] == 0 && product.OwnedAltitude(a).HasValue, both);
+                (bool)both["onSpell"] && !((string)both["bound"] ?? "").Contains("Wings") && (int)both["checks"] == 0 && product.OwnedAltitude(a).HasValue, both);
 
             // The first fight ends; everyone lands; the pilot is switched off out of combat.
             foreach (var foe in Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsPlayersEnemy && (u.IsInCombat || u == enemy)).ToList())
@@ -121,9 +121,10 @@ namespace KingmakerFlight.RuntimeHarness
             var pilotOff = new JObject();
             record["pilotOffCell"] = pilotOff;
             pilotOff["pilot"] = product.PilotEnabled;
+            pilotOff["onSpell"] = product.FlyingOnSpell(a);
             if (turn?.Unit == a && product.OwnedAltitude(a).HasValue) yield return PlaytestConfigClick(a, input, GroundOf(a) + forward * 2.5f, pilotOff);
             Check("configs pilot off: on the spell with the pilot off, a level click flies on that one click",
-                turn?.Unit == a && !product.PilotEnabled && PlaytestConfigFlew(pilotOff), pilotOff);
+                turn?.Unit == a && !product.PilotEnabled && (bool)pilotOff["onSpell"] && PlaytestConfigFlew(pilotOff), pilotOff);
 
             // 4 · A Wings flyer on defaults (the ally, granted Wings; every option off). Recorded, not counted (below).
             product.SetDestinationControls(false);
@@ -218,7 +219,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(2);
             row["messageAfterClick"] = product.PlayerMessage;
             row["groundClick"] = (string)product.Optional("LastGroundClick");
-            yield return PlaytestSettle(a, 8f);
+            var seen = new JArray();
+            row["messages"] = seen;
+            yield return PlaytestSettle(a, 8f, seen);
             // Pro review R28: what Flight made of the click (the original controls with the pilot on were 4.6 m off).
             row["committed"] = product.AimOrdersCommitted - committed;
             row["lastOrder"] = product.AimLastOrder;
@@ -235,6 +238,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static bool PlaytestConfigFlew(JObject row) =>
             (float?)row["moved"] > 1.5f && (float?)row["rest"] < .6f && row["height"]?.Type == JTokenType.Float
-            && Math.Abs((float)row["height"] - (float)row["heightBefore"]) < .02f && !((string)row["message"] ?? "").Contains("click again");
+            && Math.Abs((float)row["height"] - (float)row["heightBefore"]) < .02f
+            && !(((JArray)row["messages"]) ?? new JArray()).Any(m => ((string)m).Contains("click again")) && !((string)row["messageAfterClick"] ?? "").Contains("click again");
     }
 }

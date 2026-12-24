@@ -269,7 +269,7 @@ namespace KingmakerFlight.RuntimeHarness
             string refusal = (string)refused["message"] ?? "";
             Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
                 (int?)failed["rolled"] == 1 && (int?)failed["committed"] == 0 && (bool)lockout["realTime"]
-                && (int?)refused["turnCommitted"] == 0 && (int?)refused["turnRolled"] == 0 && (refusal.Contains("within 45°") || refusal.Contains("unavailable"))
+                && (int?)refused["turnCommitted"] == 0 && (int?)refused["turnRolled"] == 0 && refusal.Contains("within 45°")
                 && (int)lockout["roundsWhenRefused"] == 0 && (bool)lockout["roundCompleted"]
                 && (int?)taken["turnCommitted"] == 1 && (int?)taken["turnRolled"] == 1, lockout);
         }

@@ -120,8 +120,10 @@ namespace KingmakerFlight.RuntimeHarness
             record["cancelled"] = cancelled;
             var area = Game.Instance.CurrentlyLoadedArea;
             Vector3 back = ObstacleAnalyzer.GetNearestNode(a.Position - toward.normalized * 6f).clampedPosition;
+            int cancelChecks = (int?)product.Optional("ExitChecks") ?? 0;
             StartExit(exit, exitPoint);
             yield return Seconds(1f);
+            cancelled["exitAsked"] = ((int?)product.Optional("ExitChecks") ?? 0) - cancelChecks;
             cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             Game.Instance.UI.SelectionManager.SelectAll();
             ClickGroundHandler.MoveSelectedUnitsToPoint(back, true);
@@ -129,7 +131,7 @@ namespace KingmakerFlight.RuntimeHarness
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
             Check("gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
-                (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
+                (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
             yield return Seconds(1f);
             record["reclimbA"] = product.TrySetAltitude(a, 1.1f);
             record["reclimbB"] = product.TrySetAltitude(b, .9f);
@@ -140,7 +142,9 @@ namespace KingmakerFlight.RuntimeHarness
             record["carried"] = carried;
             checks = (int?)product.Optional("ExitChecks") ?? 0;
             descents = (int?)product.Optional("ExitDescents") ?? 0;
+            int landingsBefore = (int?)product.Optional("ExitLandings") ?? 0;
             int held = (int?)product.Optional("ExitsHeld") ?? 0;
+            carried["highBefore"] = ReachedStep(a, 1.1f);
             var samples = new JArray();
             carried["samples"] = samples;
             Vector3 beforeExit = a.Position;
@@ -153,7 +157,7 @@ namespace KingmakerFlight.RuntimeHarness
                 samples.Add(new JArray(Math.Round(far, 2), product.OwnedAltitude(a), product.OwnedAltitude(b)));
                 // Low (or landed for a passage) before everyone is gathered (the game gathers within 6 m): the descent ran
                 // while converging.
-                if (far > 6.5f && (product.OwnedAltitude(a) ?? 0f) <= .51f && (!second || (product.OwnedAltitude(b) ?? 0f) <= .51f) && lowWhileFar < 0f) lowWhileFar = far;
+                if (far > 6.5f && (product.OwnedAltitude(a) ?? 9f) <= .51f && (!second || (product.OwnedAltitude(b) ?? 9f) <= .51f) && lowWhileFar < 0f) lowWhileFar = far;
             }
             carried["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;
             carried["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;
@@ -161,6 +165,7 @@ namespace KingmakerFlight.RuntimeHarness
             carried["lowWhileFar"] = lowWhileFar;
             carried["changedArea"] = !ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
             carried["transferred"] = (bool)carried["changedArea"] || (a.Position - beforeExit).magnitude >= 12f;
+            carried["landings"] = ((int?)product.Optional("ExitLandings") ?? 0) - landingsBefore;
             yield return WaitFor("the destination area", 60, () => Game.Instance.CurrentlyLoadedArea != null && !LoadingProcess.Instance.IsLoadingInProcess
                 && a.View != null && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default);
             yield return Seconds(2f);
@@ -175,7 +180,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             carried["heightAfter"] = product.OwnedAltitude(a);
             Check("gather carried: the flyers descend while converging, the area changes once, and the party moves and takes off after it",
-                (int)carried["descents"] + ((int?)product.Optional("ExitLandings") ?? 0) >= 1 && lowWhileFar > 0f && (bool)carried["transferred"] && (float)carried["movedAfter"] > 1f
+                (bool)carried["highBefore"] && (int)carried["descents"] + (int)carried["landings"] >= 1 && lowWhileFar > 0f && (bool)carried["transferred"] && (float)carried["movedAfter"] > 1f
                 && (bool?)carried["takeoffAfter"] == true, carried);
             evidence.WriteJson("gather", record);
         }
@@ -293,8 +298,10 @@ namespace KingmakerFlight.RuntimeHarness
             Place();
             yield return Seconds(1f);
             yield return Raise();
+            int openChecks = (int?)product.Optional("ExitChecks") ?? 0;
             StartExit(exit, exitPoint);
             yield return Seconds(1.2f);
+            cancelled["exitAsked"] = ((int?)product.Optional("ExitChecks") ?? 0) - openChecks;
             cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["walkingDuring"] = new JArray(party.Select(u => u == null ? "none" : string.Join(",", u.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).ToArray())).Cast<object>().ToArray());
             Game.Instance.UI.SelectionManager.SelectAll();
@@ -303,7 +310,7 @@ namespace KingmakerFlight.RuntimeHarness
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
             Check("gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
-                (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue, cancelled);
+                (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue, cancelled);
 
             // 3 · The exit carried out: both flyers low before everyone is gathered, their walk to the exit kept, one change.
             var carried = new JObject();

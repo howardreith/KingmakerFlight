@@ -169,7 +169,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
             string movingMessage = (string)moving["message"] ?? "";
             Check("attack moving: an enemy that moves away during the approach is followed to legal range and cast at, or the approach stops with a reason",
-                turn?.Unit == a && (((int?)moving["casts"] == 1 && (float)moving["finalDistance"] <= range + .25f)
+                turn?.Unit == a && (float?)moving["midwayAt"] > .2f && (((int?)moving["casts"] == 1 && (float)moving["finalDistance"] <= range + .25f)
                     || ((int?)moving["casts"] == 0 && movingMessage.Length > 0 && movingMessage != (string)moving["messageBefore"])), moving);
 
             // 4 · No movement left: an out-of-range click moves nothing and says why; the enemy brought into range is cast at.
@@ -225,10 +225,11 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return AttackCell(a, enemy, turn, counter, swings, death, () => UnitClick(enemy), .3f,
                     () => enemy.Descriptor.Damage = enemy.Descriptor.Stats.HitPoints.ModifiedValue + 100);
                 death["enemyDead"] = enemy.Descriptor.State.IsDead;
+                death["turnGoesOn"] = ReferenceEquals(turn, CurrentTurn);
             }
             Check("attack death: the target dying during the approach ends it: nothing cast, the flyer aloft, the turn goes on",
                 turn?.Unit == a && (bool?)death["enemyDead"] == true && (int?)death["casts"] == 0 && (bool?)death["commandsEmpty"] == true
-                && Math.Abs(((float?)death["height"] ?? -1f) - .5f) < .02f && Game.Instance.Player.IsInCombat, death);
+                && Math.Abs(((float?)death["height"] ?? -1f) - .5f) < .02f && (bool?)death["turnGoesOn"] == true && Game.Instance.Player.IsInCombat, death);
 
             // 7 · A grounded caster: the flyer lands; an out-of-range click is the game's own approach and one cast.
             yield return CellsNextTurn(a, turn, t => turn = t);

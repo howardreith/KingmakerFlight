@@ -86,9 +86,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return PlaytestPassageClick(a, input, backRoom, null, pictured);
             // Pro review R26: the course's walk is judged by its own move (out of combat the game walks to the point as near as
             // its floor allows), so the course completes; the rest is recorded and bounded by a metre.
-            Check("passage pictured: a flyer already standing in the low doorway is carried into the back room instead of refused",
-                (int)pictured["committed"] == 1 && (string)pictured["stage"] == "done" && (float)pictured["rest"] < 1f
-                && !((string)pictured["message"] ?? "").Contains("clearance"), pictured);
+            // S2-1: the takeoff is beside the doorway (no takeoff fits in it), within 1.6 m; every message is read.
+            Check("passage pictured: a flyer beside the low doorway (within 1.6 m, where a takeoff fits) is carried into the back room instead of refused",
+                (int)pictured["committed"] == 1 && (string)pictured["stage"] == "done" && (float)pictured["rest"] < 1f && ((float?)pictured["fromDoorway"] ?? 9f) <= 1.6f
+                && !(((JArray)pictured["messages"]) ?? new JArray()).Any(m => ((string)m).Contains("clearance")), pictured);
 
             // 2 · Turn-based combat in the tavern.
             yield return WorldStart(a, doorSide, "passage-turn");
@@ -128,7 +129,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["stop"] = stop;
             yield return PlaytestPassageClick(a, input, doorSide, turn, stop, stopAfter: .6f);
             Check("passage stop: Stop during an order through the doorway ends it there, with nothing more carried out",
-                (int)stop["committed"] == 1 && (float)stop["rest"] > .8f && ((string)stop["stage"] ?? "").StartsWith("dropped")
+                (int)stop["committed"] == 1 && (float)stop["rest"] > .8f && ((float?)stop["afterStop"] ?? 9f) < .3f && (int?)stop["coursesDroppedByStop"] == 1
                 && (float?)stop["spent"] <= (float?)stop["quoted"] + .35f, stop);
 
             // 4 · A redirect replaces a course under way (on the flyer's own turn: up to three turn changes, the fight restarted
@@ -219,7 +220,11 @@ namespace KingmakerFlight.RuntimeHarness
             if (stopAfter > 0f)
             {
                 yield return Seconds(stopAfter);
+                int droppedBefore = (int?)product.Optional("CoursesDropped") ?? 0;
                 Game.Instance.UI.SelectionManager.Stop();
+                yield return Seconds(.3f);
+                row["stoppedAt"] = new JArray(a.Position.x, a.Position.z);
+                row["droppedBefore"] = droppedBefore;
             }
             if (redirectTo.HasValue)
             {
@@ -255,7 +260,14 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 point = r;
             }
-            yield return PlaytestSettle(a, 20f);
+            var seen = new JArray();
+            row["messages"] = seen;
+            yield return PlaytestSettle(a, 20f, seen);
+            if (row["stoppedAt"] is JArray at)
+            {
+                row["afterStop"] = new Vector2(a.Position.x - (float)at[0], a.Position.z - (float)at[1]).magnitude;
+                row["coursesDroppedByStop"] = ((int?)product.Optional("CoursesDropped") ?? 0) - (int)row["droppedBefore"];
+            }
             row["committed"] = product.AimOrdersCommitted - committed;
             row["message"] = product.PlayerMessage;
             row["stage"] = (string)product.Optional("LandWalkStage");
