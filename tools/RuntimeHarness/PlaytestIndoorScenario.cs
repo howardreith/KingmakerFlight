@@ -451,6 +451,9 @@ namespace KingmakerFlight.RuntimeHarness
             var turnHeights = new JArray();
             if (ownTurn)
             {
+                // S17: the passage note before this order (a note left from the exploration cell is not this order's).
+                turnRow["passageBefore"] = (string)product.Optional("PassageDecision");
+                turnRow["fiveFootStep"] = turn?.EnabledFiveFootStep;
                 screen = camera.WorldToScreenPoint(South);
                 input.Ui = false;
                 input.Ground = South;
@@ -463,7 +466,12 @@ namespace KingmakerFlight.RuntimeHarness
                 int turnOrders = product.AimOrdersCommitted;
                 Vector3 from = a.Position;
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false);
+                // S17 (s17-b 20261224T094238Z): who took the click (Flight's order or the game's own move) and why.
+                turnRow["groundClick"] = (string)product.Optional("LastGroundClick");
+                turnRow["moveAfterClick"] = a.Commands.Move == null ? null : a.Commands.Move.GetType().Name + (a.Commands.Move.CreatedByPlayer ? " player" : "");
                 yield return Seconds(.5f);
+                turnRow["nativePassage"] = (string)product.Optional("LastNativePassage");
+                turnRow["stageAfterClick"] = product.Optional("LandWalkStage") as string;
                 if (product.AimOrdersCommitted == turnOrders && (product.PlayerMessage ?? "").Contains("click again"))
                 {
                     Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false);
