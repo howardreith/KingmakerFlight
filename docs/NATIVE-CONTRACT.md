@@ -248,3 +248,9 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
 - **Height changes and the party AI.** A command the party AI decides for a character does not end that character's
   height change under way; the player's commands, the game's Stop and a script's command do. A takeoff that ends below
   the minimum hover lands the character and says so.
+- **A course's climb back after a low passage (Q2 as answered).** The climb back is planned to the requested height under
+  the sampled ceilings first, the route check judging it; refused, 5 cm under the sampled ceilings; where neither fits, the
+  course keeps the passage height to its end, and the landing stays the last resort. Beside a step (any sample reading a
+  support lift, or a change of floor level) the ceilings are sampled every 2.5 cm (`HeadroomSampling`). A course may
+  therefore end lower than the requested height; the player-facing rule is one order, no landing, as high as the route
+  check accepts, and one climb-key press back to the limit.

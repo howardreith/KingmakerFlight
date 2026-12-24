@@ -48,7 +48,7 @@ the FLY-SPELL opening paragraph.
 | C·S16 Low doorways | A new order given while still airborne replaces the course. | s16-passage-turn, -off · `passage redirect:` | pass 4/4 | — |
 | C·S16 Low doorways | During the walk a click is the game's own move. | no cell | — | — |
 | C·S16 Low doorways; M·S16 Low passages | The climb back reaches the asked height where the room allows. | s16-indoor, -spell · `indoor arch:` ("climbs back where it can") | pass 4/4 | — |
-| C·S16 Low doorways; M·S16 Low passages | If the route check refuses that climb, the flyer climbs back to 5 cm under the ceiling. | no cell (the arch only records the climb-back height) | — | — |
+| C·S16 Low doorways; M·S16 Low passages | (Q2 as answered, Sprint 17) The climb back goes as high as the passage allows, which can be a little under the asked height; the flyer crosses in one order without landing, and one Page Up press afterwards reaches the limit. The centimetre rule moved to NATIVE-CONTRACT. | s16-indoor · `indoor sill:` and s16-passage-turn-off · `passage sill:` (one order, no landing, arrival; the climb-key press is still to add to the cell, R32) | not run at `b71c642` in this form | — |
 | C·S16 Low doorways; M·S16 Low passages | At the indoor limit across a sill or ramp, the flyer keeps the lower height to the end. | s16-indoor, -spell · `indoor sill:` (exploration); s16-passage-turn-off · `passage sill:` (turn-based) | indoor sill: fail 4/4 (FA and CotW, W and S); passage sill: FA fail, CotW pass | — |
 | C·S16 Clicks/attacks | A default-controls click is held at a low opening for a descent or landing, then goes on. | no cell | — | — |
 | C·S16 Clicks/attacks; M·S16 Approaches | An approach to attack or cast (Acid Splash) beyond a low doorway descends, then goes on. | s16-attack-indoor, -spell · `attack indoor doorway:`; s16-attack-indoor-cap, -cap-spell · `attack indoor doorway high:` | doorway: pass 4/4; doorway high: not shown 4/4 (the approach cast without needing a hold) | real mouse indoors (S16-10) |
@@ -127,7 +127,7 @@ Each of these rows has no native cell and no named owner check (owner column "�
 1. A real change of price, risk or route asks for one more click. No s16 cell; the nearest Sprint 15 cell fails.
 2. The Fly check is untrained, with no Mobility ranks.
 3. During a course's walk, a click is the game's own move.
-4. If the climb back is refused, it goes to 5 cm under the ceiling.
+4. (Removed in Sprint 17: the centimetre rule moved to NATIVE-CONTRACT; the player rule is in the table above.)
 5. A default-controls click is held at a low opening.
 6. Formation members following a move are held at a low opening.
 7. A second, lower opening lowers the flyer again.
