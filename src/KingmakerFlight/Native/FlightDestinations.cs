@@ -43,6 +43,20 @@ namespace KingmakerFlight.Native
             return source != null && FlightSourceRegistry.IsActive(unit, source) ? unit : null;
         }
 
+        // Why no single selected flyer could be aimed for (the lab's record of a ground click; Sprint 17).
+        private static string NoFlyerWhy()
+        {
+            var selected = Game.Instance?.UI?.SelectionManager?.SelectedUnits;
+            if (GroupSelected) return "group of " + (selected?.Count ?? 0) + ", none eligible";
+            if (selected == null || selected.Count != 1) return (selected?.Count ?? 0) + " selected";
+            UnitEntityData unit = selected[0];
+            if (!FlightInput.PartyControllable(unit)) return "not controllable";
+            if (!FlightPilot.PlayerDirected(unit)) return "not player-directed";
+            if (!FlightApi.IsHeldAirborne(unit)) return "not held airborne";
+            string source = FlightApi.SourcedFlightOf(unit);
+            return source == null ? "no source" : !FlightSourceRegistry.IsActive(unit, source) ? "source " + source + " inactive" : "eligible now";
+        }
+
         private static bool DestinationContext(AimInput input) =>
             Ready && FlightApi.Active && input.Focused && !GamepadMode() && PointerModeDefault()
             && FlightInput.InOrdinaryPlay() && !FlightInput.TextFieldFocused() && !ModManagerWindowOpen();
@@ -199,8 +213,11 @@ namespace KingmakerFlight.Native
             LastGroundClick = "the game's: pressed for another selection";
             if (pressedSelection != null && pressedFrame <= Time.frameCount && pressedSelection != SelectionKey()) return true;
             var flyer = MouseFlyer();
-            LastGroundClick = "the game's: no flyer to aim for";
-            if (flyer == null) return true;
+            if (flyer == null)
+            {
+                LastGroundClick = "the game's: no flyer to aim for (" + NoFlyerWhy() + ")";
+                return true;
+            }
             LastGroundClick = "the game's: Ctrl editing blocked";
             if (input.ModifierHeld && (editingBlocked || needNeutral)) return true;
             LastGroundClick = "the game's: another aim";

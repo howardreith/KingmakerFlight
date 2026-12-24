@@ -417,6 +417,9 @@ namespace KingmakerFlight.Native
 
         public static string LastNativePassage => FlightAim.LastNativePassage;
 
+        /// <summary>How the latest height change that did not arrive ended, and what stopped it (the lab).</summary>
+        public static string LastVerticalEnd => FlightAim.LastVerticalEnd;
+
         /// <summary>The latest command runs and interruptions on airborne flyers, with their callers (the lab).</summary>
         public static string[] CommandEvents => FlightAim.CommandEvents.ToArray();
 

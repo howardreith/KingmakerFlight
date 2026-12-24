@@ -19,7 +19,11 @@ namespace KingmakerFlight.Native
             internal Vector3 Anchor;
             internal int Started;
             internal Action<VerticalMotion> KeyReceipt;
+            internal string StopCause;
         }
+
+        /// <summary>How the latest height change that did not arrive ended, and what stopped it (the lab and the log; Sprint 17).</summary>
+        internal static string LastVerticalEnd { get; private set; }
 
         private static readonly Dictionary<string, RiseOrDescent> vertical = new Dictionary<string, RiseOrDescent>();
 
@@ -82,6 +86,12 @@ namespace KingmakerFlight.Native
             if (order.Motion.Writing || !vertical.TryGetValue(id, out var current) || current != order) return;
             vertical.Remove(id);
             var motion = order.Motion;
+            if (motion.Reason != "arrived")
+            {
+                LastVerticalEnd = Time.frameCount + " " + order.Unit?.CharacterName + " " + motion.Quote.Action + " " + motion.Reason + " at "
+                    + motion.Height.ToString("0.000") + " m" + (order.StopCause != null ? " (" + order.StopCause + ")" : "");
+                Main.Log("Vertical order ended: " + LastVerticalEnd);
+            }
             if (motion.Quote.Charged)
                 FlightApi.RecordContinuousSettlement("vertical=" + motion.Quote.Action + " quote=" + motion.Quote.Metres.ToString("0.0000")
                     + " charged=" + (motion.SpentSeconds * motion.Quote.SpeedMetresPerSecond).ToString("0.0000")
@@ -102,6 +112,7 @@ namespace KingmakerFlight.Native
         private static void StopVertical(string id, bool transfer)
         {
             if (!vertical.TryGetValue(id, out var order)) return;
+            if (order.StopCause == null) order.StopCause = (transfer ? "transferred by " : "stopped by ") + Caller();
             if (transfer) order.Motion.Transfer();
             else order.Motion.Stop();
             if (order.Motion.Finished) FinishVertical(id, order);
@@ -120,12 +131,19 @@ namespace KingmakerFlight.Native
                 if (order.Started == Time.frameCount) continue;
                 if (unit == null || unit.Destroyed || FlyDescent.Descending(unit))
                 {
+                    order.StopCause = unit == null || unit.Destroyed ? "unit gone" : "protected descent";
                     StopVertical(pair.Key, true);
                     continue;
                 }
                 bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
                     || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;
+                if (interrupted && order.StopCause == null)
+                    order.StopCause = !FlightInput.InOrdinaryPlay() ? "not ordinary play: " + Game.Instance?.CurrentMode
+                        : FlightInput.CurrentCombatMode() != motion.Quote.Mode ? "combat mode " + FlightInput.CurrentCombatMode() + ", quoted " + motion.Quote.Mode
+                        : !FlightPilot.PlayerDirected(unit) ? "not player-directed"
+                        : !unit.Descriptor.State.CanMove ? "cannot move"
+                        : "moved " + (unit.Position - order.Anchor).To2D().magnitude.ToString("0.000") + " m sideways";
                 try
                 {
                     if (interrupted) motion.Stop();
@@ -136,6 +154,7 @@ namespace KingmakerFlight.Native
                     // The controller owns recovery of a faulted write. Do not advance
                     // that motion again or skip the other members of the formation.
                     Main.Log("Vertical flight interrupted: " + exception.Message);
+                    if (order.StopCause == null) order.StopCause = "fault: " + exception.Message;
                     motion.Fault();
                 }
                 if (motion.Finished)

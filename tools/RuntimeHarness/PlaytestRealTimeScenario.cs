@@ -293,6 +293,8 @@ namespace KingmakerFlight.RuntimeHarness
             landing["lostAt"] = takeoffLostAt;
             landing["top"] = takeoffTop;
             landing["shift"] = takeoffShift;
+            landing["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
+            landing["message"] = product.PlayerMessage;
             landing["couldMove"] = couldMove;
             landing["standard"] = a.Commands.Standard == null ? null : a.Commands.Standard.GetType().Name + (a.Commands.Standard.AiAction != null ? " ai" : "");
             landing["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
