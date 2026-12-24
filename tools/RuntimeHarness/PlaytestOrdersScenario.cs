@@ -294,10 +294,33 @@ namespace KingmakerFlight.RuntimeHarness
             var second = new JObject();
             row["second"] = second;
             Vector3 at = GroundOf(a);
-            yield return PlaytestRealTimeClick(a, at - forward * 1.8f + right * .88f, second, input);
+            // S17 (s17-b 20261224T093242Z): the click came while the preview was still finding its route, and an order with a
+            // check asks for one more click. The pointer rests on the turn until the preview has decided (as a player sees
+            // it), the preview's own refusal is what the player reads, and a "click again" is answered once.
+            Vector3 turnPoint = at - forward * 1.8f + right * .88f;
+            if (Physics.Raycast(turnPoint + Vector3.up * 3f, Vector3.down, out RaycastHit turnHit, 6f, NativeProbe.GroundMask)) turnPoint = turnHit.point;
+            Vector3 turnScreen = Game.GetCamera().WorldToScreenPoint(turnPoint);
+            input.X = turnScreen.x;
+            input.Y = turnScreen.y;
+            input.Ground = turnPoint;
+            for (float w = 0f; w < 1.5f; w += .05f)
+            {
+                string last = (product.AimTrace ?? new string[0]).LastOrDefault() ?? "";
+                if (last.Contains("drawn allowed") || last.Contains("drawn refused")) break;
+                Game.Instance.IsPaused = false;
+                yield return SecondsRealtime(.05f);
+            }
+            second["drawnAllowed"] = product.AimAllowed;
+            second["drawnLabel"] = product.AimLabel;
+            yield return PlaytestRealTimeClick(a, turnPoint, second, input);
+            if ((int)second["committed"] == 0 && ((string)second["message"] ?? "").Contains("click again"))
+            {
+                second["clickedAgain"] = true;
+                yield return PlaytestRealTimeClick(a, turnPoint, second, input);
+            }
             row["turnCommitted"] = (int)second["committed"];
             row["turnRolled"] = product.PilotCheckCounts[0] - rolled;
-            row["message"] = (string)second["message"];
+            row["message"] = (string)second["message"] + " | " + (string)second["drawnLabel"];
             for (float w = 0f; w < 6f && product.AimLegCount > 0; w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
         }
 

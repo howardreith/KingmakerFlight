@@ -100,6 +100,9 @@ namespace KingmakerFlight.Native
         internal static void Draw(bool keyHints = true)
         {
             if (Game.Instance?.Player == null || !InOrdinaryPlay()) return;
+            // Sprint 17 (S17-5): the readout is a box without controls, so it is built and drawn on the repaint only, not
+            // again for the layout and input events of the same frame.
+            if (Event.current != null && Event.current.type != EventType.Repaint) return;
             var lines = new List<string>();
             if (FlySpell.MassRequested)
             {
