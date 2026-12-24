@@ -311,6 +311,8 @@ namespace KingmakerFlight.RuntimeHarness
                     + Math.Round((nearest.Position - walk.Target).To2D().magnitude, 2) + " m from the target");
                 walkEnd["commands"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(" + c.Result + ")" : "")).Cast<object>().ToArray());
                 walkEnd["turnLeftMetres"] = turn == null ? (JToken)null : turn.GetRemainingTime() * a.CurrentSpeedMps;
+                // Who interrupted the walk: the command log now includes a character with a course under way.
+                walkEnd["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             }
             yield return PlaytestSettle(a, 20f, seen, WatchWalk);
             if (row["stoppedAt"] is JArray at)

@@ -489,6 +489,12 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 from = a.Position;
                 // R39 (s17-g 20261224T143304Z): at the click Flight no longer held the flyer airborne ("no flyer to aim for (not
                 // held airborne)") although it read 2.5 m 1.3 s before. What Flight holds at the click, and its latest events.
+                // R39/R40 (s17-j 20261224T170217Z): the click ran with nothing selected ("0 selected") and threw inside the game's
+                // own handler (Flight's guarded patches counted no error). The flyer is selected before the click; a selection
+                // other than the flyer alone is this cell's missing precondition.
+                Select(a);
+                yield return Frames(2);
+                turnRow["selectedAtClick"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
                 turnRow["heldAtClick"] = product.OwnedAltitude(a);
                 turnRow["eventsBeforeClick"] = new JArray(((string[])product.RecentEvents() ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
                 // S17 (s17-e 20261224T134156Z, 135326Z): this click threw a NullReferenceException inside the patched
@@ -528,7 +534,8 @@ namespace KingmakerFlight.RuntimeHarness
             var underTurn = turnHeights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
             turnRow["underArchMax"] = underTurn.Count == 0 ? (JToken)null : underTurn.Max();
             float quotedTurn = (float?)turnRow["quoted"] ?? -1f, spentTurn = (float?)turnRow["spent"] ?? -1f;
-            Check("indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted",
+            CheckWhen(!ownTurn || (int?)turnRow["selectedAtClick"] == 1, "the flyer alone selected at the click",
+                "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted", () =>
                 ownTurn && (int?)turnRow["committed"] == 1 && ((float?)turnRow["rest"] ?? 9f) < .6f && underTurn.Count > 0 && underTurn.Max() < 2.4f
                 && quotedTurn > 0f && Math.Abs(spentTurn - quotedTurn) <= .35f, turnRow);
             if (enemy != null)

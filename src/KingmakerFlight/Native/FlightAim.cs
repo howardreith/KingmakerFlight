@@ -336,6 +336,10 @@ namespace KingmakerFlight.Native
                 UnitEntityData unit = null;
                 foreach (FlightRecord record in FlightApi.Controller.Owned)
                     if (record.Body is UnitFlightBody body && body.Unit != null && ReferenceEquals(body.Unit.Commands, commands)) { unit = body.Unit; break; }
+                // R33: a character whose planned course is still under way (its walk is the game's, on the ground) too.
+                if (unit == null)
+                    foreach (StagedRun run in stagedRuns.Values)
+                        if (run.Unit != null && ReferenceEquals(run.Unit.Commands, commands)) { unit = run.Unit; break; }
                 if (unit == null) return;
                 CommandEvents.Add(Time.frameCount + " " + unit.CharacterName + " " + what + " " + (cmd?.GetType().Name ?? "") + " from " + Caller());
                 if (CommandEvents.Count > 24) CommandEvents.RemoveAt(0);
