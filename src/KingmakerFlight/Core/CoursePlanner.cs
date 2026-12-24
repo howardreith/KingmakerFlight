@@ -81,10 +81,18 @@ namespace KingmakerFlight.Core
         /// <summary>A landing on the near side needs this much route before the passage; less, and the flyer lands in place.</summary>
         public const float MinimumApproachMetres = 0.2f;
 
-        /// <summary>The climb back stays this far under every sampled cap (the sweep samples between the planner's samples).</summary>
+        /// <summary>
+        /// The climb back's margin under every sampled cap when the sweep (which checks between the planner's samples) refused
+        /// the climb at the caps themselves. Owner decision for continuation 2 (R20): the climb back to the requested height is
+        /// tried first with no margin, the sweep judging it; then this margin; then no climb.
+        /// </summary>
         public const float ClimbMargin = 0.05f;
 
         public static CoursePlan Plan(float from, float target, float minimum, IList<HeadroomSample> samples, float routeMetres, float lead = PassagePlanner.DefaultLead)
+            => Plan(from, target, minimum, samples, routeMetres, 0f, lead);
+
+        /// <summary>The plan with the climb back kept `climbMargin` under every sampled cap.</summary>
+        public static CoursePlan Plan(float from, float target, float minimum, IList<HeadroomSample> samples, float routeMetres, float climbMargin, float lead)
         {
             var plan = new CoursePlan { EndHeight = target };
             PassagePlan passage = PassagePlanner.Plan(from, target, minimum, samples, routeMetres, lead);
@@ -155,7 +163,7 @@ namespace KingmakerFlight.Core
                 if (s.Along <= passed) continue;
                 float fraction = (s.Along - passed) / (routeMetres - passed);
                 // The straight climb's height here must stay under the cap (less a margin): top ≤ low + (cap − low) / fraction.
-                if (fraction > 1e-4f) top = Math.Min(top, low + (s.Cap - ClimbMargin - low) / fraction);
+                if (fraction > 1e-4f) top = Math.Min(top, low + (s.Cap - climbMargin - low) / fraction);
             }
             if (top <= low + 0.01f)
             {

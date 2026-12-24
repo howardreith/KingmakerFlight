@@ -262,9 +262,14 @@ namespace KingmakerFlight.Tests
             var dips = new List<HeadroomSample>();
             for (int i = 1; i <= 50; i++)
                 dips.Add(new HeadroomSample(i * 0.2f, i == 15 ? 1.12f : i == 30 ? 1.15f : 1.18f));
+            // The owner's order (R20): the climb back to the requested height first, the sweep judging it; then 5 cm under the
+            // caps (none fits after a dip at the limit, so the passage height is kept to the end).
             CoursePlan dipped = CoursePlanner.Plan(1.18f, 1.18f, .5f, dips, 10f);
-            Assert.True(Gap(dipped, 10f) == null && OverACap(dipped, dips) == null, dipped.ToString());
-            Assert.Near(1.12f, dipped.EndHeight, "finishes at the lowest dip's height (the climb back stays under the caps by its margin)");
+            Assert.True(Gap(dipped, 10f) == null && OverACap(dipped, dips) == null && dipped.ClimbsBack, dipped.ToString());
+            Assert.Near(1.18f, dipped.EndHeight, "first: back at the requested height, at the caps themselves");
+            CoursePlan margin = CoursePlanner.Plan(1.18f, 1.18f, .5f, dips, 10f, CoursePlanner.ClimbMargin, PassagePlanner.DefaultLead);
+            Assert.True(Gap(margin, 10f) == null && OverACap(margin, dips) == null && !margin.ClimbsBack, margin.ToString());
+            Assert.Near(1.12f, margin.EndHeight, "then, with the margin, the lowest dip's height to the end");
         }
 
         public static void ALandingApproachStaysUnderAnEarlierLowStretch()

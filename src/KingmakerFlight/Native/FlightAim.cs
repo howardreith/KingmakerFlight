@@ -1640,6 +1640,18 @@ namespace KingmakerFlight.Native
                     CoursePlan course = Course(state, body, from);
                     AimQuote? staged = course.Refusal == null && !course.Unchanged ? Staged(state, body, from, course, mode, ownTurn, remaining) : null;
                     string attempts = LastPassageNote;
+                    // A climb back the sweep refused at the caps themselves is planned again 5 cm under them (R20, the owner's
+                    // order: the requested height first, then the margin, then no climb).
+                    if (!staged.HasValue && course.Refusal == null && course.ClimbsBack)
+                    {
+                        CoursePlan margin = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum, FloorProbe.CapsAlong(body, state.Route), state.RouteMetres,
+                            CoursePlanner.ClimbMargin, PassagePlanner.DefaultLead);
+                        if (margin.Refusal == null && !margin.Unchanged && margin.ClimbsBack)
+                        {
+                            staged = Staged(state, body, from, margin, mode, ownTurn, remaining);
+                            attempts += " | climb back 5 cm under the caps: " + LastPassageNote;
+                        }
+                    }
                     // A refused climb back is left out: the order then ends at its passage height.
                     if (!staged.HasValue && course.Refusal == null && course.ClimbsBack)
                     {
