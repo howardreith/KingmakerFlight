@@ -1656,12 +1656,31 @@ namespace KingmakerFlight.Native
 
         public static int RelocationsLowered { get; private set; }
 
-        /// <summary>Teleports that arrived at a pinned height (Pro review R16), the pin as drawn now, and the lab's way to set it.</summary>
+        /// <summary>Teleports that arrived at a pinned height (Pro review R16), the pin as drawn now, and clicks sent to the pinned point.</summary>
         public static int TeleportArrivals { get; private set; }
 
         public static string TeleportAimState => FlightAim.TeleportAimState;
 
-        public static void SetTeleportAimHeight(float metres) => FlightAim.TeleportHeightRequest = metres;
+        public static int TeleportClicksPinned => FlightAim.TeleportClicksPinned;
+
+        /// <summary>
+        /// Native tests (Pro review R23): a labelled raw keyboard and mouse sample in place of the devices from this frame on
+        /// (held keys and the pointer persist; presses count on this frame only), read by Flight's own input path exactly as
+        /// a player's would be. Keys are UnityEngine.KeyCode values. ClearRawInput gives the devices back.
+        /// </summary>
+        public static void SetRawInput(float x, float y, int[] held, int[] pressed, bool leftHeld, bool leftPressed, bool focused)
+        {
+            var sample = new RawInput.Sample { Pointer = new Vector2(x, y), Focused = focused };
+            foreach (int key in held ?? new int[0]) sample.Held.Add((KeyCode)key);
+            foreach (int key in pressed ?? new int[0]) sample.Down.Add((KeyCode)key);
+            sample.Button[0] = leftHeld;
+            sample.ButtonDown[0] = leftPressed;
+            RawInput.Set(sample);
+        }
+
+        public static void ClearRawInput() => RawInput.Clear();
+
+        public static int RawInputFrames => RawInput.LabFrames;
 
         // A relocated flyer keeps its height above the destination floor, within that floor's headroom (owner item 5).
         private static void SettleRelocations()

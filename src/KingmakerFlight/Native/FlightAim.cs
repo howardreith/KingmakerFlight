@@ -142,8 +142,23 @@ namespace KingmakerFlight.Native
                     teleportDeliver = null;
                 }
 
+                // Optional too: a click on a teleport whose arrival height was pinned casts at the pinned floor point (R23).
+                try
+                {
+                    teleportClick = typeof(Kingmaker.Controllers.Clicks.Handlers.ClickWithSelectedAbilityHandler).GetMethod("OnClick", any);
+                    if (teleportClick != null) harmony.Patch(teleportClick, new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(TeleportClickPrefix), BindingFlags.NonPublic | BindingFlags.Static)), null, null);
+                    Main.Log("Flight aim: pinned teleport clicks " + (teleportClick != null ? "routed on " + teleportClick.DeclaringType?.FullName + "." + teleportClick.Name : "not routed: ClickWithSelectedAbilityHandler.OnClick was not found"));
+                }
+                catch (Exception exception)
+                {
+                    Main.Log("Flight aim: the pinned teleport click could not be patched: " + exception.Message);
+                    try { if (teleportClick != null) harmony.Unpatch(teleportClick, HarmonyPatchType.Prefix, harmony.Id); }
+                    catch (Exception) { }
+                    teleportClick = null;
+                }
+
                 bool listed = Hooks().All(h => Owned(h.Key)) && OwnedPostfix(groundClick) && (edgeScroll == null || OwnedPostfix(edgeScroll))
-                    && (exitCanStart == null || OwnedPostfix(exitCanStart)) && (teleportDeliver == null || Owned(teleportDeliver));
+                    && (exitCanStart == null || OwnedPostfix(exitCanStart)) && (teleportDeliver == null || Owned(teleportDeliver)) && (teleportClick == null || Owned(teleportClick));
                 lifecycle.Installed(listed, "prefixes installed on PointerController.Tick and completed ground clicks and on UnitCommands' " + commandRuns.Count + " run and "
                     + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character); "
                     + (edgeScroll != null ? "the camera's screen-edge scrolling stands aside while an aim is shaped" : "the camera's screen-edge reading was not found (the camera may scroll while aiming at the screen's edge)")
@@ -159,9 +174,9 @@ namespace KingmakerFlight.Native
 
         // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
         internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (groundClick != null && OwnedPostfix(groundClick)) || (edgeScroll != null && OwnedPostfix(edgeScroll))
-            || (exitCanStart != null && OwnedPostfix(exitCanStart)) || (teleportDeliver != null && Owned(teleportDeliver)));
+            || (exitCanStart != null && OwnedPostfix(exitCanStart)) || (teleportDeliver != null && Owned(teleportDeliver)) || (teleportClick != null && Owned(teleportClick)));
 
-        private static MethodInfo teleportDeliver;
+        private static MethodInfo teleportDeliver, teleportClick;
 
         private static void TeleportPrefix(Kingmaker.UnitLogic.Abilities.AbilityExecutionContext context)
         {
@@ -189,6 +204,11 @@ namespace KingmakerFlight.Native
             {
                 try { harmony.Unpatch(teleportDeliver, HarmonyPatchType.Prefix, harmony.Id); }
                 catch (Exception exception) { Main.Log("Flight aim: the point teleport observer could not be removed: " + exception.Message); }
+            }
+            if (teleportClick != null)
+            {
+                try { harmony.Unpatch(teleportClick, HarmonyPatchType.Prefix, harmony.Id); }
+                catch (Exception exception) { Main.Log("Flight aim: the pinned teleport click could not be removed: " + exception.Message); }
             }
             if (edgeScroll == null) return;
             try { harmony.Unpatch(edgeScroll, HarmonyPatchType.Postfix, harmony.Id); }
@@ -563,11 +583,11 @@ namespace KingmakerFlight.Native
             {
                 // Ctrl (the owner's change in the Sprint 06 review: Shift, the first choice, is the game's five-foot step in
                 // turn-based combat and its add-to-selection key).
-                ModifierHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl),
-                Pointer = Input.mousePosition,
-                ConfirmPressed = Input.GetMouseButtonDown(0),
-                ConfirmHeld = Input.GetMouseButton(0),
-                CancelPressed = Input.GetKeyDown(KeyCode.Escape),
+                ModifierHeld = RawInput.GetKey(KeyCode.LeftControl) || RawInput.GetKey(KeyCode.RightControl),
+                Pointer = RawInput.MousePosition,
+                ConfirmPressed = RawInput.GetMouseButtonDown(0),
+                ConfirmHeld = RawInput.GetMouseButton(0),
+                CancelPressed = RawInput.GetKeyDown(KeyCode.Escape),
                 // The interface: a UGUI element under the pointer, an IMGUI control in use, or the mod manager's window open.
                 OverUi = (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) || GUIUtility.hotControl != 0 || ModManagerWindowOpen(),
                 Ground = Game.Instance?.ClickEventsController?.WorldPosition,
@@ -3572,6 +3592,7 @@ namespace KingmakerFlight.Native
             stagedRuns.Clear();
             heldPassages.Clear();
             EndTeleportAim();
+            RawInput.Clear();
             PointTeleports.Reset();
             FlightCombatLog.Reset();
             exitWaits.Clear();

@@ -1,38 +1,43 @@
 using System;
 using Kingmaker;
 using Kingmaker.Blueprints;
+using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.View;
 using KingmakerFlight.Core;
 using UnityEngine;
 
 namespace KingmakerFlight.Native
 {
     /// <summary>
-    /// Sprint 16 continuation (Pro review R16, owner item 5): the height of a point teleport's target. While the game's own
-    /// point targeting is aiming a verified teleport (an ability using the game's Dimension Door logic: Dimension Door, its
-    /// party form, a school blink that uses it) for an airborne caster, Ctrl+wheel pins the altitude the caster arrives at
-    /// above the target floor, shown with the game's indicator at that height over the pointed floor. The pinned point stays
-    /// within the ability's range in three dimensions (the game measures it on the floor alone); no walking path is asked
-    /// for (a teleport needs none). Escape ends the targeting, and the pin with it; the arrival is still kept within the
-    /// destination's headroom (FlightApi.SettleRelocations).
+    /// Sprint 16 continuation (Pro review R16, R23, owner item 5): the height of a point teleport's target. While the game's
+    /// own point targeting is aiming a verified teleport (an ability using the game's Dimension Door logic: Dimension Door,
+    /// its party form, a school blink that uses it) for an airborne caster, the arrival height starts at the caster's
+    /// current height and is chosen as a destination order's is (TeleportGesture): a new Ctrl press pins the floor point
+    /// under the pointer, and vertical mouse motion with Ctrl held sets the height, shown with the same height guide and
+    /// the game's indicator at that height over the pinned floor. The click casts at the pinned floor point, not where the
+    /// pointer ended. The pinned point stays within the ability's range in three dimensions (the game measures it on the
+    /// floor alone); no walking path is asked for. The wheel stays the camera's. Escape ends the targeting, and the pin with
+    /// it; the arrival is still kept within the destination's headroom (FlightApi.SettleRelocations).
     /// </summary>
     internal static partial class FlightAim
     {
-        /// <summary>One Ctrl+wheel detent of the teleport height (metres).</summary>
-        internal const float TeleportStepMetres = 0.25f;
-
         private static UnitEntityData teleportCaster;
         private static float? teleportHeight;
+        private static readonly TeleportGesture teleportGesture = new TeleportGesture();
+        private static Vector3? teleportFloor;
+        private static bool teleportFloorApplies;
         private static OrderClover teleportClover;
+        private static DestinationMarker teleportGuide;
 
-        /// <summary>The pin as drawn now, "caster|height|point|range|3D distance", or null (the lab).</summary>
+        /// <summary>The pin as drawn now, "caster|height|point|range|3D distance|pinned", or null (the lab).</summary>
         public static string TeleportAimState { get; private set; }
 
-        /// <summary>A height the lab sets for the pin, as a wheel would (consumed on the next frame).</summary>
-        internal static float? TeleportHeightRequest;
+        /// <summary>Teleport clicks the game delivered with the pinned floor point in place of the pointer's (the lab).</summary>
+        public static int TeleportClicksPinned { get; private set; }
 
         internal static bool VerifiedTeleport(BlueprintAbility blueprint) =>
             blueprint != null && blueprint.GetComponent<AbilityCustomDimensionDoor>() != null;
@@ -46,49 +51,82 @@ namespace KingmakerFlight.Native
                 EndTeleportAim();
                 return;
             }
+            AimInput input = Peek();
             float? current = FlightApi.OwnedAltitude(caster);
             if (!ReferenceEquals(caster, teleportCaster))
             {
                 teleportCaster = caster;
-                teleportHeight = current;
+                teleportFloor = null;
+                teleportGesture.Begin(current ?? Main.TakeoffAltitude, input.ModifierHeld);
             }
-            AimInput input = Peek();
-            float height = teleportHeight ?? current ?? Main.TakeoffAltitude;
-            if (input.ModifierHeld && input.WheelSteps != 0) height += input.WheelSteps * TeleportStepMetres;
-            if (TeleportHeightRequest.HasValue)
+            // The floor point under the pointer, as the game's own ability targeting reads it (Flight's destination input is
+            // off in ability targeting; a native test's injected floor point is used where one is given).
+            Vector3? under = input.OverUi ? null : input.Ground ?? TeleportFloorAt(input.Pointer);
+            if (teleportGesture.Tick(input.ModifierHeld, under.HasValue, input.Pointer.x, input.Pointer.y, Screen.height, Time.unscaledDeltaTime, Main.Limits))
+                teleportFloor = under;
+            teleportFloorApplies = teleportFloor.HasValue && teleportGesture.KeepsFloor(input.Pointer.x, input.Pointer.y);
+            Vector3? floor = teleportFloorApplies ? teleportFloor : under;
+            if (!floor.HasValue)
             {
-                height = TeleportHeightRequest.Value;
-                TeleportHeightRequest = null;
-            }
-            height = Mathf.Clamp(height, Main.Limits.Minimum, Main.Limits.Maximum);
-            if (input.OverUi || !input.Ground.HasValue)
-            {
-                teleportHeight = height;
+                teleportHeight = teleportGesture.Height;
                 teleportClover?.Hide();
+                teleportGuide?.Hide();
                 return;
             }
-            Vector3 point = input.Ground.Value;
+            Vector3 point = floor.Value;
             // Within the ability's range in three dimensions: the pinned point no farther from the caster than the range.
             float range = ability.GetVisualDistance();
             float flat = new Vector2(point.x - caster.Position.x, point.z - caster.Position.z).magnitude;
-            height = Mathf.Max(Main.Limits.Minimum, Mathf.Min(height, PointTeleportReach.HighestArrival(range, flat, caster.Position.y, point.y)));
+            teleportGesture.Limit(PointTeleportReach.HighestArrival(range, flat, caster.Position.y, point.y), Main.Limits.Minimum);
+            float height = teleportGesture.Height;
             teleportHeight = height;
             Vector3 aerial = point + Vector3.up * height;
             float distance = (aerial - caster.Position).magnitude;
-            TeleportAimState = caster.CharacterName + "|" + height.ToString("0.00") + "|" + point.ToString("F2") + "|" + range.ToString("0.00") + "|" + distance.ToString("0.00");
+            TeleportAimState = caster.CharacterName + "|" + height.ToString("0.00") + "|" + point.ToString("F2") + "|" + range.ToString("0.00") + "|" + distance.ToString("0.00")
+                + "|" + (teleportGesture.Pinned ? "pinned" : teleportFloorApplies ? "kept" : "pointer");
             EnsurePreview();
             teleportClover = teleportClover ?? OrderClover.Build(previewRoot.transform);
             teleportClover?.Show(aerial);
             teleportClover?.Tick(true);
+            teleportGuide = teleportGuide ?? new DestinationMarker("TeleportGuide");
+            teleportGuide.Show(point, height, Legal);
+        }
+
+        // The game's own reading of the point under the pointer in ability targeting (a character there: its position).
+        private static Vector3? TeleportFloorAt(Vector2 pointer)
+        {
+            if (Game.Instance?.ClickEventsController == null || Game.GetCamera() == null) return null;
+            Game.Instance.ClickEventsController.SelectClickObject(pointer, out GameObject hit, out Vector3 at, out var handler);
+            if (!(handler is ClickWithSelectedAbilityHandler)) return null;
+            UnitEntityView unit = hit != null ? hit.GetComponent<UnitEntityView>() : null;
+            return unit != null ? unit.EntityData.Position : at;
         }
 
         private static void EndTeleportAim()
         {
             teleportCaster = null;
             teleportHeight = null;
-            TeleportHeightRequest = null;
+            teleportFloor = null;
+            teleportFloorApplies = false;
             TeleportAimState = null;
             teleportClover?.Hide();
+            teleportGuide?.Hide();
+        }
+
+        // The click on a pinned teleport goes to the pinned floor point (Pro review R23): the pointer has moved up or down to
+        // set the height, and the floor under it is not the point the player pinned.
+        private static void TeleportClickPrefix(ClickWithSelectedAbilityHandler __instance, ref GameObject gameObject, ref Vector3 worldPosition, int button, bool simulate)
+        {
+            try
+            {
+                if (simulate || button != 0 || teleportCaster == null || !teleportFloorApplies || !teleportFloor.HasValue) return;
+                AbilityData ability = __instance?.Ability;
+                if (ability == null || !ReferenceEquals(ability.Caster?.Unit, teleportCaster) || !VerifiedTeleport(ability.Blueprint)) return;
+                gameObject = null;
+                worldPosition = teleportFloor.Value;
+                TeleportClicksPinned++;
+            }
+            catch (Exception exception) { Main.Log("Flight aim: a teleport click kept the pointer's point: " + exception.Message); }
         }
 
         // The game drops its point targeting as the click issues the cast, before the teleport is delivered: the pin is taken

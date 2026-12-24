@@ -53,16 +53,16 @@ namespace KingmakerFlight.Native
 
         private static void ReadDestinationInput(ref AimInput input)
         {
-            input.Focused = Application.isFocused;
-            input.EnterDown = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-            input.EnterHeld = Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter);
-            input.EscapeHeld = Input.GetKey(KeyCode.Escape);
-            input.PageSteps = Input.GetKeyDown(FlightInput.AscendKey) ? 1 : Input.GetKeyDown(FlightInput.DescendKey) ? -1 : 0;
-            bool up = Input.GetKey(FlightInput.AscendKey), down = Input.GetKey(FlightInput.DescendKey);
+            input.Focused = RawInput.Focused;
+            input.EnterDown = RawInput.GetKeyDown(KeyCode.Return) || RawInput.GetKeyDown(KeyCode.KeypadEnter);
+            input.EnterHeld = RawInput.GetKey(KeyCode.Return) || RawInput.GetKey(KeyCode.KeypadEnter);
+            input.EscapeHeld = RawInput.GetKey(KeyCode.Escape);
+            input.PageSteps = RawInput.GetKeyDown(FlightInput.AscendKey) ? 1 : RawInput.GetKeyDown(FlightInput.DescendKey) ? -1 : 0;
+            bool up = RawInput.GetKey(FlightInput.AscendKey), down = RawInput.GetKey(FlightInput.DescendKey);
             input.PageHeld = up || down;
             input.PageDirection = up == down ? 0 : up ? 1 : -1;
-            input.Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            input.OtherClick = Input.GetMouseButton(1);
+            input.Shift = RawInput.GetKey(KeyCode.LeftShift) || RawInput.GetKey(KeyCode.RightShift);
+            input.OtherClick = RawInput.GetMouseButton(1);
             input.Ground = null;
             if (!input.OverUi && DestinationContext(input) && MouseFlyer() != null)
                 input.Ground = MovementGroundAt(input.Pointer);
@@ -111,7 +111,7 @@ namespace KingmakerFlight.Native
             // stays ours through release even if the owner switches back to the legacy scheme.
             needNeutral = true;
             waitForIntent = waitAfterOrder = false;
-            lastModifier = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            lastModifier = RawInput.GetKey(KeyCode.LeftControl) || RawInput.GetKey(KeyCode.RightControl);
             ctrlClick.Release();
             heldAfterConfirm = editingBlocked = false;
         }
