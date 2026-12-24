@@ -1386,6 +1386,31 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not $contended.passed -and @($contended.problems).Count -eq 1 -and $contended.problems[0] -like "contention: *process $standInName*") "the transient contender's verdict was not attributed to it: $($contended.problems -join '; ')"
     }
 
+    Test-Case 'R40: a check whose precondition was not reached is not shown: neither a pass nor a fail, listed, and the run does not pass' {
+        param($lab)
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        $names = @($script:RequiredChecks['s01a-teardown'].Keys)
+        function Result($checks) {
+            [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'; isolation = $isolation; checks = $checks
+                teardown = [pscustomobject]@{ grounded = $true; preObservation = $script:InjectedReadFailure; countReadFailures = @($script:InjectedCountFailure); productLanded = $true } }
+        }
+        $exit = [pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }
+        $clean = [pscustomobject]@{ clean = $true }
+        $passing = Get-RunVerdict 's01a-teardown' (Result @($names | ForEach-Object { [pscustomobject]@{ name = "$_ 1"; passed = $true } })) $exit $clean
+        Assert-That ($passing.passed -and $passing.outcome -eq 'pass' -and @($passing.not_shown).Count -eq 0) "every check passing did not pass: $($passing.problems -join '; ')"
+        $first = $names[0]
+        $unshown = @($names | ForEach-Object {
+            if ($_ -eq $first) { [pscustomobject]@{ name = "$_ 1"; passed = $false; notShown = 'the precondition' } }
+            else { [pscustomobject]@{ name = "$_ 1"; passed = $true } } })
+        $verdict = Get-RunVerdict 's01a-teardown' (Result $unshown) $exit $clean
+        Assert-That (-not $verdict.passed -and $verdict.outcome -eq 'not shown' -and @($verdict.problems).Count -eq 0 -and @($verdict.not_shown).Count -eq 1 -and
+            $verdict.not_shown[0] -eq "$first 1 not shown: the precondition") "a not-shown check was not listed apart: problems=$($verdict.problems -join '; ') notShown=$($verdict.not_shown -join '; ')"
+        $failing = @($unshown) + @([pscustomobject]@{ name = 'extra check: y'; passed = $false })
+        $both = Get-RunVerdict 's01a-teardown' (Result $failing) $exit $clean
+        Assert-That (-not $both.passed -and $both.outcome -eq 'fail' -and @($both.problems).Count -eq 1 -and @($both.not_shown).Count -eq 1) "a failure beside a not-shown check did not read as a failure: $($both.problems -join '; ')"
+    }
+
     # --- identity, deadlines and verdicts --------------------------------------------------------------------------
     Test-Case 'round 4: identity-less and cross-transaction leases are never adopted; repeated adoption keeps the original lock linked' {
         param($lab)

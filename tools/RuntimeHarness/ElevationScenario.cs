@@ -2032,6 +2032,25 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.Event("check", check);
         }
 
+        /// <summary>
+        /// Pro review R40: a check whose precondition the run did not reach. It records the precondition by name and is neither
+        /// a pass nor a fail; the verdict lists it apart and the run does not pass.
+        /// </summary>
+        private void NotShown(string name, string precondition, JToken data)
+        {
+            StampControlCell(name, data);
+            var check = new JObject { ["name"] = name, ["passed"] = false, ["notShown"] = precondition, ["data"] = data };
+            checks.Add(check);
+            evidence.Event("check", check);
+        }
+
+        /// <summary>A check judged only once its precondition holds: otherwise "not shown: <paramref name="precondition"/>".</summary>
+        private void CheckWhen(bool reached, string precondition, string name, Func<bool> passed, JToken data)
+        {
+            if (!reached) NotShown(name, precondition, data);
+            else Check(name, passed(), data);
+        }
+
         private static bool Near(float a, float b, float tolerance = 0.002f) => Math.Abs(a - b) <= tolerance;
 
         /// <summary>The larger of a running maximum and |value|; a NaN value makes (and keeps) the result NaN.</summary>

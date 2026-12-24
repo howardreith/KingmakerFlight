@@ -7168,6 +7168,7 @@ function Get-ModStackProblems($Stack, $StagedMods, [string] $Scenario = "") {
 }
 
 function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null, [object[]] $StagedMods = $null) {
+    $notShown = @()
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
     if ($Result -and $Scenario -cin $script:FlightAbsentTrials) {
@@ -7187,13 +7188,20 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
     $inputStatus = [string] (Get-OptionalValue $Result @('windowInput', 'status'))
     if (-not $Result) { $problems += 'no runtime result' }
     else {
-        foreach ($check in $checks) { if (-not (Get-OptionalValue $check @('passed'))) { $problems += "check failed: $(Get-OptionalValue $check @('name'))" } }
+        # Pro review R40: a check whose precondition was not reached reports 'not shown: <precondition>'. It is neither a pass
+        # nor a fail: it is listed apart, and a run with one does not pass.
+        foreach ($check in $checks) {
+            $precondition = [string] (Get-OptionalValue $check @('notShown'))
+            if ($precondition) { $notShown += "$(Get-OptionalValue $check @('name')) not shown: $precondition"; continue }
+            if (-not (Get-OptionalValue $check @('passed'))) { $problems += "check failed: $(Get-OptionalValue $check @('name'))" }
+        }
         $required = $script:RequiredChecks[$Scenario]
         if (-not $required) { $problems += "unknown scenario '$Scenario'" }
         else {
             foreach ($prefix in $required.Keys) {
                 $found = @($checks | Where-Object { ([string](Get-OptionalValue $_ @('name'))).StartsWith($prefix) -and (Get-OptionalValue $_ @('passed')) -eq $true }).Count
-                if ($found -lt $required[$prefix]) { $problems += "required check missing: $prefix" }
+                $unshown = @($checks | Where-Object { ([string](Get-OptionalValue $_ @('name'))).StartsWith($prefix) -and [string](Get-OptionalValue $_ @('notShown')) }).Count
+                if ($found -lt $required[$prefix] -and $unshown -eq 0) { $problems += "required check missing: $prefix" }
             }
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
@@ -7298,8 +7306,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
     if ((Get-OptionalValue $Exit @('exit_code')) -ne 0) { $problems += "game exit code $(Get-OptionalValue $Exit @('exit_code'))" }
     if (-not (Get-OptionalValue $Restoration @('clean'))) { $problems += 'restoration was not clean' }
     return [ordered]@{
-        passed = ($problems.Count -eq 0)
+        passed = ($problems.Count -eq 0 -and $notShown.Count -eq 0)
+        outcome = $(if ($problems.Count -gt 0) { 'fail' } elseif ($notShown.Count -gt 0) { 'not shown' } else { 'pass' })
         problems = @($problems)
+        not_shown = @($notShown)
         status = $status
         window_input = $(if ($inputStatus) { $inputStatus } else { 'missing' })
     }
