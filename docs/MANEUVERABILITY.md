@@ -331,13 +331,20 @@ Confirm rolls it.
   clock standing still while paused or turn-based. Slow flight or hover is judged once per completed round, and each order
   rolls one check for its hardest maneuver, as on a turn. A failed maneuver stays locked out until the creature completes
   a round in either mode; switching modes completes none. An order's height and turns are paid in elapsed game time at
-  its turn-based price.
+  its turn-based price. **Adaptation (turns):** a turn needs a heading, and a real-time flyer has one only while it
+  moves: a new order that replaces a moving order is judged from that order's heading where the flyer is (so a reversal
+  given as a new order is checked), while an idle, hovering flyer turns freely. Turns within one order are judged as in
+  turn-based combat.
 - **Approaches under the pilot.** An approach to attack or cast is the game's own move: it is not priced as a flight and
   has no turn check (the game pays it from the turn's movement as a walk would be). Only its passage through a low opening
   is Flight's: the move waits while the flyer descends, or lands, at a height key's price.
 - **Low passages.** A planned course's descents and climbs are priced as any descent or climb of the same size along its
   route; a landing at the source's descent share; a walk at its length. Formation members follow the same plan, out of
-  combat only.
+  combat only. A climb back after the passage stays 5 cm under every sampled ceiling; where none fits (a flyer at the
+  indoor limit over a sill or ramp a few centimetres high) the course keeps the passage height to its end.
+- **Deadlines.** Every deadline an order keeps (a native move held for a passage's descent or landing, a planned
+  landing, the window in which a point teleport places its units, the exit's wait for descents) runs on the game's clock,
+  which a pause stops.
 
 ## Not in this build
 

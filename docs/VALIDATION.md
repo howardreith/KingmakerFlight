@@ -93,6 +93,28 @@ Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTAR
 - `s16-gather` (R17; tavern): two flyers and a walker on defaults: an ordinary doorway starts no gather, an exit cancelled
   while converging transitions nothing, and an exit carried out has the flyers low before everyone is gathered.
 
+**Continuation 2 (Pro review of `ffa52ae`).** One matrix on one frozen commit, product and harness together.
+
+- `s16-teleport-open` now chooses the arrival height by a raw Ctrl press and mouse motion read through Flight's own input
+  path (no injected floor point, wheel or height setter), clicks where the pointer ended, pauses 10 s from the delivery's
+  start, binds the 3D range limit, casts Shift with its resource where its blueprint exists, and checks that a scripted
+  placement is not followed as a teleport. `s16-indoor` adds a Dimension Door pinned above the tavern's ceiling and a
+  level order at the indoor limit across a sill; its doorway landing is paused 10 s.
+- `s16-realtime-open` judges the paused order after its commit and leg (the first order never ran) and times the
+  CONTROLS example in game seconds against a level order of its price, pilot on and off. `s16-orders-open` adds a sharp
+  turn failed in turn-based combat and refused in real time until a round completes.
+- `s16-attack-indoor-cap` (and `-spell`) runs the cap cell and a doorway approach from the indoor limit (held for a
+  descent, paused 10 s inside the hold) from a fresh load; the doorway cell at 0.5 m counts a stop only with a reason and a
+  next action that succeeds. `s16-attack-cells-open`: an explicit cast,
+  Stop, a moving enemy, no movement left, the flyer's weapon, the target's death and a grounded caster.
+- `s16-gather-open`: two flyers and a walker at the outdoor area's exit under open sky.
+- `s16-passage-turn` runs its redirect and unaffordable cells on the flyer's own turn and redirects during the flight
+  stage; `-off` adds the sill in turn-based combat. `s16-indoor` adds the arch in turn-based combat. `s16-configs-open`
+  switches the pilot only out of combat (two fights), records the defaults click without counting it (the game's own
+  turn-based move follows its path display for the real mouse) and times the real-time pace with the pilot off.
+- The older cells drive input as Flight reads it since 0.1.5 and wait on game time (the protected descent, floor, S15
+  formation, pad and turn scenarios); the hover reader expects the planned course under the chandelier.
+
 Not covered by a run: the remaining B2 controls (a locked and a reopened door, an uneven sill, a truly impassable path,
 the palace chandelier, Vordakai's wrong floor, the pictured dungeon corridor), the arch in turn-based combat, the pelvis on
 a tiled floor, a scripted relocation (left to the game by code), a physical controller, and visual judgement. These are
