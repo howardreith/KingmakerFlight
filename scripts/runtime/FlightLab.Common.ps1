@@ -619,6 +619,12 @@ function Compare-Inventory($before, $after) {
 
 # True when two inventories are identical. Compare-Inventory returns its difference list as one array (`return ,$x`):
 # wrapping the call in @() counts that array as a single item and reports a change every time.
+# A run folder with nothing in it: its launcher stopped before staging began (staging writes the owner inventory first), so
+# nothing of the copy or the owner's state was touched (continuation 2: a cold reader refused for a missing writer receipt).
+function Test-RunNeverStaged([string] $Folder) {
+    return (Test-Path -LiteralPath $Folder -PathType Container) -and @(Get-ChildItem -LiteralPath $Folder -Recurse -Force -File).Count -eq 0
+}
+
 function Test-InventoryUnchanged($before, $after) { return (Compare-Inventory $before $after).Count -eq 0 }
 
 # The owner's save files (path|size|time|hash lines) in an inventory.

@@ -680,6 +680,14 @@ try {
         $preflight = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Test-NativePreflight.ps1')
         Assert-That ($preflight -notmatch '@\(Compare-Inventory') 'the preflight wraps Compare-Inventory in @(), which always counts one'
         Assert-That ($preflight -match 'Test-InventoryUnchanged \$old \$end' -and $preflight -match 'Test-InventoryUnchanged \$a \$z') 'the preflight no longer compares both inventories'
+        # A run folder the launcher left empty never staged; any file in it (or a missing folder) is a run that did.
+        $empty = Join-Path $lab.Evidence '20261224T000000Z-empty'
+        New-Item -ItemType Directory -Force -Path $empty | Out-Null
+        Assert-That (Test-RunNeverStaged $empty) 'an empty run folder read as staged'
+        Set-Content -LiteralPath (Join-Path $empty 'owner-inventory-before.json') -Value '{}'
+        Assert-That (-not (Test-RunNeverStaged $empty)) 'a run folder with its inventory read as never staged'
+        Assert-That (-not (Test-RunNeverStaged (Join-Path $lab.Evidence 'missing'))) 'a missing folder read as never staged'
+        Assert-That ($preflight -match 'Test-RunNeverStaged \$skipped\.FullName') 'the preflight does not accept a never-staged run by name'
     }
 
     Test-Case 'save continuity starts from the newest run or a later owner snapshot' {
