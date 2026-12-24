@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections;
 using System.IO;
 using System.Reflection;
@@ -174,9 +175,18 @@ namespace KingmakerFlight.RuntimeHarness
                 row["notice"] = product.PlayerMessage;
             }
             limit = Time.realtimeSinceStartup + 6f;
+            // R34: the return leg as charged (every combat reversal on b71c642 and on 0.1.5 was charged more than its
+            // approved quote): [distance from home, movement charged since approval in metres, height], per sample.
+            var returnTrace = new JArray();
+            row["returnTrace"] = returnTrace;
             while (Time.realtimeSinceStartup < limit && (product.AimCommitPending || product.AimLegCount > 0
                 || (timeout && old != null && !old.IsFinished)))
+            {
+                returnTrace.Add(new JArray(Math.Round((GroundOf(a) - home).To2D().magnitude, 3), Math.Round((balance - turn.GetRemainingTime()) * speed, 3), Math.Round(a.FlyHeight, 3)));
                 yield return clip.Record(.12f);
+            }
+            returnTrace.Add(new JArray(Math.Round((GroundOf(a) - home).To2D().magnitude, 3), Math.Round((balance - turn.GetRemainingTime()) * speed, 3), Math.Round(a.FlyHeight, 3)));
+            row["approvedParts"] = new JArray((product.AimPilotParts ?? new float[0]).Select(v => (object)Math.Round(v, 3)).ToArray());
             yield return Frames(5);
             row["orders"] = product.AimOrdersCommitted - orders;
             row["settlements"] = product.Settlements - settled;
