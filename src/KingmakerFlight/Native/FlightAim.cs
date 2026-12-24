@@ -3550,6 +3550,8 @@ namespace KingmakerFlight.Native
             public UnitEntityData Unit;
             public bool Landing;
             public GameDeadline Deadline;
+            // The move held (S17-1): a newer move is not this one, whatever it is.
+            public Kingmaker.UnitLogic.Commands.Base.UnitCommand Move;
         }
 
         private static readonly Dictionary<string, HeldPassage> heldPassages = new Dictionary<string, HeldPassage>(StringComparer.Ordinal);
@@ -3577,7 +3579,13 @@ namespace KingmakerFlight.Native
             if (!PlayersMove(unit)) return refusal;
             float? height = FlightApi.OwnedAltitude(unit);
             if (!height.HasValue) return refusal;
-            if (heldPassages.TryGetValue(body.Id, out HeldPassage held))
+            if (heldPassages.TryGetValue(body.Id, out HeldPassage held) && held.Move != null && !ReferenceEquals(held.Move, unit.Commands.Move))
+            {
+                // S17-1: a newer move than the one held is judged as a move of its own.
+                heldPassages.Remove(body.Id);
+                held = null;
+            }
+            if (held != null)
             {
                 if (vertical.ContainsKey(body.Id) || FlightApi.LandingPending(unit))
                     return held.Deadline.Passed(GameSeconds()) ? "the descent for the low passage did not finish" : null;
@@ -3616,7 +3624,7 @@ namespace KingmakerFlight.Native
             try { down = OwnExecuteTo(unit, low, height); }
             finally { keepingWalk--; }
             if (!down.Accepted) return (low.HasValue ? "cannot descend for the low passage: " : "cannot land for the low passage: ") + down.Refusal;
-            heldPassages[id] = new HeldPassage { Unit = unit, Landing = !low.HasValue, Deadline = new GameDeadline(GameSeconds(), RuleDeadlines.NativePassageHoldSeconds) };
+            heldPassages[id] = new HeldPassage { Unit = unit, Landing = !low.HasValue, Deadline = new GameDeadline(GameSeconds(), RuleDeadlines.NativePassageHoldSeconds), Move = unit.Commands.Move };
             string notice = unit.CharacterName + (low.HasValue ? " descends to " + low.Value.ToString("0.00") + " m to pass the low passage." : " lands to walk through the low passage.");
             if (low.HasValue) NativePassageDescents++;
             else NativePassageLandings++;
@@ -3659,7 +3667,8 @@ namespace KingmakerFlight.Native
             foreach (KeyValuePair<string, HeldPassage> entry in heldPassages.ToList())
             {
                 UnitEntityData unit = entry.Value.Unit;
-                bool moving = unit != null && !unit.Destroyed && unit.Commands.Move != null && !unit.Commands.Move.IsFinished;
+                bool moving = unit != null && !unit.Destroyed && unit.Commands.Move != null && !unit.Commands.Move.IsFinished
+                    && (entry.Value.Move == null || ReferenceEquals(entry.Value.Move, unit.Commands.Move));
                 if (!moving && !vertical.ContainsKey(entry.Key) && !(unit != null && FlightApi.LandingPending(unit))) heldPassages.Remove(entry.Key);
             }
         }
