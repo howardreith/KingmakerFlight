@@ -99,7 +99,9 @@ namespace KingmakerFlight.Native
             Game.Instance.ClickEventsController.SelectClickObject(pointer, out GameObject hit, out Vector3 at, out var handler);
             if (!(handler is ClickWithSelectedAbilityHandler)) return null;
             UnitEntityView unit = hit != null ? hit.GetComponent<UnitEntityView>() : null;
-            return unit != null ? unit.EntityData.Position : at;
+            if (unit != null && unit.EntityData != null && unit.EntityData.IsInGame && !unit.EntityData.Destroyed) return unit.EntityData.Position;
+            // A character out of the game (its view left behind) is no point; nothing hit is none.
+            return hit != null && unit == null ? at : (Vector3?)null;
         }
 
         private static void EndTeleportAim()

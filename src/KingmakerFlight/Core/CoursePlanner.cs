@@ -294,6 +294,9 @@ namespace KingmakerFlight.Core
         /// </summary>
         public bool MoveSucceeded;
 
+        /// <summary>A walk's own move ended by an interruption (the player's Stop, or the game cancelling it), not on its own.</summary>
+        public bool MoveInterrupted;
+
         /// <summary>How long the stage has run (game seconds, which a pause stops; only a landing is bounded by it).</summary>
         public float Seconds;
     }
@@ -307,6 +310,13 @@ namespace KingmakerFlight.Core
     {
         /// <summary>A walk whose move did not succeed (stopped, interrupted) still arrived within this distance of its point.</summary>
         public const float WalkArrivalMetres = 0.35f;
+
+        /// <summary>
+        /// A walk the game ended on its own, uninterrupted, this near its point has arrived as near as the game walks there (Pro
+        /// review R26: out of combat the game gives up a few tenths of a metre short of a point beside furniture or another
+        /// character, its move then not a success, as it does for a walker's own click).
+        /// </summary>
+        public const float WalkNearMetres = 1f;
 
         /// <summary>
         /// A flight stage that only brings the flyer to its landing has arrived within this distance of its point (the game
@@ -346,7 +356,8 @@ namespace KingmakerFlight.Core
                 case CourseStep.Land:
                     return o.Completed ? "next" : "could not land before the passage";
                 default:
-                    return o.Completed && (o.MoveSucceeded || o.OffMetres <= WalkArrivalMetres) ? "next" : "the walk through the passage was stopped";
+                    return o.Completed && (o.MoveSucceeded || o.OffMetres <= WalkArrivalMetres || (!o.MoveInterrupted && o.OffMetres <= WalkNearMetres))
+                        ? "next" : "the walk through the passage was stopped";
             }
         }
 

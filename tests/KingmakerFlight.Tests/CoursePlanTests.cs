@@ -155,9 +155,12 @@ namespace KingmakerFlight.Tests
         public static void AWalkMustEndAtItsPointAndALandingIsBounded()
         {
             Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = .2f }) == "next", "arrived on foot");
-            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = 1f }) != "next", "stopped short");
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, MoveInterrupted = true, OffMetres = 1f }) != "next", "stopped short");
             // Pro review R26: the game's own walk succeeded 0.6 m from a point beside a wall (as near as its floor reaches).
             Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, MoveSucceeded = true, OffMetres = .6f }) == "next", "the walk's own success is an arrival");
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = .56f }) == "next", "ended on its own 0.56 m short: as near as the game walks");
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, MoveInterrupted = true, OffMetres = .56f }) != "next", "a Stop 0.56 m short is a stop");
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = 1.5f }) != "next", "1.5 m short is not near");
             Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Running = true, Seconds = 3f }) == null, "landing under way");
             Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Running = true, Seconds = 9f }) != null, "landing that never finishes");
         }

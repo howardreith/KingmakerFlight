@@ -404,6 +404,8 @@ namespace KingmakerFlight.Native
 
         public static string LastGroundClick => FlightAim.LastGroundClick;
 
+        public static string LastWalkResult => FlightAim.LastWalkResult;
+
         public static int NativePassageDescents => FlightAim.NativePassageDescents;
 
         public static int NativePassageLandings => FlightAim.NativePassageLandings;

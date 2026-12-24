@@ -3382,6 +3382,9 @@ namespace KingmakerFlight.Native
 
         public static string LandWalkStage { get; private set; }
 
+        /// <summary>How the latest course walk's move ended and how far from its point (the lab).</summary>
+        public static string LastWalkResult { get; private set; }
+
         /// <summary>The stage the latest running course is on ("flying", "landing", "walking", "descending"), or null (the lab).</summary>
         public static string CourseStepNow => stagedRuns.Count == 0 ? null : CourseRules.Name(stagedRuns.Values.Last().Current.Step);
 
@@ -3465,6 +3468,8 @@ namespace KingmakerFlight.Native
                     seen.Replaced = run.Move != null && !run.Move.IsFinished && !ours;
                     seen.Completed = run.Move != null && run.Move.IsFinished && !OtherCommand(unit);
                     seen.MoveSucceeded = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Success;
+                    seen.MoveInterrupted = seen.Completed && run.Move.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Interrupt;
+                    if (seen.Completed) LastWalkResult = run.Move.Result + " " + (unit.Position - WalkGoal(run.Pieces[run.Stage])).To2D().magnitude.ToString("0.00") + " m";
                     List<Vector3> piece = run.Pieces[run.Stage];
                     seen.OffMetres = (unit.Position - WalkGoal(piece)).To2D().magnitude;
                     // The game dropped the walk before it moved (nothing else asked of the character): ordered again.
