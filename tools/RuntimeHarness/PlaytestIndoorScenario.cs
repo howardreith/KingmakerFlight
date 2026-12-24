@@ -183,8 +183,9 @@ namespace KingmakerFlight.RuntimeHarness
             var sill = new JObject();
             tavern["sill"] = sill;
             yield return PlaytestSill(a, input, null, sill);
-            Check("indoor sill: a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
-                SillCrossed(sill), sill);
+            CheckWhen((bool?)sill["found"] == true, "a level line across a sill or ramp 2-10 cm high in the room",
+                "indoor sill: a level order at the indoor limit across a sill or ramp arrives in one order without landing, as high as the passage allows, and one climb-key press reaches the limit again",
+                () => SillCrossed(sill), sill);
             AimInjector.Destination = null;
             yield return PlaytestCeilingTeleport(a, beyond, capped, tavern);
         }
@@ -253,7 +254,13 @@ namespace KingmakerFlight.RuntimeHarness
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
                 row["confirmedAgain"] = true;
             }
-            for (float w = 0f; w < 20f && (product.AimLegCount > 0 || product.AimCommitPending || product.Optional("CourseStepNow") != null); w += .1f) yield return Seconds(.1f);
+            // R32 (Q2 as answered): one order, no landing on the way.
+            bool landed = false;
+            for (float w = 0f; w < 20f && (product.AimLegCount > 0 || product.AimCommitPending || product.Optional("CourseStepNow") != null); w += .1f)
+            {
+                if (product.AimOrdersCommitted > committed && !product.OwnedAltitude(a).HasValue) landed = true;
+                yield return Seconds(.1f);
+            }
             yield return Seconds(.5f);
             row["committed"] = product.AimOrdersCommitted - committed;
             row["message"] = product.PlayerMessage;
@@ -261,12 +268,27 @@ namespace KingmakerFlight.RuntimeHarness
             PlaytestPassageDiagnostics(row);
             row["rest"] = (GroundOf(a) - end.Value).To2D().magnitude;
             row["height"] = product.OwnedAltitude(a);
+            row["landed"] = landed || !product.OwnedAltitude(a).HasValue;
+            row["underLimit"] = product.OwnedAltitude(a).HasValue ? (JToken)(cap - product.OwnedAltitude(a).Value) : null;
+            // One press of the climb key afterwards reaches the limit again (the player's rule).
+            if (product.OwnedAltitude(a).HasValue && turn == null)
+            {
+                var press = Outcome(a, "ascend");
+                row["climbKey"] = press?.Refusal ?? press?.Text;
+                for (float w = 0f; w < 4f && !ReachedStep(a, cap); w += .1f) yield return Seconds(.1f);
+                yield return Seconds(.3f);
+                row["afterClimbKey"] = product.OwnedAltitude(a);
+            }
             input.Ui = true;
         }
 
+        // R32 (Q2 as answered): one order, no landing, arrival, an end height between the minimum hover and the limit, and (out
+        // of combat, where the cell presses it) one climb-key press back to the limit. How far under the limit it ended is
+        // recorded ("underLimit"), not bounded.
         private static bool SillCrossed(JObject row) =>
-            (bool?)row["found"] == true && (int?)row["committed"] == 1 && ((float?)row["rest"] ?? 9f) < .6f
-            && ((float?)row["height"] ?? -1f) >= ((float?)row["cap"] ?? 9f) - .1f && ((float?)row["height"] ?? 9f) <= ((float?)row["cap"] ?? -1f) + .01f;
+            (bool?)row["found"] == true && (int?)row["committed"] == 1 && ((float?)row["rest"] ?? 9f) < .6f && (bool?)row["landed"] != true
+            && ((float?)row["height"] ?? -1f) >= .5f - .001f && ((float?)row["height"] ?? 9f) <= ((float?)row["cap"] ?? -1f) + .01f
+            && (row["climbKey"] == null || ((float?)row["afterClimbKey"] ?? -1f) >= ((float?)row["cap"] ?? 9f) - .01f);
 
         // Pro review R14/R23 · Dimension Door pinned well above the tavern's ceiling, by a raw Ctrl press and upward mouse
         // motion in the game's point targeting: the arrival is lowered to the indoor limit there (the headroom settlement).
