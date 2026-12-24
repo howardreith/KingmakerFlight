@@ -528,11 +528,12 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         // Waits for the order to finish moving.
-        private IEnumerator PlaytestSettle(UnitEntityData a, float seconds, JArray seen = null)
+        private IEnumerator PlaytestSettle(UnitEntityData a, float seconds, JArray seen = null, Action perFrame = null)
         {
             float end = Time.realtimeSinceStartup + seconds;
             void Sample()
             {
+                perFrame?.Invoke();
                 string m = product.PlayerMessage;
                 if (seen != null && m != null && !seen.Any(x => (string)x == m)) seen.Add(m);
             }

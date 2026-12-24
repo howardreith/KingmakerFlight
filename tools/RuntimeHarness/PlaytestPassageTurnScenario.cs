@@ -287,7 +287,32 @@ namespace KingmakerFlight.RuntimeHarness
             }
             var seen = new JArray();
             row["messages"] = seen;
-            yield return PlaytestSettle(a, 20f, seen);
+            // R33: the course's walk, watched until its move ends (the pictured walk ended with Interrupt 0.56 m from its goal
+            // on all four frozen runs): the move's result and target, where its forced path ends, the agent, the nearest other
+            // unit, the commands then and the turn's remaining movement.
+            Kingmaker.UnitLogic.Commands.UnitMoveTo walk = null;
+            var walkEnd = new JObject();
+            row["walkEnd"] = walkEnd;
+            void WatchWalk()
+            {
+                var move = a.Commands.Move as Kingmaker.UnitLogic.Commands.UnitMoveTo;
+                if (move != null && !move.IsFinished && !ReferenceEquals(move, walk) && product.OwnedAltitude(a) == null) walk = move;
+                if (walk == null || walkEnd["result"] != null || !walk.IsFinished) return;
+                walkEnd["result"] = walk.Result.ToString();
+                walkEnd["target"] = walk.Target.ToString("F2");
+                walkEnd["toTarget"] = (a.Position - walk.Target).To2D().magnitude;
+                walkEnd["approachRadius"] = walk.ApproachRadius;
+                var path = walk.ForcedPath?.vectorPath;
+                walkEnd["forcedPathEnd"] = path == null || path.Count == 0 ? null : (JToken)(path.Last().ToString("F2") + ", " + Math.Round((path.Last() - walk.Target).To2D().magnitude, 3) + " m from the target");
+                walkEnd["agent"] = a.View?.AgentASP == null ? null : (JToken)a.View.AgentASP.transform.position.ToString("F2");
+                UnitEntityData nearest = Game.Instance.State.Units.Where(u => u != a && !u.Descriptor.State.IsDead && u.IsInGame)
+                    .OrderBy(u => (u.Position - a.Position).To2D().magnitude).FirstOrDefault();
+                walkEnd["nearestUnit"] = nearest == null ? null : (JToken)(nearest.CharacterName + " at " + Math.Round((nearest.Position - a.Position).To2D().magnitude, 2) + " m, "
+                    + Math.Round((nearest.Position - walk.Target).To2D().magnitude, 2) + " m from the target");
+                walkEnd["commands"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(" + c.Result + ")" : "")).Cast<object>().ToArray());
+                walkEnd["turnLeftMetres"] = turn == null ? (JToken)null : turn.GetRemainingTime() * a.CurrentSpeedMps;
+            }
+            yield return PlaytestSettle(a, 20f, seen, WatchWalk);
             if (row["stoppedAt"] is JArray at)
             {
                 row["afterStop"] = new Vector2(a.Position.x - (float)at[0], a.Position.z - (float)at[1]).magnitude;
