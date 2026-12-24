@@ -315,3 +315,19 @@ In the Sprint 16 candidate a level order through a low opening descends before i
 Pressing End lands the selected characters. Disabling the mod in Unity Mod Manager lands every flying character
 first; an area transition does the same. If a landing cannot finish immediately (for example while a character is
 out of the scene), the mod retries every frame until it completes.
+
+### When something looks stuck (Sprint 16 candidate)
+
+1. Use the game's Stop on the character. It ends a flight order, a planned course (its flight, its landing and its walk)
+   and a native move Flight was holding for a low passage. A landing below the minimum hover still touches down; nothing
+   of the course follows it.
+2. Press End to land the selected characters.
+3. If a character still does not respond, disable Flight in Unity Mod Manager, wait until every flyer has landed, then
+   enable it again. Disabling ends every order, course, held move, exit gather and teleport height pin. It gives a
+   real-time order's speed back to the game and clears maneuver lockouts and queued wing-hit landings.
+4. Save only at rest. Flight refuses a save while a flyer is travelling or landing, or during combat with a flyer aloft,
+   and says why ("Stop on clear ground and land before saving"). The refused save writes nothing.
+5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).
+
+Lab cells: `s17-lifecycle` covers Stop-style events against a planned course in game. Disabling and enabling during a
+course's walk is its `lifecycle disable` cell.
