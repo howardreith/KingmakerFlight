@@ -4119,7 +4119,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $steps = if ($writer) { 'fraction' } else { 'high','low' }
             foreach ($step in $steps) {
                 $order = Get-RawProperty $Record $step
-                $from = @{ fraction=.5; high=1.37; low=5.5 }[$step]
+                # Since Sprint 16 the reader's low order starts at the planned course's passage height (Pro review R22).
+                $from = if ($step -ceq 'low') { Read-FlightNumber (Get-RawProperty $Record 'blocked') 'height' } else { @{ fraction=.5; high=1.37 }[$step] }
                 $to = @{ fraction=1.37; high=5.5; low=.5 }[$step]
                 if ((Read-FlightNumber $order 'orders') -ne 1 -or (Read-FlightNumber $order 'searches') -ne 0 -or
                     [math]::Abs((Read-FlightNumber $order 'from')-$from) -ge .001 -or
@@ -4130,13 +4131,16 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 if ($Record.archive.file -cne 'Manual_2_FLIGHT_S15_HOVER.zks' -or $Record.archive.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'unexpected archive' }
                 return
             }
+            # Pro review R22: the high order under the chandelier is a planned course since Sprint 16 (a descent in place to the
+            # passage's height, the passage flown low): one order, no roll or preview, carried out to its point at that height.
             $b = $Record.blocked
-            foreach ($field in 'orders','settlements','rolls','previews') {
-                if ((Read-FlightNumber $b $field) -ne 0) { throw "refusal $field" }
+            foreach ($field in 'rolls','previews') {
+                if ((Read-FlightNumber $b $field) -ne 0) { throw "planned course $field" }
             }
-            if ($b.red -isnot [bool] -or !$b.red -or $b.reason -notmatch 'chandelier' -or (Read-FlightNumber $b 'drift') -ge .002 -or
-                (Read-FlightNumber $b 'paths') -lt 1 -or [math]::Abs((Read-FlightNumber $b 'height')-5.5) -ge .001 -or
-                (Read-FlightNumber $b.middle 'remaining') -ge 0) { throw 'missing indoor refusal' }
+            $passage = Read-FlightNumber $b 'passageHeight'
+            if ((Read-FlightNumber $b 'orders') -ne 1 -or $b.red -isnot [bool] -or $b.red -or "$($b.reason) $($b.notice)" -notmatch 'low passage' -or
+                $passage -ge 5.5 -or $passage -lt .5 -or (Read-FlightNumber $b 'lowest') -gt ($passage + .01) -or (Read-FlightNumber $b 'height') -lt ($passage - .02) -or
+                (Read-FlightNumber $b 'rest') -ge .6 -or $b.stage -cne 'done' -or (Read-FlightNumber $b 'paths') -lt 1) { throw 'missing planned indoor course' }
             foreach ($key in 'airMove','walk') {
                 $move = Get-RawProperty $Record $key
                 if ($move.unit -cne $saved.unit -or (Read-FlightNumber $move 'distance') -le 1 -or
@@ -5409,7 +5413,7 @@ $script:RequiredChecks = @{
     }
     's15-hover-read' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
-        'save: light on' = 1; 'save: in-place high' = 1; 'save: high route blocked' = 1; 'save: in-place low' = 1
+        'save: light on' = 1; 'save: in-place high' = 1; 'save: high route planned' = 1; 'save: in-place low' = 1
         'save: under chandelier' = 1; 'save: resumed control' = 1; 'save: controlled landing' = 1; 'save: light off' = 1
         'save: walk away' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }

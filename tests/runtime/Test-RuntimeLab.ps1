@@ -3640,7 +3640,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
     }
 
-    Test-Case 'Sprint 15 verifies the fractional writer, separate cold input, chandelier refusal and same-aisle retry' {
+    Test-Case 'Sprint 15 verifies the fractional writer, separate cold input, the chandelier course and same-aisle retry' {
         param($lab)
         $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
         $id = '20261221T000000Z-s15-hover-write'
@@ -3659,8 +3659,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             heightBits=[BitConverter]::ToInt32([BitConverter]::GetBytes([single]1.37),0) }
         $w = [pscustomobject]@{ requests=1; prepared=1; denied=0; before=$at; after=$at; fraction=(New-HoverStep .5 1.37)
             archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S15_HOVER.zks'; sha256=('a'*64) } }
-        $r = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=$at; idle=$at; high=(New-HoverStep 1.37 5.5); low=(New-HoverStep 5.5 .5)
-            blocked=[pscustomobject]@{red=$true;reason='chandelier';drift=0;orders=0;previews=0;settlements=0;rolls=0;paths=1;height=5.5;middle=[pscustomobject]@{remaining=-.1}}
+        $r = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=$at; idle=$at; high=(New-HoverStep 1.37 5.5); low=(New-HoverStep 1.16 .5)
+            blocked=[pscustomobject]@{red=$false;reason='Flight Tester|Diagonal|following the planned course.';notice='Flight Tester descends here to 1.16 m to pass the low passage.';orders=1;previews=0;rolls=0;paths=1;height=1.16;passageHeight=1.16;lowest=1.16;rest=.2;stage='done'}
             airMove=[pscustomobject]@{unit='a';distance=6;endError=.01;finished=$true;ordersSinceClick=1;owned=.5}
             passage=[pscustomobject]@{continuous=$true;nearLight=1;peak=.04;corrected=.02;offset=.1}
             landed=[pscustomobject]@{carrier=0}
@@ -3669,8 +3669,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         Assert-That ($problems.Count -eq 0) "valid synthetic save chain failed $problems"
         $w.after = $null
         Assert-That (@(Get-DirectMovementProblems 's15-hover-write' $w).Count -gt 0) 'missing writer state'
-        foreach ($change in @({ $bad.first.owned=1.5 }, { $bad.idle.heightBits++ }, { $bad.high.orders=2 }, { $bad.blocked.red=$false },
-            { $bad.blocked.settlements=1 }, { $bad.blocked.middle.remaining=.1 }, { $bad.airMove.distance=.1 },
+        foreach ($change in @({ $bad.first.owned=1.5 }, { $bad.idle.heightBits++ }, { $bad.high.orders=2 }, { $bad.blocked.red=$true },
+            { $bad.blocked.lowest=1.5 }, { $bad.blocked.stage='dropped: the flight was stopped' }, { $bad.airMove.distance=.1 },
             { $bad.low.samples=@() }, { $bad.passage.nearLight=0 }, { $bad.walk.carrier=.5 }, { $bad.requests=1 })) {
             $bad = $r | ConvertTo-Json -Depth 9 | ConvertFrom-Json
             & $change
