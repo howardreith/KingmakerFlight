@@ -6030,6 +6030,12 @@ $script:RequiredChecks = @{
         'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
         'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious:' = 1
     }
+    's17-attack-repeat-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack repeat setup:' = 1; 'attack repeat open:' = 1; 'attack repeat away:' = 1
+    }
     's17-cost-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
