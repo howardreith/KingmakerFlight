@@ -107,7 +107,9 @@ namespace KingmakerFlight.RuntimeHarness
             // 2 · An order in real time: flown at its height on game time (clicks with an injected pointer and floor point).
             Game.Instance.IsPaused = false;
             var input = new DestinationSample();
-            StartInjector();
+            // As the destination cells set input up (Flight's key polling read from the sample too): the pace cell's Ctrl edit
+            // needs it.
+            StartDestinationInput();
             AimInjector.Destination = input;
             var order = new JObject();
             record["order"] = order;

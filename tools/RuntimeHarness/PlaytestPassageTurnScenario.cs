@@ -131,8 +131,9 @@ namespace KingmakerFlight.RuntimeHarness
                 (int)stop["committed"] == 1 && (float)stop["rest"] > .8f && ((string)stop["stage"] ?? "").StartsWith("dropped")
                 && (float?)stop["spent"] <= (float?)stop["quoted"] + .35f, stop);
 
-            // 4 · A redirect replaces a course under way.
-            yield return PlaytestNextFlyerTurn(a, turn, t => turn = t);
+            // 4 · A redirect replaces a course under way (on the flyer's own turn: up to three turn changes, the fight restarted
+            // where it ended).
+            yield return PassageOwnTurn(a, enemy, common, turn, t => turn = t);
             if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend", record, "retake2"); yield return Seconds(1.5f); }
             var redirect = new JObject();
             record["redirect"] = redirect;
@@ -179,16 +180,19 @@ namespace KingmakerFlight.RuntimeHarness
             Check("passage unaffordable: a course the turn cannot afford is refused with its price and spends nothing",
                 (bool)poor["ownTurn"] && (int)poor["committed"] == 0 && ((string)poor["drawnLabel"] ?? (string)poor["message"] ?? "").Contains("not enough movement")
                 && Math.Abs((float?)poor["spent"] ?? 1f) < .05f, poor);
-            // Pro review R20 · at the indoor limit across a sill, turn-based: on the flyer's next turn.
-            TurnController sillTurn = null;
-            for (int tries3 = 0; tries3 < 3 && (sillTurn == null || sillTurn.Unit != a || !ReferenceEquals(CurrentTurn, sillTurn)); tries3++)
-                yield return PlaytestNextFlyerTurn(a, turn, t => { turn = t; sillTurn = t; });
-            var sill = new JObject();
-            record["sill"] = sill;
-            sill["ownTurn"] = sillTurn != null && sillTurn.Unit == a && ReferenceEquals(CurrentTurn, sillTurn);
-            if ((bool)sill["ownTurn"]) yield return PlaytestSill(a, input, sillTurn, sill);
-            Check("passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
-                (bool)sill["ownTurn"] && SillCrossed(sill), sill);
+            // Pro review R20 · at the indoor limit across a sill, turn-based, with the pilot off (with it on, the climb to the limit
+            // is a DC 20 vertical climb the test flyer cannot make): on the flyer's next turn.
+            if (!passagePilot)
+            {
+                TurnController sillTurn = null;
+                yield return PassageOwnTurn(a, enemy, common, turn, t => { turn = t; sillTurn = t; });
+                var sill = new JObject();
+                record["sill"] = sill;
+                sill["ownTurn"] = sillTurn != null && sillTurn.Unit == a && ReferenceEquals(CurrentTurn, sillTurn);
+                if ((bool)sill["ownTurn"]) yield return PlaytestSill(a, input, sillTurn, sill);
+                Check("passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
+                    (bool)sill["ownTurn"] && ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
+            }
             yield return EndCombatHere(enemy);
             evidence.WriteJson("passage-turn", record);
         }
@@ -261,6 +265,24 @@ namespace KingmakerFlight.RuntimeHarness
             row["height"] = product.OwnedAltitude(a);
             row["spent"] = turn == null ? 0f : (before - turn.GetRemainingTime()) * speed;
             input.Ui = true;
+        }
+
+        // The flyer's own next turn: up to three turn changes; a fight that ended (the enemy out of sight after a course) is
+        // started again beside the flyer.
+        private IEnumerator PassageOwnTurn(UnitEntityData a, UnitEntityData enemy, Vector3 common, TurnController turn, Action<TurnController> found)
+        {
+            if (!Game.Instance.Player.IsInCombat && enemy != null)
+            {
+                enemy.Position = Kingmaker.View.ObstacleAnalyzer.GetNearestNode(GroundOf(a) + (common - GroundOf(a)).normalized * 3f).clampedPosition;
+                StartCombat(enemy, a);
+                yield return WaitForTurnBased(45f, new JArray());
+                turn = null;
+            }
+            TurnController own = null;
+            for (int tries = 0; tries < 3 && (own == null || own.Unit != a || !ReferenceEquals(CurrentTurn, own)); tries++)
+                yield return PlaytestNextFlyerTurn(a, own ?? turn, t => own = t);
+            if (!product.OwnedAltitude(a).HasValue) { Outcome(a, "ascend"); yield return Seconds(1.5f); }
+            found(own ?? turn);
         }
 
         // Ends the flyer's turn and waits for its next one.

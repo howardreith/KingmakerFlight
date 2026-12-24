@@ -328,6 +328,7 @@ namespace KingmakerFlight.RuntimeHarness
             ceiling["lowered"] = ((int?)product.Optional("RelocationsLowered") ?? 0) - lowered;
             ceiling["lastTeleport"] = (string)product.Optional("LastTeleport");
             ceiling["message"] = product.PlayerMessage;
+            try { handler.DropAbility(); Game.Instance.ClickEventsController.ClearPointerMode(); } catch (Exception) { }
             float owned = product.OwnedAltitude(a) ?? -1f;
             Check("indoor teleport: Dimension Door pinned above the tavern's ceiling arrives lowered to the indoor limit there",
                 (int)ceiling["casts"] == 1 && (float)ceiling["offset"] < 1.5f && pin > capped + .5f && (int)ceiling["lowered"] == 1
@@ -368,10 +369,17 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.6f);
             arch["label"] = product.AimLabel;
             arch["previewTarget"] = product.AimTarget;
+            // Why no preview, where none is drawn (the destination controls, the pointer mode, Flight's last word).
+            arch["destinations"] = product.DestinationControls;
+            arch["pointerMode"] = Game.Instance.ClickEventsController?.Mode.ToString();
+            arch["selected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+            arch["source"] = product.ActiveFlightSource(a);
+            arch["traceBefore"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             int orders = product.AimOrdersCommitted;
             Vector3 before = a.Position;
             var heights = new JArray();
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, North, 0, false, false);
+            arch["groundClick"] = (string)product.Optional("LastGroundClick");
             float end = Time.realtimeSinceStartup + 14f;
             yield return Frames(2);
             while (Time.realtimeSinceStartup < end && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true || PlaytestStaged()))

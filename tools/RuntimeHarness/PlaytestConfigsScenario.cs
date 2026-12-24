@@ -65,7 +65,8 @@ namespace KingmakerFlight.RuntimeHarness
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             var input = new DestinationSample();
-            StartInjector();
+            StartDestinationInput();
+            product.SetDestinationControls(false);
             AimInjector.Destination = input;
 
             TurnController turn = null;
