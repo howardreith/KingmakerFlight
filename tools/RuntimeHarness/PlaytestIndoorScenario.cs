@@ -465,9 +465,13 @@ namespace KingmakerFlight.RuntimeHarness
                 float speed = a.CurrentSpeedMps, left = turn.GetRemainingTime();
                 int turnOrders = product.AimOrdersCommitted;
                 Vector3 from = a.Position;
-                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false);
+                // S17 (s17-e 20261224T134156Z, 135326Z): this click threw a NullReferenceException inside the patched
+                // handler. The exception and the last gate Flight's prefix reached are recorded and the cell goes on.
+                try { Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false); }
+                catch (Exception exception) { turnRow["clickThrew"] = exception.GetType().Name + ": " + exception.Message; }
                 // S17 (s17-b 20261224T094238Z): who took the click (Flight's order or the game's own move) and why.
                 turnRow["groundClick"] = (string)product.Optional("LastGroundClick");
+                turnRow["commandsAfterClick"] = a.Commands.Empty ? "empty" : string.Join(",", new[] { a.Commands.Standard, a.Commands.Move }.Where(c => c != null).Select(c => c.GetType().Name).ToArray());
                 turnRow["moveAfterClick"] = a.Commands.Move == null ? null : a.Commands.Move.GetType().Name + (a.Commands.Move.CreatedByPlayer ? " player" : "");
                 yield return Seconds(.5f);
                 turnRow["nativePassage"] = (string)product.Optional("LastNativePassage");

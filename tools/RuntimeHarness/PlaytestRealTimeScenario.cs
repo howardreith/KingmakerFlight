@@ -271,9 +271,18 @@ namespace KingmakerFlight.RuntimeHarness
             // S17: what ended a launch that never reached its height (final6 run 20261224T115320Z: the climb was stopped at
             // 0.483 m and the low launch landed). The party AI's first command and the moment the flyer was last held are
             // recorded with the command log.
-            float takeoffAiAt = -1f, takeoffLostAt = -1f, takeoffTop = 0f;
+            float takeoffAiAt = -1f, takeoffLostAt = -1f, takeoffTop = 0f, takeoffShift = 0f;
+            Vector3 launchedAt = a.Position;
+            bool couldMove = true;
             for (float w = 0f; w < 2f; w += Time.unscaledDeltaTime)
             {
+                // Until the hold ends: how far the flyer moved sideways (a launch moved more than 5 cm is stopped) and whether
+                // it could move.
+                if (takeoffLostAt < 0f)
+                {
+                    takeoffShift = Math.Max(takeoffShift, (a.Position - launchedAt).To2D().magnitude);
+                    couldMove &= a.Descriptor.State.CanMove;
+                }
                 if (takeoffAiAt < 0f && (a.Commands.Standard?.AiAction != null || a.Commands.Move?.AiAction != null)) takeoffAiAt = w;
                 float? held = product.OwnedAltitude(a);
                 if (held.HasValue) takeoffTop = Math.Max(takeoffTop, held.Value);
@@ -283,6 +292,9 @@ namespace KingmakerFlight.RuntimeHarness
             landing["aiTookAt"] = takeoffAiAt;
             landing["lostAt"] = takeoffLostAt;
             landing["top"] = takeoffTop;
+            landing["shift"] = takeoffShift;
+            landing["couldMove"] = couldMove;
+            landing["standard"] = a.Commands.Standard == null ? null : a.Commands.Standard.GetType().Name + (a.Commands.Standard.AiAction != null ? " ai" : "");
             landing["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             landing["takeoff"] = launch?.Accepted;
             landing["takeoffText"] = launch?.Text ?? launch?.Refusal;
