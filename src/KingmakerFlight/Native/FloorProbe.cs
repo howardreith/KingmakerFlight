@@ -173,7 +173,7 @@ namespace KingmakerFlight.Native
             float radius = unit.Corpulence;
             float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
             var names = new SceneNames();
-            float cap = CapOver(low, radius, body, limits, ref names, out AirspaceLimit binding, out bool overhead, out string why);
+            float cap = CapOver(low, radius, body, limits, ref names, out AirspaceLimit binding, out bool overhead, out string why, out float _);
             if (float.IsNegativeInfinity(cap) || binding == AirspaceLimit.Invalid) return Headroom.Unknown;
             if (binding == AirspaceLimit.None && !overhead) return Headroom.From(limits, float.PositiveInfinity, 0f, null);
             string reason = overhead ? "overhead" : binding == AirspaceLimit.Unverified ? "indoor limit" : binding == AirspaceLimit.Passage ? "low passage" : "room ceiling";
@@ -243,6 +243,10 @@ namespace KingmakerFlight.Native
                 float along = 0f;
                 Vector3 last = start.point;
                 floorY = start.point.y;
+                // R32: the previous station's support (its point, lift and floor level) decides whether the caps between it and
+                // the next need finer samples (HeadroomSampling: beside a step, every 2.5 cm).
+                Vector3 previousPoint = start.point;
+                float previousAlong = 0f, previousLift = 0f, previousFloor = floorY;
                 foreach (Vector3 end in path)
                 {
                     float distance = (end - last).To2D().magnitude;
@@ -250,16 +254,37 @@ namespace KingmakerFlight.Native
                     for (int j = 1; j <= steps; j++)
                     {
                         float fraction = (float)j / steps;
-                        if (!Low(Vector3.Lerp(last, end, fraction), floorY, out RaycastHit low))
+                        Vector3 point = Vector3.Lerp(last, end, fraction);
+                        float at = along + distance * fraction;
+                        if (!Low(point, floorY, out RaycastHit low))
                         {
-                            caps.Add(new HeadroomSample(along + distance * fraction, float.NegativeInfinity));
-                            LastCaps.Add((along + distance * fraction).ToString("0.00") + " floor lost");
+                            caps.Add(new HeadroomSample(at, float.NegativeInfinity));
+                            LastCaps.Add(at.ToString("0.00") + " floor lost");
                             return caps;
                         }
+                        float cap = CapAt(low, radius, height, limits, ref names, out string why, out float lift);
+                        int extra = HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y);
+                        for (int k = 1; k <= extra; k++)
+                        {
+                            float share = (float)k / (extra + 1);
+                            float fine = previousAlong + (at - previousAlong) * share;
+                            if (!Low(Vector3.Lerp(previousPoint, point, share), previousFloor, out RaycastHit under))
+                            {
+                                caps.Add(new HeadroomSample(fine, float.NegativeInfinity));
+                                LastCaps.Add(fine.ToString("0.00") + " floor lost");
+                                return caps;
+                            }
+                            float fineCap = CapAt(under, radius, height, limits, ref names, out string fineWhy, out float _);
+                            caps.Add(new HeadroomSample(fine, fineCap));
+                            if (LastCaps.Count < 240) LastCaps.Add(fine.ToString("0.00") + " " + fineCap.ToString("0.00") + " fine " + fineWhy);
+                        }
                         floorY = low.point.y;
-                        float cap = CapAt(low, radius, height, limits, ref names, out string why);
-                        caps.Add(new HeadroomSample(along + distance * fraction, cap));
-                        if (LastCaps.Count < 240) LastCaps.Add((along + distance * fraction).ToString("0.00") + " " + cap.ToString("0.00") + " " + why);
+                        caps.Add(new HeadroomSample(at, cap));
+                        if (LastCaps.Count < 240) LastCaps.Add(at.ToString("0.00") + " " + cap.ToString("0.00") + " " + why);
+                        previousPoint = point;
+                        previousAlong = at;
+                        previousLift = lift;
+                        previousFloor = low.point.y;
                     }
                     along += distance;
                     last = end;
@@ -296,18 +321,18 @@ namespace KingmakerFlight.Native
             return altitude;
         }
 
-        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, out string why) =>
-            CapOver(low, radius, height, limits, ref names, out AirspaceLimit _, out bool _, out why);
+        private static float CapAt(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names, out string why, out float lift) =>
+            CapOver(low, radius, height, limits, ref names, out AirspaceLimit _, out bool _, out why, out lift);
 
         // The one headroom decision over a support point (Pro review R6), for an endpoint and for every route sample: the
         // highest legal altitude, less the margin; the airspace limit that binds and whether a solid surface binds instead.
         private static float CapOver(RaycastHit low, float radius, float height, AltitudeLimits limits, ref SceneNames names,
-            out AirspaceLimit binding, out bool overheadBinds, out string why)
+            out AirspaceLimit binding, out bool overheadBinds, out string why, out float lift)
         {
             why = "contact";
             binding = AirspaceLimit.Invalid;
             overheadBinds = false;
-            if (Contact(low.point, low.point.y + limits.Minimum + 2f, out float lift) != null) return float.NegativeInfinity;
+            if (Contact(low.point, low.point.y + limits.Minimum + 2f, out lift) != null) return float.NegativeInfinity;
             float air = AirCap(low, lift, radius, height, limits, ref names, out binding);
             // The first solid surface above the body: rays up from the centre and the body's edge (a lintel is often one
             // mesh with its wall, which a sphere starting against the jamb never reports).
