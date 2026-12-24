@@ -257,7 +257,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.5f);
             row["committed"] = product.AimOrdersCommitted - committed;
             row["message"] = product.PlayerMessage;
-            row["passage"] = (string)product.Optional("PassageDecision");
+            // S17: where the sweep refused and the caps it planned from (the planner/sweep disagreement at the sill).
+            PlaytestPassageDiagnostics(row);
             row["rest"] = (GroundOf(a) - end.Value).To2D().magnitude;
             row["height"] = product.OwnedAltitude(a);
             input.Ui = true;
