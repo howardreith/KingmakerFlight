@@ -406,6 +406,11 @@ namespace KingmakerFlight.Native
 
         public static string LastWalkResult => FlightAim.LastWalkResult;
 
+        /// <summary>Real-time orders paced to their price since load, and the latest pace (Pro review R24, the lab).</summary>
+        public static int RealTimePaced => FlightAim.RealTimePaced;
+
+        public static string LastPace => FlightAim.LastPace;
+
         public static int NativePassageDescents => FlightAim.NativePassageDescents;
 
         public static int NativePassageLandings => FlightAim.NativePassageLandings;

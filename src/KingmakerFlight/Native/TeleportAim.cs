@@ -100,8 +100,11 @@ namespace KingmakerFlight.Native
             if (!(handler is ClickWithSelectedAbilityHandler)) return null;
             UnitEntityView unit = hit != null ? hit.GetComponent<UnitEntityView>() : null;
             if (unit != null && unit.EntityData != null && unit.EntityData.IsInGame && !unit.EntityData.Destroyed) return unit.EntityData.Position;
-            // A character out of the game (its view left behind) is no point; nothing hit is none.
-            return hit != null && unit == null ? at : (Vector3?)null;
+            // A character out of the game (its view left behind) is no point; nothing hit, or a hit with no walkable floor within
+            // a metre (indoors the pointer can meet a roof the camera sees through), is none.
+            if (hit == null || unit != null) return null;
+            var node = ObstacleAnalyzer.GetNearestNode(at);
+            return node.node != null && node.node.Walkable && (node.clampedPosition - at).magnitude <= 1f ? at : (Vector3?)null;
         }
 
         private static void EndTeleportAim()
