@@ -196,7 +196,18 @@ namespace KingmakerFlight.RuntimeHarness
                 CheckWhen((bool)sill["ownTurn"] && (bool?)sill["found"] == true, "the flyer's own turn and a sill line found from where it stands",
                     PassageSillName, () => ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
             }
-            else NotShown(PassageSillName, "the pilot off (with it on, the climb to the indoor limit is a DC 20 vertical check the test flyer cannot make)", record);
+            else
+            {
+                // R44: with the pilot on, the same level order at the limit (the climb to it made as setup with the pilot off).
+                TurnController sillTurn = null;
+                yield return PassageOwnTurn(a, enemy, common, turn, t => { turn = t; sillTurn = t; });
+                var sill = new JObject();
+                record["sill"] = sill;
+                sill["ownTurn"] = sillTurn != null && sillTurn.Unit == a && ReferenceEquals(CurrentTurn, sillTurn);
+                if ((bool)sill["ownTurn"]) yield return PlaytestSill(a, input, sillTurn, sill, true);
+                CheckWhen((bool)sill["ownTurn"] && (bool?)sill["found"] == true, "the flyer's own turn and a sill line found from where it stands",
+                    PassageSillName, () => ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
+            }
             yield return EndCombatHere(enemy);
             // S17-1 · the pictured course again, the Stop given once it is on its landing: she lands where she is and nothing
             // more of the course runs (no walk after it). A landing below the minimum hover cannot be stopped; before

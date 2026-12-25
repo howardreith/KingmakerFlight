@@ -67,14 +67,20 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        // Patched once a scenario (R47: several cells may ask for the game's pointer).
+        private bool pointerTicksListening;
+
         private void ListenForPointerTicks()
         {
+            if (pointerTicksListening) return;
+            pointerTicksListening = true;
             var tick = typeof(PointerController).GetMethod("Tick", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null, Type.EmptyTypes, null);
             var box = typeof(Kingmaker.UI.Selection.MultiplySelection).GetMethod("DragBoxSelection");
             scenarioCleanups.Add(new KeyValuePair<string, Action>("pointer witness", () =>
             {
                 PointerWitness.End();
+                pointerTicksListening = false;
                 harmony.Unpatch(box, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
                 harmony.Unpatch(tick, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
                 harmony.Unpatch(tick, Harmony12.HarmonyPatchType.Prefix, harmony.Id);

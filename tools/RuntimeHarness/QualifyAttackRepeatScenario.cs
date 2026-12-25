@@ -181,16 +181,114 @@ namespace KingmakerFlight.RuntimeHarness
             record["silentNothingCast"] = silent;
             CheckWhen(nothing > 0, "a click that cast nothing", "attack repeat told: every click that cast nothing tells the player why",
                 () => silent == 0, record["summary"]);
+
+            // Continuation 2 (Pro review R45): controls that change one thing each, one click per direction, recorded as above.
+            // The walker with Flight disabled, and a player's click through the game's own pointer (R47: the game's hover and
+            // path display follow it), against the lab's click; the flyer at 3 m against 0.5 m.
+            var controls = new JObject();
+            record["controls"] = controls;
+            IEnumerator Control(string label, bool airborne, float height, bool player)
+            {
+                var rows = new JArray();
+                controls[label] = rows;
+                int castCount = 0, shown = 0;
+                for (int i = 0; i < directions.Length; i++)
+                {
+                    var row = new JObject { ["i"] = i };
+                    rows.Add(row);
+                    yield return FlyerTurn(a, turn, found => turn = found);
+                    if (turn?.Unit != a || !ReferenceEquals(turn, CurrentTurn) || product.OwnedAltitude(a).HasValue != airborne)
+                    {
+                        row["notShown"] = "the caster's own turn, " + (airborne ? "airborne" : "on the ground");
+                        continue;
+                    }
+                    Select(a);
+                    if (airborne) yield return CombatPosition(a, turn, home, height);
+                    else
+                    {
+                        SetRemainingMetres(a, turn, 12f);
+                        a.Position = home;
+                        yield return Seconds(.5f);
+                    }
+                    Vector3 place = home + directions[i] * 16f;
+                    if (Physics.Raycast(place + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) place = floor.point;
+                    enemy.Position = place;
+                    yield return Seconds(.5f);
+                    float range = a.AutoUseAbility?.GetApproachDistance(enemy) ?? 0f;
+                    row["approachRadius"] = range;
+                    row["startDistance"] = a.DistanceTo(enemy);
+                    row["height"] = product.OwnedAltitude(a);
+                    if (!a.HasStandardAction() || a.GetAvailableAutoUseAbility() == null || a.DistanceTo(enemy) <= range + .5f
+                        || (airborne && !ReachedStep(a, height)))
+                    {
+                        row["notShown"] = "the caster with its standard action, the enemy out of range" + (airborne ? ", at " + height.ToString("0.0") + " m" : "");
+                        continue;
+                    }
+                    yield return AttackRepeatClick(a, enemy, turn, counter, row, player);
+                    if (row["notShown"] != null) continue;
+                    shown++;
+                    if ((int?)row["casts"] == 1) castCount++;
+                }
+                controls[label + " · summary"] = new JObject { ["cast"] = castCount, ["shown"] = shown };
+            }
+
+            // On the ground (the grounded control above ended there), Flight on, a player's click.
+            yield return Control("walker, Flight on, player's click", false, 0f, true);
+            // Flight disabled: the game's own walker, the lab's click and a player's click.
+            activationChange.Record(product.Active, false);
+            product.SetEnabled(false);
+            yield return Seconds(1f);
+            yield return Control("walker, Flight disabled, lab click", false, 0f, false);
+            yield return Control("walker, Flight disabled, player's click", false, 0f, true);
+            product.SetEnabled(activationChange.Before);
+            if (product.Active == activationChange.Before) activationChange.Settled();
+            yield return Seconds(1f);
+            // Airborne again: a player's click at 0.5 m, and the lab's click at 3 m.
+            yield return FlyerTurn(a, turn, found => turn = found);
+            if (turn?.Unit == a && ReferenceEquals(turn, CurrentTurn))
+            {
+                SetRemainingMetres(a, turn, 12f);
+                Outcome(a, "ascend", controls, "takeoff");
+                yield return Seconds(2f);
+            }
+            yield return Control("flyer 0.5 m, player's click", true, .5f, true);
+            yield return Control("flyer 3 m, lab click", true, 3f, false);
+            JObject Summary(string label) => (JObject)controls[label + " · summary"] ?? new JObject { ["cast"] = 0, ["shown"] = 0 };
+            JObject flyerPlayer = Summary("flyer 0.5 m, player's click"), walkerPlayer = Summary("walker, Flight disabled, player's click");
+            CheckWhen((int)flyerPlayer["shown"] > 0, "a player's click on the enemy on screen (the game's pointer scripted)",
+                "attack repeat player: a player's click on an out-of-range enemy approaches it and casts once each (flyer at 0.5 m)",
+                () => (int)flyerPlayer["cast"] == (int)flyerPlayer["shown"], controls);
+            CheckWhen((int)walkerPlayer["shown"] > 0, "a player's click on the enemy on screen (the game's pointer scripted)",
+                "attack repeat walker player: the control, a player's click by the caster on the ground with Flight disabled, casts once each",
+                () => (int)walkerPlayer["cast"] == (int)walkerPlayer["shown"], controls);
         }
 
         // One click and its approach, recorded as the game built it.
-        private IEnumerator AttackRepeatClick(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, JObject row)
+        private IEnumerator AttackRepeatClick(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, JObject row, bool player = false)
         {
             int casts = counter.Casts;
             Vector3 start = a.Position;
             float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime(), startDistance = a.DistanceTo(enemy), farthest = startDistance;
             int stale = (int?)product.Optional("StaleApproachPathsCleared") ?? 0;
-            row["clicked"] = Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
+            if (player)
+            {
+                // R45/R47: the player's click, through the game's own pointer: hovered first (the game's path display follows
+                // the pointer), then pressed and released on the enemy.
+                row["click"] = "player";
+                if (!UnitOnScreen(enemy, out Vector2 at))
+                {
+                    Focus(enemy);
+                    yield return Seconds(.4f);
+                }
+                if (!UnitOnScreen(enemy, out at))
+                {
+                    row["notShown"] = "the enemy on screen for a player's click";
+                    yield break;
+                }
+                yield return PlayerClickAt(at, .6f, row);
+                row["clicked"] = a.Commands.Standard != null || a.Commands.Move != null;
+            }
+            else row["clicked"] = Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
             row["atClick"] = ApproachRecord(a, enemy);
             UnitCommand clickedCommand = a.Commands.Standard ?? a.Commands.Move;
             bool started = false;

@@ -113,7 +113,7 @@ namespace KingmakerFlight.RuntimeHarness
             // gated off in ability targeting, the teleport gesture) reads it.
             var handler = Game.Instance.SelectedAbilityHandler;
             AimInjector.Destination = null;
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("teleport aim", () => { product.ClearRawInput(); try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { } }));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("teleport aim", () => { product.ClearRawInput(); PointerWitness.End(); try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { } }));
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             Vector3 pinPoint = GroundOf(a) + right * 5f;
             pinPoint.y = FloorAt(pinPoint, GroundOf(a).y);
@@ -392,8 +392,11 @@ namespace KingmakerFlight.RuntimeHarness
             row["screenHeight"] = Screen.height;
             int ctrl = (int)KeyCode.LeftControl;
             product.SetRawInput(s.x, s.y, new int[0], new int[0], false, false, true);
+            GamePointerAt(s.x, s.y);
             yield return Frames(3);
             row["underPointer"] = product.TeleportAimState;
+            // R47: what the game's own pointer sees there (it follows the cell's pointer).
+            row["gamePointer"] = PointerSees(new Vector2(s.x, s.y));
             // Sprint 17 diagnostics for the frozen passes: indoors the aim read the world origin under the pointer (12 of 12
             // runs); under open sky it was sometimes absent. The game's own hit test at the pointer, its distance from the
             // camera ray, and what the aim needs (an ability selected, its caster held airborne).
@@ -412,12 +415,14 @@ namespace KingmakerFlight.RuntimeHarness
             if (risePixels > 0f)
             {
                 product.SetRawInput(s.x, s.y, new[] { ctrl }, new[] { ctrl }, false, false, true);
+                GamePointerAt(s.x, s.y);
                 yield return Frames(2);
                 float top = Screen.height - 1f;
                 for (float moved = 0f; moved < risePixels && y < top; moved += 10f)
                 {
                     y = Math.Min(top, y + 10f);
                     product.SetRawInput(s.x, y, new[] { ctrl }, new int[0], false, false, true);
+                    GamePointerAt(s.x, y);
                     yield return null;
                 }
                 if (y >= top && holdAtEdge)

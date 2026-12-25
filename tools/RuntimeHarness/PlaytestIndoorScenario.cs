@@ -193,8 +193,11 @@ namespace KingmakerFlight.RuntimeHarness
         // Pro review R20: a level order at the indoor limit across a sill or ramp (the floor rising 2 to 10 cm on the way) reaches
         // its destination; it may finish a few centimetres lower (the climb back stays 5 cm under the caps). The flyer is
         // raised to the limit with the climb key; the floor is searched within 6 m for such a rise along a clear line.
-        private IEnumerator PlaytestSill(UnitEntityData a, DestinationSample input, TurnController turn, JObject row)
+        private IEnumerator PlaytestSill(UnitEntityData a, DestinationSample input, TurnController turn, JObject row, bool pilotForOrder = false)
         {
+            // R44: with the pilot on, the climb to the limit is a DC 20 vertical check the test flyer cannot make; it is made as
+            // setup with the pilot off, and the level order itself with the pilot on.
+            if (pilotForOrder) product.SetPilot(false);
             if (!product.OwnedAltitude(a).HasValue)
             {
                 var up = Outcome(a, "ascend");
@@ -211,6 +214,11 @@ namespace KingmakerFlight.RuntimeHarness
             }
             float cap = product.OwnedAltitude(a) ?? -1f;
             row["cap"] = cap;
+            if (pilotForOrder)
+            {
+                product.SetPilot(true);
+                row["pilotForOrder"] = true;
+            }
             Vector3 from = GroundOf(a);
             Vector3? end = null;
             float bestRise = 0f;

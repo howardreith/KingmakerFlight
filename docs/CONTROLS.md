@@ -330,8 +330,8 @@ out of the scene), the mod retries every frame until it completes.
 5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).
 
 An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used, its
-action spent: the game does this to walkers too and says nothing. Flight then says it ("Acid Splash was not used: the
-approach ended out of reach or sight of the target").
+action spent. The game says nothing when that happens; Flight then says it ("Acid Splash was not used: the approach ended
+out of reach or sight of the target"). Why the approach ends short is not settled yet.
 
 A takeoff or height change you ordered keeps going when, in real-time combat, the party AI gives the character an attack
 of its own; your own commands and the game's Stop still end it. A takeoff stopped before the lowest hover lands the
