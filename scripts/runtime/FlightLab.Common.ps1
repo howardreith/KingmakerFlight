@@ -5998,13 +5998,13 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage stop landing:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage stop landing:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1; 'passage held second click:' = 1
     }
     's16-passage-turn-off' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage stop landing:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage stop landing:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1; 'passage held second click:' = 1
     }
     's16-gather' = [ordered]@{
         'product loaded and enabled' = 1
@@ -6028,7 +6028,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
         'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
-        'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious:' = 1; 'lifecycle unconscious in combat:' = 1
+        'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious:' = 1; 'lifecycle unconscious in combat:' = 1; 'lifecycle fallen wing hit:' = 1
     }
     's17-attack-repeat-open' = [ordered]@{
         'flight source:' = 1

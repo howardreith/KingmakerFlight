@@ -192,6 +192,31 @@ namespace KingmakerFlight.RuntimeHarness
             a.Descriptor.Damage = 0;
             yield return Seconds(1f);
             downFight["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.CanMove;
+
+            // 8 · R50 (the lifecycle matrix's gap 3, WingHits.cs): a hit that knocks an airborne flyer out rolls no Fly check.
+            var fallen = new JObject();
+            record["fallenWingHit"] = fallen;
+            bool pilotBefore = product.PilotEnabled;
+            if (foe != null && Game.Instance.Player.IsInCombat)
+            {
+                product.SetPilot(true);
+                Outcome(a, "ascend", fallen, "takeoff");
+                yield return Seconds(2f);
+                fallen["airborne"] = product.OwnedAltitude(a).HasValue;
+                int[] before = (int[])product.Optional("WingHitCounts") ?? new int[4];
+                if ((bool)fallen["airborne"]) yield return RealHit(a, foe, fallen);
+                yield return Seconds(1.5f);
+                int[] after = (int[])product.Optional("WingHitCounts") ?? new int[4];
+                fallen["wingChecks"] = after[0] - before[0];
+                fallen["touchdowns"] = after[3] - before[3];
+                a.Descriptor.Damage = 0;
+                product.SetPilot(pilotBefore);
+                yield return Seconds(1f);
+            }
+            CheckWhen((bool?)fallen["airborne"] == true && (bool?)fallen["knockedOut"] == true,
+                "an airborne flyer in combat knocked out by the enemy's hit",
+                "lifecycle fallen wing hit: a hit that knocks an airborne flyer out rolls no Fly check",
+                () => (int)fallen["wingChecks"] == 0, fallen);
             if (foe != null) yield return EndCombatHere(foe);
             CheckWhen((bool?)downFight["knockedOut"] == true && (string)downFight["stepAtEvent"] == "walking",
                 "combat under way, the course's walk reached, and the character unconscious within 1.5 s of the enemy's hit",

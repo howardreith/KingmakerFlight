@@ -247,6 +247,62 @@ namespace KingmakerFlight.RuntimeHarness
             Check("passage stop landing: Stop during a course's landing ends the course; she lands where she is and walks no further",
                 (string)landStop["stepAtStop"] == "landing" && ((float?)landStop["afterStop"] ?? 9f) < .3f
                 && (int?)landStop["coursesDroppedByStop"] == 1 && !product.OwnedAltitude(a).HasValue, landStop);
+
+            // R50 (R41, 6c9fa6d: a held passage belongs to its own move): the game's own move through the low doorway with
+            // destination controls off, held while she lands for it; the game's Stop during that landing; then a second click to
+            // the same point. The second click is a move of its own and is carried out (a walk once she is down, or held again
+            // for its own landing), never refused as the stopped one.
+            var heldSecond = new JObject();
+            record["heldSecond"] = heldSecond;
+            if (pictured["fromDoorway"] != null)
+            {
+                bool destinations = product.DestinationControls;
+                product.SetDestinationControls(false);
+                Vector3 again = doorway + (doorSide - doorway).normalized * (float)pictured["fromDoorway"];
+                if (Beneath(again, doorway.y, out RaycastHit againHit)) again = againHit.point;
+                yield return WorldStart(a, again, "heldSecond");
+                Outcome(a, "ascend", heldSecond, "takeoff");
+                yield return Seconds(1.5f);
+                Select(a);
+                int landings = (int?)product.Optional("NativePassageLandings") ?? 0, descents = (int?)product.Optional("NativePassageDescents") ?? 0;
+                Vector3 target = backRoom;
+                target.y = FloorAt(target, GroundOf(a).y);
+                var ground = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
+                ground.OnClick(null, target, 0, false, false);
+                for (float w = 0f; w < 6f && (int?)product.Optional("NativePassageLandings") == landings && (int?)product.Optional("NativePassageDescents") == descents; w += .05f)
+                    yield return Seconds(.05f);
+                heldSecond["firstHeld"] = new JObject
+                {
+                    ["landings"] = ((int?)product.Optional("NativePassageLandings") ?? 0) - landings,
+                    ["descents"] = ((int?)product.Optional("NativePassageDescents") ?? 0) - descents,
+                    ["decision"] = (string)product.Optional("LastNativePassage"),
+                    ["height"] = product.OwnedAltitude(a),
+                };
+                yield return Seconds(.1f);
+                Game.Instance.UI.SelectionManager.Stop();
+                yield return Seconds(1.5f);
+                heldSecond["afterStop"] = new JObject { ["airborne"] = product.OwnedAltitude(a).HasValue, ["rest"] = (GroundOf(a) - target).To2D().magnitude, ["message"] = product.PlayerMessage };
+                landings = (int?)product.Optional("NativePassageLandings") ?? 0;
+                descents = (int?)product.Optional("NativePassageDescents") ?? 0;
+                ground.OnClick(null, target, 0, false, false);
+                for (float w = 0f; w < 14f && (GroundOf(a) - target).To2D().magnitude > .6f; w += .1f) yield return Seconds(.1f);
+                yield return Seconds(.5f);
+                heldSecond["second"] = new JObject
+                {
+                    ["rest"] = (GroundOf(a) - target).To2D().magnitude,
+                    ["airborne"] = product.OwnedAltitude(a).HasValue,
+                    ["landings"] = ((int?)product.Optional("NativePassageLandings") ?? 0) - landings,
+                    ["descents"] = ((int?)product.Optional("NativePassageDescents") ?? 0) - descents,
+                    ["decision"] = (string)product.Optional("LastNativePassage"),
+                    ["message"] = product.PlayerMessage,
+                };
+                product.SetDestinationControls(destinations);
+            }
+            JObject firstHeld = heldSecond["firstHeld"] as JObject;
+            CheckWhen(firstHeld != null && (int)firstHeld["landings"] + (int)firstHeld["descents"] > 0,
+                "the game's own move held for the low doorway (a landing or descent for it)",
+                "passage held second click: after the game's Stop during a held passage, a second click to the same point is a move of its own and is carried out",
+                () => (float)heldSecond["second"]["rest"] < 1f, heldSecond);
             evidence.WriteJson("passage-turn", record);
         }
 
