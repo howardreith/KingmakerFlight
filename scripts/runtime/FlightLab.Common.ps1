@@ -6028,7 +6028,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
         'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
-        'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious:' = 1
+        'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious:' = 1; 'lifecycle unconscious in combat:' = 1
     }
     's17-attack-repeat-open' = [ordered]@{
         'flight source:' = 1

@@ -103,6 +103,27 @@ namespace KingmakerFlight.RuntimeHarness
             RaiseHitPoints(enemy);
             RaiseHitPoints(a);
             EnableTurnBased();
+            // R48: the first round has held at 0 with no current unit (7 of 12 frozen runs). Before combat starts, the flyer
+            // settles: what it still had running is recorded (its commands, Flight's legs, course stage, a pending order).
+            var beforeCombat = new JArray();
+            record["beforeCombat"] = beforeCombat;
+            for (float w = 0f; w < 6f; w += .25f)
+            {
+                bool busy = !a.Commands.Empty || product.AimLegCount > 0 || product.AimCommitPending || PlaytestStaged() || a.View?.AgentASP?.IsReallyMoving == true || product.WingsTakeoffPending(a);
+                if (w == 0f || busy)
+                    beforeCombat.Add(new JObject
+                    {
+                        ["t"] = w,
+                        ["commands"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsStarted ? " started" : "") + (c.IsFinished ? " finished" : "")).Cast<object>().ToArray()),
+                        ["legs"] = product.AimLegCount,
+                        ["stage"] = product.Optional("LandWalkStage") as string,
+                        ["moving"] = a.View?.AgentASP?.IsReallyMoving,
+                        ["takeoffPending"] = product.WingsTakeoffPending(a),
+                        ["height"] = product.OwnedAltitude(a),
+                    });
+                if (!busy) break;
+                yield return Seconds(.25f);
+            }
             StartCombat(enemy, a);
             var wait = new JArray();
             record["combat"] = wait;

@@ -3,6 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
+using Kingmaker.RuleSystem.Rules.Damage;
+using Kingmaker.RuleSystem;
+using Kingmaker.Enums.Damage;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
@@ -176,6 +179,40 @@ namespace KingmakerFlight.RuntimeHarness
             CheckWhen((bool?)down["knockedOut"] == true, "the character unconscious within 1.5 s of the damage",
                 "lifecycle unconscious: a character falling unconscious during the course's walk ends the course; no walk is ordered again",
                 () => (string)down["stepAtEvent"] == "walking" && (float)down["movedAfter"] < .3f && (int)down["droppedDelta"] == 1, down);
+
+            // 7 · Continuation 2 (Pro review R48): the knock-out reached in combat, with a real hit (out of combat the game keeps
+            // the character at 1 hit point). Real-time combat with a passive enemy is under way before the course is given, so
+            // the combat start does not end the course; the enemy's damage rule takes her below zero during the walk.
+            var downFight = new JObject();
+            UnitEntityData foe = null;
+            yield return StartFight(a, common, downFight, e => foe = e);
+            yield return Seconds(1f);
+            downFight["inCombatBefore"] = Game.Instance.Player.IsInCombat;
+            if (foe != null) yield return Cell("unconsciousInCombat", "walking", () => RealHit(a, foe, downFight), 3f, downFight);
+            a.Descriptor.Damage = 0;
+            yield return Seconds(1f);
+            downFight["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.CanMove;
+            if (foe != null) yield return EndCombatHere(foe);
+            CheckWhen((bool?)downFight["knockedOut"] == true && (string)downFight["stepAtEvent"] == "walking",
+                "combat under way, the course's walk reached, and the character unconscious within 1.5 s of the enemy's hit",
+                "lifecycle unconscious in combat: a real hit that knocks the character out during the course's walk ends the course; no walk is ordered again",
+                () => (float)downFight["movedAfter"] < .3f && (int)downFight["droppedDelta"] == 1, downFight);
+        }
+
+        // R48: the enemy's own damage rule, enough to take the character below zero (unconscious, not dead).
+        private IEnumerator RealHit(UnitEntityData a, UnitEntityData foe, JObject row)
+        {
+            int hp = a.HPLeft;
+            row["hitPointsBefore"] = hp;
+            Rulebook.Trigger(new RuleDealDamage(foe, a, new DamageBundle(new PhysicalDamage(new DiceFormula(hp + 2, DiceType.One), PhysicalDamageForm.Bludgeoning))));
+            float limit = Time.realtimeSinceStartup + 1.5f;
+            do yield return null;
+            while (Time.realtimeSinceStartup < limit && a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove);
+            row["knockedOut"] = !a.Descriptor.State.IsConscious || !a.Descriptor.State.CanMove;
+            row["conscious"] = a.Descriptor.State.IsConscious;
+            row["hitPoints"] = a.HPLeft;
+            row["dead"] = a.Descriptor.State.IsDead;
+            row["inCombat"] = Game.Instance.Player.IsInCombat;
         }
 
         private IEnumerator SelectOther(UnitEntityData a, UnitEntityData b)

@@ -300,11 +300,36 @@ namespace KingmakerFlight.RuntimeHarness
                         ["currentTurnUnit"] = controller?.CurrentTurn?.Unit?.CharacterName,
                         ["currentTurnStatus"] = controller?.CurrentTurn?.Status.ToString(),
                         ["round"] = controller?.RoundNumber,
+                        // Continuation 2 (Pro review R48): the controller's own simple fields, and each unit in combat with its
+                        // commands, whether its agent is moving and Flight's height (a first round that never begins).
+                        ["controller"] = ControllerFields(controller),
+                        ["units"] = new JArray(Game.Instance.State.Units.Where(u => u != null && u.IsInCombat).Take(8).Select(u => new JObject
+                        {
+                            ["name"] = u.CharacterName,
+                            ["commands"] = new JArray(u.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsStarted ? " started" : "") + (c.IsFinished ? " finished" : "")).Cast<object>().ToArray()),
+                            ["moving"] = u.View?.AgentASP?.IsReallyMoving,
+                            ["canAct"] = u.Descriptor.State.CanAct,
+                            ["height"] = u.FlyHeight,
+                        }).Cast<object>().ToArray()),
                     });
                 }
 
                 yield return null;
             }
+        }
+
+        // The turn-based controller's fields of simple types, by name (diagnostics).
+        private static JObject ControllerFields(CombatController controller)
+        {
+            var fields = new JObject();
+            if (controller == null) return fields;
+            foreach (var f in controller.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+            {
+                Type t = f.FieldType;
+                if (!(t.IsPrimitive || t.IsEnum || t == typeof(string))) continue;
+                try { fields[f.Name] = f.GetValue(controller)?.ToString(); } catch (Exception) { }
+            }
+            return fields;
         }
 
         /// <summary>Waits for the next turn whose unit may act now (Preparing for the party, Acting for others).</summary>
