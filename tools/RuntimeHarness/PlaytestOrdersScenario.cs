@@ -303,7 +303,10 @@ namespace KingmakerFlight.RuntimeHarness
             input.X = turnScreen.x;
             input.Y = turnScreen.y;
             input.Ground = turnPoint;
-            for (float w = 0f; w < 1.5f; w += .05f)
+            // Continuation 2 (R48): in real time the product finds the route only at the click (no speculative preview while the
+            // first order moves), so the frozen passes waited the whole 1.5 s for a price that never came, the first order
+            // arrived, and the turn was given from rest. The pointer rests 0.3 s, as a player aiming at the turn does.
+            for (float w = 0f; w < .3f; w += .05f)
             {
                 string last = (product.AimTrace ?? new string[0]).LastOrDefault() ?? "";
                 if (last.Contains("drawn allowed") || last.Contains("drawn refused")) break;

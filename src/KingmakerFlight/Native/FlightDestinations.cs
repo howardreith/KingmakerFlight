@@ -44,6 +44,11 @@ namespace KingmakerFlight.Native
         }
 
         // Why no single selected flyer could be aimed for (the lab's record of a ground click; Sprint 17).
+        // Continuation 2 (R48 diagnostics, the lab): the mouse gates that can leave a Ctrl press without an aim.
+        internal static string MouseGates() =>
+            "flyer " + (MouseFlyer()?.CharacterName ?? "none (" + NoFlyerWhy() + ")") + "; needNeutral " + needNeutral + "; editingBlocked " + editingBlocked
+            + "; waitForIntent " + waitForIntent + "; heldAfterConfirm " + heldAfterConfirm + "; lastModifier " + lastModifier + "; aim " + (aim == null ? "none" : aim.Unit.CharacterName);
+
         private static string NoFlyerWhy()
         {
             var selected = Game.Instance?.UI?.SelectionManager?.SelectedUnits;

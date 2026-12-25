@@ -448,8 +448,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(4);
             if (rise > 0f)
             {
+                // R48: the mouse gates as Ctrl goes down and three frames later (the frozen passes' failures had no aim under Ctrl).
+                row["gatesBeforeCtrl"] = (string)product.Optional("MouseGates");
                 input.Ctrl = true;
                 yield return Frames(3);
+                row["gatesUnderCtrl"] = (string)product.Optional("MouseGates");
                 float pixels = (5f + 60f * rise) * Screen.height / 1080f;
                 for (float moved = 0f; moved < pixels; moved += 8f)
                 {
