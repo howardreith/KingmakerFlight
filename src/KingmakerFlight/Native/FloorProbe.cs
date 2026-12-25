@@ -44,6 +44,12 @@ namespace KingmakerFlight.Native
             return FloorSafety.Support(floor.y, floor.y, ray.point.y, lift);
         }
 
+        // Continuation 2 (Pro review R32/R50): every support check casts its contact ray from the same height over the floor
+        // point, the minimum hover plus 2 m. The route sweep used to start it 2 m over the body or the previous station, so
+        // above the minimum hover a surface between the two origins (a beam, a lintel's top) answered the sweep and not the caps,
+        // and the two disagreed over the same point. The body's own clearance is the capsule sweep's (Obstructed).
+        private static float ContactFrom(Vector3 floor) => floor.y + Main.Limits.Minimum + 2f;
+
         private static bool Obstacle(Collider c) => c != null && c.GetComponentInParent<UnitEntityView>() == null;
 
         private static bool Obstructed(Vector3 previous, Vector3 feet, float radius, float height)
@@ -337,7 +343,7 @@ namespace KingmakerFlight.Native
             why = "contact";
             binding = AirspaceLimit.Invalid;
             overheadBinds = false;
-            if (Contact(low.point, low.point.y + limits.Minimum + 2f, out lift) != null) return float.NegativeInfinity;
+            if (Contact(low.point, ContactFrom(low.point), out lift) != null) return float.NegativeInfinity;
             float air = AirCap(low, lift, radius, height, limits, ref names, out binding);
             // The first solid surface above the body: rays up from the centre and the body's edge (a lintel is often one
             // mesh with its wall, which a sphere starting against the jamb never reports).
@@ -426,8 +432,7 @@ namespace KingmakerFlight.Native
                     return refusal;
                 }
 
-                string ContactAt(RaycastHit sample, float altitude, out float lift) =>
-                    Contact(sample.point, Mathf.Max(previous.y, sample.point.y + altitude) + 2f, out lift);
+                string ContactAt(RaycastHit sample, float altitude, out float lift) => Contact(sample.point, ContactFrom(sample.point), out lift);
 
                 float startAltitude = total > 0.001f ? from : target;
                 string startContact = ContactAt(start, startAltitude, out float startLift);
@@ -511,7 +516,7 @@ namespace KingmakerFlight.Native
             UnitEntityData unit = body.Unit;
             Vector3 here = unit.View.transform.position;
             if (!body.Support.HasValue || !Low(here + shift, body.Support.Value, out RaycastHit hit)) return FloorSafety.Missing;
-            string refusal = Contact(hit.point, here.y + shift.y + 2f, out float lift);
+            string refusal = Contact(hit.point, ContactFrom(hit.point), out float lift);
             if (refusal != null) return refusal;
             float radius = unit.Corpulence;
             float height = Mathf.Max(radius * 2f, 1.8f * unit.View.GetSizeScale());

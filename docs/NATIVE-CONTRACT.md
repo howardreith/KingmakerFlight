@@ -261,3 +261,5 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   does (`HeadroomSampling.QuoteStrictness`). That covers what still differs between two sets of stations: the recheck
   starts its stations wherever the flyer is. Where the unverified band is met, the record names the first place, its
   height and the cap there (`FloorProbe.LastRefusal`). Refused rechecks are counted for the lab (`RecheckRefusals`).
+  Every support check (the caps, the route sweep and the check of each native step) casts its contact ray from the same
+  height over the floor point: the minimum hover plus 2 m (R32). The body's own clearance is the capsule sweep's.
