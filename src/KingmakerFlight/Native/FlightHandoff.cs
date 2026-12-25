@@ -90,11 +90,40 @@ namespace KingmakerFlight.Native
             if (state.Mode == CombatMode.RealTime) return "real-time combat";
             if (!ReferenceEquals(state.Turn, CurrentTurn())) return "another turn";
             if (!Replaceable(unit)) return "not replaceable";
-            if (!legs.TryGetValue(unit.UniqueId, out var leg)) return "no leg of Flight's (" + (nativeWalk == null ? "no native walk" : "native walk not eligible") + ")";
+            if (!legs.TryGetValue(unit.UniqueId, out var leg)) return "no leg of Flight's (" + (nativeWalk == null ? "no native walk" : "native walk not eligible: " + NativeWalkWhy(state)) + ")";
             return !ReferenceEquals(leg.Unit, unit) ? "leg of another unit" : leg.Move == null ? "leg has no move" : leg.Move.IsFinished ? "leg move finished"
                 : !ReferenceEquals(leg.Move, unit.Commands.Move) ? "leg move is not the current move"
                 : leg.Exploration != null && !leg.Exploration.At(unit.Position.x, unit.Position.z) ? "exploration walk not at the flyer (" + leg.Exploration.Why(unit.Position.x, unit.Position.z) + ")"
                 : leg.HeightInstructed ? "height instructed" : leg.BlockedAt.HasValue ? "blocked" : leg.GlideHeld ? "glide held" : "unknown";
+        }
+
+        // Which of the native walk's owner conditions fails (diagnostics, the lab).
+        private static string NativeWalkWhy(AimState state)
+        {
+            var unit = state.Unit;
+            var walk = nativeWalk;
+            var move = walk?.Move;
+            var reasons = new List<string>();
+            if (state.Mode != CombatMode.TurnBased) reasons.Add("not turn-based");
+            if (state.Pad) reasons.Add("pad");
+            if (state.Destination?.Explicit != true) reasons.Add("no explicit height");
+            if (DestinationMode) reasons.Add("destination controls on");
+            if (FlightApi.PilotEnabled) reasons.Add("pilot on");
+            if (NativeStepSelected()) reasons.Add("five-foot step");
+            if (!ReferenceEquals(walk?.Unit, unit)) reasons.Add("another unit's walk");
+            if (move == null) reasons.Add("no move");
+            else
+            {
+                if (!move.CreatedByPlayer) reasons.Add("move not the player's");
+                if (move.IsFinished) reasons.Add("move finished");
+                if (move.ForcedPath != null) reasons.Add("move has a forced path");
+                if (!ReferenceEquals(move, unit.Commands.Move)) reasons.Add("move not current");
+                if (!move.IsRunning) reasons.Add("move not running");
+            }
+            if (unit.Commands.HasAiCommand()) reasons.Add("an AI command");
+            if (walk != null && !walk.Current && reasons.Count == 0) reasons.Add("another turn or flight");
+            if (!FlightPilot.PlayerDirected(unit)) reasons.Add("not player-directed");
+            return reasons.Count == 0 ? "none found" : string.Join(", ", reasons.ToArray());
         }
 
         private static void ReviewRedirect(AimState state)
