@@ -251,6 +251,13 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
 - **A course's climb back after a low passage (Q2 as answered).** The climb back is planned to the requested height under
   the sampled ceilings first, the route check judging it; refused, 5 cm under the sampled ceilings; where neither fits, the
   course keeps the passage height to its end, and the landing stays the last resort. Beside a step (any sample reading a
-  support lift, or a change of floor level) the ceilings are sampled every 2.5 cm (`HeadroomSampling`). A course may
+  support lift over 5 mm, or a change of floor level over 5 mm) the ceilings are sampled every 2.5 cm (`HeadroomSampling`). A course may
   therefore end lower than the requested height; the player-facing rule is one order, no landing, as high as the route
   check accepts, and one climb-key press back to the limit.
+- **A recheck is never a second opinion (continuation 2, R44).** A recheck of a running order answers a changed world
+  or a changed order. It is never a second opinion on the route the quote accepted. The quote's route sweep and the
+  running leg's recheck take the same stations by the same rule: every 0.2 m along the route, and every 2.5 cm between
+  two stations beside a step. The quote, and a planned course's own sweeps, judge the body 5 mm higher than a recheck
+  does (`HeadroomSampling.QuoteStrictness`). That covers what still differs between two sets of stations: the recheck
+  starts its stations wherever the flyer is. Where the unverified band is met, the record names the first place, its
+  height and the cap there (`FloorProbe.LastRefusal`). Refused rechecks are counted for the lab (`RecheckRefusals`).

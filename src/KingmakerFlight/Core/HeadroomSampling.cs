@@ -15,14 +15,30 @@ namespace KingmakerFlight.Core
     /// floor level changes, the caps are therefore also sampled every <see cref="FineStep"/>; elsewhere the floor is flat and
     /// the ordinary step stands.
     /// </para>
+    /// <para>
+    /// Continuation 2 (Pro review R44): the route sweep takes the same extra stations, so a quote sees what a recheck of the
+    /// same route sees. The running leg's recheck starts its stations wherever the flyer is, so over a few frames it reaches
+    /// every point of the route; a quote that judged a comb of 0.2 m accepted orders that the recheck then refused at a point
+    /// between the teeth (one order in nine across a sill in the review's model). A quote is also judged
+    /// <see cref="QuoteStrictness"/> stricter than a recheck, which covers what still differs between any two sets of
+    /// stations (a few millimetres of floor between two fine stations). A lift is a step only beyond
+    /// <see cref="FloorTolerance"/>: a real floor reads a millimetre or two of lift almost everywhere, and the caps of an
+    /// ordinary route were sampled every 2.5 cm along its whole length.
+    /// </para>
     /// </summary>
     public static class HeadroomSampling
     {
         /// <summary>The spacing of the extra samples beside a step (metres).</summary>
         public const float FineStep = 0.025f;
 
-        /// <summary>A change of floor level between two stations beyond this is a step (metres).</summary>
+        /// <summary>A change of floor level between two stations, or a support lift at either, beyond this is a step (metres).</summary>
         public const float FloorTolerance = 0.005f;
+
+        /// <summary>
+        /// How much higher a quote's sweep judges the body than a recheck of the same route does (metres). A recheck answers a
+        /// changed world or a changed order; it is never a second opinion on the route the quote accepted.
+        /// </summary>
+        public const float QuoteStrictness = 0.005f;
 
         /// <summary>
         /// How many extra samples go between two stations <paramref name="spacing"/> apart, given each station's support lift
@@ -31,7 +47,7 @@ namespace KingmakerFlight.Core
         public static int Between(float spacing, float liftBefore, float liftAfter, float floorBefore, float floorAfter)
         {
             if (!(spacing > FineStep)) return 0;
-            bool step = liftBefore > 0f || liftAfter > 0f || Math.Abs(floorAfter - floorBefore) > FloorTolerance;
+            bool step = liftBefore > FloorTolerance || liftAfter > FloorTolerance || Math.Abs(floorAfter - floorBefore) > FloorTolerance;
             return step ? (int)Math.Ceiling(spacing / FineStep) - 1 : 0;
         }
     }

@@ -225,6 +225,11 @@ namespace KingmakerFlight.Native
         /// <summary>How far along its route the last refused sweep refused (metres; 0 at the start).</summary>
         internal static float LastRefusalAlong { get; private set; }
 
+        /// <summary>The last route sweep's stations, and how many of them were the extra ones beside a step (R44; the lab).</summary>
+        internal static int LastSweepStations { get; private set; }
+
+        internal static int LastSweepFine { get; private set; }
+
         internal static List<HeadroomSample> CapsAlong(UnitFlightBody body, List<Vector3> path)
         {
             var caps = new List<HeadroomSample>();
@@ -354,10 +359,14 @@ namespace KingmakerFlight.Native
             return Mathf.Min(air, physical) - Headroom.Margin;
         }
 
+        // R44: a quote passes HeadroomSampling.QuoteStrictness (the body judged that much higher); a recheck of a running
+        // order passes none. Both take the extra stations beside a step by the caps' rule, so a quote sees what a recheck sees.
         internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
-            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null, Vector3? origin = null)
+            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null, Vector3? origin = null, float strictness = 0f)
         {
             LastRefusalAlong = -1f;
+            LastSweepStations = 0;
+            LastSweepFine = 0;
             try
             {
                 UnitEntityData unit = body.Unit;
@@ -380,16 +389,18 @@ namespace KingmakerFlight.Native
                 float along = 0f;
                 Vector3 previous = start.point + Vector3.up * Mathf.Max(0.5f, from);
                 // Include both ends of a vertical sweep, even on a takeoff.
-                string unverified = null;
+                string unverified = null, unverifiedAt = null;
                 var names = new SceneNames();
                 AirColumn? prior = null;
-                string Inspect(RaycastHit sample, float altitude)
+                float inspectedAlong = 0f;
+                // The support contact is taken once a station: a route station's decides its extra stations before it is
+                // inspected itself.
+                string Inspect(RaycastHit sample, float altitude, string contact, float lift)
                 {
                     Vector3 floor = sample.point;
-                    float high = Mathf.Max(previous.y, floor.y + altitude) + 2f;
-                    string reason = Contact(floor, high, out float lift);
-                    if (reason != null) return reason;
-                    Vector3 feet = floor + Vector3.up * (altitude + lift);
+                    LastSweepStations++;
+                    if (contact != null) return contact;
+                    Vector3 feet = floor + Vector3.up * (altitude + lift + strictness);
                     if (Obstructed(previous, feet, radius, height)) return FloorSafety.Blocked;
                     AirColumn next = Column(sample, feet.y + height, radius, ref names);
                     var allowed = RoomBook.Reviewed.Check(prior ?? next, next, radius);
@@ -398,11 +409,29 @@ namespace KingmakerFlight.Native
                     prior = next;
                     // Prefer a specific measured hazard further along the
                     // segment over the generic unverified-interior warning.
-                    if (refusal == FloorSafety.Unknown) { unverified = refusal; return null; }
+                    if (refusal == FloorSafety.Unknown)
+                    {
+                        // R44: the first place the band was met, with the height and the cap there (a refusal is rare; the cap is
+                        // worked out only then).
+                        if (unverified == null)
+                        {
+                            float cap = CapAt(sample, radius, height, Main.Limits, ref names, out string _, out float _);
+                            unverifiedAt = inspectedAlong.ToString("0.00") + " m along, " + altitude.ToString("0.000") + " m (+" + strictness.ToString("0.000")
+                                + "), lift " + lift.ToString("0.000") + ", cap " + cap.ToString("0.000") + ", at " + floor.x.ToString("0.00") + " "
+                                + floor.y.ToString("0.000") + " " + floor.z.ToString("0.00");
+                        }
+                        unverified = refusal;
+                        return null;
+                    }
                     return refusal;
                 }
 
-                string refusalAtStart = Inspect(start, total > 0.001f ? from : target);
+                string ContactAt(RaycastHit sample, float altitude, out float lift) =>
+                    Contact(sample.point, Mathf.Max(previous.y, sample.point.y + altitude) + 2f, out lift);
+
+                float startAltitude = total > 0.001f ? from : target;
+                string startContact = ContactAt(start, startAltitude, out float startLift);
+                string refusalAtStart = Inspect(start, startAltitude, startContact, startLift);
                 if (refusalAtStart != null)
                 {
                     LastRefusal = refusalAtStart + " @ start, " + from.ToString("0.00") + " m";
@@ -411,6 +440,20 @@ namespace KingmakerFlight.Native
                 if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
                 last = start.point;
                 floorY = start.point.y;
+                float AltitudeAt(float at, Vector3 point) => planned != null ? planned.AltitudeAt(at)
+                    : travel == null ? Mathf.Lerp(from, target, at / total)
+                    : travel.Forecast(piece, point.x, point.z, from, held);
+                string Refused(string refusal, float at, float altitude, RaycastHit low)
+                {
+                    LastRefusalAlong = at;
+                    LastRefusal = refusal + " @ " + at.ToString("0.00") + " m along, " + altitude.ToString("0.00") + " m, at "
+                        + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
+                    return refusal;
+                }
+                // The previous station (R44): its point, how far along, its support lift and floor level decide the extra stations
+                // before the next (HeadroomSampling, the caps' rule).
+                Vector3 previousPoint = start.point;
+                float previousAlong = 0f, previousLift = startLift, previousFloor = start.point.y;
                 for (int i = first; i < count; i++)
                 {
                     Vector3 end = path[i];
@@ -421,25 +464,37 @@ namespace KingmakerFlight.Native
                         float fraction = (float)j / steps;
                         Vector3 point = Vector3.Lerp(last, end, fraction);
                         if (!Low(point, floorY, out RaycastHit low)) return FloorSafety.Missing;
-                        floorY = low.point.y;
-                        float altitude = planned != null ? planned.AltitudeAt(along + distance * fraction)
-                            : travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
-                            : travel.Forecast(piece, point.x, point.z, from, held);
-                        string refusal = Inspect(low, altitude);
-                        if (refusal != null)
+                        float at = along + distance * fraction;
+                        float altitude = AltitudeAt(at, point);
+                        string contact = ContactAt(low, altitude, out float lift);
+                        int extra = HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y);
+                        for (int k = 1; k <= extra; k++)
                         {
-                            LastRefusalAlong = along + distance * fraction;
-                            LastRefusal = refusal + " @ " + (along + distance * fraction).ToString("0.00") + " m along, " + altitude.ToString("0.00") + " m, at "
-                                + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
-                            return refusal;
+                            float share = (float)k / (extra + 1);
+                            Vector3 finePoint = Vector3.Lerp(previousPoint, point, share);
+                            if (!Low(finePoint, previousFloor, out RaycastHit under)) return FloorSafety.Missing;
+                            float fineAt = previousAlong + (at - previousAlong) * share;
+                            float fineAltitude = AltitudeAt(fineAt, finePoint);
+                            LastSweepFine++;
+                            inspectedAlong = fineAt;
+                            string fineRefusal = Inspect(under, fineAltitude, ContactAt(under, fineAltitude, out float fineLift), fineLift);
+                            if (fineRefusal != null) return Refused(fineRefusal, fineAt, fineAltitude, under);
                         }
+                        floorY = low.point.y;
+                        inspectedAlong = at;
+                        string refusal = Inspect(low, altitude, contact, lift);
+                        if (refusal != null) return Refused(refusal, at, altitude, low);
+                        previousPoint = point;
+                        previousAlong = at;
+                        previousLift = lift;
+                        previousFloor = low.point.y;
                     }
 
                     along += distance;
                     last = end;
                 }
 
-                if (unverified != null) LastRefusal = unverified + " @ somewhere along the route (the unverified band, reported last)";
+                if (unverified != null) LastRefusal = unverified + " @ " + unverifiedAt + " (the unverified band, first met there, reported last)";
                 return unverified;
             }
             catch (Exception e)

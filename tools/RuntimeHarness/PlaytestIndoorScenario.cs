@@ -254,9 +254,17 @@ namespace KingmakerFlight.RuntimeHarness
             input.Y = screen.y;
             yield return Seconds(.8f);
             row["drawnLabel"] = product.AimLabel;
+            // R44: the preview's last sweep (its stations and the extra ones beside a step), and the counters that say whether a
+            // recheck of the running order refused and whether the hold for the game's own moves absorbed it.
+            row["previewSweep"] = new JObject { ["stations"] = (int?)product.Optional("LastSweepStations"), ["besideStep"] = (int?)product.Optional("LastSweepFine") };
+            int rechecks = (int?)product.Optional("RecheckRefusals") ?? -1;
+            int nativeDescents = (int?)product.Optional("NativePassageDescents") ?? -1, nativeLandings = (int?)product.Optional("NativePassageLandings") ?? -1;
             int committed = product.AimOrdersCommitted;
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
             yield return Seconds(.5f);
+            // The order as committed (a straight order says "climbing/descending to ... on the way"; a course "following the
+            // planned course").
+            row["clickMessage"] = product.PlayerMessage;
             if (product.AimOrdersCommitted == committed && (product.PlayerMessage ?? "").Contains("click again"))
             {
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
@@ -272,6 +280,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.5f);
             row["committed"] = product.AimOrdersCommitted - committed;
             row["message"] = product.PlayerMessage;
+            row["recheck"] = new JObject
+            {
+                ["refusals"] = rechecks < 0 ? (int?)null : ((int?)product.Optional("RecheckRefusals") ?? 0) - rechecks,
+                ["last"] = (string)product.Optional("LastRecheckRefusal"),
+                ["nativeDescents"] = nativeDescents < 0 ? (int?)null : ((int?)product.Optional("NativePassageDescents") ?? 0) - nativeDescents,
+                ["nativeLandings"] = nativeLandings < 0 ? (int?)null : ((int?)product.Optional("NativePassageLandings") ?? 0) - nativeLandings,
+            };
             // S17: where the sweep refused and the caps it planned from (the planner/sweep disagreement at the sill).
             PlaytestPassageDiagnostics(row);
             row["rest"] = (GroundOf(a) - end.Value).To2D().magnitude;
@@ -563,7 +578,11 @@ namespace KingmakerFlight.RuntimeHarness
         {
             row["passage"] = (string)product.Optional("PassageDecision");
             row["refusalAt"] = (string)product.Optional("RouteRefusalAt");
-            row["caps"] = new JArray(((string[])product.Optional("PassageCaps") ?? new string[0]).Cast<object>().ToArray());
+            string[] caps = (string[])product.Optional("PassageCaps") ?? new string[0];
+            row["caps"] = new JArray(caps.Cast<object>().ToArray());
+            // R44: the cap samples of the last route, and how many were the extra ones beside a step.
+            row["capSamples"] = caps.Length;
+            row["capSamplesBesideStep"] = caps.Count(c => c.Contains(" fine "));
         }
 
         // A planned course of the product's still under way (between its stages no leg may be running for a frame).

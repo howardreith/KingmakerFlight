@@ -1698,7 +1698,7 @@ namespace KingmakerFlight.Native
             {
                 var body = FloorGuard.Body(state.Unit);
                 other = body == null ? FloorSafety.Missing
-                    : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route);
+                    : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route, strictness: HeadroomSampling.QuoteStrictness);
                 // A straight order that a low passage refuses is planned through it in stages under this one quote (owner
                 // item 9; Pro review R4/R5): a descent before the passage (in place when it is too near), the passage flown
                 // low, a climb back after it; or, too low to hover, a landing before it (or here) and a walk through.
@@ -1795,7 +1795,7 @@ namespace KingmakerFlight.Native
                 {
                     case CourseStep.DescendInPlace:
                     {
-                        string down = FloorProbe.Route(body, stage.FromHeight, stage.ToHeight);
+                        string down = FloorProbe.Route(body, stage.FromHeight, stage.ToHeight, strictness: HeadroomSampling.QuoteStrictness);
                         notes.Add("descend here to " + stage.ToHeight.ToString("0.00") + (down == null ? "" : " (refused: " + down + ")"));
                         if (down != null) { LastPassageNote = string.Join("; ", notes.ToArray()); return null; }
                         ManeuverCost vertical = PilotCost(state, stage.FromHeight, mode, ownTurn, stage.ToHeight, null, 0f);
@@ -1808,7 +1808,7 @@ namespace KingmakerFlight.Native
                         float metres = AimRoute.Length(Points(piece));
                         var travel = new Trajectory(Points(piece), stage.FromHeight, stage.ToHeight, stage.ReachBy);
                         string flight = FloorProbe.Route(body, stage.FromHeight, stage.ToHeight, piece, planned: travel,
-                            origin: stage.FromAlong > 0.01f ? piece[0] : (Vector3?)null);
+                            origin: stage.FromAlong > 0.01f ? piece[0] : (Vector3?)null, strictness: HeadroomSampling.QuoteStrictness);
                         notes.Add("fly " + metres.ToString("0.00") + " m " + stage.FromHeight.ToString("0.00") + "->" + stage.ToHeight.ToString("0.00")
                             + (flight == null ? "" : " (refused: " + flight + ")"));
                         if (flight != null) { LastPassageNote = string.Join("; ", notes.ToArray()); return null; }
@@ -2486,14 +2486,26 @@ namespace KingmakerFlight.Native
             }
         }
 
+        /// <summary>Rechecks of a running move's remaining route that refused since load, and the last one (R44; the lab).</summary>
+        public static int RecheckRefusals { get; private set; }
+
+        public static string LastRecheckRefusal { get; private set; }
+
         internal static string CheckRemaining(UnitFlightBody body, List<Vector3> path, int first)
         {
             float current = body.NativeHeight;
-            if (legs.TryGetValue(body.Id, out PendingLeg leg) && leg.Travel != null
-                && ReferenceEquals(leg.Unit, body.Unit) && FlightApi.Controller.Find(body.Id)?.Serial == leg.FlightSerial)
-                return FloorProbe.Route(body, current, current, path, first, leg.Travel,
-                    leg.Segmented ? leg.SegmentIndex : leg.Travel.PointCount - 1, leg.GlideHeld);
-            return FloorProbe.Route(body, current, current, path, first);
+            bool ownLeg = legs.TryGetValue(body.Id, out PendingLeg leg) && leg.Travel != null
+                && ReferenceEquals(leg.Unit, body.Unit) && FlightApi.Controller.Find(body.Id)?.Serial == leg.FlightSerial;
+            string why = ownLeg
+                ? FloorProbe.Route(body, current, current, path, first, leg.Travel, leg.Segmented ? leg.SegmentIndex : leg.Travel.PointCount - 1, leg.GlideHeld)
+                : FloorProbe.Route(body, current, current, path, first);
+            if (why != null)
+            {
+                RecheckRefusals++;
+                LastRecheckRefusal = (ownLeg ? "Flight's leg" : "a native move") + " at " + current.ToString("0.000") + " m: " + FloorProbe.LastRefusal
+                    + " (" + FloorProbe.LastSweepStations + " stations, " + FloorProbe.LastSweepFine + " beside a step)";
+            }
+            return why;
         }
 
         internal static void FloorStop(UnitEntityData unit, string why)

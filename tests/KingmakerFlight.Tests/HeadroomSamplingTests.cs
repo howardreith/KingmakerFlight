@@ -49,6 +49,7 @@ namespace KingmakerFlight.Tests
         {
             Assert.Equal(0, HeadroomSampling.Between(0.2f, 0f, 0f, 1f, 1f), "flat, unlifted floor: no extra samples");
             Assert.Equal(7, HeadroomSampling.Between(0.2f, 0.01f, 0f, 1f, 1f), "a lift at either station: every 2.5 cm");
+            Assert.Equal(0, HeadroomSampling.Between(0.2f, 0.004f, 0.003f, 1f, 1f), "a lift within tolerance (a real floor's millimetres) is flat");
             Assert.Equal(7, HeadroomSampling.Between(0.2f, 0f, 0f, 1f, 1.05f), "a floor level change: every 2.5 cm");
             Assert.Equal(0, HeadroomSampling.Between(0.2f, 0f, 0f, 1f, 1.004f), "a level change within tolerance is flat");
         }
@@ -88,7 +89,135 @@ namespace KingmakerFlight.Tests
         public static void ForAnySillTheSupportBetweenSamplesIsNeverMoreThanTheMarginAboveTheSampledSupport()
         {
             float worst = WorstExcess(20000, true, out int sill);
-            Assert.True(worst <= Headroom.Margin, "worst excess " + worst.ToString("0.0000") + " m over the sampled support (sill " + sill + ")");
+            // R44: a planned course's own sweep is a quote, judged QuoteStrictness stricter; the margin covers both.
+            Assert.True(worst + HeadroomSampling.QuoteStrictness <= Headroom.Margin,
+                "worst excess " + worst.ToString("0.0000") + " m over the sampled support (sill " + sill + "), with the quote's strictness");
+        }
+
+        // --- R44: the quote and the running leg's recheck of the same route --------------------------------------------------
+
+        // The indoor band's top over a lift-free floor, with the body's height folded in: a station is legal while altitude +
+        // support top stays under it. The indoor limit is the band less the margin.
+        private const float Band = 1.20f;
+
+        // A real floor: 0 to 4 mm of lift everywhere, linear between nodes 5 cm apart.
+        private sealed class Floorplan
+        {
+            public float Left, Width, Sill;
+            public float[] Noise;
+
+            public float Floor(float x) => Sill > 0f ? HeadroomSamplingTests.Floor(x, Left, Width, Sill) : 0f;
+
+            public float Lift(float x)
+            {
+                float sill = Sill > 0f ? HeadroomSamplingTests.Lift(x, Left, Width, Sill) : 0f;
+                float at = Math.Max(0f, x) / 0.05f;
+                int i = Math.Min((int)at, Noise.Length - 2);
+                float t = Math.Min(1f, at - i);
+                return sill + Noise[i] + (Noise[i + 1] - Noise[i]) * t;
+            }
+
+            public float Top(float x) => Floor(x) + Lift(x);
+        }
+
+        // One sweep as FloorProbe.Route takes it: from the station at origin, every ordinary step to the route's end (the last
+        // station on the end), with the extra stations beside a step by HeadroomSampling.Between. True when every station's
+        // body (raised by strictness) is under the band. Counts the stations swept.
+        private static bool Sweep(Floorplan f, float origin, float end, Func<float, float> altitude, float strictness, bool refine, ref long stations)
+        {
+            if (altitude(origin) + f.Top(origin) + strictness > Band) return false;
+            float distance = end - origin;
+            int steps = (int)Math.Ceiling(distance / FloorSafety.Step - 1e-6);
+            float previous = origin;
+            for (int j = 1; j <= steps; j++)
+            {
+                float x = origin + distance * j / steps;
+                int extra = refine ? HeadroomSampling.Between(x - previous, f.Lift(previous), f.Lift(x), f.Floor(previous), f.Floor(x)) : 0;
+                for (int k = 1; k <= extra; k++)
+                {
+                    float fine = previous + (x - previous) * k / (extra + 1);
+                    stations++;
+                    if (altitude(fine) + f.Top(fine) + strictness > Band) return false;
+                }
+                stations++;
+                if (altitude(x) + f.Top(x) + strictness > Band) return false;
+                previous = x;
+            }
+            return true;
+        }
+
+        private sealed class QuoteResult
+        {
+            public int Orders, Accepted, Stopped;
+            public long QuoteStations;
+        }
+
+        // Level orders at the indoor limit to a destination whose cap clamps the order's height, quoted by one sweep and, once
+        // accepted, rechecked in flight from wherever the flyer is: every 2 cm of travel, stations started there.
+        private static QuoteResult LevelOrders(int orders, bool sill, bool asBuilt, int seed)
+        {
+            var random = new Random(seed);
+            var result = new QuoteResult();
+            for (int n = 0; n < orders; n++)
+            {
+                float length = 3f + (float)random.NextDouble() * 3f;
+                var f = new Floorplan { Noise = new float[(int)(length / 0.05f) + 3] };
+                for (int i = 0; i < f.Noise.Length; i++) f.Noise[i] = (float)random.NextDouble() * 0.004f;
+                if (sill)
+                {
+                    f.Sill = 0.02f + (float)random.NextDouble() * 0.23f;
+                    f.Width = 0.1f + (float)random.NextDouble() * 0.9f;
+                    // The sill's far edge 0 to 0.6 m before the destination.
+                    f.Left = length - (float)random.NextDouble() * 0.6f - f.Width;
+                }
+                float origin = (float)random.NextDouble() * 0.1f;
+                float from = Band - Headroom.Margin;
+                // The level order at the limit is clamped to the endpoint's cap.
+                float to = Math.Min(from, Band - f.Top(length) - Headroom.Margin);
+                Func<float, float> altitude = x => from + (to - from) * (x - origin) / (length - origin);
+                result.Orders++;
+                long stations = 0;
+                bool accepted = asBuilt
+                    ? Sweep(f, origin, length, altitude, 0f, false, ref stations)
+                    : Sweep(f, origin, length, altitude, HeadroomSampling.QuoteStrictness, true, ref stations);
+                result.QuoteStations += stations;
+                if (!accepted) continue;
+                result.Accepted++;
+                for (float p = origin + 0.02f; p < length - 0.01f; p += 0.02f)
+                {
+                    long ignored = 0;
+                    if (!Sweep(f, p, length, altitude, 0f, !asBuilt, ref ignored)) { result.Stopped++; break; }
+                }
+            }
+            return result;
+        }
+
+        public static void NoOrderTheQuoteAcceptsIsRefusedByARecheckOfTheSameRoute()
+        {
+            QuoteResult sill = LevelOrders(6000, true, false, 20261225);
+            Assert.True(sill.Accepted > 0, "the quote accepted no straight order across a sill: the property tests nothing");
+            Assert.Equal(0, sill.Stopped, sill.Accepted + " straight orders accepted across a sill; " + sill.Stopped + " stopped by a recheck in flight");
+            QuoteResult floor = LevelOrders(3000, false, false, 20261226);
+            Assert.Equal(floor.Orders, floor.Accepted, "over an uneven floor with no sill every level order at the limit stays one straight order");
+            Assert.Equal(0, floor.Stopped, "over an uneven floor no accepted order is stopped");
+        }
+
+        public static void AsBuiltBeforeR44TheQuoteAcceptedOrdersItsRecheckThenStopped()
+        {
+            QuoteResult sill = LevelOrders(3000, true, true, 20261225);
+            Assert.True(sill.Stopped > 0, "the 0.2 m comb and a sliding recheck agree in this model (" + sill.Accepted
+                + " accepted, none stopped): the property above would not test anything");
+        }
+
+        public static void AnUnevenFloorIsSweptAtTheOrdinaryStep()
+        {
+            // The station count of one level order over an uneven floor (no sill): every 0.2 m, as before the caps' refinement.
+            var f = new Floorplan { Noise = new float[100] };
+            var random = new Random(7);
+            for (int i = 0; i < f.Noise.Length; i++) f.Noise[i] = (float)random.NextDouble() * 0.004f;
+            long stations = 0;
+            Sweep(f, 0f, 4f, x => Band - Headroom.Margin, HeadroomSampling.QuoteStrictness, true, ref stations);
+            Assert.Equal(20L, stations, "a 4 m route over a floor reading up to 4 mm of lift: 20 stations");
         }
 
         public static void WithoutRefinementTheSameModelExceedsTheMarginSoThePropertyCanFail()

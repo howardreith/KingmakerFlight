@@ -29,6 +29,8 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private bool passagePilot;
 
+        private const string PassageSillName = "passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most";
+
         private IEnumerator PlaytestPassageTurn(UnitEntityData a, UnitEntityData b)
         {
             var record = new JObject { ["input"] = "injected pointer and floor point, resolved game ground click", ["pilot"] = passagePilot, ["destinations"] = true };
@@ -191,9 +193,10 @@ namespace KingmakerFlight.RuntimeHarness
                 record["sill"] = sill;
                 sill["ownTurn"] = sillTurn != null && sillTurn.Unit == a && ReferenceEquals(CurrentTurn, sillTurn);
                 if ((bool)sill["ownTurn"]) yield return PlaytestSill(a, input, sillTurn, sill);
-                Check("passage sill: on the flyer's turn, a level order at the indoor limit across a sill or ramp reaches its destination, a few centimetres lower at most",
-                    (bool)sill["ownTurn"] && ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
+                CheckWhen((bool)sill["ownTurn"] && (bool?)sill["found"] == true, "the flyer's own turn and a sill line found from where it stands",
+                    PassageSillName, () => ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
             }
+            else NotShown(PassageSillName, "the pilot off (with it on, the climb to the indoor limit is a DC 20 vertical check the test flyer cannot make)", record);
             yield return EndCombatHere(enemy);
             // S17-1 · the pictured course again, the Stop given once it is on its landing: she lands where she is and nothing
             // more of the course runs (no walk after it). A landing below the minimum hover cannot be stopped; before

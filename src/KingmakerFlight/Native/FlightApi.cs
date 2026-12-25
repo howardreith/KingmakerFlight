@@ -377,6 +377,10 @@ namespace KingmakerFlight.Native
         public static string[] PassageCaps => FloorProbe.LastCaps.ToArray();
 
         public static string RouteRefusalAt => FloorProbe.LastRefusal;
+        public static int RecheckRefusals => FlightAim.RecheckRefusals;
+        public static string LastRecheckRefusal => FlightAim.LastRecheckRefusal;
+        public static int LastSweepStations => FloorProbe.LastSweepStations;
+        public static int LastSweepFine => FloorProbe.LastSweepFine;
 
         /// <summary>Sprint 16: descents an exit started, and exits held for them.</summary>
         public static int ExitDescents => FlightAim.ExitDescents;
