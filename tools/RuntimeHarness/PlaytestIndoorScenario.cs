@@ -183,7 +183,7 @@ namespace KingmakerFlight.RuntimeHarness
             var sill = new JObject();
             tavern["sill"] = sill;
             yield return PlaytestSill(a, input, null, sill);
-            CheckWhen((bool?)sill["found"] == true, "a level line across a sill or ramp 2-10 cm high in the room",
+            CheckWhen((bool?)sill["found"] == true && ((float?)sill["cap"] ?? 0f) > 1f, "the flyer at the indoor limit (the climb keys reached it) and a level line across a sill or ramp 2-10 cm high in the room",
                 "indoor sill: a level order at the indoor limit across a sill or ramp arrives in one order without landing, as high as the passage allows, and one climb-key press reaches the limit again",
                 () => SillCrossed(sill), sill);
             AimInjector.Destination = null;
@@ -205,11 +205,14 @@ namespace KingmakerFlight.RuntimeHarness
             }
             var climbs = new JArray();
             row["climb"] = climbs;
-            for (int press = 0; press < 8; press++)
+            for (int press = 0, early = 0; press < 8; press++)
             {
                 var step = Outcome(a, "ascend");
                 climbs.Add(step?.Refusal ?? step?.Text);
                 yield return Seconds(1.2f);
+                // A press while the takeoff still settles is refused by the product's rule ("wait for a safe height"; s17-h6
+                // 20261225T090238Z): pressed again, up to three times.
+                if (step != null && !step.Accepted && (step.Refusal ?? "").Contains("safe height") && early++ < 3) continue;
                 if (step == null || !step.Accepted) break;
             }
             float cap = product.OwnedAltitude(a) ?? -1f;
