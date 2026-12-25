@@ -96,7 +96,22 @@ namespace KingmakerFlight.RuntimeHarness
             row["outboundWaitFrames"] = Time.frameCount - waitFrame;
             row["forwardDc"] = product.AimPilotParts?[5] ?? -1;
             row["outboundAllowed"] = product.AimAllowed;
-            handler.OnClick(null, far, 0, false, false);
+            if (native)
+            {
+                // R47: the game's own outbound walk clicked as a player clicks it, through the game's pointer (s17-h6
+                // 20261225T090728Z: after the lab's handler click the move did not read as the player's running move, and the
+                // return had no moving owner).
+                Vector3 farScreen = Game.GetCamera().WorldToScreenPoint(far);
+                var outboundClick = new JObject();
+                row["outboundClick"] = outboundClick;
+                if (farScreen.z > 0f && Game.GetCamera().pixelRect.Contains(farScreen)) yield return PlayerClickAt(farScreen, .1f, outboundClick);
+                else
+                {
+                    outboundClick["offScreen"] = true;
+                    handler.OnClick(null, far, 0, false, false);
+                }
+            }
+            else handler.OnClick(null, far, 0, false, false);
             input.Ctrl = false;
             float limit = Time.realtimeSinceStartup + 4f;
             while (Time.realtimeSinceStartup < limit && (GroundOf(a) - home).To2D().magnitude < 1.45f)
