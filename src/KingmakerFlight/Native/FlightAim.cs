@@ -797,6 +797,17 @@ namespace KingmakerFlight.Native
             /// <summary>The route as last drawn (with where it was found from, and the pathfinder's own route): what a click approves.</summary>
             public List<Vector3> DrawnRoute, DrawnFoundRoute;
             public Vector3 DrawnFrom;
+
+            /// <summary>
+            /// The last allowed offer drawn, and when (real time): what a click made while the route is being found again
+            /// approves (Pro review R46, AimApproval.HoldsForSearch).
+            /// </summary>
+            public float? AllowedShownAt;
+            public AimQuote AllowedQuote;
+            public List<Vector3> AllowedRoute, AllowedFoundRoute;
+            public Vector3 AllowedFrom;
+            public object AllowedOwner;
+            public float AllowedMovement;
         }
 
         private static AimState aim;
@@ -1049,6 +1060,17 @@ namespace KingmakerFlight.Native
                 // What this click approves: the label as it stood when the button went down. This frame's quote is
                 // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
                 // order is the new one and is not carried out on a click that never saw it (Commit).
+                bool held = !(wasShown && onScreen.Allowed) && HoldForSearch(aim);
+                if (held)
+                {
+                    fromOnScreen = aim.AllowedFrom;
+                    shownOwner = aim.AllowedOwner;
+                    shownMovement = aim.AllowedMovement;
+                    routeOnScreen = aim.AllowedRoute;
+                    foundOnScreen = aim.AllowedFoundRoute;
+                    onScreen = aim.AllowedQuote;
+                    wasShown = true;
+                }
                 aim.ShownFrom = fromOnScreen;
                 aim.ApprovedOwner = shownOwner;
                 aim.ApprovedMovement = shownMovement;
@@ -1077,7 +1099,7 @@ namespace KingmakerFlight.Native
                     RememberCommands(aim.Unit);
                     return;
                 }
-                if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null || aim.Approval?.ShownRefusal != null || routeOnScreen == null)
+                if (!held && (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null || aim.Approval?.ShownRefusal != null || routeOnScreen == null))
                 {
                     Commit(input.Pointer);
                     return;
@@ -1093,6 +1115,21 @@ namespace KingmakerFlight.Native
                 if (GamePaused()) aim.ResumeSearch = true;
                 else RequestNewRoute();
             }
+        }
+
+        /// <summary>Clicks held for a route search with the price last shown (R46; the lab).</summary>
+        public static int ClicksHeldForSearch { get; private set; }
+
+        // R46: a click made while the route is being found again, within AimApproval.HeldClickWindow of an allowed offer on
+        // screen, approves that offer and is held for its search; the order is then decided as any click is.
+        private static bool HoldForSearch(AimState state)
+        {
+            if (state.VerticalOnly || state.AllowedRoute == null
+                || !AimApproval.HoldsForSearch(state.Route == null && state.RouteProblem == AimRoute.Pending, state.AllowedShownAt, Time.realtimeSinceStartup))
+                return false;
+            ClicksHeldForSearch++;
+            AimTraceNote(state, "click held for the route search (the price shown " + (Time.realtimeSinceStartup - state.AllowedShownAt.Value).ToString("0.00") + " s before)");
+            return true;
         }
 
         private static bool VerificationExpired(AimState state) =>
@@ -4069,6 +4106,16 @@ namespace KingmakerFlight.Native
             state.DrawnFrom = state.Unit.Position;
             state.DrawnOwner = MovingOwner(state);
             state.DrawnMovement = MovementSample(state.DrawnOwner);
+            if (state.DrawnRoute != null)
+            {
+                state.AllowedShownAt = Time.realtimeSinceStartup;
+                state.AllowedQuote = state.Quote;
+                state.AllowedRoute = state.DrawnRoute;
+                state.AllowedFoundRoute = state.DrawnFoundRoute;
+                state.AllowedFrom = state.DrawnFrom;
+                state.AllowedOwner = state.DrawnOwner;
+                state.AllowedMovement = state.DrawnMovement;
+            }
             AimPresentation show = AimPreview.For(state.Mode);
             // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still
             // found, compared and flown (state.Route); it is just not drawn.

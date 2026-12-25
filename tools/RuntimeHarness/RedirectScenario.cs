@@ -90,8 +90,10 @@ namespace KingmakerFlight.RuntimeHarness
             // Flight's outbound is clicked once its preview allows it, as a player clicks a shown price (the frozen passes
             // clicked after 0.45 s while the preview took about 16 frames, and the product rightly asked for the cost).
             float shownBy = Time.realtimeSinceStartup + 2f;
+            int waitFrame = Time.frameCount;
             while (input.Ctrl && !product.AimAllowed && Time.realtimeSinceStartup < shownBy) yield return clip.Record(.04f);
             row["outboundWait"] = Math.Max(0f, 2f - (shownBy - Time.realtimeSinceStartup));
+            row["outboundWaitFrames"] = Time.frameCount - waitFrame;
             row["forwardDc"] = product.AimPilotParts?[5] ?? -1;
             row["outboundAllowed"] = product.AimAllowed;
             handler.OnClick(null, far, 0, false, false);
@@ -110,7 +112,11 @@ namespace KingmakerFlight.RuntimeHarness
             limit = Time.realtimeSinceStartup + .75f;
             yield return Frames(3);
             if (native) input.Y += 65f * Screen.height / 1080f;
+            // R46: how long the return's preview takes to allow an order once the pointer stops (frames and seconds).
+            float stillAt = Time.realtimeSinceStartup;
+            int stillFrame = Time.frameCount;
             while (Time.realtimeSinceStartup < limit && !product.AimAllowed) yield return null;
+            row["returnAllowedAfter"] = new JObject { ["allowed"] = product.AimAllowed, ["frames"] = Time.frameCount - stillFrame, ["seconds"] = Time.realtimeSinceStartup - stillAt };
             yield return new WaitForEndOfFrame();
             ReadOrderOrigin(a, row);
             row["target"] = product.AimTarget;

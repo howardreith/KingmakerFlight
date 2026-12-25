@@ -199,6 +199,27 @@ namespace KingmakerFlight.Core
             route[0] = new RoutePoint(start.X, route[0].Y, start.Z);
         }
 
+        /// <summary>How far to either side of the line of a route's first piece a moving flyer may be while the route is kept (metres).</summary>
+        public const float FirstPieceSide = 0.3f;
+
+        /// <summary>
+        /// Continuation 2 (Pro review R46): whether a route found for a moving flyer still holds from where the flyer is now:
+        /// it is within <see cref="FirstPieceSide"/> of the line through the route's found start and its next point, and has
+        /// not reached that next point. A reversal carries the flyer backwards along that line, away from the route; before,
+        /// the route was kept only while the straight line to its next point stayed within 0.3 m of the route itself, so it
+        /// was searched again after 0.3 m of travel, every few frames, and a click on a frame between searches found nothing to
+        /// approve. The straight line from the flyer to the next point must also be walkable (the caller traces it).
+        /// </summary>
+        public static bool KeepsFirstPiece(RoutePoint foundStart, RoutePoint next, RoutePoint flyer)
+        {
+            double ax = next.X - foundStart.X, az = next.Z - foundStart.Z;
+            double length = Math.Sqrt(ax * ax + az * az);
+            if (length < 0.05) return false;
+            double ux = ax / length, uz = az / length, px = flyer.X - foundStart.X, pz = flyer.Z - foundStart.Z;
+            double along = px * ux + pz * uz, side = Math.Abs(px * uz - pz * ux);
+            return along < length - 0.05 && side <= FirstPieceSide;
+        }
+
         /// <summary>The route's horizontal length in metres: what a walk along it is charged.</summary>
         public static float Length(IList<RoutePoint> route)
         {
@@ -405,6 +426,18 @@ namespace KingmakerFlight.Core
         public string ShownRefusal;
 
         /// <summary>The approval a click gives: the quote as it was shown, from the height the flyer then had.</summary>
+        /// <summary>
+        /// How long after an allowed price was last on screen a click made while the preview is finding its route again still
+        /// approves that price (seconds; Pro review R46). The click is held for its search, and the order then follows the
+        /// approval rule as any click does: the same or a better price is carried out, a dearer one is asked once, and a search
+        /// that does not return by the click's deadline ends it with nothing spent.
+        /// </summary>
+        public const float HeldClickWindow = 0.5f;
+
+        /// <summary>Whether a click while the route is being found again approves the price last shown (R46).</summary>
+        public static bool HoldsForSearch(bool routePending, float? allowedShownAt, float clickAt) =>
+            routePending && allowedShownAt.HasValue && clickAt >= allowedShownAt.Value && clickAt - allowedShownAt.Value <= HeldClickWindow;
+
         public static AimApproval Of(AimQuote shown) => new AimApproval
         {
             FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,

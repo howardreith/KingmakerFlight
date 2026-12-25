@@ -419,12 +419,25 @@ namespace KingmakerFlight.Native
                     return false;
                 }
                 slots.Remove(flyer.UniqueId);
-                aim.Approval = aim.QuoteShown && aim.Quote.Allowed ? AimApproval.Of(aim.Quote) : (AimApproval?)null;
-                aim.ApprovedOwner = aim.DrawnOwner;
-                aim.ApprovedMovement = aim.DrawnMovement;
-                aim.ShownRoute = aim.DrawnRoute;
-                aim.ShownFoundRoute = aim.DrawnFoundRoute;
-                aim.ShownFrom = aim.DrawnFrom;
+                if (!(aim.QuoteShown && aim.Quote.Allowed) && HoldForSearch(aim))
+                {
+                    // R46: the price last shown, its route and owner, held for the search.
+                    aim.Approval = AimApproval.Of(aim.AllowedQuote);
+                    aim.ApprovedOwner = aim.AllowedOwner;
+                    aim.ApprovedMovement = aim.AllowedMovement;
+                    aim.ShownRoute = new List<Vector3>(aim.AllowedRoute);
+                    aim.ShownFoundRoute = aim.AllowedFoundRoute == null ? null : new List<Vector3>(aim.AllowedFoundRoute);
+                    aim.ShownFrom = aim.AllowedFrom;
+                }
+                else
+                {
+                    aim.Approval = aim.QuoteShown && aim.Quote.Allowed ? AimApproval.Of(aim.Quote) : (AimApproval?)null;
+                    aim.ApprovedOwner = aim.DrawnOwner;
+                    aim.ApprovedMovement = aim.DrawnMovement;
+                    aim.ShownRoute = aim.DrawnRoute;
+                    aim.ShownFoundRoute = aim.DrawnFoundRoute;
+                    aim.ShownFrom = aim.DrawnFrom;
+                }
                 aim.CommitRequested = true;
                 aim.CtrlReleasedSinceClick = !ctrl;
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;

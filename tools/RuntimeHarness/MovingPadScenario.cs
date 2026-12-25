@@ -28,6 +28,9 @@ namespace KingmakerFlight.RuntimeHarness
             row["originRadius"] = origin.To2D().magnitude;
             row["offset"] = (origin - a.Position).To2D().magnitude;
             row["owner"] = Read("DrawnOwner")?.GetType().Name;
+            // R46: why the running order is not the aim's moving owner, and the clicks held for a route search so far.
+            row["ownerWhy"] = (string)product.Optional("MovingOwnerWhy");
+            row["heldClicks"] = (int?)product.Optional("ClicksHeldForSearch");
             row["movement"] = (float)Read("DrawnMovement");
             row["column"] = PadDistance(a, product.AimGround);
         }
@@ -79,6 +82,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["target"] = product.AimTarget;
                 // Pro review R22 probe: what holds the pad's preview back while the earlier order runs.
                 row["legsAtStill"] = product.AimLegCount;
+                row["ownerWhyAtStill"] = (string)product.Optional("MovingOwnerWhy");
                 row["routeStateAtStill"] = product.AimRouteState;
                 row["commandsAtStill"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")
                     + (c is UnitMoveTo m ? (m.CreatedByPlayer ? " player" : " game") : "")).Cast<object>().ToArray());

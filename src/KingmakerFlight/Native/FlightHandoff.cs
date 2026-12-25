@@ -80,6 +80,23 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        // R46 diagnostics (the lab): why the running order is not the aim's moving owner (the first condition that fails).
+        internal static string MovingOwnerWhy()
+        {
+            AimState state = aim;
+            if (state == null) return "no aim";
+            var unit = state.Unit;
+            if (MovingOwner(state) != null) return "owner: " + MovingOwner(state).GetType().Name;
+            if (state.Mode == CombatMode.RealTime) return "real-time combat";
+            if (!ReferenceEquals(state.Turn, CurrentTurn())) return "another turn";
+            if (!Replaceable(unit)) return "not replaceable";
+            if (!legs.TryGetValue(unit.UniqueId, out var leg)) return "no leg of Flight's (" + (nativeWalk == null ? "no native walk" : "native walk not eligible") + ")";
+            return !ReferenceEquals(leg.Unit, unit) ? "leg of another unit" : leg.Move == null ? "leg has no move" : leg.Move.IsFinished ? "leg move finished"
+                : !ReferenceEquals(leg.Move, unit.Commands.Move) ? "leg move is not the current move"
+                : leg.Exploration != null && !leg.Exploration.At(unit.Position.x, unit.Position.z) ? "exploration walk not at the flyer (" + leg.Exploration.Why(unit.Position.x, unit.Position.z) + ")"
+                : leg.HeightInstructed ? "height instructed" : leg.BlockedAt.HasValue ? "blocked" : leg.GlideHeld ? "glide held" : "unknown";
+        }
+
         private static void ReviewRedirect(AimState state)
         {
             state.Search.EndReview();
@@ -164,7 +181,8 @@ namespace KingmakerFlight.Native
             // A new search still has to match every remaining piece. Only the
             // initial connector can shorten while following the approved path.
             if (!ConnectorOnRoute(start, state.ShownRoute[1], state.ShownRoute)
-                && !(state.ShownRoute.Count == 2 && DirectStickRoute(state, start))) return false;
+                && !(state.ShownRoute.Count == 2 && DirectStickRoute(state, start))
+                && !AlongFirstPiece(state, start, state.ShownRoute, state.ShownFoundRoute)) return false;
             var shown = new List<Vector3>(state.ShownRoute) { [0] = start };
             var fresh = new List<Vector3>(state.Route) { [0] = start };
             return SameRegion(state.Unit, state.GroundNode) && SameRoute(fresh, shown);
@@ -178,12 +196,24 @@ namespace KingmakerFlight.Native
             && MovingOwner(state) is PendingLeg && SameRegion(state.Unit, state.GroundNode)
             && (ObstacleAnalyzer.TraceAlongNavmesh(start, state.Route[1]) - state.Route[1]).sqrMagnitude < .000001f;
 
+        // R46: a moving flyer's route still holds while the flyer is on the line of the route's first piece (a reversal moves
+        // backwards along it) and the straight line to the route's next point is walkable (AimRoute.KeepsFirstPiece). One rule
+        // for the mouse and the pad, in combat and out of it.
+        private static bool AlongFirstPiece(AimState state, Vector3 start, List<Vector3> route, List<Vector3> found)
+        {
+            if (route == null || route.Count < 2 || found == null || found.Count < 1) return false;
+            Vector3 next = route[1], origin = found[0];
+            return SameRegion(state.Unit, state.GroundNode)
+                && AimRoute.KeepsFirstPiece(new RoutePoint(origin.x, origin.y, origin.z), new RoutePoint(next.x, next.y, next.z), new RoutePoint(start.x, start.y, start.z))
+                && (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude < .000001f;
+        }
+
         private static bool Reconnect(AimState state)
         {
             if (state.Route == null || state.Route.Count < 2) return false;
             var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
             Vector3 next = state.Route[1];
-            if (!DirectStickRoute(state, start) && (!SameRegion(state.Unit, state.GroundNode)
+            if (!DirectStickRoute(state, start) && !AlongFirstPiece(state, start, state.Route, state.FoundRoute) && (!SameRegion(state.Unit, state.GroundNode)
                 || (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude >= .000001f
                 || !ConnectorOnRoute(start, next, state.Route))) return false;
             state.RouteFrom = state.Unit.Position;

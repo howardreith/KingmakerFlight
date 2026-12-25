@@ -378,6 +378,8 @@ namespace KingmakerFlight.Native
 
         public static string RouteRefusalAt => FloorProbe.LastRefusal;
         public static int RecheckRefusals => FlightAim.RecheckRefusals;
+        public static int ClicksHeldForSearch => FlightAim.ClicksHeldForSearch;
+        public static string MovingOwnerWhy => FlightAim.MovingOwnerWhy();
         public static string LastRecheckRefusal => FlightAim.LastRecheckRefusal;
         public static int LastSweepStations => FloorProbe.LastSweepStations;
         public static int LastSweepFine => FloorProbe.LastSweepFine;

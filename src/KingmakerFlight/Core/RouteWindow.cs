@@ -13,6 +13,9 @@ namespace KingmakerFlight.Core
 
         public bool At(float px, float pz) => !broken && Gap(px, pz) <= .001f;
 
+        /// <summary>Why the walk is not at a point (diagnostics): broken, or how far off it is (metres).</summary>
+        public string Why(float px, float pz) => broken ? "broken" : Gap(px, pz).ToString("0.000") + " m off";
+
         public void Begin(float px, float pz, bool ownsMove)
         {
             measuring = ownsMove && At(px, pz);
