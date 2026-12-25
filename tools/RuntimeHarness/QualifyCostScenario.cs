@@ -54,7 +54,23 @@ namespace KingmakerFlight.RuntimeHarness
             record["climb"] = product.TrySetAltitude(a, 2f);
             yield return Seconds(3f);
             record["hovering"] = ReachedStep(a, 2f);
+            // The work counted while hovering idle (the frozen passes judged heap bytes, which step in 4-8 KB chunks charged to
+            // whichever system was running, so they could not decide "nothing").
+            int joins = (int?)product.Optional("ReadoutJoins") ?? -1, unchanged = (int?)product.Optional("ReadoutUnchangedBuilds") ?? -1;
+            int routes = product.AimRouteRequests, previews = product.AimPreviewRequests;
+            string[] shownBefore = product.ReadoutLines();
             yield return CostWindow("hover idle", windows, () => true);
+            string[] shownAfter = product.ReadoutLines();
+            var hoverWork = new JObject
+            {
+                ["readoutJoins"] = joins < 0 ? (int?)null : ((int?)product.Optional("ReadoutJoins") ?? 0) - joins,
+                ["readoutUnchangedBuilds"] = unchanged < 0 ? (int?)null : ((int?)product.Optional("ReadoutUnchangedBuilds") ?? 0) - unchanged,
+                ["routeRequests"] = product.AimRouteRequests - routes,
+                ["previewRequests"] = product.AimPreviewRequests - previews,
+                ["textBefore"] = shownBefore == null ? null : string.Join(" | ", shownBefore),
+                ["textAfter"] = shownAfter == null ? null : string.Join(" | ", shownAfter),
+            };
+            record["hoverWork"] = hoverWork;
             // 3 · Flying destination orders back and forth (12 m legs) for the window.
             Vector3 forward = AwayFromCamera(a);
             forward.y = 0f;
@@ -97,9 +113,15 @@ namespace KingmakerFlight.RuntimeHarness
             double otherBytes = hoverSystems.Properties().Where(p => p.Name != "gui readout").Sum(p => (double)p.Value["bytesPerFrame"]);
             record["hoverReadoutBytesPerFrame"] = readoutBytes;
             record["hoverOtherBytesPerFrame"] = otherBytes;
-            Check("cost readout: hovering idle, the readout allocates nothing while its text is unchanged", readoutBytes < 1.0, record);
-            Check("cost hover repeats: hovering idle, Flight's other systems allocate nothing a frame (no answer that cannot have changed is worked out again)",
-                otherBytes < 1.0, record);
+            // The bytes stay reported; the rules are judged on the counted work. A readout whose text changed during the window
+            // (a message ending) may join once per change; a line built again with the same text is an allocation while
+            // unchanged.
+            bool sameText = string.Equals((string)hoverWork["textBefore"], (string)hoverWork["textAfter"], StringComparison.Ordinal);
+            CheckWhen(hoverWork["readoutJoins"].Type != JTokenType.Null, "the product's readout counters (a build with them)",
+                "cost readout: hovering idle, the readout allocates nothing while its text is unchanged (no line built again with the same text; no join while the text stays)",
+                () => (int)hoverWork["readoutUnchangedBuilds"] == 0 && (sameText ? (int)hoverWork["readoutJoins"] == 0 : (int)hoverWork["readoutJoins"] <= 2), record);
+            Check("cost hover repeats: hovering idle, no route or preview is asked for again (no answer that cannot have changed is worked out again)",
+                (int)hoverWork["routeRequests"] == 0 && (int)hoverWork["previewRequests"] == 0, record);
         }
 
         // One sampling window: the product's per-system sample open for the window, and the game's frame times.

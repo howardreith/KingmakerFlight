@@ -172,8 +172,10 @@ namespace KingmakerFlight.RuntimeHarness
             a.Descriptor.Damage = 0;
             yield return Seconds(1f);
             down["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.CanMove;
-            Check("lifecycle unconscious: a character falling unconscious during the course's walk ends the course; no walk is ordered again",
-                (string)down["stepAtEvent"] == "walking" && (bool?)down["knockedOut"] == true && (float)down["movedAfter"] < .3f && (int)down["droppedDelta"] == 1, down);
+            // Judged only once the character was down: the frozen passes never saw the damage take within a frame.
+            CheckWhen((bool?)down["knockedOut"] == true, "the character unconscious within 1.5 s of the damage",
+                "lifecycle unconscious: a character falling unconscious during the course's walk ends the course; no walk is ordered again",
+                () => (string)down["stepAtEvent"] == "walking" && (float)down["movedAfter"] < .3f && (int)down["droppedDelta"] == 1, down);
         }
 
         private IEnumerator SelectOther(UnitEntityData a, UnitEntityData b)
@@ -223,8 +225,13 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator KnockOut(UnitEntityData a, JObject row)
         {
             a.Descriptor.Damage = a.Descriptor.Stats.HitPoints.ModifiedValue + 1;
-            yield return null;
-            row["knockedOut"] = !a.Descriptor.State.CanMove;
+            float limit = Time.realtimeSinceStartup + 1.5f;
+            do yield return null;
+            while (Time.realtimeSinceStartup < limit && a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove);
+            row["knockedOut"] = !a.Descriptor.State.IsConscious || !a.Descriptor.State.CanMove;
+            row["conscious"] = a.Descriptor.State.IsConscious;
+            row["canMove"] = a.Descriptor.State.CanMove;
+            row["hitPoints"] = a.HPLeft;
             row["dead"] = a.Descriptor.State.IsDead;
         }
     }

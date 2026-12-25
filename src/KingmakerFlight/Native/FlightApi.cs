@@ -738,6 +738,8 @@ namespace KingmakerFlight.Native
         public static float[] ReadoutRect => FlightInput.LastDrawnRect;
 
         public static int ReadoutFrame => FlightInput.LastDrawnFrame;
+        public static int ReadoutJoins => FlightInput.ReadoutJoins;
+        public static int ReadoutUnchangedBuilds => FlightInput.ReadoutUnchangedBuilds;
 
         /// <summary>Two-point segments ordered since load.</summary>
         public static int AimSegmentsIssued => FlightAim.SegmentsIssued;

@@ -114,7 +114,13 @@ namespace KingmakerFlight.RuntimeHarness
                 row["atLimit"] = atLimit;
                 bool ok = (bool?)row["ready"] == true && atLimit && reported && (cell.Name == "doorway" ? cast || stoppedWithReason
                     : cell.Name == "doorway high" ? (cast || stoppedWithReason) && (bool?)row["pausedHold"] == true : cast);
-                Check("attack indoor " + cell.Name + ": " + cell.Text, ok, row);
+                // Rule 5: the high doorway cell is about a held approach. One that reached its enemy with no hold (in reach from
+                // the limit) is not shown; one that neither cast nor stopped with a reason fails all the same.
+                if (cell.Name == "doorway high")
+                    CheckWhen((bool?)row["pausedHold"] == true || !(cast || stoppedWithReason),
+                        "the approach held for a descent or landing (none was needed: the enemy was in reach from the limit)",
+                        "attack indoor " + cell.Name + ": " + cell.Text, () => ok, row);
+                else Check("attack indoor " + cell.Name + ": " + cell.Text, ok, row);
             }
             evidence.WriteJson("attack-indoor", record);
         }

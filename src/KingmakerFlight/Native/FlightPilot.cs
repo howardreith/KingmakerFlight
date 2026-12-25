@@ -716,8 +716,32 @@ namespace KingmakerFlight.Native
             TurnTravel travel = FlightTravel.Current(unit);
             if (travel == null) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(unit);
-            return unit.CharacterName + " · " + Projection(travel.AirborneMetres, travel.NormalMoveMetres, profile != null && profile.AutomaticHover, FlightApi.FlyModifierOf(unit));
+            bool hover = profile != null && profile.AutomaticHover;
+            FlyModifier modifier = FlightApi.FlyModifierOf(unit);
+            bool available = modifier != null && modifier.Available;
+            int total = modifier?.Total ?? 0;
+            string name = unit.CharacterName;
+            if (pilotLine != null && ReferenceEquals(pilotLineName, name) && pilotLineAirborne == travel.AirborneMetres && pilotLineNormal == travel.NormalMoveMetres
+                && pilotLineHover == hover && pilotLineAvailable == available && pilotLineTotal == total)
+                return pilotLine;
+            string line = name + " · " + Projection(travel.AirborneMetres, travel.NormalMoveMetres, hover, modifier);
+            if (string.Equals(line, pilotLine, StringComparison.Ordinal)) FlightInput.ReadoutUnchangedBuilds++;
+            pilotLine = line;
+            pilotLineName = name;
+            pilotLineAirborne = travel.AirborneMetres;
+            pilotLineNormal = travel.NormalMoveMetres;
+            pilotLineHover = hover;
+            pilotLineAvailable = available;
+            pilotLineTotal = total;
+            return line;
         }
+
+        // The last pilot readout line and what it was made from (Sprint 17, R42: no new string while nothing it says changed).
+        private static string pilotLine, pilotLineName;
+        private static float pilotLineAirborne;
+        private static float? pilotLineNormal;
+        private static bool pilotLineHover, pilotLineAvailable;
+        private static int pilotLineTotal;
 
         /// <summary>
         /// What the end of the turn would need after <paramref name="airborne"/> metres of flight: "Hover · DC 15 · 40% to

@@ -87,6 +87,11 @@ namespace KingmakerFlight.RuntimeHarness
             input.Ctrl = !native;
             row["outboundCtrl"] = input.Ctrl;
             yield return clip.Record(.45f);
+            // Flight's outbound is clicked once its preview allows it, as a player clicks a shown price (the frozen passes
+            // clicked after 0.45 s while the preview took about 16 frames, and the product rightly asked for the cost).
+            float shownBy = Time.realtimeSinceStartup + 2f;
+            while (input.Ctrl && !product.AimAllowed && Time.realtimeSinceStartup < shownBy) yield return clip.Record(.04f);
+            row["outboundWait"] = Math.Max(0f, 2f - (shownBy - Time.realtimeSinceStartup));
             row["forwardDc"] = product.AimPilotParts?[5] ?? -1;
             row["outboundAllowed"] = product.AimAllowed;
             handler.OnClick(null, far, 0, false, false);

@@ -394,6 +394,20 @@ namespace KingmakerFlight.RuntimeHarness
             product.SetRawInput(s.x, s.y, new int[0], new int[0], false, false, true);
             yield return Frames(3);
             row["underPointer"] = product.TeleportAimState;
+            // Sprint 17 diagnostics for the frozen passes: indoors the aim read the world origin under the pointer (12 of 12
+            // runs); under open sky it was sometimes absent. The game's own hit test at the pointer, its distance from the
+            // camera ray, and what the aim needs (an ability selected, its caster held airborne).
+            Game.Instance.ClickEventsController.SelectClickObject(new Vector2(s.x, s.y), out GameObject hitObject, out Vector3 hitAt, out var hitHandler);
+            Ray ray = Game.GetCamera().ScreenPointToRay(new Vector3(s.x, s.y, 0f));
+            row["pointerHit"] = new JObject
+            {
+                ["object"] = hitObject != null ? hitObject.name : null,
+                ["at"] = new JArray(hitAt.x, hitAt.y, hitAt.z),
+                ["handler"] = hitHandler?.GetType().Name,
+                ["offRay"] = Vector3.Cross(ray.direction, hitAt - ray.origin).magnitude,
+                ["ability"] = Game.Instance.SelectedAbilityHandler?.Ability?.Blueprint?.name,
+                ["casterHeld"] = Game.Instance.SelectedAbilityHandler?.Ability?.Caster?.Unit is UnitEntityData caster && product.OwnedAltitude(caster).HasValue,
+            };
             float y = s.y;
             if (risePixels > 0f)
             {

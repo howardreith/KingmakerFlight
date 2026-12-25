@@ -169,6 +169,7 @@ namespace KingmakerFlight.Native
 
             if (!SameLines(lines, shownLines))
             {
+                ReadoutJoins++;
                 joinedText = string.Join("\n", lines.ToArray());
                 shownLines.Clear();
                 shownLines.AddRange(lines);
@@ -246,8 +247,10 @@ namespace KingmakerFlight.Native
             }
             if (kept.Line == null || !ReferenceEquals(kept.Name, name) || kept.Altitude != altitude || kept.Keys != keys)
             {
+                string before = kept.Line;
                 kept.Line = name + " flying at " + altitude.ToString("0.00") + " m  " + (keys == 0
                     ? "(PgUp/PgDn preview · Ctrl + mouse height · End land)" : AimGesture.ReadoutKeys(keys == 1));
+                if (string.Equals(before, kept.Line, StringComparison.Ordinal)) ReadoutUnchangedBuilds++;
                 kept.Name = name;
                 kept.Altitude = altitude;
                 kept.Keys = keys;
@@ -280,6 +283,10 @@ namespace KingmakerFlight.Native
         internal static float[] LastDrawnRect { get; private set; }
 
         internal static int LastDrawnFrame { get; private set; } = -1;
+
+        // Lab diagnostics for the readout's allocation rule (Q3): text joins, and lines built again with the same text.
+        internal static int ReadoutJoins { get; private set; }
+        internal static int ReadoutUnchangedBuilds { get; set; }
 
         /// <summary>The lines the readout drew most recently (diagnostics for native tests).</summary>
         internal static string[] LastDrawnLines { get; private set; } = new string[0];
