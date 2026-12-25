@@ -14,12 +14,21 @@ namespace KingmakerFlight.Core
         public bool At(float px, float pz) => !broken && Gap(px, pz) <= .001f;
 
         /// <summary>Why the walk is not at a point (diagnostics): broken, or how far off it is (metres).</summary>
-        public string Why(float px, float pz) => broken ? "broken" : Gap(px, pz).ToString("0.000") + " m off";
+        public string Why(float px, float pz) => broken ? "broken: " + BrokenBy : Gap(px, pz).ToString("0.000") + " m off";
+
+        /// <summary>What broke the walk's continuity, once (diagnostics).</summary>
+        public string BrokenBy { get; private set; }
+
+        private void Break(string why)
+        {
+            if (!broken) BrokenBy = why;
+            broken = true;
+        }
 
         public void Begin(float px, float pz, bool ownsMove)
         {
             measuring = ownsMove && At(px, pz);
-            if (!At(px, pz)) broken = true;
+            if (!At(px, pz)) Break("moved " + Gap(px, pz).ToString("0.000") + " m between ticks" + (ownsMove ? "" : " (not its move)"));
         }
 
         public void End(float px, float pz, float limit)
@@ -31,7 +40,7 @@ namespace KingmakerFlight.Core
                 x = px;
                 z = pz;
             }
-            else if (!At(px, pz)) broken = true;
+            else if (!At(px, pz)) Break(measuring ? "a step of " + step.ToString("0.000") + " m over the allowance " + limit.ToString("0.000") + " m" : "moved " + step.ToString("0.000") + " m in a tick it did not own");
             measuring = false;
         }
     }
