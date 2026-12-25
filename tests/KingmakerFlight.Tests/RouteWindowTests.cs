@@ -54,6 +54,26 @@ namespace KingmakerFlight.Tests
             Assert.True(!trace.At(1, 0), "impossible step");
         }
 
+        public static void AWalkNudgedAMillimetreBetweenTicksIsStillTheFlyersWalk()
+        {
+            // s17-h7 (20261225T102810Z): the pad's walk broke on 1 mm between ticks and the running order had no owner.
+            var trace = new WalkTrace(8, 1);
+            trace.Begin(8, 1, true);
+            trace.End(8.05f, 1, .1f);
+            trace.Begin(8.0512f, 1, true);
+            Assert.True(trace.At(8.0512f, 1), "a nudge of 1.2 mm is followed");
+            trace.End(8.1012f, 1, .1f);
+            Assert.True(trace.At(8.1012f, 1), "the next step is measured from the nudge");
+            Assert.Near(.1012f, trace.Metres, "the nudge is counted as walked");
+            Assert.Near(.0012f, trace.Nudged, "and recorded");
+            trace.Begin(8.1012f + WalkTrace.Nudge * 1.5f, 1, true);
+            Assert.True(!trace.At(8.1012f + WalkTrace.Nudge * 1.5f, 1), "a displacement over the nudge still breaks the walk");
+            trace = new WalkTrace(0, 0);
+            trace.Begin(.005f, 0, false);
+            trace.End(.009f, 0, .1f);
+            Assert.True(!trace.At(.02f, 0), "nudges in ticks it does not own are not followed");
+        }
+
         public static void RecedingRouteCanBeConfirmedOnSecondClickWithoutRaisingTheCeiling()
         {
             var walk = new object();

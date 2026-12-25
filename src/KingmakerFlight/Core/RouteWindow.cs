@@ -7,11 +7,21 @@ namespace KingmakerFlight.Core
         private bool broken, measuring;
         public float Metres { get; private set; }
 
+        /// <summary>
+        /// Continuation 2 (Pro review R46): the most the flyer may be nudged between two ticks of its own walk and still be on
+        /// it. The pad's walk broke on 1 mm (s17-h7 20261225T102810Z), which left the running order without an owner; a
+        /// teleport is metres. A nudge is followed and counted as walked.
+        /// </summary>
+        public const float Nudge = .01f;
+
         public WalkTrace(float x, float z) { this.x = x; this.z = z; }
         private float Gap(float px, float pz) =>
             (float)System.Math.Sqrt((px - x) * (px - x) + (pz - z) * (pz - z));
 
-        public bool At(float px, float pz) => !broken && Gap(px, pz) <= .001f;
+        public bool At(float px, float pz) => !broken && Gap(px, pz) <= Nudge;
+
+        /// <summary>Nudges between ticks followed so far, in metres (diagnostics; also in <see cref="Metres"/>).</summary>
+        public float Nudged { get; private set; }
 
         /// <summary>Why the walk is not at a point (diagnostics): broken, or how far off it is (metres).</summary>
         public string Why(float px, float pz) => broken ? "broken: " + BrokenBy : Gap(px, pz).ToString("0.000") + " m off";
@@ -29,6 +39,14 @@ namespace KingmakerFlight.Core
         {
             measuring = ownsMove && At(px, pz);
             if (!At(px, pz)) Break("moved " + Gap(px, pz).ToString("0.000") + " m between ticks" + (ownsMove ? "" : " (not its move)"));
+            else if (measuring)
+            {
+                float nudge = Gap(px, pz);
+                Metres += nudge;
+                Nudged += nudge;
+                x = px;
+                z = pz;
+            }
         }
 
         public void End(float px, float pz, float limit)
