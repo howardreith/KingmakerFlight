@@ -109,8 +109,12 @@ The six-member, three-option measurement in the tavern and the open area is not 
   after the passes:
   - The level order at the limit was quoted as a straight descent from 1.18 m to 1.11 m along the route. It was not
     quoted as a staged course: the quote's sweep accepted the straight order, so no course was planned.
-  - In turn-based combat the order runs segment by segment. At the first route point the height write refused with
-    "higher airspace is unverified indoors" (`FlightAim` corner charge), and the order ended at 1.18 m.
+  - About a second after it began (1.178 m), the running leg refused with "higher airspace is unverified indoors", and
+    the order ended at 1.18 m.
+  - Two places report a refusal this way: the per-frame floor recheck of the remaining route (`FloorGuard.Recheck`, from
+    `FollowGlide`) and the height write at a route point. The record does not say which. The recheck follows the leg's
+    own trajectory, a straight descent that crosses the sill above its 1.11 m cap. The quote's sweep had accepted the
+    order.
   - In exploration the same straight descent is one native move and passes in every run.
   - Not fixed; the next step is a run that records the corner's height and the cap there.
 - **Item 5, teleport aim state:** a lab artifact, found after the passes (see the diagnostic block below).
