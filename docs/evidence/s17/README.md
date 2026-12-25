@@ -1,0 +1,198 @@
+# Sprint 17 · the frozen candidate `4ec97f8`, three passes
+
+Stage 4 of the Sprint 17 continuation: product and harness frozen at `4ec97f8`, the full matrix run three times on both
+stacks, all three passes published here. Rule 1 is applied to the three passes together. An item is "Met" only when
+every cell for it passed in all three passes. A cell whose reading differs between passes is unstable, and its item is
+not met. "Not shown" names its precondition (rule 5). A fault that 0.1.5 also has is classified, not closed (rule 4).
+
+Nothing after `4ec97f8` is in these passes. The lifecycle fixes in `40b31b8` (see [LIFECYCLE-MATRIX.md](LIFECYCLE-MATRIX.md))
+have not been run.
+
+## The candidate
+
+- Commit `4ec97f81eb875583cad073ceca88122672acd43b`, version 0.1.5 (Info.json unchanged), the three defaults.
+- DLL SHA-256 `16117d49f43bb84a7c806b064049daacfac9f8455f85a0fceb9da746d8c87855`; harness SHA-256
+  `1899745237333f65a9344d6131704e383b67c84116e0aca02dc3c2484813a2b3`; package ZIP SHA-256
+  `85b6290a18d283d71e635f465dce418addd1c646cb51aff508d249c6d69e4111` (lab-only, not published).
+- Source gate before the passes: 814 behaviour tests, 7 build checks, 111 lab checks, all passing. No-launch preflight
+  passed on both stacks.
+- Every run: the guarded native gate, the disposable profile-isolated copy, fixture
+  `FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`; the copy restored and the protected inventory unchanged after
+  every run. "CotW" is Call of the Wild 1.14.4c-2.1; "FA" is Flight alone.
+
+| Pass | Started (UTC) | Finished (UTC) | Launched runs | Passed | Failed | Launch failures (each retried once) |
+|---|---|---|---|---|---|---|
+| 1 | 2026-12-24 19:00 | 2026-12-24 22:24 | 76 | 37 | 39 | 10 |
+| 2 | 2026-12-24 22:24 | 2026-12-25 01:47 | 76 | 37 | 39 | 6 |
+| 3 | 2026-12-25 01:47 | 2026-12-25 05:20 | 78 | 31 | 47 | 6 |
+
+A launch failure is a game start that never reached the harness: no runtime result, the copy restored. Where both
+attempts failed, that cell has no run in that pass:
+- pass 1, FA: `s16-orders-spell-open` and `s16-attack-spell-open`;
+- pass 2, FA: `s15-direct-open`, and the second `s16-realtime-open`.
+
+The passes were not topped up with a fourth run. Those cells have two passes, not three.
+
+Across the passes, 922 checks (scenario, stack and check name) ran. 844 read the same in every launched run of every
+pass, and 78 did not. Of the 78, 48 are later checks missing from a run because an earlier check failed or held
+(counted as a different reading); 30 were read in every run and differed.
+
+## Status by owner item
+
+| Owner item | Status on `4ec97f8` (three passes) | Scope |
+|---|---|---|
+| 2 · bouncing | **Met** (measured). Pelvis against the carrier 0.028–0.035 m peak to peak on all six runs (0.1.5: 0.117 m). The glide's look: owner check. | Wings · both stacks · S16-20 |
+| 10 · usable indoor heights | **Met** in exploration: cap, order and keys pass in all three passes on both stacks and both sources. Controller, mixed slots and changed support not run. | both sources · both stacks · exploration · S16-13, -14 |
+| 1 · the marker after a click | **Not met: incomplete.** Every marker cell that ran passed in all three passes, but the Fly-spell orders run on FA did not launch in pass 1 (two launch failures), so that cell has two passes. Look and lifetime: owner check. | Wings and Fly · both stacks · S16-19 |
+| 8 · readable Fly decisions | **Not met: incomplete.** Combat log, tooltip parts and the six wing-hit cells passed in all three passes on both stacks. Only the spell's tooltip cell (FA, `s16-orders-spell-open`) has two passes, for the same launch failure. Font and legibility: owner check. | both sources · both stacks · turn-based and real time · S16-06..09 |
+| 6 · move again on the same turn | **Not met.** Stable passes: again, wobble, failed check, refused, onward, next turn. Stable fail: no movement left (`attack spent`, also in 0.1.5). The reversal fails in every pass on both stacks. In 6 of the 10 failing runs (Flight's outbound with Ctrl) the test clicked before the preview allowed the order, and the product asked for the cost to be checked, which is its rule: a harness fault, but the cell still fails. In the other 4 (the native outbound sample `inTime`, a plain click with destination controls off) the outbound did not move the flyer 1.45 m within 4 s in 3 runs, and in 1 the return was charged 0.99 m against 6.16 m approved. Those 4 are not diagnosed. The turn-based passage cells (Stop, Stop in landing, unaffordable) did not run in the passes where the tavern's turn-based start held. | Wings and Fly · both stacks · turn-based · S16-01..05 |
+| 4 · Acid Splash on an enemy | **Not met.** Stable passes: open sky (single click), indoors low, at the limit, through the doorway, in range, explicit, weapon, grounded, Stop, death, the repeat cell's "away" and "told" checks. Stable fails: an enemy moving away and no movement left (also in 0.1.5). The 20-click repeat cell fails in every pass: 16 of 20 clicks end unused, and the grounded control matches, so this is the game's behaviour; the "was not used" message shows every time. `attack indoor doorway high` fails in every pass but is not shown in substance: the approach was already in range at the limit, so no hold was needed (the cell lacks a not-shown precondition). The real mouse indoors: owner check. | Wings and Fly · both stacks · turn-based · S16-10..12 |
+| 9 · low passages | **Not met.** Stable passes: the exploration sill (one order, at most 0.08 m under the limit, the climb key reaches it; both stacks, both sources, all passes), the pictured land-and-walk (all 12 runs), the floor guard, the hover reader's high route. Unstable: the turn-based passage cells. In 7 of 12 runs the tavern's turn-based combat stayed at round 0 for 44 s, so door, Stop, redirect, unaffordable and sill did not run. The turn-based sill failed in the one FA run where it ran (pass 1, pilot off): the course planned a descent in place to 1.11 m, the flyer stayed at 1.18 m, and the sweep stopped the order ("higher airspace is unverified indoors"). Fail: the turn-based arch in every pass (the flyer's selection does not hold; owner check). | Wings and Fly · both stacks · exploration and turn-based · S16-15..17 |
+| 5 · teleports | **Not met.** Stable passes: level, floor, party, control. Stable fails: Shift on CotW (owner check; the test's pin is hidden behind the flyer); range on CotW; the indoor-ceiling arrival (the indoor hit test returns no point under the pointer). Unstable: the pinned height and escape (FA pass 3; CotW passes 2 and 3) and range on FA (pass 3). In those runs Flight's teleport aim state was absent under the pointer three frames after the pointer was placed, so the gesture never raised the arrival, and the cast arrived at 2.5 m. Cause not found. | Wings and Fly · both stacks · exploration · S16-21, -22 |
+| 7 · real time with pause | **Not met.** Fixed and stable: Stop passes in all 23 runs (it failed in all 8 at `b71c642`); the takeoff passes in all 23. Stable passes: entry, orders, own attack and spell, exit, pause, rounds, modes, expiry, dispel, wing hit. Unstable: the CONTROLS pace example on CotW with the spell (fails on 3 of 6 runs; on each failure the Ctrl climb never took and a level order ran, as at `b71c642`). Stable fail: the lockout across a mode switch (blocked). FA has three real-time runs in pass 2 rather than four. | Wings and Fly · both stacks · real time · S16-23..25 |
+| 3 · gather to leave | **Not shown / not met.** In the tavern the flyers land within 1 s of the exit order, so "cancelled" and "carried" report not shown, with that precondition. Under open sky, "carried" fails in every pass (the exit command starts no move). "Ordinary" is unstable on CotW (passes 2 and 3: the second flyer was not airborne when its height was read). The gather is on the practice sheet. | Wings · both stacks · exploration · S16-18 |
+
+## Checks that differed between passes
+
+Each line: scenario and stack, the check, the reading per pass, and the cause as far as the records show it. A cause marked
+"harness" is a test fault. It still leaves the item not met on this candidate.
+
+| Scenario · stack | Check | Pass 1 / 2 / 3 | Cause |
+|---|---|---|---|
+| `s15-turn-wings-open` · CotW, `s15-turn-spell-open` · CotW, `-pilot` variants · both | `direct reversal: Flight outbound`, then every later check of the run | P / P / F (and P / F / F for wings on CotW) | Harness: the outbound click came 0.45 s after the pointer moved; the preview took about 16 frames to allow it, and the product asked for the cost to be checked. |
+| `s15-turn-wings-open` · CotW | `paid opposite edit`, `direct reversal: inTime` | P / – / – and F / – / – | Missing after the failure above in passes 2 and 3. In pass 1 the native sample `inTime` failed: its outbound did not move the flyer. Not diagnosed. |
+| `s15-turn-wings-pilot-open` · CotW | `direct turn take` and its later cells | F / P / P | Pass 1: the reversal passed, but the flyer was still at 0.5 m afterwards rather than landed, so the moving-turn cells did not run. Not diagnosed. |
+| `s15-formation-open` · CotW | `formation take` | F / P / F | The game's own tick interrupts both selected flyers after the selection swap (classified in Sprint 17, R38). |
+| `s15-direct-open` · FA | `direct Wings before recognition: acquire` | P / not launched / F | Pass 3: the launch reached 0.5 m and had not finished in the window. Not diagnosed. |
+| `r01-floor-pairs` · FA | `floor pair: seam` | F / P / P | Pass 1 only; the record holds start and target only. Not diagnosed. |
+| `s16-passage-turn`, `-off` · both | `passage setup` and every later check | mixed (7 of 12 runs held) | Fixture: the tavern's turn-based combat stayed at round 0 with no current unit for 44 s. |
+| `s16-passage-turn-off` · FA | `passage sill` | F / – / – | Product: the planned descent in place did not happen before the level leg (see item 9). One run. |
+| `s16-indoor-spell` · CotW | `indoor arch turn` | P / F / F | The flyer's selection does not hold (the turn passes to Baron first); owner check. |
+| `s16-gather-open` · CotW | `gather ordinary` | P / F / F | The second flyer was not airborne when read. Not diagnosed. |
+| `s16-teleport-open`, `-spell-open` · both | `teleport pinned`, `teleport escape`, `teleport range` (FA) | P / P / F (FA); P / F / F (CotW) | Flight's teleport aim state absent under the pointer after three frames. Not diagnosed. |
+| `s16-realtime-spell-open` · CotW | `realtime pace` | P P / P F / F F | The Ctrl climb never took and a level order ran. As at `b71c642`. |
+
+## Checks that failed in every pass
+
+| Check | Both stacks? | Classification |
+|---|---|---|
+| `orders lockout` | yes | Blocked (the real-time clicks go to a group of two). |
+| `attack moving`, `attack spent` | yes | Open product faults, also in 0.1.5 (item 4, item 6). |
+| `attack repeat open`, `attack repeat grounded` | yes | The game's behaviour: the grounded control casts as often as the flyer. Kept failing on purpose. |
+| `attack indoor doorway high` | yes | Not shown in substance (no hold needed); the cell needs a not-shown precondition. |
+| `indoor arch turn` | yes | Owner check (selection does not hold). |
+| `indoor teleport` | yes | Not shown in substance (the indoor hit test returns no point); the cell needs a not-shown precondition. |
+| `teleport shift`, `teleport range` | CotW | Shift: owner check. Range: the pin never took at the screen edge. |
+| `gather carried` | yes | Item 3 (see above). |
+| `lifecycle unconscious` | yes | Harness: the character was never knocked out (`knockedOut` false), so the precondition was not reached. The cell reports fail instead of not shown. |
+| `cost hover repeats`, `cost readout` (CotW) | yes / CotW | Harness: the allocation counter steps in 4–8 KB heap chunks, and a chunk is charged to whichever system was running. On CotW the readout's 38.10 bytes a frame is exactly one 8 KB chunk over 215 frames. As built, the cells cannot decide "allocates nothing". |
+
+## Cost (Q3 as answered: report, no budget)
+
+Two-member fixture party, destination controls on, open area. Flight's own time per frame and the game's frame time
+(mean / 95th percentile) over 10 s windows; bytes are the coarse heap counter above.
+
+| Run | Grounded idle | Hovering idle | Flying |
+|---|---|---|---|
+| FA, pass 1 | 0.070 ms · 39.5 / 44.7 ms | 0.189 ms · 38.8 / 42.3 ms | 0.523 ms · 38.9 / 42.3 ms |
+| FA, pass 2 | 0.114 ms · 52.9 / 56.2 ms | 0.296 ms · 50.5 / 53.9 ms | 0.881 ms · 49.2 / 52.1 ms |
+| FA, pass 3 | 0.073 ms · 38.9 / 51.9 ms | 0.187 ms · 38.8 / 52.5 ms | 0.522 ms · 39.1 / 50.2 ms |
+| CotW, pass 1 | 0.066 ms · 46.3 / 56.2 ms | 0.203 ms · 46.8 / 55.9 ms | 0.553 ms · 41.5 / 49.3 ms |
+| CotW, pass 2 | 0.076 ms · 39.7 / 50.5 ms | 0.203 ms · 39.7 / 54.2 ms | 0.568 ms · 39.3 / 52.9 ms |
+| CotW, pass 3 | 0.063 ms · 47.0 / 57.9 ms | 0.179 ms · 46.5 / 58.0 ms | 0.531 ms · 47.3 / 58.9 ms |
+
+The six-member, three-option measurement in the tavern and the open area is not done: the fixture party has two members.
+
+## Faults found in these passes and open
+
+- **Item 9, turn-based sill (product):** a course that plans "descend here to 1.11 m" kept the flyer at 1.18 m, and
+  the sweep stopped the level leg. One run of one (FA, pass 1); the other passes did not reach the cell.
+- **Item 5, teleport aim state (cause not found):** absent under the pointer in 6 of 12 runs.
+- **Harness, fixed after the freeze if a later candidate is built:** the reversal's outbound click waits for the
+  preview; the lifecycle knock-out and the two indoor cells report not shown with their preconditions; the readout and
+  repeat cost cells count the product's own text joins and recomputations instead of heap bytes.
+
+## Every run of the three passes
+
+Cells list every launched run (launch failures included) by its run id. "–" means the check did not run.
+
+| Scenario | Stack | Pass 1 | Pass 2 | Pass 3 |
+|---|---|---|---|---|
+| `s16-orders-open` | FA | **fail**: orders lockout · 20261224T190053Z | **fail**: orders lockout · 20261224T222501Z | launch failed · 20261225T014707Z<br>**fail**: orders lockout · 20261225T014729Z |
+| `s16-orders-open` | CotW | **fail**: orders lockout · 20261224T203040Z | **fail**: orders lockout · 20261224T235859Z | **fail**: orders lockout · 20261225T032507Z |
+| `s16-attack-open` | FA | pass · 20261224T190305Z | pass · 20261224T222726Z | pass · 20261225T014949Z |
+| `s16-attack-open` | CotW | pass · 20261224T203319Z | pass · 20261225T000231Z | pass · 20261225T032751Z |
+| `s16-attack-cells-open` | FA | **fail**: attack moving, attack spent · 20261224T190430Z | **fail**: attack moving, attack spent · 20261224T222856Z | **fail**: attack moving, attack spent · 20261225T015122Z |
+| `s16-attack-cells-open` | CotW | **fail**: attack moving, attack spent · 20261224T203517Z | **fail**: attack moving, attack spent · 20261225T000415Z | **fail**: attack moving, attack spent · 20261225T032945Z |
+| `s16-indoor` | FA | **fail**: indoor arch turn, indoor teleport · 20261224T190743Z | **fail**: indoor arch turn, indoor teleport · 20261224T223221Z | **fail**: indoor arch turn, indoor teleport · 20261225T015449Z |
+| `s16-indoor` | CotW | **fail**: indoor arch turn, indoor teleport · 20261224T203901Z | **fail**: indoor arch turn, indoor teleport · 20261225T000749Z | **fail**: indoor arch turn, indoor teleport · 20261225T033334Z |
+| `s16-attack-indoor` | FA | launch failed · 20261224T190946Z<br>pass · 20261224T191006Z | pass · 20261224T223427Z | pass · 20261225T015702Z |
+| `s16-attack-indoor` | CotW | pass · 20261224T204129Z | pass · 20261225T001008Z | pass · 20261225T033603Z |
+| `s16-attack-indoor-cap` | FA | **fail**: attack indoor doorway high · 20261224T191128Z | **fail**: attack indoor doorway high · 20261224T223554Z | **fail**: attack indoor doorway high · 20261225T015830Z |
+| `s16-attack-indoor-cap` | CotW | **fail**: attack indoor doorway high · 20261224T204317Z | **fail**: attack indoor doorway high · 20261225T001151Z | **fail**: attack indoor doorway high · 20261225T033753Z |
+| `s16-teleport-open` | FA | pass · 20261224T191254Z | pass · 20261224T223722Z | **fail**: teleport escape, teleport pinned, teleport range · 20261225T020002Z |
+| `s16-teleport-open` | CotW | **fail**: teleport range, teleport shift · 20261224T204509Z | **fail**: teleport escape, teleport pinned, teleport range, teleport shift · 20261225T001339Z | **fail**: teleport escape, teleport pinned, teleport range, teleport shift · 20261225T033950Z |
+| `s16-realtime-open` | FA | pass · 20261224T191450Z<br>pass · 20261224T202520Z | launch failed · 20261224T223918Z<br>launch failed · 20261224T223937Z<br>pass · 20261224T235202Z | pass · 20261225T020207Z<br>pass · 20261225T031938Z |
+| `s16-realtime-open` | CotW | pass · 20261224T204735Z<br>pass · 20261224T221453Z | pass · 20261225T001557Z<br>pass · 20261225T013658Z | pass · 20261225T034218Z<br>pass · 20261225T051035Z |
+| `s16-winghit-open` | FA | pass · 20261224T191713Z | pass · 20261224T223957Z | launch failed · 20261225T020444Z<br>pass · 20261225T020506Z |
+| `s16-winghit-open` | CotW | pass · 20261224T205032Z | launch failed · 20261225T001842Z<br>pass · 20261225T001904Z | pass · 20261225T034518Z |
+| `s16-bounce-open` | FA | pass · 20261224T191851Z | pass · 20261224T224134Z | pass · 20261225T020650Z |
+| `s16-bounce-open` | CotW | pass · 20261224T205235Z | pass · 20261225T002102Z | pass · 20261225T034724Z |
+| `s16-passage-turn` | FA | pass · 20261224T192035Z | pass · 20261224T224319Z | **fail**: passage setup · 20261225T020836Z |
+| `s16-passage-turn` | CotW | **fail**: passage setup · 20261224T205440Z | pass · 20261225T002308Z | **fail**: passage setup · 20261225T034935Z |
+| `s16-passage-turn-off` | FA | **fail**: passage sill · 20261224T192256Z | **fail**: passage setup · 20261224T224532Z | **fail**: passage setup · 20261225T021159Z |
+| `s16-passage-turn-off` | CotW | **fail**: passage setup · 20261224T205820Z | pass · 20261225T002549Z | **fail**: passage setup · 20261225T035319Z |
+| `s16-gather` | FA | launch failed · 20261224T192521Z<br>not shown: gather cancelled, gather carried · 20261224T192540Z | not shown: gather cancelled, gather carried · 20261224T224848Z | not shown: gather cancelled, gather carried · 20261225T021521Z |
+| `s16-gather` | CotW | not shown: gather cancelled, gather carried · 20261224T210201Z | not shown: gather cancelled, gather carried · 20261225T002838Z | not shown: gather cancelled, gather carried · 20261225T035704Z |
+| `s16-gather-open` | FA | **fail**: gather carried · 20261224T192710Z | **fail**: gather carried · 20261224T225018Z | **fail**: gather carried · 20261225T021656Z |
+| `s16-gather-open` | CotW | **fail**: gather carried · 20261224T210357Z | **fail**: gather carried, gather ordinary · 20261225T003030Z | **fail**: gather carried, gather ordinary · 20261225T035904Z |
+| `s16-configs-open` | FA | pass · 20261224T192928Z | pass · 20261224T225236Z | pass · 20261225T021923Z |
+| `s16-configs-open` | CotW | pass · 20261224T210643Z | pass · 20261225T003310Z | pass · 20261225T040151Z |
+| `s16-orders-spell-open` | FA | launch failed · 20261224T193118Z<br>launch failed · 20261224T193137Z | **fail**: orders lockout · 20261224T225428Z | **fail**: orders lockout · 20261225T022128Z |
+| `s16-orders-spell-open` | CotW | **fail**: orders lockout · 20261224T210907Z | **fail**: orders lockout · 20261225T003521Z | **fail**: orders lockout · 20261225T040415Z |
+| `s16-attack-spell-open` | FA | launch failed · 20261224T193157Z<br>launch failed · 20261224T193217Z | pass · 20261224T225639Z | pass · 20261225T022351Z |
+| `s16-attack-spell-open` | CotW | pass · 20261224T211151Z | pass · 20261225T003754Z | pass · 20261225T040700Z |
+| `s16-indoor-spell` | FA | **fail**: indoor arch turn, indoor teleport · 20261224T193236Z | **fail**: indoor arch turn, indoor teleport · 20261224T225812Z | **fail**: indoor arch turn, indoor teleport · 20261225T022530Z |
+| `s16-indoor-spell` | CotW | **fail**: indoor teleport · 20261224T211349Z | **fail**: indoor arch turn, indoor teleport · 20261225T003945Z | **fail**: indoor arch turn, indoor teleport · 20261225T040903Z |
+| `s16-teleport-spell-open` | FA | pass · 20261224T193439Z | pass · 20261224T230021Z | **fail**: teleport escape, teleport pinned, teleport range · 20261225T022752Z |
+| `s16-teleport-spell-open` | CotW | **fail**: teleport range, teleport shift · 20261224T211620Z | **fail**: teleport escape, teleport pinned, teleport range, teleport shift · 20261225T004208Z | **fail**: teleport escape, teleport pinned, teleport range, teleport shift · 20261225T041138Z |
+| `s16-realtime-spell-open` | FA | pass · 20261224T193635Z<br>pass · 20261224T202755Z | pass · 20261224T230217Z<br>pass · 20261224T235454Z | pass · 20261225T022956Z<br>pass · 20261225T032220Z |
+| `s16-realtime-spell-open` | CotW | pass · 20261224T211844Z<br>pass · 20261224T221757Z | pass · 20261225T004426Z<br>**fail**: realtime pace · 20261225T014006Z | **fail**: realtime pace · 20261225T041403Z<br>**fail**: realtime pace · 20261225T051341Z |
+| `s16-attack-indoor-spell` | FA | pass · 20261224T193913Z | pass · 20261224T230448Z | pass · 20261225T023241Z |
+| `s16-attack-indoor-spell` | CotW | pass · 20261224T212149Z | pass · 20261225T004725Z | pass · 20261225T041704Z |
+| `s16-attack-indoor-cap-spell` | FA | **fail**: attack indoor doorway high · 20261224T194042Z | **fail**: attack indoor doorway high · 20261224T230614Z | launch failed · 20261225T023414Z<br>**fail**: attack indoor doorway high · 20261225T023437Z |
+| `s16-attack-indoor-cap-spell` | CotW | **fail**: attack indoor doorway high · 20261224T212341Z | **fail**: attack indoor doorway high · 20261225T004911Z | **fail**: attack indoor doorway high · 20261225T041859Z |
+| `s15-direct-open` | FA | launch failed · 20261224T194217Z<br>pass · 20261224T194237Z | launch failed · 20261224T230749Z<br>launch failed · 20261224T230808Z | **fail**: direct Wings before recognition · 20261225T023617Z |
+| `s15-direct-open` | CotW | pass · 20261224T212540Z | pass · 20261225T005105Z | pass · 20261225T042104Z |
+| `s15-formation-open` | FA | **fail**: formation off, formation on · 20261224T194444Z | **fail**: formation off, formation on · 20261224T230828Z | **fail**: formation off, formation on · 20261225T023835Z |
+| `s15-formation-open` | CotW | **fail**: formation off, formation on, formation take · 20261224T212819Z | **fail**: formation off, formation on · 20261225T005332Z | **fail**: formation off, formation on, formation take · 20261225T042345Z |
+| `s15-pad-open` | FA | launch failed · 20261224T194632Z<br>**fail**: moving pad · 20261224T194652Z | **fail**: moving pad · 20261224T231015Z | **fail**: moving pad · 20261225T024041Z |
+| `s15-pad-open` | CotW | **fail**: moving pad · 20261224T213046Z | **fail**: moving pad · 20261225T005539Z | **fail**: moving pad · 20261225T042620Z |
+| `s15-pose-open` | FA | pass · 20261224T194955Z | launch failed · 20261224T231319Z<br>pass · 20261224T231338Z | pass · 20261225T024352Z |
+| `s15-pose-open` | CotW | pass · 20261224T213421Z | pass · 20261225T005858Z | pass · 20261225T043000Z |
+| `s15-turn-wings-open` | FA | **fail**: direct reversal, direct turn take · 20261224T195139Z | **fail**: direct reversal, direct turn take · 20261224T231520Z | **fail**: direct reversal, direct turn take · 20261225T024557Z |
+| `s15-turn-wings-open` | CotW | **fail**: direct reversal, direct turn take · 20261224T213652Z | **fail**: direct reversal, direct turn take · 20261225T010100Z | **fail**: direct reversal, direct turn take · 20261225T043231Z |
+| `s15-turn-wings-pilot-open` | FA | launch failed · 20261224T195401Z<br>pass · 20261224T195421Z | pass · 20261224T231733Z | launch failed · 20261225T024830Z<br>**fail**: direct reversal, direct turn take · 20261225T024853Z |
+| `s15-turn-wings-pilot-open` | CotW | **fail**: direct turn take · 20261224T213937Z | pass · 20261225T010302Z | pass · 20261225T043443Z |
+| `s15-turn-spell-open` | FA | pass · 20261224T195621Z | pass · 20261224T231930Z | pass · 20261225T025039Z |
+| `s15-turn-spell-open` | CotW | pass · 20261224T214141Z | pass · 20261225T010522Z | launch failed · 20261225T043714Z<br>**fail**: direct reversal, direct turn take · 20261225T043742Z |
+| `s15-turn-spell-pilot-open` | FA | pass · 20261224T195819Z | pass · 20261224T232119Z | **fail**: direct reversal, direct turn take · 20261225T025243Z |
+| `s15-turn-spell-pilot-open` | CotW | pass · 20261224T214406Z | pass · 20261225T010735Z | **fail**: direct reversal, direct turn take · 20261225T043953Z |
+| `s13-fly-descent-open` | FA | pass · 20261224T200013Z | pass · 20261224T232310Z | launch failed · 20261225T025430Z<br>pass · 20261225T025454Z |
+| `s13-fly-descent-open` | CotW | pass · 20261224T214628Z | pass · 20261225T010948Z | pass · 20261225T044201Z |
+| `s13-fly-descent-turn-open` | FA | pass · 20261224T200400Z | pass · 20261224T232642Z | pass · 20261225T025839Z |
+| `s13-fly-descent-turn-open` | CotW | pass · 20261224T215026Z | pass · 20261225T011341Z | pass · 20261225T044613Z |
+| `r01-floor-pairs` | FA | launch failed · 20261224T200618Z<br>**fail**: floor pair · 20261224T200639Z | pass · 20261224T232851Z | pass · 20261225T030052Z |
+| `r01-floor-pairs` | CotW | pass · 20261224T215305Z | pass · 20261225T011617Z | pass · 20261225T044858Z |
+| `r01-floor-guard` | FA | pass · 20261224T200843Z | pass · 20261224T233101Z | pass · 20261225T030254Z |
+| `r01-floor-guard` | CotW | pass · 20261224T215545Z | pass · 20261225T011840Z | pass · 20261225T045136Z |
+| `s17-lifecycle` | FA | **fail**: lifecycle unconscious · 20261224T201046Z | **fail**: lifecycle unconscious · 20261224T233317Z | **fail**: lifecycle unconscious · 20261225T030456Z |
+| `s17-lifecycle` | CotW | **fail**: lifecycle unconscious · 20261224T215821Z | **fail**: lifecycle unconscious · 20261225T012102Z | **fail**: lifecycle unconscious · 20261225T045416Z |
+| `s17-cost-open` | FA | **fail**: cost hover repeats · 20261224T201306Z | **fail**: cost hover repeats · 20261224T233644Z | **fail**: cost hover repeats · 20261225T030716Z |
+| `s17-cost-open` | CotW | **fail**: cost hover repeats, cost readout · 20261224T220114Z | **fail**: cost hover repeats, cost readout · 20261225T012341Z | **fail**: cost hover repeats, cost readout · 20261225T045704Z |
+| `s17-attack-repeat-open` | FA | **fail**: attack repeat grounded, attack repeat open · 20261224T201443Z | **fail**: attack repeat grounded, attack repeat open · 20261224T234014Z | **fail**: attack repeat grounded, attack repeat open · 20261225T030854Z |
+| `s17-attack-repeat-open` | CotW | **fail**: attack repeat grounded, attack repeat open · 20261224T220314Z | **fail**: attack repeat grounded, attack repeat open · 20261225T012537Z | **fail**: attack repeat grounded, attack repeat open · 20261225T045911Z |
+| `s15-hover-write` | FA | pass · 20261224T222102Z | pass · 20261225T014304Z | pass · 20261225T051643Z |
+| `s15-hover-write` | CotW | pass · 20261224T222241Z | pass · 20261225T014445Z | pass · 20261225T051831Z |
+| `s15-hover-read` | FA | pass · 20261224T222148Z | pass · 20261225T014351Z | pass · 20261225T051734Z |
+| `s15-hover-read` | CotW | pass · 20261224T222348Z | pass · 20261225T014552Z | pass · 20261225T051943Z |

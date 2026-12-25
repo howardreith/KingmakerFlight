@@ -15,6 +15,18 @@ CONTROLS "Choosing a height indoors", **C·Direct** is CONTROLS "Direct flight i
 MANEUVERABILITY "Sprint 16 adaptations", **M·Sources** is the MANEUVERABILITY "Source profiles" table and **F·Intro** is
 the FLY-SPELL opening paragraph.
 
+**Frozen results at `4ec97f8` (three passes).** The "Frozen result" column below is still `b71c642`. The three passes on
+the Sprint 17 candidate are on the [evidence page](README.md). These rows read differently there:
+- the exploration sill (`indoor sill:`) passes in every run of every pass, both stacks and both sources;
+- the pictured land-and-walk (`passage pictured:`) passes in all 12 runs;
+- real-time Stop (`realtime stop:`) and the real-time takeoff pass in all 23 runs;
+- the turn-based passage cells (`passage door:`, `passage stop:`, `passage redirect:`, `passage unaffordable:`,
+  `passage stop landing:`, `passage sill:`) ran only where the tavern's turn-based start did not hold: 5 of 12 runs;
+- the reversal (`direct reversal:`) fails in every pass, for the causes the evidence page lists;
+- the pinned teleport height (`teleport pinned:`) is unstable;
+- Shift is an owner check;
+- an approach that ends unused now says so (`attack repeat told:`, all six runs).
+
 | Document § | Statement (short paraphrase, ≤ 20 words) | Cell(s) (scenario · check prefix) | Frozen result (b71c642) | Owner check |
 |---|---|---|---|---|
 | C·S16 One click | A priced turn-based level destination flies on one click (destinations and pilot on). | s16-orders-open, s16-orders-spell-open · `orders wobble:` | pass 4/4 (FA, CotW; W, S) | physical input (real mouse) |
