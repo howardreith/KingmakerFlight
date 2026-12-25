@@ -188,6 +188,23 @@ namespace KingmakerFlight.RuntimeHarness
                                 yield return ReverseTurn(a, next, input, false, false, record, sample);
                             }
                             reversal = CurrentTurn;
+                            // s17-h9 (20261225T135457Z, 135811Z): the first run to reach here; after the untaken sample the
+                            // landing left her at 0.5 m (its answer is now recorded in the sample). Landed on her next turn.
+                            if (reversal?.Unit == a && !LandedState(a))
+                            {
+                                var landing = new JObject();
+                                record["landingBeforeMoving"] = landing;
+                                yield return EndTurn(reversal);
+                                TurnController next = null;
+                                yield return FlyerTurn(a, reversal, t => next = t);
+                                if (next?.Unit == a)
+                                {
+                                    Outcome(a, "land", landing, "landing");
+                                    for (float waited = 0f; waited < 3f && !LandedState(a); waited += .2f) yield return Seconds(.2f);
+                                }
+                                landing["landed"] = LandedState(a);
+                                reversal = CurrentTurn;
+                            }
                         }
                         if (reversal?.Unit == a && LandedState(a))
                             yield return MovingTurn(a, reversal, spell, pilot, input, record, clip);

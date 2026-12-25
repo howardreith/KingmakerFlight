@@ -195,6 +195,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.25f);
             downFight["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove;
             downFight["recoverySeconds"] = up;
+            // s17-h9 (20261225T134129Z, 134426Z): she had not got up after 6 s with no damage; what keeps her down is recorded.
+            downFight["lifeState"] = a.Descriptor.State.LifeState.ToString();
+            downFight["damageAfter"] = a.Damage;
+            downFight["nonLethalAfter"] = a.DamageNonLethal;
+            downFight["consciousAfter"] = a.Descriptor.State.IsConscious;
+            downFight["canMoveAfter"] = a.Descriptor.State.CanMove;
 
             // 8 · R50 (the lifecycle matrix's gap 3, WingHits.cs): a hit that knocks an airborne flyer out rolls no Fly check.
             var fallen = new JObject();

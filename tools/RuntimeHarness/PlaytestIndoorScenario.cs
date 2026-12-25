@@ -565,6 +565,13 @@ namespace KingmakerFlight.RuntimeHarness
                     else selectClick["notShown"] = "the flyer itself under the game's pointer";
                     yield return Seconds(.3f);
                 }
+                // s17-h9 (20261225T140658Z, 140917Z): the select click found the flyer under the game's pointer, yet Baron stayed
+                // selected; in turn-based combat the game's own unit click leaves selection alone and the acting turn's tick
+                // selects its unit. Whose turn it is at the click, and whether the game lets the flyer be controlled, recorded.
+                turnRow["turnUnitAtSelect"] = CurrentTurn?.Unit?.CharacterName;
+                turnRow["sameTurnAtSelect"] = ReferenceEquals(turn, CurrentTurn);
+                turnRow["directlyControllable"] = a.IsDirectlyControllable;
+                turnRow["pausedAtSelect"] = Game.Instance.IsPaused;
                 turnRow["selectedAtClick"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
                 turnRow["selectedName"] = string.Join(",", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName + (u == a ? " (the flyer)" : "")).ToArray());
                 turnRow["heldAtClick"] = product.OwnedAltitude(a);

@@ -247,7 +247,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && product.AimLegCount == 0 && clip.Failure == null;
             Check("direct reversal: " + (sample ?? "Flight outbound"), ok, row);
             product.SetDestinationControls(false);
-            if (ok) Outcome(a, "land");
+            if (ok) Outcome(a, "land", row, "landing");
             yield return Seconds(1f);
             row["landed"] = LandedState(a);
         }

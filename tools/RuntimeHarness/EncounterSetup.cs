@@ -265,14 +265,25 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private static IEnumerator SurpriseActionsSettle(UnitEntityData partyUnit, JObject record)
         {
-            JArray Ages() => new JArray(partyUnit.Group.Select(m => (object)Math.Round((Game.Instance.TimeController.GameTime - m.CombatState.LastSurpriseActionTime).TotalSeconds, 2)).ToArray());
-            bool Recent() => partyUnit.Group.Any(m => (Game.Instance.TimeController.GameTime - m.CombatState.LastSurpriseActionTime).TotalSeconds < 6.5);
+            // s17-h9 (20261225T133403Z, 133737Z): the game's test (CombatController's combat start) is the seconds part of the
+            // age, (GameTime - LastSurpriseActionTime).Seconds < 6, not its total. The fixture's age at the fight's start was
+            // 43260.4 s (721 min 0.4 s), seconds part 0, so the party was made Surprising with no recent action. Waited, over
+            // the game's controllable characters as the game takes them, until that part is clear of the window (at most 12 s).
+            JArray Ages() => new JArray(Game.Instance.Player.ControllableCharacters.Select(m => (object)Math.Round((Game.Instance.TimeController.GameTime - m.CombatState.LastSurpriseActionTime).TotalSeconds, 2)).ToArray());
+            JArray Parts() => new JArray(Game.Instance.Player.ControllableCharacters.Select(m => (object)(Game.Instance.TimeController.GameTime - m.CombatState.LastSurpriseActionTime).Seconds).ToArray());
+            bool Recent() => Game.Instance.Player.ControllableCharacters.Any(m =>
+            {
+                int part = (Game.Instance.TimeController.GameTime - m.CombatState.LastSurpriseActionTime).Seconds;
+                return part < 7 || part > 57;
+            });
             record["surpriseAgesBefore"] = Ages();
+            record["surprisePartsBefore"] = Parts();
             float waited = 0f;
-            for (; waited < 10f && Recent(); waited += .25f)
+            for (; waited < 12f && Recent(); waited += .25f)
                 yield return Seconds(.25f);
             record["surpriseWait"] = Math.Round(waited, 2);
             record["surpriseAgesAfter"] = Ages();
+            record["surprisePartsAfter"] = Parts();
         }
 
         /// <summary>The game's StartCombat action between one enemy and the party (memory both ways, awake, no ambush).</summary>
