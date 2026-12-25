@@ -212,7 +212,8 @@ What the blocks found, by cell:
   run. The lab now waits on the game's own expression.
 - **Indoor teleport: lab, fixed in `b02e3d8`** (see the corrected paragraph above).
 - **Teleport range (CotW): lab, fixed in `040e4c4`.** Shift on CotW still fails (R35, not taken up).
-- **Indoor arch turn: blocked after two attempts.** In `s17-h8` the select clicked Baron, another party member in front
+- **Indoor arch turn: blocked after two attempts.** It passed on Flight alone in `s17-h7` (20261225T105714Z) and failed
+  on both stacks after. In `s17-h8` the select clicked Baron, another party member in front
   of the flyer on screen. In `s17-h9` the click found the flyer under the game's pointer at the first try, yet Baron stayed
   selected. In turn-based combat the game's unit click leaves selection alone, and the acting turn selects its own unit
   every tick. The click's spend was -6.1 m (the remaining time grew), so the flyer's turn had most likely ended before
