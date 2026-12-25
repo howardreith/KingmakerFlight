@@ -278,12 +278,16 @@ namespace KingmakerFlight.RuntimeHarness
             });
             record["surpriseAgesBefore"] = Ages();
             record["surprisePartsBefore"] = Parts();
+            // s17-h10 (20261225T150004Z, 150343Z): the parts were clear (7) when the fight was started, yet the flyer was
+            // Surprising and acting: whether the fight had already begun during this wait is recorded.
+            record["inCombatBeforeWait"] = Game.Instance.Player.IsInCombat;
             float waited = 0f;
             for (; waited < 12f && Recent(); waited += .25f)
                 yield return Seconds(.25f);
             record["surpriseWait"] = Math.Round(waited, 2);
             record["surpriseAgesAfter"] = Ages();
             record["surprisePartsAfter"] = Parts();
+            record["inCombatAfterWait"] = Game.Instance.Player.IsInCombat;
         }
 
         /// <summary>The game's StartCombat action between one enemy and the party (memory both ways, awake, no ambush).</summary>

@@ -133,7 +133,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return clip.Record(.08f, 3, () => { TraceMove(); return false; });
             var old = a.Commands.Move;
             row["outboundLegs"] = product.AimLegCount;
-            row["outboundPlayer"] = old != null && old.CreatedByPlayer && old.IsRunning;
+            // s17-h10 (20261225T150741Z, 151114Z): the game starts a UnitMoveTo only on arrival, so IsRunning never held while the
+            // outbound walked (the product's own fault, fixed in 4e61576). A player's move under way: current and unfinished.
+            row["outboundPlayer"] = old != null && old.CreatedByPlayer && !old.IsFinished;
             row["outbound"] = (GroundOf(a) - home).To2D().magnitude;
             input.Ground = home;
             input.X -= 60;
