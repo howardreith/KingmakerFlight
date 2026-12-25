@@ -127,7 +127,11 @@ namespace KingmakerFlight.RuntimeHarness
             StartCombat(enemy, a);
             var wait = new JArray();
             record["combat"] = wait;
+            int refusalsBefore = (int?)product.Optional("AttackRefusals") ?? 0;
             yield return WaitForTurnBased(45f, wait);
+            // R48: attacks Flight's reach guard refused while the first round was starting (a refused surprise attack).
+            record["attackRefusals"] = ((int?)product.Optional("AttackRefusals") ?? 0) - refusalsBefore;
+            record["attackRefusalLog"] = new JArray(((product.Optional("AttackRefusalLog") as string[]) ?? new string[0]).Cast<object>().ToArray());
             TurnController turn = null;
             for (int round = 0; round < 4 && turn?.Unit != a; round++)
                 yield return FlyerTurn(a, turn, found => turn = found);

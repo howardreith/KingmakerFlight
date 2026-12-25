@@ -194,8 +194,27 @@ namespace KingmakerFlight.RuntimeHarness
             var reach = new JObject();
             record["reach"] = reach;
             float range = fact.Data.GetVisualDistance();
-            Vector3 edgePoint = GroundOf(a) + forward * Math.Max(1f, range - .15f);
-            edgePoint.y = FloorAt(edgePoint, GroundOf(a).y);
+            // Continuation 2 (R47): Call of the Wild's range (31.5 m) put the point straight ahead where the game's own hit test
+            // finds nothing (every pass). The first of eight headings whose point has a floor the game's pointer finds is used.
+            var headings = new JArray();
+            reach["headings"] = headings;
+            Vector3 edgePoint = GroundOf(a);
+            for (int h = 0; h < 8; h++)
+            {
+                float turnBy = 45f * ((h + 1) / 2) * (h % 2 == 0 ? 1f : -1f);
+                Vector3 candidate = GroundOf(a) + Quaternion.Euler(0f, turnBy, 0f) * forward * Math.Max(1f, range - .15f);
+                bool floor = Physics.Raycast(candidate + Vector3.up * 6f, Vector3.down, out RaycastHit below, 12f, NativeProbe.GroundMask);
+                candidate.y = floor ? below.point.y : FloorAt(candidate, GroundOf(a).y);
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(candidate);
+                yield return Frames(4);
+                Vector3 onScreen = Game.GetCamera().WorldToScreenPoint(candidate);
+                JObject sees = onScreen.z > 0f && Game.GetCamera().pixelRect.Contains(onScreen) ? PointerSees(onScreen) : null;
+                bool found = floor && sees?["object"]?.Type == JTokenType.String
+                    && Vector3.Distance(new Vector3((float)sees["hit"][0], (float)sees["hit"][1], (float)sees["hit"][2]), candidate) < .3f;
+                headings.Add(new JObject { ["turn"] = turnBy, ["floor"] = floor, ["sees"] = sees, ["found"] = found });
+                edgePoint = candidate;
+                if (found) break;
+            }
             float flatToEdge = (edgePoint - a.Position).To2D().magnitude;
             float expected = flatToEdge < range ? a.Position.y + Mathf.Sqrt(range * range - flatToEdge * flatToEdge) - edgePoint.y : float.PositiveInfinity;
             reach["range"] = range;
@@ -395,6 +414,7 @@ namespace KingmakerFlight.RuntimeHarness
             GamePointerAt(s.x, s.y);
             yield return Frames(3);
             row["underPointer"] = product.TeleportAimState;
+            row["floorReading"] = (string)product.Optional("TeleportFloorReading");
             // R47: what the game's own pointer sees there (it follows the cell's pointer).
             row["gamePointer"] = PointerSees(new Vector2(s.x, s.y));
             // Sprint 17 diagnostics for the frozen passes: indoors the aim read the world origin under the pointer (12 of 12

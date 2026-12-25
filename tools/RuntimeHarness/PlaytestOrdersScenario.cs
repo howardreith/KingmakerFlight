@@ -288,7 +288,9 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var first = new JObject();
             row["first"] = first;
-            yield return PlaytestRealTimeClick(a, GroundOf(a) + forward * 4f, first, input);
+            // s17-h7 (20261225T104607Z): a 4 m order had arrived by the turn's click, so the turn was given from rest (no roll,
+            // no refusal). The first order is 10 m.
+            yield return PlaytestRealTimeClick(a, GroundOf(a) + forward * 10f, first, input);
             for (float w = 0f; w < .6f; w += .05f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.05f); }
             int rolled = product.PilotCheckCounts[0];
             var second = new JObject();
@@ -315,6 +317,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
             second["drawnAllowed"] = product.AimAllowed;
             second["drawnLabel"] = product.AimLabel;
+            second["firstMoving"] = product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true;
             yield return PlaytestRealTimeClick(a, turnPoint, second, input);
             if ((int)second["committed"] == 0 && ((string)second["message"] ?? "").Contains("click again"))
             {

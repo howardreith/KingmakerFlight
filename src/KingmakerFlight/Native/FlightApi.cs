@@ -1697,6 +1697,9 @@ namespace KingmakerFlight.Native
 
         public static string TeleportAimState => FlightAim.TeleportAimState;
 
+        /// <summary>What the teleport aim's last floor reading under the pointer saw (diagnostics for native tests).</summary>
+        public static string TeleportFloorReading => FlightAim.TeleportFloorReading;
+
         public static int TeleportClicksPinned => FlightAim.TeleportClicksPinned;
 
         /// <summary>

@@ -114,8 +114,23 @@ namespace KingmakerFlight.RuntimeHarness
             else handler.OnClick(null, far, 0, false, false);
             input.Ctrl = false;
             float limit = Time.realtimeSinceStartup + 4f;
+            // R46 (s17-h7 20261225T102511Z: the game's outbound move was current but not started when the return was asked):
+            // each change of the move the flyer has, and why it is not the aim's moving owner, frame by frame.
+            var moveTrace = new JArray();
+            row["outboundMoves"] = moveTrace;
+            string lastMove = null;
+            void TraceMove()
+            {
+                var move = a.Commands.Move;
+                string now = move == null ? "none" : move.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(move)
+                    + (move.CreatedByPlayer ? " player" : "") + (move.IsStarted ? " started" : "") + (move.IsFinished ? " finished " + move.Result : "")
+                    + " | " + (string)product.Optional("MovingOwnerWhy");
+                if (now == lastMove || moveTrace.Count >= 40) return;
+                lastMove = now;
+                moveTrace.Add(new JObject { ["frame"] = Time.frameCount, ["moved"] = Math.Round((GroundOf(a) - home).To2D().magnitude, 3), ["move"] = now });
+            }
             while (Time.realtimeSinceStartup < limit && (GroundOf(a) - home).To2D().magnitude < 1.45f)
-                yield return clip.Record(.08f);
+                yield return clip.Record(.08f, 3, () => { TraceMove(); return false; });
             var old = a.Commands.Move;
             row["outboundLegs"] = product.AimLegCount;
             row["outboundPlayer"] = old != null && old.CreatedByPlayer && old.IsRunning;
@@ -130,7 +145,8 @@ namespace KingmakerFlight.RuntimeHarness
             // R46: how long the return's preview takes to allow an order once the pointer stops (frames and seconds).
             float stillAt = Time.realtimeSinceStartup;
             int stillFrame = Time.frameCount;
-            while (Time.realtimeSinceStartup < limit && !product.AimAllowed) yield return null;
+            while (Time.realtimeSinceStartup < limit && !product.AimAllowed) { TraceMove(); yield return null; }
+            TraceMove();
             row["returnAllowedAfter"] = new JObject { ["allowed"] = product.AimAllowed, ["frames"] = Time.frameCount - stillFrame, ["seconds"] = Time.realtimeSinceStartup - stillAt };
             yield return new WaitForEndOfFrame();
             ReadOrderOrigin(a, row);

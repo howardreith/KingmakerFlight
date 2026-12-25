@@ -134,7 +134,12 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 back = ObstacleAnalyzer.GetNearestNode(a.Position - toward.normalized * 6f).clampedPosition;
             int cancelChecks = (int?)product.Optional("ExitChecks") ?? 0;
             StartExit(exit, exitPoint);
-            yield return Seconds(1f);
+            // s17-h7 (20261225T111339Z): both flyers had landed by 1 s after the exit order. The cancel is given as soon as Flight
+            // has asked about the exit (at most 1 s).
+            float askedAfter = 0f;
+            for (; askedAfter < 1f && ((int?)product.Optional("ExitChecks") ?? 0) == cancelChecks; askedAfter += .05f) yield return Seconds(.05f);
+            yield return Frames(2);
+            cancelled["cancelAfter"] = askedAfter;
             cancelled["exitAsked"] = ((int?)product.Optional("ExitChecks") ?? 0) - cancelChecks;
             cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             Game.Instance.UI.SelectionManager.SelectAll();
@@ -146,13 +151,14 @@ namespace KingmakerFlight.RuntimeHarness
             // precondition (still converging in the air when cancelled) is named, not judged.
             JArray during = (JArray)cancelled["during"];
             bool convergingAloft = during[0].Type != JTokenType.Null && (!second || during[1].Type != JTokenType.Null);
-            CheckWhen(convergingAloft, "the flyers still airborne when the cancel is given (1 s after the exit order)",
+            CheckWhen(convergingAloft, "the flyers still airborne when the cancel is given (as Flight asks about the exit, at most 1 s after the order)",
                 "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
                 () => (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
             yield return Seconds(1f);
-            record["reclimbA"] = product.TrySetAltitude(a, 1.1f);
-            record["reclimbB"] = product.TrySetAltitude(b, .9f);
-            yield return Seconds(3f);
+            // s17-h7: after a landing the climb was refused ("the unit is not airborne"); a takeoff comes first.
+            yield return Reclimb(a, 1.1f, record, "reclimbA");
+            if (second) yield return Reclimb(b, .9f, record, "reclimbB");
+            yield return Seconds(1f);
 
             // 3 · The exit carried out: descents start while converging, everyone low when the area changes, then movement.
             var carried = new JObject();
@@ -402,6 +408,19 @@ namespace KingmakerFlight.RuntimeHarness
             ClickGroundHandler.MoveSelectedUnitsToPoint(point, ClickGroundHandler.GetDefaultDirection(exit.transform.position), false, true,
                 BlueprintRoot.Instance.Formations.MinSpaceFactor, true,
                 (unit, pos, speedLimit, orientation, delay, marker) => AreaTransitionController.RunUnitTransitionCommand(group, unit, pos, speedLimit));
+        }
+
+        // A takeoff where the flyer has landed, then a climb to the height, each waited for (up to 4 s).
+        private IEnumerator Reclimb(UnitEntityData u, float height, JObject record, string key)
+        {
+            if (!product.OwnedAltitude(u).HasValue)
+            {
+                var up = Outcome(u, "ascend");
+                record[key + "Takeoff"] = up?.Refusal ?? up?.Text;
+                for (float w = 0f; w < 4f && up != null && up.Accepted && !product.OwnedAltitude(u).HasValue; w += .1f) yield return Seconds(.1f);
+            }
+            record[key] = product.TrySetAltitude(u, height) ?? "ok";
+            for (float w = 0f; w < 4f && !ReachedStep(u, height); w += .1f) yield return Seconds(.1f);
         }
     }
 }

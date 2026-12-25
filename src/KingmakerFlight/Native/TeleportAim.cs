@@ -92,11 +92,17 @@ namespace KingmakerFlight.Native
             teleportGuide.Show(point, height, Legal);
         }
 
+        /// <summary>Continuation 2 (the lab): what the last floor reading under the pointer saw (indoors the aim named the world
+        /// origin in every pass).</summary>
+        internal static string TeleportFloorReading { get; private set; }
+
         // The game's own reading of the point under the pointer in ability targeting (a character there: its position).
         private static Vector3? TeleportFloorAt(Vector2 pointer)
         {
             if (Game.Instance?.ClickEventsController == null || Game.GetCamera() == null) return null;
             Game.Instance.ClickEventsController.SelectClickObject(pointer, out GameObject hit, out Vector3 at, out var handler);
+            TeleportFloorReading = "pointer " + pointer.ToString("F0") + " hit " + (hit != null ? hit.name : "none") + " at " + at.ToString("F2")
+                + " handler " + (handler?.GetType().Name ?? "none") + " frame " + Time.frameCount;
             if (!(handler is ClickWithSelectedAbilityHandler)) return null;
             UnitEntityView unit = hit != null ? hit.GetComponent<UnitEntityView>() : null;
             if (unit != null && unit.EntityData != null && unit.EntityData.IsInGame && !unit.EntityData.Destroyed) return unit.EntityData.Position;

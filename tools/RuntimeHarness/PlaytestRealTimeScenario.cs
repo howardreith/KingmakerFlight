@@ -454,15 +454,35 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(3);
                 row["gatesUnderCtrl"] = (string)product.Optional("MouseGates");
                 float pixels = (5f + 60f * rise) * Screen.height / 1080f;
+                // s17-h7: in 4 of 7 runs the Ctrl pin was gone by the release (no target change) and the click started a new aim
+                // 7 m away. The aim each frame under Ctrl and just after: its target, plan, point and the flyer's distance to it.
+                var underCtrl = new JArray();
+                row["underCtrl"] = underCtrl;
+                string lastAim = null;
+                void TraceAim()
+                {
+                    object state = product.Assembly.GetType("KingmakerFlight.Native.FlightAim")
+                        .GetField("aim", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                    object Read(string name) => state?.GetType().GetField(name)?.GetValue(state);
+                    object plan = Read("Destination");
+                    object Flag(string name) => plan?.GetType().GetProperty(name)?.GetValue(plan, null);
+                    Vector3? aimPoint = state == null ? (Vector3?)null : (Vector3)Read("DestinationPoint");
+                    string now = state == null ? "no aim" : "target " + product.AimTarget?.ToString("0.00") + " pinned " + Flag("Pinned") + " explicit " + Flag("Explicit")
+                        + " point " + (aimPoint.HasValue ? Math.Round((aimPoint.Value - a.Position).To2D().magnitude, 2).ToString() : "-") + " m | " + (string)product.Optional("MouseGates");
+                    if (now == lastAim || underCtrl.Count >= 30) return;
+                    lastAim = now;
+                    underCtrl.Add(new JObject { ["frame"] = Time.frameCount, ["ctrl"] = input.Ctrl, ["y"] = Math.Round(input.Y, 1), ["aim"] = now });
+                }
                 for (float moved = 0f; moved < pixels; moved += 8f)
                 {
                     input.Y += Math.Min(8f, pixels - moved);
                     yield return null;
+                    TraceAim();
                 }
-                yield return Frames(4);
+                for (int f = 0; f < 4; f++) { yield return null; TraceAim(); }
                 row["aimTarget"] = product.AimTarget;
                 input.Ctrl = false;
-                yield return Frames(3);
+                for (int f = 0; f < 3; f++) { yield return null; TraceAim(); }
             }
             int committed = product.AimOrdersCommitted;
             Game.Instance.IsPaused = false;

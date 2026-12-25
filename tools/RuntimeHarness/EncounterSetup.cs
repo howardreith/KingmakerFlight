@@ -267,8 +267,22 @@ namespace KingmakerFlight.RuntimeHarness
         private static IEnumerator WaitForTurnBased(float timeout, JArray diagnostics)
         {
             float next = 0f, holding = 0f;
+            // R48: every change of a combatant's commands in the first 10 s, frame by frame (a surprise round's command that
+            // ends before its turn).
+            var commandsSeen = new Dictionary<string, string>();
             for (float waited = 0f; waited < timeout && !TurnBasedReady(); waited += Time.unscaledDeltaTime)
             {
+                if (diagnostics != null && waited < 10f)
+                    foreach (UnitEntityData u in Game.Instance.State.Units.Where(u => u != null && (u.IsInCombat || u.IsPlayerFaction)).Take(10))
+                    {
+                        string commands = string.Join(", ", u.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsStarted ? " started" : "")
+                            + (c.IsFinished ? " finished " + c.Result : "") + (c.TargetUnit != null ? " at " + c.TargetUnit.CharacterName : "")).ToArray());
+                        string key = u.UniqueId;
+                        if (commandsSeen.TryGetValue(key, out string seen) && seen == commands) continue;
+                        commandsSeen[key] = commands;
+                        if (seen == null && commands.Length == 0) continue;
+                        diagnostics.Add(new JObject { ["t"] = Math.Round(waited, 3), ["frame"] = Time.frameCount, ["unit"] = u.CharacterName, ["inCombat"] = u.IsInCombat, ["commands"] = commands });
+                    }
                 if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
                 // Pro review R22: the console interface's combat start window holds the first turn (WaitingForUI) until its
                 // button closes it; held for 5 s, it is closed as its button closes it (its view model's Close).
@@ -303,6 +317,8 @@ namespace KingmakerFlight.RuntimeHarness
                         // Continuation 2 (Pro review R48): the controller's own simple fields, and each unit in combat with its
                         // commands, whether its agent is moving and Flight's height (a first round that never begins).
                         ["controller"] = ControllerFields(controller),
+                        ["next"] = NextUnitName(controller),
+                        ["order"] = TurnOrder(controller),
                         ["units"] = new JArray(Game.Instance.State.Units.Where(u => u != null && u.IsInCombat).Take(8).Select(u => new JObject
                         {
                             ["name"] = u.CharacterName,
@@ -316,6 +332,46 @@ namespace KingmakerFlight.RuntimeHarness
 
                 yield return null;
             }
+        }
+
+        // The unit the turn-based controller chose to act next (its private m_NextUnit), by name.
+        private static string NextUnitName(CombatController controller)
+        {
+            if (controller == null) return null;
+            var field = typeof(CombatController).GetField("m_NextUnit", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            return (field?.GetValue(controller) as UnitEntityData)?.CharacterName;
+        }
+
+        // The controller's turn order as it judges it: each unit's surprise flags, its time to its next turn, whether it is
+        // the party's enemy and visible to the player (the tests its next-unit choice skips on).
+        private static JArray TurnOrder(CombatController controller)
+        {
+            var rows = new JArray();
+            if (controller == null) return rows;
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            var units = typeof(CombatController).GetField("m_Units", flags)?.GetValue(controller) as System.Collections.IEnumerable;
+            if (units == null) return rows;
+            var acting = typeof(CombatController.TBUnitInfo).GetField("ActingInSurpriseRound", flags);
+            foreach (CombatController.TBUnitInfo info in units)
+            {
+                UnitEntityData u = info?.Unit;
+                if (u == null) continue;
+                rows.Add(new JObject
+                {
+                    ["name"] = u.CharacterName,
+                    ["surprising"] = info.Surprising,
+                    ["surprised"] = info.Surprised,
+                    ["acting"] = acting?.GetValue(info) as bool?,
+                    ["offensive"] = u.HasOffensiveCommand(),
+                    ["toNextTurn"] = Math.Round(u.GetTimeToNextTurn(), 2),
+                    ["initiative"] = Math.Round(u.CombatState.Cooldown.Initiative, 2),
+                    ["enemy"] = Game.Instance.Player.Group.IsEnemy(u),
+                    ["visible"] = u.IsVisibleForPlayer,
+                    ["party"] = u.IsPlayerFaction,
+                    ["faction"] = u.Descriptor.Faction?.name,
+                });
+            }
+            return rows;
         }
 
         // The turn-based controller's fields of simple types, by name (diagnostics).

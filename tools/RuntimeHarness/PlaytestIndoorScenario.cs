@@ -546,7 +546,13 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     var selectClick = new JObject();
                     turnRow["playerSelect"] = selectClick;
-                    if (UnitOnScreen(a, out Vector2 flyerAt)) yield return PlayerClickAt(flyerAt, .3f, selectClick);
+                    // s17-h7 (20261225T105930Z): the flyer was off screen; the camera is brought to it first, as a player does.
+                    if (!UnitOnScreen(a, out Vector2 flyerAt))
+                    {
+                        Focus(a);
+                        yield return Seconds(.4f);
+                    }
+                    if (UnitOnScreen(a, out flyerAt)) yield return PlayerClickAt(flyerAt, .3f, selectClick);
                     else selectClick["notShown"] = "the flyer on screen";
                     yield return Seconds(.3f);
                 }
@@ -560,6 +566,14 @@ namespace KingmakerFlight.RuntimeHarness
                 var orderClick = new JObject();
                 turnRow["playerClick"] = orderClick;
                 Vector3 southScreen = camera.WorldToScreenPoint(South);
+                if (!(southScreen.z > 0f && camera.pixelRect.Contains(southScreen)))
+                {
+                    // The camera between the flyer and the order's point, as a player scrolls to click it.
+                    Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(Vector3.Lerp(GroundOf(a), South, .5f));
+                    yield return Seconds(.4f);
+                    southScreen = camera.WorldToScreenPoint(South);
+                    orderClick["scrolled"] = true;
+                }
                 if (southScreen.z > 0f && camera.pixelRect.Contains(southScreen)) yield return PlayerClickAt(southScreen, .3f, orderClick);
                 else
                 {

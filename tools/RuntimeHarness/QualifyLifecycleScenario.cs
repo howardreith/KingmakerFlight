@@ -175,10 +175,9 @@ namespace KingmakerFlight.RuntimeHarness
             a.Descriptor.Damage = 0;
             yield return Seconds(1f);
             down["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.CanMove;
-            // Judged only once the character was down: the frozen passes never saw the damage take within a frame.
-            CheckWhen((bool?)down["knockedOut"] == true, "the character unconscious within 1.5 s of the damage",
-                "lifecycle unconscious: a character falling unconscious during the course's walk ends the course; no walk is ordered again",
-                () => (string)down["stepAtEvent"] == "walking" && (float)down["movedAfter"] < .3f && (int)down["droppedDelta"] == 1, down);
+            // Continuation 2: out of combat the game keeps the character at 1 hit point (every pass and block), so this knock-out
+            // never happens; it is recorded, not judged. Cell 7 is the knock-out, in combat.
+            record["unconsciousOutOfCombat"] = down;
 
             // 7 · Continuation 2 (Pro review R48): the knock-out reached in combat, with a real hit (out of combat the game keeps
             // the character at 1 hit point). Real-time combat with a passive enemy is under way before the course is given, so
@@ -197,6 +196,18 @@ namespace KingmakerFlight.RuntimeHarness
             var fallen = new JObject();
             record["fallenWingHit"] = fallen;
             bool pilotBefore = product.PilotEnabled;
+            // s17-h7: the fight of cell 7 had ended by here; a new one is started.
+            fallen["inCombatBefore"] = Game.Instance.Player.IsInCombat;
+            if (foe != null && !Game.Instance.Player.IsInCombat)
+            {
+                yield return EndCombatHere(foe);
+                foe = null;
+            }
+            if (foe == null)
+            {
+                yield return StartFight(a, common, fallen, e => foe = e);
+                yield return Seconds(1f);
+            }
             if (foe != null && Game.Instance.Player.IsInCombat)
             {
                 product.SetPilot(true);
@@ -224,12 +235,25 @@ namespace KingmakerFlight.RuntimeHarness
                 () => (float)downFight["movedAfter"] < .3f && (int)downFight["droppedDelta"] == 1, downFight);
         }
 
-        // R48: the enemy's own damage rule, enough to take the character below zero (unconscious, not dead).
+        // R48: the enemy's own damage rule, enough to take the character below zero (unconscious, not dead). The game scales
+        // an enemy's damage (s17-h7 20261225T104008Z: 418 dealt, 334 taken), so the hit is repeated, sized by what the last
+        // one took, up to three times.
         private IEnumerator RealHit(UnitEntityData a, UnitEntityData foe, JObject row)
         {
             int hp = a.HPLeft;
             row["hitPointsBefore"] = hp;
-            Rulebook.Trigger(new RuleDealDamage(foe, a, new DamageBundle(new PhysicalDamage(new DiceFormula(hp + 2, DiceType.One), PhysicalDamageForm.Bludgeoning))));
+            var hits = new JArray();
+            row["hits"] = hits;
+            float taken = 1f;
+            for (int i = 0; i < 3 && a.HPLeft > 0 && a.Descriptor.State.IsConscious; i++)
+            {
+                int before = a.HPLeft, dice = Mathf.CeilToInt((before + 2) / taken);
+                Rulebook.Trigger(new RuleDealDamage(foe, a, new DamageBundle(new PhysicalDamage(new DiceFormula(dice, DiceType.One), PhysicalDamageForm.Bludgeoning))));
+                int took = before - a.HPLeft;
+                hits.Add(new JObject { ["dealt"] = dice, ["took"] = took });
+                if (took > 0) taken = Math.Max(.1f, (float)took / dice);
+                yield return null;
+            }
             float limit = Time.realtimeSinceStartup + 1.5f;
             do yield return null;
             while (Time.realtimeSinceStartup < limit && a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove);
