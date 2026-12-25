@@ -5,6 +5,7 @@ using System.Linq;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
@@ -61,6 +62,10 @@ namespace KingmakerFlight.RuntimeHarness
             record["diceInstalled"] = ForcedDice.Install(harmony);
             ForcedDice.Always = 20;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
+            // R48: the offensive actions the game counts, from here to the first turn.
+            var offensive = new OffensiveActionLog();
+            EventBus.Subscribe(offensive);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("offensive action log", () => EventBus.Unsubscribe(offensive)));
             record["pilotSwitch"] = product.SetPilot(passagePilot);
             product.SetDestinationControls(true);
             StartDestinationInput();
@@ -124,6 +129,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!busy) break;
                 yield return Seconds(.25f);
             }
+            yield return SurpriseActionsSettle(a, record);
+            record["offensiveActions"] = new JArray(offensive.Rows.ToArray());
             StartCombat(enemy, a);
             var wait = new JArray();
             record["combat"] = wait;
@@ -132,6 +139,7 @@ namespace KingmakerFlight.RuntimeHarness
             // R48: attacks Flight's reach guard refused while the first round was starting (a refused surprise attack).
             record["attackRefusals"] = ((int?)product.Optional("AttackRefusals") ?? 0) - refusalsBefore;
             record["attackRefusalLog"] = new JArray(((product.Optional("AttackRefusalLog") as string[]) ?? new string[0]).Cast<object>().ToArray());
+            record["offensiveActionsToTurn"] = new JArray(offensive.Rows.ToArray());
             TurnController turn = null;
             for (int round = 0; round < 4 && turn?.Unit != a; round++)
                 yield return FlyerTurn(a, turn, found => turn = found);

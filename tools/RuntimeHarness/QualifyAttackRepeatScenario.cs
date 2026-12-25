@@ -141,13 +141,18 @@ namespace KingmakerFlight.RuntimeHarness
             var grounded = new JArray();
             record["grounded"] = grounded;
             int groundCast = 0, groundShown = 0;
-            Outcome(a, "land", record, "landing");
-            yield return Seconds(2f);
             for (int i = 0; i < directions.Length; i++)
             {
                 var row = new JObject { ["i"] = i };
                 grounded.Add(row);
                 yield return FlyerTurn(a, turn, found => turn = found);
+                // s17-h8 (20261225T124246Z): the landing was asked outside the caster's own turn and refused ("altitude changes
+                // only on this character's own turn"), so no grounded click was shown. Asked on its turn, and waited for.
+                if (turn?.Unit == a && ReferenceEquals(turn, CurrentTurn) && product.OwnedAltitude(a).HasValue)
+                {
+                    Outcome(a, "land", record, "landing");
+                    for (float waited = 0f; waited < 3f && product.OwnedAltitude(a).HasValue; waited += .2f) yield return Seconds(.2f);
+                }
                 if (turn?.Unit != a || !ReferenceEquals(turn, CurrentTurn) || product.OwnedAltitude(a).HasValue)
                 {
                     row["notShown"] = "the caster's own turn on the ground did not start";
@@ -205,6 +210,10 @@ namespace KingmakerFlight.RuntimeHarness
                     Select(a);
                     if (airborne)
                     {
+                        // s17-h8 (20261225T124246Z): the climb to 3 m is a steep climb with a Fly check; a failed check locked steep
+                        // climbs for the turn and no click at 3 m was shown. The die is fixed at 20 for the climb only.
+                        bool dice = height > 1f && ForcedDice.Install(harmony);
+                        if (dice) ForcedDice.Always = 20;
                         yield return CombatPosition(a, turn, home, height);
                         // A climb of 2.5 m takes longer than CombatPosition waits: asked again and waited for, up to 4 s.
                         for (float waited = 0f; waited < 4f && !ReachedStep(a, height); waited += .2f)
@@ -212,6 +221,8 @@ namespace KingmakerFlight.RuntimeHarness
                             if (waited == 0f) row["heightOrder"] = product.TrySetAltitude(a, height) ?? "ok";
                             yield return Seconds(.2f);
                         }
+                        // Left installed with no value set (the game's own roll); the scenario's teardown unpatches it.
+                        if (dice) ForcedDice.Always = null;
                         SetRemainingMetres(a, turn, 12f);
                         yield return Seconds(.3f);
                     }

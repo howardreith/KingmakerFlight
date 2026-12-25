@@ -380,12 +380,19 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(4);
             var handler = Game.Instance.SelectedAbilityHandler;
             int lowered = (int?)product.Optional("RelocationsLowered") ?? 0, casts = counter.Casts;
+            // s17-h8 (20261225T122949Z): the scenario's aim injector was still running with no destination, so it gave Flight
+            // a floor point of (0, 0, 0) every frame and the teleport aim named the origin. Paused for the cell: the pointer is
+            // the game's (raw input) and the floor point is the game's reading under it.
+            bool injecting = AimInjector.Running;
+            AimInjector.Running = false;
+            yield return Frames(2);
             handler.SetAbility(doorFact.Data);
             yield return RawTeleportPin(target.Value, 240f, ceiling);
             float pin = PinHeight((string)ceiling["pinnedState"]) ?? -1f;
             ceiling["clicked"] = RawTeleportClick(handler, ceiling);
             yield return Frames(2);
             product.ClearRawInput();
+            AimInjector.Running = injecting;
             for (float w = 0f; w < 6f && counter.Casts == casts; w += .1f) yield return Seconds(.1f);
             yield return Seconds(2f);
             ceiling["pin"] = pin;
@@ -552,8 +559,10 @@ namespace KingmakerFlight.RuntimeHarness
                         Focus(a);
                         yield return Seconds(.4f);
                     }
-                    if (UnitOnScreen(a, out flyerAt)) yield return PlayerClickAt(flyerAt, .3f, selectClick);
-                    else selectClick["notShown"] = "the flyer on screen";
+                    var tries = new JArray();
+                    selectClick["tries"] = tries;
+                    if (UnitUnderPointer(a, out flyerAt, tries)) yield return PlayerClickAt(flyerAt, .3f, selectClick);
+                    else selectClick["notShown"] = "the flyer itself under the game's pointer";
                     yield return Seconds(.3f);
                 }
                 turnRow["selectedAtClick"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;

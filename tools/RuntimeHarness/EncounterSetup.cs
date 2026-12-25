@@ -233,6 +233,48 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        /// <summary>
+        /// Every offensive action the game counts (an attack roll on an enemy or a neutral, an ability effect tried on one):
+        /// who on whom, when, and whether the actor was in combat. The game opens a surprise round for a party whose member
+        /// made one out of combat in the last 6 s of game time (R48).
+        /// </summary>
+        private sealed class OffensiveActionLog : IUnitMakeOffensiveActionGlobalHandler
+        {
+            public readonly JArray Rows = new JArray();
+
+            public void HandleUnitMakeOffensiveAction(UnitEntityData unit, UnitEntityData target)
+            {
+                if (Rows.Count >= 40) return;
+                Rows.Add(new JObject
+                {
+                    ["gameTime"] = Math.Round(Game.Instance.TimeController.GameTime.TotalSeconds, 2),
+                    ["frame"] = Time.frameCount,
+                    ["unit"] = unit?.CharacterName,
+                    ["target"] = target?.CharacterName,
+                    ["targetFaction"] = target?.Descriptor.Faction?.name,
+                    ["unitInCombat"] = unit?.IsInCombat,
+                });
+            }
+        }
+
+        /// <summary>
+        /// R48: the game opens a surprise round for a party whose member made an offensive action out of combat in the last
+        /// 6 s of game time, and when that member then has no offensive command its controller skips it and hands the round
+        /// to a surprised unit, whose turn never comes. Before combat starts, the party's last such action is waited out (up
+        /// to 10 s); nothing in the game is changed. The ages before and after are recorded.
+        /// </summary>
+        private static IEnumerator SurpriseActionsSettle(UnitEntityData partyUnit, JObject record)
+        {
+            JArray Ages() => new JArray(partyUnit.Group.Select(m => (object)Math.Round((Game.Instance.TimeController.GameTime - m.CombatState.LastSurpriseActionTime).TotalSeconds, 2)).ToArray());
+            bool Recent() => partyUnit.Group.Any(m => (Game.Instance.TimeController.GameTime - m.CombatState.LastSurpriseActionTime).TotalSeconds < 6.5);
+            record["surpriseAgesBefore"] = Ages();
+            float waited = 0f;
+            for (; waited < 10f && Recent(); waited += .25f)
+                yield return Seconds(.25f);
+            record["surpriseWait"] = Math.Round(waited, 2);
+            record["surpriseAgesAfter"] = Ages();
+        }
+
         /// <summary>The game's StartCombat action between one enemy and the party (memory both ways, awake, no ambush).</summary>
         private static void StartCombat(UnitEntityData enemy, UnitEntityData partyUnit)
         {

@@ -10,6 +10,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UI.Log;
 using Kingmaker.UI.SettingsUI;
+using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
@@ -291,11 +292,23 @@ namespace KingmakerFlight.RuntimeHarness
             // s17-h7 (20261225T104607Z): a 4 m order had arrived by the turn's click, so the turn was given from rest (no roll,
             // no refusal). The first order is 10 m.
             yield return PlaytestRealTimeClick(a, GroundOf(a) + forward * 10f, first, input);
+            Vector3 moving = GroundOf(a);
             for (float w = 0f; w < .6f; w += .05f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.05f); }
             int rolled = product.PilotCheckCounts[0];
             var second = new JObject();
             row["second"] = second;
             Vector3 at = GroundOf(a);
+            // s17-h8 (20261225T121831Z): the first order's route bent (three points), so a turn aimed from `forward` was within
+            // 45 degrees of the flyer's real heading and took no roll. The turn is aimed from the heading measured over the
+            // 0.6 s (`forward` if it moved under 0.2 m).
+            Vector3 heading = (at - moving).To2D().To3D();
+            second["headingMoved"] = heading.magnitude;
+            second["headingOff"] = heading.magnitude < .2f ? 0f : Vector3.Angle(heading, forward);
+            if (heading.magnitude >= .2f)
+            {
+                forward = heading.normalized;
+                right = Vector3.Cross(Vector3.up, forward);
+            }
             // S17 (s17-b 20261224T093242Z): the click came while the preview was still finding its route, and an order with a
             // check asks for one more click. The pointer rests on the turn until the preview has decided (as a player sees
             // it), the preview's own refusal is what the player reads, and a "click again" is answered once.

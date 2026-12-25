@@ -189,8 +189,12 @@ namespace KingmakerFlight.RuntimeHarness
             downFight["inCombatBefore"] = Game.Instance.Player.IsInCombat;
             if (foe != null) yield return Cell("unconsciousInCombat", "walking", () => RealHit(a, foe, downFight), 3f, downFight);
             a.Descriptor.Damage = 0;
-            yield return Seconds(1f);
-            downFight["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.CanMove;
+            // s17-h8: 1 s was not enough for her to get up (cell 8 then found no fight): waited for, up to 6 s.
+            float up = 0f;
+            for (; up < 6f && !(a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove); up += .25f)
+                yield return Seconds(.25f);
+            downFight["recovered"] = !a.Descriptor.State.IsDead && a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove;
+            downFight["recoverySeconds"] = up;
 
             // 8 · R50 (the lifecycle matrix's gap 3, WingHits.cs): a hit that knocks an airborne flyer out rolls no Fly check.
             var fallen = new JObject();
@@ -206,7 +210,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (foe == null)
             {
                 yield return StartFight(a, common, fallen, e => foe = e);
-                yield return Seconds(1f);
+                // The party joins the fight within a few ticks (s17-h8: not after one frame and one second): up to 3 s.
+                float joined = 0f;
+                for (; joined < 3f && foe != null && !Game.Instance.Player.IsInCombat; joined += .25f)
+                    yield return Seconds(.25f);
+                fallen["inCombatAfterStart"] = Game.Instance.Player.IsInCombat;
+                fallen["joinSeconds"] = joined;
             }
             if (foe != null && Game.Instance.Player.IsInCombat)
             {

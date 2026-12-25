@@ -53,6 +53,30 @@ namespace KingmakerFlight.RuntimeHarness
             return screen.z > 0f && Game.GetCamera().pixelRect.Contains(at);
         }
 
+        // s17-h8 (20261225T122949Z, 123208Z): the screen point of the flyer's body was over another party member, so a player's
+        // select picked him. A screen point on the unit's body where the game's own hit test finds the unit itself: the body's
+        // centre, then points up, down and to either side of it (each try recorded).
+        private static bool UnitUnderPointer(UnitEntityData unit, out Vector2 at, JArray tries)
+        {
+            at = Vector2.zero;
+            if (unit?.View == null) return false;
+            Collider body = unit.View.GetComponentInChildren<Collider>();
+            Vector3 centre = body != null ? body.bounds.center : unit.Position + Vector3.up;
+            float h = body != null ? Mathf.Max(.2f, body.bounds.extents.y * .6f) : .5f, w = body != null ? Mathf.Max(.1f, body.bounds.extents.x * .5f) : .2f;
+            Camera camera = Game.GetCamera();
+            Vector3 side = camera.transform.right;
+            foreach (Vector3 world in new[] { centre, centre + Vector3.up * h, centre - Vector3.up * h, centre + side * w, centre - side * w, centre + Vector3.up * h + side * w, centre + Vector3.up * h - side * w })
+            {
+                Vector3 screen = camera.WorldToScreenPoint(world);
+                if (!(screen.z > 0f && camera.pixelRect.Contains(screen))) { tries?.Add("off screen"); continue; }
+                Game.Instance.ClickEventsController.SelectClickObject(screen, out GameObject hit, out Vector3 point, out var handler);
+                var seen = hit != null ? hit.GetComponentInParent<Kingmaker.View.UnitEntityView>() : null;
+                tries?.Add((hit != null ? hit.name : "none") + (seen != null ? " (" + seen.EntityData?.CharacterName + ")" : ""));
+                if (seen != null && seen == unit.View) { at = screen; return true; }
+            }
+            return false;
+        }
+
         // What the game's pointer sees at a screen point: the object and handler its own hit test finds, and its world position.
         private static JObject PointerSees(Vector2 at)
         {
