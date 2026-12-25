@@ -529,14 +529,32 @@ namespace KingmakerFlight.RuntimeHarness
                     Select(a);
                     yield return Seconds(.25f);
                 }
+                // R47: still not the flyer alone, it is selected as a player selects it: the game's own pointer clicks it.
+                if (!(Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a))
+                {
+                    var selectClick = new JObject();
+                    turnRow["playerSelect"] = selectClick;
+                    if (UnitOnScreen(a, out Vector2 flyerAt)) yield return PlayerClickAt(flyerAt, .3f, selectClick);
+                    else selectClick["notShown"] = "the flyer on screen";
+                    yield return Seconds(.3f);
+                }
                 turnRow["selectedAtClick"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
                 turnRow["selectedName"] = string.Join(",", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName + (u == a ? " (the flyer)" : "")).ToArray());
                 turnRow["heldAtClick"] = product.OwnedAltitude(a);
                 turnRow["eventsBeforeClick"] = new JArray(((string[])product.RecentEvents() ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
                 // S17 (s17-e 20261224T134156Z, 135326Z): this click threw a NullReferenceException inside the patched
                 // handler. The exception and the last gate Flight's prefix reached are recorded and the cell goes on.
-                try { Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false); }
-                catch (Exception exception) { turnRow["clickThrew"] = exception.GetType().Name + ": " + exception.Message; }
+                // R47: the order is clicked as a player clicks it, through the game's own pointer (hovered, pressed, released).
+                var orderClick = new JObject();
+                turnRow["playerClick"] = orderClick;
+                Vector3 southScreen = camera.WorldToScreenPoint(South);
+                if (southScreen.z > 0f && camera.pixelRect.Contains(southScreen)) yield return PlayerClickAt(southScreen, .3f, orderClick);
+                else
+                {
+                    orderClick["offScreen"] = true;
+                    try { Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false); }
+                    catch (Exception exception) { turnRow["clickThrew"] = exception.GetType().Name + ": " + exception.Message; }
+                }
                 // S17 (s17-b 20261224T094238Z): who took the click (Flight's order or the game's own move) and why.
                 turnRow["groundClick"] = (string)product.Optional("LastGroundClick");
                 turnRow["groundClickErrors"] = (int?)product.Optional("GroundClickErrors");

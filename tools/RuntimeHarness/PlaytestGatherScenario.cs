@@ -341,7 +341,8 @@ namespace KingmakerFlight.RuntimeHarness
             int landings = (int?)product.Optional("ExitLandings") ?? 0;
             var samples = new JArray();
             carried["samples"] = samples;
-            StartExit(exit, exitPoint);
+            // R47: the exit clicked as a player clicks it, through the game's own pointer, where the pointer finds it.
+            yield return StartExitAsPlayer(exit, exitPoint, carried);
             float lowWhileFar = -1f;
             bool walkKept = true;
             for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
@@ -368,6 +369,28 @@ namespace KingmakerFlight.RuntimeHarness
             Check("gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
                 (int)carried["descents"] >= 2 && lowWhileFar > 0f && walkKept && (bool)carried["changedArea"], carried);
             evidence.WriteJson("gather-open", record);
+        }
+
+        // R47: the whole party selected and the exit clicked through the game's own pointer, as a player does; where the game's
+        // hit test does not find the exit under the pointer, the scripted start below, and why.
+        private IEnumerator StartExitAsPlayer(AreaTransition exit, Vector3 point, JObject row)
+        {
+            Game.Instance.UI.SelectionManager.SelectAll();
+            Camera camera = Game.GetCamera();
+            Vector3 screen = camera.WorldToScreenPoint(exit.transform.position);
+            bool onScreen = screen.z > 0f && camera.pixelRect.Contains(screen);
+            JObject sees = onScreen ? PointerSees(screen) : null;
+            row["exitPointer"] = sees;
+            if (onScreen && ((string)sees["handler"] ?? "").IndexOf("Transition", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                row["exitClick"] = "player";
+                yield return PlayerClickAt(screen, .3f, row);
+            }
+            else
+            {
+                row["exitClick"] = "scripted: " + (onScreen ? "the pointer finds " + ((string)sees["handler"] ?? "nothing") + " there" : "the exit off screen");
+                StartExit(exit, point);
+            }
         }
 
         // The exit as the game's overtip starts it: a group command and a transition move for each member.

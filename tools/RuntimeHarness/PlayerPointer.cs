@@ -21,6 +21,12 @@ namespace KingmakerFlight.RuntimeHarness
         // The game's pointer and Flight's sample, scripted together for the rest of the scenario.
         private DestinationSample PlayerPointer()
         {
+            // A cell that already injects Flight's sample keeps its own: the game's pointer is scripted on it.
+            if (AimInjector.Destination != null && !ReferenceEquals(AimInjector.Destination, playerInput))
+            {
+                ListenForPointerTicks();
+                return AimInjector.Destination;
+            }
             if (playerInput == null)
             {
                 ListenForPointerTicks();
