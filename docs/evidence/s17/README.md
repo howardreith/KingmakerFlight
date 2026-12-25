@@ -188,6 +188,7 @@ launch failed in any block. These readings change no status in "Status by owner 
 | `s17-h7` | `c94df36` | 24 | 20261225T093649Z · 20261225T111524Z |
 | `s17-h8` | `040e4c4` | 22 | 20261225T114731Z · 20261225T125718Z |
 | `s17-h9` | `b02e3d8` | 14 | 20261225T133403Z · 20261225T142605Z |
+| `s17-h10` | `459791a` | 4 | 20261225T150004Z · 20261225T151114Z |
 
 What the blocks found, by cell:
 
@@ -204,12 +205,15 @@ What the blocks found, by cell:
   caster on the ground) casts 4 of 5, the walker's 4 (`s17-h9`). The 3 m control is blocked after two attempts: this
   caster's Fly is -3, so the vertical climb's DC 20 is out of reach of any d20 (20 - 3 = 17), and the control's rows
   shared one turn, so one failed climb refused all five.
-- **Tavern turn-based start (R48): a game behaviour, the lab fixed in `459791a`.** The game opened a surprise round
+- **Tavern turn-based start (R48): a game behaviour; blocked.** The game opened a surprise round
   for the flyer and skipped her because she had no attack queued. It handed the round to the surprised kobold, whose
   turn never comes. The game's combat start makes the party Surprising when the seconds part of the age of a member's
   last out-of-combat offensive action, `(GameTime - LastSurpriseActionTime).Seconds`, is under 6. It reads the seconds
   part (0 to 59), not the total. The fixture's age at the fight was 43260.4 s (721 min 0.4 s), seconds part 0, in every
-  run. The lab now waits on the game's own expression.
+  run. The lab then waited on the game's own expression (`459791a`). In `s17-h10` the seconds part was 7 when the
+  lab started the fight, yet the flyer was still Surprising and acting. The party already read in combat at the first
+  sample, so the fight most likely began during the wait. Blocked after two attempts; combat state around the wait is
+  recorded from `f5477ae`. Item 9's turn-based sill has no reading while this holds.
 - **Indoor teleport: lab, fixed in `b02e3d8`** (see the corrected paragraph above).
 - **Teleport range (CotW): lab, fixed in `040e4c4`.** Shift on CotW still fails (R35, not taken up).
 - **Indoor arch turn: blocked after two attempts.** It passed on Flight alone in `s17-h7` (20261225T105714Z) and failed
@@ -224,7 +228,8 @@ What the blocks found, by cell:
   Afterwards she had not got up 6 s after her damage was cleared, so no party member could join the new fight. Her life
   state and damage are recorded from `459791a`.
 - **Direct turn take:** the first run to reach the moving turn (`s17-h9`). After the untaken sample the landing left
-  her at 0.5 m. She lands on her next turn from `459791a`.
+  her at 0.5 m. She lands on her next turn from `459791a`, and in `s17-h10` every check of the cell passes on both
+  stacks. The lab verdict still failed: its own outbound flag made the product's old IsRunning mistake. Fixed in `f5477ae`.
 - **Passed on both stacks in the last block that ran them** (`s17-h8`, after the lab fixes in `040e4c4`; they failed in
   `s17-h7` before them): cost, gather and the pace example (Ctrl climb with the spell). Teleport pinned and escape
   passed on both stacks in `s17-h7` and `s17-h8`.
