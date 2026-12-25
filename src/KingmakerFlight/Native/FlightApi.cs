@@ -381,6 +381,8 @@ namespace KingmakerFlight.Native
         public static int ClicksHeldForSearch => FlightAim.ClicksHeldForSearch;
         public static string MovingOwnerWhy => FlightAim.MovingOwnerWhy();
         public static string MouseGates => FlightAim.MouseGates();
+        public static int QuoteCount => FlightAim.QuoteCount;
+        public static double QuoteMilliseconds => FlightAim.QuoteTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         public static string LastRecheckRefusal => FlightAim.LastRecheckRefusal;
         public static int LastSweepStations => FloorProbe.LastSweepStations;
         public static int LastSweepFine => FloorProbe.LastSweepFine;

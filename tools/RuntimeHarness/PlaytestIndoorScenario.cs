@@ -263,8 +263,17 @@ namespace KingmakerFlight.RuntimeHarness
             input.Ground = end.Value;
             input.X = screen.x;
             input.Y = screen.y;
+            int quotesBefore = (int?)product.Optional("QuoteCount") ?? -1;
+            double quoteMsBefore = (double?)product.Optional("QuoteMilliseconds") ?? -1.0;
             yield return Seconds(.8f);
             row["drawnLabel"] = product.AimLabel;
+            // R44: the quote's cost on this route (quotes worked out while the preview rested, and their time).
+            if (quotesBefore >= 0)
+            {
+                int quoted = ((int?)product.Optional("QuoteCount") ?? 0) - quotesBefore;
+                double spent = ((double?)product.Optional("QuoteMilliseconds") ?? 0.0) - quoteMsBefore;
+                row["quoteCost"] = new JObject { ["quotes"] = quoted, ["ms"] = spent, ["msPerQuote"] = quoted > 0 ? spent / quoted : (double?)null };
+            }
             // R44: the preview's last sweep (its stations and the extra ones beside a step), and the counters that say whether a
             // recheck of the running order refused and whether the hold for the game's own moves absorbed it.
             row["previewSweep"] = new JObject { ["stations"] = (int?)product.Optional("LastSweepStations"), ["besideStep"] = (int?)product.Optional("LastSweepFine") };

@@ -1705,7 +1705,23 @@ namespace KingmakerFlight.Native
         /// <summary>The turn's movement left and the unit's speed as the latest quote read them (see <see cref="Quote"/>).</summary>
         private static float quotedRemainingSeconds, quotedSpeed;
 
+        /// <summary>Quotes worked out since load and the time they took (R44's cost report; the lab).</summary>
+        public static int QuoteCount { get; private set; }
+
+        public static long QuoteTicks { get; private set; }
+
         private static AimQuote Quote(float from, AimState state = null)
+        {
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { return QuoteUntimed(from, state); }
+            finally
+            {
+                QuoteCount++;
+                QuoteTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            }
+        }
+
+        private static AimQuote QuoteUntimed(float from, AimState state)
         {
             state = state ?? aim;
             var budget = new TurnBudget();

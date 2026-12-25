@@ -91,6 +91,31 @@ namespace KingmakerFlight.RuntimeHarness
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end, 0, false, false);
                 legs++;
             }
+            // R44: the quote's own cost, the pointer resting 3 s over the first order's point (the preview quotes every frame):
+            // quotes worked out, their time, and the last route sweep's stations (and how many were beside a step).
+            {
+                Vector3 end = home + forward * 12f;
+                end.y = FloorAt(end, home.y);
+                Vector3 screen = Game.GetCamera().WorldToScreenPoint(end);
+                input.X = screen.x;
+                input.Y = screen.y;
+                input.Ground = end;
+                yield return Seconds(.5f);
+                int quotes = (int?)product.Optional("QuoteCount") ?? -1;
+                double quoteMs = (double?)product.Optional("QuoteMilliseconds") ?? -1.0;
+                yield return Seconds(3f);
+                int quoted = ((int?)product.Optional("QuoteCount") ?? 0) - quotes;
+                double spent = ((double?)product.Optional("QuoteMilliseconds") ?? 0.0) - quoteMs;
+                record["quoteCost"] = quotes < 0 ? null : new JObject
+                {
+                    ["quotes"] = quoted,
+                    ["ms"] = spent,
+                    ["msPerQuote"] = quoted > 0 ? spent / quoted : (double?)null,
+                    ["sweepStations"] = (int?)product.Optional("LastSweepStations"),
+                    ["sweepBesideStep"] = (int?)product.Optional("LastSweepFine"),
+                    ["route"] = product.AimCostMetres,
+                };
+            }
             yield return Order();
             yield return CostWindow("flying", windows, () => product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true, () => Order());
             record["legs"] = legs;
