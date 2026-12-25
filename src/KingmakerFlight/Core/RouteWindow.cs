@@ -10,7 +10,9 @@ namespace KingmakerFlight.Core
         /// <summary>
         /// Continuation 2 (Pro review R46): the most the flyer may be nudged between two ticks of its own walk and still be on
         /// it. The pad's walk broke on 1 mm (s17-h7 20261225T102810Z), which left the running order without an owner; a
-        /// teleport is metres. A nudge is followed and counted as walked.
+        /// teleport is metres. A nudge is followed and counted as walked. With the game's step for the tick (see
+        /// <see cref="Begin"/>) a move between ticks may be one step: the pad's walk then broke on 53 mm, one step at its
+        /// speed (s17-h8 20261225T120053Z).
         /// </summary>
         public const float Nudge = .01f;
 
@@ -19,6 +21,8 @@ namespace KingmakerFlight.Core
             (float)System.Math.Sqrt((px - x) * (px - x) + (pz - z) * (pz - z));
 
         public bool At(float px, float pz) => !broken && Gap(px, pz) <= Nudge;
+
+        private bool Within(float px, float pz, float limit) => !broken && Gap(px, pz) <= System.Math.Max(Nudge, limit);
 
         /// <summary>Nudges between ticks followed so far, in metres (diagnostics; also in <see cref="Metres"/>).</summary>
         public float Nudged { get; private set; }
@@ -35,10 +39,16 @@ namespace KingmakerFlight.Core
             broken = true;
         }
 
-        public void Begin(float px, float pz, bool ownsMove)
+        /// <summary>
+        /// The start of a tick of the walk. On its own move the flyer may have moved since the last tick by up to
+        /// <paramref name="step"/> (the game's step for one tick at its speed, at least <see cref="Nudge"/>), which is followed and
+        /// counted as walked; more, or any move on a tick it does not own, breaks the walk.
+        /// </summary>
+        public void Begin(float px, float pz, bool ownsMove, float step = Nudge)
         {
-            measuring = ownsMove && At(px, pz);
-            if (!At(px, pz)) Break("moved " + Gap(px, pz).ToString("0.000") + " m between ticks" + (ownsMove ? "" : " (not its move)"));
+            bool within = ownsMove ? Within(px, pz, step) : At(px, pz);
+            measuring = ownsMove && within;
+            if (!within) Break("moved " + Gap(px, pz).ToString("0.000") + " m between ticks" + (ownsMove ? " (over " + System.Math.Max(Nudge, step).ToString("0.000") + " m)" : " (not its move)"));
             else if (measuring)
             {
                 float nudge = Gap(px, pz);

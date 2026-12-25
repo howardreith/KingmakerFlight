@@ -74,6 +74,28 @@ namespace KingmakerFlight.Tests
             Assert.True(!trace.At(.02f, 0), "nudges in ticks it does not own are not followed");
         }
 
+        public static void AStepBetweenTicksOfItsOwnWalkIsWalkedAndATeleportIsNot()
+        {
+            // s17-h8 (20261225T120053Z): the pad's walk broke on 53 mm between ticks, one step at its speed.
+            var trace = new WalkTrace(3, 2);
+            trace.Begin(3, 2, true, .06f);
+            trace.End(3.05f, 2, .1f);
+            trace.Begin(3.103f, 2, true, .06f);
+            Assert.True(trace.At(3.103f, 2), "a step of 53 mm between ticks within the game's step is followed");
+            Assert.Near(.103f, trace.Metres, "and counted as walked");
+            trace.End(3.15f, 2, .1f);
+            Assert.True(trace.At(3.15f, 2), "the walk goes on from it");
+            trace.Begin(3.15f + .08f, 2, true, .06f);
+            Assert.True(!trace.At(3.23f, 2), "a displacement over the step breaks the walk");
+            Assert.True(trace.Why(3.23f, 2).Contains("over 0.060 m"), "and says by how much it was allowed");
+            trace = new WalkTrace(0, 0);
+            trace.Begin(.03f, 0, false, .06f);
+            Assert.True(!trace.At(.03f, 0), "a move between ticks it does not own is never a step");
+            trace = new WalkTrace(0, 0);
+            trace.Begin(.005f, 0, true, .003f);
+            Assert.True(trace.At(.005f, 0), "the allowance is never under the nudge");
+        }
+
         public static void RecedingRouteCanBeConfirmedOnSecondClickWithoutRaisingTheCeiling()
         {
             var walk = new object();

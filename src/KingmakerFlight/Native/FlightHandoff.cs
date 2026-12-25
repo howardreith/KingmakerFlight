@@ -75,7 +75,10 @@ namespace KingmakerFlight.Native
                 && !leg.HeightInstructed && !leg.BlockedAt.HasValue && !leg.GlideHeld) return leg;
             if (state.Mode == CombatMode.TurnBased && !state.Pad && state.Destination?.Explicit == true
                 && !DestinationMode && !FlightApi.PilotEnabled && !NativeStepSelected()
-                && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Current && nativeWalk.Move.IsRunning
+                // Continuation 2 (R46, s17-h8 20261225T120809Z): not the move's IsRunning. The game starts a UnitMoveTo only
+                // when it has arrived (UnitCommand.Start needs the unit close enough), so a walk under way never reads as
+                // running; Current already requires the move unfinished and the current one.
+                && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Current
                 && FlightPilot.PlayerDirected(unit)) return nativeWalk;
             return null;
         }
@@ -118,7 +121,6 @@ namespace KingmakerFlight.Native
                 if (move.IsFinished) reasons.Add("move finished");
                 if (move.ForcedPath != null) reasons.Add("move has a forced path");
                 if (!ReferenceEquals(move, unit.Commands.Move)) reasons.Add("move not current");
-                if (!move.IsRunning) reasons.Add("move not running");
             }
             if (unit.Commands.HasAiCommand()) reasons.Add("an AI command");
             if (walk != null && !walk.Current && reasons.Count == 0) reasons.Add("another turn or flight");
@@ -158,7 +160,7 @@ namespace KingmakerFlight.Native
             var at = unit.Position;
             if (before)
                 leg.Exploration.Begin(at.x, at.z, ReferenceEquals(unit.Commands.Move, leg.Move)
-                    && !leg.Move.IsFinished && leg.Cancelled == null);
+                    && !leg.Move.IsFinished && leg.Cancelled == null, StepAllowanceMetres(leg, true));
             else leg.Exploration.End(at.x, at.z, StepAllowanceMetres(leg));
         }
 
