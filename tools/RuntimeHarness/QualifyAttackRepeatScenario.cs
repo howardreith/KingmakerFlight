@@ -27,7 +27,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// click records the approach as the game builds it (right after the click and on the frame the command starts): the
     /// command, whether it carries a forced path and where that path ends, where the turn-based path display's stored path
     /// ends, the approach point and radius, and the stale paths Flight cleared. A click that ends farther from the enemy than
-    /// it started, or casts nothing, is named with its numbers.
+    /// it started, or casts nothing, is named with its numbers. From continuation 2 (Pro review R45/R47) every click but one
+    /// control is a player's, through the game's own pointer, and the game's behaviour is the same click by the caster on the
+    /// ground with Flight disabled, direction by direction (rule 7): the flyer casts wherever that walker casts.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -35,7 +37,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator QualifyAttackRepeat(UnitEntityData a, UnitEntityData b)
         {
-            var record = new JObject { ["input"] = "the game's unit click handler on an out-of-range enemy, auto-use Acid Splash, repeated", ["repeats"] = AttackRepeats };
+            var record = new JObject { ["input"] = "a player's click through the game's own pointer on an out-of-range enemy, auto-use Acid Splash, repeated", ["repeats"] = AttackRepeats };
             stages.Add(new JObject { ["label"] = "attack repeat", ["record"] = record });
             bool initialDestinations = product.DestinationControls;
             var counter = new CastCounter { Caster = a };
@@ -121,7 +123,8 @@ namespace KingmakerFlight.RuntimeHarness
                     notShown++;
                     continue;
                 }
-                yield return AttackRepeatClick(a, enemy, turn, counter, row);
+                yield return AttackRepeatClick(a, enemy, turn, counter, row, true);
+                if (row["notShown"] != null) { notShown++; continue; }
                 float startDistance = (float)row["startDistance"];
                 bool castOnce = (int)row["casts"] == 1 && (float)row["finalDistance"] <= range + .25f;
                 bool walkedAway = (float)row["finalDistance"] > startDistance + .5f || (float)row["farthest"] > startDistance + 1f;
@@ -133,8 +136,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             record["summary"] = new JObject { ["cast"] = cast, ["walkedAway"] = away, ["nothingCast"] = nothing, ["notShown"] = notShown };
 
-            // R31 control: the same clicks by the same caster on the ground (Flight on, not airborne), one per direction. If the
-            // game treats the walker the same way, it is the game's behaviour and Flight owes the flyer's player the message.
+            // R31 control: the same clicks by the same caster on the ground (Flight on, not airborne), one per direction, each a
+            // player's click (R47).
             var grounded = new JArray();
             record["grounded"] = grounded;
             int groundCast = 0, groundShown = 0;
@@ -166,15 +169,12 @@ namespace KingmakerFlight.RuntimeHarness
                     row["notShown"] = "a grounded caster with its standard action and the enemy out of range";
                     continue;
                 }
+                yield return AttackRepeatClick(a, enemy, turn, counter, row, true);
+                if (row["notShown"] != null) continue;
                 groundShown++;
-                yield return AttackRepeatClick(a, enemy, turn, counter, row);
                 if ((int)row["casts"] == 1) groundCast++;
             }
             record["groundedSummary"] = new JObject { ["cast"] = groundCast, ["shown"] = groundShown };
-            Check("attack repeat grounded: the control, the same clicks by the caster on the ground, cast once each",
-                groundShown > 0 && groundCast == groundShown, record["groundedSummary"]);
-            Check("attack repeat open: every out-of-range enemy click approaches the enemy and casts once (" + AttackRepeats + " clicks, one launch)",
-                cast == AttackRepeats - notShown && notShown < AttackRepeats, record["summary"]);
             Check("attack repeat away: no enemy click walks the flyer away from the enemy", away == 0 && notShown < AttackRepeats, record["summary"]);
             // R31: a click that cast nothing tells the flyer's player why (the game's own approach ended short of a cast).
             int silent = clicks.Count(c => (string)c["verdict"] == "nothing cast" && !(((string)c["message"]) ?? "").Contains("was not used"));
@@ -203,7 +203,18 @@ namespace KingmakerFlight.RuntimeHarness
                         continue;
                     }
                     Select(a);
-                    if (airborne) yield return CombatPosition(a, turn, home, height);
+                    if (airborne)
+                    {
+                        yield return CombatPosition(a, turn, home, height);
+                        // A climb of 2.5 m takes longer than CombatPosition waits: asked again and waited for, up to 4 s.
+                        for (float waited = 0f; waited < 4f && !ReachedStep(a, height); waited += .2f)
+                        {
+                            if (waited == 0f) row["heightOrder"] = product.TrySetAltitude(a, height) ?? "ok";
+                            yield return Seconds(.2f);
+                        }
+                        SetRemainingMetres(a, turn, 12f);
+                        yield return Seconds(.3f);
+                    }
                     else
                     {
                         SetRemainingMetres(a, turn, 12f);
@@ -232,9 +243,8 @@ namespace KingmakerFlight.RuntimeHarness
                 controls[label + " · summary"] = new JObject { ["cast"] = castCount, ["shown"] = shown };
             }
 
-            // On the ground (the grounded control above ended there), Flight on, a player's click.
-            yield return Control("walker, Flight on, player's click", false, 0f, true);
-            // Flight disabled: the game's own walker, the lab's click and a player's click.
+            // Flight disabled: the game's own walker, the lab's click and a player's click (the grounded control above is the
+            // walker with Flight on and a player's click; the main clicks are the flyer at 0.5 m with a player's click).
             activationChange.Record(product.Active, false);
             product.SetEnabled(false);
             yield return Seconds(1f);
@@ -243,7 +253,7 @@ namespace KingmakerFlight.RuntimeHarness
             product.SetEnabled(activationChange.Before);
             if (product.Active == activationChange.Before) activationChange.Settled();
             yield return Seconds(1f);
-            // Airborne again: a player's click at 0.5 m, and the lab's click at 3 m.
+            // Airborne again: a player's click at 3 m (the height alone changed from the main clicks).
             yield return FlyerTurn(a, turn, found => turn = found);
             if (turn?.Unit == a && ReferenceEquals(turn, CurrentTurn))
             {
@@ -251,16 +261,40 @@ namespace KingmakerFlight.RuntimeHarness
                 Outcome(a, "ascend", controls, "takeoff");
                 yield return Seconds(2f);
             }
-            yield return Control("flyer 0.5 m, player's click", true, .5f, true);
-            yield return Control("flyer 3 m, lab click", true, 3f, false);
-            JObject Summary(string label) => (JObject)controls[label + " · summary"] ?? new JObject { ["cast"] = 0, ["shown"] = 0 };
-            JObject flyerPlayer = Summary("flyer 0.5 m, player's click"), walkerPlayer = Summary("walker, Flight disabled, player's click");
-            CheckWhen((int)flyerPlayer["shown"] > 0, "a player's click on the enemy on screen (the game's pointer scripted)",
-                "attack repeat player: a player's click on an out-of-range enemy approaches it and casts once each (flyer at 0.5 m)",
-                () => (int)flyerPlayer["cast"] == (int)flyerPlayer["shown"], controls);
-            CheckWhen((int)walkerPlayer["shown"] > 0, "a player's click on the enemy on screen (the game's pointer scripted)",
-                "attack repeat walker player: the control, a player's click by the caster on the ground with Flight disabled, casts once each",
-                () => (int)walkerPlayer["cast"] == (int)walkerPlayer["shown"], controls);
+            yield return Control("flyer 3 m, player's click", true, 3f, true);
+
+            // Rule 7: the game's behaviour is the walker's with Flight disabled and a player's click, direction by direction.
+            const string GameLabel = "walker, Flight disabled, player's click";
+            var gameCasts = new bool?[directions.Length];
+            foreach (JObject row in ((JArray)controls[GameLabel]).Cast<JObject>())
+                if (row["notShown"] == null && row["casts"] != null) gameCasts[(int)row["i"]] = (int)row["casts"] == 1;
+            bool gameShown = gameCasts.All(c => c.HasValue);
+            // Clicks shown where the game's walker cast and this one did not.
+            JArray Short(JArray rows) => new JArray(rows.Cast<JObject>().Where(row => row["notShown"] == null && row["casts"] != null
+                && gameCasts[(int)row["i"] % directions.Length] == true && (int)row["casts"] != 1).Select(row => (int)row["i"]).Cast<object>().ToArray());
+            var reference = new JObject
+            {
+                ["gameCasts"] = new JArray(gameCasts.Select(c => c.HasValue ? (JToken)c.Value : null).ToArray()),
+                ["shortOpen"] = Short(clicks),
+                ["shortGrounded"] = Short(grounded),
+                ["shortHigh"] = Short((JArray)controls["flyer 3 m, player's click"]),
+                ["labClick"] = controls["walker, Flight disabled, lab click · summary"],
+                ["summary"] = record["summary"],
+                ["groundedSummary"] = record["groundedSummary"],
+                ["high"] = controls["flyer 3 m, player's click · summary"],
+            };
+            record["reference"] = reference;
+            Check("attack repeat walker player: the control, the game's own walker (Flight disabled, a player's click) clicked in every direction; its casts are the reference",
+                gameShown, reference);
+            CheckWhen(gameShown && groundShown > 0, "the game's walker and the grounded clicks shown",
+                "attack repeat grounded: the control, a player's click by the caster on the ground with Flight on casts wherever the game's walker casts",
+                () => ((JArray)reference["shortGrounded"]).Count == 0, reference);
+            CheckWhen(gameShown && notShown < AttackRepeats, "the game's walker and the flyer's clicks shown",
+                "attack repeat open: every out-of-range enemy click by the flyer at 0.5 m (a player's click) approaches and casts wherever the game's walker casts (" + AttackRepeats + " clicks, one launch)",
+                () => ((JArray)reference["shortOpen"]).Count == 0, reference);
+            CheckWhen(gameShown && (int)((JObject)reference["high"])["shown"] > 0, "the game's walker and the flyer at 3 m shown",
+                "attack repeat player: a player's click by the flyer at 3 m casts wherever the game's walker casts",
+                () => ((JArray)reference["shortHigh"]).Count == 0, reference);
         }
 
         // One click and its approach, recorded as the game built it.
