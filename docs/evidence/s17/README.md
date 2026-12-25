@@ -48,7 +48,7 @@ pass, and 78 did not. Of the 78, 48 are later checks missing from a run because 
 | 6 · move again on the same turn | **Not met.** Stable passes: again, wobble, failed check, refused, onward, next turn. Stable fail: no movement left (`attack spent`, also in 0.1.5). The reversal fails in every pass on both stacks. In 6 of the 10 failing runs (Flight's outbound with Ctrl) the test clicked before the preview allowed the order, and the product asked for the cost to be checked, which is its rule: a harness fault, but the cell still fails. In the other 4 (the native outbound sample `inTime`, a plain click with destination controls off) the outbound did not move the flyer 1.45 m within 4 s in 3 runs, and in 1 the return was charged 0.99 m against 6.16 m approved. Those 4 are not diagnosed. The turn-based passage cells (Stop, Stop in landing, unaffordable) did not run in the passes where the tavern's turn-based start held. | Wings and Fly · both stacks · turn-based · S16-01..05 |
 | 4 · Acid Splash on an enemy | **Not met.** Stable passes: open sky (single click), indoors low, at the limit, through the doorway, in range, explicit, weapon, grounded, Stop, death, the repeat cell's "away" and "told" checks. Stable fails: an enemy moving away and no movement left (also in 0.1.5). The 20-click repeat cell fails in every pass: 16 of 20 clicks end unused, and the grounded control matches, so this is the game's behaviour; the "was not used" message shows every time. `attack indoor doorway high` fails in every pass but is not shown in substance: the approach was already in range at the limit, so no hold was needed (the cell lacks a not-shown precondition). The real mouse indoors: owner check. | Wings and Fly · both stacks · turn-based · S16-10..12 |
 | 9 · low passages | **Not met.** Stable passes: the exploration sill (one order, at most 0.08 m under the limit, the climb key reaches it; both stacks, both sources, all passes), the pictured land-and-walk (all 12 runs), the floor guard, the hover reader's high route. Unstable: the turn-based passage cells. In 7 of 12 runs the tavern's turn-based combat stayed at round 0 for 44 s, so door, Stop, redirect, unaffordable and sill did not run. The turn-based sill failed in the one FA run where it ran (pass 1, pilot off): the course planned a descent in place to 1.11 m, the flyer stayed at 1.18 m, and the sweep stopped the order ("higher airspace is unverified indoors"). Fail: the turn-based arch in every pass (the flyer's selection does not hold; owner check). | Wings and Fly · both stacks · exploration and turn-based · S16-15..17 |
-| 5 · teleports | **Not met.** Stable passes: level, floor, party, control. Stable fails: Shift on CotW (owner check; the test's pin is hidden behind the flyer); range on CotW; the indoor-ceiling arrival (the indoor hit test returns no point under the pointer). Unstable: the pinned height and escape (FA pass 3; CotW passes 2 and 3) and range on FA (pass 3). In those runs Flight's teleport aim state was absent under the pointer three frames after the pointer was placed, so the gesture never raised the arrival, and the cast arrived at 2.5 m. Cause not found. | Wings and Fly · both stacks · exploration · S16-21, -22 |
+| 5 · teleports | **Not met.** Stable passes: level, floor, party, control. Stable fails: Shift on CotW (owner check; the test's pin is hidden behind the flyer); range on CotW; the indoor-ceiling arrival (the indoor hit test returns no point under the pointer). Unstable: the pinned height and escape (FA pass 3; CotW passes 2 and 3) and range on FA (pass 3). In those runs Flight's teleport aim state was absent under the pointer three frames after the pointer was placed, so the gesture never raised the arrival, and the cast arrived at 2.5 m. Found after the passes: a lab artifact (see the diagnostic block). | Wings and Fly · both stacks · exploration · S16-21, -22 |
 | 7 · real time with pause | **Not met.** Fixed and stable: Stop passes in all 23 runs (it failed in all 8 at `b71c642`); the takeoff passes in all 23. Stable passes: entry, orders, own attack and spell, exit, pause, rounds, modes, expiry, dispel, wing hit. Unstable: the CONTROLS pace example on CotW with the spell (fails on 3 of 6 runs; on each failure the Ctrl climb never took and a level order ran, as at `b71c642`). Stable fail: the lockout across a mode switch (blocked). FA has three real-time runs in pass 2 rather than four. | Wings and Fly · both stacks · real time · S16-23..25 |
 | 3 · gather to leave | **Not shown / not met.** In the tavern the flyers land within 1 s of the exit order, so "cancelled" and "carried" report not shown, with that precondition. Under open sky, "carried" fails in every pass (the exit command starts no move). "Ordinary" is unstable on CotW (passes 2 and 3: the second flyer was not airborne when its height was read). The gather is on the practice sheet. | Wings · both stacks · exploration · S16-18 |
 
@@ -105,12 +105,52 @@ The six-member, three-option measurement in the tavern and the open area is not 
 
 ## Faults found in these passes and open
 
-- **Item 9, turn-based sill (product):** a course that plans "descend here to 1.11 m" kept the flyer at 1.18 m, and
-  the sweep stopped the level leg. One run of one (FA, pass 1); the other passes did not reach the cell.
-- **Item 5, teleport aim state (cause not found):** absent under the pointer in 6 of 12 runs.
+- **Item 9, turn-based sill (product):** one run of one (FA, pass 1); the other passes did not reach the cell. Read
+  after the passes:
+  - The level order at the limit was quoted as a straight descent from 1.18 m to 1.11 m along the route. It was not
+    quoted as a staged course: the quote's sweep accepted the straight order, so no course was planned.
+  - In turn-based combat the order runs segment by segment. At the first route point the height write refused with
+    "higher airspace is unverified indoors" (`FlightAim` corner charge), and the order ended at 1.18 m.
+  - In exploration the same straight descent is one native move and passes in every run.
+  - Not fixed; the next step is a run that records the corner's height and the cap there.
+- **Item 5, teleport aim state:** a lab artifact, found after the passes (see the diagnostic block below).
 - **Harness, fixed after the freeze if a later candidate is built:** the reversal's outbound click waits for the
   preview; the lifecycle knock-out and the two indoor cells report not shown with their preconditions; the readout and
   repeat cost cells count the product's own text joins and recomputations instead of heap bytes.
+
+## After the passes: harness fixes and a diagnostic block (`478c7f1`, not a candidate)
+
+`478c7f1` changes the harness:
+- the reversal's outbound click waits for the preview;
+- the knock-out and the high doorway report "not shown" with their preconditions;
+- the cost rules count work: readout joins and same-text builds, route and preview requests;
+- the teleport cells record the game's hit at the pointer.
+
+It also changes the product: the pilot's readout line is kept while unchanged, where it was a new string on every
+repaint in turn-based combat. Gate 814/7/111; preflight passed on both stacks. One run per scenario and stack (block
+`s17-h5`, 2026-12-25 05:54–06:22 UTC). This is diagnosis only; it changes no status above.
+
+| Scenario | FA | CotW | Read |
+|---|---|---|---|
+| `s17-cost-open` | pass · 20261225T055415Z | pass · 20261225T055600Z | Hovering idle: 0 readout joins, 0 same-text builds, 0 route and 0 preview requests. |
+| `s17-lifecycle` | not shown: unconscious · 20261225T055806Z | not shown: unconscious · 20261225T060037Z | Out of combat the game keeps the character at 1 HP after the damage, so the knock-out never happens this way. The other lifecycle cells pass on this commit, which includes `40b31b8`. No cell drives a party AI command during a course, so gap 1's fix is still unshown. |
+| `s16-indoor` | fail: indoor teleport, indoor arch turn · 20261225T060327Z | same · 20261225T060542Z | See below. The arch is the owner check. |
+| `s16-teleport-open` | pass · 20261225T060813Z | fail: range, shift · 20261225T061017Z | As in the passes. |
+| `s15-turn-wings-open` | fail: direct reversal inTime · 20261225T061241Z | same · 20261225T061510Z | See below. |
+| `s15-turn-spell-open` | pass · 20261225T061755Z | pass · 20261225T061958Z | Flight's outbound with Ctrl now waits for the preview, and the reversal passes. |
+
+**The teleport aim state is a lab artifact.** Flight's teleport aim takes the floor point from the game's own pointer
+world position (`ClickEventsController.WorldPosition`), which follows the real mouse. The lab moves only Flight's raw
+pointer. Indoors the game's world position stayed at the origin, though the game's hit test at the lab pointer found
+the floor (`polySurface2743`, 1.5 µm off the camera ray). Under open sky it held whatever point it had last; when that
+matched, the cell passed. So the unstable pinned-height cells and the indoor ceiling cell do not test the product until
+the lab sets that position too. This needs a lab change, not a product change. A pinned teleport by hand stays on the
+practice sheet.
+
+**The native reversal sample (`inTime`, item 6) is a product finding.** The return is a Ctrl click aimed while the
+game's own outbound move still runs. Its preview restarts the route search every few frames as the flyer moves: "drawn
+allowed", then "finding the route…" again. The click came on an unsettled frame, and no order was committed. Both
+stacks, this block. The same class as the moving-pad reversal preview (open since Sprint 15). Not fixed.
 
 ## Every run of the three passes
 
