@@ -94,17 +94,17 @@ Each line: scenario and stack, the check, the reading per pass, and the cause as
 
 | Check | Both stacks? | Classification |
 |---|---|---|
-| `orders lockout` | yes | Harness, found after the passes. The flyer was selected alone (`selectedForCell` 1). In real time the product finds the route only at the click, and the cell waited up to 1.5 s for a price before clicking the turn; by then the first order had arrived, and the turn was taken as an order from rest (pass 3 FA: the preview read "finding the route..." for 56 frames). The cell clicks after 0.3 s from `5e67b2f`. |
+| `orders lockout` | yes | Harness, found after the passes. The flyer was selected alone (`selectedForCell` 1). In real time the product finds the route only at the click, and the cell waited up to 1.5 s for a price before clicking the turn; by then the first order had arrived, and the turn was taken as an order from rest (pass 3 FA: the preview read "finding the route..." for 56 frames). The cell clicks after 0.3 s from `5e67b2f`. Continuation 2: the refusal works; the "taken" half is blocked after two attempts. |
 | `attack moving`, `attack spent` | yes | Open product faults, also in 0.1.5 (item 4, item 6). |
-| `attack repeat open`, `attack repeat grounded` | yes | Not classified (R45). The grounded control kept Flight on and used the lab's click, so "the game's behaviour" was not shown. Controls that change one thing are in the cell from `ce4cf2e`: the walker with Flight disabled, a player's click through the game's own pointer, the flyer at 3 m. |
+| `attack repeat open`, `attack repeat grounded` | yes | Not classified (R45). The grounded control kept Flight on and used the lab's click, so "the game's behaviour" was not shown. Controls that change one thing are in the cell from `ce4cf2e`: the walker with Flight disabled, a player's click through the game's own pointer, the flyer at 3 m. Continuation 2: "open" and "grounded" pass against the game's walker; the 3 m control is blocked. |
 | `attack indoor doorway high` | yes | Not shown in substance (no hold needed); the cell needs a not-shown precondition. |
-| `indoor arch turn` | yes | The flyer's selection does not hold. No frame threw at the arch: `GroundClickErrors` read 0 in all 14 arch runs (12 in the passes, 2 in block `s17-h5`). From `55598c0` the cell selects and clicks through the game's own pointer (R47). |
-| `indoor teleport` | yes | Lab artifact, found after the passes (see the diagnostic block): the teleport aim reads the game's pointer world position, which followed the real mouse and not the cell. From `ce4cf2e` the game's own pointer follows the cell (R47). |
-| `teleport shift`, `teleport range` | CotW | Not classified: the same lab artifact as the indoor teleport is a candidate (the pin reads the game's pointer). Rerun with the game's own pointer following the cell (R47) before any owner check. |
+| `indoor arch turn` | yes | The flyer's selection does not hold. No frame threw at the arch: `GroundClickErrors` read 0 in all 14 arch runs (12 in the passes, 2 in block `s17-h5`). From `55598c0` the cell selects and clicks through the game's own pointer (R47). Continuation 2: blocked after two attempts. |
+| `indoor teleport` | yes | Lab artifact (corrected in block `s17-h8`, see "Continuation 2"): the scenario's aim injector was still running with no destination and gave Flight a floor point of (0,0,0) every frame, so Flight's own floor lookup never ran. The injector is paused for the cell from `b02e3d8`; passes on both stacks in block `s17-h9`. |
+| `teleport shift`, `teleport range` | CotW | Range: the lab's headings were not ones the game's pointer finds; from `040e4c4` they are, and range passes on CotW in block `s17-h8`. Shift: still fails on CotW only (R35, not taken up). |
 | `gather carried` | yes | Item 3 (see above). |
 | `formation off`, `formation on` | yes | Product, cause not found. What a player sees: two flyers ordered together, then the group redirected while they move, stop short of their places, 0.4 to 2 m (pass 3 FA: 1.95, 0.39 and 1.34 m). The record shows Flight's own formation tick retiring both flyers' legs (`RetireCourse` from `TickFormation`) with their moves not started. |
-| `moving pad` | yes | Product, open since Sprint 15 (item 6): the pad's reversal preview asks for no route while the earlier order moves (`requests` 0). The record has a leg of Flight's running and no moving owner; why it has no owner is recorded from `3e2cf85` on (`MovingOwnerWhy`). |
-| `lifecycle unconscious` | yes | Not reachable out of combat: the game keeps the character at 1 hit point. Reported not shown from `478c7f1`. A cell in real-time combat with the enemy's own damage rule is in the scenario from `3c732a2` (R48). |
+| `moving pad` | yes | Product, open since Sprint 15 (item 6): the pad's reversal preview asks for no route while the earlier order moves (`requests` 0). The record has a leg of Flight's running and no moving owner; why it has no owner is recorded from `3e2cf85` on (`MovingOwnerWhy`). Continuation 2: the walk trace breaks between ticks; blocked after two attempts. |
+| `lifecycle unconscious` | yes | Not reachable out of combat: the game keeps the character at 1 hit point. Reported not shown from `478c7f1`. A cell in real-time combat with the enemy's own damage rule is in the scenario from `3c732a2` (R48); it passes on both stacks in blocks `s17-h8` and `s17-h9`. |
 | `cost hover repeats`, `cost readout` (CotW) | yes / CotW | Harness: the allocation counter steps in 4–8 KB heap chunks, and a chunk is charged to whichever system was running. On CotW the readout's 38.10 bytes a frame is exactly one 8 KB chunk over 215 frames. As built, the cells cannot decide "allocates nothing". |
 
 ## Cost (Q3 as answered: report, no budget)
@@ -163,18 +163,70 @@ repaint in turn-based combat. Gate 814/7/111; preflight passed on both stacks. O
 | `s15-turn-wings-open` | fail: direct reversal inTime · 20261225T061241Z | same · 20261225T061510Z | See below. |
 | `s15-turn-spell-open` | pass · 20261225T061755Z | pass · 20261225T061958Z | Flight's outbound with Ctrl now waits for the preview, and the reversal passes. |
 
-**The teleport aim state is a lab artifact.** Flight's teleport aim takes the floor point from the game's own pointer
-world position (`ClickEventsController.WorldPosition`), which follows the real mouse. The lab moves only Flight's raw
-pointer. Indoors the game's world position stayed at the origin, though the game's hit test at the lab pointer found
-the floor (`polySurface2743`, 1.5 µm off the camera ray). Under open sky it held whatever point it had last; when that
-matched, the cell passed. So the unstable pinned-height cells and the indoor ceiling cell do not test the product until
-the lab sets that position too. This needs a lab change, not a product change. A pinned teleport by hand stays on the
-practice sheet.
+**The teleport aim state is a lab artifact.** *Corrected after block `s17-h8`: the cause given here first was wrong.*
+Flight's teleport aim does not read the game's pointer world position. It takes the floor point the lab's aim
+injector supplies, and only when there is none, the game's own hit test under the pointer (`SelectClickObject`, with
+the ability-targeting handler). In the indoor cell the injector was still running with no destination and supplied
+(0,0,0) every frame, so Flight's own lookup never ran; that is the world origin the cell saw. The injector is paused for
+the cell from `b02e3d8`, and the indoor teleport passes on both stacks in block `s17-h9`. The unstable pinned-height
+cells in the open pass on both stacks in block `s17-h8` (range on CotW after `040e4c4`). This was a lab change, not a
+product change. A pinned teleport by hand stays on the practice sheet.
 
 **The native reversal sample (`inTime`, item 6) is a product finding.** The return is a Ctrl click aimed while the
 game's own outbound move still runs. Its preview restarts the route search every few frames as the flyer moves: "drawn
 allowed", then "finding the route…" again. The click came on an unsettled frame, and no order was committed. Both
 stacks, this block. The same class as the moving-pad reversal preview (open since Sprint 15). Not fixed.
+
+## Continuation 2: targeted blocks between freezes (`3e2cf85` to `459791a`, not candidates)
+
+One run per scenario and stack, only the cells a change touched (rule 6 applies to the frozen passes, not here). No
+launch failed in any block. These readings change no status in "Status by owner item"; the second freeze decides it.
+
+| Block | Commit | Runs | First run · last run (UTC) |
+|---|---|---|---|
+| `s17-h6` | `3e2cf85` | 12 | 20261225T084755Z · 20261225T092103Z |
+| `s17-h7` | `c94df36` | 24 | 20261225T093649Z · 20261225T111524Z |
+| `s17-h8` | `040e4c4` | 22 | 20261225T114731Z · 20261225T125718Z |
+| `s17-h9` | `b02e3d8` | 14 | 20261225T133403Z · 20261225T142605Z |
+
+What the blocks found, by cell:
+
+- **Wings reversal, native outbound (item 6, R46): product fault, fixed in `4e61576`.** Flight treated the game's own
+  walk as the moving owner only while its move command was running. The game starts a move command only once the
+  character is close enough, so during the walk it never was. The rule now needs the walk current and unfinished. The
+  `inTime`, `late` and `untaken` samples pass on both stacks in `s17-h9`. No offline test can show this (a native rule).
+- **Moving pad (item 6, R46): blocked after two attempts.** The pad's walk trace broke on 1 mm between ticks
+  (`s17-h7`); with a 1 cm nudge allowed (`1d2367e`) it broke on 53 mm (`s17-h8`), one step at walking speed; with one
+  game step allowed (`4e61576`) it broke at 152 mm off (`s17-h9`). The reversal preview still asks for no route.
+- **Enemy click (item 4, R45).** The flyer's 20 player's clicks at 0.5 m cast 16 times. All four misses are in the one
+  direction where the game's own walker, with Flight disabled and the same player's click, also casts nothing. So
+  "open" passes on Flight alone, judged against the game's behaviour (rule 7). The grounded control (Flight on, the
+  caster on the ground) casts 4 of 5, the walker's 4 (`s17-h9`). The 3 m control is blocked after two attempts: this
+  caster's Fly is -3, so the vertical climb's DC 20 is out of reach of any d20 (20 - 3 = 17), and the control's rows
+  shared one turn, so one failed climb refused all five.
+- **Tavern turn-based start (R48): a game behaviour, the lab fixed in `459791a`.** The game opened a surprise round
+  for the flyer and skipped her because she had no attack queued. It handed the round to the surprised kobold, whose
+  turn never comes. The game's combat start makes the party Surprising when the seconds part of the age of a member's
+  last out-of-combat offensive action, `(GameTime - LastSurpriseActionTime).Seconds`, is under 6. It reads the seconds
+  part (0 to 59), not the total. The fixture's age at the fight was 43260.4 s (721 min 0.4 s), seconds part 0, in every
+  run. The lab now waits on the game's own expression.
+- **Indoor teleport: lab, fixed in `b02e3d8`** (see the corrected paragraph above).
+- **Teleport range (CotW): lab, fixed in `040e4c4`.** Shift on CotW still fails (R35, not taken up).
+- **Indoor arch turn: blocked after two attempts.** In `s17-h8` the select clicked Baron, another party member in front
+  of the flyer on screen. In `s17-h9` the click found the flyer under the game's pointer at the first try, yet Baron stayed
+  selected. In turn-based combat the game's unit click leaves selection alone, and the acting turn selects its own unit
+  every tick. The click's spend was -6.1 m (the remaining time grew), so the flyer's turn had most likely ended before
+  the click. Whose turn it is at the click is recorded from `459791a`.
+- **Lockout, "taken" (R48): blocked after two attempts.** The refusal in real time works on both stacks. After the round,
+  the turn drew nothing: the first route had bent (`s17-h8`), then the first move had ended by the click (`s17-h9`).
+- **Fallen wing hit (R50): blocked after two attempts.** The knock-out in combat with a real hit passes on both stacks.
+  Afterwards she had not got up 6 s after her damage was cleared, so no party member could join the new fight. Her life
+  state and damage are recorded from `459791a`.
+- **Direct turn take:** the first run to reach the moving turn (`s17-h9`). After the untaken sample the landing left
+  her at 0.5 m. She lands on her next turn from `459791a`.
+- **Passed on both stacks in the last block that ran them** (`s17-h8`, after the lab fixes in `040e4c4`; they failed in
+  `s17-h7` before them): cost, gather and the pace example (Ctrl climb with the spell). Teleport pinned and escape
+  passed on both stacks in `s17-h7` and `s17-h8`.
 
 ## Every run of the three passes
 
