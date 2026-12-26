@@ -1792,8 +1792,8 @@ namespace KingmakerFlight.Native
             {
                 var body = FloorGuard.Body(state.Unit);
                 other = body == null ? FloorSafety.Missing
-                    : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route,
-                        strictness: state.VerticalOnly ? HeadroomSampling.QuoteStrictness : HeadroomSampling.QuoteStrictnessFor(from, state.Target, state.RouteMetres, quotedSpeed));
+                    : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route, strictness: HeadroomSampling.QuoteStrictness,
+                        trail: state.VerticalOnly ? 0f : HeadroomSampling.QuoteTrail(quotedSpeed));
                 // A straight order that a low passage refuses is planned through it in stages under this one quote (owner
                 // item 9; Pro review R4/R5): a descent before the passage (in place when it is too near), the passage flown
                 // low, a climb back after it; or, too low to hover, a landing before it (or here) and a walk through.
@@ -1903,8 +1903,8 @@ namespace KingmakerFlight.Native
                         float metres = AimRoute.Length(Points(piece));
                         var travel = new Trajectory(Points(piece), stage.FromHeight, stage.ToHeight, stage.ReachBy);
                         string flight = FloorProbe.Route(body, stage.FromHeight, stage.ToHeight, piece, planned: travel,
-                            origin: stage.FromAlong > 0.01f ? piece[0] : (Vector3?)null,
-                            strictness: HeadroomSampling.QuoteStrictnessFor(stage.FromHeight, stage.ToHeight, Math.Min(stage.ReachBy, metres), quotedSpeed));
+                            origin: stage.FromAlong > 0.01f ? piece[0] : (Vector3?)null, strictness: HeadroomSampling.QuoteStrictness,
+                            trail: HeadroomSampling.QuoteTrail(quotedSpeed));
                         notes.Add("fly " + metres.ToString("0.00") + " m " + stage.FromHeight.ToString("0.00") + "->" + stage.ToHeight.ToString("0.00")
                             + (flight == null ? "" : " (refused: " + flight + ")"));
                         if (flight != null) { LastPassageNote = string.Join("; ", notes.ToArray()); return null; }

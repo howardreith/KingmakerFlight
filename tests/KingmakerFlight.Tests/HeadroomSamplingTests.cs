@@ -195,7 +195,8 @@ namespace KingmakerFlight.Tests
                 long stations = 0;
                 bool accepted = asBuilt
                     ? Sweep(f, origin, length, altitude, 0f, false, ref stations)
-                    : Sweep(f, origin, length, altitude, HeadroomSampling.QuoteStrictnessFor(from, to, length - origin, 3.048f), true, ref stations);
+                    : Sweep(f, origin, length, x => HeadroomSampling.QuotedHeight(y => altitude(origin + y), x - origin, HeadroomSampling.QuoteTrail(3.048f)),
+                        HeadroomSampling.QuoteStrictness, true, ref stations);
                 result.QuoteStations += stations;
                 if (!accepted) continue;
                 result.Accepted++;
@@ -327,13 +328,18 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, partWay.Stopped, partWay.Accepted + " planner courses accepted over a step part way along; " + partWay.Stopped + " stopped by a recheck in flight");
         }
 
-        public static void ADescendingQuoteCoversTheWrittenHeightsTrail()
+        public static void ADescendingQuoteJudgesTheHeightTheTrailCanStillBeAt()
         {
-            Assert.Near(HeadroomSampling.QuoteStrictness, HeadroomSampling.QuoteStrictnessFor(1.2f, 1.2f, 4f, 3.048f), "a level order: the plain strictness");
-            Assert.Near(HeadroomSampling.QuoteStrictness, HeadroomSampling.QuoteStrictnessFor(0.5f, 1.2f, 4f, 3.048f), "a climb trails below its plan: nothing added");
-            Assert.Near(HeadroomSampling.QuoteStrictness + 0.1f / 3f * 3.048f * PassagePlanner.LagSeconds, HeadroomSampling.QuoteStrictnessFor(1.2f, 1.1f, 3f, 3.048f),
-                "a 0.1 m descent over 3 m at Wings speed: its slope times the trail");
-            Assert.True(HeadroomSampling.QuoteStrictnessFor(1.2f, 1.1f, 3f, 6.096f) > HeadroomSampling.QuoteStrictnessFor(1.2f, 1.1f, 3f, 3.048f), "faster trails farther");
+            float trail = HeadroomSampling.QuoteTrail(3.048f);
+            Assert.Near(3.048f * PassagePlanner.LagSeconds, trail, "a trail of LagSeconds of travel at Wings speed");
+            // A descent from 2.5 m at 4 m of height a metre (a course's steep glide): judged a trail earlier along it, never above
+            // where it started; a climb judged at its plan; a level order unchanged.
+            Func<float, float> glide = x => Math.Max(1.08f, 2.5f - 4f * x);
+            Assert.Near(2.5f, HeadroomSampling.QuotedHeight(glide, 0f, trail), "at the start: the starting height, not 1.2 m above it (block s17-r6a)");
+            Assert.Near(glide(0.2f - trail), HeadroomSampling.QuotedHeight(glide, 0.2f, trail), "0.2 m along: the height a trail earlier");
+            Func<float, float> climb = x => 0.5f + x;
+            Assert.Near(climb(1f), HeadroomSampling.QuotedHeight(climb, 1f, trail), "a climb: its plan");
+            Assert.Near(1.2f, HeadroomSampling.QuotedHeight(x => 1.2f, 2f, trail), "level: unchanged");
         }
 
         public static void TheRechecksStartingStationReadsTheWrittenHeightNotTheProgress()

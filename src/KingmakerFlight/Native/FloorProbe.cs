@@ -405,7 +405,8 @@ namespace KingmakerFlight.Native
         // R44: a quote passes HeadroomSampling.QuoteStrictness (the body judged that much higher); a recheck of a running
         // order passes none. Both take the extra stations beside a step by the caps' rule, so a quote sees what a recheck sees.
         internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
-            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null, Vector3? origin = null, float strictness = 0f)
+            Trajectory travel = null, int piece = 0, bool held = false, Trajectory planned = null, Vector3? origin = null, float strictness = 0f,
+            float trail = 0f)
         {
             LastRefusalAlong = -1f;
             LastSweepStations = 0;
@@ -487,9 +488,11 @@ namespace KingmakerFlight.Native
                 if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
                 last = start.point;
                 floorY = start.point.y;
-                float AltitudeAt(float at, Vector3 point) => planned != null ? planned.AltitudeAt(at)
-                    : travel == null ? Mathf.Lerp(from, target, at / total)
-                    : travel.Forecast(piece, point.x, point.z, from, held);
+                // A quote's trail (Codex round 5, R2-F3): each station judged at the higher of the plan there and the plan a
+                // trail earlier, where the written height can still be on a descent. A recheck of a running leg has none.
+                float Planned(float at) => planned != null ? planned.AltitudeAt(at) : Mathf.Lerp(from, target, at / total);
+                float AltitudeAt(float at, Vector3 point) => travel != null ? travel.Forecast(piece, point.x, point.z, from, held)
+                    : trail > 0f ? HeadroomSampling.QuotedHeight(Planned, at, trail) : Planned(at);
                 string Refused(string refusal, float at, float altitude, RaycastHit low)
                 {
                     LastRefusalAlong = at;
