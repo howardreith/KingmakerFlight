@@ -1,0 +1,169 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UI.SettingsUI;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 17 (S17-3), `s17-disable-open`: step 3 of CONTROLS "When something looks stuck" in game. Disabling Flight in
+    /// Unity Mod Manager (the product's own switch) lands every flyer and ends what Flight was doing; enabled again, Flight is
+    /// active and a takeoff works. Under open sky with a Wings flyer and destination controls on: disabled while hovering
+    /// idle, disabled during a flight order, and disabled during a real-time order while Flight paces the character's speed
+    /// (the game's speed is given back). The maneuver lockout and the teleport height pin, which the same step names, have no
+    /// cell here.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator QualifyDisable(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "the product's enable switch; resolved game ground clicks with an injected pointer and floor point" };
+            stages.Add(new JObject { ["label"] = "disable", ["record"] = record });
+            SettingsEntityBool turnBased = SettingsRoot.Instance.EnableTurnBasedMode;
+            bool turnBasedBefore = turnBased.CurrentValue;
+            bool initialDestinations = product.DestinationControls;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("disable", () =>
+            {
+                AimInjector.Destination = null;
+                Game.Instance.IsPaused = false;
+                if (!product.Active) product.SetEnabled(true);
+                LandIfHeld(a, b);
+                product.SetDestinationControls(initialDestinations);
+                turnBased.CurrentValue = turnBasedBefore;
+            }));
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r);
+            if (!sourced) { Check("disable setup: the flight source", false, record); yield break; }
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            StartDestinationInput();
+            var input = new DestinationSample();
+            AimInjector.Destination = input;
+            Focus(a);
+            Vector3 home = GroundOf(a);
+            Vector3 forward = AwayFromCamera(a);
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            float Height() => a.Position.y - FloorAt(a.Position, GroundOf(a).y);
+
+            // Disabled, then watched until the flyer stands on the floor; then enabled again.
+            IEnumerator DisableAndWatch(JObject row)
+            {
+                Vector3 at = a.Position;
+                row["heightAtDisable"] = Height();
+                product.SetEnabled(false);
+                yield return null;
+                row["activeWhenDisabled"] = product.Active;
+                float landedAfter = -1f;
+                var samples = new JArray();
+                for (float w = 0f; w < 10f; w += .1f)
+                {
+                    yield return Seconds(.1f);
+                    if (samples.Count < 100) samples.Add(Math.Round(Height(), 3));
+                    if (landedAfter < 0f && Height() < .05f) landedAfter = w + .1f;
+                    if (landedAfter >= 0f && w > landedAfter + 1f) break;
+                }
+                row["heights"] = samples;
+                row["landedAfter"] = landedAfter;
+                row["movedAfterDisable"] = (a.Position - at).To2D().magnitude;
+                row["commandsAfter"] = new JArray(a.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).Cast<object>().ToArray());
+                row["speedOverrideAfter"] = a.View?.AgentASP?.MaxSpeedOverride ?? -1f;
+                Vector3 rest = a.Position;
+                yield return Seconds(1.5f);
+                row["movedWhileDisabled"] = (a.Position - rest).To2D().magnitude;
+                product.SetEnabled(true);
+                yield return Seconds(1f);
+                row["activeAfter"] = product.Active;
+                row["heightAfterEnable"] = product.OwnedAltitude(a);
+                Outcome(a, "ascend", row, "takeoffAfter");
+                yield return Seconds(1.5f);
+                row["takeoffAfterHeight"] = product.OwnedAltitude(a);
+            }
+
+            // 1 · Hovering idle at 1.5 m.
+            var hover = new JObject();
+            record["hover"] = hover;
+            Outcome(a, "ascend", hover, "takeoff");
+            yield return Seconds(1.5f);
+            hover["climb"] = product.TrySetAltitude(a, 1.5f);
+            yield return Seconds(2.5f);
+            hover["ready"] = Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f;
+            if ((bool)hover["ready"]) yield return DisableAndWatch(hover);
+            CheckWhen((bool)hover["ready"], "a flyer hovering at 1.5 m",
+                "disable hover: disabling Flight lands a hovering flyer where it is; enabled again, Flight is active and a takeoff works",
+                () => !(bool)hover["activeWhenDisabled"] && (float)hover["landedAfter"] >= 0f && (float)hover["movedAfterDisable"] < .3f
+                    && (float)hover["movedWhileDisabled"] < .05f && (bool)hover["activeAfter"] && hover["heightAfterEnable"].Type == JTokenType.Null
+                    && ((float?)hover["takeoffAfterHeight"] ?? 0f) >= .45f, hover);
+
+            // 2 · During a flight order (exploration): the order ends, the flyer lands where it is and nothing moves after.
+            var order = new JObject();
+            record["order"] = order;
+            yield return Seconds(.5f);
+            hover["climbAgain"] = product.TrySetAltitude(a, 1.5f);
+            yield return Seconds(2.5f);
+            Vector3 target = GroundOf(a) - right * 6f;
+            yield return PlaytestRealTimeClick(a, target, order, input);
+            Vector3 orderStart = a.Position;
+            for (float w = 0f; w < 4f && (a.Position - orderStart).To2D().magnitude < 1f; w += .05f) yield return Seconds(.05f);
+            order["movedBeforeDisable"] = (a.Position - orderStart).To2D().magnitude;
+            order["legsBefore"] = product.AimLegCount;
+            bool underway = (int)order["committed"] == 1 && (float)order["movedBeforeDisable"] >= 1f && product.AimLegCount > 0;
+            order["underway"] = underway;
+            if (underway) yield return DisableAndWatch(order);
+            order["legsAfter"] = product.AimLegCount;
+            order["toTarget"] = (a.Position - target).To2D().magnitude;
+            CheckWhen(underway, "a flight order committed and under way (1 m flown)",
+                "disable order: disabling Flight during a flight order ends it and lands the flyer near where it was; nothing of the order runs after",
+                () => !(bool)order["activeWhenDisabled"] && (float)order["landedAfter"] >= 0f && (float)order["movedAfterDisable"] < 1f
+                    && (float)order["movedWhileDisabled"] < .05f && (int)order["legsAfter"] == 0 && (float)order["toTarget"] > 1f
+                    && (bool)order["activeAfter"], order);
+
+            // 3 · Real-time combat, an order while Flight paces the character: disabling gives the game its speed back.
+            var paced = new JObject();
+            record["realtime"] = paced;
+            if (turnBasedBefore) turnBased.CurrentValue = false;
+            hover["climbRealtime"] = product.TrySetAltitude(a, 1.5f);
+            yield return Seconds(2.5f);
+            home = GroundOf(a);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + forward * 8f);
+            if (enemy != null)
+            {
+                RaiseHitPoints(enemy);
+                RaiseHitPoints(a);
+                RaiseHitPoints(b);
+                enemy.IsBrainActive = false;
+                StartCombat(enemy, a);
+                yield return SecondsRealtime(2f);
+                Game.Instance.IsPaused = false;
+                yield return Seconds(1f);
+            }
+            paced["inCombat"] = Game.Instance.Player.IsInCombat;
+            paced["turnBased"] = TurnBasedReady();
+            Vector3 p1 = GroundOf(a) - right * 6f;
+            if ((bool)paced["inCombat"] && !(bool)paced["turnBased"]) yield return PlaytestRealTimeClick(a, p1, paced, input);
+            float overrideSeen = -1f;
+            for (float w = 0f; w < 3f && overrideSeen < 0f; w += .05f)
+            {
+                yield return Seconds(.05f);
+                overrideSeen = a.View?.AgentASP?.MaxSpeedOverride ?? -1f;
+            }
+            paced["speedOverrideBefore"] = overrideSeen;
+            bool pacing = paced["committed"] != null && (int)paced["committed"] == 1 && overrideSeen > 0f && product.AimLegCount > 0;
+            paced["pacing"] = pacing;
+            if (pacing) yield return DisableAndWatch(paced);
+            CheckWhen(pacing, "real-time combat and an order Flight paces (the game's speed overridden)",
+                "disable realtime: disabling Flight during a paced real-time order gives the game its speed back and lands the flyer",
+                () => !(bool)paced["activeWhenDisabled"] && (float)paced["speedOverrideAfter"] < 0f && (float)paced["landedAfter"] >= 0f
+                    && (bool)paced["activeAfter"], paced);
+            if (enemy != null) yield return EndCombatHere(enemy);
+            turnBased.CurrentValue = turnBasedBefore;
+        }
+    }
+}

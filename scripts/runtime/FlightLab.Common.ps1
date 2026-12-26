@@ -6030,6 +6030,18 @@ $script:RequiredChecks = @{
         'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
         'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious in combat:' = 1; 'lifecycle fallen wing hit:' = 1
     }
+    's17-disable-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'disable hover:' = 1; 'disable order:' = 1; 'disable realtime:' = 1
+    }
+    's17-pad-passage' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'pad passage setup:' = 1; 'pad passage:' = 1
+    }
     's17-attack-repeat-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

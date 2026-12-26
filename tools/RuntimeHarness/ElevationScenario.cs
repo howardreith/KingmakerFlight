@@ -214,6 +214,14 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s17-pad-passage")
+            {
+                // The console UI and its gamepad layers load with an area: gamepad mode before the tavern's transition.
+                EnterGamepadMode();
+                yield return PadPassage(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s16-passage-turn" || request.Scenario == "s16-passage-turn-off")
             {
                 passagePilot = request.Scenario == "s16-passage-turn";
@@ -594,6 +602,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s17-attack-repeat")
             {
                 yield return WithSourceWatch(QualifyAttackRepeat(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-disable")
+            {
+                yield return WithSourceWatch(QualifyDisable(flyer, ally), flyer, ally);
                 yield break;
             }
 
