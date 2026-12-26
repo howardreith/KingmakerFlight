@@ -76,21 +76,28 @@ namespace KingmakerFlight.Native
 
         private static bool Obstacle(Collider c) => c != null && c.GetComponentInParent<UnitEntityView>() == null;
 
+        private static string Describe(Collider c) => c.name + " layer " + c.gameObject.layer + " bounds " + c.bounds.min.y.ToString("0.00")
+            + ".." + c.bounds.max.y.ToString("0.00");
+
+        // The collider the last refused capsule met (a diagnostic the route refusal carries, R2-F1 follow-up).
+        private static string obstructedBy;
+
         private static bool Obstructed(Vector3 previous, Vector3 feet, float radius, float height)
         {
             Vector3 lo = Vector3.up * radius, hi = Vector3.up * (height - radius);
             Vector3 shift = feet - previous;
+            obstructedBy = null;
             if (shift.sqrMagnitude > 0.000001f)
             {
                 int n = Physics.CapsuleCastNonAlloc(previous + lo, previous + hi, radius, shift.normalized,
                     sweep, shift.magnitude, Solid, QueryTriggerInteraction.Ignore);
-                if (n == sweep.Length) return true;
-                for (int i = 0; i < n; i++) if (Obstacle(sweep[i].collider)) return true;
+                if (n == sweep.Length) { obstructedBy = "too many colliders"; return true; }
+                for (int i = 0; i < n; i++) if (Obstacle(sweep[i].collider)) { obstructedBy = Describe(sweep[i].collider); return true; }
             }
 
             int count = Physics.OverlapCapsuleNonAlloc(feet + lo, feet + hi, radius, overlaps, Solid, QueryTriggerInteraction.Ignore);
-            if (count == overlaps.Length) return true;
-            for (int i = 0; i < count; i++) if (Obstacle(overlaps[i])) return true;
+            if (count == overlaps.Length) { obstructedBy = "too many colliders"; return true; }
+            for (int i = 0; i < count; i++) if (Obstacle(overlaps[i])) { obstructedBy = Describe(overlaps[i]) + " (overlap)"; return true; }
             return false;
         }
 
@@ -251,6 +258,8 @@ namespace KingmakerFlight.Native
 
         /// <summary>Where the last refused route sweep refused: "reason @ along m, altitude m, x z" (diagnostics and the lab).</summary>
         internal static string LastRefusal { get; private set; }
+
+        private static string By(string refusal) => refusal == FloorSafety.Blocked && obstructedBy != null ? ", by " + obstructedBy : "";
 
         /// <summary>How far along its route the last refused sweep refused (metres; 0 at the start).</summary>
         internal static float LastRefusalAlong { get; private set; }
@@ -471,7 +480,8 @@ namespace KingmakerFlight.Native
                 string refusalAtStart = Inspect(start, startAltitude, startContact, startLift);
                 if (refusalAtStart != null)
                 {
-                    LastRefusal = refusalAtStart + " @ start, " + from.ToString("0.00") + " m";
+                    LastRefusal = refusalAtStart + " @ start, " + from.ToString("0.00") + " m, at " + start.point.x.ToString("0.00") + " "
+                        + start.point.y.ToString("0.00") + " " + start.point.z.ToString("0.00") + By(refusalAtStart);
                     LastRefusalAlong = 0f;
                 }
                 if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
@@ -484,7 +494,7 @@ namespace KingmakerFlight.Native
                 {
                     LastRefusalAlong = at;
                     LastRefusal = refusal + " @ " + at.ToString("0.00") + " m along, " + altitude.ToString("0.00") + " m, at "
-                        + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
+                        + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00") + By(refusal);
                     return refusal;
                 }
                 // The previous station (R44): its point, how far along, its support lift and floor level decide the extra stations

@@ -157,8 +157,14 @@ namespace KingmakerFlight.Core
             TakeAsItStands,
         }
 
-        /// <summary>How often one aim's search is asked again before it is taken as it stands.</summary>
-        public const int MaxAskAgain = 4;
+        /// <summary>
+        /// How often one aim's search is asked again before it is taken as it stands (only a confirmed click's search is
+        /// asked again). Four until the second freeze's follow-up: in 20261226T052912Z the game's turn-based action
+        /// prediction took the agent on twelve frames in a row after a confirming click (frames 3981-3992), the fourth
+        /// repeat came at frame 3987 and the click ended as <see cref="AgentBusy"/>, a lost confirmation. As many repeats as
+        /// <see cref="MaxNotTaken"/> allows frames: one a frame, about a second at the game's rate.
+        /// </summary>
+        public const int MaxAskAgain = MaxNotTaken;
 
         /// <summary>
         /// For how many frames a request the agent did not take is repeated. The game's movement agent takes no new

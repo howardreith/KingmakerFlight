@@ -680,14 +680,12 @@ try {
         $preflight = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Test-NativePreflight.ps1')
         Assert-That ($preflight -notmatch '@\(Compare-Inventory') 'the preflight wraps Compare-Inventory in @(), which always counts one'
         Assert-That ($preflight -match 'Test-InventoryUnchanged \$old \$end' -and $preflight -match 'Test-InventoryUnchanged \$a \$z') 'the preflight no longer compares both inventories'
-        # A run folder the launcher left empty never staged; any file in it (or a missing folder) is a run that did.
-        $empty = Join-Path $lab.Evidence '20261224T000000Z-empty'
-        New-Item -ItemType Directory -Force -Path $empty | Out-Null
-        Assert-That (Test-RunNeverStaged $empty) 'an empty run folder read as staged'
-        Set-Content -LiteralPath (Join-Path $empty 'owner-inventory-before.json') -Value '{}'
-        Assert-That (-not (Test-RunNeverStaged $empty)) 'a run folder with its inventory read as never staged'
-        Assert-That (-not (Test-RunNeverStaged (Join-Path $lab.Evidence 'missing'))) 'a missing folder read as never staged'
-        Assert-That ($preflight -match 'Test-RunNeverStaged \$skipped\.FullName') 'the preflight does not accept a never-staged run by name'
+        # R29 (b), the owner's choice of 2026-12-26: the preflight accepts a summary or a receipt only, never an empty folder by
+        # name; a launcher that stops before staging writes the recovery shortcut's own receipt after the same checks.
+        Assert-That ($preflight -notmatch 'Test-RunNeverStaged') 'the preflight still accepts an empty run folder by name'
+        Assert-That ($preflight -match 'neither a summary nor a recovery record') 'the preflight no longer refuses a run without a summary or a receipt'
+        $launcher = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Invoke-NativeScenario.ps1')
+        Assert-That ($launcher -match "journal_source = 'launcher'" -and $launcher -match 'Write-RecoveryReceiptOnce \$lab\.State' -and $launcher -match 'Test-CopyUnstaged \$lab' -and $launcher -match 'Test-LaunchRecorded \$journal') 'a launcher that stops before staging does not write the checked never-staged receipt'
     }
 
     Test-Case 'save continuity starts from the newest run or a later owner snapshot' {
@@ -3437,7 +3435,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true
                     outbound=2; shortOfOld=3.95; first=(4+$fees); approved=(4.05+$fees); charged=(4+$fees); returnFees=$fees; returnWalk=4
                     request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
-                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
+                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345;stopAllowance=.1
                 })
                 if (!$spell -and !$pilot) {
                     Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
@@ -3450,7 +3448,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                             request=[pscustomobject]@{delay=1;advance=.05};confirm=[pscustomobject]@{delay=1;advance=0}
                             first=4;approved=4.05;target=1.5;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0
                             orders=[int]$accept;settlements=[int]$accept;miss=.05;bytes=190;returnFees=0;returnWalk=2;charged=(2+2.05*[int]$accept)
-                            deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept)
+                            deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept);stopAllowance=.1
                         })
                     }
                 }
@@ -3510,6 +3508,13 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 Add-Member -InputObject $row -NotePropertyName moving -NotePropertyValue $moving
                 $problems = @(Get-DirectMovementProblems $scenario $row)
                 Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
+                # Q4 (b), the owner's decision of 2026-12-26: a reversal charged over its quote by less than the recorded stopping
+                # allowance is the game's stopping frame, not a fault.
+                $over = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                $over.reverse.returnWalk += .08
+                $over.reverse.charged += .08
+                $overProblems = @(Get-DirectMovementProblems $scenario $over)
+                Assert-That ($overProblems.Count -eq 0) "a reversal 0.08 m over its quote within the 0.1 m stopping allowance failed $overProblems"
                 # Corrupt every corresponding balance coherently, including the overlap frame.
                 foreach ($factor in 0,1,2) {
                     $bad = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
@@ -3526,7 +3531,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 if (!$spell -and !$pilot) {
                     foreach ($change in @({ $bad.opposite[0].request.delay=0 }, { $bad.opposite[1].confirm.delay=0 },
                         { $bad.inTime.outboundCtrl=$true }, { $bad.inTime.outboundLegs=1 }, { $bad.inTime.owner='PendingLeg' },
-                        { $bad.inTime.charged+=.01 }, { $bad.inTime.height=.5 }, { $bad.late.orders=1 },
+                        { $bad.inTime.charged+=.12 }, { $bad.inTime.stopAllowance=0 }, { $bad.inTime.height=.5 }, { $bad.late.orders=1 },
                         { $bad.late.complete=$false }, { $bad.late.answer=1.49 }, { $bad.late.rolls=1 },
                         { $bad.late.resumed=0 }, { $bad.untaken.requests=2 }, { $bad.untaken.retryEligible=$false },
                         { $bad.untaken.pending=$true }, { $bad.untaken.resumeCommand=$false },
@@ -3555,7 +3560,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { if (!$spell) { $bad.low.left+=.2 } else { $bad.moving.budget.end=$null } },
                     { if (!$spell) { $bad.low.external=.2 } else { $bad.moving.budget.swap.turn++ } },
                     { if (!$spell) { $bad.low.path[1].height=.2 } else { $bad.moving.budget.end.speed++ } },
-                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.1; $bad.reverse.charged+=.1 },
+                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.2; $bad.reverse.charged+=.2 }, { $bad.reverse.stopAllowance=0 },
                     { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
                     { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
                     { $bad.moving.budget.end.balance=5.5 }, { $bad.moving.budget.end.balance=4.4 },

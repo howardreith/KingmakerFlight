@@ -307,6 +307,9 @@ namespace KingmakerFlight.Tests
             // point" on open ground (reproduced in run 20261211T073252Z).
             Assert.Equal(AimRoute.Unanswered.AskAgain, AimRoute.OnUnanswered(true, 0), "it is asked again");
             Assert.Equal(AimRoute.Unanswered.AskAgain, AimRoute.OnUnanswered(true, AimRoute.MaxAskAgain - 1), "up to a bound");
+            // 20261226T052912Z: the game's turn-based prediction took the agent on twelve frames in a row after a confirming
+            // click; the confirmation outlasts that.
+            Assert.Equal(AimRoute.Unanswered.AskAgain, AimRoute.OnUnanswered(true, 12), "a confirmed click outlasts the measured twelve-frame prediction burst");
             Assert.Equal(AimRoute.Unanswered.TakeAsItStands, AimRoute.OnUnanswered(true, AimRoute.MaxAskAgain), "after which the last answer is judged as it stands");
             Assert.Equal(AimRoute.Unanswered.TakeAsItStands, AimRoute.OnUnanswered(false, 0), "a search of its own that simply was not answered is judged as it stands");
             // A request the agent did not take at all (it waits for a path of its own) is repeated for a while, then said.

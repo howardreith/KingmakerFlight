@@ -487,7 +487,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.4f);
             Outcome(a, "ascend", row, "launch");
             yield return Seconds(1f);
-            if (!ReachedStep(a, .5f)) { Check("low landing: no hover", false, row); yield break; }
+            if (!ReachedStep(a, .5f))
+            {
+                // R2a follow-up: where the takeoff was refused and by what (the refusal names the collider the body met).
+                row["at"] = new JArray(a.Position.x, a.Position.y, a.Position.z);
+                row["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
+                row["refusalAt"] = (string)product.Optional("RouteRefusalAt");
+                Check("low landing: no hover", false, row);
+                yield break;
+            }
             float speed = product.FlightSpeedOf(a);
             if (!changeSpeed) SetRemainingMetres(a, turn, .5f);
             var ground = GroundOf(a);

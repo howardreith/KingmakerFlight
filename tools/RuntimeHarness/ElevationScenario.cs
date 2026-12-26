@@ -605,6 +605,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s17-walker-stop")
+            {
+                yield return WithSourceWatch(QualifyWalkerStop(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s17-placement")
             {
                 yield return WithSourceWatch(QualifyPlacement(flyer, ally), flyer, ally);

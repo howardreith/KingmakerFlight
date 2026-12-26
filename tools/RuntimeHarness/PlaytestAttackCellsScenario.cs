@@ -178,7 +178,21 @@ namespace KingmakerFlight.RuntimeHarness
                 // R2-F6: the turn's movement spent through play (a move order beyond the turn's reach, walked or flown until the
                 // movement runs out), not written into the move-action cooldown.
                 yield return SpendThroughPlay(a, turn, right, spent);
-                enemy.Position = Away(far);
+                // R2a: the enemy out of range where the game's pointer sees its body (the first of four bearings from the first
+                // open one; r2a's single placement was hidden by the terrain from the camera).
+                var bearings = new JArray();
+                spent["bearings"] = bearings;
+                Vector3 first = Away(far) - GroundOf(a);
+                for (int k = 0; k < 4; k++)
+                {
+                    enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + Quaternion.Euler(0f, k * 90f, 0f) * first).clampedPosition;
+                    Focus(enemy);
+                    yield return Seconds(.5f);
+                    bool seen = UnitUnderPointer(enemy, out Vector2 _, null);
+                    float off = (enemy.Position - a.Position).To2D().magnitude;
+                    bearings.Add(new JArray(k * 90, off, seen));
+                    if (seen && off > range + 1f) break;
+                }
                 spent["remaining"] = turn.GetRemainingTime();
                 yield return Seconds(.5f);
                 yield return AttackCell(a, enemy, turn, counter, swings, spent, () => UnitClick(enemy), playerClick: () => PlayerUnitClick(enemy, spent));
@@ -338,15 +352,23 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator SpendThroughPlay(UnitEntityData a, TurnController turn, Vector3 right, JObject row)
         {
             row["remainingBeforeWalk"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
-            Vector3 beyond = GroundOf(a) - right * 30f;
-            if (Physics.Raycast(beyond + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) beyond = floor.point;
-            beyond = ObstacleAnalyzer.GetNearestNode(beyond).clampedPosition;
             Vector3 start = a.Position;
-            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, beyond, 0, false, false);
-            yield return Seconds(.5f);
-            for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
-                yield return Seconds(.1f);
-            yield return Seconds(.5f);
+            // R2a: up to four bearings, until the movement is spent (r2a's single order was refused for clearance and moved nothing).
+            var orders = new JArray();
+            row["spendOrders"] = orders;
+            for (int k = 0; k < 4 && turn.GetRemainingTime() * a.CurrentSpeedMps > .05f && ReferenceEquals(turn, CurrentTurn); k++)
+            {
+                Vector3 beyond = GroundOf(a) - Quaternion.Euler(0f, k * 90f, 0f) * right * 30f;
+                if (Physics.Raycast(beyond + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) beyond = floor.point;
+                beyond = ObstacleAnalyzer.GetNearestNode(beyond).clampedPosition;
+                Vector3 from = a.Position;
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, beyond, 0, false, false);
+                yield return Seconds(.5f);
+                for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
+                    yield return Seconds(.1f);
+                yield return Seconds(.5f);
+                orders.Add(new JArray(k * 90, (a.Position - from).To2D().magnitude, product.PlayerMessage));
+            }
             row["walked"] = (a.Position - start).To2D().magnitude;
             row["remainingAfterWalk"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
         }

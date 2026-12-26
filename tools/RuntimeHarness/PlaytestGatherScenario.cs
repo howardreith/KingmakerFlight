@@ -386,13 +386,18 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator StartExitAsPlayer(AreaTransition exit, Vector3 point, JObject row)
         {
             Game.Instance.UI.SelectionManager.SelectAll();
+            // R2a: the camera brought over the exit first (r2a's exit was off screen), and the exit's map object searched: an area
+            // exit is a map object component, clicked through the game's map object handler, its colliders on the map object.
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(exit.transform.position);
+            yield return Seconds(.5f);
             Camera camera = Game.GetCamera();
+            MapObjectView view = exit.GetComponentInParent<MapObjectView>();
             // R2-F8: a screen point where the game's own hit test finds the transition: the exit's position, then its colliders'
             // centres and points across them (each try recorded). Only such a point is a player's click.
             var tries = new JArray();
             row["exitPointerTries"] = tries;
             var worlds = new List<Vector3> { exit.transform.position };
-            foreach (Collider c in exit.GetComponentsInChildren<Collider>())
+            foreach (Collider c in (view != null ? (Component)view : exit).GetComponentsInChildren<Collider>())
             {
                 Bounds bounds = c.bounds;
                 worlds.Add(bounds.center);
@@ -407,9 +412,11 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 screen = camera.WorldToScreenPoint(world);
                 if (!(screen.z > 0f && camera.pixelRect.Contains(screen))) { tries.Add("off screen"); continue; }
                 JObject seen = PointerSees(screen);
-                tries.Add((string)seen["handler"] ?? "nothing");
+                Game.Instance.ClickEventsController.SelectClickObject(screen, out GameObject hit, out Vector3 _, out var _);
+                bool thisExit = hit != null && view != null && ReferenceEquals(hit.GetComponentInParent<MapObjectView>(), view);
+                tries.Add(((string)seen["handler"] ?? "nothing") + (thisExit ? " (this exit)" : ""));
                 if (sees == null) sees = seen;
-                if (((string)seen["handler"] ?? "").IndexOf("Transition", StringComparison.OrdinalIgnoreCase) >= 0) { found = screen; sees = seen; break; }
+                if (thisExit || ((string)seen["handler"] ?? "").IndexOf("Transition", StringComparison.OrdinalIgnoreCase) >= 0) { found = screen; sees = seen; break; }
             }
             row["exitPointer"] = sees;
             if (found.HasValue)

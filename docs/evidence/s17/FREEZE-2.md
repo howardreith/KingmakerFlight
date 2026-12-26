@@ -26,14 +26,17 @@ Nothing after `f5477ae` is in these passes. The product is unchanged since `4e61
 | 2 | 2026-12-25 18:49 | 2026-12-25 22:14 | 82 | 46 | 36 | 4 |
 | 3 | 2026-12-25 22:14 | 2026-12-26 01:46 | 82 | 46 | 36 | 3 |
 
-Every pass is complete: each of the 39 scenarios on each stack (real time twice, the hover save as a writer and reader
-pair) has a reading in all three passes.
-No cell needed more than two retries. The first freeze's lost cells (two launch failures in a row) did not recur.
+Every launch in every pass reached a verdict: each of the 39 scenarios on each stack (real time twice, the hover save as a
+writer and reader pair) ran in all three passes, and no cell needed more than two retries. *Corrected after the second
+freeze's review (R2-F11):* that is a complete launch inventory, not a reading of every cell. Where a setup check failed,
+the scenario stopped and its later cells have no reading in that run (26 readings in 5 runs, listed under "Cells without a
+reading"). The first freeze's lost cells (two launch failures in a row) did not recur.
 
 Of the failed verdicts, 14 or 16 a pass are runs whose checks all passed or were not shown:
 - the four not-shown cells (`s16-attack-indoor-cap`, its `-spell` variant, `s17-lifecycle`, `s17-attack-repeat-open`)
   on both stacks: the scenario status is "failed" when a check is not shown;
-- the reversal runs (`s15-turn-*`), on the lab's Sprint 15 evidence rules. See item 6.
+- the reversal runs (`s15-turn-*`), on the lab's Sprint 15 evidence rules. See item 6 and, run by run, "The reversal
+  verdicts by run".
 
 Across the passes, 952 checks (scenario, stack and check name) ran. 927 read the same in every launched run of every
 pass, and 25 did not. Of the 25, 15 are later checks missing from a run after an earlier check failed (counted as a
@@ -52,7 +55,7 @@ different reading); 10 were read in every run and differed.
 | 9 · low passages | **Not met.** Stable passes: the exploration sill, arch and doorway, the pictured land-and-walk, the floor guard, the hover reader's high route, and every turn-based passage cell with the pilot off (door, Stop, redirect, unaffordable, the sill, Stop in landing, the held second click), all six runs. The turn-based sill (R44) reads: one planned course from the limit (1.18 m), "descends here to 1.10 m", arrived, no landing, no recheck refusal, 0.08 m under the limit. Stable fail: the turn-based arch (blocked). With the pilot on, the tavern's turn-based start held on FA in passes 2 and 3, and where it ran the sill never reached the limit: the setup climb asked for the DC 20 vertical check although the cell had set the pilot off, so the order ran at 0.5 m. That cell reads "fail"; in substance it is not shown (a harness fault). | Wings and Fly · both stacks · exploration and turn-based · S16-15..17 |
 | 5 · teleports | **Not met.** Stable passes: level, floor, pinned, escape, range, party, control, and the indoor teleport (both stacks, both sources). Stable fail: Shift on CotW (R35, not taken up; the test's pin is hidden behind the flyer). Shift by hand: owner check. | Wings and Fly · both stacks · exploration · S16-21, -22 |
 | 7 · real time with pause | **Not met.** Stable passes: entry, orders, takeoff, own attack and spell, exit, pause, rounds, modes, expiry, dispel, wing hit, Stop. Unstable: the CONTROLS pace example with the spell on FA (fails on 1 of 6 runs, pass 3: the Ctrl climb never took and a level order ran, the class seen on `4ec97f8` and `b71c642`). Stable fail: the lockout's "taken" half across a mode switch (blocked). | Wings and Fly · both stacks · real time · S16-23..25 |
-| 3 · gather to leave | **Not met.** In the tavern every gather cell passes in all three passes on both stacks, "cancelled" and "carried" shown (on `4ec97f8` they were not shown). Under open sky "carried" fails in every pass. The scripted exit click finds the ground handler beside the exit, not the exit, so the game makes an ordinary move (a lab pointer fault, R47; not a reading of Flight). "Ordinary" is unstable (FA pass 2, CotW pass 3). | Wings · both stacks · exploration · S16-18 |
+| 3 · gather to leave | **Not met.** In the tavern every gather cell passes in all three passes on both stacks, "cancelled" and "carried" shown (on `4ec97f8` they were not shown). Under open sky "carried" fails in every pass. *Corrected (R2-F8):* the game's hit test found the ground handler, not the exit, under the scripted pointer, so the cell took its scripted branch and started the exit as the game's overtip does (a group command and transition moves); with that start the flyers did not descend and the area did not change. The earlier reading here ("the game makes an ordinary move") was wrong. A player's click on the exit was never made, so this is not a reading of the player's exit either. "Ordinary" is unstable (FA pass 2, CotW pass 3). | Wings · both stacks · exploration · S16-18 |
 
 ## R44, R45 and R46 on the frozen candidate
 
@@ -135,6 +138,90 @@ targeted blocks; these readings change no status above.
 - Not covered by a cell: the maneuver lockout and the teleport height pin, which the same recovery step names. S17-2
   (saves) has no cells: its writer and reader trials need entries in the guarded save-trial script, left for a reviewed
   change.
+
+## Cells without a reading (R2-F11)
+
+A setup check that fails ends its scenario, so the cells after it have no reading in that run. Every such cell, with the
+precondition that was missing:
+
+| Pass | Stack | Run | Scenario | Setup that failed (why) | Cells without a reading |
+|---|---|---|---|---|---|
+| 2 | FA | `20261225T191858Z` | `s16-configs-open` | `configs setup`: takeoff refused out of combat ("the character cannot move now") | original, both, pilot off, pace |
+| 2 | CotW | `20261225T205736Z` | `s16-configs-open` | as above | original, both, pilot off, pace |
+| 3 | CotW | `20261226T002429Z` | `s16-configs-open` | as above | original, both, pilot off, pace |
+| 2 | FA | `20261225T190908Z` | `s16-passage-turn` | `passage setup`: the tavern's turn-based start held at round 0 (the lab's wait began out of combat at seconds part 0 and ended in combat at 7) | door, Stop, redirect, unaffordable, sill, Stop in landing, held second click |
+| 3 | FA | `20261225T223409Z` | `s16-passage-turn` | as above | the same seven |
+
+26 readings in all. The 15 "later checks missing" counted above are these cells by scenario and stack (configs 4 + 4,
+passage 7). Their owner items (8 and 9) are not met in any case.
+
+## The reversal verdicts by run (R2-F11, Pro 4)
+
+Each reversal run's harness outcome (every check passed), the lab's verdict, the first rule the verdict failed on, every
+rule that fails when the retained record is read through to the end, with values, and how many of the reconciled rules
+come after the first (the gate stops at the first failure, so it never reports them). Read offline from the retained
+records with the rules of `FlightLab.Common.ps1` (the native samples, then the reversal); nothing was re-run. Two runs fail
+on the moving climb handoff, a rule this table does not reconcile.
+
+| Pass | Stack | Run | Scenario | Harness | Gate | Gate's first failing rule | Every failing rule (values) | Rules after the first, never reached |
+|---|---|---|---|---|---|---|---|---|
+| 1 | FA | `20261225T161621Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.092 + 2 - price 4.745 = 0.347 (allowed 0.2); unverified native outbound untaken (drift): drift=0.0994; unverified native outbound untaken (heldTime): heldTime=0.0326 s; unverified native outbound untaken (heldDebit): heldDebit=0.0326 s; unverified combat reversal (paid<=offer (Q4)): paid 2.591 offer 2.532 over 0.059 | 108 |
+| 1 | FA | `20261225T161934Z` | `s15-turn-wings-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 5.521 offer 5.460 over 0.061 | 5 |
+| 1 | FA | `20261225T162131Z` | `s15-turn-spell-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 3.707 offer 3.567 over 0.141 | 5 |
+| 1 | FA | `20261225T162320Z` | `s15-turn-spell-pilot-open` | pass | pass | - | - | 0 |
+| 1 | CotW | `20261225T175931Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.230 + 2 - price 4.836 = 0.394 (allowed 0.2); unverified native outbound untaken (drift): drift=0.0350; unverified native outbound untaken (heldTime): heldTime=0.0115 s; unverified native outbound untaken (heldDebit): heldDebit=0.0115 s; unverified combat reversal (paid<=offer (Q4)): paid 2.624 offer 2.561 over 0.063 | 108 |
+| 1 | CotW | `20261225T180305Z` | `s15-turn-wings-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 5.682 offer 5.657 over 0.026 | 5 |
+| 1 | CotW | `20261225T180523Z` | `s15-turn-spell-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 3.441 offer 3.304 over 0.137 | 5 |
+| 1 | CotW | `20261225T180734Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.809 offer 6.726 over 0.083 | 5 |
+| 2 | FA | `20261225T194218Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 2.921 + 2 - price 4.545 = 0.377 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1219; unverified native outbound untaken (heldTime): heldTime=0.0400 s; unverified native outbound untaken (heldDebit): heldDebit=0.0400 s; unverified combat reversal (paid<=offer (Q4)): paid 2.623 offer 2.585 over 0.038 | 108 |
+| 2 | FA | `20261225T194530Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
+| 2 | FA | `20261225T194726Z` | `s15-turn-spell-open` | pass | fail | not reconciled here: Sprint 15 evidence: missing or stale moving climb handoff | - | 0 |
+| 2 | FA | `20261225T194915Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.804 offer 6.624 over 0.180 | 5 |
+| 2 | CotW | `20261225T212449Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.097 + 2 - price 4.732 = 0.366 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1219; unverified native outbound untaken (heldTime): heldTime=0.0400 s; unverified native outbound untaken (heldDebit): heldDebit=0.0400 s | 108 |
+| 2 | CotW | `20261225T212823Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
+| 2 | CotW | `20261225T213042Z` | `s15-turn-spell-open` | pass | fail | not reconciled here: Sprint 15 evidence: missing or stale moving climb handoff | - | 0 |
+| 2 | CotW | `20261225T213254Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.456 offer 6.442 over 0.014 | 5 |
+| 3 | FA | `20261225T230816Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.051 + 2 - price 4.644 = 0.407 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1064; unverified native outbound untaken (heldTime): heldTime=0.0349 s; unverified native outbound untaken (heldDebit): heldDebit=0.0349 s; unverified combat reversal (paid<=offer (Q4)): paid 2.328 offer 2.319 over 0.009 | 108 |
+| 3 | FA | `20261225T231128Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
+| 3 | FA | `20261225T231326Z` | `s15-turn-spell-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 3.413 offer 3.378 over 0.035 | 5 |
+| 3 | FA | `20261225T231519Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.455 offer 6.320 over 0.135 | 5 |
+| 3 | CotW | `20261226T005358Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.050 + 2 - price 4.712 = 0.338 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1061; unverified native outbound untaken (heldTime): heldTime=0.0348 s; unverified native outbound untaken (heldDebit): heldDebit=0.0348 s; unverified combat reversal (paid<=offer (Q4)): paid 2.649 offer 2.578 over 0.071 | 108 |
+| 3 | CotW | `20261226T005746Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
+| 3 | CotW | `20261226T010015Z` | `s15-turn-spell-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 3.740 offer 3.658 over 0.082 | 5 |
+| 3 | CotW | `20261226T010234Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.787 offer 6.774 over 0.013 | 5 |
+
+Read through to the end, the records show a failure the published verdicts never named: in all six Wings runs with the
+native outbound, the `untaken` sample (after the `inTime` sample the verdict stopped on) drifted 0.04–0.12 m during the
+held click and charged 0.01–0.04 s of movement while held, where the rule allows none (`drift`, `heldTime`, `heldDebit`).
+Not diagnosed; the return's settlement and the first movements after the handoff are recorded from `441176f`.
+
+Kept apart, as the review asks:
+- **Q4** (the owner's decision): 15 of 24 reversals charged 0.01–0.18 m over the approved price on arrival. The existing
+  ceiling is unchanged.
+- **The native `inTime` price gap**: in all six Wings samples the return's quote is 0.34–0.41 m higher than the measured
+  walk plus the climb (the record uses native movement time). The cause is not proven.
+
+## Diagnoses recovered from the records (second freeze review)
+
+- **Launch failures (R2-F9).** All 14 were on Flight alone, none on CotW. Each stopped at the same stage: the copy's
+  `steam_api64.dll` did not load ("The specified module could not be found"), Steamworks threw in `SteamManager.Awake`,
+  and the game exited with code 0 before the mod loader reached the harness; a retry a minute later on the same copy
+  loaded it. Why Flight alone fails this way more often is not found. The lab's guard and copy were not changed.
+- **The lost Ctrl climb (R2-F9), `20261225T225405Z`.** At the Ctrl press Flight's mouse gates went to `needNeutral` and
+  `waitForIntent` with no aim for 31 frames; on release, the click started a new level aim. In the two passing runs
+  compared (`20261225T234731Z`, `160220Z`) the gates stayed open and the target rose frame by frame (1.50, 1.58, 1.74 m...).
+  `needNeutral` is set when the destination input recovers while a gesture is held. One trigger fits the class seen before
+  (R36): the party AI's own command on an idle flyer in real-time combat, which recovered the input. From `2dc7c88e` it no
+  longer does, and the recovery's reason is recorded (`LastRecovery`); block `s17-r2a` reads it.
+- **Settling (R2-F7).** From the pointer stopping to the first allowed return preview: 4–9 frames, 0.14–0.30 s, in all 42
+  reversal samples of the three passes (Ctrl reversals 4–6 frames; native samples 7–9). A click on an unresolved search was
+  not exercised by these passes; the `pending` sample (from `2dc7c88e`) does it.
+- **R44's cost (R2-F3).** The turn-based sill (pilot off), all six runs: 31–32 quotes while the preview rested, 26.7–31.5
+  ms in all (about 0.9 ms a quote), the routed sweep 69–84 stations of which 45–60 beside the step; no recheck refusal, no
+  native passage descent or landing, 0.077–0.080 m under the limit. The exploration sill's preview takes no route sweep (1
+  station, about 1 ms for 28 quotes): its timing does not measure a routed quote. Before and after R44 (continuation 2 blocks, the exploration
+  sill on CotW): cap samples on the same 5.21 m route 171 before, 102 after; on the pictured route 332 before, 87 after. The original refusal's site (pass 1 of `4ec97f8`) cannot be
+  recovered from its record; no refusal has recurred in any sill run since.
 
 ## Every run of the three passes
 

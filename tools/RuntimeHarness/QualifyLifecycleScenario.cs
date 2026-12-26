@@ -9,6 +9,7 @@ using Kingmaker.Enums.Damage;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
+using Kingmaker.View;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -78,7 +79,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (Beneath(start, doorway.y, out RaycastHit startHit)) start = startHit.point;
 
             // One cell: the course afresh, the event in the named stage, then what followed.
-            IEnumerator Cell(string name, string atStep, Func<IEnumerator> fire, float watchSeconds, JObject row)
+            IEnumerator Cell(string name, string atStep, Func<IEnumerator> fire, float watchSeconds, JObject row, Action prepare = null)
             {
                 record[name] = row;
                 Game.Instance.IsPaused = false;
@@ -86,6 +87,13 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return WorldStart(a, start, "lifecycle " + name);
                 Outcome(a, "ascend", row, "takeoff");
                 yield return Seconds(1.5f);
+                // R2a: what the cell needs at the start, after the world start moved the character (cell 7's fight).
+                if (prepare != null)
+                {
+                    prepare();
+                    yield return Seconds(1f);
+                    row["inCombatAtCourse"] = Game.Instance.Player.IsInCombat;
+                }
                 Select(a);
                 Game.Instance.UI.SelectionManager.UnselectUnit(b);
                 Focus(a);
@@ -189,7 +197,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return StartFight(a, common, downFight, e => foe = e);
             yield return Seconds(1f);
             downFight["inCombatBefore"] = Game.Instance.Player.IsInCombat;
-            if (foe != null) yield return Cell("unconsciousInCombat", "walking", () => RealHit(a, foe, downFight), 3f, downFight);
+            // R2a (20261226T050429Z, 060545Z): in combat 1 s after the start, out of it at the hit: the world start had moved her
+            // away from the passive enemy. The enemy is brought beside the start and the fight renewed before the course.
+            if (foe != null) yield return Cell("unconsciousInCombat", "walking", () => RealHit(a, foe, downFight), 3f, downFight, () =>
+            {
+                Vector3 behind = GroundOf(a) - (backRoom - GroundOf(a)).To2D().To3D().normalized * 3f;
+                foe.Position = ObstacleAnalyzer.GetNearestNode(behind).clampedPosition;
+                StartCombat(foe, a);
+            });
             a.Descriptor.Damage = 0;
             // s17-h8: 1 s was not enough for her to get up (cell 8 then found no fight): waited for, up to 6 s.
             float up = 0f;

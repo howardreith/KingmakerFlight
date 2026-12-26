@@ -515,10 +515,30 @@ namespace KingmakerFlight.RuntimeHarness
             }
             bool ownTurn = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn) && product.OwnedAltitude(a).HasValue;
             turnRow["ownTurn"] = ownTurn;
+            if (ownTurn) turnRow["leftAtTurn"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
             if (ownTurn && !ReachedStep(a, 2.5f))
             {
                 turnRow["climb"] = product.TrySetAltitude(a, 2.5f);
                 yield return Seconds(3f);
+            }
+            // R2a (20261226T045622Z, 055446Z): the turn had passed to Baron by the click. Whose turn it is after the climb, and
+            // once the flyer's next turn if it had passed (the order is then given on that turn).
+            if (ownTurn)
+            {
+                turnRow["turnAfterClimb"] = CurrentTurn?.Unit?.CharacterName;
+                turnRow["leftAfterClimb"] = ReferenceEquals(CurrentTurn, turn) ? turn.GetRemainingTime() * a.CurrentSpeedMps : -1f;
+                if (!ReferenceEquals(CurrentTurn, turn))
+                {
+                    TurnController lost = turn;
+                    turn = null;
+                    for (int round = 0; round < 2 && turn?.Unit != a; round++)
+                        yield return FlyerTurn(a, lost, found => turn = found);
+                    Select(a);
+                    yield return Seconds(.5f);
+                    ownTurn = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn) && product.OwnedAltitude(a).HasValue;
+                    turnRow["ownTurnAgain"] = ownTurn;
+                    if (ownTurn) turnRow["leftAtTurnAgain"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
+                }
             }
             turnRow["heightBefore"] = product.OwnedAltitude(a);
             var turnHeights = new JArray();
@@ -570,6 +590,7 @@ namespace KingmakerFlight.RuntimeHarness
                 // selected; in turn-based combat the game's own unit click leaves selection alone and the acting turn's tick
                 // selects its unit. Whose turn it is at the click, and whether the game lets the flyer be controlled, recorded.
                 turnRow["turnUnitAtSelect"] = CurrentTurn?.Unit?.CharacterName;
+                turnRow["leftAtSelect"] = ReferenceEquals(CurrentTurn, turn) ? turn.GetRemainingTime() * a.CurrentSpeedMps : -1f;
                 turnRow["sameTurnAtSelect"] = ReferenceEquals(turn, CurrentTurn);
                 turnRow["directlyControllable"] = a.IsDirectlyControllable;
                 turnRow["pausedAtSelect"] = Game.Instance.IsPaused;
@@ -607,7 +628,17 @@ namespace KingmakerFlight.RuntimeHarness
                 turnRow["groundClickError"] = (string)product.Optional("LastGroundClickError");
                 turnRow["commandsAfterClick"] = a.Commands.Empty ? "empty" : string.Join(",", new[] { a.Commands.Standard, a.Commands.Move }.Where(c => c != null).Select(c => c.GetType().Name).ToArray());
                 turnRow["moveAfterClick"] = a.Commands.Move == null ? null : a.Commands.Move.GetType().Name + (a.Commands.Move.CreatedByPlayer ? " player" : "");
-                yield return Seconds(.5f);
+                // R2a (20261226T055713Z): the course was dropped within this half second and no height was sampled; every frame
+                // is sampled from the click, and the en-route recheck's own refusal read before a later preview can replace the
+                // route reading.
+                float shortly = Time.realtimeSinceStartup + .5f;
+                while (Time.realtimeSinceStartup < shortly)
+                {
+                    yield return new WaitForEndOfFrame();
+                    turnHeights.Add(new JArray(Math.Round((a.Position - from).To2D().magnitude, 3), Math.Round(product.OwnedAltitude(a) ?? -1f, 3), Math.Round(a.Position.z, 3)));
+                }
+                turnRow["recheckRefusal"] = (string)product.Optional("LastRecheckRefusal");
+                turnRow["routeRefusalAfterClick"] = (string)product.Optional("RouteRefusalAt");
                 turnRow["nativePassage"] = (string)product.Optional("LastNativePassage");
                 turnRow["stageAfterClick"] = product.Optional("LandWalkStage") as string;
                 if (product.AimOrdersCommitted == turnOrders && (product.PlayerMessage ?? "").Contains("click again"))

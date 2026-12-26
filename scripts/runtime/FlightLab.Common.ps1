@@ -619,12 +619,6 @@ function Compare-Inventory($before, $after) {
 
 # True when two inventories are identical. Compare-Inventory returns its difference list as one array (`return ,$x`):
 # wrapping the call in @() counts that array as a single item and reports a change every time.
-# A run folder with nothing in it: its launcher stopped before staging began (staging writes the owner inventory first), so
-# nothing of the copy or the owner's state was touched (continuation 2: a cold reader refused for a missing writer receipt).
-function Test-RunNeverStaged([string] $Folder) {
-    return (Test-Path -LiteralPath $Folder -PathType Container) -and @(Get-ChildItem -LiteralPath $Folder -Recurse -Force -File).Count -eq 0
-}
-
 function Test-InventoryUnchanged($before, $after) { return (Compare-Inventory $before $after).Count -eq 0 }
 
 # The owner's save files (path|size|time|hash lines) in an inventory.
@@ -4277,7 +4271,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                             (Read-FlightNumber $r 'resumed') -lt .05 -or [math]::Abs((Read-FlightNumber $r 'height')-.5) -gt .001 -or
                             [math]::Abs($paid-$walk) -gt .01) { throw "expired $name changed course or retried" }
                     } elseif ([math]::Abs((Read-FlightNumber $r 'height')-1.5) -gt .001 -or [math]::Abs($walk+2-$price) -gt .2 -or
-                        $paid -gt $price+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
+                        # Q4 (b), the owner's decision of 2026-12-26: on arrival the order may be charged over its quote by the
+                        # game's stopping overrun, ProgressCharge.StoppingAllowance (recorded by the cell), no other number.
+                        (Read-FlightNumber $r 'stopAllowance') -le 0 -or $paid -gt $price+(Read-FlightNumber $r 'stopAllowance')+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
                 }
             }
             $back = Get-RawProperty $Record 'reverse'
@@ -4300,7 +4296,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 ($pilot -and (Read-FlightNumber $back 'forwardDc') -ge (Read-FlightNumber $back 'dc')) -or
                 (Read-FlightNumber $back 'dc') -ne (21 * [int]$pilot - 1) -or
                 [math]::Abs($fees - 3.048 * [int]$pilot) -gt .001 -or $walk -lt 1 -or
-                [math]::Abs($paid - $walk - $fees) -gt .01 -or $paid -gt $offer + .001 -or $offer - $paid -ge .2 -or
+                # Q4 (b): the paid-not-above-quote term widened by the recorded ProgressCharge.StoppingAllowance only.
+                [math]::Abs($paid - $walk - $fees) -gt .01 -or (Read-FlightNumber $back 'stopAllowance') -le 0 -or $paid -gt $offer + (Read-FlightNumber $back 'stopAllowance') + .001 -or $offer - $paid -ge .2 -or
                 (Read-FlightNumber $back 'beforeConfirm') -ne 1 -or (Read-FlightNumber $back 'orders') -ne 2 -or
                 (Read-FlightNumber $back 'miss') -ge .5 -or (Read-FlightNumber $back 'bytes') -le 0) { throw 'unverified combat reversal' }
             $landing = if ($spell) { 2 } else { 4 }
@@ -6029,6 +6026,12 @@ $script:RequiredChecks = @{
         'fixture is inside the isolated profile' = 1
         'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
         'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious in combat:' = 1; 'lifecycle fallen wing hit:' = 1
+    }
+    's17-walker-stop-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'walker stop setup:' = 1; 'walker stop:' = 1
     }
     's17-placement-open' = [ordered]@{
         'flight source:' = 1
