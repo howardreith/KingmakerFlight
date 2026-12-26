@@ -340,4 +340,5 @@ of its own; your own commands and the game's Stop still end it. A takeoff stoppe
 character, and the message says so ("the takeoff stopped below the lowest hover; landed").
 
 Lab cells: `s17-lifecycle` covers Stop-style events against a planned course in game. Disabling and enabling during a
-course's walk is its `lifecycle disable` cell.
+course's walk is its `lifecycle disable` cell. `s17-disable-open` disables while hovering, during a flight order and
+during a paced real-time order. The lockout and the teleport pin have no cell.

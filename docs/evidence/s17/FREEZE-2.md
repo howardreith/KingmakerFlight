@@ -106,6 +106,36 @@ cleared).
   obstacle (item 4): no fixture.
 - The blocked cells above, by the two-attempt rule: no third attempt was made.
 
+## After the freeze: S17-3 and S17-4 cells (not on the frozen candidate)
+
+Harness only, no product change (the product is still `4e61576`'s, with the no-behaviour `c078fb4`). One run per stack,
+targeted blocks; these readings change no status above.
+
+| Block | Commit | Scenario | FA | CotW |
+|---|---|---|---|---|
+| `s17-h11` | `9da967b` | `s17-pad-passage` | not shown · 20261226T025452Z | not shown · 20261226T025627Z |
+| `s17-h11` | `9da967b` | `s17-disable-open` | realtime not shown · 20261226T025823Z | realtime not shown · 20261226T030010Z |
+| `s17-h12` | `c140415` | `s17-pad-passage` | pass · 20261226T032935Z | pass · 20261226T033050Z |
+| `s17-h12` | `c140415` | `s17-disable-open` | pass · 20261226T033226Z | pass · 20261226T033400Z |
+
+- **S17-4, the controller (`s17-pad-passage`).** In the tavern in the game's gamepad mode, a Wings flyer at 0.5 m beside
+  the low doorway. The open button opens flight mode, the left stick steers the game's own cursor onto the back room,
+  and Confirm orders the move. The order is planned as the mouse's pictured course ("lands before the low passage and
+  walks through"). It is one order, the course completes, and it ends 0.01 m from the aimed point. In `s17-h11` the same
+  order was carried the same way, but the game's cursor came to rest 0.89 m from the lab's point, outside the cell's
+  0.6 m precondition. From `c140415` the aim counts anywhere in the back room beyond the doorway.
+- **S17-3, disabling (`s17-disable-open`).** Recovery step 3 of CONTROLS, Flight's own switch:
+  - hovering idle at 1.5 m, it lands in place;
+  - during a flight order, the order ends and nothing of it runs after;
+  - during a real-time climbing order Flight paces (speed override 0.64 m/s), the override is removed and the flyer
+    lands.
+
+  Enabled again, Flight is active and a takeoff works. In `s17-h11` the real-time cell gave a level order, which Flight
+  does not pace (no override), so the cell was not shown. From `c140415` it gives the CONTROLS climbing example.
+- Not covered by a cell: the maneuver lockout and the teleport height pin, which the same recovery step names. S17-2
+  (saves) has no cells: its writer and reader trials need entries in the guarded save-trial script, left for a reviewed
+  change.
+
 ## Every run of the three passes
 
 | Scenario | Stack | Pass 1 | Pass 2 | Pass 3 |
