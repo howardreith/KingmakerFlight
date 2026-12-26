@@ -223,6 +223,112 @@ Kept apart, as the review asks:
   sill on CotW): cap samples on the same 5.21 m route 171 before, 102 after; on the pictured route 332 before, 87 after. The original refusal's site (pass 1 of `4ec97f8`) cannot be
   recovered from its record; no refusal has recurred in any sill run since.
 
+## After the second review: block `s17-r2a` (`2dc7c88e`)
+
+Newer evidence, labelled as such: it changes no status above, and the frozen candidate stays `f5477ae`. `2dc7c88e` carries
+the corrections for Pro's second freeze review (`441176f`) and Codex round 2 (R2-F1 to F10). One run per stack of every
+affected scenario; a launch failure was retried (rule 6) and is listed.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s17-placement-open` | pass · `20261226T045308Z` | pass · `20261226T055317Z` |
+| `s16-indoor` | pass · `20261226T045426Z` | fail · `20261226T055446Z` (not shown: indoor arch turn) |
+| `s16-indoor-spell` | fail · `20261226T045622Z` (not shown: indoor arch turn) | fail · `20261226T055713Z` (failed: indoor arch turn) |
+| `s16-passage-turn` | launch failed<br>pass · `20261226T045845Z` | pass · `20261226T055940Z` |
+| `s16-passage-turn-off` | pass · `20261226T050124Z` | pass · `20261226T060241Z` |
+| `s17-lifecycle` | launch failed<br>fail · `20261226T050429Z` (not shown: lifecycle fallen wing hit, lifecycle unconscious in combat) | fail · `20261226T060545Z` (not shown: lifecycle fallen wing hit, lifecycle unconscious in combat) |
+| `s17-attack-repeat-open` | pass · `20261226T050709Z` | pass · `20261226T060845Z` |
+| `s16-attack-cells-open` | fail · `20261226T051921Z` (failed: attack moving; not shown: attack spent) | fail · `20261226T062141Z` (failed: attack moving; not shown: attack spent) |
+| `s16-gather` | launch failed<br>fail · `20261226T052320Z` (not shown: gather cancelled, gather carried) | fail · `20261226T062541Z` (not shown: gather cancelled, gather carried) |
+| `s16-gather-open` | fail · `20261226T052448Z` (not shown: gather cancelled, gather carried) | fail · `20261226T062730Z` (not shown: gather cancelled, gather carried) |
+| `s16-orders-open` | fail · `20261226T052706Z` (failed: orders lockout) | fail · `20261226T063008Z` (failed: orders lockout) |
+| `s15-turn-wings-open` | fail · `20261226T052912Z` (failed: direct reversal, low landing) | fail · `20261226T063234Z` (failed: low landing; not shown: direct reversal) |
+| `s15-turn-spell-open` | fail · `20261226T053244Z` (verdict: Sprint 15 evidence: unverified combat reversal) | fail · `20261226T063633Z` (verdict: Sprint 15 evidence: unverified combat reversal) |
+| `s15-turn-wings-pilot-open` | pass · `20261226T053432Z` | pass · `20261226T063843Z` |
+| `s15-turn-spell-pilot-open` | launch failed<br>pass · `20261226T053649Z` | pass · `20261226T064101Z` |
+| `s16-realtime-spell-open` | pass · `20261226T053841Z` | pass · `20261226T064313Z` |
+| `s16-realtime-open` | launch failed<br>pass · `20261226T054132Z` | pass · `20261226T064611Z` |
+| `r01-floor-guard` | pass · `20261226T054354Z` | fail · `20261226T064855Z` (failed: floor) |
+| `r01-floor-pairs` | pass · `20261226T054553Z` | pass · `20261226T065117Z` |
+| `s16-teleport-open` | pass · `20261226T054752Z` | fail · `20261226T065337Z` (failed: teleport shift) |
+| `s17-pad-passage` | launch failed<br>launch failed<br>pass · `20261226T055028Z` | pass · `20261226T065557Z` |
+| `s17-disable-open` | pass · `20261226T055143Z` | pass · `20261226T065733Z` |
+
+What it shows:
+
+- **R2-F1, placement.** A thin surface on the placement mask 2.9 m over open ground. An order at 1 m under it, where the
+  body clears it but the game's movement ray would land on it, is refused ("the game would place this flyer on a
+  different floor. Fly lower"); the same order at 0.5 m flies straight and arrives. Both stacks.
+- **R2-F2 and Pro 3, the pilot-on sill.** The flyer reached the offered indoor limit (1.18 m) out of combat with the
+  pilot on, and the level order beside the step was one order that arrived, with no recheck refusal and no native passage
+  descent, on both stacks. Pilot off the same. The held second click (R2-F10: a held landing, the game's Stop short of the
+  point, a distinct second move) passes in all four runs.
+- **R2-F4, R2-F5 and Pro 2, the attack comparison.** Every compared direction has the enemy under the game's pointer, a
+  pressed and released click, the Flight state checked, and Acid Splash at that enemy counted. The flyer casts wherever the
+  game's walker casts, with a player's click, at 0.5 m (four repeats) and at 3 m (the 3 m control, now set up lawfully out
+  of combat). In direction 0 nobody casts: not the walker (the enemy 2.64 m above it), not the flyer at 0.5 m, not the
+  flyer at 3 m (level with it). The cause there is not established: the 3 m flyer casts in the other four directions at
+  larger 3D distances. The lab's handler click (`walker, Flight disabled, lab click`) cast in none of the five directions,
+  even for the walker, so the earlier attack readings taken with that click measured the input, not the game. Flight alone,
+  `20261226T050709Z`. The CotW run (`20261226T060845Z`) has the same distances, rises and casts to 0.01 m, but its flyer
+  at 3 m was charged 12.00 m of movement in each direction it cast (5.90–6.33 m here). Not explained; it is noted for the
+  next block:
+
+| Run | Who | Direction | Start | Approach radius | End flat | End 3D | Rise | Command | Move spent | Casts | Stored path at start |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20261226T050709Z | walker, Flight disabled, player's click | 0 | 16.00 | 10.144 | 10.14 | 10.48 | 2.64 | UnitUseAbility never started, finished S | 6.04 | 0 | - |
+| 20261226T050709Z | walker, Flight disabled, player's click | 1 | 16.00 | 10.144 | 10.14 | 10.15 | 0.19 | UnitUseAbility started, finished Success | 5.90 | 1 | 2 points, ends (-4.82, 0.62, 1 |
+| 20261226T050709Z | walker, Flight disabled, player's click | 2 | 16.00 | 10.144 | 10.14 | 10.14 | -0.00 | UnitUseAbility started, finished Success | 5.93 | 1 | 2 points, ends (-10.75, 0.69,  |
+| 20261226T050709Z | walker, Flight disabled, player's click | 3 | 16.00 | 10.144 | 10.14 | 10.14 | 0.06 | UnitUseAbility started, finished Success | 6.59 | 1 | 2 points, ends (-14.92, 0.83,  |
+| 20261226T050709Z | walker, Flight disabled, player's click | 4 | 16.00 | 10.144 | 10.14 | 10.16 | -0.57 | UnitUseAbility started, finished Success | 5.90 | 1 | 2 points, ends (-6.51, 0.50, - |
+| 20261226T050709Z | flyer 0.5 m, player's click | 0 | 16.00 | 10.144 | 10.14 | 10.37 | 2.14 | UnitUseAbility never started, finished S | 6.05 | 0 | - |
+| 20261226T050709Z | flyer 0.5 m, player's click | 1 | 16.00 | 10.144 | 10.14 | 10.15 | -0.31 | UnitUseAbility started, finished Success | 6.02 | 1 | 2 points, ends (-4.82, 1.12, 1 |
+| 20261226T050709Z | flyer 0.5 m, player's click | 2 | 16.00 | 10.144 | 10.14 | 10.15 | -0.50 | UnitUseAbility started, finished Success | 5.90 | 1 | 2 points, ends (-10.75, 1.19,  |
+| 20261226T050709Z | flyer 0.5 m, player's click | 3 | 16.00 | 10.144 | 10.14 | 10.15 | -0.44 | UnitUseAbility started, finished Success | 5.93 | 1 | 2 points, ends (-14.92, 1.33,  |
+| 20261226T050709Z | flyer 0.5 m, player's click | 4 | 16.00 | 10.144 | 10.14 | 10.20 | -1.07 | UnitUseAbility started, finished Success | 5.90 | 1 | 2 points, ends (-6.51, 1.00, - |
+| 20261226T050709Z | flyer 3 m, player's click | 0 | 16.00 | 10.144 | 10.14 | 10.15 | -0.36 | UnitUseAbility never started, finished S | 6.05 | 0 | - |
+| 20261226T050709Z | flyer 3 m, player's click | 1 | 16.00 | 10.144 | 10.14 | 10.53 | -2.81 | UnitUseAbility started, finished Success | 5.90 | 1 | 2 points, ends (-4.82, 3.62, 1 |
+| 20261226T050709Z | flyer 3 m, player's click | 2 | 16.00 | 10.144 | 10.14 | 10.57 | -3.00 | UnitUseAbility started, finished Success | 6.33 | 1 | 2 points, ends (-10.75, 3.69,  |
+| 20261226T050709Z | flyer 3 m, player's click | 3 | 16.00 | 10.144 | 10.14 | 10.56 | -2.94 | UnitUseAbility started, finished Success | 6.00 | 1 | 2 points, ends (-14.92, 3.83,  |
+| 20261226T050709Z | flyer 3 m, player's click | 4 | 16.00 | 10.144 | 10.14 | 10.76 | -3.57 | UnitUseAbility started, finished Success | 5.90 | 1 | 2 points, ends (-6.51, 3.50, - |
+
+- **Pro 1 and R2-F7, the pending click.** Flight alone: the click on the searching cue (0.025 s after the allowed offer) was
+  taken as an order. Its route search was then taken over on the agent five times in five frames by the game's turn-based
+  action prediction, which ran on twelve frames in a row (3981–3992). The order ended as "the character is still working
+  out a move of its own; try again in a moment": a lost confirmation. From `97396fc` a confirmed click's search is asked
+  again for as long as an untaken request is repeated (30 frames). CotW: not shown (no searching frame came within 0.4 s
+  of an allowed offer).
+- **A regression this block found.** In the Wings turn scenario the takeoff for the low landing was refused ("there is not
+  enough clearance for the flyer at 0.000 m") on both stacks; it passed in every run before. The refusal comes from the
+  body's capsule check, which `2dc7c88e` did not change; the `pending` sample added before it changes where the flyer
+  lands. From `97396fc` the refusal names the collider the capsule met, and the cell records where it stood.
+- **Q4, read under the rule as it stood.** The spell reversal was charged 0.188 m (FA) and 0.010 m (CotW) over its quote.
+  Under the owner's decision (b) the allowance is the existing stopping rule, 0.05 s of travel at the order's speed: 0.30 m
+  at the spell's 60 ft (6.10 m/s) and 0.15 m on Wings at 30 ft, so both pass. From `97396fc` each charge records its
+  allowance.
+- **The arch turn.** Flight alone with Wings: passes. Two runs not shown: the turn had passed to Baron by the click.
+  CotW with the spell: the order was quoted, committed, and dropped about 1 m along ("the flight was stopped before the
+  course was finished (higher airspace is unverified indoors...)"), as in every spell run that reached the click since
+  `f5477ae`. A diagnosis from the records points at the en-route recheck, which crosses the room's band from the height
+  written a tick behind the plan; it is not confirmed. From `97396fc` the recheck's own refusal and every frame's height
+  are recorded.
+- **Lifecycle.** The knock-out in combat is not shown on either stack: the character was in combat a second after the
+  fight began and out of it at the hit, because the world start had moved her away from the passive enemy. From `97396fc`
+  the enemy is brought beside the start and the fight renewed before the course. The fallen wing hit (combat never joined)
+  has used its attempts: blocked.
+- **The attack cells.** `attack moving` failed again: the game entered a cutscene mode at frame 2150, during the approach,
+  and interrupted every command (blocked by the two-attempt rule). `attack spent` is not shown: the order meant to spend
+  the movement was refused for clearance and moved nothing, and the enemy was hidden from the camera by the terrain. From
+  `97396fc` the spend tries four bearings and the enemy is placed where the pointer sees it.
+- **Gather.** Not shown on every run: the pointer found no exit (off screen on the tavern route; the ground under it in
+  the open). An area exit is a map object, clicked through the game's map object handler. From `97396fc` the camera is
+  brought over the exit and the exit's own map object is searched.
+- **The Ctrl climb (R2-F9).** Not lost in any of the four real-time runs. No party AI command met the preview (0), so the
+  hypothesis is neither confirmed nor ruled out.
+- **Also.** The orders lockout failed as in every pass (blocked). The floor guard (CotW, once: a native move told "not
+  enough clearance") and the teleport shift (CotW, once; three of six at `f5477ae`) failed on one stack. Six launch failures,
+  all on Flight alone, at the same stage as before.
+
 ## Every run of the three passes
 
 | Scenario | Stack | Pass 1 | Pass 2 | Pass 3 |

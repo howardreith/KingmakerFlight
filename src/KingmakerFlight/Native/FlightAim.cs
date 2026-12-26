@@ -1793,7 +1793,7 @@ namespace KingmakerFlight.Native
                     if (!staged.HasValue && course.Refusal == null && course.ClimbsBack)
                     {
                         CoursePlan margin = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum, FloorProbe.CapsAlong(body, state.Route), state.RouteMetres,
-                            CoursePlanner.ClimbMargin, PassagePlanner.DefaultLead);
+                            CoursePlanner.ClimbMargin, PassagePlanner.LeadFor(quotedSpeed));
                         if (margin.Refusal == null && !margin.Unchanged && margin.ClimbsBack)
                         {
                             staged = Staged(state, body, from, margin, mode, ownTurn, remaining);
@@ -1811,7 +1811,7 @@ namespace KingmakerFlight.Native
                     if (!staged.HasValue && course.Refusal == null && !course.Lands)
                     {
                         CoursePlan lower = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum,
-                            CoursePlanner.Lowered(FloorProbe.CapsAlong(body, state.Route), CoursePlanner.ClimbMargin), state.RouteMetres);
+                            CoursePlanner.Lowered(FloorProbe.CapsAlong(body, state.Route), CoursePlanner.ClimbMargin), state.RouteMetres, PassagePlanner.LeadFor(quotedSpeed));
                         if (lower.Refusal == null && !lower.Unchanged && !lower.Lands)
                         {
                             staged = Staged(state, body, from, lower, mode, ownTurn, remaining);
@@ -1988,7 +1988,7 @@ namespace KingmakerFlight.Native
             if (state.PassageRoute != null && ReferenceEquals(state.PassageRoute, state.Route) && Math.Abs(state.PassageFrom - from) < .005f
                 && Math.Abs(state.PassageTarget - state.Target) < .001f && (state.Route[0] - state.PassageStart).sqrMagnitude < .0025f) return state.PassagePlan;
             List<HeadroomSample> caps = FloorProbe.CapsAlong(body, state.Route);
-            state.PassagePlan = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres);
+            state.PassagePlan = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres, PassagePlanner.LeadFor(quotedSpeed));
             CoursePlan p = state.PassagePlan;
             LastPassage = "from " + from.ToString("0.00") + " to " + state.Target.ToString("0.00") + " over " + state.RouteMetres.ToString("0.00") + " m: "
                 + (p.Unchanged ? "unchanged" : p.ToString()) + "; lowest " + p.LowestCap.ToString("0.00") + " at " + p.LowestAt.ToString("0.00") + " m; "
@@ -3789,7 +3789,8 @@ namespace KingmakerFlight.Native
             var route = new List<Vector3> { unit.Position - Vector3.up * height.Value };
             for (int i = Math.Max(0, first); i < path.Count; i++) route.Add(path[i]);
             float metres = AimRoute.Length(Points(route));
-            CoursePlan plan = CoursePlanner.Plan(height.Value, height.Value, Main.Limits.Minimum, FloorProbe.CapsAlong(body, route), metres);
+            CoursePlan plan = CoursePlanner.Plan(height.Value, height.Value, Main.Limits.Minimum, FloorProbe.CapsAlong(body, route), metres,
+                PassagePlanner.LeadFor(new TurnBudget().SpeedMetresPerSecond(unit.UniqueId)));
             CourseStage firstStage = plan.Stages.Count > 0 ? plan.Stages[0] : default(CourseStage);
             float? low = plan.Refusal != null || plan.Lands || plan.Unchanged ? (float?)null : firstStage.ToHeight;
             LastNativePassage = unit.CharacterName + " " + height.Value.ToString("0.00") + " m over " + metres.ToString("0.00") + " m: " + plan + " (" + refusal + ")";

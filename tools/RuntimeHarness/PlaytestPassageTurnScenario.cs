@@ -102,6 +102,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WorldStart(a, doorSide, "passage-turn");
             Outcome(a, "ascend", record, "takeoff");
             yield return Seconds(1.5f);
+            // r2b (20261226T080016Z, 084239Z): the enemy 2 m away began the fight on sight during the settle below, inside the
+            // game's surprise window, and the first round held at 0. The window is waited out before the enemy appears too.
+            var beforeSpawn = new JObject();
+            record["settleBeforeSpawn"] = beforeSpawn;
+            yield return SurpriseActionsSettle(a, beforeSpawn);
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, doorSide + (common - doorSide).normalized * 2f);
             if (enemy == null) { Check("passage setup: native opponent", false, record); yield break; }
             enemy.IsBrainActive = false;

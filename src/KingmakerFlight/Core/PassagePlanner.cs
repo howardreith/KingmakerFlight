@@ -60,6 +60,17 @@ namespace KingmakerFlight.Core
         /// </summary>
         public const float DefaultLead = 0.25f;
 
+        /// <summary>
+        /// How long the flyer's height trails its planned descent in flight (seconds of travel): the height is written a tick
+        /// after the move. Block s17-r2b (20261226T075206Z, 075416Z): the en-route recheck met the room's unverified band
+        /// with the flyer 0.07 m (Wings) and 0.29 m (the Fly spell) above its 1.18 m cap, about 0.1 and 0.2 m of travel behind
+        /// the plan, and stopped the course.
+        /// </summary>
+        public const float LagSeconds = 0.05f;
+
+        /// <summary>The lead for a flyer travelling at <paramref name="speed"/> (metres per second): <see cref="DefaultLead"/> and <see cref="LagSeconds"/> of travel.</summary>
+        public static float LeadFor(float speed) => DefaultLead + (speed > 0f ? speed * LagSeconds : 0f);
+
         /// <summary>The steepest planned descent (metres of height per metre of route): a smooth glide down, never a drop.</summary>
         public const float MaxDescentSlope = 4f;
 

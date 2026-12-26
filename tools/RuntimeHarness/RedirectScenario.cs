@@ -304,7 +304,12 @@ namespace KingmakerFlight.RuntimeHarness
             else Check("direct reversal: " + (sample ?? "Flight outbound"), ok, row);
             product.SetDestinationControls(false);
             if (ok) Outcome(a, "land", row, "landing");
+            // r2b (20261226T073044Z): a landing accepted at 1.5 m was not yet grounded 1 s later, and the samples after it
+            // were skipped. Waited up to 4 s; the time it took is recorded.
+            float landWait = 0f;
             yield return Seconds(1f);
+            for (; landWait < 3f && !LandedState(a); landWait += .1f) yield return Seconds(.1f);
+            row["landWait"] = 1f + landWait;
             row["landed"] = LandedState(a);
         }
     }

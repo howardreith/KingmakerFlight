@@ -607,7 +607,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (scenario == "s17-walker-stop")
             {
-                yield return WithSourceWatch(QualifyWalkerStop(flyer, ally), flyer, ally);
+                // No source watch: nothing flies here (r2b: its takeoff check failed for want of a takeoff).
+                yield return QualifyWalkerStop(flyer, ally);
                 yield break;
             }
 

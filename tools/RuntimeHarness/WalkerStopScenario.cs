@@ -39,18 +39,33 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             record["flightActive"] = product.Active;
             EnableTurnBased();
+            // r2b (20261226T072733Z, 080620Z): no turn of the caster's came, unrecorded. The party's surprise window is waited
+            // out before the enemy appears (R48), and the wait and every turn seen are recorded.
+            yield return SurpriseActionsSettle(a, record);
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + forward * 12f);
+            record["enemy"] = enemy != null;
             if (enemy != null)
             {
                 enemy.IsBrainActive = false;
                 RaiseHitPoints(enemy);
                 RaiseHitPoints(a);
                 StartCombat(enemy, a);
-                yield return WaitForTurnBased(45f, new JArray());
+                var wait = new JArray();
+                record["combat"] = wait;
+                yield return WaitForTurnBased(45f, wait);
             }
             TurnController turn = null;
+            var turns = new JArray();
+            record["turns"] = turns;
             for (int round = 0; round < 4 && turn?.Unit != a; round++)
-                yield return FlyerTurn(a, turn, found => turn = found);
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, turn, found => seen = found);
+                turns.Add(new JArray(round, seen?.Unit?.CharacterName, CurrentTurn?.Unit?.CharacterName, TurnBasedReady()));
+                if (seen != null) turn = seen;
+            }
+            record["turnBased"] = TurnBasedReady();
+            record["inCombat"] = a.IsInCombat;
             bool ready = !product.Active && TurnBasedReady() && turn?.Unit == a && ReferenceEquals(CurrentTurn, turn);
             Check("walker stop setup: the caster on the ground with Flight disabled, on its own turn in turn-based combat", ready, record);
             var moves = new JArray();

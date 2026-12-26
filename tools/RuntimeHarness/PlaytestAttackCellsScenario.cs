@@ -178,21 +178,9 @@ namespace KingmakerFlight.RuntimeHarness
                 // R2-F6: the turn's movement spent through play (a move order beyond the turn's reach, walked or flown until the
                 // movement runs out), not written into the move-action cooldown.
                 yield return SpendThroughPlay(a, turn, right, spent);
-                // R2a: the enemy out of range where the game's pointer sees its body (the first of four bearings from the first
-                // open one; r2a's single placement was hidden by the terrain from the camera).
-                var bearings = new JArray();
-                spent["bearings"] = bearings;
-                Vector3 first = Away(far) - GroundOf(a);
-                for (int k = 0; k < 4; k++)
-                {
-                    enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + Quaternion.Euler(0f, k * 90f, 0f) * first).clampedPosition;
-                    Focus(enemy);
-                    yield return Seconds(.5f);
-                    bool seen = UnitUnderPointer(enemy, out Vector2 _, null);
-                    float off = (enemy.Position - a.Position).To2D().magnitude;
-                    bearings.Add(new JArray(k * 90, off, seen));
-                    if (seen && off > range + 1f) break;
-                }
+                // R2a: the enemy out of range where the game's pointer sees its body (r2a's single placement was hidden by the
+                // terrain from the camera).
+                yield return PlaceSeen(a, enemy, Away(far) - GroundOf(a), range + 1f, spent);
                 spent["remaining"] = turn.GetRemainingTime();
                 yield return Seconds(.5f);
                 yield return AttackCell(a, enemy, turn, counter, swings, spent, () => UnitClick(enemy), playerClick: () => PlayerUnitClick(enemy, spent));
@@ -308,21 +296,111 @@ namespace KingmakerFlight.RuntimeHarness
                 if (turn?.Unit == a)
                 {
                     yield return SpendThroughPlay(a, turn, right, walkerSpent);
-                    second.Position = Away(far);
+                    yield return PlaceSeen(a, second, Away(far) - GroundOf(a), range + 1f, walkerSpent);
                     walkerSpent["remaining"] = turn.GetRemainingTime();
                     yield return Seconds(.5f);
                     Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
                     yield return AttackCell(a, second, turn, counter, swings, walkerSpent, () => UnitClick(second), playerClick: () => PlayerUnitClick(second, walkerSpent));
                 }
+                // R2-F6: the five-foot step, the walker's (the game's own step, then a player's click on an enemy in range).
+                yield return CellsNextTurn(a, turn, t => turn = t);
+                var walkerStep = new JObject { ["case"] = "five-foot step, walker, Flight disabled" };
+                controls["fiveFootStep"] = walkerStep;
+                if (turn?.Unit == a) yield return FiveFootStepThenAttack(a, second, turn, counter, swings, walkerStep, right, range);
                 product.SetEnabled(activationChange.Before);
                 if (product.Active == activationChange.Before) activationChange.Settled();
                 yield return Seconds(1f);
             }
             else controls["notShown"] = "the caster's own turn on the ground";
-            // Not covered here: the five-foot step (a native five-foot step setup exists in DestinationScenario; its enemy click
-            // falls on a later turn), recorded as a gap for this round.
-            controls["fiveFootStep"] = "not run this round";            evidence.WriteJson("attack-cells", record);
+            // R2-F6: the five-foot step, the flyer's: aloft from the turn before (a takeoff spends movement, which takes the
+            // step away), the game's own step, then a player's click on an enemy in range; judged against the walker's.
+            var step = new JObject { ["case"] = "five-foot step, flyer at 0.5 m" };
+            record["fiveFootStep"] = step;
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            if (turn?.Unit == a)
+            {
+                step["takeoff"] = Outcome(a, "ascend")?.Text;
+                yield return Seconds(2f);
+                yield return CellsNextTurn(a, turn, t => turn = t);
+            }
+            step["airborneAtTurn"] = turn?.Unit == a && product.OwnedAltitude(a).HasValue;
+            if ((bool)step["airborneAtTurn"]) yield return FiveFootStepThenAttack(a, second, turn, counter, swings, step, right, range);
+            JObject walkerStepRow = controls["fiveFootStep"] as JObject;
+            bool walkerStepShown = walkerStepRow != null && (bool?)walkerStepRow["stepTaken"] == true && (bool?)walkerStepRow["targetUnderPointer"] == true;
+            CheckWhen((bool?)step["stepTaken"] == true && (bool?)step["targetUnderPointer"] == true && walkerStepShown,
+                "the game's five-foot step taken by the flyer aloft and by the walker with Flight disabled, and the enemy in range under the game's pointer each time",
+                "attack five-foot step: after the game's five-foot step a player's click on an enemy in range casts as the walker's does, with no approach",
+                () => (int?)step["casts"] == (int?)walkerStepRow["casts"] && ((float?)step["moved"] ?? 9f) < .3f, step);
+            evidence.WriteJson("attack-cells", record);
         }
+        // R2a: the enemy `offset` from the caster turned through up to four bearings, kept at the first where the game's pointer
+        // sees its body and it is at least `beyond` away (each bearing recorded).
+        private IEnumerator PlaceSeen(UnitEntityData a, UnitEntityData enemy, Vector3 offset, float beyond, JObject row)
+        {
+            var bearings = new JArray();
+            row["bearings"] = bearings;
+            for (int k = 0; k < 4; k++)
+            {
+                enemy.Position = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + Quaternion.Euler(0f, k * 90f, 0f) * offset).clampedPosition;
+                Focus(enemy);
+                yield return Seconds(.5f);
+                bool seen = UnitUnderPointer(enemy, out Vector2 _, null);
+                float off = (enemy.Position - a.Position).To2D().magnitude;
+                bearings.Add(new JArray(k * 90, off, seen));
+                if (seen && off >= beyond) yield break;
+            }
+        }
+
+        // R2-F6: the game's five-foot step (step mode on, as the step toggle sets it; the ground handler's click 1.4 m away with
+        // the path display primed from that point, as DestinationScenario does: the harness pointer does not move the hardware
+        // pointer), then a player's click on an enemy in range.
+        private IEnumerator FiveFootStepThenAttack(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, AttackCounter swings,
+            JObject row, Vector3 right, float range)
+        {
+            row["flightActive"] = product.Active;
+            row["stepAvailable"] = turn.HasFiveFootStep();
+            float stepBefore = turn.MetersMovedByFiveFootStep;
+            Vector3 origin = GroundOf(a), stepPoint = origin;
+            bool found = false;
+            for (int k = 0; k < 8 && !found; k++)
+            {
+                Vector3 candidate = ObstacleAnalyzer.GetNearestNode(origin + Quaternion.Euler(0f, k * 45f, 0f) * right * 1.4f).clampedPosition;
+                float d = (candidate - origin).To2D().magnitude;
+                if (d >= .8f && d <= TurnController.MetersOfFiveFootStep) { stepPoint = candidate; found = true; }
+            }
+            row["stepPointFound"] = found;
+            bool previous = turn.ModifyMovementLimitValue;
+            Vector3 from = a.Position;
+            try
+            {
+                turn.ModifyMovementLimit(true);
+                row["stepMode"] = turn.EnabledFiveFootStep;
+                yield return Frames(4);
+                if (found && turn.EnabledFiveFootStep)
+                {
+                    turn.ActionsStates.ApproachRadius = 0f;
+                    turn.ActionsStates.ApproachPoint = stepPoint;
+                    Kingmaker.TurnBasedMode.PathVisualizer.Instance.CalculatePathForCommand(turn.ActionsStates, true, true);
+                    var predicted = Kingmaker.TurnBasedMode.PathVisualizer.Instance.CurrentPathForUnit(a.View);
+                    row["predictedError"] = predicted?.vectorPath != null && predicted.vectorPath.Count > 0 ? (predicted.vectorPath.Last() - stepPoint).To2D().magnitude : -1f;
+                    row["stepClick"] = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, stepPoint, 0, false, false);
+                }
+                yield return Seconds(2f);
+            }
+            finally { turn.ModifyMovementLimit(previous); }
+            row["stepTravel"] = (a.Position - from).To2D().magnitude;
+            row["stepMetres"] = turn.MetersMovedByFiveFootStep - stepBefore;
+            row["stepTaken"] = turn.MetersMovedByFiveFootStep - stepBefore > .5f;
+            row["heightAfterStep"] = product.OwnedAltitude(a);
+            yield return PlaceSeen(a, enemy, right * Math.Max(1f, range - 1.5f), 0f, row);
+            row["enemyDistance"] = (enemy.Position - a.Position).To2D().magnitude;
+            yield return Seconds(.5f);
+            Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
+            yield return AttackCell(a, enemy, turn, counter, swings, row,
+                () => Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false),
+                playerClick: () => PlayerUnitClick(enemy, row));
+        }
+
         // The enemy moved 1 m farther from the caster (the moving-enemy case).
         private static void MoveAway(UnitEntityData a, UnitEntityData enemy)
         {
@@ -356,9 +434,15 @@ namespace KingmakerFlight.RuntimeHarness
             // R2a: up to four bearings, until the movement is spent (r2a's single order was refused for clearance and moved nothing).
             var orders = new JArray();
             row["spendOrders"] = orders;
-            for (int k = 0; k < 4 && turn.GetRemainingTime() * a.CurrentSpeedMps > .05f && ReferenceEquals(turn, CurrentTurn); k++)
+            // r2b (20261226T074001Z, 082036Z): Flight refuses a flyer's order beyond its reach ("not enough movement left"), so
+            // a flyer is sent just short of its reach (0.08 m short), shortened by a tenth after each such refusal.
+            bool flying = product.Active && product.OwnedAltitude(a).HasValue;
+            row["spendFlying"] = flying;
+            float shorten = 1f;
+            for (int k = 0; k < 6 && turn.GetRemainingTime() * a.CurrentSpeedMps > .05f && ReferenceEquals(turn, CurrentTurn); k++)
             {
-                Vector3 beyond = GroundOf(a) - Quaternion.Euler(0f, k * 90f, 0f) * right * 30f;
+                float reach = flying ? Math.Max(.5f, turn.GetRemainingTime() * a.CurrentSpeedMps * shorten - .08f) : 30f;
+                Vector3 beyond = GroundOf(a) - Quaternion.Euler(0f, k * 90f, 0f) * right * reach;
                 if (Physics.Raycast(beyond + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) beyond = floor.point;
                 beyond = ObstacleAnalyzer.GetNearestNode(beyond).clampedPosition;
                 Vector3 from = a.Position;
@@ -367,7 +451,8 @@ namespace KingmakerFlight.RuntimeHarness
                 for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
                     yield return Seconds(.1f);
                 yield return Seconds(.5f);
-                orders.Add(new JArray(k * 90, (a.Position - from).To2D().magnitude, product.PlayerMessage));
+                orders.Add(new JArray(k * 90, (a.Position - from).To2D().magnitude, product.PlayerMessage, reach));
+                if ((product.PlayerMessage ?? "").Contains("not enough movement")) shorten *= .9f;
             }
             row["walked"] = (a.Position - start).To2D().magnitude;
             row["remainingAfterWalk"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
