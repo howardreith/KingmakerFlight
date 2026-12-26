@@ -411,11 +411,7 @@ namespace KingmakerFlight.Native
                 aim.Search.Motion(Time.unscaledTime);
                 aim.Pointer = input.Pointer;
             }
-            if (changedHeight)
-            {
-                aim.QuoteShown = false;
-                aim.Offer.Edited();
-            }
+            if (changedHeight) aim.C.Edited();
             aim.Target = target;
             aim.Offset = plan.Offset;
             if (DestinationMode && input.EnterDown && plan.Explicit)
@@ -434,36 +430,8 @@ namespace KingmakerFlight.Native
                     return false;
                 }
                 slots.Remove(flyer.UniqueId);
-                // Codex round 9 (R9-F1): the click's one reading of the clock, carried to the held offer's note.
-                PressSnapshot snapshot = PressAt(aim, aim.QuoteShown && aim.Quote.Allowed);
-                PressApproves press = snapshot.Approves;
-                if (press == PressApproves.HeldOffer)
-                {
-                    NoteHeld(aim, snapshot.HeldSince.Value);
-                    // R46: the price last shown, its route and owner, held for the search.
-                    aim.Approval = PressFlow.Approve(press, aim.Quote, aim.AllowedQuote);
-                    aim.ApprovedOwner = aim.AllowedOwner;
-                    aim.ApprovedMovement = aim.AllowedMovement;
-                    aim.ShownRoute = new List<Vector3>(aim.AllowedRoute);
-                    aim.ShownFoundRoute = aim.AllowedFoundRoute == null ? null : new List<Vector3>(aim.AllowedFoundRoute);
-                    aim.ShownFrom = aim.AllowedFrom;
-                }
-                else
-                {
-                    aim.Approval = PressFlow.Approve(press == PressApproves.ShownOffer ? press : PressApproves.Nothing, aim.Quote, aim.AllowedQuote);
-                    aim.ApprovedOwner = aim.DrawnOwner;
-                    aim.ApprovedMovement = aim.DrawnMovement;
-                    aim.ShownRoute = aim.DrawnRoute;
-                    aim.ShownFoundRoute = aim.DrawnFoundRoute;
-                    aim.ShownFrom = aim.DrawnFrom;
-                }
-                aim.CommitRequested = true;
-                aim.CtrlReleasedSinceClick = !ctrl;
-                aim.Refreshes = 0;
-                aim.Search.Recheck(aim.ApprovedOwner, Time.realtimeSinceStartup);
-                RememberCommands(flyer);
-                if (aim.Window.Open(Time.realtimeSinceStartup, GamePaused(), !aim.VerticalOnly)) RequestNewRoute();
-                Draw();
+                // Codex rounds 9 and 10 (R9-F1, R2-F7): the click's one reading, and its handling, are AimConfirmation's.
+                aim.C.MouseConfirm(PressAt(aim, aim.QuoteShown && aim.Quote.Allowed), ctrl, new AimWorld(aim, input));
             }
             return true;
         }
@@ -474,45 +442,12 @@ namespace KingmakerFlight.Native
             string invalid = Invalidated();
             if (invalid != null) { Clear(invalid); return; }
             AimState state = aim;
-            float from = FlightApi.OwnedAltitude(state.Unit).Value;
+            // A destination aim exists only for an airborne flyer (its height is read as before, unguarded).
+            if (!FlightApi.OwnedAltitude(state.Unit).HasValue) throw new InvalidOperationException("Flight aim: the flyer is not airborne");
             if (state.CommitRequested)
             {
-                if (state.HeightInstructed) { CancelSupersededApproval(); return; }
-                if (state.Superseded != null) { Clear(null); return; }
-                if (state.VerticalOnly)
-                {
-                    if (GamePaused()) return;
-                }
-                bool samePath = state.VerticalOnly;
-                if (!state.VerticalOnly)
-                {
-                    if (AwaitVerification(state)) return;
-                    SettleEndedOwner(state);
-                    samePath = SameApprovedPath(state);
-                    // An order from rest flies the route that was drawn once the fresh search confirms it, as the
-                    // original mouse path does: pathfinder variance alone never changes its price (owner item 6).
-                    if (samePath && !Continuing(state) && state.ShownRoute != null && state.ShownRoute.Count >= 2)
-                        state.Route = new List<Vector3>(state.ShownRoute);
-                    if (state.Route != null) FollowFlyer(state);
-                }
-                state.Target = WithinHeadroom(state, state.Destination.AtHandoff(from));
-                state.CommitRequested = false;
-                state.Quote = Quote(from);
-                bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
-                if (needsTerms && state.Quote.Allowed && (!state.Approval.HasValue ||
-                    ApprovalProblem(state, state.Quote, from) != null || !samePath))
-                {
-                    state.Approval = null;
-                    state.Destination.OfferTerms();
-                    ReviewRedirect(state);
-                    state.QuoteShown = true;
-                    Draw();
-                    FlightInput.ShowMessage("Check the movement cost and click again to fly.");
-                    return;
-                }
-                if (!needsTerms) state.Approval = null;
-                state.Search.EndReview();
-                Commit(input.Pointer);
+                // Codex round 10 (R2-F7): the pending click's cancellation, wait, route comparison and decision.
+                state.C.MouseFrame(new AimWorld(state, input));
                 return;
             }
 
@@ -525,12 +460,7 @@ namespace KingmakerFlight.Native
                 Draw();
                 return;
             }
-            PreviewRouteWhenStill(state);
-            FollowFlyer(state);
-            state.Quote = Quote(from);
-            if (!state.Quote.Allowed) state.Search.EndReview();
-            Draw();
-            state.QuoteShown = state.Quote.Allowed;
+            state.C.MousePreview(new AimWorld(state, input));
         }
 
         private static bool Replaceable(UnitEntityData unit)
