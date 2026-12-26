@@ -99,5 +99,24 @@ namespace KingmakerFlight.Tests
             pad.Sample(0f, false, false, false, true, offer.Eligible(10.14f), true);
             Assert.True(!pad.Confirm, "a press while the held click waits for its search does not renew it");
         }
+
+        public static void ThePressKeepsItsSnapshotWhenTheSameFrameDrawsARefusalOrANewOffer()
+        {
+            // Codex round 3, R3-F1: the press on the second searching frame, then the route callback's explicit refusal drawn
+            // in the same frame before the press was consumed. The offer is gone; the press's snapshot is not.
+            var offer = AllowedThenSearching(10.016f, 10.033f);
+            float? snapshot = offer.Take(10.04f);
+            offer.Rendered(RenderedCue.Other, 10.04f);
+            Assert.True(snapshot == 10f, "the press approves the offer rendered at 10.0");
+            Assert.True(offer.AllowedAt == null && offer.Take(10.04f) == null, "the refusal ends the offer for any later press");
+            // An allowed redraw after the press: the snapshot still names the offer the press saw, not the new one.
+            var again = AllowedThenSearching(10.016f);
+            float? seen = again.Take(10.03f);
+            again.Rendered(RenderedCue.Allowed, 10.03f);
+            Assert.True(seen == 10f && again.AllowedAt == 10.03f, "the press's offer is 10.0; the screen's is now 10.03");
+            // An allowed callback before the press: the offer is on screen, so the press confirms it as it stands (no hold).
+            Assert.True(AllowedThenSearching().Take(10.1f) == null, "an allowed offer on screen is not held");
+            Assert.True(AllowedThenSearching(10.05f).Take(10.51f) == null, "outside the half second: no snapshot");
+        }
     }
 }

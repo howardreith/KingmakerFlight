@@ -359,6 +359,57 @@ function New-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $Chi
     Assert-NoLinksBelow $Path $Label
 }
 
+# Codex round 3, R3-F4: a run's journal (phase inventory) naming its evidence, profile and backup directories, written
+# before any of them is created. The paths are checked first and an existing one refuses before anything is written (run
+# directories are never reused), so the journal only ever names directories this launcher is about to create.
+function New-RunJournal($lab, [string] $RunId) {
+    $journal = [ordered]@{ runId = $RunId; evidence = (Join-Path $lab.Evidence $RunId); profile = (Join-Path $lab.Profiles $RunId)
+        backup = (Join-Path $lab.Backups $RunId); phase = 'inventory'; launcherPid = $PID
+        launcherStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+    foreach ($pair in @(@($journal.evidence, 'Run evidence'), @($journal.profile, 'Run profile'), @($journal.backup, 'Run backup'))) {
+        Assert-RunDirectory $lab $pair[0] $pair[1]
+        if (Test-Path -LiteralPath $pair[0]) { throw "$($pair[1]) already exists; run directories are never reused: $($pair[0])" }
+    }
+    Write-JournalAtomic $lab $journal
+    return $journal
+}
+
+# The directories a run journal names, created after the journal (R3-F4).
+function New-RunDirectories($lab, $journal) {
+    New-RunDirectory $lab $journal.evidence 'Run evidence'
+    New-RunDirectory $lab $journal.profile 'Run profile' @('Saved Games')
+    New-RunDirectory $lab $journal.backup 'Run backup'
+    Assert-RunDirectory $lab $journal.profile 'Run profile' @('Saved Games', 'Areas')
+}
+
+# A launcher that stopped before staging (R29 (b), the owner's choice of 2026-12-26): the same "never staged" receipt the
+# recovery shortcut writes, after the same checks (this lab's copy shows nothing staged, no launch is recorded, owner state
+# equals its baseline where one was recorded), so the preflight can require a summary or a receipt for every run folder.
+# Otherwise, or when a check itself fails, the journal stays for supervised -RecoverOnly and a warning says why (inside the
+# launcher's cleanup the run's own error is the one reported). Returns 'receipt' or 'journal kept'.
+function Complete-UnstagedRun($lab, $journal) {
+    try {
+        Assert-GameCopy $lab
+        $evidence = [string] (Get-OptionalValue $journal @('evidence'))
+        $baselineFile = if ($evidence) { Join-Path $evidence 'owner-inventory-before.json' } else { $null }
+        $baselineRecorded = [bool] ($baselineFile -and (Test-Path -LiteralPath $baselineFile))
+        $ownerUnchanged = if ($baselineRecorded) { (Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath $baselineFile -Raw | ConvertFrom-Json)) (Get-OwnerStateInventory $lab)).Count -eq 0 } else { $null }
+        $launched = Test-LaunchRecorded $journal
+        if ((Test-CopyUnstaged $lab) -and -not $launched -and (-not $baselineRecorded -or $ownerUnchanged)) {
+            $receiptRecord = [ordered]@{ runId = [string] $journal.runId; phase = 'inventory'; journal_source = 'launcher'; copy_verified_unstaged = $true; launch_recorded = $false
+                baseline_recorded = $baselineRecorded; owner_unchanged = $ownerUnchanged
+                owner_comparison = $(if ($baselineRecorded) { 'measured: owner state equals the recorded baseline' } else { 'unmeasured: no owner baseline was recorded before the launcher stopped' })
+                recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+            [void] (Write-RecoveryReceiptOnce $lab.State (Join-Path $lab.State ('recovered-' + [string] $journal.runId + '.json')) $receiptRecord @('runId', 'phase', 'copy_verified_unstaged', 'launch_recorded', 'baseline_recorded', 'owner_unchanged'))
+            Remove-Journal $lab
+            return 'receipt'
+        }
+        Write-Warning "Run $($journal.runId) stopped before staging, but the copy, a launch record or the owner state contradicts that; the journal stays for supervised -RecoverOnly."
+    }
+    catch { Write-Warning "Run $($journal.runId) stopped before staging; its never-staged receipt was not written ($($_.Exception.Message)); the journal stays for supervised -RecoverOnly." }
+    return 'journal kept'
+}
+
 # A run-owned directory (profile, evidence, backup) and its named children: inside the lab, physically there, never
 # inside the owner's data or install.
 function Assert-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $Children = @()) {
@@ -3926,6 +3977,38 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
 
 # Read the numbers back from each Sprint 15 run. Missing/null data and strings
 # that PowerShell could otherwise coerce to zero are not measurements.
+# Codex round 3, R3-F3: the grounded Flight-disabled control of Q4. Each of its three moves is a player's ground click through
+# the game's pointer on the caster's own turn and arrives; its walked path, summed frame by frame, is nearly straight, so the
+# charge over that path (not over the displacement) is the stopping frame.
+function Get-WalkerStopProblems($Record) {
+    function Number($Row, [string] $Key) {
+        $value = Get-RawProperty $Row $Key
+        if (($value -isnot [int] -and $value -isnot [long] -and $value -isnot [single] -and $value -isnot [double] -and $value -isnot [decimal]) -or
+            [double]::IsNaN($value) -or [double]::IsInfinity($value)) { throw "missing or invalid $Key" }
+        return [double]$value
+    }
+    try {
+        if ($null -eq $Record) { throw 'missing walker stop record' }
+        if ((Get-RawProperty $Record 'flightActive') -ne $false) { throw 'Flight was not disabled' }
+        $moves = @(Get-SpellItems $Record 'moves')
+        if ($moves.Count -ne 3) { throw 'not three moves' }
+        $over = $false
+        foreach ($move in $moves) {
+            if ([string](Get-RawProperty $move 'input') -cne 'player' -or
+                [string](Get-RawProperty (Get-RawProperty $move 'hovered') 'handler') -cne 'ClickGroundHandler') { throw 'a move without the player''s ground click' }
+            if ((Get-RawProperty $move 'stillTurn') -ne $true) { throw 'a move off the caster''s turn' }
+            if ((Number $move 'toGoal') -gt .3) { throw 'a move that did not arrive' }
+            $walked = Number $move 'walked'
+            $path = Number $move 'path'
+            if ($walked -le 1 -or $path -lt $walked - .001) { throw 'a move that did not walk, or a path shorter than its displacement' }
+            if ($path - $walked -gt .05) { throw 'a bent route: its extra distance is not a stopping frame' }
+            if ([math]::Abs((Number $move 'overPath') - ((Number $move 'charged') - $path)) -gt .001) { throw 'the charge over the path does not match its parts' }
+            if ((Number $move 'overPath') -gt .005) { $over = $true }
+        }
+        if (-not $over) { throw 'no move charged over its walked path' }
+    } catch { "Walker stop: $($_.Exception.Message)" }
+}
+
 function Get-DirectMovementProblems([string] $Scenario, $Record) {
     function Read-FlightNumber($Row, [string] $Key) {
         $value = Get-RawProperty $Row $Key
@@ -4271,9 +4354,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                             (Read-FlightNumber $r 'resumed') -lt .05 -or [math]::Abs((Read-FlightNumber $r 'height')-.5) -gt .001 -or
                             [math]::Abs($paid-$walk) -gt .01) { throw "expired $name changed course or retried" }
                     } elseif ([math]::Abs((Read-FlightNumber $r 'height')-1.5) -gt .001 -or [math]::Abs($walk+2-$price) -gt .2 -or
-                        # Q4 (b), the owner's decision of 2026-12-26: on arrival the order may be charged over its quote by the
-                        # game's stopping overrun, ProgressCharge.StoppingAllowance (recorded by the cell), no other number.
-                        (Read-FlightNumber $r 'stopAllowance') -le 0 -or $paid -gt $price+(Read-FlightNumber $r 'stopAllowance')+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
+                        # A climbing return (0.5 m to 1.5 m, its 2 m climb charged): paid never above its quote. Q4 (b)'s stopping
+                        # allowance is the owner's decision for a level order's arrival only (Codex round 3, R3-F2).
+                        $paid -gt $price+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
                 }
             }
             $back = Get-RawProperty $Record 'reverse'
@@ -6032,8 +6115,8 @@ $script:RequiredChecks = @{
         'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
         'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious in combat:' = 1; 'lifecycle fallen wing hit:' = 1
     }
+    # Codex round 3, R3-F3: a grounded control with Flight disabled makes no takeoff, so it has no flight source to check.
     's17-walker-stop-open' = [ordered]@{
-        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'walker stop setup:' = 1; 'walker stop:' = 1
@@ -7278,6 +7361,9 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
             }
             }
+        elseif ($Scenario -ceq 's17-walker-stop-open') {
+            $problems += @(Get-WalkerStopProblems (Get-StageRecord $Result 'walker stop'))
+        }
         elseif ($Scenario -clike 's15-hover-*') {
             $problems += @(Get-DirectMovementProblems $Scenario (Get-RawProperty $Result 'trial'))
         }

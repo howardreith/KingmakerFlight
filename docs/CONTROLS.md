@@ -261,7 +261,7 @@ A low hover puts your feet 0.5 m above the game's floor contact. Your head and s
 - **Capital tavern and Old Sycamore.** Try a low hover in clear space. Land before the tavern stairs. A different floor above you cannot supply the room for a climb.
 - **Outside.** The usual 9 m maximum remains available on open ground with verified support. A platform, such as the Stag Lord watchtower, can still block your route.
 
-In turn-based combat a flyer can be charged a little more than its quote on arrival (up to about 15 cm on Wings and 30 cm on the Fly spell): the game counts the frame it takes to stop.
+In turn-based combat a level order can be charged a little more than its quote on arrival (up to about 15 cm on Wings and 30 cm on the Fly spell): the game counts the frame it takes to stop. A climbing order's extra climb charge absorbs that frame, so it pays its quote.
 
 A green ring means the displayed quote passed its checks. The green height line by itself says nothing about clearance. Click a neutral exploration destination to check the route. If it turns red, read the reason. **Too high for the archway** means the route passes through a lower opening. **Too high for this room** means the body cannot fit at that height. In **unverified** interiors only the first 3 m above the floor are considered for the whole body. **Clearance** can also fail because of a physical obstacle. If Flight cannot verify the floor, return to a known clear patch before trying again.
 

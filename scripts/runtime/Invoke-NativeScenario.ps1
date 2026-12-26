@@ -63,16 +63,13 @@ try {
         $makingFixture = $Scenario -eq 's00-make-fixture'
         # The master is a file of the lab's own fixtures folder, physically (refused otherwise, before it is read).
         $fixturePath = if ($makingFixture) { $null } else { Resolve-FixtureMaster $lab $Fixture }
-        $evidence = Join-Path $lab.Evidence $runId
-        $profile = Join-Path $lab.Profiles $runId
-        $backup = Join-Path $lab.Backups $runId
-        New-RunDirectory $lab $evidence 'Run evidence'
-        New-RunDirectory $lab $profile 'Run profile' @('Saved Games')
-        New-RunDirectory $lab $backup 'Run backup'
-        Assert-RunDirectory $lab $profile 'Run profile' @('Saved Games', 'Areas')
-        $journal = [ordered]@{ runId = $runId; evidence = $evidence; profile = $profile; backup = $backup; phase = 'inventory'; launcherPid = $PID
-            launcherStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
-        Write-JournalAtomic $lab $journal
+        # Codex round 3, R3-F4: the journal names the run's directories before any of them exists, so a failure while they
+        # are created leaves a journal the cleanup below (or -RecoverOnly) closes with a checked receipt.
+        $journal = New-RunJournal $lab $runId
+        $evidence = $journal.evidence
+        $profile = $journal.profile
+        $backup = $journal.backup
+        New-RunDirectories $lab $journal
         $summary = [ordered]@{ runId = $runId; scenario = $Scenario; commit = $git.Commit; dirty = $git.Dirty; build_commit = $build.commit
             dll_sha256 = $build.dll_sha256; dll_mvid = $build.dll_mvid; harness_sha256 = $build.harness_sha256
             fixture = $(if ($makingFixture) { $null } else { $Fixture }); fixture_sha256 = $(if ($makingFixture) { $null } else { Get-Sha256 $fixturePath }) }
@@ -224,28 +221,8 @@ try {
             else { Write-Warning "Restoration NOT confirmed; the journal stays for -RecoverOnly. Differences: $($restoration.remaining_differences -join '; ')" }
         }
         elseif ($journal) {
-            # Nothing was staged or launched. R29, the owner's choice (b), 2026-12-26: the launcher writes the same "never
-            # staged" receipt the recovery shortcut writes, after the same checks (this lab's copy shows nothing staged, no
-            # launch is recorded, owner state equals its baseline where one was recorded), so the preflight can require a
-            # summary or a receipt for every run folder. Without those checks the journal stays for supervised -RecoverOnly.
-            # Inside the launcher's cleanup: a failed check leaves the journal (the run's own error is the one reported).
-            try {
-            Assert-GameCopy $lab
-            $baselineFile = Join-Path $evidence 'owner-inventory-before.json'
-            $baselineRecorded = [bool] ($evidence -and (Test-Path -LiteralPath $baselineFile))
-            $ownerUnchanged = if ($baselineRecorded) { (Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath $baselineFile -Raw | ConvertFrom-Json)) (Get-OwnerStateInventory $lab)).Count -eq 0 } else { $null }
-            $launched = Test-LaunchRecorded $journal
-            if ((Test-CopyUnstaged $lab) -and -not $launched -and (-not $baselineRecorded -or $ownerUnchanged)) {
-                $receiptRecord = [ordered]@{ runId = [string] $journal.runId; phase = 'inventory'; journal_source = 'launcher'; copy_verified_unstaged = $true; launch_recorded = $false
-                    baseline_recorded = $baselineRecorded; owner_unchanged = $ownerUnchanged
-                    owner_comparison = $(if ($baselineRecorded) { 'measured: owner state equals the recorded baseline' } else { 'unmeasured: no owner baseline was recorded before the launcher stopped' })
-                    recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }
-                [void] (Write-RecoveryReceiptOnce $lab.State (Join-Path $lab.State ('recovered-' + [string] $journal.runId + '.json')) $receiptRecord @('runId', 'phase', 'copy_verified_unstaged', 'launch_recorded', 'baseline_recorded', 'owner_unchanged'))
-                Remove-Journal $lab
-            }
-            else { Write-Warning "Run $($journal.runId) stopped before staging, but the copy, a launch record or the owner state contradicts that; the journal stays for supervised -RecoverOnly." }
-            }
-            catch { Write-Warning "Run $($journal.runId) stopped before staging; its never-staged receipt was not written ($($_.Exception.Message)); the journal stays for supervised -RecoverOnly." }
+            # Nothing was staged or launched (R29 (b), the owner's choice of 2026-12-26): the checked never-staged receipt.
+            [void] (Complete-UnstagedRun $lab $journal)
         }
     }
 }

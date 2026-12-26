@@ -60,5 +60,13 @@ namespace KingmakerFlight.Core
         /// <summary>Whether a fresh confirmation at <paramref name="now"/> approves the last allowed offer and waits for the search.</summary>
         public bool Eligible(float now) =>
             searchingSinceAllowed && AimApproval.HoldsForSearch(true, allowedAt, now);
+
+        /// <summary>
+        /// The press's own snapshot: when the offer it approves was rendered allowed, or null when it approves none. Taken once,
+        /// before the frame replaces route data or draws; a refusal or a new offer rendered after the press changes the
+        /// offer, never the snapshot (Codex round 3, R3-F1: the timestamp was read again after the redraw, and a refusal
+        /// drawn in between had cleared it).
+        /// </summary>
+        public float? Take(float now) => Eligible(now) ? allowedAt : null;
     }
 }

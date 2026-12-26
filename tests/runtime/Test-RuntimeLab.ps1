@@ -685,7 +685,46 @@ try {
         Assert-That ($preflight -notmatch 'Test-RunNeverStaged') 'the preflight still accepts an empty run folder by name'
         Assert-That ($preflight -match 'neither a summary nor a recovery record') 'the preflight no longer refuses a run without a summary or a receipt'
         $launcher = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Invoke-NativeScenario.ps1')
-        Assert-That ($launcher -match "journal_source = 'launcher'" -and $launcher -match 'Write-RecoveryReceiptOnce \$lab\.State' -and $launcher -match 'Test-CopyUnstaged \$lab' -and $launcher -match 'Test-LaunchRecorded \$journal') 'a launcher that stops before staging does not write the checked never-staged receipt'
+        Assert-That ($launcher -match '\$journal = New-RunJournal \$lab \$runId' -and $launcher -match 'New-RunDirectories \$lab \$journal' -and $launcher -match 'Complete-UnstagedRun \$lab \$journal') 'the launcher does not write its journal before its directories, or does not close a pre-staging stop with the checked receipt'
+        Assert-That ($launcher.IndexOf('New-RunJournal $lab $runId') -lt $launcher.IndexOf('New-RunDirectories $lab $journal')) 'the launcher creates its directories before its journal'
+    }
+
+    Test-Case 'round 3 (R3-F4): a launcher stopping after its evidence folder and before its profile and backup leaves a checked receipt or a journal' {
+        param($lab)
+        # Profile creation fails after the evidence folder exists (its path taken by a file after the journal was written).
+        $journal = New-RunJournal $lab 'r29-profile-fails'
+        Assert-That ((Read-JournalWithSource $lab).Journal.runId -eq 'r29-profile-fails') 'the journal was not written before the directories'
+        Set-Content -LiteralPath $journal.profile -Value 'in the way'
+        Assert-Throws { New-RunDirectories $lab $journal } 'already exists' 'profile creation over an existing path'
+        Assert-That ((Test-Path -LiteralPath $journal.evidence) -and -not (Test-Path -LiteralPath $journal.backup)) 'the failure did not come after the evidence folder'
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'receipt') 'a stop between the evidence folder and the profile left no receipt'
+        $receipt = Get-Content -LiteralPath (Join-Path $lab.State 'recovered-r29-profile-fails.json') -Raw | ConvertFrom-Json
+        Assert-That ($receipt.journal_source -eq 'launcher' -and $receipt.copy_verified_unstaged -and -not $receipt.launch_recorded -and -not $receipt.baseline_recorded -and $receipt.owner_comparison -like 'unmeasured*') 'the receipt does not record its checks'
+        Assert-That (-not (Test-JournalPresent $lab)) 'the journal was kept after its receipt'
+        Remove-Item -LiteralPath $journal.profile -Force
+        # Backup creation fails: the same.
+        $journal = New-RunJournal $lab 'r29-backup-fails'
+        Set-Content -LiteralPath $journal.backup -Value 'in the way'
+        Assert-Throws { New-RunDirectories $lab $journal } 'already exists' 'backup creation over an existing path'
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'receipt') 'a stop before the backup left no receipt'
+        Remove-Item -LiteralPath $journal.backup -Force
+        # Contradictory evidence is never certified: a launch record, or a staged copy, keeps the journal.
+        $journal = New-RunJournal $lab 'r29-launched'
+        New-RunDirectories $lab $journal
+        Set-Content -LiteralPath (Join-Path $journal.evidence 'request.json') -Value '{}'
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'journal kept' -and (Test-JournalPresent $lab)) 'a run with a launch record was certified never staged'
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.State 'recovered-r29-launched.json'))) 'a receipt was written for a launched run'
+        Remove-Journal $lab
+        $journal = New-RunJournal $lab 'r29-staged'
+        New-RunDirectories $lab $journal
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'journal kept' -and (Test-JournalPresent $lab)) 'a staged copy was certified never staged'
+        Remove-Item -LiteralPath (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') -Recurse -Force
+        Remove-Journal $lab
+        # A run directory that already exists refuses before any journal is written (existing directories are never adopted).
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.Evidence 'r29-existing') | Out-Null
+        Assert-Throws { New-RunJournal $lab 'r29-existing' } 'already exists' 'a journal over an existing evidence folder'
+        Assert-That (-not (Test-JournalPresent $lab)) 'a journal was written for an existing run folder'
     }
 
     Test-Case 'save continuity starts from the newest run or a later owner snapshot' {
@@ -3532,7 +3571,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 if (!$spell -and !$pilot) {
                     foreach ($change in @({ $bad.opposite[0].request.delay=0 }, { $bad.opposite[1].confirm.delay=0 },
                         { $bad.inTime.outboundCtrl=$true }, { $bad.inTime.outboundLegs=1 }, { $bad.inTime.owner='PendingLeg' },
-                        { $bad.inTime.charged+=.12 }, { $bad.inTime.stopAllowance=0 }, { $bad.inTime.height=.5 }, { $bad.late.orders=1 },
+                        { $bad.inTime.charged+=.01 }, { $bad.inTime.height=.5 }, { $bad.late.orders=1 },
                         { $bad.late.complete=$false }, { $bad.late.answer=1.49 }, { $bad.late.rolls=1 },
                         { $bad.late.resumed=0 }, { $bad.untaken.requests=2 }, { $bad.untaken.retryEligible=$false },
                         { $bad.untaken.pending=$true }, { $bad.untaken.resumeCommand=$false },
@@ -3942,6 +3981,27 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             $bad = ExampleCycle
             & $change $bad
             Assert-That (@(Get-PlayerOptionProblems 's13-learn-added' $bad).Count -gt 0) "admitted $change"
+        }
+    }
+
+    Test-Case 'round 3 (R3-F3): the walker stop control needs the player''s ground click, arrival and a straight path, and no flight source' {
+        Assert-That (-not $script:RequiredChecks['s17-walker-stop-open'].Contains('flight source:')) 'the grounded control still requires a flight source'
+        function WalkerMove([double] $walked, [double] $charged) {
+            [pscustomobject]@{ asked=$walked; input='player'; hovered=[pscustomobject]@{ handler='ClickGroundHandler' }; stillTurn=$true
+                toGoal=.1; walked=$walked; path=($walked+.02); charged=$charged; over=($charged-$walked); overPath=($charged-$walked-.02) }
+        }
+        function Good { [pscustomobject]@{ flightActive=$false; moves=@((WalkerMove 2 2.15), (WalkerMove 3 3.02), (WalkerMove 4.5 4.5)) } }
+        $ok = @(Get-WalkerStopProblems (Good))
+        Assert-That ($ok.Count -eq 0) "a valid grounded walker record failed: $($ok -join '; ')"
+        foreach ($change in @(
+            { $r.moves[0].input='none (the point is off screen)' }, { $r.moves[1].hovered.handler='ClickUnitHandler' },
+            { $r.moves[2].toGoal=.8 }, { $r.moves[0].stillTurn=$false }, { $r.flightActive=$true },
+            # A bent route: 0.15 m more walked than displaced, which a straight-line reading would call a stopping frame.
+            { $r.moves=@((WalkerMove 2 2.0), (WalkerMove 3 3.0), (WalkerMove 4.5 4.5)); $r.moves[0].path=2.15; $r.moves[0].charged=2.15; $r.moves[0].overPath=0 },
+            { $r.moves=@((WalkerMove 2 2.02), (WalkerMove 3 3.02), (WalkerMove 4.5 4.52)) }, { $r.moves[0].overPath=.5 }, { $r.moves=@($r.moves[0]) })) {
+            $r = Good
+            & $change
+            Assert-That (@(Get-WalkerStopProblems $r).Count -gt 0) "accepted $change"
         }
     }
 

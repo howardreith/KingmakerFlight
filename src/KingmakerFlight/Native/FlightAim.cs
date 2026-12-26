@@ -1057,7 +1057,10 @@ namespace KingmakerFlight.Native
             // Whether a confirmation in this frame is held for the search, and the offer it approves, as rendered when the
             // frame began: asked before this frame's route data and draw replace them (the second freeze's review, finding 1:
             // a route answer between the last draw and the press took the old offer away).
-            bool held = input.ConfirmPressed && !input.OverUi && !(wasShown && onScreen.Allowed) && HoldEligible(aim);
+            // The press consumes one snapshot (R3-F1): the timestamp is taken with the terms, so a refusal or offer this frame
+            // draws cannot change what the press approved or what it records.
+            float? heldSince = input.ConfirmPressed && !input.OverUi && !(wasShown && onScreen.Allowed) ? HeldSince(aim) : null;
+            bool held = heldSince.HasValue;
             AimQuote heldQuote = aim.AllowedQuote;
             List<Vector3> heldRoute = aim.AllowedRoute, heldFound = aim.AllowedFoundRoute;
             Vector3 heldFrom = aim.AllowedFrom;
@@ -1077,7 +1080,7 @@ namespace KingmakerFlight.Native
                 // order is the new one and is not carried out on a click that never saw it (Commit).
                 if (held)
                 {
-                    NoteHeld(aim);
+                    NoteHeld(aim, heldSince.Value);
                     fromOnScreen = heldFrom;
                     shownOwner = heldOwner;
                     shownMovement = heldMovement;
@@ -1142,21 +1145,24 @@ namespace KingmakerFlight.Native
         // allowed offer on screen, approves that offer and is held for its search; the order is then decided as any click is.
         // Side-effect free, so the pad's button gate and the mouse's click ask the same question (the second freeze's review,
         // finding 1). The moving owner must still be the one the offer was drawn for.
-        private static bool HoldEligible(AimState state) =>
-            state != null && !state.VerticalOnly && state.AllowedRoute != null && state.Offer.Eligible(Time.realtimeSinceStartup)
-            && ReferenceEquals(MovingOwner(state), state.AllowedOwner);
+        private static float? HeldSince(AimState state) =>
+            state != null && !state.VerticalOnly && state.AllowedRoute != null && ReferenceEquals(MovingOwner(state), state.AllowedOwner)
+                ? state.Offer.Take(Time.realtimeSinceStartup) : null;
+
+        private static bool HoldEligible(AimState state) => HeldSince(state).HasValue;
 
         private static bool HoldForSearch(AimState state)
         {
-            if (!HoldEligible(state)) return false;
-            NoteHeld(state);
+            float? since = HeldSince(state);
+            if (!since.HasValue) return false;
+            NoteHeld(state, since.Value);
             return true;
         }
 
-        private static void NoteHeld(AimState state)
+        private static void NoteHeld(AimState state, float allowedAt)
         {
             ClicksHeldForSearch++;
-            AimTraceNote(state, "click held for the route search (the price shown " + (Time.realtimeSinceStartup - state.Offer.AllowedAt.Value).ToString("0.00") + " s before)");
+            AimTraceNote(state, "click held for the route search (the price shown " + (Time.realtimeSinceStartup - allowedAt).ToString("0.00") + " s before)");
         }
 
         private static bool VerificationExpired(AimState state) =>

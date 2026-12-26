@@ -17,7 +17,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// takes to stop, as it does for a walker; this shows it once. Under open sky in turn-based combat, with Flight disabled,
     /// the caster on the ground is given three level moves of 2, 3 and 4.5 m with the game's own ground click on its turn.
     /// Each move's walked distance and the movement the turn was charged for it are recorded; the claim holds when the game
-    /// charges a walker more than the distance it walked.
+    /// charges a walker more than the distance it walked. Codex round 3 (R3-F3): each move is a player's click on the ground
+    /// through the game's pointer, it must arrive, and the path actually walked is summed frame by frame, so a bent route's
+    /// extra distance is excluded and only the charge over the walked path is read as the stopping frame.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -83,14 +85,34 @@ namespace KingmakerFlight.RuntimeHarness
                     goal = ObstacleAnalyzer.GetNearestNode(goal).clampedPosition;
                     Vector3 start = a.Position;
                     float before = turn.GetRemainingTime(), speed = a.CurrentSpeedMps;
-                    Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, goal, 0, false, false);
-                    yield return Seconds(.4f);
-                    for (float w = 0f; w < 8f && a.View?.AgentASP?.IsReallyMoving == true; w += .05f) yield return Seconds(.05f);
-                    yield return Seconds(.5f);
+                    Camera camera = Game.GetCamera();
+                    Vector3 screen = camera.WorldToScreenPoint(goal);
+                    bool onScreen = screen.z > 0f && camera.pixelRect.Contains(screen);
+                    row["input"] = onScreen ? "player" : "none (the point is off screen)";
+                    if (!onScreen) continue;
+                    yield return PlayerClickAt(screen, .3f, row);
+                    // The path walked, summed each frame from the press (a bent route walks more than its displacement).
+                    float path = 0f, waited = 0f;
+                    Vector3 last = start;
+                    while (waited < 9f && (waited < .4f || a.View?.AgentASP?.IsReallyMoving == true))
+                    {
+                        yield return null;
+                        waited += Time.unscaledDeltaTime;
+                        path += (a.Position - last).To2D().magnitude;
+                        last = a.Position;
+                    }
+                    for (float settle = 0f; settle < .5f; settle += Time.unscaledDeltaTime)
+                    {
+                        yield return null;
+                        path += (a.Position - last).To2D().magnitude;
+                        last = a.Position;
+                    }
                     float walked = (a.Position - start).To2D().magnitude, charged = (before - turn.GetRemainingTime()) * speed;
                     row["walked"] = walked;
+                    row["path"] = path;
                     row["charged"] = charged;
                     row["over"] = charged - walked;
+                    row["overPath"] = charged - path;
                     row["speed"] = speed;
                     row["toGoal"] = (a.Position - goal).To2D().magnitude;
                     row["stillTurn"] = ReferenceEquals(turn, CurrentTurn);
@@ -100,10 +122,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (product.Active == activationChange.Before) activationChange.Settled();
             if (enemy != null) yield return EndCombatHere(enemy);
             bool shown = ready && moves.Count == 3;
-            foreach (JObject row in moves) shown &= (bool)row["stillTurn"] && (float)row["walked"] > 1f;
-            CheckWhen(shown, "three level moves walked on the caster's own turn with Flight disabled",
-                "walker stop: with Flight disabled the game charges a walker's level move more than the distance it walked (its stopping frame)",
-                () => { bool over = false; foreach (JObject row in moves) over |= (float)row["over"] > .005f; return over; }, record);
+            foreach (JObject row in moves)
+                shown &= (string)row["input"] == "player" && (string)row["hovered"]?["handler"] == nameof(ClickGroundHandler)
+                    && row["stillTurn"] != null && (bool)row["stillTurn"] && (float)row["walked"] > 1f && (float)row["toGoal"] <= .3f
+                    && (float)row["path"] - (float)row["walked"] <= .05f;
+            CheckWhen(shown, "three level moves on the caster's own turn with Flight disabled, each a player's ground click through the game's pointer, arrived, on a nearly straight path",
+                "walker stop: with Flight disabled the game charges a walker's level move more than the path it walked (its stopping frame)",
+                () => { bool over = false; foreach (JObject row in moves) over |= (float)row["overPath"] > .005f; return over; }, record);
         }
     }
 }
