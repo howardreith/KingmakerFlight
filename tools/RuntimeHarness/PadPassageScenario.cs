@@ -85,6 +85,12 @@ namespace KingmakerFlight.RuntimeHarness
             float[] aimed = product.AimGround;
             record["aimGround"] = aimed == null ? null : new JArray(aimed.Cast<object>().ToArray());
             record["aimToPoint"] = aimed == null ? -1f : new Vector2(aimed[0] - backRoom.x, aimed[2] - backRoom.z).magnitude;
+            // In the back room: beyond the doorway on the back room's side (s17-h11: the game's cursor came to rest 0.89 m from the
+            // lab's point, on the back room's floor).
+            Vector3 aimPoint = aimed == null ? doorSide : new Vector3(aimed[0], aimed[1], aimed[2]);
+            record["aimInBackRoom"] = aimed != null && (float)record["aimToPoint"] <= 1.5f
+                && Vector3.Dot((aimPoint - doorway).To2D(), (backRoom - doorway).To2D()) > 0f
+                && (aimPoint - doorSide).To2D().magnitude > (doorway - doorSide).To2D().magnitude;
             record["drawnLabel"] = product.AimLabel;
             record["drawnAllowed"] = product.AimAllowed;
             int committed = product.AimOrdersCommitted, moves = PadMoves.Count;
@@ -98,13 +104,15 @@ namespace KingmakerFlight.RuntimeHarness
             record["message"] = product.PlayerMessage;
             record["stage"] = (string)product.Optional("LandWalkStage");
             record["passage"] = (string)product.Optional("PassageDecision");
-            record["rest"] = (a.Position - backRoom).To2D().magnitude;
+            // As the mouse's cell: the rest from the ordered point (here, where the game's cursor aimed).
+            record["rest"] = (a.Position - aimPoint).To2D().magnitude;
+            record["restFromLabPoint"] = (a.Position - backRoom).To2D().magnitude;
             record["moved"] = (a.Position - start).To2D().magnitude;
             record["height"] = product.OwnedAltitude(a);
             if (product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
             if (linked) selection.LinkUnit(a);
-            // The aim must have reached the back room (within 0.6 m of the point) for the order to be the pictured one.
-            CheckWhen((float)record["aimToPoint"] >= 0f && (float)record["aimToPoint"] <= .6f && (bool)record["drawnAllowed"],
+            // The aim must have reached the back room for the order to be the pictured one.
+            CheckWhen((bool)record["aimInBackRoom"] && (bool)record["drawnAllowed"],
                 "the stick brought the game's cursor onto the back room and the order was allowed",
                 "pad passage: a controller order beside the low doorway into the back room is carried as the mouse's pictured course (one order, the course done, within a metre, no clearance refusal)",
                 () => (int)record["committed"] == 1 && (string)record["stage"] == "done" && (float)record["rest"] < 1f

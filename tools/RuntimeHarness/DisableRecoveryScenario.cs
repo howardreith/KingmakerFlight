@@ -146,13 +146,43 @@ namespace KingmakerFlight.RuntimeHarness
             }
             paced["inCombat"] = Game.Instance.Player.IsInCombat;
             paced["turnBased"] = TurnBasedReady();
-            Vector3 p1 = GroundOf(a) - right * 6f;
-            if ((bool)paced["inCombat"] && !(bool)paced["turnBased"]) yield return PlaytestRealTimeClick(a, p1, paced, input);
+            // Flight paces only an order that climbs on the way (s17-h11: a level order set no override): the CONTROLS example,
+            // 2 m ahead and 4 m up by Ctrl and the pointer, as the pace cell gives it; Flight is disabled while it is paced.
+            Vector3 p1 = GroundOf(a) - right * 2f;
+            if (Physics.Raycast(p1 + Vector3.up * 8f, Vector3.down, out RaycastHit p1Floor, 16f, NativeProbe.GroundMask)) p1 = p1Floor.point;
             float overrideSeen = -1f;
-            for (float w = 0f; w < 3f && overrideSeen < 0f; w += .05f)
+            if ((bool)paced["inCombat"] && !(bool)paced["turnBased"])
             {
-                yield return Seconds(.05f);
-                overrideSeen = a.View?.AgentASP?.MaxSpeedOverride ?? -1f;
+                Vector3 screen = Game.GetCamera().WorldToScreenPoint(p1);
+                input.Ui = false;
+                input.Ground = p1;
+                input.X = screen.x;
+                input.Y = screen.y;
+                a.Commands.InterruptAll();
+                yield return Frames(4);
+                input.Ctrl = true;
+                yield return Frames(3);
+                float pixels = (5f + 60f * 4f) * Screen.height / 1080f;
+                for (float moved = 0f; moved < pixels; moved += 8f)
+                {
+                    input.Y += Math.Min(8f, pixels - moved);
+                    yield return null;
+                }
+                yield return Frames(4);
+                paced["aimTarget"] = product.AimTarget;
+                input.Ctrl = false;
+                yield return Frames(3);
+                int before = product.AimOrdersCommitted;
+                Game.Instance.IsPaused = false;
+                Game.Instance.ClickEventsController.GetHandler<Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler>().OnClick(null, p1, 0, false, false);
+                for (float w = 0f; w < 4f && overrideSeen <= 0f; w += Time.unscaledDeltaTime)
+                {
+                    yield return null;
+                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    if (product.AimOrdersCommitted > before && a.View?.AgentASP?.IsReallyMoving == true) overrideSeen = a.View.AgentASP.MaxSpeedOverride ?? -1f;
+                }
+                paced["committed"] = product.AimOrdersCommitted - before;
+                paced["lastPace"] = (string)product.Optional("LastPace");
             }
             paced["speedOverrideBefore"] = overrideSeen;
             bool pacing = paced["committed"] != null && (int)paced["committed"] == 1 && overrideSeen > 0f && product.AimLegCount > 0;
