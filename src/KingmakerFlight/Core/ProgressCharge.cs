@@ -145,7 +145,8 @@ namespace KingmakerFlight.Core
         /// The game's stopping overrun allowed on arrival (metres): <see cref="HoldbackSeconds"/> of travel at
         /// <paramref name="speed"/>, at least <see cref="HoldbackMetres"/>. The owner's Q4 decision (b), 2026-12-26: a level
         /// order keeps its quote, and on arrival it may be charged over the quote by up to this much, the game counting its
-        /// stopping frame as it does for a walker. The lab's paid-not-above-quote term is widened by this rule, no other number.
+        /// stopping frame (that it charges a walker's stop alike is not shown: that cell is blocked). The lab's
+        /// paid-not-above-quote term is widened by this rule, no other number.
         /// </summary>
         public static float StoppingAllowance(float speed) => Math.Max(HoldbackMetres, speed > 0f ? speed * HoldbackSeconds : 0f);
 
