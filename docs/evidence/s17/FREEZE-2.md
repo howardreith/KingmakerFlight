@@ -901,7 +901,8 @@ Codex round 6 verified R2-F4, R2-F5 and R3-F3 and asked for more on four finding
   as production takes it (trailed) and quotes each flown stage over its own piece with the trail, as FlightAim does: near-end
   steps 5,763 courses accepted (96 of them sent to the planner by the trail alone), mid-route 6,000 accepted, all climbing back,
   none stopped by a recheck in flight. The comparable routed cost is now measured side by side in one build: on the
-  turn-based sill's 5.2 m route, the routed sweep with R44's fine stations takes 76 stations (52 beside the step) and 0.51-0.52
+  turn-based sill's 4.60 m route (*corrected in round 7:* this said 5.2 m, the exploration sill's length; 4.60 m at the ordinary
+0.2 m step is the 24 ordinary stations counted), the routed sweep with R44's fine stations takes 76 stations (52 beside the step) and 0.51-0.52
   ms, the 0.2 m comb before R44 24 stations and 0.165-0.168 ms, on both stacks (`s17-r7a`, ten sweeps each, the same route,
   height and strictness; both end at the same unverified-band refusal of the straight route, which the course then avoids). A
   native observation on this build, not a recovered measurement of the old one. The exploration sill's preview holds no route
@@ -935,6 +936,46 @@ One run per stack; no launch failures.
   diagnosed. The arch turn there was not shown.
 - The sill with the pilot off, the pad's passage (the pad's press path through `PressFlow`) and real time pass on both stacks.
 
+## After the seventh review (round 7)
+
+Codex round 7 verified R2-F12 and R6-F1 and asked for more on three findings, one new (R7-F1). Code `71099e6`.
+
+- **A pad press just outside the hold window (R7-F1).** A fresh, centred pad press made while the route is still being found
+  again and the last price was shown more than 0.5 s before approved nothing and was dropped without a word. It is now
+  answered at once ("still finding the route; press again when the price shows"), once per press; nothing is ordered,
+  approved, rolled or charged; a held button, a press with an edit and a press while a commit is pending are unchanged
+  (`PadDestinationInput.Unapproved`, tested with a green offer, searching frames and a press 0.51 s after it).
+- **The confirmation's stateful part (R2-F7).** `ConfirmationWindow` now holds what both adapters' confirmations share
+  across frames: the deadline from the press, the search to resume once a paused game plays again, and when the route's
+  answer came. The mouse's click (`FlightAim`) and the pad's confirmation (`FlightDestinations`) open it, and the wait
+  (`AwaitVerification`) drives it; `PressFlow` decides the outcome. Tests drive both adapters' openings with the answer before
+  the press, within the deadline and after it, no answer, a press while paused (no route asked, a fresh 1.5 s once play
+  resumes, the pause not running the deadline out), a pad height-only confirmation, and a destination redirect's risk rule
+  (`RedirectRefusal`: any change of the displayed chance, a better one too, is asked again). The timing witness is bound to
+  the final edit: for a native height edit, the target Flight held just before it; for the Ctrl samples, the target before
+  the Ctrl press; never marked delivered without Flight's own target changing.
+- **The routed cost, the whole quote (R2-F3).** The lab's side-by-side measurement now also times the full quote (the sweep,
+  the planner's caps, the course planning and its stage quotes, each quote planned afresh) with the fine stations and with the
+  comb everywhere (a lab switch set only inside the measurement and cleared after it), and records the route. On the turn
+  sill's 4.60 m route (`s17-r8a`, both stacks): the routed sweep 76 stations (52 beside the step) in 0.50-0.55 ms against 24
+  stations in 0.16-0.18 ms; the whole quote 2.24-2.33 ms against 0.79-0.80 ms, both an allowed planned course. A native
+  observation on this build, not the old build's.
+
+## Block `s17-r8a` (`71099e6`): regression check of round 7's changes
+
+One run per stack; no launch failures.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-passage-turn-off` | pass · `20261226T171933Z` | pass · `20261226T172846Z` |
+| `s17-pad-passage` | pass · `20261226T172230Z` | pass · `20261226T173157Z` |
+| `s16-indoor` | pass · `20261226T172355Z` | fail · `20261226T173341Z` (not shown: indoor arch turn) |
+| `s16-realtime-open` | pass · `20261226T172605Z` | pass · `20261226T173617Z` |
+
+- The turn sill with the pilot off, the pad's passage (the pad's confirmation through `ConfirmationWindow`), the indoor cells on
+  Flight alone (the mouse's click through it) and real time (pause and resume) pass. With Call of the Wild the arch turn is not
+  shown (the turn passed to Baron); the rest of that run passes.
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -942,7 +983,7 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 41300 | `323aeb097f026853e091610f79c6df13b7394dc5bff4b2aca85b2da090d2612e` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 41974 | `99d820d1aa25a7dc142c5ab99d4af09d8899d0258817b21c4c4f614af8217a2a` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
 | `SPRINT_17_PRACTICE_2026-12-25.md` | 3377 | `8e86f5ec576e069a38f6b16c225830e781bfef6887bb0a38d7dfaed14893566e` | The shorter practice sheet for `f5477ae` (44 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
