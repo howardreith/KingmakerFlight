@@ -136,6 +136,28 @@ namespace KingmakerFlight.Tests
             Assert.True(AllowedThenSearching(10.2f).Take(10.6f) == null, "0.6 s after the offer: an ordinary click, asked again");
         }
 
+        public static void BothAdaptersDecideAFreshPressWithTheSameRule()
+        {
+            // Codex round 4, R2-F7: the mouse (shown = the label as the frame began) and the pad (shown = the quote on screen) pass
+            // the same two facts to PressDecision; the held snapshot is HeldOffer.Take. The review's sequences, each for both.
+            foreach (bool padAdapter in new[] { false, true })
+            {
+                string who = padAdapter ? "pad" : "mouse";
+                var second = AllowedThenSearching(10.016f, 10.033f);
+                Assert.True(PressDecision.Of(false, second.Take(10.034f)) == PressApproves.HeldOffer, who + ": the second searching frame holds the last offer");
+                Assert.True(PressDecision.Of(false, AllowedThenSearching(10.05f).Take(10.5f)) == PressApproves.HeldOffer, who + ": 0.5 s after the offer: held");
+                Assert.True(PressDecision.Of(false, AllowedThenSearching(10.05f).Take(10.51f)) == PressApproves.Nothing, who + ": 0.51 s after: nothing approved");
+                Assert.True(PressDecision.Of(true, AllowedThenSearching().Take(10.1f)) == PressApproves.ShownOffer, who + ": an allowed offer on screen is confirmed as it stands");
+                var refused = AllowedThenSearching(10.016f);
+                refused.Rendered(RenderedCue.Other, 10.03f);
+                Assert.True(PressDecision.Of(false, refused.Take(10.04f)) == PressApproves.Nothing, who + ": after a refusal rendered: nothing approved");
+                var edited = AllowedThenSearching(10.016f);
+                edited.Edited();
+                Assert.True(PressDecision.Of(false, edited.Take(10.03f)) == PressApproves.Nothing, who + ": after an edit: nothing approved");
+                // The pad's held button is PadDestinationInput's (AHeldButtonConfirmsOnceAndAPressWhileACommitIsPendingIsIgnored).
+            }
+        }
+
         public static void ThePressKeepsItsSnapshotWhenTheSameFrameDrawsARefusalOrANewOffer()
         {
             // Codex round 3, R3-F1: the press on the second searching frame, then the route callback's explicit refusal drawn

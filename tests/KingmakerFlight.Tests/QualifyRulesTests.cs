@@ -12,7 +12,9 @@ namespace KingmakerFlight.Tests
         public static void TheArchCreditsOnlyTheGamesOrThePointersSelectionAndThePointersClickAtThePress()
         {
             Assert.True(QualifyRules.ArchPlayerInput("game", false, "ClickGroundHandler", true, true, false, null), "the game's own selection, the pointer's click");
-            Assert.True(QualifyRules.ArchPlayerInput("pointer", false, "ClickGroundHandler", true, true, true, "ClickGroundHandler"), "a pointer selection and two pointer clicks");
+            Assert.True(QualifyRules.ArchPlayerInput("pointer", false, "ClickGroundHandler", true, true, true, "ClickGroundHandler", true, true), "a pointer selection and two pointer clicks");
+            Assert.True(!QualifyRules.ArchPlayerInput("pointer", false, "ClickGroundHandler", true, true, true, "ClickGroundHandler", false, true), "a confirmation with another unit selected at its press");
+            Assert.True(!QualifyRules.ArchPlayerInput("pointer", false, "ClickGroundHandler", true, true, true, "ClickGroundHandler", null, null), "a confirmation whose press was not witnessed");
             Assert.True(!QualifyRules.ArchPlayerInput("none", false, "ClickGroundHandler", true, true, false, null), "selected by the lab's call (the credited runs of s17-r2a and s17-r2c)");
             Assert.True(!QualifyRules.ArchPlayerInput("game", true, null, true, true, false, null), "the off-screen handler call");
             Assert.True(!QualifyRules.ArchPlayerInput("game", false, "ClickUnitHandler", true, true, false, null), "the press found a unit, not the ground");
@@ -47,6 +49,15 @@ namespace KingmakerFlight.Tests
             Assert.True(QualifyRules.KnockOutShown(true, "walking", "walking", "walking"), "the decisive hit during the walk");
             Assert.True(!QualifyRules.KnockOutShown(true, "flying", "walking", "walking"), "a decisive hit outside the intended stage");
             Assert.True(!QualifyRules.KnockOutShown(true, null, "walking", "walking"), "a stage not read at the hit");
+        }
+
+        public static void TheSillReadsTheFlightsBindingNotAnAvailableSource()
+        {
+            Assert.True(QualifyRules.BoundToIntendedSource(true, "BuffWingsDraconicRed", true, true, "BuffWings"), "bound to the flyer's active Wings");
+            Assert.True(!QualifyRules.BoundToIntendedSource(true, "FlyBuff", true, true, "BuffWings"), "Wings available, the flight bound to another source");
+            Assert.True(!QualifyRules.BoundToIntendedSource(false, null, false, false, "BuffWings"), "no token: an available source names nothing about the flight");
+            Assert.True(!QualifyRules.BoundToIntendedSource(true, "BuffWingsDraconicRed", false, true, "BuffWings"), "a buff owned by another unit");
+            Assert.True(!QualifyRules.BoundToIntendedSource(true, "BuffWingsDraconicRed", true, false, "BuffWings"), "the bound buff no longer active");
         }
 
         public static void TheFiveFootStepNeedsBothControlsAndOneIntendedCastEach()

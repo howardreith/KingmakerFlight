@@ -27,8 +27,13 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
-        private IEnumerator PlaytestAttackCells(UnitEntityData a, UnitEntityData b)
+        // Codex round 4 (R2-F6): `s16-attack-step-open` runs the setup and the five-foot step alone (the walker's, then the
+        // flyer's), so the step's remaining attempt never repeats the exhausted cells (moving, spent, weapon).
+        private bool cellsStepOnly;
+
+        private IEnumerator PlaytestAttackCells(UnitEntityData a, UnitEntityData b, bool stepOnly = false)
         {
+            cellsStepOnly = stepOnly;
             var record = new JObject { ["input"] = "the game's unit click and ability targeting on an enemy" };
             stages.Add(new JObject { ["label"] = "attack-cells", ["record"] = record });
             bool initialDestinations = product.DestinationControls;
@@ -124,6 +129,9 @@ namespace KingmakerFlight.RuntimeHarness
             bool UnitClick(UnitEntityData target) =>
                 Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(target.View.gameObject, target.Position, 0, false, false);
 
+            if (cellsStepOnly) record["stepOnly"] = "the five-foot step alone: no other cell runs";
+            if (!cellsStepOnly)
+            {
             // 1 · An explicit cast through the game's own ability targeting on an out-of-range enemy: approach, one cast.
             var explicitCast = new JObject { ["case"] = "explicit cast" };
             record["explicit"] = explicitCast;
@@ -272,6 +280,17 @@ namespace KingmakerFlight.RuntimeHarness
                 Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
                 yield return AttackCell(a, second, turn, counter, swings, spentGround, () => UnitClick(second));
             }
+            }
+            else
+            {
+                // The step alone: the caster lands for the walker's step (Flight disabled on the ground), on a turn of its own.
+                yield return CellsNextTurn(a, turn, t => turn = t);
+                if (turn?.Unit == a)
+                {
+                    record["stepLand"] = Outcome(a, "land")?.Text;
+                    for (float w = 0f; w < 12f && product.OwnedAltitude(a).HasValue; w += .1f) yield return Seconds(.1f);
+                }
+            }
             // R2-F6: the game's own behaviour for the two failing cases, the walker with Flight disabled and a player's click
             // through the game's own pointer (rule 7): the enemy moving away during the approach, and no movement left after a
             // walk that used it up. Recorded as controls for the attribution of 'attack moving' and 'attack spent'.
@@ -283,6 +302,8 @@ namespace KingmakerFlight.RuntimeHarness
                 activationChange.Record(product.Active, false);
                 product.SetEnabled(false);
                 yield return Seconds(1f);
+                if (!cellsStepOnly)
+                {
                 var walkerMoving = new JObject { ["case"] = "moving enemy, walker, Flight disabled" };
                 controls["moving"] = walkerMoving;
                 second.Position = Away(far);
@@ -301,6 +322,7 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return Seconds(.5f);
                     Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
                     yield return AttackCell(a, second, turn, counter, swings, walkerSpent, () => UnitClick(second), playerClick: () => PlayerUnitClick(second, walkerSpent));
+                }
                 }
                 // R2-F6: the five-foot step, the walker's (the game's own step, then a player's click on an enemy in range).
                 yield return CellsNextTurn(a, turn, t => turn = t);

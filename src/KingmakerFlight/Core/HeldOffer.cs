@@ -13,6 +13,27 @@ namespace KingmakerFlight.Core
         Other,
     }
 
+    /// <summary>What a fresh press approves (Codex round 4, R2-F7): the offer on screen as it stands, the last allowed offer held for
+    /// its search, or nothing.</summary>
+    public enum PressApproves
+    {
+        ShownOffer,
+        HeldOffer,
+        Nothing,
+    }
+
+    /// <summary>
+    /// The one decision both adapters make for a fresh press (the mouse's click in FlightAim, the pad's button gate and its
+    /// confirmation in FlightPadDestinations and FlightDestinations): an allowed offer on screen is confirmed as it stands;
+    /// otherwise a held snapshot (<see cref="HeldOffer.Take"/>, the owner still the offer's) approves the last allowed offer and
+    /// waits for its search; otherwise the press approves nothing and the order, if any, is decided as refused or asked again.
+    /// </summary>
+    public static class PressDecision
+    {
+        public static PressApproves Of(bool shownAllowed, float? heldSince) =>
+            shownAllowed ? PressApproves.ShownOffer : heldSince.HasValue ? PressApproves.HeldOffer : PressApproves.Nothing;
+    }
+
     /// <summary>
     /// The offer a confirmation made during a route search approves (R46, then the second freeze's review). The question is
     /// asked of what was last rendered, never of the route data now: a route answer that arrives after the last draw and

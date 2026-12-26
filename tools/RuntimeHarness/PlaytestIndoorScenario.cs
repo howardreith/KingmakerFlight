@@ -215,6 +215,26 @@ namespace KingmakerFlight.RuntimeHarness
 
         // The level order across a sill from where the flyer hovers. With climb false the flyer is already at the limit (the
         // pilot-on cell reaches it out of combat: the second freeze's review, finding 3), and only the height is read.
+        // Codex round 4 (R3-F5): the current flight's binding as the product's registry resolves it: its token, the buff it is
+        // bound to, that buff's owner, and whether it is among the flyer's active sources (as SourceWatch reads it).
+        private JObject FlightBinding(UnitEntityData a)
+        {
+            string token = product.SourcedFlightOf(a);
+            var bound = product.BoundSourceBuff(a) as Kingmaker.UnitLogic.Buffs.Buff;
+            bool active = bound != null && product.ActiveSourceBuffs(a).Any(x => ReferenceEquals(x, bound));
+            return new JObject
+            {
+                ["token"] = token != null,
+                ["bound"] = bound?.Blueprint?.name,
+                ["ownerIsFlyer"] = bound != null && bound.Owner?.Unit == a,
+                ["active"] = active,
+                ["available"] = product.ActiveFlightSource(a),
+            };
+        }
+
+        private static bool BoundWings(JObject binding) => binding != null && QualifyRules.BoundToIntendedSource((bool?)binding["token"] == true,
+            (string)binding["bound"], (bool?)binding["ownerIsFlyer"] == true, (bool?)binding["active"] == true, "BuffWings");
+
         private IEnumerator PlaytestSill(UnitEntityData a, DestinationSample input, TurnController turn, JObject row, bool climb = true)
         {
             var climbs = new JArray();
@@ -291,6 +311,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["height"] = product.OwnedAltitude(a),
                 ["ownTurn"] = turn == null || (turn.Unit == a && ReferenceEquals(CurrentTurn, turn)),
                 ["movement"] = turn == null ? -1f : turn.GetRemainingTime() * a.CurrentSpeedMps,
+                ["binding"] = FlightBinding(a),
             };
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
             yield return Seconds(.5f);
@@ -299,6 +320,14 @@ namespace KingmakerFlight.RuntimeHarness
             row["clickMessage"] = product.PlayerMessage;
             if (product.AimOrdersCommitted == committed && (product.PlayerMessage ?? "").Contains("click again"))
             {
+                // Round 4 (R3-F5): the confirmation's prerequisites read as it is made, like the order's.
+                row["atConfirm"] = new JObject
+                {
+                    ["binding"] = FlightBinding(a),
+                    ["pilot"] = product.PilotEnabled,
+                    ["height"] = product.OwnedAltitude(a),
+                    ["ownTurn"] = turn == null || (turn.Unit == a && ReferenceEquals(CurrentTurn, turn)),
+                };
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
                 row["confirmedAgain"] = true;
             }
@@ -521,7 +550,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return WaitForTurnBased(45f, wait);
                 for (int round = 0; round < 4 && turn?.Unit != a; round++)
                     yield return FlyerTurn(a, turn, found => turn = found);
-                Select(a);
+                // Codex round 4 (R2-F8): no selection call of the lab's on this path; the game selects the acting unit.
                 yield return Seconds(.5f);
             }
             bool ownTurn = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn) && product.OwnedAltitude(a).HasValue;
@@ -544,7 +573,6 @@ namespace KingmakerFlight.RuntimeHarness
                     turn = null;
                     for (int round = 0; round < 2 && turn?.Unit != a; round++)
                         yield return FlyerTurn(a, lost, found => turn = found);
-                    Select(a);
                     yield return Seconds(.5f);
                     ownTurn = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn) && product.OwnedAltitude(a).HasValue;
                     turnRow["ownTurnAgain"] = ownTurn;
@@ -578,6 +606,11 @@ namespace KingmakerFlight.RuntimeHarness
                 // itself; that is waited for up to 3 s ("game"), then the flyer is clicked through the game's pointer ("pointer").
                 // Which one selected her is recorded; a selection made any other way is not a player's.
                 turnRow["selectBranch"] = "none";
+                // Round 4: a selection left from before (the lab selected her out of combat) is cleared first, so a selection
+                // that follows is the game's own (or the pointer's below), never one the lab made earlier.
+                foreach (var selected in Game.Instance.UI.SelectionManager.SelectedUnits.ToList()) Game.Instance.UI.SelectionManager.UnselectUnit(selected);
+                turnRow["selectedAfterClear"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+                yield return null;
                 for (float w = 0f; w < 3f && !(Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a); w += .25f)
                     yield return Seconds(.25f);
                 if (Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a)
@@ -672,7 +705,14 @@ namespace KingmakerFlight.RuntimeHarness
                     var again = new JObject();
                     turnRow["confirmedAgain"] = again;
                     southScreen = camera.WorldToScreenPoint(South);
-                    if (southScreen.z > 0f && camera.pixelRect.Contains(southScreen)) yield return PlayerClickAt(southScreen, .3f, again);
+                    // The confirmation's press witnessed as the first's (round 4): the actor and the turn as its button goes down.
+                    Action<string> againAtPress = phase =>
+                    {
+                        if (phase != "press") return;
+                        again["pressFlyerAlone"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a;
+                        again["pressFlyerTurn"] = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn);
+                    };
+                    if (southScreen.z > 0f && camera.pixelRect.Contains(southScreen)) yield return PlayerClickAt(southScreen, .3f, again, againAtPress);
                     else again["offScreen"] = true;
                 }
                 float until = Time.realtimeSinceStartup + 16f;
@@ -699,9 +739,10 @@ namespace KingmakerFlight.RuntimeHarness
             // pointer's as well.
             var pressed = turnRow["playerClick"] as JObject;
             var againClick = turnRow["confirmedAgain"] as JObject;
-            bool playerInput = pressed != null && QualifyRules.ArchPlayerInput((string)turnRow["selectBranch"], pressed["offScreen"] != null,
+            bool playerInput = pressed != null && (int?)turnRow["selectedAfterClear"] == 0
+                && QualifyRules.ArchPlayerInput((string)turnRow["selectBranch"], pressed["offScreen"] != null,
                 (string)pressed["hovered"]?["handler"], (bool?)pressed["pressFlyerAlone"], (bool?)pressed["pressFlyerTurn"],
-                againClick != null, (string)againClick?["hovered"]?["handler"]);
+                againClick != null, (string)againClick?["hovered"]?["handler"], (bool?)againClick?["pressFlyerAlone"], (bool?)againClick?["pressFlyerTurn"]);
             CheckWhen(ownTurn && playerInput, "the flyer's own turn, selected by the game or the pointer, and the order a pointer click on the ground with the flyer alone selected at the press",
                 "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted", () =>
                 ownTurn && (int?)turnRow["committed"] == 1 && ((float?)turnRow["rest"] ?? 9f) < .6f && underTurn.Count > 0 && underTurn.Max() < 2.4f

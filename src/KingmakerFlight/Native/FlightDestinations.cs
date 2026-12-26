@@ -434,7 +434,7 @@ namespace KingmakerFlight.Native
                     return false;
                 }
                 slots.Remove(flyer.UniqueId);
-                if (!(aim.QuoteShown && aim.Quote.Allowed) && HoldForSearch(aim))
+                if (PressDecision.Of(aim.QuoteShown && aim.Quote.Allowed, HeldSince(aim)) == PressApproves.HeldOffer && HoldForSearch(aim))
                 {
                     // R46: the price last shown, its route and owner, held for the search.
                     aim.Approval = AimApproval.Of(aim.AllowedQuote);

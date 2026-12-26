@@ -1059,8 +1059,8 @@ namespace KingmakerFlight.Native
             // a route answer between the last draw and the press took the old offer away).
             // The press consumes one snapshot (R3-F1): the timestamp is taken with the terms, so a refusal or offer this frame
             // draws cannot change what the press approved or what it records.
-            float? heldSince = input.ConfirmPressed && !input.OverUi && !(wasShown && onScreen.Allowed) ? HeldSince(aim) : null;
-            bool held = heldSince.HasValue;
+            float? heldSince = input.ConfirmPressed && !input.OverUi ? HeldSince(aim) : null;
+            bool held = PressDecision.Of(wasShown && onScreen.Allowed, heldSince) == PressApproves.HeldOffer;
             AimQuote heldQuote = aim.AllowedQuote;
             List<Vector3> heldRoute = aim.AllowedRoute, heldFound = aim.AllowedFoundRoute;
             Vector3 heldFrom = aim.AllowedFrom;
@@ -1134,6 +1134,14 @@ namespace KingmakerFlight.Native
                 else RequestNewRoute();
             }
         }
+
+        /// <summary>The last committed order's terms: "cost=..|dc=..|frame=.." (R2-F7; the lab).</summary>
+        public static string LastCommitted { get; private set; }
+
+        /// <summary>The last frame an allowed offer was rendered, and the target it was rendered for (R2-F7; the lab).</summary>
+        public static int LastAllowedFrame { get; private set; } = -1;
+
+        public static float LastAllowedTarget { get; private set; }
 
         /// <summary>Party AI commands on a flyer that left its explicit preview in place (R2-F9; the lab).</summary>
         public static int AiCommandsKeptPreview { get; private set; }
@@ -2398,6 +2406,10 @@ namespace KingmakerFlight.Native
             }
 
             OrdersCommitted++;
+            // The lab (Codex round 4, R2-F7): the committed order's own terms, read here and not from the preview (which the
+            // commit clears), with the frame.
+            LastCommitted = "cost=" + quote.CostMetres.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
+                + "|dc=" + (quote.Pilot?.CheckDc?.ToString() ?? "none") + "|frame=" + Time.frameCount;
             if (quote.Passage != null)
             {
                 FlightCombatLog.Write(quote.Passage);
@@ -4173,6 +4185,8 @@ namespace KingmakerFlight.Native
                 Time.realtimeSinceStartup);
             if (state.DrawnRoute != null)
             {
+                LastAllowedFrame = Time.frameCount;
+                LastAllowedTarget = state.Target;
                 state.AllowedQuote = state.Quote;
                 state.AllowedRoute = state.DrawnRoute;
                 state.AllowedFoundRoute = state.DrawnFoundRoute;

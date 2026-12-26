@@ -3987,8 +3987,11 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
     Test-Case 'round 3 (R3-F3): the walker stop control needs the player''s ground click, arrival and a straight path, and no flight source' {
         Assert-That (-not $script:RequiredChecks['s17-walker-stop-open'].Contains('flight source:')) 'the grounded control still requires a flight source'
         function WalkerMove([double] $walked, [double] $charged) {
+            # Round 4: the path walked is the route's debit; whatever the charge adds is debited on the frames after the stop.
+            $path = $walked + .02
             [pscustomobject]@{ asked=$walked; input='player'; hovered=[pscustomobject]@{ handler='ClickGroundHandler' }; stillTurn=$true
-                toGoal=.1; walked=$walked; path=($walked+.02); charged=$charged; over=($charged-$walked); overPath=($charged-$walked-.02) }
+                toGoal=.1; walked=$walked; path=$path; charged=$charged; over=($charged-$walked); overPath=($charged-$path)
+                unobserved=[pscustomobject]@{ moved=0; debit=0 }; routeDebit=$path; stopDebit=($charged-$path) }
         }
         function Good { [pscustomobject]@{ flightActive=$false; moves=@((WalkerMove 2 2.15), (WalkerMove 3 3.02), (WalkerMove 4.5 4.5)) } }
         $ok = @(Get-WalkerStopProblems (Good))
@@ -3998,7 +4001,14 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             { $r.moves[2].toGoal=.8 }, { $r.moves[0].stillTurn=$false }, { $r.flightActive=$true },
             # A bent route: 0.15 m more walked than displaced, which a straight-line reading would call a stopping frame.
             { $r.moves=@((WalkerMove 2 2.0), (WalkerMove 3 3.0), (WalkerMove 4.5 4.5)); $r.moves[0].path=2.15; $r.moves[0].charged=2.15; $r.moves[0].overPath=0 },
-            { $r.moves=@((WalkerMove 2 2.02), (WalkerMove 3 3.02), (WalkerMove 4.5 4.52)) }, { $r.moves[0].overPath=.5 }, { $r.moves=@($r.moves[0]) })) {
+            { $r.moves=@((WalkerMove 2 2.02), (WalkerMove 3 3.02), (WalkerMove 4.5 4.52)) }, { $r.moves[0].overPath=.5 }, { $r.moves=@($r.moves[0]) },
+            # Round 4: an excess debited before arrival (on the moving frames), not on the stop.
+            { foreach ($m in $r.moves) { $m.routeDebit = $m.charged; $m.stopDebit = 0 } },
+            { $r.moves[0].routeDebit += .1; $r.moves[0].stopDebit -= .1 },
+            # An unobserved interval at dispatch: the walker had moved or been debited before the first sample.
+            { $r.moves[0].unobserved.moved = .2 }, { $r.moves[0].unobserved.debit = .05 },
+            # A route-distance discrepancy: the moving frames debited less than the path.
+            { $r.moves[1].routeDebit -= .1; $r.moves[1].stopDebit += .1 })) {
             $r = Good
             & $change
             Assert-That (@(Get-WalkerStopProblems $r).Count -gt 0) "accepted $change"

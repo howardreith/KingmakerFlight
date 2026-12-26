@@ -14,9 +14,10 @@ namespace KingmakerFlight.RuntimeHarness
         /// pointer's too.
         /// </summary>
         public static bool ArchPlayerInput(string selectBranch, bool clickOffScreen, string clickHandler, bool? pressFlyerAlone,
-            bool? pressFlyerTurn, bool secondClick, string secondHandler) =>
+            bool? pressFlyerTurn, bool secondClick, string secondHandler, bool? secondFlyerAlone = null, bool? secondFlyerTurn = null) =>
             (selectBranch == "game" || selectBranch == "pointer") && !clickOffScreen && clickHandler == "ClickGroundHandler"
-            && pressFlyerAlone == true && pressFlyerTurn == true && (!secondClick || secondHandler == "ClickGroundHandler");
+            && pressFlyerAlone == true && pressFlyerTurn == true
+            && (!secondClick || (secondHandler == "ClickGroundHandler" && secondFlyerAlone == true && secondFlyerTurn == true));
 
         /// <summary>
         /// The held second click's precondition: a landing hold began, and in the Stop's own frame the first move (identified
@@ -24,6 +25,14 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         public static bool HeldStopShown(int landings, bool firstRunningAtStop, bool landingHeldAtStop, float restAfterStop, bool firstFinished) =>
             landings > 0 && firstRunningAtStop && landingHeldAtStop && restAfterStop > 1f && firstFinished;
+
+        /// <summary>
+        /// The flight's binding (Codex round 4, R3-F5): the flight holds a source token, the token resolves to a buff owned by
+        /// the flyer, that buff is among the flyer's active sources, and it is the intended source. An available source that
+        /// is not the bound one (the generic takeoff's choice) proves nothing about the flight itself.
+        /// </summary>
+        public static bool BoundToIntendedSource(bool hasToken, string boundBuff, bool boundOwnerIsFlyer, bool boundActive, string intendedPrefix) =>
+            hasToken && !string.IsNullOrEmpty(boundBuff) && boundOwnerIsFlyer && boundActive && intendedPrefix != null && boundBuff.StartsWith(intendedPrefix);
 
         /// <summary>The second click is a move of its own (another command) whose own progress is observed, and it arrives.</summary>
         public static bool SecondCarried(bool secondDistinct, float progressBySecond, float restAfter, float restAfterStop) =>

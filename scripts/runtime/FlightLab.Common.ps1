@@ -3978,8 +3978,10 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
 # Read the numbers back from each Sprint 15 run. Missing/null data and strings
 # that PowerShell could otherwise coerce to zero are not measurements.
 # Codex round 3, R3-F3: the grounded Flight-disabled control of Q4. Each of its three moves is a player's ground click through
-# the game's pointer on the caster's own turn and arrives; its walked path, summed frame by frame, is nearly straight, so the
-# charge over that path (not over the displacement) is the stopping frame.
+# the game's pointer on the caster's own turn and arrives; its walked path, summed frame by frame, is nearly straight.
+# Round 4: the stopping frame is witnessed, not inferred. Nothing moved or was debited between the press and the first frame
+# sampled (that interval is unobserved), the debit on the moving frames matches the path walked (no excess before arrival,
+# no route-distance discrepancy), and the debit on the frames after the last movement is the stopping frame's.
 function Get-WalkerStopProblems($Record) {
     function Number($Row, [string] $Key) {
         $value = Get-RawProperty $Row $Key
@@ -4003,9 +4005,15 @@ function Get-WalkerStopProblems($Record) {
             if ($walked -le 1 -or $path -lt $walked - .001) { throw 'a move that did not walk, or a path shorter than its displacement' }
             if ($path - $walked -gt .05) { throw 'a bent route: its extra distance is not a stopping frame' }
             if ([math]::Abs((Number $move 'overPath') - ((Number $move 'charged') - $path)) -gt .001) { throw 'the charge over the path does not match its parts' }
-            if ((Number $move 'overPath') -gt .005) { $over = $true }
+            $unobserved = Get-RawProperty $move 'unobserved'
+            if ((Number $unobserved 'moved') -gt .01 -or [math]::Abs((Number $unobserved 'debit')) -gt .001) { throw 'movement or debit between the press and the first sample (an unobserved interval)' }
+            $routeDebit = Number $move 'routeDebit'
+            $stopDebit = Number $move 'stopDebit'
+            if ([math]::Abs($routeDebit + $stopDebit - (Number $move 'charged')) -gt .002) { throw 'the route and stop debits do not add up to the charge' }
+            if ([math]::Abs($routeDebit - $path) -gt .02) { throw 'the debit while moving differs from the path walked (an excess before arrival or a route-distance discrepancy)' }
+            if ($stopDebit -gt .005) { $over = $true }
         }
-        if (-not $over) { throw 'no move charged over its walked path' }
+        if (-not $over) { throw 'no debit on a stopping frame' }
     } catch { "Walker stop: $($_.Exception.Message)" }
 }
 
@@ -6196,6 +6204,13 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'attack cells setup:' = 1; 'attack explicit:' = 1; 'attack stop:' = 1; 'attack moving:' = 1; 'attack spent:' = 1
         'attack weapon:' = 1; 'attack death:' = 1; 'attack grounded:' = 1
+    }
+    # Codex round 4 (R2-F6): the five-foot step alone, so its remaining attempt repeats none of the exhausted attack cells.
+    's16-attack-step-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack cells setup:' = 1; 'attack five-foot step:' = 1
     }
     's16-gather-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

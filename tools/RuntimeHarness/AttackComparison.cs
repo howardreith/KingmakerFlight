@@ -30,6 +30,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The enemy was out of the spell's reach when the click was made (the approach is what is compared).</summary>
         public bool RangeValid = true;
+
+        /// <summary>
+        /// The approach was lawful (Codex round 4): it ended within the spell's reach of the enemy, or, where nothing was cast, at
+        /// its approach end without walking away (no farther than it started, nor more than a metre beyond on the way).
+        /// </summary>
+        public bool ApproachValid = true;
     }
 
     /// <summary>
@@ -47,6 +53,10 @@ namespace KingmakerFlight.RuntimeHarness
     /// reach, and its own command was the intended spell at the intended enemy; a walker direction with no command or another
     /// command is not a genuine "unused" and leaves the reference incomplete. Every compared click needs the same input and
     /// range; its command is an outcome (a missing or other command where the walker cast falls short).
+    /// Codex round 4 (R2-F4): every compared click is also judged on its own command in every direction (a missing or other
+    /// command differs from the walker's genuine unused command, so it falls short even where the walker cast nothing), on the
+    /// set's expected Flight state (input: not shown if wrong), on a lawful approach (outcome), and a cast counts only with the
+    /// click's own intended command.
     /// </summary>
     public static class AttackComparison
     {
@@ -66,7 +76,7 @@ namespace KingmakerFlight.RuntimeHarness
             public bool Passed => Shown && Short.Count == 0;
         }
 
-        public static bool Cast(AttackClick click) => click.IntendedCasts == 1;
+        public static bool Cast(AttackClick click) => click.IntendedCasts == 1 && click.CommandMatches;
 
         public static Reference Build(IList<AttackClick> walker, int directions)
         {
@@ -80,6 +90,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!rows[0].Clicked) return Incomplete(reference, "the walker's press and release in direction " + d + " were not witnessed");
                 if (!rows[0].RangeValid) return Incomplete(reference, "the enemy was within reach at the walker's click in direction " + d);
                 if (!rows[0].CommandMatches) return Incomplete(reference, "the walker's click in direction " + d + " gave no command of the intended spell at the intended enemy");
+                if (!rows[0].ApproachValid) return Incomplete(reference, "the walker's approach in direction " + d + " was not lawful");
                 reference.Casts[d] = Cast(rows[0]);
             }
             if (!reference.Casts.Any(c => c)) return Incomplete(reference, "the walker cast in no direction (an all-negative control compares nothing)");
@@ -94,7 +105,7 @@ namespace KingmakerFlight.RuntimeHarness
             return reference;
         }
 
-        public static Result Compare(Reference reference, IList<AttackClick> clicks, int expected)
+        public static Result Compare(Reference reference, IList<AttackClick> clicks, int expected, bool? flightExpected = null)
         {
             var result = new Result();
             if (!reference.Complete) return NotShown(result, "the reference is incomplete: " + reference.Why);
@@ -103,6 +114,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (missing > 0) return NotShown(result, missing + " of " + expected + " clicks not shown");
             int blind = clicks.Count(c => !c.TargetUnderPointer);
             if (blind > 0) return NotShown(result, blind + " of " + expected + " clicks without the enemy under the game's pointer");
+            int wrongState = flightExpected.HasValue ? clicks.Count(c => c.FlightActive != flightExpected.Value) : 0;
+            if (wrongState > 0) return NotShown(result, wrongState + " of " + expected + " clicks with Flight " + (flightExpected.Value ? "inactive" : "active"));
             int unwitnessed = clicks.Count(c => !c.Clicked);
             if (unwitnessed > 0) return NotShown(result, unwitnessed + " of " + expected + " clicks without a witnessed press and release");
             int inReach = clicks.Count(c => !c.RangeValid);
@@ -114,7 +127,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (result.Positive == 0) return NotShown(result, "no click in a direction where the walker cast");
             result.Shown = true;
             for (int i = 0; i < clicks.Count; i++)
-                if (reference.Casts[clicks[i].Direction % reference.Casts.Length] && !Cast(clicks[i])) result.Short.Add(i);
+                if ((reference.Casts[clicks[i].Direction % reference.Casts.Length] && !Cast(clicks[i])) || !clicks[i].CommandMatches || !clicks[i].ApproachValid)
+                    result.Short.Add(i);
             return result;
         }
 

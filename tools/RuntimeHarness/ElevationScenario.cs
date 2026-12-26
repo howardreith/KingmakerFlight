@@ -668,6 +668,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s16-attack-step")
+            {
+                yield return WithSourceWatch(PlaytestAttackCells(flyer, ally, true), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-attack" || scenario == "s16-attack-spell")
             {
                 playtestSpell = PlaytestSpellScenario(scenario);

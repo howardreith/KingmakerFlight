@@ -296,16 +296,23 @@ namespace KingmakerFlight.RuntimeHarness
                 Attempts = (int?)row["attempts"] ?? 0,
                 IntendedCasts = (int?)row["intendedCasts"] ?? 0,
                 // Codex round 3 (R2-F4): the dispatch witnessed, the click's own command, and the enemy out of reach at the click.
-                Clicked = (string)row["click"] != "player" || (row["atPress"] != null && row["atRelease"] != null),
+                // Round 4: a player's click is witnessed when the game's own hit test found the intended enemy as the hover ended
+                // and the press and release both ran (the command it then makes is the outcome, CommandMatches).
+                Clicked = (string)row["click"] != "player" || ((string)row["hovered"]?["handler"] == "ClickUnitHandler"
+                    && row["atPress"] != null && row["atRelease"] != null && (bool?)row["targetUnderPointer"] == true),
                 CommandMatches = (bool?)row["commandIntended"] ?? false,
                 RangeValid = row["startDistance"] != null && row["approachRadius"] != null && (float)row["startDistance"] > (float)row["approachRadius"],
+                ApproachValid = row["finalDistance"] != null && row["approachRadius"] != null && row["startDistance"] != null
+                    && ((int?)row["intendedCasts"] == 1 ? (float)row["finalDistance"] <= (float)row["approachRadius"] + .25f
+                        : (float)row["finalDistance"] <= (float)row["approachRadius"] + .25f || (float)row["finalDistance"] <= (float)row["startDistance"] + .5f)
+                    && ((float?)row["farthest"] ?? 0f) <= (float)row["startDistance"] + 1f,
             }).ToList();
             List<AttackClick> walkerRows = Read((JArray)controls[GameLabel], i => i), openRows = Read(clicks, i => i % directions.Length),
                 groundedRows = Read(grounded, i => i), highRows = Read((JArray)controls["flyer 3 m, player's click"], i => i);
             AttackComparison.Reference game = AttackComparison.Build(walkerRows, directions.Length);
-            AttackComparison.Result open = AttackComparison.Compare(game, openRows, AttackRepeats),
-                ground = AttackComparison.Compare(game, groundedRows, directions.Length),
-                highResult = AttackComparison.Compare(game, highRows, directions.Length);
+            AttackComparison.Result open = AttackComparison.Compare(game, openRows, AttackRepeats, true),
+                ground = AttackComparison.Compare(game, groundedRows, directions.Length, true),
+                highResult = AttackComparison.Compare(game, highRows, directions.Length, true);
             JObject Summary(AttackComparison.Result r) => new JObject { ["shown"] = r.Shown, ["why"] = r.Why, ["positive"] = r.Positive,
                 ["short"] = new JArray(r.Short.Cast<object>().ToArray()) };
             // Per direction: the walker's cast, and for each set the clicks shown and the intended casts.
@@ -394,6 +401,10 @@ namespace KingmakerFlight.RuntimeHarness
             }
             row["atClick"] = ApproachRecord(a, enemy);
             UnitCommand clickedCommand = a.Commands.Standard ?? a.Commands.Move;
+            // Codex round 4 (R2-F5): the standard action watched on the click's own turn: the first frame it is gone while that
+            // turn is still current (consumed by this click), else whether it was still there when the turn ended or the watch did.
+            int clickFrame = Time.frameCount, actionGoneFrame = -1;
+            bool turnEndedFirst = false;
             // Codex round 3 (R2-F4): the click's own command, its spell and target, as an attributable reference needs them.
             var use = clickedCommand as UnitUseAbility;
             row["commandSpell"] = use?.Spell?.Blueprint?.name;
@@ -405,6 +416,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 yield return null;
                 UnitCommand command = a.Commands.Standard ?? a.Commands.Move;
+                if (actionGoneFrame < 0 && ReferenceEquals(turn, CurrentTurn) && !a.HasStandardAction()) actionGoneFrame = Time.frameCount;
                 if (!started && command != null && command.IsStarted)
                 {
                     started = true;
@@ -413,6 +425,18 @@ namespace KingmakerFlight.RuntimeHarness
                 farthest = Math.Max(farthest, a.DistanceTo(enemy));
                 if (a.Commands.Empty && Time.realtimeSinceStartup > end - 9f) break;
             }
+            if (!ReferenceEquals(turn, CurrentTurn)) turnEndedFirst = true;
+            else if (actionGoneFrame < 0 && !a.HasStandardAction()) actionGoneFrame = Time.frameCount;
+            row["action"] = new JObject
+            {
+                ["clickFrame"] = clickFrame,
+                ["goneFrame"] = actionGoneFrame,
+                ["consumedOnTurn"] = actionGoneFrame >= 0,
+                ["turnEndedBeforeRead"] = turnEndedFirst,
+                ["standardAtWatchEnd"] = ReferenceEquals(turn, CurrentTurn) ? a.HasStandardAction() : (bool?)null,
+                ["sameTurnAtWatchEnd"] = ReferenceEquals(turn, CurrentTurn),
+                ["commandAtWatchEnd"] = clickedCommand == null ? null : (JToken)(clickedCommand.IsFinished ? "finished " + clickedCommand.Result : clickedCommand.IsStarted ? "started" : "not started"),
+            };
             yield return Seconds(1.5f);
             row["casts"] = counter.Casts - casts;
             row["attempts"] = counter.Attempts - attempts;

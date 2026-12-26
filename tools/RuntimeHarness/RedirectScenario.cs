@@ -155,16 +155,27 @@ namespace KingmakerFlight.RuntimeHarness
             // R46: how long the return's preview takes to allow an order once the pointer stops (frames and seconds). Codex
             // round 3 (R2-F7): from the final input (the native height edit, else the Ctrl press) to the first allowed offer
             // drawn after it; an allowed state left from before the input does not count.
-            int LastAllowedDraw()
+            // Round 4 (R2-F7): the witness is the product's own record of the last allowed rendering (every frame, with its
+            // target), not the trace (which logs transitions only): the first frame after the input that rendered an allowed
+            // offer for the requested target.
+            float requested = product.AimTarget ?? -1f;
+            int renderedAt = -1;
+            float renderedSeconds = -1f;
+            while (Time.realtimeSinceStartup < limit && renderedAt < 0)
             {
-                foreach (string line in (product.AimTrace ?? new string[0]).Reverse())
-                    if (line.StartsWith("f") && line.Contains(" drawn allowed") && int.TryParse(line.Substring(1, Math.Max(0, line.IndexOf(' ') - 1)), out int f)) return f;
-                return -1;
+                int last = (int?)product.Optional("AimLastAllowedFrame") ?? -1;
+                if (last > stillFrame && Math.Abs(((float?)product.Optional("AimLastAllowedTarget") ?? -9f) - requested) < .001f)
+                {
+                    renderedAt = last;
+                    renderedSeconds = Time.realtimeSinceStartup - stillAt;
+                    break;
+                }
+                TraceMove();
+                yield return null;
             }
-            while (Time.realtimeSinceStartup < limit && !(product.AimAllowed && LastAllowedDraw() >= stillFrame)) { TraceMove(); yield return null; }
             TraceMove();
-            row["returnAllowedAfter"] = new JObject { ["allowed"] = product.AimAllowed && LastAllowedDraw() >= stillFrame, ["inputFrame"] = stillFrame,
-                ["drawnFrame"] = LastAllowedDraw(), ["frames"] = LastAllowedDraw() - stillFrame, ["seconds"] = Time.realtimeSinceStartup - stillAt };
+            row["returnAllowedAfter"] = new JObject { ["allowed"] = renderedAt > 0, ["inputFrame"] = stillFrame, ["requested"] = requested,
+                ["drawnFrame"] = renderedAt, ["frames"] = renderedAt > 0 ? renderedAt - stillFrame : -1, ["seconds"] = renderedSeconds };
             if (sample == "pending")
             {
                 // R2-F7: the return clicked on a frame that draws the searching cue within 0.4 s of an allowed offer (the lost-click
@@ -188,6 +199,10 @@ namespace KingmakerFlight.RuntimeHarness
                 row["sinceAllowedAtPress"] = lastAllowed > 0f ? Time.realtimeSinceStartup - lastAllowed : -1f;
                 row["heldBefore"] = (int?)product.Optional("ClicksHeldForSearch") ?? -1;
                 row["lastAllowedCost"] = lastAllowedCost;
+                // Round 4: the accounting baselines before the press (orders, rolls, the turn's balance, the walk).
+                row["beforePress"] = new JObject { ["orders"] = product.AimOrdersCommitted, ["rolls"] = product.PilotCheckCounts[0],
+                    ["balance"] = turn.GetRemainingTime() * product.FlightSpeedOf(a), ["moved"] = turn.TimeMoved * product.FlightSpeedOf(a),
+                    ["committed"] = (string)product.Optional("LastCommitted") };
                 // The owner the offer was drawn for, as the button goes down: the outbound still the flyer's running move.
                 row["oldActiveAtPress"] = old != null && ReferenceEquals(old, a.Commands.Move) && !old.IsFinished;
                 row["ownerAtPress"] = (string)product.Optional("MovingOwnerWhy");
@@ -322,13 +337,27 @@ namespace KingmakerFlight.RuntimeHarness
                 // same or a better price than the last shown is carried out at once (one order, no second click); a dearer one is
                 // asked once (no order until the confirmation, then one); anything else is a lost click.
                 int committedFirst = (int)row["beforeConfirm"];
-                float shownCost = (float)row["lastAllowedCost"], approvedCost = (float)row["approved"];
+                // Round 4: the committed order's own terms (recorded by the product at the commit), not the preview's cost.
+                JObject beforePress = (JObject)row["beforePress"];
+                string committedTerms = (string)product.Optional("LastCommitted");
+                row["committedTerms"] = committedTerms;
+                float committedCost = -1f;
+                if (committedTerms != null && committedTerms != (string)beforePress["committed"])
+                    float.TryParse(committedTerms.Split('|')[0].Substring(5), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out committedCost);
+                row["committedCost"] = committedCost;
+                row["rollsFromPress"] = product.PilotCheckCounts[0] - (int)beforePress["rolls"];
+                row["debitFromPress"] = (float)beforePress["balance"] - turn.GetRemainingTime() * product.FlightSpeedOf(a);
+                row["ordersFromPress"] = product.AimOrdersCommitted - (int)beforePress["orders"];
+                float shownCost = (float)row["lastAllowedCost"], approvedCost = committedCost;
                 string outcome = committedFirst >= 1 ? "committed on the first click" : (bool)row["revised"] ? "asked again" : "no order after the first click";
                 row["firstOutcome"] = outcome;
                 bool decided = outcome == "committed on the first click" ? committedFirst == 1 && approvedCost <= shownCost + .001f
                     : outcome == "asked again" && approvedCost > shownCost + .001f;
-                bool pendingOk = decided && (int)row["orders"] == 1 && (int)row["heldDelta"] == 1 && (float)row["miss"] < .5f
-                    && product.AimLegCount == 0 && clip.Failure == null;
+                // One order from the press, no roll (pilot off), the debit from before the press within a millimetre of the
+                // committed cost (a climbing return: no stopping allowance), the held counter +1, at the destination.
+                bool pendingOk = decided && committedCost > 0f && (int)row["ordersFromPress"] == 1 && (int)row["rollsFromPress"] == (pilot ? 1 : 0)
+                    && Math.Abs((float)row["debitFromPress"] - committedCost) <= .001f
+                    && (int)row["heldDelta"] == 1 && (float)row["miss"] < .5f && product.AimLegCount == 0 && clip.Failure == null;
                 CheckWhen((bool)row["pendingAtPress"] && (bool)row["oldActiveAtPress"] && shownCost > 0f,
                     "a frame drawing the searching cue within 0.4 s of an allowed offer, the outbound still the flyer's running move at the press",
                     "direct reversal: pending: a return clicked while the preview is finding its route again is held for the search and carried out, not lost",

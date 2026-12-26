@@ -275,12 +275,17 @@ namespace KingmakerFlight.RuntimeHarness
                 // the source watch), and read again at the order.
                 string sourceAtTurn = product.ActiveFlightSource(a);
                 sill["sourceAtTurn"] = sourceAtTurn;
-                bool sillReady = ownTurn && product.PilotEnabled && !string.IsNullOrEmpty(sourceAtTurn) && limitText != null && atLimit.HasValue && atLimit.Value > 1f
+                // Round 4 (R3-F5): the flight's own binding, not the source a takeoff would pick.
+                JObject bindingAtTurn = FlightBinding(a);
+                sill["bindingAtTurn"] = bindingAtTurn;
+                bool sillReady = ownTurn && product.PilotEnabled && BoundWings(bindingAtTurn) && limitText != null && atLimit.HasValue && atLimit.Value > 1f
                     && height.HasValue && Math.Abs(height.Value - atLimit.Value) <= .02f && movement >= 4f;
                 sill["ready"] = sillReady;
                 if (sillReady) yield return PlaytestSill(a, input, sillTurn, sill, false);
                 JObject atOrder = sill["atOrder"] as JObject;
-                bool orderReady = atOrder != null && !string.IsNullOrEmpty((string)atOrder["source"]) && (bool?)atOrder["pilot"] == true
+                JObject atConfirm = sill["atConfirm"] as JObject;
+                bool confirmReady = atConfirm == null || (BoundWings(atConfirm["binding"] as JObject) && (bool?)atConfirm["pilot"] == true && (bool?)atConfirm["ownTurn"] == true);
+                bool orderReady = atOrder != null && BoundWings(atOrder["binding"] as JObject) && confirmReady && (bool?)atOrder["pilot"] == true
                     && (bool?)atOrder["ownTurn"] == true && ((float?)atOrder["movement"] ?? 0f) >= 4f
                     && atLimit.HasValue && atOrder["height"].Type != JTokenType.Null && Math.Abs((float)atOrder["height"] - atLimit.Value) <= .02f;
                 CheckWhen(sillReady && (bool?)sill["found"] == true && orderReady,

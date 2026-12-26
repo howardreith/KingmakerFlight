@@ -148,7 +148,7 @@ namespace KingmakerFlight.Tests
 
         private sealed class QuoteResult
         {
-            public int Orders, Accepted, Stopped, ClimbingBack;
+            public int Orders, Accepted, Stopped, ClimbingBack, AcceptedClimbingBack;
             public long QuoteStations;
         }
 
@@ -252,11 +252,28 @@ namespace KingmakerFlight.Tests
                 if (!Sweep(f, origin, length, course, HeadroomSampling.QuoteStrictness, true, ref stations)) continue;
                 result.QuoteStations += stations;
                 result.Accepted++;
-                for (float p = origin + 0.02f; p < length - 0.01f; p += 0.02f)
+                if (plan.ClimbsBack) result.AcceptedClimbingBack++;
+                // Round 4: in flight, each Fly stage is a leg with its own Trajectory (from, to, ReachBy), observed as the flyer
+                // moves; the height written trails the progress by a step; the recheck of the leg's remaining route reads
+                // Trajectory.Forecast from that progress and written height (FloorProbe.Route's forecast for a running leg).
+                bool stopped = false;
+                foreach (CourseStage stage in plan.Stages)
                 {
-                    long none = 0;
-                    if (!Sweep(f, p, length, course, 0f, true, ref none)) { result.Stopped++; break; }
+                    if (stage.Step != CourseStep.Fly || stage.Metres < 0.05f || stopped) continue;
+                    float a = origin + stage.FromAlong, z = origin + stage.ToAlong;
+                    var leg = new Trajectory(new List<RoutePoint> { new RoutePoint(a, 0f, 0f), new RoutePoint(z, 0f, 0f) }, stage.FromHeight, stage.ToHeight,
+                        Math.Max(0.01f, Math.Min(stage.ReachBy, stage.Metres)));
+                    leg.Observe(1, a, 0f, true);
+                    for (float p = a + 0.02f; p < z - 0.01f && !stopped; p += 0.02f)
+                    {
+                        leg.Observe(1, p, 0f, true);
+                        float written = leg.AltitudeAt(Math.Max(0f, leg.ProgressMetres - 0.02f));
+                        Func<float, float> forecast = x => leg.Forecast(1, x, 0f, written, false);
+                        long none = 0;
+                        if (!Sweep(f, p, z, forecast, 0f, true, ref none)) stopped = true;
+                    }
                 }
+                if (stopped) result.Stopped++;
             }
             return result;
         }
@@ -286,8 +303,8 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, nearEnd.Stopped, nearEnd.Accepted + " planner courses accepted beside a step at the end (of " + nearEnd.Orders + " planned); "
                 + nearEnd.Stopped + " stopped by a recheck in flight");
             QuoteResult partWay = PlannedCourses(6000, 20261228, false);
-            Assert.True(partWay.Accepted > 0 && partWay.ClimbingBack > 0, "no course over a step part way along, or none climbing back after it ("
-                + partWay.Accepted + " accepted, " + partWay.ClimbingBack + " climbing back)");
+            Assert.True(partWay.Accepted > 0 && partWay.AcceptedClimbingBack > 0, "no course over a step part way along, or none accepted climbing back after it ("
+                + partWay.Accepted + " accepted, " + partWay.AcceptedClimbingBack + " of them climbing back)");
             Assert.Equal(0, partWay.Stopped, partWay.Accepted + " planner courses accepted over a step part way along; " + partWay.Stopped + " stopped by a recheck in flight");
         }
 

@@ -90,27 +90,42 @@ namespace KingmakerFlight.RuntimeHarness
                     bool onScreen = screen.z > 0f && camera.pixelRect.Contains(screen);
                     row["input"] = onScreen ? "player" : "none (the point is off screen)";
                     if (!onScreen) continue;
-                    yield return PlayerClickAt(screen, .3f, row);
-                    // The path walked, summed each frame from the press (a bent route walks more than its displacement).
-                    float path = 0f, waited = 0f;
-                    Vector3 last = start;
-                    while (waited < 9f && (waited < .4f || a.View?.AgentASP?.IsReallyMoving == true))
+                    // Codex round 4 (R3-F3): position (3D, so terrain counts) and debit at the press, then every frame from the
+                    // first sample through the stop. What happened between the press and the first sample is the unobserved
+                    // interval, recorded; the debit on the frames after the last movement is the stopping frame's.
+                    Vector3 atPress = start;
+                    float remainingAtPress = before;
+                    yield return PlayerClickAt(screen, .3f, row, phase => { if (phase == "press") { atPress = a.Position; remainingAtPress = turn.GetRemainingTime(); } });
+                    Vector3 last = a.Position;
+                    float lastRemaining = turn.GetRemainingTime();
+                    row["unobserved"] = new JObject { ["moved"] = (last - atPress).magnitude, ["debit"] = (remainingAtPress - lastRemaining) * speed,
+                        ["fromStart"] = (atPress - start).magnitude, ["debitBeforePress"] = (before - remainingAtPress) * speed };
+                    var frames = new JArray();
+                    float path = (last - atPress).magnitude, waited = 0f, settle = 0f;
+                    while (waited < 9.5f && settle < .5f)
                     {
                         yield return null;
                         waited += Time.unscaledDeltaTime;
-                        path += (a.Position - last).To2D().magnitude;
+                        float moved = (a.Position - last).magnitude, debit = (lastRemaining - turn.GetRemainingTime()) * speed;
+                        frames.Add(new JArray(Time.frameCount, Math.Round(moved, 4), Math.Round(debit, 4)));
+                        path += moved;
                         last = a.Position;
+                        lastRemaining = turn.GetRemainingTime();
+                        if (waited > .4f && a.View?.AgentASP?.IsReallyMoving != true) settle += Time.unscaledDeltaTime;
                     }
-                    for (float settle = 0f; settle < .5f; settle += Time.unscaledDeltaTime)
-                    {
-                        yield return null;
-                        path += (a.Position - last).To2D().magnitude;
-                        last = a.Position;
-                    }
+                    // The frames after the last one that moved: the stop. Their debit is the stopping frame's; the rest is the route's.
+                    int lastMoving = -1;
+                    for (int f = 0; f < frames.Count; f++) if ((float)frames[f][1] > .001f) lastMoving = f;
+                    float stopDebit = 0f, routeDebit = (float)((JObject)row["unobserved"])["debit"];
+                    for (int f = 0; f < frames.Count; f++)
+                        if (f > lastMoving) stopDebit += (float)frames[f][2]; else routeDebit += (float)frames[f][2];
                     float walked = (a.Position - start).To2D().magnitude, charged = (before - turn.GetRemainingTime()) * speed;
+                    row["frames"] = frames;
                     row["walked"] = walked;
                     row["path"] = path;
                     row["charged"] = charged;
+                    row["routeDebit"] = routeDebit;
+                    row["stopDebit"] = stopDebit;
                     row["over"] = charged - walked;
                     row["overPath"] = charged - path;
                     row["speed"] = speed;
@@ -128,7 +143,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && (float)row["path"] - (float)row["walked"] <= .05f;
             CheckWhen(shown, "three level moves on the caster's own turn with Flight disabled, each a player's ground click through the game's pointer, arrived, on a nearly straight path",
                 "walker stop: with Flight disabled the game charges a walker's level move more than the path it walked (its stopping frame)",
-                () => { bool over = false; foreach (JObject row in moves) over |= (float)row["overPath"] > .005f; return over; }, record);
+                () => { bool over = false; foreach (JObject row in moves) over |= (float)row["stopDebit"] > .005f && Math.Abs((float)row["routeDebit"] - (float)row["path"]) <= .02f; return over; }, record);
         }
     }
 }

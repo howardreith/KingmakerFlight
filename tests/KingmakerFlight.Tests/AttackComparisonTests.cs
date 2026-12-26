@@ -58,6 +58,38 @@ namespace KingmakerFlight.Tests
             Assert.True(!AttackComparison.Build(duplicate, 5).Complete, "two walker clicks in one direction");
         }
 
+        public static void ACompletedClickIsJudgedOnItsOwnCommandApproachAndFlightState()
+        {
+            // Codex round 4, R2-F4: the outcomes the comparison ignored.
+            var reference = AttackComparison.Build(Walker(), 5);
+            System.Func<List<AttackClick>> all = () => Open(i => Click(i % 5, i % 5 < 4, flight: true));
+            Assert.True(AttackComparison.Compare(reference, all(), 20, true).Passed, "every flyer click as the walker's, Flight active");
+            // A missing or other flyer command in the walker's negative direction (4), the cast count unchanged.
+            var noCommand = all();
+            noCommand[4].CommandMatches = false;
+            var r1 = AttackComparison.Compare(reference, noCommand, 20, true);
+            Assert.True(r1.Shown && !r1.Passed && r1.Short.Contains(4), "no matching command where the walker's was unused: a fault, not a genuine miss");
+            // A cast event of the intended spell with a mismatched command (the command was another; a cast still counted).
+            var mismatched = all();
+            mismatched[1].CommandMatches = false;
+            Assert.True(mismatched[1].IntendedCasts == 1 && !AttackComparison.Compare(reference, mismatched, 20, true).Passed, "an intended cast event on another command is not this click's cast");
+            // An unlawful final approach (walked away, or ended out of reach) with the cast count unchanged.
+            var away = all();
+            away[2].ApproachValid = false;
+            Assert.True(!AttackComparison.Compare(reference, away, 20, true).Passed, "the approach ended out of reach or walked away");
+            // The wrong Flight state for the set: not shown (an input fault), not compared.
+            var off = all();
+            off[3].FlightActive = false;
+            var r2 = AttackComparison.Compare(reference, off, 20, true);
+            Assert.True(!r2.Shown, "a flyer click with Flight inactive is not this set's input (" + r2.Why + ")");
+            // An unrelated attempt (another spell cast) changes nothing when the click's own intended command and cast stand.
+            var unrelated = all();
+            unrelated[6].Attempts = 2;
+            Assert.True(AttackComparison.Compare(reference, unrelated, 20, true).Passed, "an extra unrelated attempt does not count as or against the cast");
+            // The genuine unused walker command stays a valid negative reference (built above, Complete).
+            Assert.True(reference.Complete && !reference.Casts[4], "the walker's matching unused command in direction 4");
+        }
+
         public static void ComparedClicksNeedTheirInputAndRangeAndEveryDirectionOnce()
         {
             var reference = AttackComparison.Build(Walker(), 5);
