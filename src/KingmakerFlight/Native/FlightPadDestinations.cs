@@ -138,8 +138,11 @@ namespace KingmakerFlight.Native
                 || Held(RewiredActionType.Decline) || Held(RewiredActionType.Func02);
             // A press confirms what was last rendered: an allowed offer, or the searching cue within the held-click window of one
             // (the same question the mouse's click asks; the second freeze's review, finding 1: the press was dropped here).
+            // Codex round 9 (R9-F1): the press's one reading, carried with the press to the confirmation.
+            AimState pressAim = aim;
+            PressSnapshot? padPress = aim == null ? (PressSnapshot?)null : PressAt(aim, aim.QuoteShown && aim.Quote.Allowed);
             if (!pad.Sample(left.magnitude, held, Down(RewiredActionType.DPadUp), Down(RewiredActionType.DPadDown),
-                Down(RewiredActionType.Confirm), aim != null && PressDecision.Of(aim.QuoteShown && aim.Quote.Allowed, HeldSince(aim)) != PressApproves.Nothing, CommitPending)) return false;
+                Down(RewiredActionType.Confirm), padPress?.Approved == true, CommitPending)) return false;
 
             bool back = Down(RewiredActionType.Decline);
             if (pad.Back(back, PadPlan, left.magnitude))
@@ -214,6 +217,8 @@ namespace KingmakerFlight.Native
             aim.Pad = true;
             aim.Target = plan.Explicit ? plan.Height : height;
             input.ConfirmPressed = pad.Confirm && nudge == 0f;
+            input.Press = padPress;
+            input.PressAim = pressAim;
             return true;
         }
 

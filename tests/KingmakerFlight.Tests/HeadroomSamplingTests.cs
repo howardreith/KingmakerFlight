@@ -380,6 +380,15 @@ namespace KingmakerFlight.Tests
             Assert.True(atWritten(0.55f) + headroom > Band, "read at the written height, as production does, it does not: the two differ");
         }
 
+        public static void TheBeforeR44CapRuleRefinedAnyPositiveLift()
+        {
+            // Codex round 9, R2-F3: the lab's before-R44 control refines the caps as e9fa9dc's parent did.
+            Assert.Equal(7, HeadroomSampling.BetweenBeforeR44(0.2f, 0.002f, 0f, 0f, 0f), "a 2 mm lift was a step before R44");
+            Assert.Equal(0, HeadroomSampling.Between(0.2f, 0.002f, 0f, 0f, 0f), "a 2 mm lift is flat since R44");
+            Assert.Equal(HeadroomSampling.Between(0.2f, 0.02f, 0f, 0f, 0f), HeadroomSampling.BetweenBeforeR44(0.2f, 0.02f, 0f, 0f, 0f), "a real step: both refine");
+            Assert.Equal(0, HeadroomSampling.BetweenBeforeR44(0.2f, 0f, 0f, 0f, 0f), "flat floor: neither");
+        }
+
         public static void AsBuiltBeforeR44TheQuoteAcceptedOrdersItsRecheckThenStopped()
         {
             QuoteResult sill = LevelOrders(3000, true, true, 20261225);

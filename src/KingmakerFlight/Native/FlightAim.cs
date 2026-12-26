@@ -618,6 +618,13 @@ namespace KingmakerFlight.Native
 
             /// <summary>The world point under the pointer: the game's own pointer position (what a click would use).</summary>
             public Vector3? Ground;
+
+            /// <summary>
+            /// The press's eligibility as read when the pad admitted it, and the aim it was read for (Codex round 9, R9-F1):
+            /// carried to the confirmation so the clock is not read again.
+            /// </summary>
+            public PressSnapshot? Press;
+            public AimState PressAim;
         }
 
         private static AimInput? injected;
@@ -1061,8 +1068,11 @@ namespace KingmakerFlight.Native
             // a route answer between the last draw and the press took the old offer away).
             // The press consumes one snapshot (R3-F1): the timestamp is taken with the terms, so a refusal or offer this frame
             // draws cannot change what the press approved or what it records.
-            float? heldSince = input.ConfirmPressed && !input.OverUi ? HeldSince(aim) : null;
-            PressApproves pressApproves = PressDecision.Of(wasShown && onScreen.Allowed, heldSince);
+            // Codex round 9 (R9-F1): one reading per press; the pad's, taken when it admitted the press, is carried here.
+            PressSnapshot pressSnapshot = !input.ConfirmPressed || input.OverUi ? PressSnapshot.Take(aim.Offer, wasShown && onScreen.Allowed, false, 0f)
+                : input.Press.HasValue && ReferenceEquals(input.PressAim, aim) ? input.Press.Value : PressAt(aim, wasShown && onScreen.Allowed);
+            float? heldSince = pressSnapshot.HeldSince;
+            PressApproves pressApproves = pressSnapshot.Approves;
             bool held = pressApproves == PressApproves.HeldOffer;
             AimQuote heldQuote = aim.AllowedQuote;
             List<Vector3> heldRoute = aim.AllowedRoute, heldFound = aim.AllowedFoundRoute;
@@ -1169,7 +1179,9 @@ namespace KingmakerFlight.Native
                     // Each quote plans afresh (the cached passage plan would hide the planning's own cost).
                     for (int i = 0; i < 10; i++) { state.PassageRoute = null; last = Quote(from); }
                     quoteWatch.Stop();
-                    return sweep + "|quoteMs=" + (quoteWatch.Elapsed.TotalMilliseconds / 10.0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                    // The planner's cap workload under the same policy (Codex round 9): its samples along the route.
+                    int caps = FloorProbe.CapsAlong(body, state.Route).Count;
+                    return sweep + "|caps=" + caps + "|quoteMs=" + (quoteWatch.Elapsed.TotalMilliseconds / 10.0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
                         + "|quoteAllowed=" + last.Allowed + "|course=" + (last.Passage != null);
                 }
                 finally { FloorProbe.LabCombOnly = false; }
@@ -1210,19 +1222,11 @@ namespace KingmakerFlight.Native
         // allowed offer on screen, approves that offer and is held for its search; the order is then decided as any click is.
         // Side-effect free, so the pad's button gate and the mouse's click ask the same question (the second freeze's review,
         // finding 1). The moving owner must still be the one the offer was drawn for.
-        private static float? HeldSince(AimState state) =>
-            state != null && !state.VerticalOnly && state.AllowedRoute != null && ReferenceEquals(MovingOwner(state), state.AllowedOwner)
-                ? state.Offer.Take(Time.realtimeSinceStartup) : null;
-
-        private static bool HoldEligible(AimState state) => HeldSince(state).HasValue;
-
-        private static bool HoldForSearch(AimState state)
-        {
-            float? since = HeldSince(state);
-            if (!since.HasValue) return false;
-            NoteHeld(state, since.Value);
-            return true;
-        }
+        // Codex round 9 (R9-F1): the press's one reading of the clock; each adapter carries it through its processing.
+        private static PressSnapshot PressAt(AimState state, bool shownAllowed) =>
+            PressSnapshot.Take(state.Offer, shownAllowed,
+                !state.VerticalOnly && state.AllowedRoute != null && ReferenceEquals(MovingOwner(state), state.AllowedOwner),
+                Time.realtimeSinceStartup);
 
         private static void NoteHeld(AimState state, float allowedAt)
         {
@@ -1234,25 +1238,27 @@ namespace KingmakerFlight.Native
 
         // Mouse and pad both confirm the last rendered offer. An expired click
         // cannot borrow a fresh search or become another offer after a stall.
-        private static bool AwaitVerification(AimState state)
-        {
-            if (state.Window.ResumeSearch)
-            {
-                if (!state.Window.Resume(Time.realtimeSinceStartup, GamePaused())) return true;
-                RequestNewRoute();
-            }
-            if (!VerificationExpired(state))
-            {
-                if (GamePaused()) { state.Window.Pause(); return true; }
-                ServeRouteSearch(state);
-                if (!VerificationExpired(state))
-                {
-                    if (state.Waiting) return true;
-                    if (state.Route != null && RefreshMovingStart(state)) return true;
-                    if (!VerificationExpired(state)) return false;
-                }
-            }
+        // Codex round 9 (R2-F7): the wait's order is ConfirmationSequence.Await's; this is its game side.
+        private static bool AwaitVerification(AimState state) => ConfirmationSequence.Await(state.Window, new AimHost(state));
 
+        private sealed class AimHost : IConfirmationHost
+        {
+            private readonly AimState state;
+
+            public AimHost(AimState state) { this.state = state; }
+
+            public float Now => Time.realtimeSinceStartup;
+            public bool Paused => GamePaused();
+            public bool Waiting => state.Waiting;
+            public bool HasRoute => state.Route != null;
+            public void RequestRoute() => RequestNewRoute();
+            public void ServeSearch() => ServeRouteSearch(state);
+            public bool RefreshMovingStart() => FlightAim.RefreshMovingStart(state);
+            public void TimedOut() => TimeOut(state);
+        }
+
+        private static void TimeOut(AimState state)
+        {
             state.Search.StartMoved(Time.unscaledTime);
             state.CommitRequested = state.Waiting = state.QuoteShown = false;
             state.Pending = null;
@@ -1266,7 +1272,6 @@ namespace KingmakerFlight.Native
             LastOrder = state.Unit.CharacterName + "|" + state.Quote.Sequence + "|" + reason;
             FlightInput.ShowMessage(reason);
             Draw();
-            return true;
         }
 
         // The agent's callback gets first chance. Only retry searches the
@@ -2361,56 +2366,89 @@ namespace KingmakerFlight.Native
             // command since, the same legs, and no dearer than the label said (AimApproval).
             string changed = quote.Allowed && state.Approval.HasValue ? ApprovalProblem(state, quote, from) : null;
             state.Approval = null; // one click, one decision: whatever follows needs a new click
-            PressOutcome pressOutcome = PressFlow.Decide(false, quote.Allowed, changed);
-            if (pressOutcome == PressOutcome.Cancelled)
+            // Codex round 9 (R2-F7): the decision's order is ConfirmationSequence.Decide's (cancel, refuse, or roll then dispatch);
+            // its effects are the game's.
+            ConfirmationSequence.Decide(quote.Allowed, changed, Replaceable(unit) && FlightInput.InOrdinaryPlay(), quote.Pilot?.CheckDc != null,
+                new CommitEffects(state, quote, changed, from, pointer));
+        }
+
+        private sealed class CommitEffects : IOrderEffects
+        {
+            private readonly AimState state;
+            private readonly AimQuote quote;
+            private readonly string changed;
+            private readonly float? from;
+            private readonly Vector2 pointer;
+
+            public CommitEffects(AimState state, AimQuote quote, string changed, float? from, Vector2 pointer)
             {
-                HeightSupersessions++;
-                LastOrder = unit.CharacterName + "|" + quote.Sequence + "|flight order cancelled: " + changed + ".";
-                Clear("flight order cancelled: " + changed);
-                return;
+                this.state = state;
+                this.quote = quote;
+                this.changed = changed;
+                this.from = from;
+                this.pointer = pointer;
             }
 
-            if (pressOutcome != PressOutcome.Commit || !Replaceable(unit) || !FlightInput.InOrdinaryPlay())
+            public void Cancel(string problem) => CancelOrder(state, quote, changed);
+            public void Refuse(string problem) => RefuseOrder(state, quote, changed);
+            public bool Roll() => RollOrder(state, quote);
+            public void Dispatch() => DispatchOrder(state, quote, from, pointer);
+        }
+
+        private static void CancelOrder(AimState state, AimQuote quote, string changed)
+        {
+            UnitEntityData unit = state.Unit;
+            HeightSupersessions++;
+            LastOrder = unit.CharacterName + "|" + quote.Sequence + "|flight order cancelled: " + changed + ".";
+            Clear("flight order cancelled: " + changed);
+        }
+
+        private static void RefuseOrder(AimState state, AimQuote quote, string changed)
+        {
+            UnitEntityData unit = state.Unit;
+            state.Search.EndReview();
+            if (state.Pad && changed != null && quote.Allowed) ReviewRedirect(state);
+            OrdersRefused++;
+            string reason = changed ?? (!quote.Allowed ? quote.Refusal : !Replaceable(unit) ? AimPlan.Busy : "the game left ordinary play");
+            string refused = unit.CharacterName + ": cannot fly there: " + reason + ".";
+            // A refusal that this turn's failed maneuver causes is explained once in the combat log, never rolled again.
+            if (changed == null && !quote.Allowed && quote.Refusal != null && quote.Refusal.StartsWith("a failed ", StringComparison.Ordinal))
+                FlightCombatLog.ExplainOnce(unit, CurrentTurn(), quote.Refusal);
+            LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refused;
+            FlightInput.ShowMessage(refused);
+            Draw(); // the preview stays, so a valid plan can follow at once
+        }
+
+        // The order's one Fly check, at its commitment, against its highest DC: on a failure the order is not carried out
+        // (the flyer stays as it was, nothing is charged) and its maneuvers cannot be tried again this turn.
+        private static bool RollOrder(AimState state, AimQuote quote)
+        {
+            UnitEntityData unit = state.Unit;
+            // Rolled with the revalidated quote's own modifier: the decision the click approved (owner review of S07).
+            FlyCheckResult? check = FlightPilot.RollOrder(unit, quote.Pilot, quote.PilotModifier, "flight order", out string cannot);
+            if (check == null || !check.Value.Success)
             {
-                state.Search.EndReview();
-                if (state.Pad && changed != null && quote.Allowed) ReviewRedirect(state);
+                Clear(null);
                 OrdersRefused++;
-                string reason = changed ?? (!quote.Allowed ? quote.Refusal : !Replaceable(unit) ? AimPlan.Busy : "the game left ordinary play");
-                string refused = unit.CharacterName + ": cannot fly there: " + reason + ".";
-                // A refusal that this turn's failed maneuver causes is explained once in the combat log, never rolled again.
-                if (changed == null && !quote.Allowed && quote.Refusal != null && quote.Refusal.StartsWith("a failed ", StringComparison.Ordinal))
-                    FlightCombatLog.ExplainOnce(unit, CurrentTurn(), quote.Refusal);
-                LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refused;
-                FlightInput.ShowMessage(refused);
-                Draw();
-                return; // the preview stays, so a valid plan can follow at once
+                PilotOrdersFailed++;
+                string failed = unit.CharacterName + ": " + (check == null ? "cannot fly there: " + cannot + "." : FlightPilot.LastCheck.Substring(unit.CharacterName.Length + 2));
+                LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + failed;
+                if (check == null) FlightInput.ShowMessage(failed);
+                // A rolled failure is a decision consumed: the press of Ctrl it was made under stays Flight's until it
+                // is released, so a second click under it neither reaches the game nor starts a new aim.
+                if (check != null) heldAfterConfirm = lastModifier && !state.CtrlReleasedSinceClick && PointerModeDefault();
+                return false;
             }
+            return true;
+        }
 
+        private static void DispatchOrder(AimState state, AimQuote quote, float? from, Vector2 pointer)
+        {
+            UnitEntityData unit = state.Unit;
             List<Vector3> route = state.Route == null ? null : new List<Vector3>(state.Route);
             Vector3 destination = state.Ground;
             // A passage lowers the order to the height its quote was approved at (owner item 9).
             float target = quote.Passage != null ? quote.ToHeight : state.Target;
-            // The order's one Fly check, at its commitment, against its highest DC: on a failure the order is not carried out
-            // (the flyer stays as it was, nothing is charged) and its maneuvers cannot be tried again this turn.
-            if (quote.Pilot?.CheckDc != null)
-            {
-                // Rolled with the revalidated quote's own modifier: the decision the click approved (owner review of S07).
-                FlyCheckResult? check = FlightPilot.RollOrder(unit, quote.Pilot, quote.PilotModifier, "flight order", out string cannot);
-                if (check == null || !check.Value.Success)
-                {
-                    Clear(null);
-                    OrdersRefused++;
-                    PilotOrdersFailed++;
-                    string failed = unit.CharacterName + ": " + (check == null ? "cannot fly there: " + cannot + "." : FlightPilot.LastCheck.Substring(unit.CharacterName.Length + 2));
-                    LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + failed;
-                    if (check == null) FlightInput.ShowMessage(failed);
-                    // A rolled failure is a decision consumed: the press of Ctrl it was made under stays Flight's until it
-                    // is released, so a second click under it neither reaches the game nor starts a new aim.
-                    if (check != null) heldAfterConfirm = lastModifier && !state.CtrlReleasedSinceClick && PointerModeDefault();
-                    return;
-                }
-            }
-
             // A new order replaces a course under way (Pro review R26): recorded as the course's end.
             if (stagedRuns.TryGetValue(unit.UniqueId, out StagedRun replaced))
             {

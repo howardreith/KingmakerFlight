@@ -61,6 +61,17 @@ namespace KingmakerFlight.Core
         /// How many extra samples go between two stations <paramref name="spacing"/> apart, given each station's support lift
         /// and floor level: none on flat, unlifted floor; otherwise enough for every <see cref="FineStep"/>.
         /// </summary>
+        /// <summary>
+        /// The caps' rule as it was before R44 (`e9fa9dc`), for the lab's side-by-side cost measurement only (Codex round 9,
+        /// R2-F3): any positive support lift was a step, where R44 counts a lift as a step only beyond <see cref="FloorTolerance"/>.
+        /// </summary>
+        public static int BetweenBeforeR44(float spacing, float liftBefore, float liftAfter, float floorBefore, float floorAfter)
+        {
+            if (!(spacing > FineStep)) return 0;
+            bool step = liftBefore > 0f || liftAfter > 0f || Math.Abs(floorAfter - floorBefore) > FloorTolerance;
+            return step ? (int)Math.Ceiling(spacing / FineStep) - 1 : 0;
+        }
+
         public static int Between(float spacing, float liftBefore, float liftAfter, float floorBefore, float floorAfter)
         {
             if (!(spacing > FineStep)) return 0;

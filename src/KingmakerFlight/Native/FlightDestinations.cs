@@ -434,9 +434,12 @@ namespace KingmakerFlight.Native
                     return false;
                 }
                 slots.Remove(flyer.UniqueId);
-                PressApproves press = PressDecision.Of(aim.QuoteShown && aim.Quote.Allowed, HeldSince(aim));
-                if (press == PressApproves.HeldOffer && HoldForSearch(aim))
+                // Codex round 9 (R9-F1): the click's one reading of the clock, carried to the held offer's note.
+                PressSnapshot snapshot = PressAt(aim, aim.QuoteShown && aim.Quote.Allowed);
+                PressApproves press = snapshot.Approves;
+                if (press == PressApproves.HeldOffer)
                 {
+                    NoteHeld(aim, snapshot.HeldSince.Value);
                     // R46: the price last shown, its route and owner, held for the search.
                     aim.Approval = PressFlow.Approve(press, aim.Quote, aim.AllowedQuote);
                     aim.ApprovedOwner = aim.AllowedOwner;
