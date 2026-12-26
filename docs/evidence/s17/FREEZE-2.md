@@ -976,6 +976,45 @@ One run per stack; no launch failures.
   Flight alone (the mouse's click through it) and real time (pause and resume) pass. With Call of the Wild the arch turn is not
   shown (the turn passed to Baron); the rest of that run passes.
 
+## After the eighth review (round 8)
+
+Codex round 8 verified R7-F1 and asked for more on four findings, two new (R8-F1, R8-F2). Code `093eb30`.
+
+- **The reversal harness after the confirmation-state extraction (R8-F1).** `71099e6` made AimState's deadline, answer time and
+  resume flag properties backed by `ConfirmationWindow`; the reversal cell still read and wrote them as fields, so its timeout
+  samples would have failed. It now reads and writes each as whichever member it is, reads the injected deadline back, and
+  `s15-turn-wings-timeout-open` runs the native samples without the pending one (blocked after two attempts). In `s17-r9a` on
+  both stacks the injected deadline read back exactly (`late` and `untaken`), the answer time was readable (`late` answered
+  0.02 s after the deadline, expired; `untaken` none), one request and one refusal each, the outbound resumed.
+- **The pad's answer (R8-F2).** A pad press that approved nothing is told what was on screen: while the searching cue shows,
+  to press again when the price shows; on a completed refusal, the refusal's own reason (`PressFeedback`, from the cue the
+  preview last rendered); once per press, nothing ordered (tested for an expired search and an unaffordable or unroutable
+  point).
+- **The comparable before-R44 quote (R2-F3).** The lab's comb now removes the fine stations from the route sweep only; the
+  planner's caps keep theirs, as they did before R44. On the turn sill's 4.60 m route (`s17-r9a`, both stacks): the sweep 76-81
+  stations (52-56 beside the step) in 0.51-0.53 ms against 24-25 stations in 0.17 ms; the whole quote 2.28-2.39 ms against
+  1.58-1.65 ms, both an allowed planned course. The modelled policy differs from the old build in what R44 and its companions
+  also changed and the comb leaves in place: the quote's 5 mm strictness, its trail, and the single support-check origin
+  (`d2633d7`); a native observation on this build.
+- **The first allowed rendering (R2-F7).** The product now latches when the current run of allowed renderings began, for its
+  target (frame and time; a new target or a frame not rendering an allowed offer starts it again), and the timing witness reads
+  that, a run begun in the delivery frame included. In `s17-r9a` every native sample's edit reached Flight 2 frames after the
+  input and its first allowed rendering came 5 frames later (7 frames, 0.29-0.34 s from the input).
+
+## Block `s17-r9a` (`093eb30`)
+
+One run per stack; no launch failures.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261226T181346Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) | fail · `20261226T182141Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) |
+| `s16-passage-turn-off` | pass · `20261226T181722Z` | pass · `20261226T182531Z` |
+| `s17-pad-passage` | pass · `20261226T182017Z` | pass · `20261226T182846Z` |
+
+- The Wings turn without the pending sample: every harness check passes on both stacks; the lab's verdict fails the `inTime`
+  rule (walk + 2 against the quote, 0.51 m; diagnosed above) as before, and `untaken` reads the outbound's resumed frame
+  (0.11-0.12 m).
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -983,7 +1022,7 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 41974 | `99d820d1aa25a7dc142c5ab99d4af09d8899d0258817b21c4c4f614af8217a2a` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 42740 | `cc158792f87bb09f24f659e67008dc72e099941ed0cacf6ae45ef7b7865c1e09` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
 | `SPRINT_17_PRACTICE_2026-12-25.md` | 3377 | `8e86f5ec576e069a38f6b16c225830e781bfef6887bb0a38d7dfaed14893566e` | The shorter practice sheet for `f5477ae` (44 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
