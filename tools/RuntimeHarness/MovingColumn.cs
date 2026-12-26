@@ -20,7 +20,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["origin"] = new JArray(origin.x, origin.y, origin.z);
             row["snapped"] = new JArray(snapped.x, snapped.y, snapped.z);
             row["distance"] = (snapped - origin).To2D().magnitude;
-            row["vertical"] = (bool?)state?.GetType().GetField("VerticalOnly").GetValue(state);
+            // Codex round 10: VerticalOnly is a property of AimState (a view of AimConfirmation).
+            row["vertical"] = (bool?)state?.GetType().GetProperty("VerticalOnly").GetValue(state, null);
             row["sequence"] = product.AimSequenceName;
             row["path"] = product.AimPreviewRoute == null ? null : new JArray(product.AimPreviewRoute);
             return row;
