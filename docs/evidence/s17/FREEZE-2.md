@@ -908,7 +908,7 @@ Codex round 6 verified R2-F4, R2-F5 and R3-F3 and asked for more on four finding
   native observation on this build, not a recovered measurement of the old one. The exploration sill's preview holds no route
   to measure (it sweeps only at the click), so it reads none.
 - **The press-to-order orchestration (R2-F7).** `PressFlow` is the orchestration both adapters now call: at the press it turns
-  `PressDecision`'s answer into the approval (the mouse in `FlightAim`, the pad in `FlightDestinations`), and the commit
+  `PressDecision`'s answer into the approval (the pad and the Ctrl-held aim's click in `FlightAim`, the mouse's destination click in `FlightDestinations`; corrected after round 9), and the commit
   (`FlightAim.Commit`) branches on its decision for the answered route. Driven offline for both adapters' inputs with the
   callback before and after the press, the second searching frame, both sides of 0.5 s, the same, a better and a dearer price,
   a better and a worse chance (the pilot on), an edit, a refusal, Stop and expiry. Rolls and debits happen in the native
@@ -947,7 +947,8 @@ Codex round 7 verified R2-F12 and R6-F1 and asked for more on three findings, on
   (`PadDestinationInput.Unapproved`, tested with a green offer, searching frames and a press 0.51 s after it).
 - **The confirmation's stateful part (R2-F7).** `ConfirmationWindow` now holds what both adapters' confirmations share
   across frames: the deadline from the press, the search to resume once a paused game plays again, and when the route's
-  answer came. The mouse's click (`FlightAim`) and the pad's confirmation (`FlightDestinations`) open it, and the wait
+  answer came. The pad's confirmation and the Ctrl-held aim's click (`FlightAim`) and the mouse's destination click (`FlightDestinations`;
+  corrected after round 9) open it, and the wait
   (`AwaitVerification`) drives it; `PressFlow` decides the outcome. Tests drive both adapters' openings with the answer before
   the press, within the deadline and after it, no answer, a press while paused (no route asked, a fresh 1.5 s once play
   resumes, the pause not running the deadline out), a pad height-only confirmation, and a destination redirect's risk rule
@@ -993,7 +994,8 @@ Codex round 8 verified R7-F1 and asked for more on four findings, two new (R8-F1
 - **The comparable before-R44 quote (R2-F3).** The lab's comb now removes the fine stations from the route sweep only; the
   planner's caps keep theirs, as they did before R44. On the turn sill's 4.60 m route (`s17-r9a`, both stacks): the sweep 76-81
   stations (52-56 beside the step) in 0.51-0.53 ms against 24-25 stations in 0.17 ms; the whole quote 2.28-2.39 ms against
-  1.58-1.65 ms, both an allowed planned course. The modelled policy differs from the old build in what R44 and its companions
+  1.58-1.65 ms, both an allowed planned course (superseded after round 9: this control still refined the caps by R44's
+  5 mm rule; see round 9). The modelled policy differs from the old build in what R44 and its companions
   also changed and the comb leaves in place: the quote's 5 mm strictness, its trail, and the single support-check origin
   (`d2633d7`); a native observation on this build.
 - **The first allowed rendering (R2-F7).** The product now latches when the current run of allowed renderings began, for its
@@ -1015,6 +1017,54 @@ One run per stack; no launch failures.
   rule (walk + 2 against the quote, 0.51 m; diagnosed above) as before, and `untaken` reads the outbound's resumed frame
   (0.11-0.12 m).
 
+## After the ninth review (round 9)
+
+Codex round 9 verified R8-F1 and R8-F2 and asked for more on three findings, one new (R9-F1). Code `f1a3cb9`.
+
+- **One reading per press (R9-F1).** Both adapters read the held-click clock twice in one press (the pad at its button gate
+  and again in the confirmation; the mouse's destination click in its decision and again in its note), so processing that
+  crossed the 0.5 s cutoff could drop a press that qualified. The press's eligibility is now read once (`PressSnapshot`) and
+  carried: the pad's reading travels with the press (`AimInput.Press`, for the aim it was read for), the mouse's click uses
+  its one reading for its decision and its note. Tested with a press at 0.49 s whose processing reads the clock at 0.51 s
+  (one commitment on both adapters; a re-read would have found the window closed) and a first press at 0.51 s (nothing
+  approved, the pad's press answered).
+- **The confirmation's sequence (R2-F7).** The wait for the route and the decision on its answer now run through
+  `ConfirmationSequence` (`Await`, `Decide`), which both adapters call with their game side behind two interfaces: the route
+  agent, clock and pause (`IConfirmationHost`) and the order's effects (`IOrderEffects`: cancel, refuse, the Fly check's
+  roll, the dispatch). `AwaitVerification` and the commit are those calls; their former branches are the effects. Tests run
+  the production sequence for the pad (through its button gate) and the mouse with a controlled clock, a route agent whose
+  callback is scheduled, and counted requests, timeouts, refusals, rolls, dispatches and charges: a press inside and just
+  beyond 0.5 s; the second pending frame; the route answering just before and just after the press; unchanged and cheaper
+  terms (one commitment, at the answer's price), a higher price and a new check (asked again, nothing rolled or done), a
+  refused answer; a shown check rolled once and a failed roll dispatching nothing; an answer after the window and none at
+  all (timed out, nothing rolled, ordered or charged); a held button after the commitment (nothing reused). The game's
+  own input reading (Rewired, the pointer) and the effects' bodies stay in the adapters; the native cells exercise those.
+- **The comparable before-R44 quote (R2-F3).** The lab's before-R44 control now also refines the planner's caps by the former
+  rule (any positive support lift a step, `HeadroomSampling.BetweenBeforeR44`; R44 counts only a lift beyond 5 mm), and the
+  record gives each policy's cap samples. On the turn sill's 4.60 m route (`s17-r10a`, both stacks): with R44 the sweep takes
+  74-76 stations (50-52 beside the step) in 0.52-0.53 ms and the caps 73-75 samples, the whole quote 2.28-2.47 ms; under the
+  before-R44 policy 24 stations in 0.17-0.21 ms and 153-156 cap samples, the whole quote 2.81-3.01 ms; both an allowed planned
+  course. On this route R44's 5 mm rule halves the planner's cap work and the whole quote is cheaper with R44 than under the
+  modelled policy before it, which supersedes round 8's comparison (whose control kept R44's cap rule). Still a model on
+  this build: the quote's 5 mm strictness, its trail and the single support-check origin (`d2633d7`) are left in place.
+
+## Block `s17-r10a` (`f1a3cb9`): regression check of round 9's changes
+
+One run per stack; no launch failures.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261226T190259Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) | fail · `20261226T191302Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) |
+| `s15-turn-wings-pilot-open` | pass · `20261226T190634Z` | pass · `20261226T191659Z` |
+| `s16-passage-turn-off` | pass · `20261226T190841Z` | pass · `20261226T191928Z` |
+| `s17-pad-passage` | pass · `20261226T191138Z` | pass · `20261226T192238Z` |
+
+- The pilot-on Wings turn (the order's Fly check through `Decide`'s roll) and the pad's passage (the pad's press carried to
+  its confirmation) pass on both stacks; so does the turn sill.
+- The Wings turn without the pending sample passes every harness check and fails the lab's known `inTime` rule (walk + 2
+  against the quote, 0.42-0.54 m), as in `s17-r9a`; the late and untaken samples read their deadline back exactly, one request
+  and one refusal each; every sample's first allowed rendering came 6-7 frames (0.29-0.33 s) after the input.
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -1022,7 +1072,7 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 42740 | `cc158792f87bb09f24f659e67008dc72e099941ed0cacf6ae45ef7b7865c1e09` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 43444 | `5ac20f426035a82e86f547e85ad83b7b00f0044f38b589745e3af286c17df881` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
 | `SPRINT_17_PRACTICE_2026-12-25.md` | 3377 | `8e86f5ec576e069a38f6b16c225830e781bfef6887bb0a38d7dfaed14893566e` | The shorter practice sheet for `f5477ae` (44 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
