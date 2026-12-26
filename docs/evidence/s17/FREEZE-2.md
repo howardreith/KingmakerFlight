@@ -908,8 +908,11 @@ Codex round 6 verified R2-F4, R2-F5 and R3-F3 and asked for more on four finding
   native observation on this build, not a recovered measurement of the old one. The exploration sill's preview holds no route
   to measure (it sweeps only at the click), so it reads none.
 - **The press-to-order orchestration (R2-F7).** `PressFlow` is the orchestration both adapters now call: at the press it turns
-  `PressDecision`'s answer into the approval (the pad and the Ctrl-held aim's click in `FlightAim`, the mouse's destination click in `FlightDestinations`; corrected after round 9), and the commit
-  (`FlightAim.Commit`) branches on its decision for the answered route. Driven offline for both adapters' inputs with the
+  `PressDecision`'s answer into the approval (the pad's confirmation in `FlightAim.Poll`; every mouse click, Ctrl-pinned or not, in `FlightDestinations` through
+  `PrepareMouse` and the ground-click hook; corrected after rounds 9 and 10), and the commit
+  (`FlightAim.Commit`) branches on its decision for the answered route. (Corrected after round 10: the tests below drive
+  these Core pieces in an order the test supplies, labelled per device; they do not run either adapter's own handling.)
+  Driven offline for both adapters' inputs with the
   callback before and after the press, the second searching frame, both sides of 0.5 s, the same, a better and a dearer price,
   a better and a worse chance (the pilot on), an edit, a refusal, Stop and expiry. Rolls and debits happen in the native
   commit that follows a Commit outcome, so offline the outcome is what is observed. The timing witness is now bound to the
@@ -947,8 +950,8 @@ Codex round 7 verified R2-F12 and R6-F1 and asked for more on three findings, on
   (`PadDestinationInput.Unapproved`, tested with a green offer, searching frames and a press 0.51 s after it).
 - **The confirmation's stateful part (R2-F7).** `ConfirmationWindow` now holds what both adapters' confirmations share
   across frames: the deadline from the press, the search to resume once a paused game plays again, and when the route's
-  answer came. The pad's confirmation and the Ctrl-held aim's click (`FlightAim`) and the mouse's destination click (`FlightDestinations`;
-  corrected after round 9) open it, and the wait
+  answer came. The pad's confirmation (`FlightAim.Poll`) and every mouse click, Ctrl-pinned or not (`FlightDestinations`; corrected after
+  rounds 9 and 10) open it, and the wait
   (`AwaitVerification`) drives it; `PressFlow` decides the outcome. Tests drive both adapters' openings with the answer before
   the press, within the deadline and after it, no answer, a press while paused (no route asked, a fresh 1.5 s once play
   resumes, the pause not running the deadline out), a pad height-only confirmation, and a destination redirect's risk rule
@@ -1032,7 +1035,9 @@ Codex round 9 verified R8-F1 and R8-F2 and asked for more on three findings, one
   `ConfirmationSequence` (`Await`, `Decide`), which both adapters call with their game side behind two interfaces: the route
   agent, clock and pause (`IConfirmationHost`) and the order's effects (`IOrderEffects`: cancel, refuse, the Fly check's
   roll, the dispatch). `AwaitVerification` and the commit are those calls; their former branches are the effects. Tests run
-  the production sequence for the pad (through its button gate) and the mouse with a controlled clock, a route agent whose
+  those two steps (corrected after round 10: in an order the test supplies, between a press and an answer it also
+  supplies; neither device's own press, preview or redirect handling runs) for the pad (through its button gate) and the
+  mouse with a controlled clock, a route agent whose
   callback is scheduled, and counted requests, timeouts, refusals, rolls, dispatches and charges: a press inside and just
   beyond 0.5 s; the second pending frame; the route answering just before and just after the press; unchanged and cheaper
   terms (one commitment, at the answer's price), a higher price and a new check (asked again, nothing rolled or done), a
@@ -1065,6 +1070,63 @@ One run per stack; no launch failures.
   against the quote, 0.42-0.54 m), as in `s17-r9a`; the late and untaken samples read their deadline back exactly, one request
   and one refusal each; every sample's first allowed rendering came 6-7 frames (0.29-0.33 s) after the input.
 
+## After the tenth review (round 10)
+
+Codex round 10 verified R2-F3 and R9-F1 (twenty-three in all) and kept R2-F7 open: the tests of round 9 still supplied the
+handling between the press and the decision themselves (the preview callback, the redirect check, the mouse's retry, the
+invalidations and the hold), so they do not establish either device's sequence.
+
+- **An extraction of both devices' handling, tried and withdrawn.** The aim's confirmation (the rendered offer, the route state
+  the preview and verification answers change, the pad's frame, the mouse's click, preview and pending frame, the decision
+  and the timeout) was moved into one Core class driven by FlightAim through a game-side interface, with offline tests of
+  both devices against a fake game (`22b91f8`, `28832be`, `86aa5a2`: the second searching frame, both sides of 0.5 s, the
+  preview answering just before and after the press, cheaper, dearer and new-check answers, an owner change, a height
+  instruction, Stop, the pad's cancel, the expiry, an edit, a second press). The gate passed. Natively the native samples of
+  the Wings turn then failed on both stacks in both attempts (`s17-r11b`, `s17-r11c`): the outbound click went the game's
+  way (recorded: no aim, the flyer's commands empty, at 0.5 m) and the game made no move, where the same cell passed four of
+  four runs before (`s17-r9a`, `s17-r10a`). The cause was not found within the two attempts, so the product and its tests
+  are `f1a3cb9`'s again (`2fcc62c`; source identical), and the extraction is kept off this branch for a later, separately
+  qualified attempt. R2-F7 stays open.
+- **Call sites and coverage, corrected.** The pad's confirmation is `FlightAim.Poll`'s; every mouse click, Ctrl-pinned or not,
+  is `FlightDestinations`' (through `PrepareMouse` and the ground-click hook): rounds 6, 7 and 9 named them wrongly. The tests of
+  rounds 6 and 9 drive Core pieces in an order the test supplies; they do not run either device's own handling (corrected in
+  place above).
+
+## Blocks `s17-r11a`, `s17-r11b` and `s17-r11c`: the withdrawn extraction, natively
+
+`s17-r11a` (`22b91f8`), one run per stack:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-indoor` | fail · `20261226T200148Z` (not shown: indoor arch turn) | pass · `20261226T201430Z` |
+| `s16-realtime-open` | pass · `20261226T200403Z` | pass · `20261226T201659Z` |
+| `s16-passage-turn-off` | pass · `20261226T200642Z` | pass · `20261226T202000Z` |
+| `s17-pad-passage` | launch failed<br>pass · `20261226T200954Z` | fail · `20261226T202308Z` (not shown: pad passage) |
+| `s15-turn-wings-pilot-open` | fail · `20261226T201119Z` (verdict: required check missing: flight source:; required check missing: direct turn take:; scenario status 'error'; Sprint 15 evidence: missing or invalid bytes) | fail · `20261226T202447Z` (verdict: required check missing: flight source:; required check missing: direct turn take:; scenario status 'error'; Sprint 15 evidence: missing or invalid bytes) |
+| `s15-turn-wings-timeout-open` | fail · `20261226T201256Z` (verdict: required check missing: flight source:; required check missing: direct turn take:; scenario status 'error'; Sprint 15 evidence: missing or invalid bytes) | fail · `20261226T202638Z` (verdict: required check missing: flight source:; required check missing: direct turn take:; scenario status 'error'; Sprint 15 evidence: missing or invalid bytes) |
+
+`s17-r11b` (`28832be`: the harness's readers of the extracted members fixed), the failed cells again:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-pilot-open` | launch failed<br>launch failed<br>pass · `20261226T203528Z` | pass · `20261226T204246Z` |
+| `s15-turn-wings-timeout-open` | fail · `20261226T203726Z` (failed: direct reversal) | fail · `20261226T204505Z` (failed: direct reversal) |
+| `s16-indoor` | launch failed<br>fail · `20261226T204041Z` (failed: indoor teleport; not shown: indoor arch turn) |  |
+| `s17-pad-passage` |  | pass · `20261226T204819Z` |
+
+`s17-r11c` (`86aa5a2`: the timeout's quote after its route is cleared; the outbound click's routing recorded):
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261226T210018Z` (failed: direct reversal) | fail · `20261226T210329Z` (failed: direct reversal) |
+
+- The Wings turns errored in `s17-r11a` in the harness's own reader of the extracted members (fixed in `28832be`); their
+  native samples ran in `s17-r11b` and `s17-r11c` and failed as above. The pilot-on turn, the turn sill, real time and the
+  pad's passage passed; the pad's passage with Call of the Wild missed its point once (the cursor never reached the back
+  room) and passed on its second run; the indoor cells on Flight alone did not show their arch turn (the flyer was not
+  selected) and in `s17-r11b` also their teleport (the pin was not read). None of these runs is evidence for the product
+  now on the branch, which is `f1a3cb9`'s.
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -1072,7 +1134,7 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 43444 | `5ac20f426035a82e86f547e85ad83b7b00f0044f38b589745e3af286c17df881` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 44386 | `7f030c89eaa83802eaa8ba11a16b411e6a72fb9932722547d300e5d78ebf7b76` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
 | `SPRINT_17_PRACTICE_2026-12-25.md` | 3377 | `8e86f5ec576e069a38f6b16c225830e781bfef6887bb0a38d7dfaed14893566e` | The shorter practice sheet for `f5477ae` (44 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
