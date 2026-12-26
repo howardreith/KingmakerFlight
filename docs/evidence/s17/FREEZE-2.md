@@ -32,11 +32,18 @@ freeze's review (R2-F11):* that is a complete launch inventory, not a reading of
 the scenario stopped and its later cells have no reading in that run (26 readings in 5 runs, listed under "Cells without a
 reading"). The first freeze's lost cells (two launch failures in a row) did not recur.
 
-Of the failed verdicts, 14 or 16 a pass are runs whose checks all passed or were not shown:
+Of the failed verdicts, 16 in pass 1 and 14 in passes 2 and 3 are runs whose checks all passed or were not shown:
 - the four not-shown cells (`s16-attack-indoor-cap`, its `-spell` variant, `s17-lifecycle`, `s17-attack-repeat-open`)
-  on both stacks: the scenario status is "failed" when a check is not shown;
-- the reversal runs (`s15-turn-*`), on the lab's Sprint 15 evidence rules. See item 6 and, run by run, "The reversal
-  verdicts by run".
+  on both stacks (8 a pass): the scenario status is "failed" when a check is not shown;
+- the reversal runs (`s15-turn-*`; 7, 6 and 6), on the lab's Sprint 15 evidence rules. See item 6 and, run by run, "The
+  reversal verdicts by run";
+- in pass 1 only, `s15-direct-open` on Flight alone (`20261225T160752Z`): its verdict failed "missing touchdown", the
+  pilot-off landing's last sample reading 0.00002 m where the rule requires 0. *Added in round 3:* this run was omitted
+  here, and "Every run of the three passes" below shows it as a pass because that table gives the harness status.
+
+Over the three passes the harness passed 157 runs, failed 65 and left 24 with a check not shown (246 runs); 20 of the 157
+failed the lab's verdict (the 19 reversal runs and the direct run above), which leaves 137 verdict passes (45, 46, 46) and
+109 failures. Reconciled run by run from the batch lists in round 3.
 
 Across the passes, 952 checks (scenario, stack and check name) ran. 927 read the same in every launched run of every
 pass, and 25 did not. Of the 25, 15 are later checks missing from a run after an earlier check failed (counted as a
@@ -50,7 +57,7 @@ different reading); 10 were read in every run and differed.
 | 2 · bouncing | **Met** (measured). Bounce passed on all six runs. The glide's look: owner check. | Wings · both stacks · S16-20 |
 | 10 · usable indoor heights | **Met** in exploration: cap, order and keys pass in all three passes on both stacks and both sources. Controller, mixed slots and changed support not run. | both sources · both stacks · exploration · S16-13, -14 |
 | 8 · readable Fly decisions | **Not met.** Every item-8 check that ran passed in every pass on both stacks: combat log, the spell's line, the six wing-hit cells. But `configs setup` failed in pass 2 (both stacks) and pass 3 (CotW): the takeoff was refused out of combat ("the character cannot move now"), so `configs both` (S16-09) has readings in 3 of 6 runs. Cause not found. Font and legibility: owner check. | both sources · both stacks · S16-06..09 |
-| 6 · move again on the same turn | **Not met.** Stable passes: again, wobble, onward, next turn, and every check of the four reversal cells (S16-03, all 24 runs: Wings and spell, pilot on and off, the native outbound `inTime`, `late` and `untaken` samples, the moving turn). The lab's Sprint 15 verdict still fails on those runs, on two rules: the reversal was charged 0.01–0.18 m over its quote on arrival in 15 of 24 runs (Q4, the owner's decision), and in the native `inTime` sample the quote exceeds the walk plus the climb by 0.34–0.41 m in all 6 Wings runs (the rule allows 0.2 m; not diagnosed). Stable fails: the lockout's "taken" half (blocked), no movement left (`attack spent`, also in 0.1.5), the moving pad (blocked). Unstable: `orders failed` and `orders refused` on CotW with the spell, pass 1 only: the lab's forced low roll did not apply (a natural 20 succeeded). | Wings and Fly · both stacks · turn-based · S16-01..05 |
+| 6 · move again on the same turn | **Not met.** Stable passes: again, wobble, onward, next turn, and every check of the four reversal cells (S16-03, all 24 runs: Wings and spell, pilot on and off, the native outbound `inTime`, `late` and `untaken` samples, the moving turn). The lab's Sprint 15 verdict still fails on those runs, on two rules: the reversal was charged 0.009–0.18 m over its quote on arrival in 16 of 24 runs (Q4, the owner's decision), and in the native `inTime` sample the quote is 0.34–0.41 m under the walk plus the climb's 2 m in all 6 Wings runs (the rule allows 0.2 m either way; diagnosed after round 3, below). *Corrected in round 3:* this said 15 runs and "exceeds"; the records give 16, and the quote is the lower figure. Stable fails: the lockout's "taken" half (blocked), no movement left (`attack spent`, also in 0.1.5), the moving pad (blocked). Unstable: `orders failed` and `orders refused` on CotW with the spell, pass 1 only: the lab's forced low roll did not apply (a natural 20 succeeded). | Wings and Fly · both stacks · turn-based · S16-01..05 |
 | 4 · Acid Splash on an enemy | **Not met.** Stable passes: open sky (single click), indoors low, at the limit, through the doorway, in range, explicit, weapon, grounded, Stop, death, and the repeat cell's "open", "grounded", "away" and "told" (judged against the game's walker with Flight disabled, R45). Stable fails: an enemy moving away and no movement left (both also in 0.1.5). Not shown in every pass: `attack indoor doorway high` (the enemy was in reach from the limit, so no hold was needed) and the repeat cell's 3 m control (blocked: Fly -3 cannot meet the vertical climb's DC 20). The real mouse indoors: owner check. | Wings and Fly · both stacks · turn-based · S16-10..12 |
 | 9 · low passages | **Not met.** Stable passes: the exploration sill, arch and doorway, the pictured land-and-walk, the floor guard, the hover reader's high route, and every turn-based passage cell with the pilot off (door, Stop, redirect, unaffordable, the sill, Stop in landing, the held second click), all six runs. The turn-based sill (R44) reads: one planned course from the limit (1.18 m), "descends here to 1.10 m", arrived, no landing, no recheck refusal, 0.08 m under the limit. Stable fail: the turn-based arch (blocked). With the pilot on, the tavern's turn-based start held on FA in passes 2 and 3, and where it ran the sill never reached the limit: the setup climb asked for the DC 20 vertical check although the cell had set the pilot off, so the order ran at 0.5 m. That cell reads "fail"; in substance it is not shown (a harness fault). | Wings and Fly · both stacks · exploration and turn-based · S16-15..17 |
 | 5 · teleports | **Not met.** Stable passes: level, floor, pinned, escape, range, party, control, and the indoor teleport (both stacks, both sources). Stable fail: Shift on CotW (R35, not taken up; the test's pin is hidden behind the flyer). Shift by hand: owner check. | Wings and Fly · both stacks · exploration · S16-21, -22 |
@@ -161,7 +168,11 @@ Each reversal run's harness outcome (every check passed), the lab's verdict, the
 rule that fails when the retained record is read through to the end, with values, and how many of the reconciled rules
 come after the first (the gate stops at the first failure, so it never reports them). Read offline from the retained
 records with the rules of `FlightLab.Common.ps1` (the native samples, then the reversal); nothing was re-run. Two runs fail
-on the moving climb handoff, a rule this table does not reconcile.
+on the moving climb handoff as the frozen rule stood (pass 2, `s15-turn-spell-open`, both stacks: `20261225T194726Z` and
+`20261225T213042Z`). *Corrected in round 3:* with the pilot off their shown, delayed, released and handoff heights are one
+value (1.724 m Flight alone, 1.785 m Call of the Wild), as in all 12 pilot-off runs; under the corrected rule (`79885fa`)
+they fail no rule and neither was charged over its quote. The column "Every failing rule" reads every run under the
+corrected rule.
 
 | Pass | Stack | Run | Scenario | Harness | Gate | Gate's first failing rule | Every failing rule (values) | Rules after the first, never reached |
 |---|---|---|---|---|---|---|---|---|
@@ -175,11 +186,11 @@ on the moving climb handoff, a rule this table does not reconcile.
 | 1 | CotW | `20261225T180734Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.809 offer 6.726 over 0.083 | 5 |
 | 2 | FA | `20261225T194218Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 2.921 + 2 - price 4.545 = 0.377 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1219; unverified native outbound untaken (heldTime): heldTime=0.0400 s; unverified native outbound untaken (heldDebit): heldDebit=0.0400 s; unverified combat reversal (paid<=offer (Q4)): paid 2.623 offer 2.585 over 0.038 | 108 |
 | 2 | FA | `20261225T194530Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
-| 2 | FA | `20261225T194726Z` | `s15-turn-spell-open` | pass | fail | not reconciled here: Sprint 15 evidence: missing or stale moving climb handoff | - | 0 |
+| 2 | FA | `20261225T194726Z` | `s15-turn-spell-open` | pass | fail | missing or stale moving climb handoff (the frozen rule) | none under the corrected rule (pilot off: shown = delayed = released = handoff = 1.724 m; paid 3.460 on an offer of 3.499) | 0 |
 | 2 | FA | `20261225T194915Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.804 offer 6.624 over 0.180 | 5 |
 | 2 | CotW | `20261225T212449Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.097 + 2 - price 4.732 = 0.366 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1219; unverified native outbound untaken (heldTime): heldTime=0.0400 s; unverified native outbound untaken (heldDebit): heldDebit=0.0400 s | 108 |
 | 2 | CotW | `20261225T212823Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
-| 2 | CotW | `20261225T213042Z` | `s15-turn-spell-open` | pass | fail | not reconciled here: Sprint 15 evidence: missing or stale moving climb handoff | - | 0 |
+| 2 | CotW | `20261225T213042Z` | `s15-turn-spell-open` | pass | fail | missing or stale moving climb handoff (the frozen rule) | none under the corrected rule (pilot off: shown = delayed = released = handoff = 1.785 m; paid 3.396 on an offer of 3.440) | 0 |
 | 2 | CotW | `20261225T213254Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.456 offer 6.442 over 0.014 | 5 |
 | 3 | FA | `20261225T230816Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.051 + 2 - price 4.644 = 0.407 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1064; unverified native outbound untaken (heldTime): heldTime=0.0349 s; unverified native outbound untaken (heldDebit): heldDebit=0.0349 s; unverified combat reversal (paid<=offer (Q4)): paid 2.328 offer 2.319 over 0.009 | 108 |
 | 3 | FA | `20261225T231128Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
@@ -196,10 +207,12 @@ held click and charged 0.01–0.04 s of movement while held, where the rule allo
 Not diagnosed; the return's settlement and the first movements after the handoff are recorded from `441176f`.
 
 Kept apart, as the review asks:
-- **Q4** (the owner's decision): 15 of 24 reversals charged 0.01–0.18 m over the approved price on arrival. The existing
-  ceiling is unchanged.
-- **The native `inTime` price gap**: in all six Wings samples the return's quote is 0.34–0.41 m higher than the measured
-  walk plus the climb (the record uses native movement time). The cause is not proven.
+- **Q4** (the owner's decision): 16 of 24 reversals charged over the approved price on arrival (0.009–0.18 m; the gate
+  allows 0.001 m); the smallest, 0.009 m, is pass 3 Flight alone `s15-turn-wings-open` (`20261225T230816Z`). The existing
+  ceiling is unchanged. *Corrected in round 3:* this said 15.
+- **The native `inTime` price gap**: in all six Wings samples the return's quote is 0.34–0.41 m lower than the measured
+  walk plus the climb's 2 m (walk + 2 − quote = +0.338 to +0.407 m); the charge equals the quote. *Corrected in round 3:*
+  this said "higher". The diagnosis is after round 3, below.
 
 ## Diagnoses recovered from the records (second freeze review)
 
@@ -219,8 +232,11 @@ Kept apart, as the review asks:
 - **R44's cost (R2-F3).** The turn-based sill (pilot off), all six runs: 31–32 quotes while the preview rested, 26.7–31.5
   ms in all (about 0.9 ms a quote), the routed sweep 69–84 stations of which 45–60 beside the step; no recheck refusal, no
   native passage descent or landing, 0.077–0.080 m under the limit. The exploration sill's preview takes no route sweep (1
-  station, about 1 ms for 28 quotes): its timing does not measure a routed quote. Before and after R44 (continuation 2 blocks, the exploration
-  sill on CotW): cap samples on the same 5.21 m route 171 before, 102 after; on the pictured route 332 before, 87 after. The original refusal's site (pass 1 of `4ec97f8`) cannot be
+  station, about 1 ms for 28 quotes): its timing does not measure a routed quote. After R44 (block `s17-h6`, `3e2cf85`, the exploration sill
+  on CotW, `20261225T090451Z`): 102 cap samples on the 5.21 m route, 75 of them beside the step. *Withdrawn in round 3:* the
+  "before" counts given here (171 and 332) and the pictured route's 87 have no retained record behind them (the field reads
+  Flight's list of caps, which keeps 240 entries at most, so 332 cannot have come from it); no comparable "before" timing
+  was recorded either. The original refusal's site (pass 1 of `4ec97f8`) cannot be
   recovered from its record; no refusal has recurred in any sill run since.
 
 ## After the second review: block `s17-r2a` (`2dc7c88e`)
@@ -455,33 +471,281 @@ What it shows:
 - **The indoor attack pointer.** `s16-attack-indoor` and `s16-attack-indoor-spell` pass on both stacks with the enemy
   clicked through the player's pointer.
 
+## After the third review: records re-read, cells corrected (round 3)
+
+Codex's third review (round 3) verified R2-F1 and R2-F2 and asked for more on the rest. Corrections are in `ae5e5f6`,
+`1a7cf7a` and `f600a1b`; the in-place corrections above are marked "corrected in round 3". The retained records were re-read
+offline, read-only; every figure below names its runs. A targeted block on `f600a1b` is reported after this section.
+
+### The `inTime` return's ledger (R3-F6)
+
+The order's money closes exactly on every run: the balance before the return less the balance after equals the charge, and
+the charge equals the quote. The settlement's walked figure is the harness's walk; Flight charges the base less the walk, so
+whatever the walk runs over the flat route comes out of the climb's 2 m extra. The gap G = walk + 2 − quote is a split of the
+same price between the game's walk and Flight's extra, not an overcharge.
+
+| | Flight alone `20261226T092332Z` | Call of the Wild `20261226T095416Z` |
+|---|---|---|
+| balance at approval / quote / charge | 14.7934 / 4.9946 / 4.9946 | 14.7408 / 5.0472 / 5.0472 |
+| confirm's route asked, answered; Flight's new move run (not the outbound), legs 1 | frames 2569, 2571; 2572 | 2456, 2458; 2459 |
+| first moving sample | frame 2573: 0.122 m away from home, 0.235 m debited | 2460: 0.122 m away, 0.224 m |
+| settlement: walked / route / base / Flight's share | 3.5219 / 2.9946 / 4.9946 / 1.4728 | 3.4673 / 3.0472 / 5.0472 / 1.5799 |
+| balance after; residual | 9.7987; 0 (reconciled) | 9.6936; 0 (reconciled) |
+| G | 0.5273 | 0.4201 |
+| cost of the reversal in the first four frames after the handoff (debit less net progress home) | 0.444 (0.244 out and back + 0.200) | 0.434 (0.244 + 0.190) |
+| G not accounted for by those frames | +0.083 m | −0.014 m (within the trace's rounding) |
+
+- *Corrected:* the climb's slant is not walked. In the steady climb the debit is the flat distance plus twice the rise to
+  within 0.003 m in all six runs (`2dc7c88`, `97396fc`, `80a3eb7`), so the "slanted climb" in the diagnosis after `s17-r2c`
+  was wrong; the 0.424 it gave was a partial sum that happened to fit.
+- The gap is the cost of reversing a moving native walk: 0.43–0.44 m debited in the four frames after the handoff for under
+  0.03 m of progress home. Returns that do not reverse a native walk (the `pending` return from a standstill, the reversal
+  with Flight's own leg) go straight home and over-walk by at most 0.03 m.
+- Not established: the outward step is exactly 0.12192 m (0.040 s at 3.048 m/s) on every `inTime` sample over three commits;
+  whether it is the paused outbound's queued movement tick or the new move stepping on the old heading is not shown. The
+  ~0.20 m beyond the sampled out-and-back (time charged while turning, or an outward excursion the two-frame sampling missed)
+  and Flight alone's 0.083 m residual are not located. On `2dc7c88` G is smaller (0.39 and 0.36 m) with shorter frames
+  (0.026 s against 0.038 s), which fits a cost per frame; a hypothesis.
+- `untaken` and `late`: `drift`, `heldTime` and `heldDebit` cover the time from the request's approval to the moment the
+  confirmation's delayed answer is delivered. `late` reads 0, 0, 0 in every sample: the redirect's hold held. `untaken` reads
+  0.11 m and 0.037 s (drift = heldTime × 3.048 to 1e-6, debit = time) in all seven samples that have it, back to `f5477ae`
+  (0.099, 0.035 and 0.106 m there): the harness samples `untaken` one frame later than `late` (its answer is delivered after a
+  poll), on the frame where the product's time-out has ended the click and the outbound resumes, which the expired rule itself
+  requires (`resumeCommand`, `resumed ≥ 0.05`). The resumed command is the outbound (legs 0) and the debit is its walk. The
+  lab's zero tolerance on `drift` meets the resumption it requires: a sampling boundary of the cell, not a charge while held.
+  The rule and the cell are unchanged here; never reached before because `inTime` failed first. The order inside that frame
+  (expiry, then the game's movement, then the sample) follows Unity's update order and is not recorded.
+- Hidden behind `inTime` on Call of the Wild (`80a3eb7`): its `late` sample was clicked before the return's preview allowed
+  an order (`shown` false, the preview not allowed after 0.25 s).
+
+### Readings reclassified by the corrected cells (R2-F8, R2-F10)
+
+The branch each credited reading took, from its record:
+
+- **The arch turn**, every pass since it was recorded (`s17-r2a` `20261226T045426Z`; `s17-r2c` `20261226T090845Z`,
+  `091052Z`, `093723Z`, `093959Z`): the flyer was selected by the lab's own selection call, and the order was a pointer press
+  on the ground (`ClickGroundHandler`, no off-screen fallback, no second click), with the flyer alone selected on her turn
+  when it was read. The selection was not the player's, so none of the five is a player's reading: they are not shown under
+  the corrected cell. From `1a7cf7a` the lab never selects her: on her own turn the game selects the acting unit, which the
+  cell waits for, then a pointer click; the selection and the turn are read as the button goes down. In the four runs where
+  the lab's call failed, the pointer selection never left her alone selected (not shown then too).
+- **The orders lockout** (`s17-r2a` `20261226T052706Z`, `063008Z`, its two attempts): the flyer was selected through the
+  pointer, alone, and failed ("taken" committed 1 and rolled 0; committed 0, replaced). Every ground click in the cell is the
+  lab's direct click: a control of Flight's rule, not a player's reading. The cell now says so and needs the pointer selection.
+  Blocked.
+- **The held second click** (`s17-r2a` `045845Z`, `055940Z`; `s17-r2c` `091312Z`, `094234Z`): one landing hold began, and
+  the Stop came 0.1 s after the counter rose; whether the hold was still live at the Stop, and which move it held, were not
+  recorded. After the Stop she was down, 8.28 m from the point (no progress before it), the first move interrupted; the
+  second click's move was another and walked to 0.56–0.60 m. Not shown under the corrected cell. From `1a7cf7a` Flight names
+  the moves it holds for a passage (`HeldPassagesNow`), the first move is identified at the click, the hold is read live in
+  the Stop's frame, and the second move's own progress is required.
+- **The knock-out in combat** (`s17-r2a` `050429Z`, `060545Z`; `s17-r2b` `074839Z`, `082935Z`): two hits each (334 then 84
+  taken, 416 to −2), alive and unconscious; the second hit is the decisive one. Combat and the course stage were read before
+  the first hit, not at the decisive one. From `1a7cf7a` each hit records its frame, combat and stage, and the verdict reads
+  them at the decisive hit. Blocked after two attempts: not run again.
+
+### The attack records in full (R2-F4, R2-F5, R2-F6)
+
+The repeat records (`20261226T050709Z` Flight alone, `20261226T060845Z` Call of the Wild), every row, stored paths as kept
+(point count, last point, its flat distance to the enemy; intermediate points were not recorded). The forced path is empty in
+every snapshot, the stored path at the release equals the one at the click and at the cast's start in every player click, and
+no stale path was cleared:
+
+| stack | set | dir | n | FA on | h | std before | stored path at release (click) | stored path at start (cast) | forced | stale | start | apR | moved | endFlat | end3d | rise | spentMove | std after | casts / intended | commandEnd |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| FA | walker FD, player | 0 | 1 | F | - | - | 3 pts, ends (-16.55, 0.82, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.48 | 2.64 | 6.04 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | walker FD, player | 1 | 1 | F | - | - | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | 0.19 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | walker FD, player | 2 | 1 | F | - | - | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | -0.00 | 5.93 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | walker FD, player | 3 | 1 | F | - | - | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | 0.06 | 6.59 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | walker FD, player | 4 | 1 | F | - | - | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.16 | -0.57 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | flyer 0.5 m, player | 0 | 4 | T | 0.5 | T | 3 pts, ends (-16.55, 1.32, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.37 | 2.14 | 6.05/6.05/6.06/6.05 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | flyer 0.5 m, player | 1 | 4 | T | 0.5 | T | 2 pts, ends (-4.82, 1.12, 1.75), 10.14 m | 2 pts, ends (-4.82, 1.12, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | -0.31 | 6.02/5.90/5.90/5.92 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| FA | flyer 0.5 m, player | 2 | 4 | T | 0.5 | T | 2 pts, ends (-10.75, 1.19, -4.25), 10.14 m | 2 pts, ends (-10.75, 1.19, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | -0.50 | 5.90/5.90/6.42/5.90 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| FA | flyer 0.5 m, player | 3 | 4 | T | 0.5 | T | 2 pts, ends (-14.92, 1.33, -2.43), 10.14 m | 2 pts, ends (-14.92, 1.33, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | -0.44 | 5.93/5.93/6.47/5.96 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| FA | flyer 0.5 m, player | 4 | 4 | T | 0.5 | T | 2 pts, ends (-6.51, 1.00, -2.50), 10.14 m | 2 pts, ends (-6.51, 1.00, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.20 | -1.07 | 5.90/5.90/5.90/6.19 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| FA | flyer 3 m, player | 0 | 1 | T | 3.0 | - | 3 pts, ends (-16.55, 3.82, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.15 | -0.36 | 6.05 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | flyer 3 m, player | 1 | 1 | T | 3.0 | - | 2 pts, ends (-4.82, 3.62, 1.75), 10.14 m | 2 pts, ends (-4.82, 3.62, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.53 | -2.81 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | flyer 3 m, player | 2 | 1 | T | 3.0 | - | 2 pts, ends (-10.75, 3.69, -4.25), 10.14 m | 2 pts, ends (-10.75, 3.69, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.57 | -3.00 | 6.33 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | flyer 3 m, player | 3 | 1 | T | 3.0 | - | 2 pts, ends (-14.92, 3.83, -2.43), 10.14 m | 2 pts, ends (-14.92, 3.83, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.56 | -2.94 | 6.00 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | flyer 3 m, player | 4 | 1 | T | 3.0 | - | 2 pts, ends (-6.51, 3.50, -2.50), 10.14 m | 2 pts, ends (-6.51, 3.50, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.76 | -3.57 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | grounded, Flight on, player | 0 | 1 | T | - | - | 3 pts, ends (-16.55, 0.82, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.48 | 2.64 | 6.06 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | grounded, Flight on, player | 1 | 1 | T | - | - | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | 0.19 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | grounded, Flight on, player | 2 | 1 | T | - | - | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | -0.00 | 6.32 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | grounded, Flight on, player | 3 | 1 | T | - | - | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | 0.06 | 6.20 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | grounded, Flight on, player | 4 | 1 | T | - | - | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.16 | -0.57 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| FA | walker FD, lab click | 0 | 1 | F | - | - | 2 pts, ends (0.20, 0.97, -1.52), 27.06 m | no start | - | 0 | 16.00 | 10.144 | 11.32 | 27.06 | 27.21 | 2.86 | 11.32 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | walker FD, lab click | 1 | 1 | F | - | - | 2 pts, ends (6.89, 0.73, -0.50), 2.63 m | no start | - | 0 | 16.00 | 10.144 | 5.99 | 10.08 | 10.09 | 0.22 | 5.99 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | walker FD, lab click | 2 | 1 | F | - | - | 2 pts, ends (1.95, 1.00, 1.95), 20.65 m | no start | - | 0 | 16.00 | 10.144 | 12.00 | 20.26 | 20.26 | -0.01 | 12.00 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | walker FD, lab click | 3 | 1 | F | - | - | 2 pts, ends (8.03, 1.00, 2.89), 32.55 m | no start | - | 0 | 16.00 | 10.144 | 12.00 | 26.26 | 26.26 | 0.19 | 12.00 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| FA | walker FD, lab click | 4 | 1 | F | - | - | 2 pts, ends (8.01, 1.00, 3.39), 15.02 m | no start | - | 0 | 16.00 | 10.144 | 12.00 | 11.11 | 11.11 | -0.33 | -0.19 | T | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | walker FD, player | 0 | 1 | F | - | - | 3 pts, ends (-16.55, 0.82, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.48 | 2.64 | 6.03 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | walker FD, player | 1 | 1 | F | - | - | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | 0.19 | 6.06 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | walker FD, player | 2 | 1 | F | - | - | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | -0.00 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | walker FD, player | 3 | 1 | F | - | - | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | 0.06 | 6.13 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | walker FD, player | 4 | 1 | F | - | - | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.16 | -0.57 | 6.06 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | flyer 0.5 m, player | 0 | 4 | T | 0.5 | T | 3 pts, ends (-16.55, 1.32, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.37 | 2.14 | 6.03/6.05/6.04/6.03 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | flyer 0.5 m, player | 1 | 4 | T | 0.5 | T | 2 pts, ends (-4.82, 1.12, 1.75), 10.14 m | 2 pts, ends (-4.82, 1.12, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | -0.31 | 6.33/5.90/5.90/5.90 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| CotW | flyer 0.5 m, player | 2 | 4 | T | 0.5 | T | 2 pts, ends (-10.75, 1.19, -4.25), 10.14 m | 2 pts, ends (-10.75, 1.19, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | -0.50 | 5.90/5.90/5.92/5.90 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| CotW | flyer 0.5 m, player | 3 | 4 | T | 0.5 | T | 2 pts, ends (-14.92, 1.33, -2.43), 10.14 m | 2 pts, ends (-14.92, 1.33, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | -0.44 | 6.09/6.37/5.98/6.34 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| CotW | flyer 0.5 m, player | 4 | 4 | T | 0.5 | T | 2 pts, ends (-6.51, 1.00, -2.50), 10.14 m | 2 pts, ends (-6.51, 1.00, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.20 | -1.07 | 5.90 | F | 4 / 4 | UnitUseAbility started, finished Success |
+| CotW | flyer 3 m, player | 0 | 1 | T | 3.0 | - | 3 pts, ends (-16.55, 3.82, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.15 | -0.36 | 6.06 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | flyer 3 m, player | 1 | 1 | T | 3.0 | - | 2 pts, ends (-4.82, 3.62, 1.75), 10.14 m | 2 pts, ends (-4.82, 3.62, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.53 | -2.81 | 12.00 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | flyer 3 m, player | 2 | 1 | T | 3.0 | - | 2 pts, ends (-10.75, 3.69, -4.25), 10.14 m | 2 pts, ends (-10.75, 3.69, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.57 | -3.00 | 12.00 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | flyer 3 m, player | 3 | 1 | T | 3.0 | - | 2 pts, ends (-14.92, 3.83, -2.43), 10.14 m | 2 pts, ends (-14.92, 3.83, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.56 | -2.94 | 12.00 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | flyer 3 m, player | 4 | 1 | T | 3.0 | - | 2 pts, ends (-6.51, 3.50, -2.50), 10.14 m | 2 pts, ends (-6.51, 3.50, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.76 | -3.57 | 12.00 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | grounded, Flight on, player | 0 | 1 | T | - | - | 3 pts, ends (-16.55, 0.82, 2.25), 10.14 m | no start | - | 0 | 16.00 | 10.144 | 5.91 | 10.14 | 10.48 | 2.64 | 6.05 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | grounded, Flight on, player | 1 | 1 | T | - | - | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | 2 pts, ends (-4.82, 0.62, 1.75), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.15 | 0.19 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | grounded, Flight on, player | 2 | 1 | T | - | - | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | 2 pts, ends (-10.75, 0.69, -4.25), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | -0.00 | 6.84 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | grounded, Flight on, player | 3 | 1 | T | - | - | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | 2 pts, ends (-14.92, 0.83, -2.43), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.14 | 0.06 | 6.27 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | grounded, Flight on, player | 4 | 1 | T | - | - | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | 2 pts, ends (-6.51, 0.50, -2.50), 10.14 m | - | 0 | 16.00 | 10.144 | 5.86 | 10.14 | 10.16 | -0.57 | 5.90 | F | 1 / 1 | UnitUseAbility started, finished Success |
+| CotW | walker FD, lab click | 0 | 1 | F | - | - | 2 pts, ends (0.20, 0.97, -1.52), 27.06 m | no start | - | 0 | 16.00 | 10.144 | 11.32 | 27.06 | 27.21 | 2.86 | 11.29 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | walker FD, lab click | 1 | 1 | F | - | - | 2 pts, ends (6.89, 0.73, -0.50), 2.63 m | no start | - | 0 | 16.00 | 10.144 | 5.95 | 10.12 | 10.12 | 0.22 | 5.95 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | walker FD, lab click | 2 | 1 | F | - | - | 2 pts, ends (1.92, 1.00, 1.95), 20.63 m | no start | - | 0 | 16.00 | 10.144 | 12.00 | 20.26 | 20.26 | -0.01 | 12.00 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | walker FD, lab click | 3 | 1 | F | - | - | 2 pts, ends (8.03, 1.00, 2.89), 32.55 m | no start | - | 0 | 16.00 | 10.144 | 12.00 | 26.26 | 26.26 | 0.19 | 12.00 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+| CotW | walker FD, lab click | 4 | 1 | F | - | - | 2 pts, ends (8.01, 1.00, 3.39), 15.02 m | no start | - | 0 | 16.00 | 10.144 | 12.00 | 12.46 | 12.49 | -0.77 | 12.00 | F | 0 / 0 | UnitUseAbility never started, finished Success |
+
+- Per direction, both stacks alike: the walker with Flight disabled, the flyer at 3 m and the grounded caster each cast in
+  directions 1–4 and not in 0 (5 clicks, 4 casts, 4 intended); the flyer at 0.5 m 20, 16, 16; the lab's click 5, 0, 0.
+- Direction 0 in full: "UnitUseAbility never started, finished Success" in every set (the game's command result, not a cast);
+  the flyer's message "Acid Splash was not used: the approach ended out of reach or sight of the target"; none for the walker.
+- Not recorded in these records: intermediate path points, any path while the pointer hovered or at the press (no command
+  exists yet, and the record stopped there), the standard action before the click outside the 0.5 m set, the remaining
+  movement and turn before and after, the click's own spell and target, and whether the displayed path followed the pointer
+  (the pointer's world point is on the enemy's collider; the stored path was compared with the command's approach point). From
+  `1a7cf7a` the record reads the path display whether or not a command exists (also as the hover ends), every point of it and
+  of the forced path, the pointer's world point and the stored path's distance from it, the standard action and movement
+  before and after and the turn after, and the click's own command (spell, target, intended).
+- The Call of the Wild flyer at 3 m spent exactly 12.00 m in each direction it cast (exactly nothing left), on paths identical
+  to Flight alone's to 0.01 m (5.90–6.33 m spent there). It happens only with a cast, and Flight alone's attack cells also end
+  some casts and attacks with the whole 12.192 m spent. Not determinable from those records: none of turn, action or remaining
+  movement was recorded. *Resolved by `s17-r4a`:* the extended record shows the flyer's turn had ended before every casting
+  row was read, on both stacks (`sameTurnAfter` false in directions 1-4); the "movement spent" was read from an ended turn,
+  which reads nothing left on Call of the Wild and the turn's last value on Flight alone. It is not a charge.
+
+The attack cells' walker controls (Flight disabled), recorded in every run of `s17-r2a` to `s17-r2c` but compared by no check
+until now:
+
+- **Moving enemy:** the walker moved exactly 3.00 m, to the approach end computed at its click (13.144 − 10.144 m), and stopped
+  11.144 m from the retreating enemy with no cast, in all six runs: the game's walker does not follow it either. The flyer was
+  stopped 23–27 frames after its click by the game's cutscene mode (1.8–2.2 m moved, no cast, no message). The walker's
+  message and whether a cutscene stopped it are not recorded (Flight's message and event list, read for it, are idle with
+  Flight disabled). So "attack moving" is not attributed to Flight: the game's own walker also casts nothing at that enemy.
+- **No movement left:** the walker spent its movement through play in `s17-r2b` and `s17-r2c`, and its click then made no
+  command (no move, no cast); in `s17-r2a` its walk left 5.35 m. The flyer never reached a spent state (every spending order
+  was refused or held for a second click), so there is nothing to match. "Attack spent" is not attributed either.
+- **Weapon:** passed in `s17-r2a`; in `s17-r2b` and `s17-r2c` the cutscene mode stopped the attack 6–20 frames after its
+  command, on both stacks. Not explained.
+- **Five-foot step** (`s17-r2c` only): the walker stepped 1.38 m and cast once on each stack; the flyer stepped 0.57 m (Flight
+  alone, credited then) and 0.33 m (Call of the Wild, under the 0.5 m threshold, not shown). The cells recorded any cast, not
+  the intended spell, so the Flight alone pass does not meet the corrected rule (one intended cast each, Flight's state on
+  each side, the enemy in reach): it is not shown under it. From `1a7cf7a` the cells count the intended spell at the enemy and
+  record reach, action and movement. Call of the Wild keeps one attempt; running it alone needs a scenario that does not
+  repeat the exhausted cells, which this round did not build.
+
+The "failed in every pass" table above names `attack moving` and `attack spent` as faults; by these controls neither is
+attributed to Flight.
+
+### Final dispositions under R48 (R2-F9)
+
+- **Launch failures:** every one on Flight alone (14 in the passes, 7 in `s17-r2a`, 4 in `s17-r2b`, none in `s17-r2c`), each stopping as the copy's `steam_api64.dll` fails to load before the mod loader. Why Flight
+  alone is not found. The copy and the guard are the lab's infrastructure, which the mission does not allow to be changed or
+  repaired; rule 6's retry gives every cell a reading. Recorded as an unexplained, bounded lab limitation.
+- **The lost Ctrl climb:** the party AI's own command recovering the destination input is a hypothesis. In `s17-r2a` (four
+  real-time runs) the climb was not lost and no party AI command met the preview (0); in `s17-r2b` real time passed on both
+  stacks. So the change in
+  `2dc7c88` is neither shown to be the cause nor shown to fix it; the recovery's reason is now recorded on every run. Two
+  controlled blocks without a recurrence: open as a hypothesis, no third attempt.
+
+## Block `s17-r4a` (`f600a1b`): the corrected cells
+
+One run per stack of the scenarios whose cells round 3 corrected; no launch failures. The exhausted cells (attack moving, spent
+and weapon, the knock-out, the fallen wing hit, the walker's stop) were not run.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-indoor` | fail · `20261226T113824Z` (not shown: indoor arch turn) | fail · `20261226T120315Z` (not shown: indoor arch turn) |
+| `s16-indoor-spell` | fail · `20261226T114042Z` (not shown: indoor arch turn) | pass · `20261226T120551Z` |
+| `s16-passage-turn` | pass · `20261226T114304Z` | pass · `20261226T120814Z` |
+| `s15-turn-wings-open` | fail · `20261226T114600Z` (not shown: direct reversal) | fail · `20261226T121118Z` (not shown: direct reversal) |
+| `s17-attack-repeat-open` | pass · `20261226T115004Z` | pass · `20261226T121520Z` |
+
+- **The held second click (R41, R2-F10): passes on both stacks under the corrected cell.** In the Stop's own frame Flight held
+  the identified first move for a landing (`HeldPassagesNow` "landing move UnitMoveTo#...", the same move running, airborne at
+  0.50 m); the Stop ended it 8.28 m short; the second click's move was another (its own command) and took her 7.68 m (Flight
+  alone) and 7.75 m (Call of the Wild) to 0.51 and 0.61 m from the point, walking.
+- **The sill with the pilot on (R3-F5): passes on both stacks**, the flight source observed at the turn and again at the order
+  (`BuffWingsDraconicRed`), the pilot on, 1.18 m at the 1.18 m limit, her own turn with 12.19 m to spare.
+- **The arch turn (R2-F8): one player's reading, with the spell on Call of the Wild: passes.** The game's own turn selected
+  the flyer (no selection call of the lab's), the order a pointer press on the ground with her alone selected on her turn at
+  the press; one order, committed. The other three are not shown: the turn had passed to Baron before the selection was
+  read, and the pointer could not select her (off screen); in one the order point was off screen too. That is the cell's
+  first attempt as corrected.
+- **The attack repeat (R2-F4, R2-F5): passes on both stacks under the corrected comparison.** The walker's reference has the
+  intended command (Acid Splash at the enemy) in every direction, witnessed clicks and the enemy out of reach; it casts in 1-4,
+  not in 0, as before; the flyer at 0.5 m 16 of 16 where the walker casts, at 3 m and grounded 4 of 4. As the hover ends, the
+  displayed path ends at the approach radius from the hovered enemy (9.5-10.2 m from the pointer's world point on its body):
+  the game's approach to the unit under the pointer.
+- **The pending click (Pro 1, R2-F7): not shown on both stacks, the second attempt of the corrected cell: blocked.** On both
+  stacks the return was clicked on the searching cue 0.03-0.04 s after the last allowed offer (shown at 8.08 and 8.13 m), and
+  on both the outbound had just ended (no owner at the press). The click was not held (held counter +0), the search returned
+  8.20 m, the terms were shown again, and the confirmation carried the return out: one order at its quote. In this round's
+  three readings (`s17-r2c` Flight alone, and both here) the searching cue beside an allowed offer came only as the outbound
+  ended; with the outbound still running the preview's searches drew no searching cue. A held click for a live owner has no
+  native reading; offline, `HeldOfferTests` drive the snapshot and the approval rule.
+- **The Wings `inTime` sample (Flight alone):** the return's preview did not allow an order within the cell's 0.75 s, so the
+  click came on terms not yet shown (as Call of the Wild's `late` sample in `s17-r2c`); the lab's verdict fails it as
+  "missing shown". Call of the Wild's `inTime` is again 0.38 m under walk + 2 at its quote, and `untaken` reads the outbound's
+  resumed frame (0.10-0.11 m).
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
-holds as submitted for round 3, so that its contents can be checked without publishing it:
+holds as submitted for round 4, so that its contents can be checked without publishing it:
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 32032 | `0e53c5e7de9fde45aeb00a34cb21a315557c3367839c7995681db430e565d06c` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 status per finding (R2-F1 to F12) with blocks `s17-r2a` to `s17-r2c`; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
-| `SPRINT_17_PRACTICE_2026-12-25.md` | 2811 | `bb63c234152dbb61cb0c2b1119f0b1ebac6a4f363264c3a8ff2c4e685842b158` | The shorter practice sheet for `f5477ae` (38 lines; the sheet of 2026-12-24 had 49). |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 35988 | `37bd6174efc6d2368cc5637656546f28d060d8dfe53d572119b10e7ceceffaed` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_PRACTICE_2026-12-25.md` | 2811 | `bb63c234152dbb61cb0c2b1119f0b1ebac6a4f363264c3a8ff2c4e685842b158` | The shorter practice sheet for `f5477ae` (38 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
 
-R50 as the handoff disposes of it:
+The practice sheet's checks, by title, with why each is on the sheet and whether it gives an action and an expected result
+(read from the sheet when this section was generated):
 
-- **R32:** done (`d2633d73`): both support checks cast from one height. The cell that hovers at the offered limit at several
-  points was not built; the exploration and turn-based sills each order one level move at the limit. Round 2's placement
+| # | Check | Why it is the owner's | Action | Expected |
+|---|---|---|---|---|
+| 1 | Shift on your own wizard | item 5; fails in the lab on CotW only, where its pin hides behind the flyer | yes | yes |
+| 2 | The arch on the flyer's turn | item 9; blocked in the lab, where the turn passed before the click | yes | yes |
+| 3 | A turn-based sill at the indoor limit, pilot on | item 9; passes in the lab with the pilot off, never reached the limit with it on | yes | yes |
+| 4 | Reverse while moving, by pad | item 6; the click reversal passes in the lab, the pad is blocked | yes | yes |
+| 5 | A failed sharp turn, then real time | item 7; the lockout's second half is blocked in the lab | yes | yes |
+| 6 | Knocked out while airborne | the fallen wing hit is blocked in the lab | yes | yes |
+| 7 | Leave an area from open sky | item 3, exploration; the lab's click hits the ground beside the exit | yes | yes |
+
+Round 3 changes two of these: the arch turn's earlier lab readings are reclassified as not shown, and the corrected cell has
+one player's reading (the spell on Call of the Wild, in `s17-r4a`), so it stays a practice check; the sill with the pilot on
+now passes on both stacks in `s17-r4a` with its flight source observed, so it can leave the sheet at the next revision.
+
+R50 as the handoff disposes of it, each with its reason:
+
+- **R32:** done (`d2633d73`): both support checks cast from one height. Not done: the cell that hovers at the offered limit at
+  several points. It needs no new fixture (the tavern's sill and arch serve); it was not built because the round's native
+  attempts went to R44-R48 and then to the reviews' findings. Carried to the final checkpoint as a gap. Round 2's placement
   prediction (R2-F1) is a separate question and is restored.
 - **R35:** not done: Shift with Flight disabled and by a class caster needs a fixture party member with Shift by class
-  (the party has two members).
+  (the party has two members, neither with it); requested from the owner.
 - **R37:** not done: an exit between two local areas needs a fixture area with one, and the open-sky exit click does not
   reach the exit (blocked after two attempts: the pointer meets a stair and the ground).
-- **R41:** done (`94d87557`); under round 2's stricter predicate (R2-F10) the held second click passed 4 of 4 in `s17-r2a`,
-  and the passage scenario passes on both stacks in `s17-r2c`.
+- **R41:** done (`94d87557`); round 2's stricter predicate passed 4 of 4 in `s17-r2a`, but round 3 found the live hold at the
+  Stop unrecorded, so those readings are not shown under the corrected cell (above). The corrected cell passes on both stacks in
+  `s17-r4a`.
 - **R42:** not done: needs a fixture save with six party members (two Wings, one Fly caster with Shift by class, three
   walkers); requested from the owner.
-- **R43:** partly: the knock-out in combat is blocked under the stricter predicate (the fight ends within the cell's wait);
-  the fallen flyer's wing hit is blocked (no fight joined); no cell yet has the party AI command a flyer during a course.
+- **R43:** partly. The knock-out in combat is blocked after two attempts (the fight ended within the cell's wait; combat and
+  stage at the decisive hit are recorded from `1a7cf7a` for any later attempt). The fallen flyer's wing hit is blocked (no
+  fight joined). No cell has the party AI command a flyer during a course: it needs the game's own AI to choose that command
+  while a course runs, and a command marked as the AI's by the lab would test the mark, not the AI; no lawful trigger was
+  found, so it is not built. The two `40b31b8` rules are native code without an offline test; they have no cell either.
 
 ## Every run of the three passes
 
