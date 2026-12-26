@@ -1,5 +1,8 @@
 # Sprint 17 · the frozen candidate `4ec97f8`, three passes
 
+**Superseded for status by the second freeze, `f5477ae`: see [FREEZE-2.md](FREEZE-2.md)** (items 1, 2 and 10 met). This
+page stays the record of the first freeze and of the blocks between the two.
+
 Stage 4 of the Sprint 17 continuation: product and harness frozen at `4ec97f8`, the full matrix run three times on both
 stacks, all three passes published here. Rule 1 is applied to the three passes together. An item is "Met" only when
 every cell for it passed in all three passes. A cell whose reading differs between passes is unstable, and its item is

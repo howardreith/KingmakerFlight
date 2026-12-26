@@ -15,6 +15,10 @@ CONTROLS "Choosing a height indoors", **C·Direct** is CONTROLS "Direct flight i
 MANEUVERABILITY "Sprint 16 adaptations", **M·Sources** is the MANEUVERABILITY "Source profiles" table and **F·Intro** is
 the FLY-SPELL opening paragraph.
 
+**Second freeze `f5477ae` (three passes).** Per-item status on [FREEZE-2.md](FREEZE-2.md). There, the turn-based passage
+cells with the pilot off pass in all six runs, the turn-based sill included; every check of the reversal cells
+(`direct reversal:`) passes in all 24 runs, with the lab's Sprint 15 verdict failing on the two rules that page names.
+
 **Frozen results at `4ec97f8` (three passes).** The "Frozen result" column below is still `b71c642`. The three passes on
 the Sprint 17 candidate are on the [evidence page](README.md). These rows read differently there:
 - the exploration sill (`indoor sill:`) passes in every run of every pass, both stacks and both sources;
