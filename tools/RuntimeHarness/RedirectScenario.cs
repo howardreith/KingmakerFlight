@@ -138,6 +138,7 @@ namespace KingmakerFlight.RuntimeHarness
             // outbound walked (the product's own fault, fixed in 4e61576). A player's move under way: current and unfinished.
             row["outboundPlayer"] = old != null && old.CreatedByPlayer && !old.IsFinished;
             row["outbound"] = (GroundOf(a) - home).To2D().magnitude;
+            float targetBeforeEdit = product.AimTarget ?? -1f;
             input.Ground = home;
             input.X -= 60;
             // Pin the same level to obtain a visible price even with both options off.
@@ -158,7 +159,12 @@ namespace KingmakerFlight.RuntimeHarness
             // Round 4 (R2-F7): the witness is the product's own record of the last allowed rendering (every frame, with its
             // target), not the trace (which logs transitions only): the first frame after the input that rendered an allowed
             // offer for the requested target.
+            // Codex round 5 (R2-F7): the edit reaches Flight when the sample is sent in a later Update; the requested target is
+            // read once it has been delivered (two frames on), and a target still equal to the one before the edit is recorded.
+            yield return Frames(2);
             float requested = product.AimTarget ?? -1f;
+            row["targetBeforeEdit"] = targetBeforeEdit;
+            row["targetDelivered"] = Math.Abs(requested - targetBeforeEdit) > .001f;
             int renderedAt = -1;
             float renderedSeconds = -1f;
             while (Time.realtimeSinceStartup < limit && renderedAt < 0)
@@ -183,6 +189,8 @@ namespace KingmakerFlight.RuntimeHarness
                 float lastAllowed = product.AimAllowed ? Time.realtimeSinceStartup : -1f, watchUntil = Time.realtimeSinceStartup + 1.5f;
                 // Codex round 3 (R2-F7): the price of the last allowed offer on screen, the terms a held click approves.
                 float lastAllowedCost = product.AimAllowed ? product.AimCostMetres ?? -1f : -1f;
+                // Round 5: the shown risk too (the pilot's check DC; none is -1).
+                float lastAllowedDc = product.AimAllowed ? product.AimPilotParts?[5] ?? -1f : -1f;
                 var cues = new JArray();
                 row["cuesBeforePress"] = cues;
                 bool searching = false;
@@ -192,13 +200,14 @@ namespace KingmakerFlight.RuntimeHarness
                     string[] trace = product.AimTrace ?? new string[0];
                     string last = trace.Length == 0 ? "" : trace[trace.Length - 1];
                     if (cues.Count < 20 && (cues.Count == 0 || (string)cues[cues.Count - 1] != last)) cues.Add(last);
-                    if (product.AimAllowed) { lastAllowed = Time.realtimeSinceStartup; lastAllowedCost = product.AimCostMetres ?? -1f; continue; }
+                    if (product.AimAllowed) { lastAllowed = Time.realtimeSinceStartup; lastAllowedCost = product.AimCostMetres ?? -1f; lastAllowedDc = product.AimPilotParts?[5] ?? -1f; continue; }
                     searching = lastAllowed > 0f && Time.realtimeSinceStartup - lastAllowed <= .4f && last.Contains("drawn neutral: finding the route");
                 }
                 row["pendingAtPress"] = searching;
                 row["sinceAllowedAtPress"] = lastAllowed > 0f ? Time.realtimeSinceStartup - lastAllowed : -1f;
                 row["heldBefore"] = (int?)product.Optional("ClicksHeldForSearch") ?? -1;
                 row["lastAllowedCost"] = lastAllowedCost;
+                row["lastAllowedDc"] = lastAllowedDc;
                 // Round 4: the accounting baselines before the press (orders, rolls, the turn's balance, the walk).
                 row["beforePress"] = new JObject { ["orders"] = product.AimOrdersCommitted, ["rolls"] = product.PilotCheckCounts[0],
                     ["balance"] = turn.GetRemainingTime() * product.FlightSpeedOf(a), ["moved"] = turn.TimeMoved * product.FlightSpeedOf(a),
@@ -345,14 +354,22 @@ namespace KingmakerFlight.RuntimeHarness
                 if (committedTerms != null && committedTerms != (string)beforePress["committed"])
                     float.TryParse(committedTerms.Split('|')[0].Substring(5), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out committedCost);
                 row["committedCost"] = committedCost;
+                // The committed risk: the DC in the product's committed terms ("dc=none" is no check).
+                string dcPart = committedTerms == null ? null : committedTerms.Split('|').FirstOrDefault(t => t.StartsWith("dc="));
+                float committedDc = dcPart == null || dcPart == "dc=none" ? -1f : float.Parse(dcPart.Substring(3), System.Globalization.CultureInfo.InvariantCulture);
+                row["committedDc"] = committedDc;
                 row["rollsFromPress"] = product.PilotCheckCounts[0] - (int)beforePress["rolls"];
                 row["debitFromPress"] = (float)beforePress["balance"] - turn.GetRemainingTime() * product.FlightSpeedOf(a);
                 row["ordersFromPress"] = product.AimOrdersCommitted - (int)beforePress["orders"];
                 float shownCost = (float)row["lastAllowedCost"], approvedCost = committedCost;
                 string outcome = committedFirst >= 1 ? "committed on the first click" : (bool)row["revised"] ? "asked again" : "no order after the first click";
                 row["firstOutcome"] = outcome;
-                bool decided = outcome == "committed on the first click" ? committedFirst == 1 && approvedCost <= shownCost + .001f
-                    : outcome == "asked again" && approvedCost > shownCost + .001f;
+                // The approval rule on price and risk: the same or better on both is carried out at once; a dearer price or a
+                // harder check is asked again.
+                float shownDc = (float)row["lastAllowedDc"];
+                bool worse = approvedCost > shownCost + .001f || committedDc > shownDc;
+                bool decided = outcome == "committed on the first click" ? committedFirst == 1 && !worse
+                    : outcome == "asked again" && worse;
                 // One order from the press, no roll (pilot off), the debit from before the press within a millimetre of the
                 // committed cost (a climbing return: no stopping allowance), the held counter +1, at the destination.
                 bool pendingOk = decided && committedCost > 0f && (int)row["ordersFromPress"] == 1 && (int)row["rollsFromPress"] == (pilot ? 1 : 0)

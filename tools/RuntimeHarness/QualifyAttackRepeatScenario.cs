@@ -303,9 +303,8 @@ namespace KingmakerFlight.RuntimeHarness
                 CommandMatches = (bool?)row["commandIntended"] ?? false,
                 RangeValid = row["startDistance"] != null && row["approachRadius"] != null && (float)row["startDistance"] > (float)row["approachRadius"],
                 ApproachValid = row["finalDistance"] != null && row["approachRadius"] != null && row["startDistance"] != null
-                    && ((int?)row["intendedCasts"] == 1 ? (float)row["finalDistance"] <= (float)row["approachRadius"] + .25f
-                        : (float)row["finalDistance"] <= (float)row["approachRadius"] + .25f || (float)row["finalDistance"] <= (float)row["startDistance"] + .5f)
-                    && ((float?)row["farthest"] ?? 0f) <= (float)row["startDistance"] + 1f,
+                    && AttackComparison.ApproachValid((float)row["startDistance"], (float)row["finalDistance"],
+                        (float?)row["farthest"] ?? (float)row["startDistance"], (float)row["approachRadius"]),
             }).ToList();
             List<AttackClick> walkerRows = Read((JArray)controls[GameLabel], i => i), openRows = Read(clicks, i => i % directions.Length),
                 groundedRows = Read(grounded, i => i), highRows = Read((JArray)controls["flyer 3 m, player's click"], i => i);

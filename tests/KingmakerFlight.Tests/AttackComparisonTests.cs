@@ -90,6 +90,29 @@ namespace KingmakerFlight.Tests
             Assert.True(reference.Complete && !reference.Casts[4], "the walker's matching unused command in direction 4");
         }
 
+        public static void AnUnusedClickMustStillApproachLikeTheWalkers()
+        {
+            // Codex round 5, R2-F4: the distance-to-verdict calculation itself. The published unused direction (0): the walker
+            // approaches from 16.00 m to 10.14 m and casts nothing (radius 10.144).
+            Assert.True(AttackComparison.ApproachValid(16f, 10.14f, 16f, 10.144f), "the walker's genuine unused approach");
+            Assert.True(!AttackComparison.ApproachValid(16f, 16f, 16f, 10.144f), "a flyer that stays at 16 m has not approached");
+            Assert.True(!AttackComparison.ApproachValid(16f, 12.3f, 16f, 10.144f), "a flyer stopping 2 m short has not approached");
+            Assert.True(!AttackComparison.ApproachValid(16f, 10.1f, 17.5f, 10.144f), "one that walked away first");
+            // In the comparison: four positive directions as the walker's, and a stationary unused click in direction 0 fails.
+            var reference = AttackComparison.Build(Walker(), 5);
+            var clicks = Open(i => Click(i % 5, i % 5 < 4, flight: true));
+            for (int i = 0; i < clicks.Count; i++)
+                if (clicks[i].Direction == 0) clicks[i].ApproachValid = AttackComparison.ApproachValid(16f, 16f, 16f, 10.144f);
+            var stationary = AttackComparison.Compare(reference, clicks, 20, true);
+            Assert.True(stationary.Shown && !stationary.Passed && stationary.Short.Count == 4, "the four stationary direction-0 clicks fall short");
+            // A walker that approached but did not cast is a valid reference; one that did not approach is not.
+            var walker = Walker();
+            walker[0].ApproachValid = AttackComparison.ApproachValid(16f, 10.14f, 16f, 10.144f);
+            Assert.True(AttackComparison.Build(walker, 5).Complete, "the walker's unused approach is a reference");
+            walker[0].ApproachValid = AttackComparison.ApproachValid(16f, 16f, 16f, 10.144f);
+            Assert.True(!AttackComparison.Build(walker, 5).Complete, "a walker that never approached is not");
+        }
+
         public static void ComparedClicksNeedTheirInputAndRangeAndEveryDirectionOnce()
         {
             var reference = AttackComparison.Build(Walker(), 5);

@@ -4009,9 +4009,13 @@ function Get-WalkerStopProblems($Record) {
             if ((Number $unobserved 'moved') -gt .01 -or [math]::Abs((Number $unobserved 'debit')) -gt .001) { throw 'movement or debit between the press and the first sample (an unobserved interval)' }
             $routeDebit = Number $move 'routeDebit'
             $stopDebit = Number $move 'stopDebit'
-            if ([math]::Abs($routeDebit + $stopDebit - (Number $move 'charged')) -gt .002) { throw 'the route and stop debits do not add up to the charge' }
-            if ([math]::Abs($routeDebit - $path) -gt .02) { throw 'the debit while moving differs from the path walked (an excess before arrival or a route-distance discrepancy)' }
-            if ($stopDebit -gt .005) { $over = $true }
+            $lateDebit = Number $move 'lateDebit'
+            if ([math]::Abs($routeDebit + $stopDebit + $lateDebit - (Number $move 'charged')) -gt .002) { throw 'the route, stop and later debits do not add up to the charge' }
+            if ($lateDebit -gt .001) { throw 'a debit later in the settling than the stop (not the stopping frame)' }
+            if ([math]::Abs($routeDebit - $path) -gt .002) { throw 'the debit while moving differs from the path walked (an excess before arrival or a route-distance discrepancy)' }
+            # Round 5: the same move is charged over its path, and that excess is the stop's.
+            $overPath = Number $move 'overPath'
+            if ($overPath -gt .005 -and $stopDebit -ge $overPath - .002) { $over = $true }
         }
         if (-not $over) { throw 'no debit on a stopping frame' }
     } catch { "Walker stop: $($_.Exception.Message)" }

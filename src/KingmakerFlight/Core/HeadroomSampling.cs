@@ -41,6 +41,21 @@ namespace KingmakerFlight.Core
         public const float QuoteStrictness = 0.005f;
 
         /// <summary>
+        /// The strictness of a quote for an order from <paramref name="from"/> to <paramref name="target"/> whose height change is
+        /// made over <paramref name="changeMetres"/> of route at <paramref name="speed"/> (Codex round 5, R2-F3). The running leg's
+        /// recheck inspects its starting station at the height written a tick behind the progress (the body's own height), so
+        /// on a descent the body is higher than the planned height by the descent's slope times that trail; a quote that did not
+        /// cover it accepted straight orders across a sill that their own recheck then stopped (8 of 366 in the property once
+        /// the starting station was modelled). The trail is <see cref="PassagePlanner.LagSeconds"/> of travel, as the passage
+        /// planner's lead takes it; a climb trails below its plan and adds nothing.
+        /// </summary>
+        public static float QuoteStrictnessFor(float from, float target, float changeMetres, float speed)
+        {
+            float slope = from > target && changeMetres > 1e-4f ? (from - target) / changeMetres : 0f;
+            return QuoteStrictness + slope * (speed > 0f ? speed * PassagePlanner.LagSeconds : 0f);
+        }
+
+        /// <summary>
         /// How many extra samples go between two stations <paramref name="spacing"/> apart, given each station's support lift
         /// and floor level: none on flat, unlifted floor; otherwise enough for every <see cref="FineStep"/>.
         /// </summary>

@@ -116,9 +116,14 @@ namespace KingmakerFlight.RuntimeHarness
                     // The frames after the last one that moved: the stop. Their debit is the stopping frame's; the rest is the route's.
                     int lastMoving = -1;
                     for (int f = 0; f < frames.Count; f++) if ((float)frames[f][1] > .001f) lastMoving = f;
-                    float stopDebit = 0f, routeDebit = (float)((JObject)row["unobserved"])["debit"];
+                    // Round 5: the stop is the first three frames after the last movement; debit later in the settling is not the
+                    // stop's (lateDebit, recorded apart).
+                    float stopDebit = 0f, lateDebit = 0f, routeDebit = (float)((JObject)row["unobserved"])["debit"];
                     for (int f = 0; f < frames.Count; f++)
-                        if (f > lastMoving) stopDebit += (float)frames[f][2]; else routeDebit += (float)frames[f][2];
+                        if (f <= lastMoving) routeDebit += (float)frames[f][2];
+                        else if (f <= lastMoving + 3) stopDebit += (float)frames[f][2];
+                        else lateDebit += (float)frames[f][2];
+                    row["lateDebit"] = lateDebit;
                     float walked = (a.Position - start).To2D().magnitude, charged = (before - turn.GetRemainingTime()) * speed;
                     row["frames"] = frames;
                     row["walked"] = walked;
@@ -143,7 +148,8 @@ namespace KingmakerFlight.RuntimeHarness
                     && (float)row["path"] - (float)row["walked"] <= .05f;
             CheckWhen(shown, "three level moves on the caster's own turn with Flight disabled, each a player's ground click through the game's pointer, arrived, on a nearly straight path",
                 "walker stop: with Flight disabled the game charges a walker's level move more than the path it walked (its stopping frame)",
-                () => { bool over = false; foreach (JObject row in moves) over |= (float)row["stopDebit"] > .005f && Math.Abs((float)row["routeDebit"] - (float)row["path"]) <= .02f; return over; }, record);
+                () => { bool over = false; foreach (JObject row in moves) over |= (float)row["overPath"] > .005f && (float)row["stopDebit"] >= (float)row["overPath"] - .002f
+                    && (float)row["lateDebit"] <= .001f && Math.Abs((float)row["routeDebit"] - (float)row["path"]) <= .002f; return over; }, record);
         }
     }
 }

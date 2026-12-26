@@ -78,6 +78,15 @@ namespace KingmakerFlight.RuntimeHarness
 
         public static bool Cast(AttackClick click) => click.IntendedCasts == 1 && click.CommandMatches;
 
+        /// <summary>
+        /// A lawful approach (Codex round 5): the click ended within the approach radius of the enemy (plus 0.25 m), whether or
+        /// not it cast, never walking more than a metre farther away than it started. The game's walker approaches from
+        /// 16.00 m to 10.14 m in a direction where it casts nothing; a click that stays where it was, or stops short, has not
+        /// approached.
+        /// </summary>
+        public static bool ApproachValid(float startDistance, float finalDistance, float farthest, float approachRadius) =>
+            finalDistance <= approachRadius + .25f && farthest <= startDistance + 1f;
+
         public static Reference Build(IList<AttackClick> walker, int directions)
         {
             var reference = new Reference { Casts = new bool[directions] };

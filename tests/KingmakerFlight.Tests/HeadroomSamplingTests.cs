@@ -146,6 +146,22 @@ namespace KingmakerFlight.Tests
             return true;
         }
 
+        // Codex round 5 (R2-F3): one tick of travel at the Wings speed (3.048 m/s at about 0.038 s a frame): the height written
+        // trails the progress by this much (the arch's diagnosis in block s17-r2b).
+        private const float WrittenLag = 0.12f;
+
+        // The production recheck of a running leg from progress p: the starting station inspected at the written height (the
+        // body's native height, a tick behind), every station beyond it at Trajectory.Forecast (FloorProbe.Route with the leg's
+        // travel). The leg is observed up to p first.
+        private static bool RecheckLeg(Floorplan f, Trajectory leg, float p, float end)
+        {
+            leg.Observe(1, p, 0f, true);
+            float written = leg.AltitudeAt(Math.Max(0f, leg.ProgressMetres - WrittenLag));
+            Func<float, float> heights = x => Math.Abs(x - p) < 1e-5f ? written : leg.Forecast(1, x, 0f, written, false);
+            long none = 0;
+            return Sweep(f, p, end, heights, 0f, true, ref none);
+        }
+
         private sealed class QuoteResult
         {
             public int Orders, Accepted, Stopped, ClimbingBack, AcceptedClimbingBack;
@@ -179,15 +195,24 @@ namespace KingmakerFlight.Tests
                 long stations = 0;
                 bool accepted = asBuilt
                     ? Sweep(f, origin, length, altitude, 0f, false, ref stations)
-                    : Sweep(f, origin, length, altitude, HeadroomSampling.QuoteStrictness, true, ref stations);
+                    : Sweep(f, origin, length, altitude, HeadroomSampling.QuoteStrictnessFor(from, to, length - origin, 3.048f), true, ref stations);
                 result.QuoteStations += stations;
                 if (!accepted) continue;
                 result.Accepted++;
-                for (float p = origin + 0.02f; p < length - 0.01f; p += 0.02f)
+                if (asBuilt)
                 {
-                    long ignored = 0;
-                    if (!Sweep(f, p, length, altitude, 0f, !asBuilt, ref ignored)) { result.Stopped++; break; }
+                    // Before R44 (the 0.2 m comb): kept as it was, to show the property tests something.
+                    for (float p = origin + 0.02f; p < length - 0.01f; p += 0.02f)
+                    {
+                        long ignored = 0;
+                        if (!Sweep(f, p, length, altitude, 0f, false, ref ignored)) { result.Stopped++; break; }
+                    }
+                    continue;
                 }
+                var straightLeg = new Trajectory(new List<RoutePoint> { new RoutePoint(origin, 0f, 0f), new RoutePoint(length, 0f, 0f) }, from, to);
+                straightLeg.Observe(1, origin, 0f, true);
+                for (float p = origin + 0.02f; p < length - 0.01f; p += 0.02f)
+                    if (!RecheckLeg(f, straightLeg, p, length)) { result.Stopped++; break; }
             }
             return result;
         }
@@ -243,7 +268,7 @@ namespace KingmakerFlight.Tests
                     caps.Add(new HeadroomSample(x - origin, Band - f.Top(x) - Headroom.Margin));
                     previous = x;
                 }
-                CoursePlan plan = CoursePlanner.Plan(from, to, 0.5f, caps, length - origin);
+                CoursePlan plan = CoursePlanner.Plan(from, to, 0.5f, caps, length - origin, PassagePlanner.LeadFor(3.048f));
                 if (plan.Refusal != null || plan.Lands || plan.Unchanged) continue;
                 Func<float, float> course = x => FlownHeight(plan, from, x - origin);
                 result.Orders++;
@@ -265,13 +290,7 @@ namespace KingmakerFlight.Tests
                         Math.Max(0.01f, Math.Min(stage.ReachBy, stage.Metres)));
                     leg.Observe(1, a, 0f, true);
                     for (float p = a + 0.02f; p < z - 0.01f && !stopped; p += 0.02f)
-                    {
-                        leg.Observe(1, p, 0f, true);
-                        float written = leg.AltitudeAt(Math.Max(0f, leg.ProgressMetres - 0.02f));
-                        Func<float, float> forecast = x => leg.Forecast(1, x, 0f, written, false);
-                        long none = 0;
-                        if (!Sweep(f, p, z, forecast, 0f, true, ref none)) stopped = true;
-                    }
+                        if (!RecheckLeg(f, leg, p, z)) stopped = true;
                 }
                 if (stopped) result.Stopped++;
             }
@@ -306,6 +325,31 @@ namespace KingmakerFlight.Tests
             Assert.True(partWay.Accepted > 0 && partWay.AcceptedClimbingBack > 0, "no course over a step part way along, or none accepted climbing back after it ("
                 + partWay.Accepted + " accepted, " + partWay.AcceptedClimbingBack + " of them climbing back)");
             Assert.Equal(0, partWay.Stopped, partWay.Accepted + " planner courses accepted over a step part way along; " + partWay.Stopped + " stopped by a recheck in flight");
+        }
+
+        public static void ADescendingQuoteCoversTheWrittenHeightsTrail()
+        {
+            Assert.Near(HeadroomSampling.QuoteStrictness, HeadroomSampling.QuoteStrictnessFor(1.2f, 1.2f, 4f, 3.048f), "a level order: the plain strictness");
+            Assert.Near(HeadroomSampling.QuoteStrictness, HeadroomSampling.QuoteStrictnessFor(0.5f, 1.2f, 4f, 3.048f), "a climb trails below its plan: nothing added");
+            Assert.Near(HeadroomSampling.QuoteStrictness + 0.1f / 3f * 3.048f * PassagePlanner.LagSeconds, HeadroomSampling.QuoteStrictnessFor(1.2f, 1.1f, 3f, 3.048f),
+                "a 0.1 m descent over 3 m at Wings speed: its slope times the trail");
+            Assert.True(HeadroomSampling.QuoteStrictnessFor(1.2f, 1.1f, 3f, 6.096f) > HeadroomSampling.QuoteStrictnessFor(1.2f, 1.1f, 3f, 3.048f), "faster trails farther");
+        }
+
+        public static void TheRechecksStartingStationReadsTheWrittenHeightNotTheProgress()
+        {
+            // A descent from 1.10 m to 0.60 m over 1 m, a ceiling band leaving 0.80 m of headroom from 0.50 m on: at 0.55 m along
+            // the progress height is 0.825 m, the written one (a tick, 0.12 m, behind) 0.885 m.
+            var leg = new Trajectory(new List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(1f, 0f, 0f) }, 1.1f, 0.6f);
+            leg.Observe(1, 0f, 0f, true);
+            leg.Observe(1, 0.55f, 0f, true);
+            float progressHeight = leg.AltitudeAt(leg.ProgressMetres), written = leg.AltitudeAt(leg.ProgressMetres - WrittenLag);
+            Assert.True(written > progressHeight + 0.05f, "the written height trails above the progress height on a descent");
+            float headroom = Band - 0.86f; // a body at 0.86 m fits, at 0.885 m it does not
+            Func<float, float> atProgress = x => leg.Forecast(1, x, 0f, written, false);
+            Func<float, float> atWritten = x => Math.Abs(x - 0.55f) < 1e-5f ? written : leg.Forecast(1, x, 0f, written, false);
+            Assert.True(atProgress(0.55f) + headroom <= Band, "read at the progress height the starting station passes");
+            Assert.True(atWritten(0.55f) + headroom > Band, "read at the written height, as production does, it does not: the two differ");
         }
 
         public static void AsBuiltBeforeR44TheQuoteAcceptedOrdersItsRecheckThenStopped()

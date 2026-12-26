@@ -3991,7 +3991,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             $path = $walked + .02
             [pscustomobject]@{ asked=$walked; input='player'; hovered=[pscustomobject]@{ handler='ClickGroundHandler' }; stillTurn=$true
                 toGoal=.1; walked=$walked; path=$path; charged=$charged; over=($charged-$walked); overPath=($charged-$path)
-                unobserved=[pscustomobject]@{ moved=0; debit=0 }; routeDebit=$path; stopDebit=($charged-$path) }
+                unobserved=[pscustomobject]@{ moved=0; debit=0 }; routeDebit=$path; stopDebit=($charged-$path); lateDebit=0 }
         }
         function Good { [pscustomobject]@{ flightActive=$false; moves=@((WalkerMove 2 2.15), (WalkerMove 3 3.02), (WalkerMove 4.5 4.5)) } }
         $ok = @(Get-WalkerStopProblems (Good))
@@ -4008,7 +4008,11 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             # An unobserved interval at dispatch: the walker had moved or been debited before the first sample.
             { $r.moves[0].unobserved.moved = .2 }, { $r.moves[0].unobserved.debit = .05 },
             # A route-distance discrepancy: the moving frames debited less than the path.
-            { $r.moves[1].routeDebit -= .1; $r.moves[1].stopDebit += .1 })) {
+            { $r.moves[1].routeDebit -= .1; $r.moves[1].stopDebit += .1 },
+            # Round 5: an exactly paid path whose last centimetre was debited after the movement (no charge over the path).
+            { $r.moves=@((WalkerMove 2 2.02), (WalkerMove 3 3.02), (WalkerMove 4.5 4.52)); $r.moves[0].routeDebit = 2.01; $r.moves[0].stopDebit = .01 },
+            # A later, unrelated debit in the settling, not on the stop.
+            { $r.moves[0].stopDebit = 0; $r.moves[0].lateDebit = .13 })) {
             $r = Good
             & $change
             Assert-That (@(Get-WalkerStopProblems $r).Count -gt 0) "accepted $change"
