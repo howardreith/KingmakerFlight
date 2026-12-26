@@ -433,6 +433,7 @@ namespace KingmakerFlight.Native
         public static int NativePassageLandings => FlightAim.NativePassageLandings;
 
         public static string LastNativePassage => FlightAim.LastNativePassage;
+        public static string HeldPassagesNow => FlightAim.HeldPassagesNow;
 
         /// <summary>How the latest height change that did not arrive ended, and what stopped it (the lab).</summary>
         public static string LastVerticalEnd => FlightAim.LastVerticalEnd;

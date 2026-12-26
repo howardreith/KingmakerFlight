@@ -37,6 +37,46 @@ namespace KingmakerFlight.Tests
             Assert.True(!AttackComparison.Compare(reference, full, 20).Passed, "one failed comparison in direction 0 fails it");
         }
 
+        public static void AWalkerDirectionWithoutTheIntendedCommandIsNotAGenuineMiss()
+        {
+            // Codex round 3, R2-F4: four valid walker casts and a fifth click with no command, another target or another spell.
+            // Before, that fifth row was a valid negative and excused every flyer failure in its direction.
+            foreach (System.Action<AttackClick> wrong in new System.Action<AttackClick>[] { c => c.CommandMatches = false, c => c.Clicked = false, c => c.RangeValid = false })
+            {
+                var walker = Walker();
+                wrong(walker[4]);
+                var reference = AttackComparison.Build(walker, 5);
+                Assert.True(!reference.Complete, "a walker direction without a matching command, witnessed click or valid range: incomplete (" + reference.Why + ")");
+                Assert.True(!AttackComparison.Compare(reference, Open(i => Click(i % 5, i % 5 < 4)), 20).Shown, "nothing is compared against it");
+            }
+            // A genuine unused command: the intended command, clicked out of reach, that cast nothing. It is a valid negative.
+            var genuine = Walker();
+            Assert.True(genuine[4].CommandMatches && !AttackComparison.Cast(genuine[4]) && AttackComparison.Build(genuine, 5).Complete, "the walker's matching unused command in direction 4 is a reference");
+            // A duplicate walker direction is not a reference either.
+            var duplicate = Walker();
+            duplicate.Add(Click(2, true));
+            Assert.True(!AttackComparison.Build(duplicate, 5).Complete, "two walker clicks in one direction");
+        }
+
+        public static void ComparedClicksNeedTheirInputAndRangeAndEveryDirectionOnce()
+        {
+            var reference = AttackComparison.Build(Walker(), 5);
+            var inReach = Open(i => Click(i % 5, i % 5 < 4));
+            inReach[3].RangeValid = false;
+            Assert.True(!AttackComparison.Compare(reference, inReach, 20).Shown, "a flyer click with the enemy within reach is not compared");
+            var unwitnessed = Open(i => Click(i % 5, i % 5 < 4));
+            unwitnessed[7].Clicked = false;
+            Assert.True(!AttackComparison.Compare(reference, unwitnessed, 20).Shown, "a flyer click without its press and release is not compared");
+            var repeated = Open(i => Click(i % 5 == 4 ? 3 : i % 5, i % 5 < 4));
+            Assert.True(!AttackComparison.Compare(reference, repeated, 20).Shown, "direction 4 missing, direction 3 twice as often");
+            // The flyer's own command is an outcome: another command where the walker cast falls short.
+            var wrongSpell = Open(i => Click(i % 5, i % 5 < 4));
+            wrongSpell[1] = Click(1, false);
+            wrongSpell[1].CommandMatches = false;
+            var result = AttackComparison.Compare(reference, wrongSpell, 20);
+            Assert.True(result.Shown && !result.Passed && result.Short.Contains(1), "a flyer click with another command where the walker cast fails");
+        }
+
         public static void MissingRecordsAreNotShown()
         {
             var reference = AttackComparison.Build(Walker(), 5);

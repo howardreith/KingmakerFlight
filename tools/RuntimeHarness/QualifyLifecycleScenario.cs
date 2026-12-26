@@ -263,8 +263,9 @@ namespace KingmakerFlight.RuntimeHarness
                 "lifecycle fallen wing hit: a hit that knocks an airborne flyer out rolls no Fly check",
                 () => (int)fallen["wingChecks"] == 0, fallen);
             if (foe != null) yield return EndCombatHere(foe);
-            CheckWhen((bool?)downFight["knockedOut"] == true && (string)downFight["stepAtEvent"] == "walking" && (string)downFight["stepAtFire"] == "walking",
-                "combat under way, the course's walk reached, and the character unconscious within 1.5 s of the enemy's hit",
+            // Codex round 3 (R2-F10): combat and the walk witnessed at the decisive hit itself.
+            CheckWhen(QualifyRules.KnockOutShown((bool?)downFight["knockedOut"] == true, (string)downFight["stepAtDecisiveHit"], (string)downFight["stepAtFire"], "walking"),
+                "combat under way and the course's walk under way at the decisive hit, and the character alive and unconscious within 1.5 s of it",
                 "lifecycle unconscious in combat: a real hit that knocks the character out during the course's walk ends the course; no walk is ordered again",
                 () => (float)downFight["movedAfter"] < .3f && (int)downFight["droppedDelta"] == 1, downFight);
         }
@@ -283,19 +284,30 @@ namespace KingmakerFlight.RuntimeHarness
             for (int i = 0; i < 3 && a.HPLeft > 0 && a.Descriptor.State.IsConscious; i++)
             {
                 int before = a.HPLeft, dice = Mathf.CeilToInt((before + 2) / taken);
+                // Codex round 3 (R2-F10): each hit with the combat and the course stage as it lands, and its frame.
+                var hit = new JObject { ["frame"] = Time.frameCount, ["inCombat"] = Game.Instance.Player.IsInCombat, ["step"] = (string)product.Optional("CourseStepNow") };
                 Rulebook.Trigger(new RuleDealDamage(foe, a, new DamageBundle(new PhysicalDamage(new DiceFormula(dice, DiceType.One), PhysicalDamageForm.Bludgeoning))));
                 int took = before - a.HPLeft;
-                hits.Add(new JObject { ["dealt"] = dice, ["took"] = took });
+                hit["dealt"] = dice;
+                hit["took"] = took;
+                hit["hitPointsAfter"] = a.HPLeft;
+                hits.Add(hit);
                 if (took > 0) taken = Math.Max(.1f, (float)took / dice);
                 yield return null;
             }
+            // The decisive hit: the first that took her below zero.
+            int decisiveAt = QualifyRules.DecisiveHit(hits.Select(h => (int)h["took"]).ToArray(), hits.Select(h => (int)h["hitPointsAfter"]).ToArray());
+            JObject decisive = decisiveAt < 0 ? null : (JObject)hits[decisiveAt];
+            row["decisiveHit"] = decisiveAt;
+            row["inCombatAtDecisiveHit"] = decisive != null && (bool)decisive["inCombat"];
+            row["stepAtDecisiveHit"] = decisive == null ? null : decisive["step"];
             float limit = Time.realtimeSinceStartup + 1.5f;
             do yield return null;
             while (Time.realtimeSinceStartup < limit && a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove);
             // R2-F10: knocked out means alive, unconscious, in combat, by damage actually taken (not any loss of movement, not death).
             int takenTotal = hp - a.HPLeft;
             row["damageTaken"] = takenTotal;
-            row["knockedOut"] = !a.Descriptor.State.IsDead && !a.Descriptor.State.IsConscious && Game.Instance.Player.IsInCombat && takenTotal > 0;
+            row["knockedOut"] = QualifyRules.KnockedOut(a.Descriptor.State.IsDead, a.Descriptor.State.IsConscious, takenTotal, (bool)row["inCombatAtDecisiveHit"]);
             row["conscious"] = a.Descriptor.State.IsConscious;
             row["hitPoints"] = a.HPLeft;
             row["dead"] = a.Descriptor.State.IsDead;

@@ -271,12 +271,20 @@ namespace KingmakerFlight.RuntimeHarness
                 sill["pilotAtTurn"] = product.PilotEnabled;
                 sill["heightAtTurn"] = height;
                 sill["movementAtTurn"] = movement;
-                bool sillReady = ownTurn && product.PilotEnabled && limitText != null && atLimit.HasValue && atLimit.Value > 1f
+                // Codex round 3 (R3-F5): the flight source Flight holds is a prerequisite, observed (this scenario runs without
+                // the source watch), and read again at the order.
+                string sourceAtTurn = product.ActiveFlightSource(a);
+                sill["sourceAtTurn"] = sourceAtTurn;
+                bool sillReady = ownTurn && product.PilotEnabled && !string.IsNullOrEmpty(sourceAtTurn) && limitText != null && atLimit.HasValue && atLimit.Value > 1f
                     && height.HasValue && Math.Abs(height.Value - atLimit.Value) <= .02f && movement >= 4f;
                 sill["ready"] = sillReady;
                 if (sillReady) yield return PlaytestSill(a, input, sillTurn, sill, false);
-                CheckWhen(sillReady && (bool?)sill["found"] == true,
-                    "the pilot on, the flyer at the indoor limit reached out of combat, on its own turn with movement to spare, and a sill line found from where it stands",
+                JObject atOrder = sill["atOrder"] as JObject;
+                bool orderReady = atOrder != null && !string.IsNullOrEmpty((string)atOrder["source"]) && (bool?)atOrder["pilot"] == true
+                    && (bool?)atOrder["ownTurn"] == true && ((float?)atOrder["movement"] ?? 0f) >= 4f
+                    && atLimit.HasValue && atOrder["height"].Type != JTokenType.Null && Math.Abs((float)atOrder["height"] - atLimit.Value) <= .02f;
+                CheckWhen(sillReady && (bool?)sill["found"] == true && orderReady,
+                    "the pilot on, a flight source held, the flyer at the indoor limit reached out of combat, on its own turn with movement to spare, a sill line found from where it stands, all read again at the order",
                     PassageSillName, () => ((float?)sill["cap"] ?? 0f) > 1f && (bool?)sill["pilot"] == true && SillCrossed(sill), sill);
             }
             yield return EndCombatHere(enemy);
@@ -321,6 +329,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ground.OnClick(null, target, 0, false, false);
                 yield return null;
                 var firstMove = a.Commands.Move;
+                string firstId = CommandId(firstMove);
                 for (float w = 0f; w < 6f && (int?)product.Optional("NativePassageLandings") == landings && (int?)product.Optional("NativePassageDescents") == descents; w += .05f)
                     yield return Seconds(.05f);
                 heldSecond["firstHeld"] = new JObject
@@ -329,20 +338,41 @@ namespace KingmakerFlight.RuntimeHarness
                     ["descents"] = ((int?)product.Optional("NativePassageDescents") ?? 0) - descents,
                     ["decision"] = (string)product.Optional("LastNativePassage"),
                     ["height"] = product.OwnedAltitude(a),
+                    ["firstMove"] = firstId,
                 };
                 yield return Seconds(.1f);
+                // Codex round 3 (R2-F10): in the frame of the Stop, the hold is read live: the first move (identified at the click)
+                // is still the flyer's running move, and Flight still holds it for a landing.
+                string heldNow = (string)product.Optional("HeldPassagesNow") ?? "";
+                heldSecond["atStop"] = new JObject
+                {
+                    ["heldNow"] = heldNow,
+                    ["move"] = CommandId(a.Commands.Move),
+                    ["firstRunning"] = firstMove != null && ReferenceEquals(a.Commands.Move, firstMove) && !firstMove.IsFinished,
+                    ["landingHeld"] = firstMove != null && heldNow.Contains(" landing move " + firstId),
+                    ["airborne"] = product.OwnedAltitude(a).HasValue,
+                    ["frame"] = Time.frameCount,
+                };
                 Game.Instance.UI.SelectionManager.Stop();
                 yield return Seconds(1.5f);
                 // R2-F10: the Stop interrupted the first move short of its point.
                 heldSecond["afterStop"] = new JObject { ["airborne"] = product.OwnedAltitude(a).HasValue, ["rest"] = (GroundOf(a) - target).To2D().magnitude, ["message"] = product.PlayerMessage,
-                    ["firstMoveFinished"] = firstMove == null || firstMove.IsFinished, ["firstMoveResult"] = firstMove == null ? null : (JToken)firstMove.Result.ToString() };
+                    ["firstMoveFinished"] = firstMove != null && firstMove.IsFinished, ["firstMoveResult"] = firstMove == null ? null : (JToken)firstMove.Result.ToString() };
                 landings = (int?)product.Optional("NativePassageLandings") ?? 0;
                 descents = (int?)product.Optional("NativePassageDescents") ?? 0;
                 ground.OnClick(null, target, 0, false, false);
                 yield return null;
                 var secondMove = a.Commands.Move;
-                heldSecond["secondDistinct"] = secondMove != null && !ReferenceEquals(secondMove, firstMove);
-                for (float w = 0f; w < 14f && (GroundOf(a) - target).To2D().magnitude > .6f; w += .1f) yield return Seconds(.1f);
+                heldSecond["secondMove"] = CommandId(secondMove);
+                heldSecond["secondDistinct"] = secondMove != null && firstMove != null && !ReferenceEquals(secondMove, firstMove);
+                // The second move's own progress: how far it took her while it was the running move.
+                float restAtSecond = (GroundOf(a) - target).To2D().magnitude, progressBySecond = 0f;
+                for (float w = 0f; w < 14f && (GroundOf(a) - target).To2D().magnitude > .6f; w += .1f)
+                {
+                    yield return Seconds(.1f);
+                    if (secondMove != null && ReferenceEquals(a.Commands.Move, secondMove)) progressBySecond = restAtSecond - (GroundOf(a) - target).To2D().magnitude;
+                }
+                heldSecond["progressBySecond"] = progressBySecond;
                 yield return Seconds(.5f);
                 heldSecond["second"] = new JObject
                 {
@@ -359,12 +389,21 @@ namespace KingmakerFlight.RuntimeHarness
             // R2-F10: a held landing (not a descent), a Stop that left her short of the point with the first move ended, and a
             // second move of its own that made progress.
             JObject afterStop = heldSecond["afterStop"] as JObject;
-            CheckWhen(firstHeld != null && (int)firstHeld["landings"] > 0 && afterStop != null && (float)afterStop["rest"] > 1f && (bool)afterStop["firstMoveFinished"],
-                "the game's own move held for a landing before the low doorway, and the game's Stop during it leaving her short of the point",
+            JObject atStop = heldSecond["atStop"] as JObject;
+            // Codex round 3 (R2-F10): the Stop on a live landing hold of the identified first move (read in the Stop's frame), that
+            // move ended by it short of the point; a second move of its own whose own progress is observed.
+            CheckWhen(firstHeld != null && atStop != null && afterStop != null && QualifyRules.HeldStopShown((int)firstHeld["landings"],
+                (bool)atStop["firstRunning"], (bool)atStop["landingHeld"], (float)afterStop["rest"], (bool)afterStop["firstMoveFinished"]),
+                "the game's own move, identified at the click, held live for a landing before the low doorway when the game's Stop came, and ended by it short of the point",
                 "passage held second click: after the game's Stop during a held passage, a second click to the same point is a move of its own and is carried out",
-                () => (bool?)heldSecond["secondDistinct"] == true && (float)heldSecond["second"]["rest"] < 1f && (float)heldSecond["second"]["rest"] < (float)afterStop["rest"] - .5f, heldSecond);
+                () => QualifyRules.SecondCarried((bool?)heldSecond["secondDistinct"] == true, (float)heldSecond["progressBySecond"],
+                    (float)heldSecond["second"]["rest"], (float)afterStop["rest"]), heldSecond);
             evidence.WriteJson("passage-turn", record);
         }
+
+        // A command's type and identity, as Flight's own HeldPassagesNow names it (the same object reads the same).
+        private static string CommandId(object command) =>
+            command == null ? "none" : command.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(command);
 
         // One destination click: the drawn quote, the click, the order carried out (or stopped / redirected), and the debit.
         private IEnumerator PlaytestPassageClick(UnitEntityData a, DestinationSample input, Vector3 point, TurnController turn, JObject row,

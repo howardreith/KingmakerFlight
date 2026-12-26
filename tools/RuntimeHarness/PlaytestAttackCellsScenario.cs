@@ -326,11 +326,17 @@ namespace KingmakerFlight.RuntimeHarness
             step["airborneAtTurn"] = turn?.Unit == a && product.OwnedAltitude(a).HasValue;
             if ((bool)step["airborneAtTurn"]) yield return FiveFootStepThenAttack(a, second, turn, counter, swings, step, right, range);
             JObject walkerStepRow = controls["fiveFootStep"] as JObject;
-            bool walkerStepShown = walkerStepRow != null && (bool?)walkerStepRow["stepTaken"] == true && (bool?)walkerStepRow["targetUnderPointer"] == true;
-            CheckWhen((bool?)step["stepTaken"] == true && (bool?)step["targetUnderPointer"] == true && walkerStepShown,
-                "the game's five-foot step taken by the flyer aloft and by the walker with Flight disabled, and the enemy in range under the game's pointer each time",
+            // Codex round 3 (R2-F6): the walker with Flight disabled and the flyer aloft with Flight active, the game's step taken by
+            // each, the enemy under the pointer and in reach each time; then one intended cast each and no approach (0 = 0 is not
+            // a match).
+            bool stepShown = walkerStepRow != null && QualifyRules.StepShown((bool?)walkerStepRow["flightActive"] ?? true, (bool?)walkerStepRow["stepTaken"] == true,
+                (bool?)walkerStepRow["targetUnderPointer"] == true, (bool?)walkerStepRow["inReach"] == true, (bool?)step["flightActive"] == true,
+                (bool?)step["airborneAtTurn"] == true, (bool?)step["stepTaken"] == true, (bool?)step["targetUnderPointer"] == true, (bool?)step["inReach"] == true);
+            CheckWhen(stepShown,
+                "the game's five-foot step taken by the flyer aloft (Flight active) and by the walker with Flight disabled, and the enemy in reach under the game's pointer each time",
                 "attack five-foot step: after the game's five-foot step a player's click on an enemy in range casts as the walker's does, with no approach",
-                () => (int?)step["casts"] == (int?)walkerStepRow["casts"] && ((float?)step["moved"] ?? 9f) < .3f, step);
+                () => QualifyRules.StepCastsAsTheWalker((int?)walkerStepRow["intendedCasts"] ?? 0, (int?)step["intendedCasts"] ?? 0,
+                    (float?)walkerStepRow["moved"] ?? 9f, (float?)step["moved"] ?? 9f), step);
             evidence.WriteJson("attack-cells", record);
         }
         // R2a: the enemy `offset` from the caster turned through up to four bearings, kept at the first where the game's pointer
@@ -473,13 +479,20 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator AttackCell(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, AttackCounter swings, JObject row,
             Func<bool> click, float midwayAfter = -1f, Action midway = null, Func<IEnumerator> playerClick = null)
         {
-            int casts = counter.Casts, attacks = swings.Attacks;
+            // Codex round 3 (R2-F6): the intended cast is the default ability at this enemy, counted apart from any other cast.
+            counter.Spell = a.AutoUseAbility?.Blueprint;
+            counter.Target = enemy;
+            int casts = counter.Casts, attacks = swings.Attacks, intended = counter.Intended;
             row["flightActive"] = product.Active;
+            row["intendedSpell"] = counter.Spell?.name;
             Vector3 start = a.Position;
             float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
             row["messageBefore"] = product.PlayerMessage;
             row["startDistance"] = a.DistanceTo(enemy);
             row["approachRadius"] = a.AutoUseAbility?.GetApproachDistance(enemy);
+            row["inReach"] = row["approachRadius"].Type != JTokenType.Null && (float)row["startDistance"] <= (float)row["approachRadius"];
+            row["standardBefore"] = a.HasStandardAction();
+            row["movementBefore"] = before * speed;
             // R2-F6: a player's click through the game's own pointer where the cell asks for one (it records the target under
             // the pointer), else the handler click.
             if (playerClick != null)
@@ -503,8 +516,12 @@ namespace KingmakerFlight.RuntimeHarness
             }
             yield return Seconds(1.5f);
             row["casts"] = counter.Casts - casts;
+            row["intendedCasts"] = counter.Intended - intended;
+            row["lastCast"] = counter.Last;
             row["attacks"] = swings.Attacks - attacks;
             row["moved"] = (a.Position - start).To2D().magnitude;
+            row["standardAfter"] = a.HasStandardAction();
+            row["movementAfter"] = turn.GetRemainingTime() * speed;
             if (atMidway.HasValue) row["afterStop"] = (a.Position - atMidway.Value).To2D().magnitude;
             row["finalDistance"] = a.DistanceTo(enemy);
             row["height"] = product.OwnedAltitude(a);

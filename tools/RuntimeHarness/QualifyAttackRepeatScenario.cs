@@ -295,6 +295,10 @@ namespace KingmakerFlight.RuntimeHarness
                 TargetUnderPointer = (bool?)row["targetUnderPointer"] ?? false,
                 Attempts = (int?)row["attempts"] ?? 0,
                 IntendedCasts = (int?)row["intendedCasts"] ?? 0,
+                // Codex round 3 (R2-F4): the dispatch witnessed, the click's own command, and the enemy out of reach at the click.
+                Clicked = (string)row["click"] != "player" || (row["atPress"] != null && row["atRelease"] != null),
+                CommandMatches = (bool?)row["commandIntended"] ?? false,
+                RangeValid = row["startDistance"] != null && row["approachRadius"] != null && (float)row["startDistance"] > (float)row["approachRadius"],
             }).ToList();
             List<AttackClick> walkerRows = Read((JArray)controls[GameLabel], i => i), openRows = Read(clicks, i => i % directions.Length),
                 groundedRows = Read(grounded, i => i), highRows = Read((JArray)controls["flyer 3 m, player's click"], i => i);
@@ -351,6 +355,10 @@ namespace KingmakerFlight.RuntimeHarness
             int stale = (int?)product.Optional("StaleApproachPathsCleared") ?? 0;
             // The second freeze's review, finding 2: whether Flight is on for this click (the game's reference needs it off).
             row["flightActive"] = product.Active;
+            // Codex round 3 (R2-F5): the action and the movement before the click, on this turn.
+            row["standardBefore"] = a.HasStandardAction();
+            row["speed"] = speed;
+            row["movementBefore"] = before * speed;
             if (player)
             {
                 // R45/R47: the player's click, through the game's own pointer: hovered first (the game's path display follows
@@ -373,7 +381,10 @@ namespace KingmakerFlight.RuntimeHarness
                 row["targetUnderPointer"] = true;
                 // R2-F5: the approach as the game holds it on the press frame and on the release frame (atClick, read after the
                 // release, came three frames late).
-                yield return PlayerClickAt(at, .6f, row, stage => row[stage == "press" ? "atPress" : "atRelease"] = ApproachRecord(a, enemy));
+                // R2-F5 (round 3): the path display also as the hover ends, before any command exists.
+                yield return PlayerHover(at, .6f, row);
+                row["atHover"] = ApproachRecord(a, enemy);
+                yield return PlayerClickAt(at, .05f, row, stage => row[stage == "press" ? "atPress" : "atRelease"] = ApproachRecord(a, enemy));
                 row["clicked"] = a.Commands.Standard != null || a.Commands.Move != null;
             }
             else
@@ -383,6 +394,11 @@ namespace KingmakerFlight.RuntimeHarness
             }
             row["atClick"] = ApproachRecord(a, enemy);
             UnitCommand clickedCommand = a.Commands.Standard ?? a.Commands.Move;
+            // Codex round 3 (R2-F4): the click's own command, its spell and target, as an attributable reference needs them.
+            var use = clickedCommand as UnitUseAbility;
+            row["commandSpell"] = use?.Spell?.Blueprint?.name;
+            row["commandAtEnemy"] = clickedCommand != null && clickedCommand.Target?.Unit == enemy;
+            row["commandIntended"] = use != null && counter.Spell != null && use.Spell?.Blueprint == counter.Spell && use.Target?.Unit == enemy;
             bool started = false;
             float end = Time.realtimeSinceStartup + 12f;
             while (Time.realtimeSinceStartup < end && counter.Casts == casts && ReferenceEquals(turn, CurrentTurn))
@@ -414,6 +430,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["end3d"] = Vector3.Distance(a.Position, enemy.Position);
             row["spentMove"] = (before - turn.GetRemainingTime()) * speed;
             row["standardAfter"] = a.HasStandardAction();
+            row["movementAfter"] = turn.GetRemainingTime() * speed;
+            row["sameTurnAfter"] = ReferenceEquals(turn, CurrentTurn);
             row["heightAfter"] = product.OwnedAltitude(a);
             row["stalePathsCleared"] = ((int?)product.Optional("StaleApproachPathsCleared") ?? 0) - stale;
             row["message"] = product.PlayerMessage;
@@ -428,6 +446,15 @@ namespace KingmakerFlight.RuntimeHarness
         {
             UnitCommand command = a.Commands.Standard ?? a.Commands.Move;
             var row = new JObject { ["frame"] = Time.frameCount, ["position"] = a.Position.ToString("F2"), ["distance"] = a.DistanceTo(enemy) };
+            // Codex round 3 (R2-F5): the path display read whether or not a command exists (on the press frame there is none yet),
+            // every point of it, and the pointer's world point it is expected to follow.
+            var shown = Kingmaker.TurnBasedMode.PathVisualizer.Instance;
+            var shownPath = shown == null || a.View == null ? null : shown.CurrentPathForUnit(a.View)?.vectorPath;
+            row["storedPoints"] = shownPath == null ? null : new JArray(shownPath.Select(p => (object)p.ToString("F2")).ToArray());
+            Vector3? pointer = Game.Instance.ClickEventsController.WorldPosition;
+            row["pointerWorld"] = pointer.HasValue ? pointer.Value.ToString("F2") : null;
+            row["storedEndToPointer"] = shownPath == null || shownPath.Count == 0 || !pointer.HasValue ? (JToken)null
+                : Math.Round((shownPath.Last() - pointer.Value).To2D().magnitude, 2);
             if (command == null) { row["command"] = null; return row; }
             row["command"] = command.GetType().Name + (command.IsStarted ? " started" : "") + (command.AiAction != null ? " ai" : "");
             row["approach"] = command.ShouldUnitApproach;
@@ -435,6 +462,7 @@ namespace KingmakerFlight.RuntimeHarness
             row["approachRadius"] = command.ApproachRadius;
             var forced = command.ForcedPath?.vectorPath;
             row["forcedPath"] = forced == null ? null : (JToken)(forced.Count + " points, ends " + forced.Last().ToString("F2") + " at " + Math.Round((forced.Last() - enemy.Position).To2D().magnitude, 2) + " m from the enemy");
+            row["forcedPoints"] = forced == null ? null : new JArray(forced.Select(p => (object)p.ToString("F2")).ToArray());
             var visualizer = Kingmaker.TurnBasedMode.PathVisualizer.Instance;
             var stored = visualizer == null || a.View == null ? null : visualizer.CurrentPathForUnit(a.View)?.vectorPath;
             row["storedPath"] = stored == null || stored.Count == 0 ? null : (JToken)(stored.Count + " points, ends " + stored.Last().ToString("F2") + " at " + Math.Round((stored.Last() - enemy.Position).To2D().magnitude, 2) + " m from the enemy");

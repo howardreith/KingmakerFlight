@@ -281,6 +281,17 @@ namespace KingmakerFlight.RuntimeHarness
             int rechecks = (int?)product.Optional("RecheckRefusals") ?? -1;
             int nativeDescents = (int?)product.Optional("NativePassageDescents") ?? -1, nativeLandings = (int?)product.Optional("NativePassageLandings") ?? -1;
             int committed = product.AimOrdersCommitted;
+            // Codex round 3 (R3-F5): the order's prerequisites read again after the preview's wait, as the click is made: the
+            // flight source Flight holds, the pilot, the height against the limit, and the acting turn with its movement.
+            row["atOrder"] = new JObject
+            {
+                ["source"] = product.ActiveFlightSource(a),
+                ["sources"] = new JArray(product.ActiveSourceNames(a) ?? new string[0]),
+                ["pilot"] = product.PilotEnabled,
+                ["height"] = product.OwnedAltitude(a),
+                ["ownTurn"] = turn == null || (turn.Unit == a && ReferenceEquals(CurrentTurn, turn)),
+                ["movement"] = turn == null ? -1f : turn.GetRemainingTime() * a.CurrentSpeedMps,
+            };
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, end.Value, 0, false, false);
             yield return Seconds(.5f);
             // The order as committed (a straight order says "climbing/descending to ... on the way"; a course "following the
@@ -563,12 +574,14 @@ namespace KingmakerFlight.RuntimeHarness
                 // R39/R40 (s17-j 20261224T170217Z): the click ran with nothing selected ("0 selected") and threw inside the game's
                 // own handler (Flight's guarded patches counted no error). The flyer is selected before the click; a selection
                 // other than the flyer alone is this cell's missing precondition.
-                // s17-l (20261224T173518Z): one Select left nothing selected in turn-based combat; asked again for up to 3 s.
+                // Codex round 3 (R2-F8): no selection call of the lab's. On the flyer's own turn the game selects the acting unit
+                // itself; that is waited for up to 3 s ("game"), then the flyer is clicked through the game's pointer ("pointer").
+                // Which one selected her is recorded; a selection made any other way is not a player's.
+                turnRow["selectBranch"] = "none";
                 for (float w = 0f; w < 3f && !(Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a); w += .25f)
-                {
-                    Select(a);
                     yield return Seconds(.25f);
-                }
+                if (Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a)
+                    turnRow["selectBranch"] = "game";
                 // R47: still not the flyer alone, it is selected as a player selects it: the game's own pointer clicks it.
                 if (!(Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a))
                 {
@@ -585,6 +598,8 @@ namespace KingmakerFlight.RuntimeHarness
                     if (UnitUnderPointer(a, out flyerAt, tries)) yield return PlayerClickAt(flyerAt, .3f, selectClick);
                     else selectClick["notShown"] = "the flyer itself under the game's pointer";
                     yield return Seconds(.3f);
+                    if (Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a)
+                        turnRow["selectBranch"] = "pointer";
                 }
                 // s17-h9 (20261225T140658Z, 140917Z): the select click found the flyer under the game's pointer, yet Baron stayed
                 // selected; in turn-based combat the game's own unit click leaves selection alone and the acting turn's tick
@@ -615,7 +630,17 @@ namespace KingmakerFlight.RuntimeHarness
                     southScreen = camera.WorldToScreenPoint(South);
                     orderClick["scrolled"] = true;
                 }
-                if (southScreen.z > 0f && camera.pixelRect.Contains(southScreen)) yield return PlayerClickAt(southScreen, .3f, orderClick);
+                // The selection and the turn as the button goes down (R2-F8: read before the camera and hover waits, they could
+                // differ at the press).
+                Action<string> atPress = phase =>
+                {
+                    if (phase != "press") return;
+                    orderClick["pressSelected"] = string.Join(",", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u == a ? "the flyer" : u.CharacterName).ToArray());
+                    orderClick["pressFlyerAlone"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a;
+                    orderClick["pressFlyerTurn"] = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn);
+                    orderClick["pressFrame"] = Time.frameCount;
+                };
+                if (southScreen.z > 0f && camera.pixelRect.Contains(southScreen)) yield return PlayerClickAt(southScreen, .3f, orderClick, atPress);
                 else
                 {
                     orderClick["offScreen"] = true;
@@ -643,8 +668,12 @@ namespace KingmakerFlight.RuntimeHarness
                 turnRow["stageAfterClick"] = product.Optional("LandWalkStage") as string;
                 if (product.AimOrdersCommitted == turnOrders && (product.PlayerMessage ?? "").Contains("click again"))
                 {
-                    Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, South, 0, false, false);
-                    turnRow["confirmedAgain"] = true;
+                    // The player's second click, through the pointer as the first (R2-F8: a direct handler call before).
+                    var again = new JObject();
+                    turnRow["confirmedAgain"] = again;
+                    southScreen = camera.WorldToScreenPoint(South);
+                    if (southScreen.z > 0f && camera.pixelRect.Contains(southScreen)) yield return PlayerClickAt(southScreen, .3f, again);
+                    else again["offScreen"] = true;
                 }
                 float until = Time.realtimeSinceStartup + 16f;
                 while (Time.realtimeSinceStartup < until && (product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true || PlaytestStaged()))
@@ -665,7 +694,15 @@ namespace KingmakerFlight.RuntimeHarness
             var underTurn = turnHeights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
             turnRow["underArchMax"] = underTurn.Count == 0 ? (JToken)null : underTurn.Max();
             float quotedTurn = (float?)turnRow["quoted"] ?? -1f, spentTurn = (float?)turnRow["spent"] ?? -1f;
-            CheckWhen(ownTurn && (bool?)turnRow["flyerAloneSelected"] == true && (bool?)turnRow["flyerTurnAtClick"] == true, "the flyer's own turn and the flyer alone selected at the click",
+            // R2-F8 (round 3): a player's reading only: selected by the game's own turn or the pointer, the order a pointer press
+            // and release on the ground with the flyer alone selected on her own turn at the press, any second click the
+            // pointer's as well.
+            var pressed = turnRow["playerClick"] as JObject;
+            var againClick = turnRow["confirmedAgain"] as JObject;
+            bool playerInput = pressed != null && QualifyRules.ArchPlayerInput((string)turnRow["selectBranch"], pressed["offScreen"] != null,
+                (string)pressed["hovered"]?["handler"], (bool?)pressed["pressFlyerAlone"], (bool?)pressed["pressFlyerTurn"],
+                againClick != null, (string)againClick?["hovered"]?["handler"]);
+            CheckWhen(ownTurn && playerInput, "the flyer's own turn, selected by the game or the pointer, and the order a pointer click on the ground with the flyer alone selected at the press",
                 "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted", () =>
                 ownTurn && (int?)turnRow["committed"] == 1 && ((float?)turnRow["rest"] ?? 9f) < .6f && underTurn.Count > 0 && underTurn.Max() < 2.4f
                 && quotedTurn > 0f && Math.Abs(spentTurn - quotedTurn) <= .35f, turnRow);

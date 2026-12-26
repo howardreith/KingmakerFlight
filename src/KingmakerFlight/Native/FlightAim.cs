@@ -3762,6 +3762,17 @@ namespace KingmakerFlight.Native
         public static string LastNativePassage { get; private set; }
 
         /// <summary>
+        /// The native moves held for a passage now, one per flyer: "name landing|descent move Type#id" (the lab, Codex round 3
+        /// R2-F10: a Stop is witnessed on a live landing hold of an identified move, not a counter read earlier).
+        /// </summary>
+        public static string HeldPassagesNow => string.Join("; ", heldPassages.Values.Select(h => (h.Unit?.CharacterName ?? "?")
+            + (h.Landing ? " landing" : " descent") + " move " + CommandId(h.Move)).ToArray());
+
+        /// <summary>A command's type and identity (the lab): the same object reads the same, another one differently.</summary>
+        public static string CommandId(Kingmaker.UnitLogic.Commands.Base.UnitCommand command) =>
+            command == null ? "none" : command.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(command);
+
+        /// <summary>
         /// The floor guard refused the rest of one of the game's own moves at the flyer's height: an approach to attack or
         /// cast, a default-controls click, a party member following. Instead of stopping it there (0.1.5), the move is held
         /// while the flyer descends in place to the height the remaining path allows, or, where even the minimum hover does

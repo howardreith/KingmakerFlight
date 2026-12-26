@@ -290,7 +290,11 @@ namespace KingmakerFlight.RuntimeHarness
             SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = true;
             AimInjector.Destination = null;
             string refusal = (string)refused["message"] ?? "";
-            Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
+            // Codex round 3 (R2-F8): the verdict needs the player's selection of the flyer alone. The cell's orders are the lab's
+            // direct ground clicks (a control of Flight's rule, not of the player's input), recorded as such.
+            lockout["orderInput"] = "the lab's direct ground clicks";
+            CheckWhen((string)lockout["select"] == "player" && (bool)lockout["flyerAloneSelected"], "the flyer alone selected through the game's pointer",
+                "orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken", () =>
                 (int?)failed["rolled"] == 1 && (int?)failed["committed"] == 0 && (bool)lockout["realTime"]
                 && (int?)refused["turnCommitted"] == 0 && (int?)refused["turnRolled"] == 0 && refusal.Contains("within 45°")
                 && (int)lockout["roundsWhenRefused"] == 0 && (bool)lockout["roundCompleted"]
