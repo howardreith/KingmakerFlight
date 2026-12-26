@@ -186,11 +186,11 @@ corrected rule.
 | 1 | CotW | `20261225T180734Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.809 offer 6.726 over 0.083 | 5 |
 | 2 | FA | `20261225T194218Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 2.921 + 2 - price 4.545 = 0.377 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1219; unverified native outbound untaken (heldTime): heldTime=0.0400 s; unverified native outbound untaken (heldDebit): heldDebit=0.0400 s; unverified combat reversal (paid<=offer (Q4)): paid 2.623 offer 2.585 over 0.038 | 108 |
 | 2 | FA | `20261225T194530Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
-| 2 | FA | `20261225T194726Z` | `s15-turn-spell-open` | pass | fail | missing or stale moving climb handoff (the frozen rule) | none under the corrected rule (pilot off: shown = delayed = released = handoff = 1.724 m; paid 3.460 on an offer of 3.499) | 0 |
+| 2 | FA | `20261225T194726Z` | `s15-turn-spell-open` | pass | fail | missing or stale moving climb handoff (the frozen rule) | history: released ≤ delayed, all four heights 1.724 m; replayed under the frozen rules, every skipped check passes (paid 3.460 on an offer of 3.499) | SK-S0-hand (13 keys) |
 | 2 | FA | `20261225T194915Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.804 offer 6.624 over 0.180 | 5 |
 | 2 | CotW | `20261225T212449Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.097 + 2 - price 4.732 = 0.366 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1219; unverified native outbound untaken (heldTime): heldTime=0.0400 s; unverified native outbound untaken (heldDebit): heldDebit=0.0400 s | 108 |
 | 2 | CotW | `20261225T212823Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
-| 2 | CotW | `20261225T213042Z` | `s15-turn-spell-open` | pass | fail | missing or stale moving climb handoff (the frozen rule) | none under the corrected rule (pilot off: shown = delayed = released = handoff = 1.785 m; paid 3.396 on an offer of 3.440) | 0 |
+| 2 | CotW | `20261225T213042Z` | `s15-turn-spell-open` | pass | fail | missing or stale moving climb handoff (the frozen rule) | history: released ≤ delayed, all four heights 1.785 m; replayed under the frozen rules, every skipped check passes (paid 3.396 on an offer of 3.440) | SK-S0-hand (13 keys) |
 | 2 | CotW | `20261225T213254Z` | `s15-turn-spell-pilot-open` | pass | fail | unverified combat reversal (paid<=offer (Q4)) | unverified combat reversal (paid<=offer (Q4)): paid 6.456 offer 6.442 over 0.014 | 5 |
 | 3 | FA | `20261225T230816Z` | `s15-turn-wings-open` | pass | fail | unverified in-time default redirect (walk+2 vs price) | unverified in-time default redirect (walk+2 vs price): walk 3.051 + 2 - price 4.644 = 0.407 (allowed 0.2); unverified native outbound untaken (drift): drift=0.1064; unverified native outbound untaken (heldTime): heldTime=0.0349 s; unverified native outbound untaken (heldDebit): heldDebit=0.0349 s; unverified combat reversal (paid<=offer (Q4)): paid 2.328 offer 2.319 over 0.009 | 108 |
 | 3 | FA | `20261225T231128Z` | `s15-turn-wings-pilot-open` | pass | pass | - | - | 0 |
@@ -233,10 +233,16 @@ Kept apart, as the review asks:
   ms in all (about 0.9 ms a quote), the routed sweep 69–84 stations of which 45–60 beside the step; no recheck refusal, no
   native passage descent or landing, 0.077–0.080 m under the limit. The exploration sill's preview takes no route sweep (1
   station, about 1 ms for 28 quotes): its timing does not measure a routed quote. After R44 (block `s17-h6`, `3e2cf85`, the exploration sill
-  on CotW, `20261225T090451Z`): 102 cap samples on the 5.21 m route, 75 of them beside the step. *Withdrawn in round 3:* the
-  "before" counts given here (171 and 332) and the pictured route's 87 have no retained record behind them (the field reads
-  Flight's list of caps, which keeps 240 entries at most, so 332 cannot have come from it); no comparable "before" timing
-  was recorded either. The original refusal's site (pass 1 of `4ec97f8`) cannot be
+  on CotW, `20261225T090451Z`): 102 cap samples on the 5.21 m route, 75 of them beside the step. *Corrected in round 4:* round 3 withdrew
+  the "before" count of 171; it is supported after all. The 16 runs before R44 on the same 5.21 m course (`s17-l` on
+  `5a0f45c`, `s17-m` on `b86581c`, the frozen candidate `4ec97f8` in all three of its passes, and `s17-h5` on `478c7f1`) keep
+  the course's full cap list, which counts the way the harness counts it to 171 cap samples (172 in one run), 144 beside the
+  step; after R44, 31 runs on that course read 96-103, 69-75 beside the step. The pictured route's 332 and 87 stay withdrawn
+  (no record). No quote count, quote timing, sweep-station count or recheck counter exists from before R44 on any route
+  (those fields arrived with R44), so only cap samples and outcome compare. In all 31 exploration-sill runs after R44 the
+  recheck refusals, native descents and native landings rose by 0 over the order (one order, arrived 0.01-0.05 m from the
+  point at 1.10 m); the preview's sweep counter read 1 station in every run, which is the last sweep of any kind, not this
+  route's, so it measures nothing here. The original refusal's site (pass 1 of `4ec97f8`) cannot be
   recovered from its record; no refusal has recurred in any sill run since.
 
 ## After the second review: block `s17-r2a` (`2dc7c88e`)
@@ -656,6 +662,66 @@ attributed to Flight.
   `2dc7c88` is neither shown to be the cause nor shown to fix it; the recovery's reason is now recorded on every run. Two
   controlled blocks without a recurrence: open as a hypothesis, no third attempt.
 
+## After the fourth review (round 4)
+
+Codex round 4 verified R2-F9, R2-F10, R3-F1, R3-F2 and R3-F4 and asked for more on twelve findings. Corrections are in the
+commits after `c5f8491`; the retained records were re-read offline, read-only.
+
+### The reversal verdicts: what history skipped (R2-F11)
+
+The frozen verdict (`f5477ae`'s `Get-DirectMovementProblems`) throws at its first failing check, so every later check went
+unevaluated. Its checks in execution order, keyed (line numbers of the frozen file): K01-K03 setup; K04-K16 the native
+samples of `s15-turn-wings-open` (the opposite edits, then `inTime` K10, `late`, `untaken` K15); K17-K18 the combat reversal
+(its Q4 term inside K18); K19-K20 the turn's price; K21-K22 the launch; K23 the moving climb's handoff; K24-K30 travel,
+command identity, continuity, the handoff frame, the climb and the budget; K31-K33 the spell only; K34-K37 the pilot-off
+timed keys. Five lists cover every failed run's skipped checks:
+
+| List | Variant, first failure | Checks never evaluated |
+|---|---|---|
+| SK-W0-inTime | `s15-turn-wings-open`, K10 | K11-K30, K34-K37 (24) |
+| SK-WP-rev | `s15-turn-wings-pilot-open`, K18 | K19-K30 (12) |
+| SK-S0-rev | `s15-turn-spell-open`, K18 | K19-K31, K33-K37 (18) |
+| SK-SP-rev | `s15-turn-spell-pilot-open`, K18 | K19-K32 (14) |
+| SK-S0-hand | `s15-turn-spell-open`, K23 | K24-K31, K33-K37 (13) |
+
+The six `s15-turn-wings-open` runs skipped SK-W0-inTime; the eleven Q4 failures skipped SK-WP-rev, SK-S0-rev or SK-SP-rev by
+variant; `20261225T194726Z` and `20261225T213042Z` skipped SK-S0-hand; the five passing runs skipped nothing. The column
+"Rules after the first, never reached" in the table above gave counts that match none of these lists; the two moving-climb
+rows now name theirs.
+
+Replayed later on the retained records (not history): under the frozen rules every skipped check passes except K15 (the
+`untaken` drift) in all six `s15-turn-wings-open` runs, K18's Q4 term in five of them, and K23 in all twelve pilot-off runs
+(the frozen handoff rule). Under the current rules the 24 frozen records also lack the `stopAllowance` field the corrected
+reversal rule requires (it arrived after the freeze), so they fail on it; "none under the corrected rule" above holds for
+the corrected handoff rule (`79885fa`) alone.
+
+### The return's settlement and the `untaken` debit (R3-F6)
+
+Every settlement component of the `inTime` returns (`80a3eb7` `20261226T092332Z`, `095416Z`; `f600a1b` `114600Z`, `121118Z`):
+confirmed progress p = 1.0000 and written change v = 1.0000 (the route's confirmed fraction and the height change written), no
+arrival walk, no bends, residual 0, reconciled; the walk ran over the route by 0.527, 0.420, 0.475 and 0.382 m, and Flight
+charged 2 m less that overrun of its 2 m extra, so the charge equals the quote in all four. `late` and `untaken` commit no
+order and settle nothing: their charge is the outbound's own walk, resumed (the settlement strings they carry are the earlier
+takeoff's).
+
+The order of hold, expiry and resumption, from what the records stamp: in `late` the confirmation's route is asked, its answer
+delivered two frames later with drift, held time and held debit all 0, and the product's expiry cue ("still working out a
+move") is drawn one frame after that; the outbound has then moved 0.43-0.61 m by the next reading. So for `late`, hold, then
+expiry, then resumption. For `untaken` the drift is 0.10-0.12 m and the held debit is the same walk; the window in which it
+was debited is either the hold before the answer was captured or the frame that drew the expiry cue. The records cannot
+tell them apart: there are no per-frame samples between the approval and the drift reading, the capture and delivery
+frames are not stamped, the expiry writes no trace line, and the resumption has no frame. *Corrected in round 4:* the
+resumed-frame explanation given after round 3 is a hypothesis, not established. The strict rule (no drift, no debit while
+held) is unchanged and `untaken` still fails it.
+
+### The arch turn's round-3 reading withdrawn (R2-F8)
+
+The cell credited in `s17-r4a` (Call of the Wild, spell, `20261226T120551Z`) still called the lab's own selection twice
+earlier on its path (when the flyer's turn was found, and again after a lost turn), so "selected by the game" cannot be
+established for it: it is not shown. After round 4 the path makes no selection call at all, clears any selection left from
+before, then waits for the game's own selection on her turn or selects through the pointer, and reads the actor and turn
+at each press, the confirmation's included.
+
 ## Block `s17-r4a` (`f600a1b`): the corrected cells
 
 One run per stack of the scenarios whose cells round 3 corrected; no launch failures. The exhausted cells (attack moving, spent
@@ -675,9 +741,9 @@ and weapon, the knock-out, the fallen wing hit, the walker's stop) were not run.
   alone) and 7.75 m (Call of the Wild) to 0.51 and 0.61 m from the point, walking.
 - **The sill with the pilot on (R3-F5): passes on both stacks**, the flight source observed at the turn and again at the order
   (`BuffWingsDraconicRed`), the pilot on, 1.18 m at the 1.18 m limit, her own turn with 12.19 m to spare.
-- **The arch turn (R2-F8): one player's reading, with the spell on Call of the Wild: passes.** The game's own turn selected
-  the flyer (no selection call of the lab's), the order a pointer press on the ground with her alone selected on her turn at
-  the press; one order, committed. The other three are not shown: the turn had passed to Baron before the selection was
+- **The arch turn (R2-F8): one reading credited then, withdrawn in round 4** (the lab had selected the flyer earlier on that
+  path; see above). The order was a pointer press on the ground with her alone selected on her turn at the press; one order,
+  committed. The other three are not shown: the turn had passed to Baron before the selection was
   read, and the pointer could not select her (off screen); in one the order point was off screen too. That is the cell's
   first attempt as corrected.
 - **The attack repeat (R2-F4, R2-F5): passes on both stacks under the corrected comparison.** The walker's reference has the
@@ -697,6 +763,35 @@ and weapon, the knock-out, the fallen wing hit, the walker's stop) were not run.
   "missing shown". Call of the Wild's `inTime` is again 0.38 m under walk + 2 at its quote, and `untaken` reads the outbound's
   resumed frame (0.10-0.11 m).
 
+## Block `s17-r5a` (`7504bf4`): the cells corrected after round 4
+
+One run per stack; no launch failures; gate 848/7/113 at the commit. The pending click, the walker's stop and the exhausted
+attack cells were not run.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-indoor` | pass · `20261226T131239Z` | pass · `20261226T133601Z` |
+| `s16-indoor-spell` | fail · `20261226T131452Z` (not shown: indoor arch turn) | fail · `20261226T133828Z` (not shown: indoor arch turn) |
+| `s16-passage-turn` | pass · `20261226T131717Z` | pass · `20261226T134112Z` |
+| `s17-attack-repeat-open` | pass · `20261226T132013Z` | fail · `20261226T134422Z` (not shown: attack repeat grounded, attack repeat open, attack repeat player, attack repeat walker player) |
+| `s16-attack-step-open` | pass · `20261226T133340Z` | pass · `20261226T135748Z` |
+
+- **The arch turn (R2-F8), Wings: passes on both stacks as a player's reading.** No selection call of the lab's on the path;
+  the selection left from before was cleared (none selected), the game's own turn selected her, and the order was a pointer
+  press on the ground with her alone selected on her own turn at the press; one order, charged its quote (7.172 m on Flight
+  alone, 7.170 m with Call of the Wild). With the spell: not shown on both stacks (the turn had passed to Baron before her
+  selection; the corrected cell's first attempt with the spell).
+- **The sill with the pilot on (R3-F5): passes on both stacks** with the flight's binding read at the turn and at the order:
+  a source token, bound to `BuffWingsDraconicRed`, owned by the flyer and among her active sources.
+- **The held second click (R2-F10)** passes again on both stacks (same scenario).
+- **The attack repeat (R2-F4, R2-F5): passes on Flight alone** under the comparison that judges every compared click on its own
+  command, a lawful approach and Flight's state; in every row the standard action was gone on the click's own turn (its frame
+  recorded), read before the turn ended. With Call of the Wild: not shown: the walker's enemy was off screen and then behind
+  a terrain piece for the game's pointer in all five directions, so the reference is incomplete.
+- **The five-foot step alone (R2-F6, `s16-attack-step-open`): passes on both stacks.** The walker with Flight disabled and the
+  flyer aloft each took the game's step, clicked the enemy in reach under the pointer and cast one intended Acid Splash, with
+  no approach. The scenario ran no other attack cell.
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -704,8 +799,8 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 35988 | `37bd6174efc6d2368cc5637656546f28d060d8dfe53d572119b10e7ceceffaed` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
-| `SPRINT_17_PRACTICE_2026-12-25.md` | 2811 | `bb63c234152dbb61cb0c2b1119f0b1ebac6a4f363264c3a8ff2c4e685842b158` | The shorter practice sheet for `f5477ae` (38 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 38902 | `16207cc0becd75743a75a98feba0de87ff4ef5f346c146f19e8973ae630e2d4a` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_PRACTICE_2026-12-25.md` | 3079 | `b12023fd2407c9948882c9e24b0e07bdb40499afa9550969745a7af30dc72f05` | The shorter practice sheet for `f5477ae` (41 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
 
@@ -716,15 +811,15 @@ The practice sheet's checks, by title, with why each is on the sheet and whether
 |---|---|---|---|---|
 | 1 | Shift on your own wizard | item 5; fails in the lab on CotW only, where its pin hides behind the flyer | yes | yes |
 | 2 | The arch on the flyer's turn | item 9; blocked in the lab, where the turn passed before the click | yes | yes |
-| 3 | A turn-based sill at the indoor limit, pilot on | item 9; passes in the lab with the pilot off, never reached the limit with it on | yes | yes |
-| 4 | Reverse while moving, by pad | item 6; the click reversal passes in the lab, the pad is blocked | yes | yes |
-| 5 | A failed sharp turn, then real time | item 7; the lockout's second half is blocked in the lab | yes | yes |
-| 6 | Knocked out while airborne | the fallen wing hit is blocked in the lab | yes | yes |
-| 7 | Leave an area from open sky | item 3, exploration; the lab's click hits the ground beside the exit | yes | yes |
+| 3 | Reverse while moving, by pad | item 6; the click reversal passes in the lab, the pad is blocked | yes | yes |
+| 4 | A failed sharp turn, then real time | item 7; the lockout's second half is blocked in the lab | yes | yes |
+| 5 | Knocked out while airborne | the fallen wing hit is blocked in the lab | yes | yes |
+| 6 | Leave an area from open sky | item 3, exploration; the lab's click hits the ground beside the exit | yes | yes |
 
-Round 3 changes two of these: the arch turn's earlier lab readings are reclassified as not shown, and the corrected cell has
-one player's reading (the spell on Call of the Wild, in `s17-r4a`), so it stays a practice check; the sill with the pilot on
-now passes on both stacks in `s17-r4a` with its flight source observed, so it can leave the sheet at the next revision.
+Revised after round 4: the sill with the pilot on, which the lab never reached on `f5477ae` and which passes on both stacks
+in `s17-r4a`, is listed apart on the sheet as "shown in the lab since this candidate" (optional for this ZIP), so the
+numbered checks are only those the lab still cannot drive. The arch turn stays: its round-3 reading on Call of the Wild is
+withdrawn in round 4 (the lab had selected the flyer earlier on that path).
 
 R50 as the handoff disposes of it, each with its reason:
 
@@ -741,6 +836,13 @@ R50 as the handoff disposes of it, each with its reason:
   `s17-r4a`.
 - **R42:** not done: needs a fixture save with six party members (two Wings, one Fly caster with Shift by class, three
   walkers); requested from the owner.
+- **R43, the lifecycle matrix's rules** (`LIFECYCLE-MATRIX.md`, eight states by ten events): the two rules fixed from it are
+  tested offline: gap 1, a party AI command does not end a course or height change (`HeightChangeEnds.EndsByCommand`,
+  `HeightChangeEndsTests`); gap 3, no wing-hit roll for a flyer the hit left dead or unconscious (`WingHitRules.RollsAtResolve`,
+  `WingHitRulesTests`, from round 4). Of the other cells, those the matrix names as offline-tested (the gather and the
+  lockout against pause, the lockout across a mode switch, a height change against Stop) keep their tests; the rest are
+  lab cells or a code reading, and the matrix's gaps 2 and 4 to 9 are recorded hypotheses without a rule to test (behaviour
+  of the game's own commands, not a Flight rule).
 - **R43:** partly. The knock-out in combat is blocked after two attempts (the fight ended within the cell's wait; combat and
   stage at the decisive hit are recorded from `1a7cf7a` for any later attempt). The fallen flyer's wing hit is blocked (no
   fight joined). No cell has the party AI command a flyer during a course: it needs the game's own AI to choose that command
