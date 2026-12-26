@@ -1189,6 +1189,17 @@ namespace KingmakerFlight.Native
 
         public static float LastAllowedTarget { get; private set; }
 
+        /// <summary>
+        /// When the current run of allowed renderings began, for which target, and its real time (Codex round 8, R2-F7: the
+        /// first allowed rendering of an edited request, latched; a new target or any frame not rendering an allowed offer
+        /// starts it again).
+        /// </summary>
+        public static int AllowedSinceFrame { get; private set; } = -1;
+
+        public static float AllowedSinceTarget { get; private set; }
+
+        public static float AllowedSinceTime { get; private set; }
+
         /// <summary>Party AI commands on a flyer that left its explicit preview in place (R2-F9; the lab).</summary>
         public static int AiCommandsKeptPreview { get; private set; }
 
@@ -4233,6 +4244,13 @@ namespace KingmakerFlight.Native
             state.Offer.Rendered(state.DrawnRoute != null ? RenderedCue.Allowed
                 : state.Route == null && state.RouteProblem == AimRoute.Pending ? RenderedCue.Searching : RenderedCue.Other,
                 Time.realtimeSinceStartup);
+            if (state.DrawnRoute == null) AllowedSinceFrame = -1;
+            else if (AllowedSinceFrame < 0 || Math.Abs(AllowedSinceTarget - state.Target) > .001f)
+            {
+                AllowedSinceFrame = Time.frameCount;
+                AllowedSinceTarget = state.Target;
+                AllowedSinceTime = Time.realtimeSinceStartup;
+            }
             if (state.DrawnRoute != null)
             {
                 LastAllowedFrame = Time.frameCount;

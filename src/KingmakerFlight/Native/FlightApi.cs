@@ -385,6 +385,9 @@ namespace KingmakerFlight.Native
         public static string LabRouteCost(UnitEntityData unit) => FlightAim.LabRouteCost(unit);
         public static int AimLastAllowedFrame => FlightAim.LastAllowedFrame;
         public static float AimLastAllowedTarget => FlightAim.LastAllowedTarget;
+        public static int AimAllowedSinceFrame => FlightAim.AllowedSinceFrame;
+        public static float AimAllowedSinceTarget => FlightAim.AllowedSinceTarget;
+        public static float AimAllowedSinceTime => FlightAim.AllowedSinceTime;
         public static string MovingOwnerWhy => FlightAim.MovingOwnerWhy();
         public static string MouseGates => FlightAim.MouseGates();
         public static int QuoteCount => FlightAim.QuoteCount;

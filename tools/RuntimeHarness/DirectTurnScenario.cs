@@ -19,6 +19,9 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
+        // The native samples without the pending one (s15-turn-wings-timeout-open, R8-F1).
+        private bool turnWithoutPending;
+
         private IEnumerator DirectTurn(UnitEntityData a, UnitEntityData b, bool spell, bool pilot)
         {
             var record = new JObject { ["spell"] = spell, ["pilot"] = pilot,
@@ -177,7 +180,9 @@ namespace KingmakerFlight.RuntimeHarness
                         if (!spell && !pilot && LandedState(a))
                         {
                             yield return VerticalReversals(a, reversal, input, record, clip);
-                            foreach (string sample in new[] { "inTime", "late", "untaken", "pending" })
+                            // Codex round 8 (R8-F1): `s15-turn-wings-timeout-open` runs the native samples without the pending one,
+                            // which is blocked after two attempts and is not repeated.
+                            foreach (string sample in turnWithoutPending ? new[] { "inTime", "late", "untaken" } : new[] { "inTime", "late", "untaken", "pending" })
                             {
                                 var prior = CurrentTurn;
                                 if (prior?.Unit != a || !LandedState(a)) break;

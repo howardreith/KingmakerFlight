@@ -183,11 +183,13 @@ namespace KingmakerFlight.RuntimeHarness
             float renderedSeconds = -1f;
             while (deliveredFrame > 0 && Time.realtimeSinceStartup < limit && renderedAt < 0)
             {
-                int last = (int?)product.Optional("AimLastAllowedFrame") ?? -1;
-                if (last > deliveredFrame && Math.Abs(((float?)product.Optional("AimLastAllowedTarget") ?? -9f) - requested) < .001f)
+                // Round 8: the product's latched start of the current allowed run for this target (frame and time), which a later
+                // rendering cannot replace; a run that began in the delivery frame counts.
+                int since = (int?)product.Optional("AimAllowedSinceFrame") ?? -1;
+                if (since >= deliveredFrame && Math.Abs(((float?)product.Optional("AimAllowedSinceTarget") ?? -9f) - requested) < .001f)
                 {
-                    renderedAt = last;
-                    renderedSeconds = Time.realtimeSinceStartup - stillAt;
+                    renderedAt = since;
+                    renderedSeconds = ((float?)product.Optional("AimAllowedSinceTime") ?? Time.realtimeSinceStartup) - stillAt;
                     break;
                 }
                 TraceMove();
@@ -261,7 +263,13 @@ namespace KingmakerFlight.RuntimeHarness
             int requests = product.AimRouteRequests, refused = product.AimOrdersRefused;
             int settled = product.Settlements;
             object pending = null;
-            object Read(string key) => pending.GetType().GetField(key).GetValue(pending);
+            // Codex round 8 (R8-F1): AimState's confirmation members are properties since 71099e6 (backed by ConfirmationWindow);
+            // each is read and written as whichever it is, never assumed a field.
+            object Read(string key)
+            {
+                var field = pending.GetType().GetField(key);
+                return field != null ? field.GetValue(pending) : pending.GetType().GetProperty(key).GetValue(pending, null);
+            }
             void LongFrame()
             {
                 // Simulate a long frame by moving only this click's deadline.
@@ -269,10 +277,18 @@ namespace KingmakerFlight.RuntimeHarness
                 // fabricate the answer, generation or approved command.
                 pending = product.Assembly.GetType("KingmakerFlight.Native.FlightAim")
                     .GetField("aim", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
-                void Set(string key, object value) => pending.GetType().GetField(key).SetValue(pending, value);
+                void Set(string key, object value)
+                {
+                    var field = pending.GetType().GetField(key);
+                    if (field != null) field.SetValue(pending, value);
+                    else pending.GetType().GetProperty(key).SetValue(pending, value, null);
+                }
                 row["waiting"] = (bool)Read("Waiting");
                 row["deadline"] = Time.realtimeSinceStartup - .02f;
                 Set("CommitDeadline", (float)row["deadline"]);
+                // The injected deadline read back through the candidate's own member (the window's deadline it controls).
+                row["deadlineReadback"] = (float)Read("CommitDeadline");
+                row["deadlineBound"] = Math.Abs((float)row["deadlineReadback"] - (float)row["deadline"]) < 1e-4f;
                 if (sample == "untaken")
                 {
                     Set("Pending", null);

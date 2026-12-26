@@ -272,6 +272,25 @@ namespace KingmakerFlight.Tests
             Assert.True(!pending.Unapproved, "while a commit is pending: ignored as before");
         }
 
+        public static void APadPressOnACompletedRefusalIsToldItsReasonNotToWait()
+        {
+            // Codex round 8, R8-F2: an expired searching cue and a completed refusal, each with a fresh centred press.
+            var searching = AllowedThenSearching(10.1f, 10.3f, 10.5f);
+            var pad = ArmedPad();
+            pad.Sample(0f, true, false, false, true, PressDecision.Of(false, searching.Take(10.51f)) != PressApproves.Nothing, false);
+            Assert.True(pad.Unapproved && PressFeedback.ForUnapproved(searching.LastCue, null) == PressFeedback.StillSearching, "the search: press again when the price shows");
+            var refused = new HeldOffer();
+            refused.Rendered(RenderedCue.Other, 10f);
+            var pad2 = ArmedPad();
+            pad2.Sample(0f, true, false, false, true, PressDecision.Of(false, refused.Take(10.1f)) != PressApproves.Nothing, false);
+            string told = PressFeedback.ForUnapproved(refused.LastCue, "not enough movement left: 32.5 ft needed, 32.4 ft left");
+            Assert.True(pad2.Unapproved && told == "cannot fly there: not enough movement left: 32.5 ft needed, 32.4 ft left.", "an unaffordable point: its reason (" + told + ")");
+            Assert.True(PressFeedback.ForUnapproved(RenderedCue.Other, "no route to that point.") == "cannot fly there: no route to that point.", "no route: its reason");
+            // Held: no second answer; neither press confirms anything (no order, roll or debit follows a press that confirms nothing).
+            pad2.Sample(0f, true, false, false, false, false, false);
+            Assert.True(!pad2.Unapproved && !pad2.Confirm && !pad.Confirm, "no repeat while held, nothing confirmed");
+        }
+
         public static void ThePressKeepsItsSnapshotWhenTheSameFrameDrawsARefusalOrANewOffer()
         {
             // Codex round 3, R3-F1: the press on the second searching frame, then the route callback's explicit refusal drawn

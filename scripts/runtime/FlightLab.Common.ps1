@@ -6027,6 +6027,13 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
     }
+    # Codex round 8 (R8-F1): the Wings turn's native samples without the pending one (blocked after two attempts).
+    's15-turn-wings-timeout-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
     's15-turn-wings-pilot-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

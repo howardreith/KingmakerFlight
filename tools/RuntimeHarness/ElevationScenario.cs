@@ -696,6 +696,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (scenario.StartsWith("s15-turn-", StringComparison.Ordinal))
             {
+                turnWithoutPending = scenario.EndsWith("-timeout", StringComparison.Ordinal);
                 yield return DirectTurn(flyer, ally, scenario.Contains("-spell"), scenario.EndsWith("-pilot", StringComparison.Ordinal));
                 yield break;
             }

@@ -76,6 +76,20 @@ namespace KingmakerFlight.Core
         public bool Expired(float now) => RouteWindow.Expired(now, Deadline, AnsweredAt);
     }
 
+    /// <summary>
+    /// What the player is told when a fresh pad press approved nothing (Codex rounds 7 and 8, R7-F1, R8-F2): while the searching
+    /// cue is on screen (the price shown too long ago), to press again when the price shows; on a completed refusal, the
+    /// refusal's own reason (an unaffordable or unreachable point gives no further price to wait for).
+    /// </summary>
+    public static class PressFeedback
+    {
+        public const string StillSearching = "still finding the route; press again when the price shows.";
+
+        public static string ForUnapproved(RenderedCue lastRendered, string refusal) =>
+            lastRendered == RenderedCue.Searching ? StillSearching
+            : "cannot fly there: " + (string.IsNullOrEmpty(refusal) ? "no valid destination there" : refusal.TrimEnd('.')) + ".";
+    }
+
     /// <summary>What an approved order does once its route is back (the commit).</summary>
     public enum PressOutcome
     {
@@ -127,9 +141,13 @@ namespace KingmakerFlight.Core
         /// <summary>When the last allowed offer was rendered (real time), if one still stands.</summary>
         public float? AllowedAt => allowedAt;
 
+        /// <summary>The cue the preview rendered last (Codex round 8, R8-F2: the pad's answer to an unapproved press reads it).</summary>
+        public RenderedCue LastCue { get; private set; } = RenderedCue.Other;
+
         /// <summary>One rendered frame of the preview.</summary>
         public void Rendered(RenderedCue cue, float now)
         {
+            LastCue = cue;
             switch (cue)
             {
                 case RenderedCue.Allowed:

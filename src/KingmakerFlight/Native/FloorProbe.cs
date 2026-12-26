@@ -77,9 +77,9 @@ namespace KingmakerFlight.Native
         private static bool Obstacle(Collider c) => c != null && c.GetComponentInParent<UnitEntityView>() == null;
 
         /// <summary>
-        /// The lab's side-by-side cost measurement only (Codex round 7, R2-F3): while set, no fine station is taken beside a
-        /// step, in the route sweep or the planner's caps (the 0.2 m comb before R44). Set and cleared inside
-        /// FlightAim.LabRouteCost on the calling thread; never set otherwise.
+        /// The lab's side-by-side cost measurement only (Codex rounds 7 and 8, R2-F3): while set, the route sweep takes no fine
+        /// station beside a step (the 0.2 m comb it took before R44); the planner's caps keep theirs, as they already did before
+        /// R44. Set and cleared inside FlightAim.LabRouteCost on the calling thread; never set otherwise.
         /// </summary>
         [ThreadStatic] internal static bool LabCombOnly;
 
@@ -314,7 +314,7 @@ namespace KingmakerFlight.Native
                             return caps;
                         }
                         float cap = CapAt(low, radius, height, limits, ref names, out string why, out float lift);
-                        int extra = LabCombOnly ? 0 : HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y);
+                        int extra = HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y);
                         for (int k = 1; k <= extra; k++)
                         {
                             float share = (float)k / (extra + 1);

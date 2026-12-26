@@ -19,9 +19,6 @@ namespace KingmakerFlight.Native
         private static CombatMode padCombat;
         private static DestinationPlan offFloorPlan;
         private static Vector2 padPointer;
-        /// <summary>What a pad press that approved nothing tells the player (R7-F1).</summary>
-        internal const string PadPressAgain = "still finding the route; press again when the price shows.";
-
         /// <summary>Pad presses that approved nothing and were answered (R7-F1; the lab).</summary>
         public static int PadPressesUnapproved { get; private set; }
 
@@ -162,7 +159,7 @@ namespace KingmakerFlight.Native
             if (pad.Unapproved && aim != null && !aim.VerticalOnly)
             {
                 PadPressesUnapproved++;
-                FlightInput.ShowMessage(aim.Unit.CharacterName + ": " + PadPressAgain);
+                FlightInput.ShowMessage(aim.Unit.CharacterName + ": " + PressFeedback.ForUnapproved(aim.Offer.LastCue, aim.Quote.Refusal ?? aim.RouteProblem));
             }
             if (CommitPending) { padRepeat.Reset(); return true; }
             bool up = Held(RewiredActionType.DPadUp), down = Held(RewiredActionType.DPadDown);
