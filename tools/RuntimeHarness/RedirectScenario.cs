@@ -149,6 +149,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(3);
             if (native)
             {
+                // The final edit is this height change: the target it must replace is the one Flight holds just before it.
+                targetBeforeEdit = product.AimTarget ?? -1f;
                 input.Y += 65f * Screen.height / 1080f;
                 stillAt = Time.realtimeSinceStartup;
                 stillFrame = Time.frameCount;
@@ -163,22 +165,16 @@ namespace KingmakerFlight.RuntimeHarness
             // which Flight's target became different from the one before the edit (polled up to 10 frames); the Ctrl samples pin
             // the same level, so their edit is the Ctrl press, delivered by the next sample. Then the first allowed rendering
             // after that frame, for that target. An edit that never reached Flight is recorded and times nothing.
+            // Round 7: the same rule for the Ctrl samples (their aim starts with the Ctrl press, so before it Flight had no target
+            // or another one); never marked delivered without Flight's own target changing.
             int deliveredFrame = -1;
             float requested = product.AimTarget ?? -1f;
-            if (native)
+            if (Math.Abs(requested - targetBeforeEdit) > .001f) deliveredFrame = Time.frameCount;
+            for (int k = 0; k < 10 && deliveredFrame < 0; k++)
             {
-                for (int k = 0; k < 10 && deliveredFrame < 0; k++)
-                {
-                    yield return null;
-                    requested = product.AimTarget ?? -1f;
-                    if (Math.Abs(requested - targetBeforeEdit) > .001f) deliveredFrame = Time.frameCount;
-                }
-            }
-            else
-            {
-                yield return Frames(2);
+                yield return null;
                 requested = product.AimTarget ?? -1f;
-                deliveredFrame = Time.frameCount;
+                if (Math.Abs(requested - targetBeforeEdit) > .001f) deliveredFrame = Time.frameCount;
             }
             row["targetBeforeEdit"] = targetBeforeEdit;
             row["targetDelivered"] = deliveredFrame > 0;

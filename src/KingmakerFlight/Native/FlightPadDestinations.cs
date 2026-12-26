@@ -19,6 +19,12 @@ namespace KingmakerFlight.Native
         private static CombatMode padCombat;
         private static DestinationPlan offFloorPlan;
         private static Vector2 padPointer;
+        /// <summary>What a pad press that approved nothing tells the player (R7-F1).</summary>
+        internal const string PadPressAgain = "still finding the route; press again when the price shows.";
+
+        /// <summary>Pad presses that approved nothing and were answered (R7-F1; the lab).</summary>
+        public static int PadPressesUnapproved { get; private set; }
+
         private static bool OffFloor => offFloorPlan != null;
         internal static bool PadPlan => aim?.Pad == true || OffFloor;
 
@@ -151,6 +157,13 @@ namespace KingmakerFlight.Native
             }
             if (right.magnitude > PadDestinationInput.DeadZone)
                 InGameInputLayer.OnMoveCamera(default(Rewired.InputActionEventData), right);
+            // R7-F1: a fresh press that approved nothing (the route still being found, the last price shown too long ago) is
+            // answered at once, so it is not taken for a lost press; nothing is ordered, approved, rolled or charged.
+            if (pad.Unapproved && aim != null && !aim.VerticalOnly)
+            {
+                PadPressesUnapproved++;
+                FlightInput.ShowMessage(aim.Unit.CharacterName + ": " + PadPressAgain);
+            }
             if (CommitPending) { padRepeat.Reset(); return true; }
             bool up = Held(RewiredActionType.DPadUp), down = Held(RewiredActionType.DPadDown);
             float nudge = padRepeat.Read(pad.HeightSteps, up == down ? 0 : up ? 1 : -1, Time.unscaledDeltaTime);

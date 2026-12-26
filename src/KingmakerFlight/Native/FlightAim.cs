@@ -741,7 +741,9 @@ namespace KingmakerFlight.Native
             public int Refreshes;
             public object DrawnOwner, ApprovedOwner;
             public float DrawnMovement, ApprovedMovement;
-            public bool ResumeSearch;
+            // R2-F7: the confirmation's state lives in a Core ConfirmationWindow; these names stay for the formation's use.
+            public readonly ConfirmationWindow Window = new ConfirmationWindow();
+            public bool ResumeSearch { get => Window.ResumeSearch; set => Window.ResumeSearch = value; }
             public float Target;
             public bool VerticalOnly;
             public List<Vector3> Route;
@@ -776,7 +778,7 @@ namespace KingmakerFlight.Native
             public bool CtrlReleasedSinceClick;
 
             /// <summary>When the click's route check was answered (real time), to hold it to the click's deadline.</summary>
-            public float RouteAnsweredAt;
+            public float RouteAnsweredAt { get => Window.AnsweredAt; set => Window.AnsweredAt = value; }
             public Vector3 ShownFrom;
 
             /// <summary>
@@ -787,7 +789,7 @@ namespace KingmakerFlight.Native
             /// 20261210T213243Z), which that comparison has always allowed for.
             /// </summary>
             public List<Vector3> FoundRoute, ShownFoundRoute;
-            public float CommitDeadline;
+            public float CommitDeadline { get => Window.Deadline; set => Window.Deadline = value; }
             public int PendingCompleteFrame = -1;
             public List<Vector3> ShownRoute;
             public string Selection;
@@ -1132,9 +1134,7 @@ namespace KingmakerFlight.Native
                 aim.ShownFoundRoute = foundOnScreen == null ? null : new List<Vector3>(foundOnScreen);
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
-                aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
-                if (GamePaused()) aim.ResumeSearch = true;
-                else RequestNewRoute();
+                if (aim.Window.Open(Time.realtimeSinceStartup, GamePaused())) RequestNewRoute();
             }
         }
 
@@ -1157,10 +1157,28 @@ namespace KingmakerFlight.Native
                 string why = null;
                 for (int i = 0; i < 10; i++) why = FloorProbe.Route(body, from, state.Target, state.Route, strictness: HeadroomSampling.QuoteStrictness, fine: fine);
                 watch.Stop();
-                return (fine ? "fine" : "comb") + " stations=" + FloorProbe.LastSweepStations + "|besideStep=" + FloorProbe.LastSweepFine
+                string sweep = (fine ? "fine" : "comb") + " stations=" + FloorProbe.LastSweepStations + "|besideStep=" + FloorProbe.LastSweepFine
                     + "|ms=" + (watch.Elapsed.TotalMilliseconds / 10.0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|refused=" + (why ?? "none");
+                // Round 7: the whole quote (the sweep, the planner's caps, the course planning and its stage quotes), ten times,
+                // with the fine stations or the comb everywhere.
+                FloorProbe.LabCombOnly = !fine;
+                try
+                {
+                    var quoteWatch = System.Diagnostics.Stopwatch.StartNew();
+                    AimQuote last = default(AimQuote);
+                    // Each quote plans afresh (the cached passage plan would hide the planning's own cost).
+                    for (int i = 0; i < 10; i++) { state.PassageRoute = null; last = Quote(from); }
+                    quoteWatch.Stop();
+                    return sweep + "|quoteMs=" + (quoteWatch.Elapsed.TotalMilliseconds / 10.0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                        + "|quoteAllowed=" + last.Allowed + "|course=" + (last.Passage != null);
+                }
+                finally { FloorProbe.LabCombOnly = false; }
             }
-            return Measure(true) + " ; " + Measure(false);
+            string result = "route=" + state.RouteMetres.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "m ; " + Measure(true) + " ; " + Measure(false);
+            // The preview's own quote, as it was before the measurement (the comb's quote must not stand).
+            state.PassageRoute = null;
+            state.Quote = Quote(from);
+            return result;
         }
 
         /// <summary>The last committed order's terms: "cost=..|dc=..|frame=.." (R2-F7; the lab).</summary>
@@ -1201,23 +1219,20 @@ namespace KingmakerFlight.Native
             AimTraceNote(state, "click held for the route search (the price shown " + (Time.realtimeSinceStartup - allowedAt).ToString("0.00") + " s before)");
         }
 
-        private static bool VerificationExpired(AimState state) =>
-            RouteWindow.Expired(Time.realtimeSinceStartup, state.CommitDeadline, state.RouteAnsweredAt);
+        private static bool VerificationExpired(AimState state) => state.Window.Expired(Time.realtimeSinceStartup);
 
         // Mouse and pad both confirm the last rendered offer. An expired click
         // cannot borrow a fresh search or become another offer after a stall.
         private static bool AwaitVerification(AimState state)
         {
-            if (state.ResumeSearch)
+            if (state.Window.ResumeSearch)
             {
-                if (GamePaused()) return true;
-                state.ResumeSearch = false;
-                state.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
+                if (!state.Window.Resume(Time.realtimeSinceStartup, GamePaused())) return true;
                 RequestNewRoute();
             }
             if (!VerificationExpired(state))
             {
-                if (GamePaused()) { state.ResumeSearch = true; return true; }
+                if (GamePaused()) { state.Window.Pause(); return true; }
                 ServeRouteSearch(state);
                 if (!VerificationExpired(state))
                 {
@@ -1365,7 +1380,7 @@ namespace KingmakerFlight.Native
         {
             state = state ?? aim;
             if (state.CommitRequested && !state.VerticalOnly && VerificationExpired(state)) return;
-            state.RouteAnsweredAt = 0f;
+            state.Window.Asked();
             state.RouteFrom = state.Unit.Position;
             int request = state.Search.Begin();
             state.Waiting = false;
@@ -1523,7 +1538,7 @@ namespace KingmakerFlight.Native
             if (!state.Waiting) return;
             state.Waiting = false;
             state.Pending = null;
-            state.RouteAnsweredAt = Time.realtimeSinceStartup;
+            state.Window.Answered(Time.realtimeSinceStartup);
             bool complete = path != null && !path.error && path.CompleteState == PathCompleteState.Complete && path.vectorPath != null && path.vectorPath.Count >= 2;
             // Reachable at all: the pinned point's own navmesh node is in the flyer's graph and connected region (the game's
             // flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight route to

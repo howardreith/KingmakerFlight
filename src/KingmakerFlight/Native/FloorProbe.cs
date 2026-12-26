@@ -76,6 +76,13 @@ namespace KingmakerFlight.Native
 
         private static bool Obstacle(Collider c) => c != null && c.GetComponentInParent<UnitEntityView>() == null;
 
+        /// <summary>
+        /// The lab's side-by-side cost measurement only (Codex round 7, R2-F3): while set, no fine station is taken beside a
+        /// step, in the route sweep or the planner's caps (the 0.2 m comb before R44). Set and cleared inside
+        /// FlightAim.LabRouteCost on the calling thread; never set otherwise.
+        /// </summary>
+        [ThreadStatic] internal static bool LabCombOnly;
+
         private static string Describe(Collider c) => c.name + " layer " + c.gameObject.layer + " bounds " + c.bounds.min.y.ToString("0.00")
             + ".." + c.bounds.max.y.ToString("0.00");
 
@@ -307,7 +314,7 @@ namespace KingmakerFlight.Native
                             return caps;
                         }
                         float cap = CapAt(low, radius, height, limits, ref names, out string why, out float lift);
-                        int extra = HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y);
+                        int extra = LabCombOnly ? 0 : HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y);
                         for (int k = 1; k <= extra; k++)
                         {
                             float share = (float)k / (extra + 1);
@@ -518,7 +525,7 @@ namespace KingmakerFlight.Native
                         float altitude = AltitudeAt(at, point);
                         string contact = ContactAt(low, altitude, out float lift);
                         // `fine` false only for the lab's side-by-side cost measurement (the 0.2 m comb before R44).
-                        int extra = fine ? HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y) : 0;
+                        int extra = fine && !LabCombOnly ? HeadroomSampling.Between(at - previousAlong, previousLift, lift, previousFloor, low.point.y) : 0;
                         for (int k = 1; k <= extra; k++)
                         {
                             float share = (float)k / (extra + 1);

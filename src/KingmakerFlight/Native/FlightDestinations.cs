@@ -456,12 +456,10 @@ namespace KingmakerFlight.Native
                 }
                 aim.CommitRequested = true;
                 aim.CtrlReleasedSinceClick = !ctrl;
-                aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 aim.Refreshes = 0;
                 aim.Search.Recheck(aim.ApprovedOwner, Time.realtimeSinceStartup);
                 RememberCommands(flyer);
-                if (!aim.VerticalOnly && !GamePaused()) RequestNewRoute();
-                else aim.ResumeSearch = !aim.VerticalOnly;
+                if (aim.Window.Open(Time.realtimeSinceStartup, GamePaused(), !aim.VerticalOnly)) RequestNewRoute();
                 Draw();
             }
             return true;

@@ -34,6 +34,48 @@ namespace KingmakerFlight.Core
             shownAllowed ? PressApproves.ShownOffer : heldSince.HasValue ? PressApproves.HeldOffer : PressApproves.Nothing;
     }
 
+    /// <summary>
+    /// The stateful part of a confirmation (Codex round 7, R2-F7), which the mouse's click (FlightAim) and the pad's confirmation
+    /// (FlightDestinations) open and the wait (FlightAim.AwaitVerification) drives: the deadline (1.5 s from the press), the
+    /// search to resume once play resumes (a press while paused), and when the route answer came. An answer after the deadline,
+    /// or no answer by it, has expired: nothing is ordered or spent.
+    /// </summary>
+    public sealed class ConfirmationWindow
+    {
+        public const float Seconds = 1.5f;
+
+        public float Deadline;
+        public bool ResumeSearch;
+        public float AnsweredAt;
+
+        /// <summary>A press approved an order at <paramref name="now"/>: true when its route is to be asked now; while paused,
+        /// the search waits for play (a height-only order needs no route).</summary>
+        public bool Open(float now, bool paused, bool needsRoute = true)
+        {
+            Deadline = now + Seconds;
+            ResumeSearch = needsRoute && paused;
+            return needsRoute && !paused;
+        }
+
+        /// <summary>The wait, once play resumed after a paused press: true when the search is to be asked now (a fresh deadline).</summary>
+        public bool Resume(float now, bool paused)
+        {
+            if (!ResumeSearch || paused) return false;
+            ResumeSearch = false;
+            Deadline = now + Seconds;
+            return true;
+        }
+
+        /// <summary>Paused while waiting: the search resumes with play.</summary>
+        public void Pause() => ResumeSearch = true;
+
+        public void Asked() => AnsweredAt = 0f;
+
+        public void Answered(float now) => AnsweredAt = now;
+
+        public bool Expired(float now) => RouteWindow.Expired(now, Deadline, AnsweredAt);
+    }
+
     /// <summary>What an approved order does once its route is back (the commit).</summary>
     public enum PressOutcome
     {

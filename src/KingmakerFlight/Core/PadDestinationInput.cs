@@ -22,10 +22,18 @@ namespace KingmakerFlight.Core
             HeightSteps = 0;
         }
 
+        /// <summary>
+        /// A fresh press made with the stick centred and no height step while nothing it could approve was on screen (Codex
+        /// round 7, R7-F1: an offer older than the hold window while the route is still found again). Nothing is confirmed;
+        /// the adapter tells the player to press again. A held button (no new press), a press with an edit and a press while
+        /// a commit is pending are not this.
+        /// </summary>
+        public bool Unapproved { get; private set; }
+
         public bool Sample(float magnitude, bool held, bool up, bool down, bool confirmDown, bool shownAllowed, bool waiting)
         {
             bool stick = magnitude > DeadZone;
-            BeginsAim = Retarget = Confirm = false;
+            BeginsAim = Retarget = Confirm = Unapproved = false;
             HeightSteps = 0;
             if (!armed)
             {
@@ -45,6 +53,7 @@ namespace KingmakerFlight.Core
             Retarget = moving = stick;
             HeightSteps = up == down ? 0 : up ? 1 : -1;
             Confirm = confirmDown && shownAllowed && !stick && !up && !down;
+            Unapproved = confirmDown && !shownAllowed && !stick && !up && !down;
             return true;
         }
 

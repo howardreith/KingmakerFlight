@@ -199,6 +199,79 @@ namespace KingmakerFlight.Tests
             Assert.True(!PressFlow.Approve(PressApproves.Nothing, shown, Shown(9f)).HasValue, "pad: nothing");
         }
 
+        public static void BothAdaptersOpenAndDriveTheSameConfirmationWindow()
+        {
+            // Codex round 7, R2-F7: the stateful confirmation both adapters open (the mouse's click, the pad's confirmation) and
+            // the wait drives, with the route answer delivered on either side of the press and of the deadline.
+            foreach (bool pad in new[] { false, true })
+            {
+                string who = pad ? "pad" : "mouse";
+                // The answer to an earlier search came just before the press: the press asks again, so it does not count.
+                var window = new ConfirmationWindow();
+                window.Answered(9.99f);
+                Assert.True(window.Open(10f, false), who + ": a press while playing asks for its route at once");
+                window.Asked();
+                Assert.True(!window.Expired(10.5f), who + ": waiting 0.5 s, no answer yet: not expired");
+                window.Answered(10.6f);
+                Assert.True(!window.Expired(10.7f), who + ": answered 0.6 s after the press: decided (PressFlow.Decide)");
+                // An answer after the deadline: expired, nothing ordered.
+                var late = new ConfirmationWindow();
+                late.Open(10f, false);
+                late.Asked();
+                late.Answered(11.6f);
+                Assert.True(late.Expired(11.6f), who + ": answered 1.6 s after the press: expired");
+                Assert.True(PressFlow.Decide(late.Expired(11.6f), true, null) == PressOutcome.Expired, who + ": an expired answer orders nothing");
+                // No answer by the deadline.
+                var none = new ConfirmationWindow();
+                none.Open(10f, false);
+                none.Asked();
+                Assert.True(none.Expired(11.5f), who + ": no answer by 1.5 s: expired");
+                // A press while paused: the search waits for play, then gets a fresh 1.5 s.
+                var paused = new ConfirmationWindow();
+                Assert.True(!paused.Open(10f, true) && paused.ResumeSearch, who + ": paused: nothing asked, the search to resume");
+                Assert.True(!paused.Resume(20f, true), who + ": still paused at 20 s: still waiting");
+                Assert.True(paused.Resume(30f, false) && paused.Deadline == 31.5f, who + ": play resumed at 30 s: asked, deadline 31.5 s");
+                paused.Asked();
+                Assert.True(!paused.Expired(31f), who + ": the pause did not run the deadline out");
+                // Paused again while waiting: the search resumes with play.
+                paused.Pause();
+                Assert.True(paused.ResumeSearch, who + ": paused while waiting: resumes with play");
+            }
+            // The pad's height-only confirmation needs no route: nothing to ask, nothing to resume.
+            var vertical = new ConfirmationWindow();
+            Assert.True(!vertical.Open(10f, true, false) && !vertical.ResumeSearch, "pad, height only: no route asked or resumed");
+            // A destination order's redirect (RedirectRefusal) asks again on any change of the displayed risk, a better chance too.
+            AimApproval redirect = AimApproval.Of(PilotChecksTests.Sharp(PilotChecksTests.Fly(2, 0)));
+            string better = redirect.RedirectRefusal(PilotChecksTests.Sharp(PilotChecksTests.Fly(4, 0)), 2f, false, true, true);
+            Assert.True(PressFlow.Decide(false, true, better) == PressOutcome.AskAgain, "a redirect with a better chance shown: asked again (" + better + ")");
+            Assert.True(PressFlow.Decide(false, true, redirect.RedirectRefusal(PilotChecksTests.Sharp(PilotChecksTests.Fly(2, 0)), 2f, false, true, true)) == PressOutcome.Commit,
+                "a redirect on the same terms: one order");
+        }
+
+        public static void APadPressJustOutsideTheWindowIsAnsweredNotDropped()
+        {
+            // Codex round 7, R7-F1: a green offer, then searching frames, then a fresh centred press 0.51 s after the offer.
+            var offer = AllowedThenSearching(10.1f, 10.3f, 10.5f);
+            var pad = ArmedPad();
+            bool gate = PressDecision.Of(false, offer.Take(10.51f)) != PressApproves.Nothing;
+            pad.Sample(0f, true, false, false, true, gate, false);
+            Assert.True(!gate && !pad.Confirm && pad.Unapproved, "the press confirms nothing and is answered (press again)");
+            // Held on the next frame: no new press, no second answer.
+            pad.Sample(0f, true, false, false, false, gate, false);
+            Assert.True(!pad.Confirm && !pad.Unapproved, "a held button is not a new press: no repeated answer");
+            // Within the window it confirms as before.
+            var inTime = ArmedPad();
+            inTime.Sample(0f, true, false, false, true, PressDecision.Of(false, AllowedThenSearching(10.1f).Take(10.4f)) != PressApproves.Nothing, false);
+            Assert.True(inTime.Confirm && !inTime.Unapproved, "0.3 s after the offer: confirmed, held for the search");
+            // A press with the stick moved or a height step, or while a commit is pending, is not this.
+            var edit = ArmedPad();
+            edit.Sample(0.9f, true, false, false, true, false, false);
+            Assert.True(!edit.Unapproved, "with the stick moved (an edit): not answered as a press");
+            var pending = ArmedPad();
+            pending.Sample(0f, true, false, false, true, false, true);
+            Assert.True(!pending.Unapproved, "while a commit is pending: ignored as before");
+        }
+
         public static void ThePressKeepsItsSnapshotWhenTheSameFrameDrawsARefusalOrANewOffer()
         {
             // Codex round 3, R3-F1: the press on the second searching frame, then the route callback's explicit refusal drawn
