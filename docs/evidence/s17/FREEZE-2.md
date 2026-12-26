@@ -943,7 +943,7 @@ holds as submitted for round 4, so that its contents can be checked without publ
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
 | `SPRINT_17_HANDOFF_2026-12-24.md` | 41300 | `323aeb097f026853e091610f79c6df13b7394dc5bff4b2aca85b2da090d2612e` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
-| `SPRINT_17_PRACTICE_2026-12-25.md` | 3299 | `4cfdb6b36fbeb3e28f328481919abdc547835ec9e58644fec512a342a1b18d79` | The shorter practice sheet for `f5477ae` (43 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
+| `SPRINT_17_PRACTICE_2026-12-25.md` | 3377 | `8e86f5ec576e069a38f6b16c225830e781bfef6887bb0a38d7dfaed14893566e` | The shorter practice sheet for `f5477ae` (44 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
 
@@ -953,7 +953,7 @@ The practice sheet's checks, by title, with why each is on the sheet and whether
 | # | Check | Why it is the owner's | Action | Expected |
 |---|---|---|---|---|
 | 1 | Shift on your own wizard | item 5; fails in the lab on CotW only, where its pin hides behind the flyer | yes | yes |
-| 2 | The arch on the flyer's turn, on the Fly spell | item 9; with Wings the lab passes on both stacks, block `s17-r5a`; with the spell: not shown in `s17-r5a` and `s17-r6b`, the turn passed before the click; failed in `s17-r6a` on `d5b7fc2`, that commit's own regression, fixed in `0270fe9` | yes | yes |
+| 2 | The arch on the flyer's turn, on the Fly spell | item 9; with Wings the lab passes on both stacks, block `s17-r5a`; with the spell: passes with Call of the Wild in `s17-r7a`; on Flight alone not shown in `s17-r5a`, `s17-r6b` and `s17-r7a`, the turn passed or no route was found; failed in `s17-r6a` on `d5b7fc2`, that commit's own regression, fixed in `0270fe9` | yes | yes |
 | 3 | Reverse while moving, by pad | item 6; the click reversal passes in the lab, the pad is blocked | yes | yes |
 | 4 | A failed sharp turn, then real time | item 7; the lockout's second half is blocked in the lab | yes | yes |
 | 5 | Knocked out while airborne | the fallen wing hit is blocked in the lab | yes | yes |
@@ -962,8 +962,9 @@ The practice sheet's checks, by title, with why each is on the sheet and whether
 Revised after round 4: the sill with the pilot on, which the lab never reached on `f5477ae` and which passes on both stacks
 in `s17-r4a`, is listed apart on the sheet as "shown in the lab since this candidate" (optional for this ZIP), so the
 numbered checks are only those the lab still cannot drive. The arch turn passes in the lab with Wings on both stacks
-(`s17-r5a`), so its practice entry is scoped to the Fly spell: not shown in `s17-r5a` and `s17-r6b` (the turn passed before
-the click), failed in `s17-r6a` on `d5b7fc2` (that commit's own regression, fixed in `0270fe9`).
+(`s17-r5a`), so its practice entry is scoped to the Fly spell: it passes with Call of the Wild in `s17-r7a`; on Flight alone
+it is not shown in `s17-r5a`, `s17-r6b` and `s17-r7a` (the turn passed, or no route was found), and failed in `s17-r6a` on
+`d5b7fc2` (that commit's own regression, fixed in `0270fe9`).
 
 R50 as the handoff disposes of it, each with its reason:
 
