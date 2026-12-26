@@ -65,7 +65,8 @@ namespace KingmakerFlight.RuntimeHarness
             var row = new JObject { ["destination"] = product.DestinationControls, ["pilot"] = product.PilotEnabled,
                 ["input"] = "resolved ground clicks and delayed native callbacks" };
             bool native = sample != null;
-            bool timeout = native && sample != "inTime";
+            // R2-F7: "pending" is decided as inTime is (no deadline moved); only its click's timing differs.
+            bool timeout = native && sample != "inTime" && sample != "pending";
             record[sample ?? "reverse"] = row;
             var clip = new ClipRecorder(720, .94f);
             Select(a);
@@ -150,6 +151,27 @@ namespace KingmakerFlight.RuntimeHarness
             while (Time.realtimeSinceStartup < limit && !product.AimAllowed) { TraceMove(); yield return null; }
             TraceMove();
             row["returnAllowedAfter"] = new JObject { ["allowed"] = product.AimAllowed, ["frames"] = Time.frameCount - stillFrame, ["seconds"] = Time.realtimeSinceStartup - stillAt };
+            if (sample == "pending")
+            {
+                // R2-F7: the return clicked on a frame that draws the searching cue within 0.4 s of an allowed offer (the lost-click
+                // condition), watched for up to 1.5 s; the cues seen are recorded either way.
+                float lastAllowed = product.AimAllowed ? Time.realtimeSinceStartup : -1f, watchUntil = Time.realtimeSinceStartup + 1.5f;
+                var cues = new JArray();
+                row["cuesBeforePress"] = cues;
+                bool searching = false;
+                while (Time.realtimeSinceStartup < watchUntil && !searching)
+                {
+                    yield return null;
+                    string[] trace = product.AimTrace ?? new string[0];
+                    string last = trace.Length == 0 ? "" : trace[trace.Length - 1];
+                    if (cues.Count < 20 && (cues.Count == 0 || (string)cues[cues.Count - 1] != last)) cues.Add(last);
+                    if (product.AimAllowed) { lastAllowed = Time.realtimeSinceStartup; continue; }
+                    searching = lastAllowed > 0f && Time.realtimeSinceStartup - lastAllowed <= .4f && last.Contains("drawn neutral: finding the route");
+                }
+                row["pendingAtPress"] = searching;
+                row["sinceAllowedAtPress"] = lastAllowed > 0f ? Time.realtimeSinceStartup - lastAllowed : -1f;
+                row["heldBefore"] = (int?)product.Optional("ClicksHeldForSearch") ?? -1;
+            }
             yield return new WaitForEndOfFrame();
             ReadOrderOrigin(a, row);
             row["target"] = product.AimTarget;
@@ -266,7 +288,16 @@ namespace KingmakerFlight.RuntimeHarness
             bool ok = (bool)row["oldActive"] && (int)row["orders"] == forward + (timeout ? 0 : 1)
                 && (int)row["beforeConfirm"] == forward && (float)row["miss"] < .5f
                 && product.AimLegCount == 0 && clip.Failure == null;
-            Check("direct reversal: " + (sample ?? "Flight outbound"), ok, row);
+            if (sample == "pending")
+            {
+                row["heldDelta"] = ((int?)product.Optional("ClicksHeldForSearch") ?? -1) - (int)row["heldBefore"];
+                // R2-F7: the click made on the searching cue is held for its search and decided by the approval rule (one order,
+                // the return carried out as the inTime sample's).
+                CheckWhen((bool)row["pendingAtPress"], "a frame drawing the searching cue within 0.4 s of an allowed offer",
+                    "direct reversal: pending: a return clicked while the preview is finding its route again is held for the search and carried out, not lost",
+                    () => ok && (int)row["heldDelta"] == 1, row);
+            }
+            else Check("direct reversal: " + (sample ?? "Flight outbound"), ok, row);
             product.SetDestinationControls(false);
             if (ok) Outcome(a, "land", row, "landing");
             yield return Seconds(1f);

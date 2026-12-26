@@ -252,11 +252,25 @@ namespace KingmakerFlight.RuntimeHarness
             // S17: the switch to real time selects the whole party again (final5 run 20261224T060323Z recorded two units
             // selected, and Flight took the clicks as a group order): the flyer alone, as a player would select it.
             lockout["selectedAfterSwitch"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
-            foreach (var other in Game.Instance.UI.SelectionManager.SelectedUnits.Where(u => u != a).ToList())
-                Game.Instance.UI.SelectionManager.UnselectUnit(other);
-            Select(a);
+            // R2-F8: selected as a player does, a click on the flyer through the game's own pointer at a point where its hit test
+            // finds her; the selection manager's calls only as a labelled fallback.
+            var selectTries = new JArray();
+            lockout["selectTries"] = selectTries;
+            if (UnitUnderPointer(a, out Vector2 selectAt, selectTries))
+            {
+                lockout["select"] = "player";
+                yield return PlayerClickAt(selectAt, .2f, lockout);
+            }
+            else
+            {
+                lockout["select"] = "direct select (control): the flyer not under the game's pointer";
+                foreach (var other in Game.Instance.UI.SelectionManager.SelectedUnits.Where(u => u != a).ToList())
+                    Game.Instance.UI.SelectionManager.UnselectUnit(other);
+                Select(a);
+            }
             yield return SecondsRealtime(.3f);
             lockout["selectedForCell"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+            lockout["flyerAloneSelected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a;
             int roundsBefore = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
 
             var refused = new JObject { ["case"] = "real time: the same turn from a moving order" };

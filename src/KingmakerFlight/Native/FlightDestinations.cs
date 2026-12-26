@@ -152,8 +152,11 @@ namespace KingmakerFlight.Native
         // `dismissed`: the player's own Escape, Shift or other click ended the preview, which then stays away under a still
         // pointer even once no order is running (Pro review R19). Any other recovery (another unit's turn, a selection
         // change) keeps an order's wait as it was, so the preview still returns once that order is over (owner item 6).
-        private static void RecoverDestination(AimInput input, bool dismissed = false)
+        private static void RecoverDestination(AimInput input, bool dismissed = false, string why = null)
         {
+            // R2-F9 diagnostics (the lab): why the destination input last recovered, and whether a held gesture then had to be
+            // released (needNeutral) before it could aim again.
+            LastRecovery = (why ?? (dismissed ? "dismissed by the player" : "context changed")) + (GestureHeld(input) ? ", a gesture held" : "") + " @ frame " + Time.frameCount;
             pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
@@ -165,6 +168,9 @@ namespace KingmakerFlight.Native
             recoveryPointer = input.Pointer;
             Clear(null);
         }
+        /// <summary>Why the destination input last recovered (R2-F9; the lab).</summary>
+        internal static string LastRecovery { get; private set; }
+
         // The one headroom decision (owner item 10). A route still needs a full physical sweep.
         private static AltitudeLimits EndpointLimits(UnitEntityData unit, Vector3 ground) => HeadroomOf(unit, ground).Limits(Main.Limits);
 

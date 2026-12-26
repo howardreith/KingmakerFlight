@@ -202,6 +202,67 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, floor.Stopped, "over an uneven floor no accepted order is stopped");
         }
 
+        // The second freeze's review (Codex R2-F3): the property above skips the orders its straight sweep refuses, and the
+        // product plans those as courses (the frozen turn-based sill passes through that branch). Here each refused straight
+        // order is planned as the product plans a course under the band: the lowest cap at the caps' own stations (every
+        // ordinary step, and every fine step beside a step), less the margin; the descent made in place before the route, the
+        // route flown level at that height to the endpoint beside the sill. The course is quoted by the same sweep, judged
+        // QuoteStrictness higher, and once accepted it is rechecked in flight from wherever the flyer is.
+        private static QuoteResult PlannedCourses(int orders, int seed)
+        {
+            var random = new Random(seed);
+            var result = new QuoteResult();
+            for (int n = 0; n < orders; n++)
+            {
+                float length = 3f + (float)random.NextDouble() * 3f;
+                var f = new Floorplan { Noise = new float[(int)(length / 0.05f) + 3] };
+                for (int i = 0; i < f.Noise.Length; i++) f.Noise[i] = (float)random.NextDouble() * 0.004f;
+                f.Sill = 0.02f + (float)random.NextDouble() * 0.23f;
+                f.Width = 0.1f + (float)random.NextDouble() * 0.9f;
+                f.Left = length - (float)random.NextDouble() * 0.6f - f.Width;
+                float origin = (float)random.NextDouble() * 0.1f;
+                float from = Band - Headroom.Margin;
+                float to = Math.Min(from, Band - f.Top(length) - Headroom.Margin);
+                Func<float, float> straight = x => from + (to - from) * (x - origin) / (length - origin);
+                long ignored = 0;
+                if (Sweep(f, origin, length, straight, HeadroomSampling.QuoteStrictness, true, ref ignored)) continue;
+                // The caps at their stations, as the planner reads them.
+                float lowest = Band - f.Top(origin);
+                int steps = (int)Math.Ceiling((length - origin) / FloorSafety.Step - 1e-6);
+                float previous = origin;
+                for (int j = 1; j <= steps; j++)
+                {
+                    float x = origin + (length - origin) * j / steps;
+                    int extra = HeadroomSampling.Between(x - previous, f.Lift(previous), f.Lift(x), f.Floor(previous), f.Floor(x));
+                    for (int k = 1; k <= extra; k++) lowest = Math.Min(lowest, Band - f.Top(previous + (x - previous) * k / (extra + 1)));
+                    lowest = Math.Min(lowest, Band - f.Top(x));
+                    previous = x;
+                }
+                float low = lowest - Headroom.Margin;
+                if (low < 0.5f) continue;
+                Func<float, float> course = x => low;
+                result.Orders++;
+                long stations = 0;
+                if (!Sweep(f, origin, length, course, HeadroomSampling.QuoteStrictness, true, ref stations)) continue;
+                result.QuoteStations += stations;
+                result.Accepted++;
+                for (float p = origin + 0.02f; p < length - 0.01f; p += 0.02f)
+                {
+                    long none = 0;
+                    if (!Sweep(f, p, length, course, 0f, true, ref none)) { result.Stopped++; break; }
+                }
+            }
+            return result;
+        }
+
+        public static void NoPlannedCourseTheQuoteAcceptsIsRefusedByARecheckOfTheSameRoute()
+        {
+            QuoteResult courses = PlannedCourses(6000, 20261227);
+            Assert.True(courses.Accepted > 0, "no refused straight order was accepted as a course: the property tests nothing");
+            Assert.Equal(0, courses.Stopped, courses.Accepted + " courses accepted across a sill (of " + courses.Orders + " planned); "
+                + courses.Stopped + " stopped by a recheck in flight");
+        }
+
         public static void AsBuiltBeforeR44TheQuoteAcceptedOrdersItsRecheckThenStopped()
         {
             QuoteResult sill = LevelOrders(3000, true, true, 20261225);

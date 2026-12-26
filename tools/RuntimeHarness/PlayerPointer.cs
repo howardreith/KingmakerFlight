@@ -91,8 +91,9 @@ namespace KingmakerFlight.RuntimeHarness
             };
         }
 
-        // Hover a screen point for a while, then press and release there, as a player clicks.
-        private IEnumerator PlayerClickAt(Vector2 at, float hover, JObject row)
+        // Hover a screen point for a while, then press and release there, as a player clicks. The optional observer is called on
+        // the frame after the press ("press") and the frame after the release ("release").
+        private IEnumerator PlayerClickAt(Vector2 at, float hover, JObject row, Action<string> observe = null)
         {
             DestinationSample input = PlayerPointer();
             input.Ctrl = false;
@@ -101,9 +102,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(hover);
             row["hovered"] = PointerSees(at);
             ScriptPoint(input, at, true);
-            yield return Frames(3);
+            yield return null;
+            observe?.Invoke("press");
+            yield return Frames(2);
             ScriptPoint(input, at, false);
-            yield return Frames(3);
+            yield return null;
+            observe?.Invoke("release");
+            yield return Frames(2);
             EndScript(input);
         }
 

@@ -160,16 +160,13 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 enemy.Position = Away(far);
                 yield return Seconds(.5f);
-                yield return AttackCell(a, enemy, turn, counter, swings, moving, () => UnitClick(enemy), .3f, () =>
-                {
-                    Vector3 farther = enemy.Position - a.Position;
-                    farther.y = 0f;
-                    enemy.Position = ObstacleAnalyzer.GetNearestNode(enemy.Position + farther.normalized * 1f).clampedPosition;
-                });
+                yield return AttackCell(a, enemy, turn, counter, swings, moving, () => UnitClick(enemy), .3f, () => MoveAway(a, enemy),
+                    () => PlayerUnitClick(enemy, moving));
             }
             string movingMessage = (string)moving["message"] ?? "";
-            Check("attack moving: an enemy that moves away during the approach is followed to legal range and cast at, or the approach stops with a reason",
-                turn?.Unit == a && (float?)moving["midwayAt"] > .2f && (((int?)moving["casts"] == 1 && (float)moving["finalDistance"] <= range + .25f)
+            CheckWhen(turn?.Unit == a && (bool?)moving["targetUnderPointer"] == true, "the flyer's own turn and the enemy under the game's pointer for a player's click",
+                "attack moving: an enemy that moves away during the approach is followed to legal range and cast at, or the approach stops with a reason",
+                () => (float?)moving["midwayAt"] > .2f && (((int?)moving["casts"] == 1 && (float)moving["finalDistance"] <= range + .25f)
                     || ((int?)moving["casts"] == 0 && movingMessage.Length > 0 && movingMessage != (string)moving["messageBefore"])), moving);
 
             // 4 · No movement left: an out-of-range click moves nothing and says why; the enemy brought into range is cast at.
@@ -178,12 +175,13 @@ namespace KingmakerFlight.RuntimeHarness
             record["spent"] = spent;
             if (turn?.Unit == a)
             {
+                // R2-F6: the turn's movement spent through play (a move order beyond the turn's reach, walked or flown until the
+                // movement runs out), not written into the move-action cooldown.
+                yield return SpendThroughPlay(a, turn, right, spent);
                 enemy.Position = Away(far);
-                // The turn's movement used up (test setup: the move-action cooldown the game's remaining time reads).
-                a.CombatState.Cooldown.MoveAction += turn.GetRemainingTime();
                 spent["remaining"] = turn.GetRemainingTime();
                 yield return Seconds(.5f);
-                yield return AttackCell(a, enemy, turn, counter, swings, spent, () => UnitClick(enemy));
+                yield return AttackCell(a, enemy, turn, counter, swings, spent, () => UnitClick(enemy), playerClick: () => PlayerUnitClick(enemy, spent));
                 if ((int?)spent["casts"] == 0 && ReferenceEquals(turn, CurrentTurn))
                 {
                     var next = new JObject();
@@ -194,8 +192,9 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
             string spentMessage = (string)spent["message"] ?? "";
-            Check("attack spent: with no movement left an out-of-range enemy click moves nothing and says why; an enemy in range is then cast at once",
-                turn?.Unit == a && (int?)spent["casts"] == 0 && ((float?)spent["moved"] ?? 1f) < .1f && spentMessage.Length > 0
+            CheckWhen(turn?.Unit == a && (bool?)spent["targetUnderPointer"] == true && (float?)spent["remaining"] < .05f, "the flyer's own turn, its movement spent through play, and the enemy under the game's pointer",
+                "attack spent: with no movement left an out-of-range enemy click moves nothing and says why; an enemy in range is then cast at once",
+                () => (int?)spent["casts"] == 0 && ((float?)spent["moved"] ?? 1f) < .1f && spentMessage.Length > 0
                 && spentMessage != (string)spent["messageBefore"] && (int?)spent["next"]?["casts"] == 1, spent);
 
             // 5 · The flyer's own weapon (no default ability): approach to reach and one attack, aloft.
@@ -271,7 +270,85 @@ namespace KingmakerFlight.RuntimeHarness
                 Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
                 yield return AttackCell(a, second, turn, counter, swings, spentGround, () => UnitClick(second));
             }
-            evidence.WriteJson("attack-cells", record);
+            // R2-F6: the game's own behaviour for the two failing cases, the walker with Flight disabled and a player's click
+            // through the game's own pointer (rule 7): the enemy moving away during the approach, and no movement left after a
+            // walk that used it up. Recorded as controls for the attribution of 'attack moving' and 'attack spent'.
+            var controls = new JObject();
+            record["walkerControls"] = controls;
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            if (turn?.Unit == a && !product.OwnedAltitude(a).HasValue)
+            {
+                activationChange.Record(product.Active, false);
+                product.SetEnabled(false);
+                yield return Seconds(1f);
+                var walkerMoving = new JObject { ["case"] = "moving enemy, walker, Flight disabled" };
+                controls["moving"] = walkerMoving;
+                second.Position = Away(far);
+                yield return Seconds(.5f);
+                Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
+                yield return AttackCell(a, second, turn, counter, swings, walkerMoving, () => UnitClick(second), .3f, () => MoveAway(a, second),
+                    () => PlayerUnitClick(second, walkerMoving));
+                yield return CellsNextTurn(a, turn, t => turn = t);
+                var walkerSpent = new JObject { ["case"] = "no movement left after a walk, walker, Flight disabled" };
+                controls["spent"] = walkerSpent;
+                if (turn?.Unit == a)
+                {
+                    yield return SpendThroughPlay(a, turn, right, walkerSpent);
+                    second.Position = Away(far);
+                    walkerSpent["remaining"] = turn.GetRemainingTime();
+                    yield return Seconds(.5f);
+                    Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
+                    yield return AttackCell(a, second, turn, counter, swings, walkerSpent, () => UnitClick(second), playerClick: () => PlayerUnitClick(second, walkerSpent));
+                }
+                product.SetEnabled(activationChange.Before);
+                if (product.Active == activationChange.Before) activationChange.Settled();
+                yield return Seconds(1f);
+            }
+            else controls["notShown"] = "the caster's own turn on the ground";
+            // Not covered here: the five-foot step (a native five-foot step setup exists in DestinationScenario; its enemy click
+            // falls on a later turn), recorded as a gap for this round.
+            controls["fiveFootStep"] = "not run this round";            evidence.WriteJson("attack-cells", record);
+        }
+        // The enemy moved 1 m farther from the caster (the moving-enemy case).
+        private static void MoveAway(UnitEntityData a, UnitEntityData enemy)
+        {
+            Vector3 farther = enemy.Position - a.Position;
+            farther.y = 0f;
+            enemy.Position = ObstacleAnalyzer.GetNearestNode(enemy.Position + farther.normalized * 1f).clampedPosition;
+        }
+
+        // R2-F6: a player's click on a unit through the game's own pointer, at a point where its hit test finds that unit.
+        private IEnumerator PlayerUnitClick(UnitEntityData target, JObject row)
+        {
+            var tries = new JArray();
+            row["pointerTries"] = tries;
+            if (!UnitUnderPointer(target, out Vector2 at, tries))
+            {
+                Focus(target);
+                yield return Seconds(.4f);
+            }
+            bool under = UnitUnderPointer(target, out at, tries);
+            row["targetUnderPointer"] = under;
+            if (!under) yield break;
+            yield return PlayerClickAt(at, .4f, row);
+        }
+
+        // R2-F6: the turn's movement spent through play: a move order to a point beyond the turn's reach (the game's ground
+        // click), watched until the character stops; the movement left before and after is recorded.
+        private IEnumerator SpendThroughPlay(UnitEntityData a, TurnController turn, Vector3 right, JObject row)
+        {
+            row["remainingBeforeWalk"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
+            Vector3 beyond = GroundOf(a) - right * 30f;
+            if (Physics.Raycast(beyond + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) beyond = floor.point;
+            beyond = ObstacleAnalyzer.GetNearestNode(beyond).clampedPosition;
+            Vector3 start = a.Position;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, beyond, 0, false, false);
+            yield return Seconds(.5f);
+            for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
+                yield return Seconds(.1f);
+            yield return Seconds(.5f);
+            row["walked"] = (a.Position - start).To2D().magnitude;
+            row["remainingAfterWalk"] = turn.GetRemainingTime() * a.CurrentSpeedMps;
         }
 
         private IEnumerator CellsNextTurn(UnitEntityData a, TurnController turn, Action<TurnController> found)
@@ -287,15 +364,23 @@ namespace KingmakerFlight.RuntimeHarness
         // One click on an enemy and what follows on the flyer's turn, with `midway` done once the flyer has moved 0.2 m and
         // `midwayAfter` real seconds have passed.
         private IEnumerator AttackCell(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, AttackCounter swings, JObject row,
-            Func<bool> click, float midwayAfter = -1f, Action midway = null)
+            Func<bool> click, float midwayAfter = -1f, Action midway = null, Func<IEnumerator> playerClick = null)
         {
             int casts = counter.Casts, attacks = swings.Attacks;
+            row["flightActive"] = product.Active;
             Vector3 start = a.Position;
             float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
             row["messageBefore"] = product.PlayerMessage;
             row["startDistance"] = a.DistanceTo(enemy);
             row["approachRadius"] = a.AutoUseAbility?.GetApproachDistance(enemy);
-            row["clicked"] = click();
+            // R2-F6: a player's click through the game's own pointer where the cell asks for one (it records the target under
+            // the pointer), else the handler click.
+            if (playerClick != null)
+            {
+                yield return playerClick();
+                row["clicked"] = a.Commands.Standard != null || a.Commands.Move != null;
+            }
+            else row["clicked"] = click();
             float begun = Time.realtimeSinceStartup;
             Vector3? atMidway = null;
             while (Time.realtimeSinceStartup < begun + 12f && counter.Casts == casts && swings.Attacks == attacks && ReferenceEquals(turn, CurrentTurn))

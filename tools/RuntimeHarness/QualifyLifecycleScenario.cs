@@ -110,6 +110,8 @@ namespace KingmakerFlight.RuntimeHarness
                     Vector3 walkFrom = a.Position;
                     for (float w = 0f; w < 4f && (a.Position - walkFrom).To2D().magnitude < 1f; w += .05f) yield return Seconds(.05f);
                 }
+                // R2-F10: the stage again as the event fires (the walk's metre can take up to 4 s after the stage was reached).
+                row["stepAtFire"] = (string)product.Optional("CourseStepNow");
                 Vector3 at = a.Position;
                 row["at"] = new JArray(at.x, at.z);
                 yield return fire();
@@ -225,7 +227,9 @@ namespace KingmakerFlight.RuntimeHarness
             }
             if (foe != null && Game.Instance.Player.IsInCombat)
             {
-                product.SetPilot(true);
+                // R2-F10: the pilot cannot be switched in combat; its actual state is what makes a missing wing roll evidence.
+                fallen["pilotSwitch"] = product.SetPilot(true) ?? "ok";
+                fallen["pilot"] = product.PilotEnabled;
                 Outcome(a, "ascend", fallen, "takeoff");
                 yield return Seconds(2f);
                 fallen["airborne"] = product.OwnedAltitude(a).HasValue;
@@ -239,12 +243,12 @@ namespace KingmakerFlight.RuntimeHarness
                 product.SetPilot(pilotBefore);
                 yield return Seconds(1f);
             }
-            CheckWhen((bool?)fallen["airborne"] == true && (bool?)fallen["knockedOut"] == true,
-                "an airborne flyer in combat knocked out by the enemy's hit",
+            CheckWhen((bool?)fallen["airborne"] == true && (bool?)fallen["knockedOut"] == true && (bool?)fallen["pilot"] == true,
+                "an airborne flyer in combat with the pilot on, knocked out (alive, unconscious) by the enemy's hit",
                 "lifecycle fallen wing hit: a hit that knocks an airborne flyer out rolls no Fly check",
                 () => (int)fallen["wingChecks"] == 0, fallen);
             if (foe != null) yield return EndCombatHere(foe);
-            CheckWhen((bool?)downFight["knockedOut"] == true && (string)downFight["stepAtEvent"] == "walking",
+            CheckWhen((bool?)downFight["knockedOut"] == true && (string)downFight["stepAtEvent"] == "walking" && (string)downFight["stepAtFire"] == "walking",
                 "combat under way, the course's walk reached, and the character unconscious within 1.5 s of the enemy's hit",
                 "lifecycle unconscious in combat: a real hit that knocks the character out during the course's walk ends the course; no walk is ordered again",
                 () => (float)downFight["movedAfter"] < .3f && (int)downFight["droppedDelta"] == 1, downFight);
@@ -257,6 +261,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             int hp = a.HPLeft;
             row["hitPointsBefore"] = hp;
+            row["inCombatAtHit"] = Game.Instance.Player.IsInCombat;
             var hits = new JArray();
             row["hits"] = hits;
             float taken = 1f;
@@ -272,7 +277,10 @@ namespace KingmakerFlight.RuntimeHarness
             float limit = Time.realtimeSinceStartup + 1.5f;
             do yield return null;
             while (Time.realtimeSinceStartup < limit && a.Descriptor.State.IsConscious && a.Descriptor.State.CanMove);
-            row["knockedOut"] = !a.Descriptor.State.IsConscious || !a.Descriptor.State.CanMove;
+            // R2-F10: knocked out means alive, unconscious, in combat, by damage actually taken (not any loss of movement, not death).
+            int takenTotal = hp - a.HPLeft;
+            row["damageTaken"] = takenTotal;
+            row["knockedOut"] = !a.Descriptor.State.IsDead && !a.Descriptor.State.IsConscious && Game.Instance.Player.IsInCombat && takenTotal > 0;
             row["conscious"] = a.Descriptor.State.IsConscious;
             row["hitPoints"] = a.HPLeft;
             row["dead"] = a.Descriptor.State.IsDead;

@@ -50,6 +50,30 @@ namespace KingmakerFlight.Native
         // and the two disagreed over the same point. The body's own clearance is the capsule sweep's (Obstructed).
         private static float ContactFrom(Vector3 floor) => floor.y + Main.Limits.Minimum + 2f;
 
+        // The second freeze's review (Codex R2-F1): support sampling and placement prediction are two questions. ContactFrom
+        // answers the first (the floor and its lift, from one origin for every check, R32). The second is where the game's own
+        // movement will put the character: its placement ray starts 2 m above the raised body (FloorGuard leaves that
+        // calculation native), so a surface above the swept capsule but below that origin, a thin beam or an upper floor's
+        // edge, would become the character's new floor. d2633d7 moved every contact ray to the low origin and dropped that
+        // prediction; it is restored here, before travel is accepted (Route) and before a shifted write (Shift). A refusal
+        // reads as Rebase: the move would leave the floor it is over.
+        private static string Placement(Vector3 floor, float origin)
+        {
+            if (!Physics.Raycast(new Vector3(floor.x, origin, floor.z), Vector3.down, out RaycastHit ray, 100f, Ground)) return FloorSafety.Missing;
+            return FloorSafety.Support(floor.y, floor.y, ray.point.y, 0f);
+        }
+
+        // The highest altitude above the support at which the placement ray from 2 m over the body still meets this floor first
+        // (the planner's share of the same prediction, so the caps and the sweep agree): the lowest placement-mask surface over
+        // the point, less the 2 m origin.
+        private static float PlacementCap(RaycastHit low, float lift, float limit)
+        {
+            float bottom = low.point.y + lift + 0.3f;
+            if (!Physics.Raycast(new Vector3(low.point.x, bottom, low.point.z), Vector3.up, out RaycastHit above, limit + 2.5f, Ground))
+                return float.PositiveInfinity;
+            return bottom + above.distance - (low.point.y + lift) - 2f;
+        }
+
         private static bool Obstacle(Collider c) => c != null && c.GetComponentInParent<UnitEntityView>() == null;
 
         private static bool Obstructed(Vector3 previous, Vector3 feet, float radius, float height)
@@ -359,8 +383,12 @@ namespace KingmakerFlight.Native
                     if (Obstacle(sweep[h].collider)) overhead = Mathf.Min(overhead, sweep[h].distance);
             }
             float physical = float.IsPositiveInfinity(overhead) ? limits.Maximum : bottom + overhead - (low.point.y + lift) - height;
+            // R2-F1: the placement prediction binds like a solid surface (the character would be carried onto it).
+            float placement = PlacementCap(low, lift, limits.Maximum);
+            if (placement < physical) physical = placement;
             overheadBinds = physical < air && physical < limits.Maximum;
             why = "air " + air.ToString("0.00") + " " + binding + " physical " + physical.ToString("0.00") + " lift " + lift.ToString("0.00")
+                + (float.IsPositiveInfinity(placement) ? "" : " placement " + placement.ToString("0.00"))
                 + " at " + low.point.x.ToString("0.00") + " " + low.point.y.ToString("0.00") + " " + low.point.z.ToString("0.00");
             return Mathf.Min(air, physical) - Headroom.Margin;
         }
@@ -406,6 +434,10 @@ namespace KingmakerFlight.Native
                     Vector3 floor = sample.point;
                     LastSweepStations++;
                     if (contact != null) return contact;
+                    // R2-F1: the game's placement ray from 2 m over the body (as before d2633d7: the higher of the previous
+                    // station and this body, plus 2 m) must meet this floor first.
+                    string placed = Placement(floor, Mathf.Max(previous.y, floor.y + altitude + strictness) + 2f);
+                    if (placed != null) return placed;
                     Vector3 feet = floor + Vector3.up * (altitude + lift + strictness);
                     if (Obstructed(previous, feet, radius, height)) return FloorSafety.Blocked;
                     AirColumn next = Column(sample, feet.y + height, radius, ref names);
@@ -516,7 +548,7 @@ namespace KingmakerFlight.Native
             UnitEntityData unit = body.Unit;
             Vector3 here = unit.View.transform.position;
             if (!body.Support.HasValue || !Low(here + shift, body.Support.Value, out RaycastHit hit)) return FloorSafety.Missing;
-            string refusal = Contact(hit.point, ContactFrom(hit.point), out float lift);
+            string refusal = Contact(hit.point, ContactFrom(hit.point), out float lift) ?? Placement(hit.point, here.y + shift.y + 2f);
             if (refusal != null) return refusal;
             float radius = unit.Corpulence;
             float height = Mathf.Max(radius * 2f, 1.8f * unit.View.GetSizeScale());

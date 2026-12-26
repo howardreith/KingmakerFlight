@@ -263,3 +263,11 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   height and the cap there (`FloorProbe.LastRefusal`). Refused rechecks are counted for the lab (`RecheckRefusals`).
   Every support check (the caps, the route sweep and the check of each native step) casts its contact ray from the same
   height over the floor point: the minimum hover plus 2 m (R32). The body's own clearance is the capsule sweep's.
+- **Support sampling and placement prediction are separate (second freeze review, R2-F1).** Support sampling reads the
+  floor and its lift, from one low origin for every check (above). Placement prediction asks where the game's own
+  movement will put the character. Its placement ray starts 2 m above the raised body, so a surface above the swept
+  capsule but below that origin (a thin beam, an upper floor's edge) would become the new floor. The route sweep refuses
+  a station where that ray meets anything before the floor (from the higher of the previous station and the body, plus
+  2 m), and so does the check of each shifted write. The caps include the same limit: the lowest placement-mask surface
+  over the point, less 2 m, binds like a solid surface. `d2633d7` had dropped the prediction with the contact origins;
+  it is restored.

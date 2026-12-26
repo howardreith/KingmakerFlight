@@ -314,6 +314,8 @@ namespace KingmakerFlight.RuntimeHarness
                 target.y = FloorAt(target, GroundOf(a).y);
                 var ground = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
                 ground.OnClick(null, target, 0, false, false);
+                yield return null;
+                var firstMove = a.Commands.Move;
                 for (float w = 0f; w < 6f && (int?)product.Optional("NativePassageLandings") == landings && (int?)product.Optional("NativePassageDescents") == descents; w += .05f)
                     yield return Seconds(.05f);
                 heldSecond["firstHeld"] = new JObject
@@ -326,10 +328,15 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.1f);
                 Game.Instance.UI.SelectionManager.Stop();
                 yield return Seconds(1.5f);
-                heldSecond["afterStop"] = new JObject { ["airborne"] = product.OwnedAltitude(a).HasValue, ["rest"] = (GroundOf(a) - target).To2D().magnitude, ["message"] = product.PlayerMessage };
+                // R2-F10: the Stop interrupted the first move short of its point.
+                heldSecond["afterStop"] = new JObject { ["airborne"] = product.OwnedAltitude(a).HasValue, ["rest"] = (GroundOf(a) - target).To2D().magnitude, ["message"] = product.PlayerMessage,
+                    ["firstMoveFinished"] = firstMove == null || firstMove.IsFinished, ["firstMoveResult"] = firstMove == null ? null : (JToken)firstMove.Result.ToString() };
                 landings = (int?)product.Optional("NativePassageLandings") ?? 0;
                 descents = (int?)product.Optional("NativePassageDescents") ?? 0;
                 ground.OnClick(null, target, 0, false, false);
+                yield return null;
+                var secondMove = a.Commands.Move;
+                heldSecond["secondDistinct"] = secondMove != null && !ReferenceEquals(secondMove, firstMove);
                 for (float w = 0f; w < 14f && (GroundOf(a) - target).To2D().magnitude > .6f; w += .1f) yield return Seconds(.1f);
                 yield return Seconds(.5f);
                 heldSecond["second"] = new JObject
@@ -344,10 +351,13 @@ namespace KingmakerFlight.RuntimeHarness
                 product.SetDestinationControls(destinations);
             }
             JObject firstHeld = heldSecond["firstHeld"] as JObject;
-            CheckWhen(firstHeld != null && (int)firstHeld["landings"] + (int)firstHeld["descents"] > 0,
-                "the game's own move held for the low doorway (a landing or descent for it)",
+            // R2-F10: a held landing (not a descent), a Stop that left her short of the point with the first move ended, and a
+            // second move of its own that made progress.
+            JObject afterStop = heldSecond["afterStop"] as JObject;
+            CheckWhen(firstHeld != null && (int)firstHeld["landings"] > 0 && afterStop != null && (float)afterStop["rest"] > 1f && (bool)afterStop["firstMoveFinished"],
+                "the game's own move held for a landing before the low doorway, and the game's Stop during it leaving her short of the point",
                 "passage held second click: after the game's Stop during a held passage, a second click to the same point is a move of its own and is carried out",
-                () => (float)heldSecond["second"]["rest"] < 1f, heldSecond);
+                () => (bool?)heldSecond["secondDistinct"] == true && (float)heldSecond["second"]["rest"] < 1f && (float)heldSecond["second"]["rest"] < (float)afterStop["rest"] - .5f, heldSecond);
             evidence.WriteJson("passage-turn", record);
         }
 

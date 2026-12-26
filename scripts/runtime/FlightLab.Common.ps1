@@ -6030,6 +6030,12 @@ $script:RequiredChecks = @{
         'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
         'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious in combat:' = 1; 'lifecycle fallen wing hit:' = 1
     }
+    's17-placement-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'placement setup:' = 1; 'placement high:' = 1; 'placement control:' = 1
+    }
     's17-disable-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

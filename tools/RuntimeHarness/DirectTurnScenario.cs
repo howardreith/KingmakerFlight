@@ -177,7 +177,7 @@ namespace KingmakerFlight.RuntimeHarness
                         if (!spell && !pilot && LandedState(a))
                         {
                             yield return VerticalReversals(a, reversal, input, record, clip);
-                            foreach (string sample in new[] { "inTime", "late", "untaken" })
+                            foreach (string sample in new[] { "inTime", "late", "untaken", "pending" })
                             {
                                 var prior = CurrentTurn;
                                 if (prior?.Unit != a || !LandedState(a)) break;

@@ -509,7 +509,12 @@ namespace KingmakerFlight.Native
             bool cross = OffFloor && IsOwnList(padUnit, commands);
             if (!click && !explicitPreview && !cross && legs.Count == 0 && !confirmed) return;
             if (cross || (explicitPreview && waiting.Pad)) EndPadAim();
-            else if (explicitPreview) RecoverDestination(Peek());
+            // R2-F9 (the R36 class, as height changes and courses): the party AI's own decision on an idle flyer is not the
+            // player's newer order, so it does not recover the destination input. Before, a real-time AI command during a Ctrl
+            // edit cleared the aim and, the Ctrl still held, the edit waited for its release (the pace example's lost climb).
+            else if (explicitPreview && HeightChangeEnds.EndsByCommand(command?.AiAction != null))
+                RecoverDestination(Peek(), why: "another command on the flyer: " + (command?.GetType().Name ?? what));
+            else if (explicitPreview) AiCommandsKeptPreview++;
             // The confirmation of that character's order ends with it, here and not a frame later, also when the order
             // was a height change already complete (nothing else of it is left to end).
             if (confirmed) ClearOrderMarker(AimPreview.MarkerStopped(what));
@@ -1126,6 +1131,9 @@ namespace KingmakerFlight.Native
                 else RequestNewRoute();
             }
         }
+
+        /// <summary>Party AI commands on a flyer that left its explicit preview in place (R2-F9; the lab).</summary>
+        public static int AiCommandsKeptPreview { get; private set; }
 
         /// <summary>Clicks held for a route search with the price last shown (R46; the lab).</summary>
         public static int ClicksHeldForSearch { get; private set; }

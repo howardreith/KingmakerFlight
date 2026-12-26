@@ -574,6 +574,9 @@ namespace KingmakerFlight.RuntimeHarness
                 turnRow["directlyControllable"] = a.IsDirectlyControllable;
                 turnRow["pausedAtSelect"] = Game.Instance.IsPaused;
                 turnRow["selectedAtClick"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+            // R2-F8: who is selected and whose turn it is at the click (any one selected unit, Baron included, was accepted).
+            turnRow["flyerAloneSelected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a;
+            turnRow["flyerTurnAtClick"] = turn?.Unit == a && ReferenceEquals(CurrentTurn, turn);
                 turnRow["selectedName"] = string.Join(",", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName + (u == a ? " (the flyer)" : "")).ToArray());
                 turnRow["heldAtClick"] = product.OwnedAltitude(a);
                 turnRow["eventsBeforeClick"] = new JArray(((string[])product.RecentEvents() ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
@@ -631,7 +634,7 @@ namespace KingmakerFlight.RuntimeHarness
             var underTurn = turnHeights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();
             turnRow["underArchMax"] = underTurn.Count == 0 ? (JToken)null : underTurn.Max();
             float quotedTurn = (float?)turnRow["quoted"] ?? -1f, spentTurn = (float?)turnRow["spent"] ?? -1f;
-            CheckWhen(!ownTurn || (int?)turnRow["selectedAtClick"] == 1, "the flyer alone selected at the click",
+            CheckWhen(ownTurn && (bool?)turnRow["flyerAloneSelected"] == true && (bool?)turnRow["flyerTurnAtClick"] == true, "the flyer's own turn and the flyer alone selected at the click",
                 "indoor arch turn: on the flyer's turn a high level order back across the arch descends before it, passes low, arrives and is charged what it was quoted", () =>
                 ownTurn && (int?)turnRow["committed"] == 1 && ((float?)turnRow["rest"] ?? 9f) < .6f && underTurn.Count > 0 && underTurn.Max() < 2.4f
                 && quotedTurn > 0f && Math.Abs(spentTurn - quotedTurn) <= .35f, turnRow);

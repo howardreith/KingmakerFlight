@@ -453,6 +453,8 @@ namespace KingmakerFlight.RuntimeHarness
                 input.Ctrl = true;
                 yield return Frames(3);
                 row["gatesUnderCtrl"] = (string)product.Optional("MouseGates");
+                row["lastRecoveryUnderCtrl"] = (string)product.Optional("LastRecovery");
+                row["aiCommandsKeptPreview"] = (int?)product.Optional("AiCommandsKeptPreview");
                 float pixels = (5f + 60f * rise) * Screen.height / 1080f;
                 // s17-h7: in 4 of 7 runs the Ctrl pin was gone by the release (no target change) and the click started a new aim
                 // 7 m away. The aim each frame under Ctrl and just after: its target, plan, point and the flyer's distance to it.

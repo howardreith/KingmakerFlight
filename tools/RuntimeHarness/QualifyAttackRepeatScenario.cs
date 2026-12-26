@@ -371,7 +371,9 @@ namespace KingmakerFlight.RuntimeHarness
                     yield break;
                 }
                 row["targetUnderPointer"] = true;
-                yield return PlayerClickAt(at, .6f, row);
+                // R2-F5: the approach as the game holds it on the press frame and on the release frame (atClick, read after the
+                // release, came three frames late).
+                yield return PlayerClickAt(at, .6f, row, stage => row[stage == "press" ? "atPress" : "atRelease"] = ApproachRecord(a, enemy));
                 row["clicked"] = a.Commands.Standard != null || a.Commands.Move != null;
             }
             else
@@ -408,7 +410,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["endRise"] = enemy.Position.y - a.Position.y;
             row["endAltitude"] = product.OwnedAltitude(a);
             row["endFlat"] = (a.Position - enemy.Position).To2D().magnitude;
-            row["end3d"] = Vector3.Distance(a.Position + Vector3.up * (product.OwnedAltitude(a) ?? 0f), enemy.Position);
+            // R2-F5: the entity position already includes the carrier height; the 3D distance is between the two positions once.
+            row["end3d"] = Vector3.Distance(a.Position, enemy.Position);
             row["spentMove"] = (before - turn.GetRemainingTime()) * speed;
             row["standardAfter"] = a.HasStandardAction();
             row["heightAfter"] = product.OwnedAltitude(a);
