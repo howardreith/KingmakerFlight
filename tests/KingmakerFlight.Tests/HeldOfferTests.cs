@@ -100,6 +100,42 @@ namespace KingmakerFlight.Tests
             Assert.True(!pad.Confirm, "a press while the held click waits for its search does not renew it");
         }
 
+        // A level order shown at 5 m on its terms (speed, source, flight, turn).
+        private static AimQuote Shown(float cost) =>
+            new AimQuote { FromHeight = 1.5f, ToHeight = 1.5f, Sequence = AimSequence.MoveOnly, Charged = true, CostMetres = cost, Terms = "3.048|Wings|7|12" };
+
+        public static void AHeldPressIsDecidedByTheApprovalRuleOnTheTermsItSaw()
+        {
+            // Codex round 3, R2-F7: the pieces the native click uses, in its order: the press on the second searching frame takes
+            // its snapshot and approves the offer last rendered; the search's answer is then judged against that approval. The
+            // native adapter (FlightAim) runs the same calls; these drive every outcome the review names without the game.
+            var offer = AllowedThenSearching(10.016f, 10.033f);
+            float? at = offer.Take(10.04f);
+            Assert.True(at == 10f, "the press on the second searching frame approves the offer rendered at 10.0");
+            AimApproval approval = AimApproval.Of(Shown(5f));
+            // The search answers after the press, then the frame draws it (the callback's draw cannot change the approval).
+            offer.Rendered(RenderedCue.Allowed, 10.06f);
+            Assert.Null(approval.Refusal(Shown(5f), 1.5f, false), "the same price: carried out on the one press");
+            Assert.Null(approval.Refusal(Shown(4.8f), 1.5f, false), "a better price: carried out on the one press");
+            Assert.True(approval.Refusal(Shown(5.3f), 1.5f, false) != null, "a dearer price: asked again, nothing done on the press");
+            AimQuote otherTerms = Shown(5f);
+            otherTerms.Terms = "2.032|Wings|7|12";
+            Assert.Equal(AimApproval.TermsChanged, approval.Refusal(otherTerms, 1.5f, false), "a changed speed (or source, or turn): not carried out");
+            Assert.Equal(AimApproval.HeightInstructed, approval.Refusal(Shown(5f), 1.5f, true), "a height key after the press (an edit): the newer instruction stands");
+            Assert.Equal(AimApproval.HeightChanged, approval.Refusal(Shown(5f), 1.2f, false), "the flyer no longer at the approved height");
+            // The search that does not answer by the press's deadline (1.5 s) ends it: nothing is judged or spent.
+            Assert.True(RouteWindow.Expired(11.6f, 11.54f, 0f) && RouteWindow.Expired(11.5f, 11.54f, 11.55f), "past the deadline, or answered after it: expired");
+            Assert.True(!RouteWindow.Expired(11.5f, 11.54f, 11.52f), "answered before the deadline: decided");
+            // A refusal rendered in the frame of the press (the callback's explicit refusal): the press keeps its snapshot, and it
+            // is the approval rule, not an exception, that decides the order.
+            var refused = AllowedThenSearching(10.016f, 10.033f);
+            float? kept = refused.Take(10.04f);
+            refused.Rendered(RenderedCue.Other, 10.04f);
+            Assert.True(kept == 10f && refused.Take(10.05f) == null, "the press holds; a later press approves nothing");
+            // Outside the window, or with an allowed offer on screen, there is no hold: the press is an ordinary click.
+            Assert.True(AllowedThenSearching(10.2f).Take(10.6f) == null, "0.6 s after the offer: an ordinary click, asked again");
+        }
+
         public static void ThePressKeepsItsSnapshotWhenTheSameFrameDrawsARefusalOrANewOffer()
         {
             // Codex round 3, R3-F1: the press on the second searching frame, then the route callback's explicit refusal drawn

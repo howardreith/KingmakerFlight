@@ -148,7 +148,7 @@ namespace KingmakerFlight.Tests
 
         private sealed class QuoteResult
         {
-            public int Orders, Accepted, Stopped;
+            public int Orders, Accepted, Stopped, ClimbingBack;
             public long QuoteStations;
         }
 
@@ -202,13 +202,14 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, floor.Stopped, "over an uneven floor no accepted order is stopped");
         }
 
-        // The second freeze's review (Codex R2-F3): the property above skips the orders its straight sweep refuses, and the
-        // product plans those as courses (the frozen turn-based sill passes through that branch). Here each refused straight
-        // order is planned as the product plans a course under the band: the lowest cap at the caps' own stations (every
-        // ordinary step, and every fine step beside a step), less the margin; the descent made in place before the route, the
-        // route flown level at that height to the endpoint beside the sill. The course is quoted by the same sweep, judged
-        // QuoteStrictness higher, and once accepted it is rechecked in flight from wherever the flyer is.
-        private static QuoteResult PlannedCourses(int orders, int seed)
+        // The second freeze's review (Codex R2-F3), then round 3: the property above skips the orders its straight sweep refuses,
+        // and the product plans those as courses. Each refused straight order is planned by the production planner
+        // (CoursePlanner.Plan, with the caps at the caps' own stations: every ordinary step, and every fine step beside a step,
+        // less the margin), and flown as its stages say: a descent in place, each flight reaching its height by its ReachBy and
+        // level after it, a climb back where the plan has one. The course is quoted by the same sweep, judged QuoteStrictness
+        // higher, and once accepted it is rechecked in flight from wherever the flyer is. A step near the end (the endpoint
+        // beside it) and a step part way along (an ordinary uneven floor rising and falling again) are both drawn.
+        private static QuoteResult PlannedCourses(int orders, int seed, bool nearEnd)
         {
             var random = new Random(seed);
             var result = new QuoteResult();
@@ -219,29 +220,34 @@ namespace KingmakerFlight.Tests
                 for (int i = 0; i < f.Noise.Length; i++) f.Noise[i] = (float)random.NextDouble() * 0.004f;
                 f.Sill = 0.02f + (float)random.NextDouble() * 0.23f;
                 f.Width = 0.1f + (float)random.NextDouble() * 0.9f;
-                f.Left = length - (float)random.NextDouble() * 0.6f - f.Width;
+                f.Left = nearEnd ? length - (float)random.NextDouble() * 0.6f - f.Width : 0.8f + (float)random.NextDouble() * (length - 2.2f - f.Width);
                 float origin = (float)random.NextDouble() * 0.1f;
                 float from = Band - Headroom.Margin;
                 float to = Math.Min(from, Band - f.Top(length) - Headroom.Margin);
                 Func<float, float> straight = x => from + (to - from) * (x - origin) / (length - origin);
                 long ignored = 0;
                 if (Sweep(f, origin, length, straight, HeadroomSampling.QuoteStrictness, true, ref ignored)) continue;
-                // The caps at their stations, as the planner reads them.
-                float lowest = Band - f.Top(origin);
+                // The caps at their stations, as the planner reads them (along the route from its start).
+                var caps = new List<HeadroomSample> { new HeadroomSample(0f, Band - f.Top(origin) - Headroom.Margin) };
                 int steps = (int)Math.Ceiling((length - origin) / FloorSafety.Step - 1e-6);
                 float previous = origin;
                 for (int j = 1; j <= steps; j++)
                 {
                     float x = origin + (length - origin) * j / steps;
                     int extra = HeadroomSampling.Between(x - previous, f.Lift(previous), f.Lift(x), f.Floor(previous), f.Floor(x));
-                    for (int k = 1; k <= extra; k++) lowest = Math.Min(lowest, Band - f.Top(previous + (x - previous) * k / (extra + 1)));
-                    lowest = Math.Min(lowest, Band - f.Top(x));
+                    for (int k = 1; k <= extra; k++)
+                    {
+                        float fine = previous + (x - previous) * k / (extra + 1);
+                        caps.Add(new HeadroomSample(fine - origin, Band - f.Top(fine) - Headroom.Margin));
+                    }
+                    caps.Add(new HeadroomSample(x - origin, Band - f.Top(x) - Headroom.Margin));
                     previous = x;
                 }
-                float low = lowest - Headroom.Margin;
-                if (low < 0.5f) continue;
-                Func<float, float> course = x => low;
+                CoursePlan plan = CoursePlanner.Plan(from, to, 0.5f, caps, length - origin);
+                if (plan.Refusal != null || plan.Lands || plan.Unchanged) continue;
+                Func<float, float> course = x => FlownHeight(plan, from, x - origin);
                 result.Orders++;
+                if (plan.ClimbsBack) result.ClimbingBack++;
                 long stations = 0;
                 if (!Sweep(f, origin, length, course, HeadroomSampling.QuoteStrictness, true, ref stations)) continue;
                 result.QuoteStations += stations;
@@ -255,12 +261,34 @@ namespace KingmakerFlight.Tests
             return result;
         }
 
+        // The height a course's stages give at `along` (from the route's start): a descent in place sets the height before the
+        // route; a flight goes from its starting height to its end height by ReachBy metres into the stage, then level.
+        private static float FlownHeight(CoursePlan plan, float start, float along)
+        {
+            float height = start;
+            foreach (CourseStage stage in plan.Stages)
+            {
+                if (stage.Step == CourseStep.DescendInPlace) { height = stage.ToHeight; continue; }
+                if (stage.Step != CourseStep.Fly) continue;
+                if (along < stage.FromAlong) return height;
+                float into = along - stage.FromAlong, by = Math.Max(1e-4f, Math.Min(stage.ReachBy, stage.Metres));
+                height = into >= by ? stage.ToHeight : stage.FromHeight + (stage.ToHeight - stage.FromHeight) * into / by;
+                if (along <= stage.ToAlong) return height;
+                height = stage.ToHeight;
+            }
+            return height;
+        }
+
         public static void NoPlannedCourseTheQuoteAcceptsIsRefusedByARecheckOfTheSameRoute()
         {
-            QuoteResult courses = PlannedCourses(6000, 20261227);
-            Assert.True(courses.Accepted > 0, "no refused straight order was accepted as a course: the property tests nothing");
-            Assert.Equal(0, courses.Stopped, courses.Accepted + " courses accepted across a sill (of " + courses.Orders + " planned); "
-                + courses.Stopped + " stopped by a recheck in flight");
+            QuoteResult nearEnd = PlannedCourses(6000, 20261227, true);
+            Assert.True(nearEnd.Accepted > 0, "no refused straight order was accepted as a course: the property tests nothing");
+            Assert.Equal(0, nearEnd.Stopped, nearEnd.Accepted + " planner courses accepted beside a step at the end (of " + nearEnd.Orders + " planned); "
+                + nearEnd.Stopped + " stopped by a recheck in flight");
+            QuoteResult partWay = PlannedCourses(6000, 20261228, false);
+            Assert.True(partWay.Accepted > 0 && partWay.ClimbingBack > 0, "no course over a step part way along, or none climbing back after it ("
+                + partWay.Accepted + " accepted, " + partWay.ClimbingBack + " climbing back)");
+            Assert.Equal(0, partWay.Stopped, partWay.Accepted + " planner courses accepted over a step part way along; " + partWay.Stopped + " stopped by a recheck in flight");
         }
 
         public static void AsBuiltBeforeR44TheQuoteAcceptedOrdersItsRecheckThenStopped()
