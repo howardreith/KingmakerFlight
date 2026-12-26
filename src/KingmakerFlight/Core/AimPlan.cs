@@ -425,7 +425,6 @@ namespace KingmakerFlight.Core
         /// </summary>
         public string ShownRefusal;
 
-        /// <summary>The approval a click gives: the quote as it was shown, from the height the flyer then had.</summary>
         /// <summary>
         /// How long after an allowed price was last on screen a click made while the preview is finding its route again still
         /// approves that price (seconds; Pro review R46). The click is held for its search, and the order then follows the
@@ -438,6 +437,7 @@ namespace KingmakerFlight.Core
         public static bool HoldsForSearch(bool routePending, float? allowedShownAt, float clickAt) =>
             routePending && allowedShownAt.HasValue && clickAt >= allowedShownAt.Value && clickAt - allowedShownAt.Value <= HeldClickWindow;
 
+        /// <summary>The approval a click gives: the quote as it was shown, from the height the flyer then had.</summary>
         public static AimApproval Of(AimQuote shown) => new AimApproval
         {
             FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
