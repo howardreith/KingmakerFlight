@@ -133,8 +133,10 @@ namespace KingmakerFlight.Native
             Vector2 right = player.GetAxis2D((int)RewiredActionType.RightStickX, (int)RewiredActionType.RightStickY);
             bool held = Held(RewiredActionType.DPadUp) || Held(RewiredActionType.DPadDown) || Held(RewiredActionType.Confirm)
                 || Held(RewiredActionType.Decline) || Held(RewiredActionType.Func02);
+            // A press confirms what was last rendered: an allowed offer, or the searching cue within the held-click window of one
+            // (the same question the mouse's click asks; the second freeze's review, finding 1: the press was dropped here).
             if (!pad.Sample(left.magnitude, held, Down(RewiredActionType.DPadUp), Down(RewiredActionType.DPadDown),
-                Down(RewiredActionType.Confirm), aim != null && aim.QuoteShown && aim.Quote.Allowed, CommitPending)) return false;
+                Down(RewiredActionType.Confirm), aim != null && (aim.QuoteShown && aim.Quote.Allowed || HoldEligible(aim)), CommitPending)) return false;
 
             bool back = Down(RewiredActionType.Decline);
             if (pad.Back(back, PadPlan, left.magnitude))
@@ -191,6 +193,7 @@ namespace KingmakerFlight.Native
                 plan.Nudge(height, nudge, EndpointLimits(flyer, plan.OverFlyer || aim.VerticalOnly ? flyer.Position - Vector3.up * height : aim.Ground));
                 aim.Search.Motion(Time.unscaledTime);
                 aim.QuoteShown = false;
+                aim.Offer.Edited();
             }
             if (aim == null) return false;
             Vector3 foot = flyer.Position - Vector3.up * height;

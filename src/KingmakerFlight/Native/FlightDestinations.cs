@@ -405,7 +405,11 @@ namespace KingmakerFlight.Native
                 aim.Search.Motion(Time.unscaledTime);
                 aim.Pointer = input.Pointer;
             }
-            if (changedHeight) aim.QuoteShown = false;
+            if (changedHeight)
+            {
+                aim.QuoteShown = false;
+                aim.Offer.Edited();
+            }
             aim.Target = target;
             aim.Offset = plan.Offset;
             if (DestinationMode && input.EnterDown && plan.Explicit)

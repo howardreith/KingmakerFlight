@@ -193,18 +193,14 @@ namespace KingmakerFlight.RuntimeHarness
         // Pro review R20: a level order at the indoor limit across a sill or ramp (the floor rising 2 to 10 cm on the way) reaches
         // its destination; it may finish a few centimetres lower (the climb back stays 5 cm under the caps). The flyer is
         // raised to the limit with the climb key; the floor is searched within 6 m for such a rise along a clear line.
-        private IEnumerator PlaytestSill(UnitEntityData a, DestinationSample input, TurnController turn, JObject row, bool pilotForOrder = false)
+        // The climb key pressed until it is refused (at the indoor limit, or by a check), from a takeoff if grounded.
+        private IEnumerator ClimbToLimit(UnitEntityData a, JArray climbs)
         {
-            // R44: with the pilot on, the climb to the limit is a DC 20 vertical check the test flyer cannot make; it is made as
-            // setup with the pilot off, and the level order itself with the pilot on.
-            if (pilotForOrder) product.SetPilot(false);
             if (!product.OwnedAltitude(a).HasValue)
             {
                 var up = Outcome(a, "ascend");
                 for (float w = 0f; w < 4f && up.Accepted && !ReachedStep(a, .5f); w += .1f) yield return Seconds(.1f);
             }
-            var climbs = new JArray();
-            row["climb"] = climbs;
             for (int press = 0, early = 0; press < 8; press++)
             {
                 var step = Outcome(a, "ascend");
@@ -215,13 +211,18 @@ namespace KingmakerFlight.RuntimeHarness
                 if (step != null && !step.Accepted && (step.Refusal ?? "").Contains("safe height") && early++ < 3) continue;
                 if (step == null || !step.Accepted) break;
             }
+        }
+
+        // The level order across a sill from where the flyer hovers. With climb false the flyer is already at the limit (the
+        // pilot-on cell reaches it out of combat: the second freeze's review, finding 3), and only the height is read.
+        private IEnumerator PlaytestSill(UnitEntityData a, DestinationSample input, TurnController turn, JObject row, bool climb = true)
+        {
+            var climbs = new JArray();
+            row["climb"] = climbs;
+            if (climb) yield return ClimbToLimit(a, climbs);
             float cap = product.OwnedAltitude(a) ?? -1f;
             row["cap"] = cap;
-            if (pilotForOrder)
-            {
-                product.SetPilot(true);
-                row["pilotForOrder"] = true;
-            }
+            row["pilot"] = product.PilotEnabled;
             Vector3 from = GroundOf(a);
             Vector3? end = null;
             float bestRise = 0f;

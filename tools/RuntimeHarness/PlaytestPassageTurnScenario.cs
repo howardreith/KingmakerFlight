@@ -231,15 +231,48 @@ namespace KingmakerFlight.RuntimeHarness
             }
             else
             {
-                // R44: with the pilot on, the same level order at the limit (the climb to it made as setup with the pilot off).
-                TurnController sillTurn = null;
-                yield return PassageOwnTurn(a, enemy, common, turn, t => { turn = t; sillTurn = t; });
+                // R44 with the pilot on. The second freeze's review, finding 3: the cell asked to turn the pilot off for the climb,
+                // which Flight refuses in combat and while anyone is airborne, and recorded the height it reached as the limit.
+                // Now the pilot stays on throughout. In combat the climb to the limit is a DC 20 vertical check this flyer cannot
+                // make, so the height is reached lawfully out of combat: the fight is ended, the flyer climbs to the indoor limit
+                // where it is, and a new fight starts. Before the order the pilot's actual state, the limit, the height, the
+                // acting turn and the movement are read; a missing prerequisite is not shown.
                 var sill = new JObject();
                 record["sill"] = sill;
-                sill["ownTurn"] = sillTurn != null && sillTurn.Unit == a && ReferenceEquals(CurrentTurn, sillTurn);
-                if ((bool)sill["ownTurn"]) yield return PlaytestSill(a, input, sillTurn, sill, true);
-                CheckWhen((bool)sill["ownTurn"] && (bool?)sill["found"] == true, "the flyer's own turn and a sill line found from where it stands",
-                    PassageSillName, () => ((float?)sill["cap"] ?? 0f) > 1f && SillCrossed(sill), sill);
+                yield return EndCombatHere(enemy);
+                sill["combatEnded"] = !Game.Instance.Player.IsInCombat;
+                var setupClimbs = new JArray();
+                sill["setupClimb"] = setupClimbs;
+                yield return ClimbToLimit(a, setupClimbs);
+                float? atLimit = product.OwnedAltitude(a);
+                string limitText = setupClimbs.Select(c => (string)c).LastOrDefault(c => c != null && c.Contains("indoor limit"));
+                sill["heightBeforeCombat"] = atLimit;
+                sill["limitText"] = limitText;
+                enemy = SpawnEnemy(MeleeEnemyName, GroundOf(a) + (common - GroundOf(a)).normalized * 3f);
+                TurnController sillTurn = null;
+                if (enemy != null)
+                {
+                    enemy.IsBrainActive = false;
+                    RaiseHitPoints(enemy);
+                    yield return SurpriseActionsSettle(a, sill);
+                    StartCombat(enemy, a);
+                    yield return WaitForTurnBased(45f, new JArray());
+                    yield return PassageOwnTurn(a, enemy, common, null, t => { turn = t; sillTurn = t; });
+                }
+                bool ownTurn = sillTurn != null && sillTurn.Unit == a && ReferenceEquals(CurrentTurn, sillTurn);
+                float? height = product.OwnedAltitude(a);
+                float movement = ownTurn ? sillTurn.GetRemainingTime() * a.CurrentSpeedMps : 0f;
+                sill["ownTurn"] = ownTurn;
+                sill["pilotAtTurn"] = product.PilotEnabled;
+                sill["heightAtTurn"] = height;
+                sill["movementAtTurn"] = movement;
+                bool sillReady = ownTurn && product.PilotEnabled && limitText != null && atLimit.HasValue && atLimit.Value > 1f
+                    && height.HasValue && Math.Abs(height.Value - atLimit.Value) <= .02f && movement >= 4f;
+                sill["ready"] = sillReady;
+                if (sillReady) yield return PlaytestSill(a, input, sillTurn, sill, false);
+                CheckWhen(sillReady && (bool?)sill["found"] == true,
+                    "the pilot on, the flyer at the indoor limit reached out of combat, on its own turn with movement to spare, and a sill line found from where it stands",
+                    PassageSillName, () => ((float?)sill["cap"] ?? 0f) > 1f && (bool?)sill["pilot"] == true && SillCrossed(sill), sill);
             }
             yield return EndCombatHere(enemy);
             // S17-1 · the pictured course again, the Stop given once it is on its landing: she lands where she is and nothing

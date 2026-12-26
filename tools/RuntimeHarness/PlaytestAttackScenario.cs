@@ -42,13 +42,23 @@ namespace KingmakerFlight.RuntimeHarness
             public int Casts;
             public string Last;
 
-            public void OnEventAboutToTrigger(RuleCastSpell evt) { }
+            // The second freeze's review, finding 2: a cast attempt, its result and its spell and target kept apart. Intended
+            // counts only a successful cast of Spell at Target (when both are set).
+            public Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility Spell;
+            public UnitEntityData Target;
+            public int Attempts, Intended;
+
+            public void OnEventAboutToTrigger(RuleCastSpell evt)
+            {
+                if (evt.Initiator == Caster) Attempts++;
+            }
 
             public void OnEventDidTrigger(RuleCastSpell evt)
             {
                 if (evt.Initiator != Caster) return;
                 Casts++;
-                Last = evt.Spell?.Blueprint?.name + (evt.Success ? " success" : " failed");
+                Last = evt.Spell?.Blueprint?.name + (evt.Success ? " success" : " failed") + " at " + (evt.SpellTarget?.Unit?.CharacterName ?? "a point");
+                if (evt.Success && Spell != null && Target != null && evt.Spell?.Blueprint == Spell && evt.SpellTarget?.Unit == Target) Intended++;
             }
         }
 

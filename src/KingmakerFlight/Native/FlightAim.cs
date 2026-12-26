@@ -799,10 +799,11 @@ namespace KingmakerFlight.Native
             public Vector3 DrawnFrom;
 
             /// <summary>
-            /// The last allowed offer drawn, and when (real time): what a click made while the route is being found again
-            /// approves (Pro review R46, AimApproval.HoldsForSearch).
+            /// The last allowed offer drawn: what a confirmation made while the route is being found again approves (Pro
+            /// review R46). Whether it still stands is read from what the preview last rendered (<see cref="Offer"/>), not from
+            /// the route data now (the second freeze's review, finding 1).
             /// </summary>
-            public float? AllowedShownAt;
+            public readonly HeldOffer Offer = new HeldOffer();
             public AimQuote AllowedQuote;
             public List<Vector3> AllowedRoute, AllowedFoundRoute;
             public Vector3 AllowedFrom;
@@ -1048,6 +1049,15 @@ namespace KingmakerFlight.Native
             Vector3 fromOnScreen = aim.DrawnFrom;
             object shownOwner = aim.DrawnOwner;
             float shownMovement = aim.DrawnMovement;
+            // Whether a confirmation in this frame is held for the search, and the offer it approves, as rendered when the
+            // frame began: asked before this frame's route data and draw replace them (the second freeze's review, finding 1:
+            // a route answer between the last draw and the press took the old offer away).
+            bool held = input.ConfirmPressed && !input.OverUi && !(wasShown && onScreen.Allowed) && HoldEligible(aim);
+            AimQuote heldQuote = aim.AllowedQuote;
+            List<Vector3> heldRoute = aim.AllowedRoute, heldFound = aim.AllowedFoundRoute;
+            Vector3 heldFrom = aim.AllowedFrom;
+            object heldOwner = aim.AllowedOwner;
+            float heldMovement = aim.AllowedMovement;
             FollowFlyer(aim);
             aim.Quote = Quote(from);
             if (!aim.Quote.Allowed) aim.Search.EndReview();
@@ -1060,15 +1070,15 @@ namespace KingmakerFlight.Native
                 // What this click approves: the label as it stood when the button went down. This frame's quote is
                 // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
                 // order is the new one and is not carried out on a click that never saw it (Commit).
-                bool held = !(wasShown && onScreen.Allowed) && HoldForSearch(aim);
                 if (held)
                 {
-                    fromOnScreen = aim.AllowedFrom;
-                    shownOwner = aim.AllowedOwner;
-                    shownMovement = aim.AllowedMovement;
-                    routeOnScreen = aim.AllowedRoute;
-                    foundOnScreen = aim.AllowedFoundRoute;
-                    onScreen = aim.AllowedQuote;
+                    NoteHeld(aim);
+                    fromOnScreen = heldFrom;
+                    shownOwner = heldOwner;
+                    shownMovement = heldMovement;
+                    routeOnScreen = heldRoute;
+                    foundOnScreen = heldFound;
+                    onScreen = heldQuote;
                     wasShown = true;
                 }
                 aim.ShownFrom = fromOnScreen;
@@ -1120,16 +1130,25 @@ namespace KingmakerFlight.Native
         /// <summary>Clicks held for a route search with the price last shown (R46; the lab).</summary>
         public static int ClicksHeldForSearch { get; private set; }
 
-        // R46: a click made while the route is being found again, within AimApproval.HeldClickWindow of an allowed offer on
-        // screen, approves that offer and is held for its search; the order is then decided as any click is.
+        // R46: a confirmation made while the searching cue is the last thing rendered, within AimApproval.HeldClickWindow of an
+        // allowed offer on screen, approves that offer and is held for its search; the order is then decided as any click is.
+        // Side-effect free, so the pad's button gate and the mouse's click ask the same question (the second freeze's review,
+        // finding 1). The moving owner must still be the one the offer was drawn for.
+        private static bool HoldEligible(AimState state) =>
+            state != null && !state.VerticalOnly && state.AllowedRoute != null && state.Offer.Eligible(Time.realtimeSinceStartup)
+            && ReferenceEquals(MovingOwner(state), state.AllowedOwner);
+
         private static bool HoldForSearch(AimState state)
         {
-            if (state.VerticalOnly || state.AllowedRoute == null
-                || !AimApproval.HoldsForSearch(state.Route == null && state.RouteProblem == AimRoute.Pending, state.AllowedShownAt, Time.realtimeSinceStartup))
-                return false;
-            ClicksHeldForSearch++;
-            AimTraceNote(state, "click held for the route search (the price shown " + (Time.realtimeSinceStartup - state.AllowedShownAt.Value).ToString("0.00") + " s before)");
+            if (!HoldEligible(state)) return false;
+            NoteHeld(state);
             return true;
+        }
+
+        private static void NoteHeld(AimState state)
+        {
+            ClicksHeldForSearch++;
+            AimTraceNote(state, "click held for the route search (the price shown " + (Time.realtimeSinceStartup - state.Offer.AllowedAt.Value).ToString("0.00") + " s before)");
         }
 
         private static bool VerificationExpired(AimState state) =>
@@ -4122,9 +4141,12 @@ namespace KingmakerFlight.Native
             state.DrawnFrom = state.Unit.Position;
             state.DrawnOwner = MovingOwner(state);
             state.DrawnMovement = MovementSample(state.DrawnOwner);
+            // What this frame renders, as the held-click rule reads it: an allowed offer, the searching cue, or anything else.
+            state.Offer.Rendered(state.DrawnRoute != null ? RenderedCue.Allowed
+                : state.Route == null && state.RouteProblem == AimRoute.Pending ? RenderedCue.Searching : RenderedCue.Other,
+                Time.realtimeSinceStartup);
             if (state.DrawnRoute != null)
             {
-                state.AllowedShownAt = Time.realtimeSinceStartup;
                 state.AllowedQuote = state.Quote;
                 state.AllowedRoute = state.DrawnRoute;
                 state.AllowedFoundRoute = state.DrawnFoundRoute;

@@ -223,12 +223,31 @@ namespace KingmakerFlight.RuntimeHarness
             // approved quote): [distance from home, movement charged since approval in metres, height], per sample.
             var returnTrace = new JArray();
             row["returnTrace"] = returnTrace;
+            // The second freeze's review, finding 4: the native inTime sample's return quote was 0.34-0.41 m above the walk plus
+            // the climb as the record measured them (native movement time). The return's own settlement, the balance before and
+            // after, and the first movement after the handoff (which command moved the character first, and whose).
+            row["balanceBeforeReturn"] = balance * speed;
+            row["settlementBeforeReturn"] = (string)product.Optional("LastSettlement");
+            var firstMoves = new JArray();
+            row["firstMovesAfterHandoff"] = firstMoves;
+            Vector3 handoffAt = GroundOf(a);
             while (Time.realtimeSinceStartup < limit && (product.AimCommitPending || product.AimLegCount > 0
                 || (timeout && old != null && !old.IsFinished)))
             {
                 returnTrace.Add(new JArray(Math.Round((GroundOf(a) - home).To2D().magnitude, 3), Math.Round((balance - turn.GetRemainingTime()) * speed, 3), Math.Round(a.FlyHeight, 3)));
+                if (firstMoves.Count < 6 && (GroundOf(a) - handoffAt).To2D().magnitude > .01f)
+                {
+                    var move = a.Commands.Move;
+                    firstMoves.Add(new JObject { ["frame"] = Time.frameCount, ["moved"] = Math.Round((GroundOf(a) - handoffAt).To2D().magnitude, 3),
+                        ["command"] = move == null ? null : (JToken)(move.GetType().Name + (move.CreatedByPlayer ? " player" : "") + (move.IsStarted ? " started" : "")
+                            + (ReferenceEquals(move, old) ? " (the outbound)" : "")),
+                        ["legs"] = product.AimLegCount, ["charged"] = Math.Round((balance - turn.GetRemainingTime()) * speed, 3) });
+                }
                 yield return clip.Record(.12f);
             }
+            row["settlementAfterReturn"] = (string)product.Optional("LastSettlement");
+            row["balanceAfterReturn"] = turn.GetRemainingTime() * speed;
+            row["commandEventsAfterReturn"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
             returnTrace.Add(new JArray(Math.Round((GroundOf(a) - home).To2D().magnitude, 3), Math.Round((balance - turn.GetRemainingTime()) * speed, 3), Math.Round(a.FlyHeight, 3)));
             row["approvedParts"] = new JArray((product.AimPilotParts ?? new float[0]).Select(v => (object)Math.Round(v, 3)).ToArray());
             yield return Frames(5);
