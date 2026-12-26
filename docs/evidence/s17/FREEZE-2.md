@@ -889,6 +889,52 @@ The scenarios whose quotes the R2-F3 fix changes, one run per stack; no launch f
   before her selection (the course itself was planned in each: 2.50 m to 1.08 m and back up). The exploration arch and sill,
   and both passage scenarios with the pilot on and off, pass on both stacks.
 
+## After the sixth review (round 6)
+
+Codex round 6 verified R2-F4, R2-F5 and R3-F3 and asked for more on four findings, one new (R6-F1). Code `3bfc1ab`.
+
+- **The clearance trail out of a turn (R6-F1).** The quote's trail and the passage lead took the turn's speed, which reads
+  nothing outside an acting turn (exploration, real time), so out of a turn the trail and the speed's lead were lost. Both now
+  take the turn's speed in a turn and the flight's own speed otherwise (`PassagePlanner.ClearanceSpeed`, tested), for the
+  straight and the staged quotes and the native passage plan.
+- **The planned courses with the trail (R2-F3).** The property now selects the orders the planner gets with the straight quote
+  as production takes it (trailed) and quotes each flown stage over its own piece with the trail, as FlightAim does: near-end
+  steps 5,763 courses accepted (96 of them sent to the planner by the trail alone), mid-route 6,000 accepted, all climbing back,
+  none stopped by a recheck in flight. The comparable routed cost is now measured side by side in one build: on the
+  turn-based sill's 5.2 m route, the routed sweep with R44's fine stations takes 76 stations (52 beside the step) and 0.51-0.52
+  ms, the 0.2 m comb before R44 24 stations and 0.165-0.168 ms, on both stacks (`s17-r7a`, ten sweeps each, the same route,
+  height and strictness; both end at the same unverified-band refusal of the straight route, which the course then avoids). A
+  native observation on this build, not a recovered measurement of the old one. The exploration sill's preview holds no route
+  to measure (it sweeps only at the click), so it reads none.
+- **The press-to-order orchestration (R2-F7).** `PressFlow` is the orchestration both adapters now call: at the press it turns
+  `PressDecision`'s answer into the approval (the mouse in `FlightAim`, the pad in `FlightDestinations`), and the commit
+  (`FlightAim.Commit`) branches on its decision for the answered route. Driven offline for both adapters' inputs with the
+  callback before and after the press, the second searching frame, both sides of 0.5 s, the same, a better and a dearer price,
+  a better and a worse chance (the pilot on), an edit, a refusal, Stop and expiry. Rolls and debits happen in the native
+  commit that follows a Commit outcome, so offline the outcome is what is observed. The timing witness is now bound to the
+  delivered edit: the frame Flight's target became the edited one, then the first allowed rendering after it for that target;
+  an edit that never reached Flight times nothing. It runs in the Wings turn scenario, which also holds the exhausted pending
+  sample, so it is not run natively this round.
+
+## Block `s17-r7a` (`3bfc1ab`): regression check of round 6's product changes
+
+One run per stack; no launch failures.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-indoor` | pass · `20261226T161023Z` | fail · `20261226T162334Z` (not shown: indoor arch turn) |
+| `s16-indoor-spell` | fail · `20261226T161234Z` (failed: indoor arch; not shown: indoor arch turn) | pass · `20261226T162610Z` |
+| `s16-passage-turn-off` | pass · `20261226T161634Z` | pass · `20261226T162846Z` |
+| `s17-pad-passage` | pass · `20261226T161930Z` | pass · `20261226T163203Z` |
+| `s16-realtime-open` | pass · `20261226T162054Z` | pass · `20261226T163349Z` |
+
+- The arch turn with the spell passes with Call of the Wild (selected by the game's own turn, one order, charged its quote):
+  the first passing reading with the spell. With Wings it passes on Flight alone; with Call of the Wild not shown (turn passed).
+- With the spell on Flight alone the exploration arch was refused at its click "no route to that point" (the game's path
+  search returned none); the exploration sill before it, in the same run, passed. Not seen in any earlier block; recorded, not
+  diagnosed. The arch turn there was not shown.
+- The sill with the pilot off, the pad's passage (the pad's press path through `PressFlow`) and real time pass on both stacks.
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -896,8 +942,8 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 40411 | `0220ac4a00629da4eb29e3648ea30f0d6a0c8b671e8611260137a8351c0027e5` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
-| `SPRINT_17_PRACTICE_2026-12-25.md` | 3198 | `54720e35116b7fe64dd589b5b6a1832ca8acc2d696d17b7c3ad41ae6a3eb046d` | The shorter practice sheet for `f5477ae` (42 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 41300 | `323aeb097f026853e091610f79c6df13b7394dc5bff4b2aca85b2da090d2612e` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_PRACTICE_2026-12-25.md` | 3299 | `4cfdb6b36fbeb3e28f328481919abdc547835ec9e58644fec512a342a1b18d79` | The shorter practice sheet for `f5477ae` (43 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
 
@@ -907,7 +953,7 @@ The practice sheet's checks, by title, with why each is on the sheet and whether
 | # | Check | Why it is the owner's | Action | Expected |
 |---|---|---|---|---|
 | 1 | Shift on your own wizard | item 5; fails in the lab on CotW only, where its pin hides behind the flyer | yes | yes |
-| 2 | The arch on the flyer's turn, on the Fly spell | item 9; with Wings the lab now passes on both stacks, block `s17-r5a`; with the spell the turn passed before the click in every lab attempt | yes | yes |
+| 2 | The arch on the flyer's turn, on the Fly spell | item 9; with Wings the lab passes on both stacks, block `s17-r5a`; with the spell: not shown in `s17-r5a` and `s17-r6b`, the turn passed before the click; failed in `s17-r6a` on `d5b7fc2`, that commit's own regression, fixed in `0270fe9` | yes | yes |
 | 3 | Reverse while moving, by pad | item 6; the click reversal passes in the lab, the pad is blocked | yes | yes |
 | 4 | A failed sharp turn, then real time | item 7; the lockout's second half is blocked in the lab | yes | yes |
 | 5 | Knocked out while airborne | the fallen wing hit is blocked in the lab | yes | yes |
@@ -915,8 +961,9 @@ The practice sheet's checks, by title, with why each is on the sheet and whether
 
 Revised after round 4: the sill with the pilot on, which the lab never reached on `f5477ae` and which passes on both stacks
 in `s17-r4a`, is listed apart on the sheet as "shown in the lab since this candidate" (optional for this ZIP), so the
-numbered checks are only those the lab still cannot drive. The arch turn now passes in the lab with Wings on both stacks
-(`s17-r5a`), so its practice entry is scoped to the Fly spell, which the lab has not shown.
+numbered checks are only those the lab still cannot drive. The arch turn passes in the lab with Wings on both stacks
+(`s17-r5a`), so its practice entry is scoped to the Fly spell: not shown in `s17-r5a` and `s17-r6b` (the turn passed before
+the click), failed in `s17-r6a` on `d5b7fc2` (that commit's own regression, fixed in `0270fe9`).
 
 R50 as the handoff disposes of it, each with its reason:
 
@@ -948,14 +995,17 @@ R50 as the handoff disposes of it, each with its reason:
     is blocked after two attempts; the tavern gather passes);
   - gap 8, the teleport pin's lifetime against Wings off, combat or death (`PointTeleports`): no test; low risk, the pin is
     read only at a teleport's delivery;
-  - gap 9, a held passage against Stop: covered natively by the held second click (passes on both stacks in `s17-r4a` and
-    `s17-r5a`); a held passage and a height change against a mode switch: no cell.
+  - gap 9, a held passage against Stop: covered natively by the held second click (passes on both stacks in `s17-r4a`,
+    `s17-r5a` and `s17-r6b`). A held passage and a height change against a mode switch (the matrix: the descent, or the
+    height change, stops): no offline test, because the switch is handled in the native mode-change path rather than a
+    rule; no native cell, because no lab cell switches modes during a held passage or a height change, and one that does was
+    not built this round.
 - **R43:** partly. The knock-out in combat is blocked after two attempts (the fight ended within the cell's wait; combat and
   stage at the decisive hit are recorded from `1a7cf7a` for any later attempt). The fallen flyer's wing hit is blocked (no
   fight joined). No cell has the party AI command a flyer during a course: it needs the game's own AI to choose that command
   while a course runs, and a command marked as the AI's by the lab would test the mark, not the AI; no lawful trigger was
-  found, so it is not built. The two `40b31b8` rules are tested offline (above) and natively: the fallen flyer's wing hit is
-  blocked after two attempts, and the party AI command during a course has no cell (as said).
+  found, so it is not built. The two `40b31b8` rules are tested offline (above); natively, neither has a passing reading:
+  the fallen flyer's wing hit is blocked after two attempts, and the party AI command during a course has no cell.
 
 ## Every run of the three passes
 
