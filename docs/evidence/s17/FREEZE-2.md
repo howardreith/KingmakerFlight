@@ -792,6 +792,103 @@ attack cells were not run.
   flyer aloft each took the game's step, clicked the enemy in reach under the pointer and cast one intended Acid Splash, with
   no approach. The scenario ran no other attack cell.
 
+## After the fifth review (round 5)
+
+Codex round 5 verified R2-F6, R2-F8, R2-F11, R3-F5, R3-F6 and R4-F1 and asked for more on six findings. Corrections are in
+the commits after `17f51da`; no native run was needed for them (the remaining native cells are blocked or permitted only as
+recorded below).
+
+### The attack comparison's approach, recomputed (R2-F4)
+
+The approach verdict is now computed in `AttackComparison.ApproachValid` from the distances and tested: a click, cast or not,
+must end within the approach radius of the enemy (+0.25 m) without walking more than a metre farther away than it started.
+In the direction where nobody casts the walker approaches from 16.00 m to 10.14 m; a flyer that stays at 16 m, or stops short,
+now falls short. Re-read under the corrected rule, every compared row of the five retained repeat records (`20261226T050709Z`,
+`060845Z`, `115004Z`, `121520Z`, `132013Z`; 35 rows each, the lab's click excluded) ends within the radius: no published
+result changes.
+
+### The standard action on the click's turn, both stacks (R2-F5)
+
+From the complete repeat records of `s17-r4a` (`20261226T115004Z` Flight alone, `20261226T121520Z` Call of the Wild), the action
+before the click, after it, and whether the click's turn was still current when it was read, by direction (both stacks alike):
+
+| Set | Direction 0 (no cast) | Directions 1-4 (cast) |
+|---|---|---|
+| walker, Flight disabled | available before; gone after, same turn | available before; read after the turn had ended |
+| flyer 0.5 m (4 repeats) | available before; gone after, same turn (all 4) | available before; read after the turn had ended |
+| flyer 3 m | available before; gone after, same turn | available before; read after the turn had ended |
+| grounded | available before; gone after, same turn | available before; read after the turn had ended |
+
+So in the unused direction the standard action was consumed on the click's own turn, for the game's walker and every flyer
+set alike, on both stacks. In the casting directions the turn ended before the reading, so those records cannot attribute
+the action; the event-time watch added after round 4 does: in `s17-r5a` on Flight alone the action was gone on the click's
+own turn in every row (its frame recorded). With Call of the Wild that block's reference was hidden by terrain (not shown),
+so the event-time witness exists on Flight alone only.
+
+### The R44 recheck at the written height; the routed cost baseline (R2-F3)
+
+The offline property now models the production recheck of a running leg: the starting station is inspected at the height
+written a tick behind the progress (FloorProbe.Route inspects it at the body's native height), the stations beyond it at
+`Trajectory.Forecast`, for straight orders and for every accepted planner course (with the speed's lead), with a case showing
+the written and the progress heights giving different verdicts. *Found by it:* with the starting station so modelled, 8 of
+366 straight orders the quote accepted across a sill were stopped by their own recheck: a descending order's written height
+trails above its plan by the slope times a tick of travel, more than the quote's 5 mm strictness. Fixed in the product, in two
+steps. The first (`d5b7fc2`) judged a descending order's quote higher by a constant, its slope times `PassagePlanner.LagSeconds`
+of travel; block `s17-r6a` showed it wrong: on the spell's steep course glide (up to 4 m of height a metre) it judged the body
+about 1.2 m higher everywhere, the starting station included, and refused the arch's first stage ("too high for this room @
+start") on both stacks. The fix that replaced it (`0270fe9`) judges each station at the higher of its planned height and the
+planned height a trail earlier (`HeadroomSampling.QuotedHeight`, the trail `QuoteTrail`, both tested): the written height can
+be that far behind on a descent, never above where the order set out, and a climb keeps its plan. With it the property stops
+none; block `s17-r6b` checks it natively. A routed quote cost before R44 cannot be recovered (no count
+or timing was recorded before R44), and a controlled build with R44's sampling removed would fail R44's own tests, so the
+lab's gate, which the guarded launcher requires on the commit before any run, would refuse it: no comparison is possible
+within the permitted lab. The cap and fine counts before and after R44 and the exploration deltas above stand.
+
+### The pending timer and the approval's risk (R2-F7)
+
+The return's requested target is read after the edit has been delivered to Flight (two frames on), and a target unchanged by
+the edit is recorded; the approval outcome compares the committed check DC with the shown one as well as the price. The
+adapters' own input sequences (the mouse click in `FlightAim`, the pad's button gate and confirmation) run only inside the
+game: offline they share `PressDecision`, `HeldOffer` and the approval rule, which are tested; the native cell for a live
+owner is blocked after two attempts.
+
+### The walker's stop: an overrun, not a late debit (R3-F3)
+
+The stop is now the first three frames after the last movement; debit later in the settling is recorded apart and must be
+nil; and the same move must be charged over its path, by at least that much on its stop. Fixtures reject an exactly paid path
+whose last centimetre is debited after the movement and an unrelated later debit, beside the earlier cases. The native control
+stays blocked; CONTROLS makes no claim about the walker.
+
+## Blocks `s17-r6a` (`d5b7fc2`) and `s17-r6b` (`0270fe9`): the quote's trail, checked natively
+
+The scenarios whose quotes the R2-F3 fix changes, one run per stack; no launch failures.
+
+`s17-r6a`, the first fix (a constant strictness):
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-indoor` | fail · `20261226T143802Z` (not shown: indoor arch turn) | fail · `20261226T144811Z` (not shown: indoor arch turn) |
+| `s16-indoor-spell` | fail · `20261226T144017Z` (failed: indoor arch turn) | fail · `20261226T145047Z` (failed: indoor arch turn) |
+| `s16-passage-turn` | pass · `20261226T144226Z` | pass · `20261226T145318Z` |
+| `s16-passage-turn-off` | pass · `20261226T144520Z` | pass · `20261226T145626Z` |
+
+`s17-r6b`, the fix that replaced it (the plan a trail earlier):
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-indoor` | fail · `20261226T151135Z` (not shown: indoor arch turn) | pass · `20261226T152202Z` |
+| `s16-indoor-spell` | fail · `20261226T151358Z` (not shown: indoor arch turn) | fail · `20261226T152429Z` (not shown: indoor arch turn) |
+| `s16-passage-turn` | pass · `20261226T151618Z` | pass · `20261226T152713Z` |
+| `s16-passage-turn-off` | pass · `20261226T151913Z` | pass · `20261226T153034Z` |
+
+- In `s17-r6a` the arch turn with the spell failed on both stacks: the course's first stage, a glide from 2.50 m to 1.08 m, was
+  refused "too high for this room" at its starting station, the constant strictness having judged the body about 1.2 m too
+  high. That is the regression the replacement fixes.
+- In `s17-r6b` nothing fails. The arch turn with Wings passes with Call of the Wild (selected by the game's own turn, one
+  order, 7.200 m charged on a 7.200 m quote); the other three arch-turn runs are not shown, the turn having passed to Baron
+  before her selection (the course itself was planned in each: 2.50 m to 1.08 m and back up). The exploration arch and sill,
+  and both passage scenarios with the pilot on and off, pass on both stacks.
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -799,8 +896,8 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 38902 | `16207cc0becd75743a75a98feba0de87ff4ef5f346c146f19e8973ae630e2d4a` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
-| `SPRINT_17_PRACTICE_2026-12-25.md` | 3079 | `b12023fd2407c9948882c9e24b0e07bdb40499afa9550969745a7af30dc72f05` | The shorter practice sheet for `f5477ae` (41 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 40411 | `0220ac4a00629da4eb29e3648ea30f0d6a0c8b671e8611260137a8351c0027e5` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_PRACTICE_2026-12-25.md` | 3198 | `54720e35116b7fe64dd589b5b6a1832ca8acc2d696d17b7c3ad41ae6a3eb046d` | The shorter practice sheet for `f5477ae` (42 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
 
@@ -810,7 +907,7 @@ The practice sheet's checks, by title, with why each is on the sheet and whether
 | # | Check | Why it is the owner's | Action | Expected |
 |---|---|---|---|---|
 | 1 | Shift on your own wizard | item 5; fails in the lab on CotW only, where its pin hides behind the flyer | yes | yes |
-| 2 | The arch on the flyer's turn | item 9; blocked in the lab, where the turn passed before the click | yes | yes |
+| 2 | The arch on the flyer's turn, on the Fly spell | item 9; with Wings the lab now passes on both stacks, block `s17-r5a`; with the spell the turn passed before the click in every lab attempt | yes | yes |
 | 3 | Reverse while moving, by pad | item 6; the click reversal passes in the lab, the pad is blocked | yes | yes |
 | 4 | A failed sharp turn, then real time | item 7; the lockout's second half is blocked in the lab | yes | yes |
 | 5 | Knocked out while airborne | the fallen wing hit is blocked in the lab | yes | yes |
@@ -818,8 +915,8 @@ The practice sheet's checks, by title, with why each is on the sheet and whether
 
 Revised after round 4: the sill with the pilot on, which the lab never reached on `f5477ae` and which passes on both stacks
 in `s17-r4a`, is listed apart on the sheet as "shown in the lab since this candidate" (optional for this ZIP), so the
-numbered checks are only those the lab still cannot drive. The arch turn stays: its round-3 reading on Call of the Wild is
-withdrawn in round 4 (the lab had selected the flyer earlier on that path).
+numbered checks are only those the lab still cannot drive. The arch turn now passes in the lab with Wings on both stacks
+(`s17-r5a`), so its practice entry is scoped to the Fly spell, which the lab has not shown.
 
 R50 as the handoff disposes of it, each with its reason:
 
@@ -836,18 +933,29 @@ R50 as the handoff disposes of it, each with its reason:
   `s17-r4a`.
 - **R42:** not done: needs a fixture save with six party members (two Wings, one Fly caster with Shift by class, three
   walkers); requested from the owner.
-- **R43, the lifecycle matrix's rules** (`LIFECYCLE-MATRIX.md`, eight states by ten events): the two rules fixed from it are
-  tested offline: gap 1, a party AI command does not end a course or height change (`HeightChangeEnds.EndsByCommand`,
-  `HeightChangeEndsTests`); gap 3, no wing-hit roll for a flyer the hit left dead or unconscious (`WingHitRules.RollsAtResolve`,
-  `WingHitRulesTests`, from round 4). Of the other cells, those the matrix names as offline-tested (the gather and the
-  lockout against pause, the lockout across a mode switch, a height change against Stop) keep their tests; the rest are
-  lab cells or a code reading, and the matrix's gaps 2 and 4 to 9 are recorded hypotheses without a rule to test (behaviour
-  of the game's own commands, not a Flight rule).
+- **R43, the lifecycle matrix's rules** (`LIFECYCLE-MATRIX.md`, eight states by ten events). Tested offline: the two rules
+  fixed from it, gap 1 (a party AI command does not end a course or height change: `HeightChangeEnds.EndsByCommand`,
+  `HeightChangeEndsTests`) and gap 3 (no wing-hit roll for a flyer the hit left dead or unconscious: `WingHitRules.RollsAtResolve`,
+  `WingHitRulesTests`, from round 4); the lockout's round rules (`RealTimeRulesTests`, `CoreRulePropertyTests`); the gather's
+  bounded hold and pause (`ExitGatherTests`); the teleport pin's range (`RealTimeRulesTests`). Flight's own behaviour in the
+  other gaps, each with its coverage or the reason it has none:
+  - gap 2, Flight's leg or course stage kept while a knocked-out flyer cannot move: no offline test (decided in the native
+    leg tick against the game's command list); its native cell is the knock-out in combat, blocked after two attempts;
+  - gap 4, Flight's disable clearing the cross-mode lockout and keeping the turn's travel record (`FlightPilot`): the clear
+    is native, not separated into a rule, so it has no offline test; the S17-3 disable cell is later work;
+  - gap 5, a course in its walk not saved and a save refused while airborne: the S17-2 save cells, later work;
+  - gaps 6 and 7, Flight's exit gather against combat start and the before-exit autosave: no test (the open-sky exit cell
+    is blocked after two attempts; the tavern gather passes);
+  - gap 8, the teleport pin's lifetime against Wings off, combat or death (`PointTeleports`): no test; low risk, the pin is
+    read only at a teleport's delivery;
+  - gap 9, a held passage against Stop: covered natively by the held second click (passes on both stacks in `s17-r4a` and
+    `s17-r5a`); a held passage and a height change against a mode switch: no cell.
 - **R43:** partly. The knock-out in combat is blocked after two attempts (the fight ended within the cell's wait; combat and
   stage at the decisive hit are recorded from `1a7cf7a` for any later attempt). The fallen flyer's wing hit is blocked (no
   fight joined). No cell has the party AI command a flyer during a course: it needs the game's own AI to choose that command
   while a course runs, and a command marked as the AI's by the lab would test the mark, not the AI; no lawful trigger was
-  found, so it is not built. The two `40b31b8` rules are native code without an offline test; they have no cell either.
+  found, so it is not built. The two `40b31b8` rules are tested offline (above) and natively: the fallen flyer's wing hit is
+  blocked after two attempts, and the party AI command during a course has no cell (as said).
 
 ## Every run of the three passes
 
