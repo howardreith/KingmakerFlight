@@ -455,6 +455,34 @@ What it shows:
 - **The indoor attack pointer.** `s16-attack-indoor` and `s16-attack-indoor-spell` pass on both stacks with the enemy
   clicked through the player's pointer.
 
+## The private handoff (R2-F12)
+
+The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
+holds as submitted for round 3, so that its contents can be checked without publishing it:
+
+| File | Bytes | SHA-256 | What it holds |
+|---|---|---|---|
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 32032 | `0e53c5e7de9fde45aeb00a34cb21a315557c3367839c7995681db430e565d06c` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 status per finding (R2-F1 to F12) with blocks `s17-r2a` to `s17-r2c`; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_PRACTICE_2026-12-25.md` | 2811 | `bb63c234152dbb61cb0c2b1119f0b1ebac6a4f363264c3a8ff2c4e685842b158` | The shorter practice sheet for `f5477ae` (38 lines; the sheet of 2026-12-24 had 49). |
+
+The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
+
+R50 as the handoff disposes of it:
+
+- **R32:** done (`d2633d73`): both support checks cast from one height. The cell that hovers at the offered limit at several
+  points was not built; the exploration and turn-based sills each order one level move at the limit. Round 2's placement
+  prediction (R2-F1) is a separate question and is restored.
+- **R35:** not done: Shift with Flight disabled and by a class caster needs a fixture party member with Shift by class
+  (the party has two members).
+- **R37:** not done: an exit between two local areas needs a fixture area with one, and the open-sky exit click does not
+  reach the exit (blocked after two attempts: the pointer meets a stair and the ground).
+- **R41:** done (`94d87557`); under round 2's stricter predicate (R2-F10) the held second click passed 4 of 4 in `s17-r2a`,
+  and the passage scenario passes on both stacks in `s17-r2c`.
+- **R42:** not done: needs a fixture save with six party members (two Wings, one Fly caster with Shift by class, three
+  walkers); requested from the owner.
+- **R43:** partly: the knock-out in combat is blocked under the stricter predicate (the fight ends within the cell's wait);
+  the fallen flyer's wing hit is blocked (no fight joined); no cell yet has the party AI command a flyer during a course.
+
 ## Every run of the three passes
 
 | Scenario | Stack | Pass 1 | Pass 2 | Pass 3 |
