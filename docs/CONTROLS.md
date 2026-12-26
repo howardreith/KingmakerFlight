@@ -38,7 +38,7 @@ These describe the Sprint 16 candidate, not the 0.1.5 release.
 - **Failed maneuvers explain themselves.** After a failed sharp turn or steep climb the refusal names what still flies (within 45° of your heading, height in place, landing) and says the restriction ends next turn. Nothing is spent on a failed order.
 - **Combat log.** Every pilot roll appears once in Kingmaker's scrollable combat log, for example "Leinna · sharp turn 154° · Fly 5 + 9 = 14 vs DC 15 · failed. No movement spent. Another sharp turn is unavailable until next turn." Hover over the entry for the Fly modifier's parts (Dexterity, armor check, size, maneuverability, spell bonus). The Fly check is untrained: Flight does not add Mobility ranks.
 - **The game's own destination marker.** An accepted flight order shows Kingmaker's four-part green destination indicator at the aerial endpoint while the flyer travels. It fades in like the game's marker and disappears on arrival, Stop or a new order. The height guide is unchanged while you aim.
-- **Low doorways.** Flight plans the whole course as one order with one price. A flyer descends before a low opening, passes it low and climbs back toward the height you asked for once the room allows it. If the opening is too close to glide down to, the flyer descends where it is first. If even the lowest hover does not fit, it flies to the near side, lands and walks through on the game's own route, then stays on the ground; with no room before the opening it lands where it is. The price includes every descent, climb, landing and walk; the combat log says what happened. Stop or a new order ends the course where it is; a new order given while the flyer is still airborne replaces it (during the walk the character is on the ground, and a click is the game's own move). After a dip, the course climbs back to the height you asked for where the room allows it; where the route check refuses that climb, it climbs back to 5 cm under the ceiling, and where even that does not fit (a flyer at the indoor limit crossing a sill or ramp a few centimetres high) it keeps the lower height to the end; press Page Up to rise to the limit again.
+- **Low doorways.** Flight plans the whole course as one order with one price. A flyer descends before a low opening, passes it low and climbs back toward the height you asked for once the room allows it. If the opening is too close to glide down to, the flyer descends where it is first. If even the lowest hover does not fit, it flies to the near side, lands and walks through on the game's own route, then stays on the ground; with no room before the opening it lands where it is. The price includes every descent, climb, landing and walk; the combat log says what happened. Stop or a new order ends the course where it is; a new order given while the flyer is still airborne replaces it (during the walk the character is on the ground, and a click is the game's own move). After a dip the course climbs back as high as the passage allows, which can be a little under the height you asked for (a flyer at the indoor limit crossing a sill or ramp): it crosses in one order without landing, and one press of Page Up afterwards puts it back at the limit.
 - **Clicks, attacks and the party at low openings.** The game's own moves get the same help: a default-controls click, an approach to attack or cast (Acid Splash on an enemy beyond a low doorway, for example), and party members following a formation. Such a move pauses while the flyer descends, or lands where it cannot hover, and then goes on. The descent or landing costs what a height key would, and the combat log names it. A second, lower opening on the same move lowers the flyer again. Unlike a planned course, such a move does not climb back afterwards: the flyer stays at the lower height until you raise it or give a flight order. A scripted or AI move is not adapted and stops at the opening as before.
 - **A click beside a moving flyer.** Clicking next to a flyer that is still travelling makes a short move there, as a walker stops where you click (it no longer reads as "straight up or down").
 - **Usable indoor heights only.** Dragging the height up indoors stops at the highest height that fits this flyer here, labelled quietly, for example "1.18 m · indoor limit" or "· overhead" under a beam or chandelier. Reversing off the limit responds at once. Page Up, the controller and formation members use the same limit, the same one the route check uses.
@@ -261,6 +261,8 @@ A low hover puts your feet 0.5 m above the game's floor contact. Your head and s
 - **Capital tavern and Old Sycamore.** Try a low hover in clear space. Land before the tavern stairs. A different floor above you cannot supply the room for a climb.
 - **Outside.** The usual 9 m maximum remains available on open ground with verified support. A platform, such as the Stag Lord watchtower, can still block your route.
 
+In turn-based combat a level order can be charged a little more than its quote on arrival (up to about 15 cm on Wings and 30 cm on the Fly spell): the game counts the frame it takes to stop. An order that also climbs pays that frame out of its climb charge as far as the climb charge still left covers it; a very small climb can leave a little over its quote, which Flight records.
+
 A green ring means the displayed quote passed its checks. The green height line by itself says nothing about clearance. Click a neutral exploration destination to check the route. If it turns red, read the reason. **Too high for the archway** means the route passes through a lower opening. **Too high for this room** means the body cannot fit at that height. In **unverified** interiors only the first 3 m above the floor are considered for the whole body. **Clearance** can also fail because of a physical obstacle. If Flight cannot verify the floor, return to a known clear patch before trying again.
 
 In the Sprint 16 candidate a level order through a low opening descends before it on its own, passes it low and climbs back toward the requested height where the room allows; an opening too low to hover is crossed by landing on the near side (or in place) and walking through (see [Sprint 16 playtest changes](#sprint-16-playtest-changes)). After landing to walk, the flyer stays on the ground. Use the Wings icon or End for a deliberate landing, and land before saving.
@@ -315,3 +317,29 @@ In the Sprint 16 candidate a level order through a low opening descends before i
 Pressing End lands the selected characters. Disabling the mod in Unity Mod Manager lands every flying character
 first; an area transition does the same. If a landing cannot finish immediately (for example while a character is
 out of the scene), the mod retries every frame until it completes.
+
+### When something looks stuck (Sprint 16 candidate)
+
+1. Use the game's Stop on the character. It ends a flight order, a planned course (its flight, its landing and its walk)
+   and a native move Flight was holding for a low passage. A landing below the minimum hover still touches down; nothing
+   of the course follows it.
+2. Press End to land the selected characters.
+3. If a character still does not respond, disable Flight in Unity Mod Manager, wait until every flyer has landed, then
+   enable it again. Disabling ends every order, course, held move, exit gather and teleport height pin. It gives a
+   real-time order's speed back to the game and clears maneuver lockouts and queued wing-hit landings.
+4. Save only at rest. Flight refuses a save while a flyer is travelling or landing, or during combat with a flyer aloft,
+   and says why ("Stop on clear ground and land before saving"). The refused save writes nothing.
+5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).
+
+An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used, its
+action spent. When that happens Flight says so ("Acid Splash was not used: the approach ended out of reach or sight of
+the target"); the game itself says nothing. In the lab a walking character with Flight disabled has also ended such an
+approach without casting, in the same direction where the flyer did; why the game ends it there is not yet established.
+
+A takeoff or height change you ordered keeps going when, in real-time combat, the party AI gives the character an attack
+of its own; your own commands and the game's Stop still end it. A takeoff stopped before the lowest hover lands the
+character, and the message says so ("the takeoff stopped below the lowest hover; landed").
+
+Lab cells: `s17-lifecycle` covers Stop-style events against a planned course in game. Disabling and enabling during a
+course's walk is its `lifecycle disable` cell. `s17-disable-open` disables while hovering, during a flight order and
+during a paced real-time order. The lockout and the teleport pin have no cell.

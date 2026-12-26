@@ -33,5 +33,13 @@ namespace KingmakerFlight.Tests
             Assert.Equal(WingHitRules.Outcome(true, false, 5f, .5f, out float a), WingHitRules.Outcome(true, false, 5f, .5f, out float b), "same");
             Assert.Near(a, b, "same height");
         }
+
+        public static void AFlyerTheHitLeftDeadOrUnconsciousRollsNoCheck()
+        {
+            // The lifecycle matrix's gap 3 (Codex round 4, R2-F12: the matrix's rule tests).
+            Assert.True(WingHitRules.RollsAtResolve(false, true), "alive and conscious: the check is rolled");
+            Assert.True(!WingHitRules.RollsAtResolve(false, false), "knocked out: no check");
+            Assert.True(!WingHitRules.RollsAtResolve(true, false), "dead: no check");
+        }
     }
 }

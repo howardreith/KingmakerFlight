@@ -109,9 +109,21 @@ namespace KingmakerFlight.RuntimeHarness
             if (!product.OwnedAltitude(a).HasValue) Outcome(a, "ascend", ordinary, "retakeA");
             if (second && !product.OwnedAltitude(b).HasValue) Outcome(b, "ascend", ordinary, "retakeB");
             yield return Seconds(1.5f);
+            // S17: a takeoff still pending here never completed in the final S16 matrix (run 20261224T062658Z), so the exit
+            // cells ran grounded: waited for, asked once more, and reported as the exit cells' precondition.
+            for (int attempt = 0; attempt < 2 && !(product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue)); attempt++)
+            {
+                for (float w = 0f; w < 4f && !(product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue)); w += .1f) yield return Seconds(.1f);
+                if (!product.OwnedAltitude(a).HasValue) Outcome(a, "ascend", ordinary, "retakeA" + (attempt + 2));
+                if (second && !product.OwnedAltitude(b).HasValue) Outcome(b, "ascend", ordinary, "retakeB" + (attempt + 2));
+            }
+            yield return Seconds(1.5f);
             product.TrySetAltitude(a, 1.1f);
             product.TrySetAltitude(b, .9f);
             yield return Seconds(2f);
+            bool aloft = product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue);
+            record["aloftForExit"] = aloft;
+            Check("gather exit setup: every flyer airborne before the exit cells", aloft, record);
             Vector3 toward = exitPoint - a.Position;
             toward.y = 0f;
 
@@ -121,8 +133,13 @@ namespace KingmakerFlight.RuntimeHarness
             var area = Game.Instance.CurrentlyLoadedArea;
             Vector3 back = ObstacleAnalyzer.GetNearestNode(a.Position - toward.normalized * 6f).clampedPosition;
             int cancelChecks = (int?)product.Optional("ExitChecks") ?? 0;
-            StartExit(exit, exitPoint);
-            yield return Seconds(1f);
+            yield return StartExitAsPlayer(exit, exitPoint, cancelled);
+            // s17-h7 (20261225T111339Z): both flyers had landed by 1 s after the exit order. The cancel is given as soon as Flight
+            // has asked about the exit (at most 1 s).
+            float askedAfter = 0f;
+            for (; askedAfter < 1f && ((int?)product.Optional("ExitChecks") ?? 0) == cancelChecks; askedAfter += .05f) yield return Seconds(.05f);
+            yield return Frames(2);
+            cancelled["cancelAfter"] = askedAfter;
             cancelled["exitAsked"] = ((int?)product.Optional("ExitChecks") ?? 0) - cancelChecks;
             cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             Game.Instance.UI.SelectionManager.SelectAll();
@@ -130,12 +147,18 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(5f);
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
-            Check("gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
-                (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
+            // R37/R40 (s17-l 20261224T173858Z): both flyers had landed within 1 s of the exit order, before the cancel: that cell's
+            // precondition (still converging in the air when cancelled) is named, not judged.
+            JArray during = (JArray)cancelled["during"];
+            bool convergingAloft = during[0].Type != JTokenType.Null && (!second || during[1].Type != JTokenType.Null);
+            CheckWhen(convergingAloft && (string)cancelled["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8) and the flyers still airborne when the cancel is given (as Flight asks about the exit, at most 1 s after the order)",
+                "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
+                () => (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && (!second || product.OwnedAltitude(b).HasValue), cancelled);
             yield return Seconds(1f);
-            record["reclimbA"] = product.TrySetAltitude(a, 1.1f);
-            record["reclimbB"] = product.TrySetAltitude(b, .9f);
-            yield return Seconds(3f);
+            // s17-h7: after a landing the climb was refused ("the unit is not airborne"); a takeoff comes first.
+            yield return Reclimb(a, 1.1f, record, "reclimbA");
+            if (second) yield return Reclimb(b, .9f, record, "reclimbB");
+            yield return Seconds(1f);
 
             // 3 · The exit carried out: descents start while converging, everyone low when the area changes, then movement.
             var carried = new JObject();
@@ -148,7 +171,7 @@ namespace KingmakerFlight.RuntimeHarness
             var samples = new JArray();
             carried["samples"] = samples;
             Vector3 beforeExit = a.Position;
-            StartExit(exit, exitPoint);
+            yield return StartExitAsPlayer(exit, exitPoint, carried);
             float lowWhileFar = -1f;
             for (float w = 0f; w < 25f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && (a.Position - beforeExit).magnitude < 12f; w += .2f)
             {
@@ -179,7 +202,8 @@ namespace KingmakerFlight.RuntimeHarness
             carried["takeoffAfter"] = Outcome(a, "ascend")?.Accepted;
             yield return Seconds(1.5f);
             carried["heightAfter"] = product.OwnedAltitude(a);
-            Check("gather carried: the flyers descend while converging, the area changes once, and the party moves and takes off after it",
+            CheckWhen((bool)carried["highBefore"] && (string)carried["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8) and the flyers airborne before the exit order",
+                "gather carried: the flyers descend while converging, the area changes once, and the party moves and takes off after it", () =>
                 (bool)carried["highBefore"] && (int)carried["descents"] + (int)carried["landings"] >= 1 && lowWhileFar > 0f && (bool)carried["transferred"] && (float)carried["movedAfter"] > 1f
                 && (bool?)carried["takeoffAfter"] == true, carried);
             evidence.WriteJson("gather", record);
@@ -299,7 +323,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             yield return Raise();
             int openChecks = (int?)product.Optional("ExitChecks") ?? 0;
-            StartExit(exit, exitPoint);
+            yield return StartExitAsPlayer(exit, exitPoint, cancelled);
             yield return Seconds(1.2f);
             cancelled["exitAsked"] = ((int?)product.Optional("ExitChecks") ?? 0) - openChecks;
             cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
@@ -309,8 +333,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(4f);
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
-            Check("gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
-                (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue, cancelled);
+            bool openStillAloft = product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue;
+            CheckWhen((string)cancelled["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8)",
+                "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
+                () => (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && openStillAloft, cancelled);
 
             // 3 · The exit carried out: both flyers low before everyone is gathered, their walk to the exit kept, one change.
             var carried = new JObject();
@@ -323,7 +349,8 @@ namespace KingmakerFlight.RuntimeHarness
             int landings = (int?)product.Optional("ExitLandings") ?? 0;
             var samples = new JArray();
             carried["samples"] = samples;
-            StartExit(exit, exitPoint);
+            // R47: the exit clicked as a player clicks it, through the game's own pointer, where the pointer finds it.
+            yield return StartExitAsPlayer(exit, exitPoint, carried);
             float lowWhileFar = -1f;
             bool walkKept = true;
             for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
@@ -347,9 +374,62 @@ namespace KingmakerFlight.RuntimeHarness
             carried["mode"] = Game.Instance.CurrentMode.ToString();
             carried["changedArea"] = !ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess
                 || Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.GlobalMap;
-            Check("gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
-                (int)carried["descents"] >= 2 && lowWhileFar > 0f && walkKept && (bool)carried["changedArea"], carried);
+            // R2-F8: a player-facing reading only from a pointer click; the direct start is a labelled control, recorded.
+            CheckWhen((string)carried["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8)",
+                "gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
+                () => (int)carried["descents"] >= 2 && lowWhileFar > 0f && walkKept && (bool)carried["changedArea"], carried);
             evidence.WriteJson("gather-open", record);
+        }
+
+        // R47: the whole party selected and the exit clicked through the game's own pointer, as a player does; where the game's
+        // hit test does not find the exit under the pointer, the scripted start below, and why.
+        private IEnumerator StartExitAsPlayer(AreaTransition exit, Vector3 point, JObject row)
+        {
+            Game.Instance.UI.SelectionManager.SelectAll();
+            // R2a: the camera brought over the exit first (r2a's exit was off screen), and the exit's map object searched: an area
+            // exit is a map object component, clicked through the game's map object handler, its colliders on the map object.
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(exit.transform.position);
+            yield return Seconds(.5f);
+            Camera camera = Game.GetCamera();
+            MapObjectView view = exit.GetComponentInParent<MapObjectView>();
+            // R2-F8: a screen point where the game's own hit test finds the transition: the exit's position, then its colliders'
+            // centres and points across them (each try recorded). Only such a point is a player's click.
+            var tries = new JArray();
+            row["exitPointerTries"] = tries;
+            var worlds = new List<Vector3> { exit.transform.position };
+            foreach (Collider c in (view != null ? (Component)view : exit).GetComponentsInChildren<Collider>())
+            {
+                Bounds bounds = c.bounds;
+                worlds.Add(bounds.center);
+                foreach (float fx in new[] { -.6f, .6f })
+                    foreach (float fz in new[] { -.6f, .6f })
+                        worlds.Add(bounds.center + new Vector3(bounds.extents.x * fx, 0f, bounds.extents.z * fz));
+            }
+            Vector3? found = null;
+            JObject sees = null;
+            foreach (Vector3 world in worlds)
+            {
+                Vector3 screen = camera.WorldToScreenPoint(world);
+                if (!(screen.z > 0f && camera.pixelRect.Contains(screen))) { tries.Add("off screen"); continue; }
+                JObject seen = PointerSees(screen);
+                Game.Instance.ClickEventsController.SelectClickObject(screen, out GameObject hit, out Vector3 _, out var _);
+                bool thisExit = hit != null && view != null && ReferenceEquals(hit.GetComponentInParent<MapObjectView>(), view);
+                tries.Add(((string)seen["handler"] ?? "nothing") + (thisExit ? " (this exit)" : ""));
+                if (sees == null) sees = seen;
+                if (thisExit || ((string)seen["handler"] ?? "").IndexOf("Transition", StringComparison.OrdinalIgnoreCase) >= 0) { found = screen; sees = seen; break; }
+            }
+            row["exitPointer"] = sees;
+            if (found.HasValue)
+            {
+                row["exitClick"] = "player";
+                yield return PlayerClickAt(found.Value, .3f, row);
+            }
+            else
+            {
+                // A labelled control: the exit started as the game's overtip starts it, not a player's click.
+                row["exitClick"] = "direct command (control): the pointer finds no transition at " + tries.Count + " points";
+                StartExit(exit, point);
+            }
         }
 
         // The exit as the game's overtip starts it: a group command and a transition move for each member.
@@ -361,6 +441,19 @@ namespace KingmakerFlight.RuntimeHarness
             ClickGroundHandler.MoveSelectedUnitsToPoint(point, ClickGroundHandler.GetDefaultDirection(exit.transform.position), false, true,
                 BlueprintRoot.Instance.Formations.MinSpaceFactor, true,
                 (unit, pos, speedLimit, orientation, delay, marker) => AreaTransitionController.RunUnitTransitionCommand(group, unit, pos, speedLimit));
+        }
+
+        // A takeoff where the flyer has landed, then a climb to the height, each waited for (up to 4 s).
+        private IEnumerator Reclimb(UnitEntityData u, float height, JObject record, string key)
+        {
+            if (!product.OwnedAltitude(u).HasValue)
+            {
+                var up = Outcome(u, "ascend");
+                record[key + "Takeoff"] = up?.Refusal ?? up?.Text;
+                for (float w = 0f; w < 4f && up != null && up.Accepted && !product.OwnedAltitude(u).HasValue; w += .1f) yield return Seconds(.1f);
+            }
+            record[key] = product.TrySetAltitude(u, height) ?? "ok";
+            for (float w = 0f; w < 4f && !ReachedStep(u, height); w += .1f) yield return Seconds(.1f);
         }
     }
 }

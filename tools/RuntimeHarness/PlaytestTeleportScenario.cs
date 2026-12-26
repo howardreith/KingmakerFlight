@@ -113,7 +113,7 @@ namespace KingmakerFlight.RuntimeHarness
             // gated off in ability targeting, the teleport gesture) reads it.
             var handler = Game.Instance.SelectedAbilityHandler;
             AimInjector.Destination = null;
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("teleport aim", () => { product.ClearRawInput(); try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { } }));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("teleport aim", () => { product.ClearRawInput(); PointerWitness.End(); try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { } }));
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
             Vector3 pinPoint = GroundOf(a) + right * 5f;
             pinPoint.y = FloorAt(pinPoint, GroundOf(a).y);
@@ -194,8 +194,27 @@ namespace KingmakerFlight.RuntimeHarness
             var reach = new JObject();
             record["reach"] = reach;
             float range = fact.Data.GetVisualDistance();
-            Vector3 edgePoint = GroundOf(a) + forward * Math.Max(1f, range - .15f);
-            edgePoint.y = FloorAt(edgePoint, GroundOf(a).y);
+            // Continuation 2 (R47): Call of the Wild's range (31.5 m) put the point straight ahead where the game's own hit test
+            // finds nothing (every pass). The first of eight headings whose point has a floor the game's pointer finds is used.
+            var headings = new JArray();
+            reach["headings"] = headings;
+            Vector3 edgePoint = GroundOf(a);
+            for (int h = 0; h < 8; h++)
+            {
+                float turnBy = 45f * ((h + 1) / 2) * (h % 2 == 0 ? 1f : -1f);
+                Vector3 candidate = GroundOf(a) + Quaternion.Euler(0f, turnBy, 0f) * forward * Math.Max(1f, range - .15f);
+                bool floor = Physics.Raycast(candidate + Vector3.up * 6f, Vector3.down, out RaycastHit below, 12f, NativeProbe.GroundMask);
+                candidate.y = floor ? below.point.y : FloorAt(candidate, GroundOf(a).y);
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(candidate);
+                yield return Frames(4);
+                Vector3 onScreen = Game.GetCamera().WorldToScreenPoint(candidate);
+                JObject sees = onScreen.z > 0f && Game.GetCamera().pixelRect.Contains(onScreen) ? PointerSees(onScreen) : null;
+                bool found = floor && sees?["object"]?.Type == JTokenType.String
+                    && Vector3.Distance(new Vector3((float)sees["hit"][0], (float)sees["hit"][1], (float)sees["hit"][2]), candidate) < .3f;
+                headings.Add(new JObject { ["turn"] = turnBy, ["floor"] = floor, ["sees"] = sees, ["found"] = found });
+                edgePoint = candidate;
+                if (found) break;
+            }
             float flatToEdge = (edgePoint - a.Position).To2D().magnitude;
             float expected = flatToEdge < range ? a.Position.y + Mathf.Sqrt(range * range - flatToEdge * flatToEdge) - edgePoint.y : float.PositiveInfinity;
             reach["range"] = range;
@@ -252,6 +271,32 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                 Vector3 shiftPoint = higher ?? floorHere + forward * Math.Max(1f, Math.Min(4f, shiftRange - .5f));
                 if (!higher.HasValue) shiftPoint.y = FloorAt(shiftPoint, floorHere.y);
+                // R35 (s17-l 20261224T174031Z): the chosen point's screen position lay on the hovering flyer itself, so the pin and
+                // the click were the flyer's own spot and Shift arrived 1.6 m aside, 4.77 m from the intended point. The point
+                // must be the floor the game's own click sees at its screen position: otherwise others around are tried.
+                var seenAt = new JArray();
+                shift["visibilityTried"] = seenAt;
+                bool Visible(Vector3 point)
+                {
+                    Vector3 sp = Game.GetCamera().WorldToScreenPoint(point);
+                    if (sp.z <= 0f) return false;
+                    Game.Instance.ClickEventsController.SelectClickObject(new Vector2(sp.x, sp.y), out GameObject seen, out Vector3 hitAt, out var seenHandler);
+                    // s17-m: no point passed; what the hit-test saw is recorded for the first few tried.
+                    if (seenAt.Count < 6) seenAt.Add((seenHandler?.GetType().Name ?? "none") + " " + (seen != null ? seen.name : "-") + " " + Math.Round((hitAt - point).To2D().magnitude, 2));
+                    return seenHandler != null && !(seen != null && seen.GetComponentInParent<Kingmaker.View.UnitEntityView>() != null) && (hitAt - point).To2D().magnitude < .3f;
+                }
+                shift["pointVisible"] = Visible(shiftPoint);
+                if (!(bool)shift["pointVisible"])
+                {
+                    for (float ring = Math.Min(3.5f, shiftRange - .5f); ring >= 1.5f && !Visible(shiftPoint); ring -= .5f)
+                        for (int k = 0; k < 16; k++)
+                        {
+                            Vector3 probe = floorHere + Quaternion.Euler(0f, k * 22.5f, 0f) * forward * ring;
+                            probe.y = FloorAt(probe, floorHere.y);
+                            if (Visible(probe)) { shiftPoint = probe; break; }
+                        }
+                    shift["pointVisibleAfterSearch"] = Visible(shiftPoint);
+                }
                 shift["higherFloor"] = higher.HasValue;
                 shift["floorDelta"] = shiftPoint.y - floorHere.y;
                 float kept = product.OwnedAltitude(a) ?? -1f;
@@ -259,8 +304,19 @@ namespace KingmakerFlight.RuntimeHarness
                 int shiftCasts = counter.Casts;
                 handler.SetAbility(shiftFact.Data);
                 yield return RawTeleportPin(shiftPoint, 0f, shift);
+                Vector3 shiftStart = a.Position;
                 shift["clicked"] = RawTeleportClick(handler, shift);
                 yield return Frames(2);
+                // R35: the start, the pin and the point the game's command actually carried (the arrival was 4.78 m from the
+                // pin on both frozen Call of the Wild runs), and the ability's own range readings.
+                var shiftCommand = a.Commands.Standard as Kingmaker.UnitLogic.Commands.UnitUseAbility;
+                shift["start"] = shiftStart.ToString("F2");
+                shift["pin"] = shiftPoint.ToString("F2");
+                shift["pinDistance"] = (shiftPoint - shiftStart).To2D().magnitude;
+                shift["commandTarget"] = shiftCommand?.Target == null ? null : (JToken)shiftCommand.Target.Point.ToString("F2");
+                shift["commandTargetFromPin"] = shiftCommand?.Target == null ? null : (JToken)(shiftCommand.Target.Point - shiftPoint).To2D().magnitude;
+                shift["rangeType"] = shiftBlueprint.Range.ToString();
+                try { shift["rangeMetres"] = shiftFact.Data.GetApproachDistance(null); } catch (Exception e) { shift["rangeMetres"] = e.GetType().Name; }
                 product.ClearRawInput();
                 for (float w = 0f; w < 6f && counter.Casts == shiftCasts; w += .1f) yield return Seconds(.1f);
                 yield return Seconds(2f);
@@ -268,6 +324,8 @@ namespace KingmakerFlight.RuntimeHarness
                 float floorThere = Physics.Raycast(at + Vector3.up * .3f, Vector3.down, out RaycastHit below, 30f, NativeProbe.GroundMask) ? below.point.y : float.NaN;
                 shift["casts"] = counter.Casts - shiftCasts;
                 shift["offset"] = (at - shiftPoint).To2D().magnitude;
+                shift["arrival"] = at.ToString("F2");
+                shift["travelled"] = (at - shiftStart).To2D().magnitude;
                 shift["owned"] = product.OwnedAltitude(a);
                 shift["aboveFloor"] = at.y - floorThere;
                 if (resource != null) shift["resourceAfter"] = a.Descriptor.Resources.GetResourceAmount(resource);
@@ -353,18 +411,38 @@ namespace KingmakerFlight.RuntimeHarness
             row["screenHeight"] = Screen.height;
             int ctrl = (int)KeyCode.LeftControl;
             product.SetRawInput(s.x, s.y, new int[0], new int[0], false, false, true);
+            GamePointerAt(s.x, s.y);
             yield return Frames(3);
             row["underPointer"] = product.TeleportAimState;
+            row["floorReading"] = (string)product.Optional("TeleportFloorReading");
+            // R47: what the game's own pointer sees there (it follows the cell's pointer).
+            row["gamePointer"] = PointerSees(new Vector2(s.x, s.y));
+            // Sprint 17 diagnostics for the frozen passes: indoors the aim read the world origin under the pointer (12 of 12
+            // runs); under open sky it was sometimes absent. The game's own hit test at the pointer, its distance from the
+            // camera ray, and what the aim needs (an ability selected, its caster held airborne).
+            Game.Instance.ClickEventsController.SelectClickObject(new Vector2(s.x, s.y), out GameObject hitObject, out Vector3 hitAt, out var hitHandler);
+            Ray ray = Game.GetCamera().ScreenPointToRay(new Vector3(s.x, s.y, 0f));
+            row["pointerHit"] = new JObject
+            {
+                ["object"] = hitObject != null ? hitObject.name : null,
+                ["at"] = new JArray(hitAt.x, hitAt.y, hitAt.z),
+                ["handler"] = hitHandler?.GetType().Name,
+                ["offRay"] = Vector3.Cross(ray.direction, hitAt - ray.origin).magnitude,
+                ["ability"] = Game.Instance.SelectedAbilityHandler?.Ability?.Blueprint?.name,
+                ["casterHeld"] = Game.Instance.SelectedAbilityHandler?.Ability?.Caster?.Unit is UnitEntityData caster && product.OwnedAltitude(caster).HasValue,
+            };
             float y = s.y;
             if (risePixels > 0f)
             {
                 product.SetRawInput(s.x, s.y, new[] { ctrl }, new[] { ctrl }, false, false, true);
+                GamePointerAt(s.x, s.y);
                 yield return Frames(2);
                 float top = Screen.height - 1f;
                 for (float moved = 0f; moved < risePixels && y < top; moved += 10f)
                 {
                     y = Math.Min(top, y + 10f);
                     product.SetRawInput(s.x, y, new[] { ctrl }, new int[0], false, false, true);
+                    GamePointerAt(s.x, y);
                     yield return null;
                 }
                 if (y >= top && holdAtEdge)

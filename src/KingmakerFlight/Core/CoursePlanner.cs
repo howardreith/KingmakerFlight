@@ -305,6 +305,12 @@ namespace KingmakerFlight.Core
         /// <summary>A walk's own move ended by an interruption (the player's Stop, or the game cancelling it), not on its own.</summary>
         public bool MoveInterrupted;
 
+        /// <summary>
+        /// That interruption was the game's own: no Stop or newer order reached the character's command list (Sprint 17
+        /// continuation, R33).
+        /// </summary>
+        public bool InterruptedByGame;
+
         /// <summary>How long the stage has run (game seconds, which a pause stops; only a landing is bounded by it).</summary>
         public float Seconds;
     }
@@ -320,9 +326,10 @@ namespace KingmakerFlight.Core
         public const float WalkArrivalMetres = 0.35f;
 
         /// <summary>
-        /// A walk the game ended on its own, uninterrupted, this near its point has arrived as near as the game walks there (Pro
-        /// review R26: out of combat the game gives up a few tenths of a metre short of a point beside furniture or another
-        /// character, its move then not a success, as it does for a walker's own click).
+        /// A walk the game ended on its own (finished short, or interrupted by the game itself, not by the player's Stop or a
+        /// newer order) this near its point has arrived as near as the game walks there (Pro review R26: out of combat the game
+        /// gives up a few tenths of a metre short of a point beside furniture or another character, as it does for a walker's
+        /// own click; R33: the game alone ended such a walk "Interrupt" 0.57 m short).
         /// </summary>
         public const float WalkNearMetres = 1f;
 
@@ -364,7 +371,12 @@ namespace KingmakerFlight.Core
                 case CourseStep.Land:
                     return o.Completed ? "next" : "could not land before the passage";
                 default:
-                    return o.Completed && (o.MoveSucceeded || o.OffMetres <= WalkArrivalMetres || (!o.MoveInterrupted && o.OffMetres <= WalkNearMetres))
+                    // Sprint 17 continuation (R33): out of combat the game interrupts a walk it cannot bring nearer. The same point
+                    // walked by the game alone, with no course, ended "Interrupt" 0.57 m short (run 20261224T180655Z), where the
+                    // course's walk ended 0.48-0.56 m short. Interrupted by the game itself (not the player's Stop), within a
+                    // metre, that is as near as the game walks there.
+                    return o.Completed && (o.MoveSucceeded || o.OffMetres <= WalkArrivalMetres
+                        || ((!o.MoveInterrupted || o.InterruptedByGame) && o.OffMetres <= WalkNearMetres))
                         ? "next" : "the walk through the passage was stopped";
             }
         }

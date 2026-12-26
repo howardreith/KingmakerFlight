@@ -359,6 +359,57 @@ function New-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $Chi
     Assert-NoLinksBelow $Path $Label
 }
 
+# Codex round 3, R3-F4: a run's journal (phase inventory) naming its evidence, profile and backup directories, written
+# before any of them is created. The paths are checked first and an existing one refuses before anything is written (run
+# directories are never reused), so the journal only ever names directories this launcher is about to create.
+function New-RunJournal($lab, [string] $RunId) {
+    $journal = [ordered]@{ runId = $RunId; evidence = (Join-Path $lab.Evidence $RunId); profile = (Join-Path $lab.Profiles $RunId)
+        backup = (Join-Path $lab.Backups $RunId); phase = 'inventory'; launcherPid = $PID
+        launcherStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+    foreach ($pair in @(@($journal.evidence, 'Run evidence'), @($journal.profile, 'Run profile'), @($journal.backup, 'Run backup'))) {
+        Assert-RunDirectory $lab $pair[0] $pair[1]
+        if (Test-Path -LiteralPath $pair[0]) { throw "$($pair[1]) already exists; run directories are never reused: $($pair[0])" }
+    }
+    Write-JournalAtomic $lab $journal
+    return $journal
+}
+
+# The directories a run journal names, created after the journal (R3-F4).
+function New-RunDirectories($lab, $journal) {
+    New-RunDirectory $lab $journal.evidence 'Run evidence'
+    New-RunDirectory $lab $journal.profile 'Run profile' @('Saved Games')
+    New-RunDirectory $lab $journal.backup 'Run backup'
+    Assert-RunDirectory $lab $journal.profile 'Run profile' @('Saved Games', 'Areas')
+}
+
+# A launcher that stopped before staging (R29 (b), the owner's choice of 2026-12-26): the same "never staged" receipt the
+# recovery shortcut writes, after the same checks (this lab's copy shows nothing staged, no launch is recorded, owner state
+# equals its baseline where one was recorded), so the preflight can require a summary or a receipt for every run folder.
+# Otherwise, or when a check itself fails, the journal stays for supervised -RecoverOnly and a warning says why (inside the
+# launcher's cleanup the run's own error is the one reported). Returns 'receipt' or 'journal kept'.
+function Complete-UnstagedRun($lab, $journal) {
+    try {
+        Assert-GameCopy $lab
+        $evidence = [string] (Get-OptionalValue $journal @('evidence'))
+        $baselineFile = if ($evidence) { Join-Path $evidence 'owner-inventory-before.json' } else { $null }
+        $baselineRecorded = [bool] ($baselineFile -and (Test-Path -LiteralPath $baselineFile))
+        $ownerUnchanged = if ($baselineRecorded) { (Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath $baselineFile -Raw | ConvertFrom-Json)) (Get-OwnerStateInventory $lab)).Count -eq 0 } else { $null }
+        $launched = Test-LaunchRecorded $journal
+        if ((Test-CopyUnstaged $lab) -and -not $launched -and (-not $baselineRecorded -or $ownerUnchanged)) {
+            $receiptRecord = [ordered]@{ runId = [string] $journal.runId; phase = 'inventory'; journal_source = 'launcher'; copy_verified_unstaged = $true; launch_recorded = $false
+                baseline_recorded = $baselineRecorded; owner_unchanged = $ownerUnchanged
+                owner_comparison = $(if ($baselineRecorded) { 'measured: owner state equals the recorded baseline' } else { 'unmeasured: no owner baseline was recorded before the launcher stopped' })
+                recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+            [void] (Write-RecoveryReceiptOnce $lab.State (Join-Path $lab.State ('recovered-' + [string] $journal.runId + '.json')) $receiptRecord @('runId', 'phase', 'copy_verified_unstaged', 'launch_recorded', 'baseline_recorded', 'owner_unchanged'))
+            Remove-Journal $lab
+            return 'receipt'
+        }
+        Write-Warning "Run $($journal.runId) stopped before staging, but the copy, a launch record or the owner state contradicts that; the journal stays for supervised -RecoverOnly."
+    }
+    catch { Write-Warning "Run $($journal.runId) stopped before staging; its never-staged receipt was not written ($($_.Exception.Message)); the journal stays for supervised -RecoverOnly." }
+    return 'journal kept'
+}
+
 # A run-owned directory (profile, evidence, backup) and its named children: inside the lab, physically there, never
 # inside the owner's data or install.
 function Assert-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $Children = @()) {
@@ -619,12 +670,6 @@ function Compare-Inventory($before, $after) {
 
 # True when two inventories are identical. Compare-Inventory returns its difference list as one array (`return ,$x`):
 # wrapping the call in @() counts that array as a single item and reports a change every time.
-# A run folder with nothing in it: its launcher stopped before staging began (staging writes the owner inventory first), so
-# nothing of the copy or the owner's state was touched (continuation 2: a cold reader refused for a missing writer receipt).
-function Test-RunNeverStaged([string] $Folder) {
-    return (Test-Path -LiteralPath $Folder -PathType Container) -and @(Get-ChildItem -LiteralPath $Folder -Recurse -Force -File).Count -eq 0
-}
-
 function Test-InventoryUnchanged($before, $after) { return (Compare-Inventory $before $after).Count -eq 0 }
 
 # The owner's save files (path|size|time|hash lines) in an inventory.
@@ -3932,6 +3977,50 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
 
 # Read the numbers back from each Sprint 15 run. Missing/null data and strings
 # that PowerShell could otherwise coerce to zero are not measurements.
+# Codex round 3, R3-F3: the grounded Flight-disabled control of Q4. Each of its three moves is a player's ground click through
+# the game's pointer on the caster's own turn and arrives; its walked path, summed frame by frame, is nearly straight.
+# Round 4: the stopping frame is witnessed, not inferred. Nothing moved or was debited between the press and the first frame
+# sampled (that interval is unobserved), the debit on the moving frames matches the path walked (no excess before arrival,
+# no route-distance discrepancy), and the debit on the frames after the last movement is the stopping frame's.
+function Get-WalkerStopProblems($Record) {
+    function Number($Row, [string] $Key) {
+        $value = Get-RawProperty $Row $Key
+        if (($value -isnot [int] -and $value -isnot [long] -and $value -isnot [single] -and $value -isnot [double] -and $value -isnot [decimal]) -or
+            [double]::IsNaN($value) -or [double]::IsInfinity($value)) { throw "missing or invalid $Key" }
+        return [double]$value
+    }
+    try {
+        if ($null -eq $Record) { throw 'missing walker stop record' }
+        if ((Get-RawProperty $Record 'flightActive') -ne $false) { throw 'Flight was not disabled' }
+        $moves = @(Get-SpellItems $Record 'moves')
+        if ($moves.Count -ne 3) { throw 'not three moves' }
+        $over = $false
+        foreach ($move in $moves) {
+            if ([string](Get-RawProperty $move 'input') -cne 'player' -or
+                [string](Get-RawProperty (Get-RawProperty $move 'hovered') 'handler') -cne 'ClickGroundHandler') { throw 'a move without the player''s ground click' }
+            if ((Get-RawProperty $move 'stillTurn') -ne $true) { throw 'a move off the caster''s turn' }
+            if ((Number $move 'toGoal') -gt .3) { throw 'a move that did not arrive' }
+            $walked = Number $move 'walked'
+            $path = Number $move 'path'
+            if ($walked -le 1 -or $path -lt $walked - .001) { throw 'a move that did not walk, or a path shorter than its displacement' }
+            if ($path - $walked -gt .05) { throw 'a bent route: its extra distance is not a stopping frame' }
+            if ([math]::Abs((Number $move 'overPath') - ((Number $move 'charged') - $path)) -gt .001) { throw 'the charge over the path does not match its parts' }
+            $unobserved = Get-RawProperty $move 'unobserved'
+            if ((Number $unobserved 'moved') -gt .01 -or [math]::Abs((Number $unobserved 'debit')) -gt .001) { throw 'movement or debit between the press and the first sample (an unobserved interval)' }
+            $routeDebit = Number $move 'routeDebit'
+            $stopDebit = Number $move 'stopDebit'
+            $lateDebit = Number $move 'lateDebit'
+            if ([math]::Abs($routeDebit + $stopDebit + $lateDebit - (Number $move 'charged')) -gt .002) { throw 'the route, stop and later debits do not add up to the charge' }
+            if ($lateDebit -gt .001) { throw 'a debit later in the settling than the stop (not the stopping frame)' }
+            if ([math]::Abs($routeDebit - $path) -gt .002) { throw 'the debit while moving differs from the path walked (an excess before arrival or a route-distance discrepancy)' }
+            # Round 5: the same move is charged over its path, and that excess is the stop's.
+            $overPath = Number $move 'overPath'
+            if ($overPath -gt .005 -and $stopDebit -ge $overPath - .002) { $over = $true }
+        }
+        if (-not $over) { throw 'no debit on a stopping frame' }
+    } catch { "Walker stop: $($_.Exception.Message)" }
+}
+
 function Get-DirectMovementProblems([string] $Scenario, $Record) {
     function Read-FlightNumber($Row, [string] $Key) {
         $value = Get-RawProperty $Row $Key
@@ -4277,6 +4366,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                             (Read-FlightNumber $r 'resumed') -lt .05 -or [math]::Abs((Read-FlightNumber $r 'height')-.5) -gt .001 -or
                             [math]::Abs($paid-$walk) -gt .01) { throw "expired $name changed course or retried" }
                     } elseif ([math]::Abs((Read-FlightNumber $r 'height')-1.5) -gt .001 -or [math]::Abs($walk+2-$price) -gt .2 -or
+                        # A climbing return (0.5 m to 1.5 m, its 2 m climb charged): paid never above its quote. Q4 (b)'s stopping
+                        # allowance is the owner's decision for a level order's arrival only (Codex round 3, R3-F2).
                         $paid -gt $price+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
                 }
             }
@@ -4300,7 +4391,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 ($pilot -and (Read-FlightNumber $back 'forwardDc') -ge (Read-FlightNumber $back 'dc')) -or
                 (Read-FlightNumber $back 'dc') -ne (21 * [int]$pilot - 1) -or
                 [math]::Abs($fees - 3.048 * [int]$pilot) -gt .001 -or $walk -lt 1 -or
-                [math]::Abs($paid - $walk - $fees) -gt .01 -or $paid -gt $offer + .001 -or $offer - $paid -ge .2 -or
+                # Q4 (b): the paid-not-above-quote term widened by the recorded ProgressCharge.StoppingAllowance only.
+                [math]::Abs($paid - $walk - $fees) -gt .01 -or (Read-FlightNumber $back 'stopAllowance') -le 0 -or $paid -gt $offer + (Read-FlightNumber $back 'stopAllowance') + .001 -or $offer - $paid -ge .2 -or
                 (Read-FlightNumber $back 'beforeConfirm') -ne 1 -or (Read-FlightNumber $back 'orders') -ne 2 -or
                 (Read-FlightNumber $back 'miss') -ge .5 -or (Read-FlightNumber $back 'bytes') -le 0) { throw 'unverified combat reversal' }
             $landing = if ($spell) { 2 } else { 4 }
@@ -4338,7 +4430,12 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $release = Read-FlightNumber $m 'releasedHeight'
             $delayed = Read-FlightNumber $m 'delayHeight'
             $rolls = Read-FlightNumber $m 'redirectRolls'
-            if ($shown -le .5 -or $delayed -lt $shown -or $release -le $delayed -or $handoff -lt $release -or $handoff -ge 4.49 -or
+            # With the pilot off the redirect is priced by a first click, whose reviewable terms hold the running climb until
+            # the confirmation is settled (RouteWindow.Offer, 84b88e17, after this rule was written): the four heights are one.
+            # With the pilot on the terms come from a still preview, which never holds the order: the climb goes on (s17-r2b).
+            $ordered = if ($pilot) { $delayed -ge $shown -and $release -gt $delayed -and $handoff -ge $release }
+                else { [math]::Abs($delayed - $shown) -le .001 -and [math]::Abs($release - $shown) -le .001 -and [math]::Abs($handoff - $shown) -le .001 }
+            if ($shown -le .5 -or !$ordered -or $handoff -ge 4.49 -or
                 (Read-FlightNumber $m 'withheld') -lt 1 -or (Read-FlightNumber $m 'quoted') -le 0 -or
                 ($pilot -and (Read-FlightNumber $m 'previews') -lt 1) -or
                 [math]::Abs((Read-FlightNumber $m 'target') - 4.5) -gt .002 -or
@@ -5930,6 +6027,13 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
     }
+    # Codex round 8 (R8-F1): the Wings turn's native samples without the pending one (blocked after two attempts).
+    's15-turn-wings-timeout-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
     's15-turn-wings-pilot-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -5998,13 +6102,13 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage stop landing:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1; 'passage held second click:' = 1
     }
     's16-passage-turn-off' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
-        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage stop landing:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1; 'passage held second click:' = 1
     }
     's16-gather' = [ordered]@{
         'product loaded and enabled' = 1
@@ -6021,13 +6125,57 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'bounce measured:' = 1
+        'bounce measured:' = 1; 'bounce steady:' = 1
+    }
+    's17-lifecycle' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'lifecycle setup:' = 1; 'lifecycle selection:' = 1; 'lifecycle pause:' = 1; 'lifecycle wings off:' = 1
+        'lifecycle combat:' = 1; 'lifecycle disable:' = 1; 'lifecycle unconscious in combat:' = 1; 'lifecycle fallen wing hit:' = 1
+    }
+    # Codex round 3, R3-F3: a grounded control with Flight disabled makes no takeoff, so it has no flight source to check.
+    's17-walker-stop-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'walker stop setup:' = 1; 'walker stop:' = 1
+    }
+    's17-placement-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'placement setup:' = 1; 'placement high:' = 1; 'placement control:' = 1
+    }
+    's17-disable-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'disable hover:' = 1; 'disable order:' = 1; 'disable realtime:' = 1
+    }
+    's17-pad-passage' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'pad passage setup:' = 1; 'pad passage:' = 1
+    }
+    's17-attack-repeat-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack repeat setup:' = 1; 'attack repeat open:' = 1; 'attack repeat away:' = 1; 'attack repeat grounded:' = 1; 'attack repeat told:' = 1
+        'attack repeat player:' = 1; 'attack repeat walker player:' = 1
+    }
+    's17-cost-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'cost measured:' = 1; 'cost readout:' = 1; 'cost hover repeats:' = 1
     }
     's16-winghit-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'winghit high:' = 1; 'winghit success:' = 1; 'winghit zero:' = 1; 'winghit dedupe:' = 1; 'winghit low:' = 1; 'winghit off:' = 1
+        'winghit high:' = 1; 'winghit success:' = 1; 'winghit zero:' = 1; 'winghit dedupe:' = 1; 'winghit low:' = 1; 'winghit off:' = 1; 'winghit pause:' = 1
     }
     's16-teleport-open' = [ordered]@{
         'flight source:' = 1
@@ -6067,6 +6215,13 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'attack cells setup:' = 1; 'attack explicit:' = 1; 'attack stop:' = 1; 'attack moving:' = 1; 'attack spent:' = 1
         'attack weapon:' = 1; 'attack death:' = 1; 'attack grounded:' = 1
+    }
+    # Codex round 4 (R2-F6): the five-foot step alone, so its remaining attempt repeats none of the exhausted attack cells.
+    's16-attack-step-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack cells setup:' = 1; 'attack five-foot step:' = 1
     }
     's16-gather-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -7149,6 +7304,7 @@ function Get-ModStackProblems($Stack, $StagedMods, [string] $Scenario = "") {
 }
 
 function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null, [object[]] $StagedMods = $null) {
+    $notShown = @()
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
     if ($Result -and $Scenario -cin $script:FlightAbsentTrials) {
@@ -7168,13 +7324,20 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
     $inputStatus = [string] (Get-OptionalValue $Result @('windowInput', 'status'))
     if (-not $Result) { $problems += 'no runtime result' }
     else {
-        foreach ($check in $checks) { if (-not (Get-OptionalValue $check @('passed'))) { $problems += "check failed: $(Get-OptionalValue $check @('name'))" } }
+        # Pro review R40: a check whose precondition was not reached reports 'not shown: <precondition>'. It is neither a pass
+        # nor a fail: it is listed apart, and a run with one does not pass.
+        foreach ($check in $checks) {
+            $precondition = [string] (Get-OptionalValue $check @('notShown'))
+            if ($precondition) { $notShown += "$(Get-OptionalValue $check @('name')) not shown: $precondition"; continue }
+            if (-not (Get-OptionalValue $check @('passed'))) { $problems += "check failed: $(Get-OptionalValue $check @('name'))" }
+        }
         $required = $script:RequiredChecks[$Scenario]
         if (-not $required) { $problems += "unknown scenario '$Scenario'" }
         else {
             foreach ($prefix in $required.Keys) {
                 $found = @($checks | Where-Object { ([string](Get-OptionalValue $_ @('name'))).StartsWith($prefix) -and (Get-OptionalValue $_ @('passed')) -eq $true }).Count
-                if ($found -lt $required[$prefix]) { $problems += "required check missing: $prefix" }
+                $unshown = @($checks | Where-Object { ([string](Get-OptionalValue $_ @('name'))).StartsWith($prefix) -and [string](Get-OptionalValue $_ @('notShown')) }).Count
+                if ($found -lt $required[$prefix] -and $unshown -eq 0) { $problems += "required check missing: $prefix" }
             }
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
@@ -7207,7 +7370,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
@@ -7224,6 +7387,9 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
             }
             }
+        elseif ($Scenario -ceq 's17-walker-stop-open') {
+            $problems += @(Get-WalkerStopProblems (Get-StageRecord $Result 'walker stop'))
+        }
         elseif ($Scenario -clike 's15-hover-*') {
             $problems += @(Get-DirectMovementProblems $Scenario (Get-RawProperty $Result 'trial'))
         }
@@ -7279,8 +7445,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
     if ((Get-OptionalValue $Exit @('exit_code')) -ne 0) { $problems += "game exit code $(Get-OptionalValue $Exit @('exit_code'))" }
     if (-not (Get-OptionalValue $Restoration @('clean'))) { $problems += 'restoration was not clean' }
     return [ordered]@{
-        passed = ($problems.Count -eq 0)
+        passed = ($problems.Count -eq 0 -and $notShown.Count -eq 0)
+        outcome = $(if ($problems.Count -gt 0) { 'fail' } elseif ($notShown.Count -gt 0) { 'not shown' } else { 'pass' })
         problems = @($problems)
+        not_shown = @($notShown)
         status = $status
         window_input = $(if ($inputStatus) { $inputStatus } else { 'missing' })
     }

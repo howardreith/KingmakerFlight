@@ -268,7 +268,36 @@ namespace KingmakerFlight.RuntimeHarness
             landing["land"] = land?.Accepted;
             landing["grounded"] = LandedState(a);
             var launch = Outcome(a, "ascend");
-            yield return Seconds(2f);
+            // S17: what ended a launch that never reached its height (final6 run 20261224T115320Z: the climb was stopped at
+            // 0.483 m and the low launch landed). The party AI's first command and the moment the flyer was last held are
+            // recorded with the command log.
+            float takeoffAiAt = -1f, takeoffLostAt = -1f, takeoffTop = 0f, takeoffShift = 0f;
+            Vector3 launchedAt = a.Position;
+            bool couldMove = true;
+            for (float w = 0f; w < 2f; w += Time.unscaledDeltaTime)
+            {
+                // Until the hold ends: how far the flyer moved sideways (a launch moved more than 5 cm is stopped) and whether
+                // it could move.
+                if (takeoffLostAt < 0f)
+                {
+                    takeoffShift = Math.Max(takeoffShift, (a.Position - launchedAt).To2D().magnitude);
+                    couldMove &= a.Descriptor.State.CanMove;
+                }
+                if (takeoffAiAt < 0f && (a.Commands.Standard?.AiAction != null || a.Commands.Move?.AiAction != null)) takeoffAiAt = w;
+                float? held = product.OwnedAltitude(a);
+                if (held.HasValue) takeoffTop = Math.Max(takeoffTop, held.Value);
+                else if (takeoffLostAt < 0f && w > .05f) takeoffLostAt = w;
+                yield return null;
+            }
+            landing["aiTookAt"] = takeoffAiAt;
+            landing["lostAt"] = takeoffLostAt;
+            landing["top"] = takeoffTop;
+            landing["shift"] = takeoffShift;
+            landing["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
+            landing["message"] = product.PlayerMessage;
+            landing["couldMove"] = couldMove;
+            landing["standard"] = a.Commands.Standard == null ? null : a.Commands.Standard.GetType().Name + (a.Commands.Standard.AiAction != null ? " ai" : "");
+            landing["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             landing["takeoff"] = launch?.Accepted;
             landing["takeoffText"] = launch?.Text ?? launch?.Refusal;
             landing["height"] = product.OwnedAltitude(a);
@@ -419,18 +448,43 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(4);
             if (rise > 0f)
             {
+                // R48: the mouse gates as Ctrl goes down and three frames later (the frozen passes' failures had no aim under Ctrl).
+                row["gatesBeforeCtrl"] = (string)product.Optional("MouseGates");
                 input.Ctrl = true;
                 yield return Frames(3);
+                row["gatesUnderCtrl"] = (string)product.Optional("MouseGates");
+                row["lastRecoveryUnderCtrl"] = (string)product.Optional("LastRecovery");
+                row["aiCommandsKeptPreview"] = (int?)product.Optional("AiCommandsKeptPreview");
                 float pixels = (5f + 60f * rise) * Screen.height / 1080f;
+                // s17-h7: in 4 of 7 runs the Ctrl pin was gone by the release (no target change) and the click started a new aim
+                // 7 m away. The aim each frame under Ctrl and just after: its target, plan, point and the flyer's distance to it.
+                var underCtrl = new JArray();
+                row["underCtrl"] = underCtrl;
+                string lastAim = null;
+                void TraceAim()
+                {
+                    object state = product.Assembly.GetType("KingmakerFlight.Native.FlightAim")
+                        .GetField("aim", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                    object Read(string name) => state?.GetType().GetField(name)?.GetValue(state);
+                    object plan = Read("Destination");
+                    object Flag(string name) => plan?.GetType().GetProperty(name)?.GetValue(plan, null);
+                    Vector3? aimPoint = state == null ? (Vector3?)null : (Vector3)Read("DestinationPoint");
+                    string now = state == null ? "no aim" : "target " + product.AimTarget?.ToString("0.00") + " pinned " + Flag("Pinned") + " explicit " + Flag("Explicit")
+                        + " point " + (aimPoint.HasValue ? Math.Round((aimPoint.Value - a.Position).To2D().magnitude, 2).ToString() : "-") + " m | " + (string)product.Optional("MouseGates");
+                    if (now == lastAim || underCtrl.Count >= 30) return;
+                    lastAim = now;
+                    underCtrl.Add(new JObject { ["frame"] = Time.frameCount, ["ctrl"] = input.Ctrl, ["y"] = Math.Round(input.Y, 1), ["aim"] = now });
+                }
                 for (float moved = 0f; moved < pixels; moved += 8f)
                 {
                     input.Y += Math.Min(8f, pixels - moved);
                     yield return null;
+                    TraceAim();
                 }
-                yield return Frames(4);
+                for (int f = 0; f < 4; f++) { yield return null; TraceAim(); }
                 row["aimTarget"] = product.AimTarget;
                 input.Ctrl = false;
-                yield return Frames(3);
+                for (int f = 0; f < 3; f++) { yield return null; TraceAim(); }
             }
             int committed = product.AimOrdersCommitted;
             Game.Instance.IsPaused = false;
@@ -525,8 +579,24 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.UI.SelectionManager.Stop();
             yield return Seconds(.3f);
             Vector3 stoppedAt = a.Position;
-            yield return Seconds(2f);
-            stop["after"] = (a.Position - stoppedAt).To2D().magnitude;
+            // S17: the party AI may take the idle flyer for an attack right after the Stop, as it may a walker (run
+            // 20261224T091536Z: AiBrainController ran UnitAttack the frame after the Stop and its approach moved 0.61 m). The
+            // order's own end is judged until the AI's first command; the AI's movement is recorded apart.
+            Vector3 untilAi = a.Position;
+            float aiAt = -1f;
+            for (float w = 0f; w < 2f; w += Time.deltaTime)
+            {
+                if (aiAt < 0f && (a.Commands.Standard?.AiAction != null || a.Commands.Move?.AiAction != null)) aiAt = w;
+                if (aiAt < 0f) untilAi = a.Position;
+                yield return null;
+            }
+            stop["afterAll"] = (a.Position - stoppedAt).To2D().magnitude;
+            stop["aiTookAt"] = aiAt;
+            stop["after"] = (untilAi - stoppedAt).To2D().magnitude;
+            // S17: who ran the move seen after the Stop (final S16 matrix: a UnitMoveTo, not an AI command, 0.6-1.3 m).
+            var moveNow = a.Commands.Move;
+            stop["moveAfter"] = moveNow == null ? null : moveNow.GetType().Name + (moveNow.CreatedByPlayer ? " player" : "") + (moveNow.AiAction != null ? " ai" : "");
+            stop["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(8).Reverse().Cast<object>().ToArray());
             stop["legs"] = product.AimLegCount;
             stop["lastOrder"] = product.AimLastOrder;
             stop["height"] = product.OwnedAltitude(a);

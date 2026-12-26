@@ -208,6 +208,20 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Seconds(2);
 
+            if (request.Scenario == "s17-lifecycle")
+            {
+                yield return QualifyLifecycle(flyer, ally);
+                yield break;
+            }
+
+            if (request.Scenario == "s17-pad-passage")
+            {
+                // The console UI and its gamepad layers load with an area: gamepad mode before the tavern's transition.
+                EnterGamepadMode();
+                yield return PadPassage(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s16-passage-turn" || request.Scenario == "s16-passage-turn-off")
             {
                 passagePilot = request.Scenario == "s16-passage-turn";
@@ -585,6 +599,37 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s17-attack-repeat")
+            {
+                yield return WithSourceWatch(QualifyAttackRepeat(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-walker-stop")
+            {
+                // No source watch: nothing flies here (r2b: its takeoff check failed for want of a takeoff).
+                yield return QualifyWalkerStop(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-placement")
+            {
+                yield return WithSourceWatch(QualifyPlacement(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-disable")
+            {
+                yield return WithSourceWatch(QualifyDisable(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-cost")
+            {
+                yield return WithSourceWatch(QualifyCost(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-bounce")
             {
                 yield return WithSourceWatch(PlaytestBounce(flyer, ally), flyer, ally);
@@ -623,6 +668,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s16-attack-step")
+            {
+                yield return WithSourceWatch(PlaytestAttackCells(flyer, ally, true), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-attack" || scenario == "s16-attack-spell")
             {
                 playtestSpell = PlaytestSpellScenario(scenario);
@@ -645,6 +696,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (scenario.StartsWith("s15-turn-", StringComparison.Ordinal))
             {
+                turnWithoutPending = scenario.EndsWith("-timeout", StringComparison.Ordinal);
                 yield return DirectTurn(flyer, ally, scenario.Contains("-spell"), scenario.EndsWith("-pilot", StringComparison.Ordinal));
                 yield break;
             }
@@ -2012,6 +2064,25 @@ namespace KingmakerFlight.RuntimeHarness
             var check = new JObject { ["name"] = name, ["passed"] = passed, ["data"] = data };
             checks.Add(check);
             evidence.Event("check", check);
+        }
+
+        /// <summary>
+        /// Pro review R40: a check whose precondition the run did not reach. It records the precondition by name and is neither
+        /// a pass nor a fail; the verdict lists it apart and the run does not pass.
+        /// </summary>
+        private void NotShown(string name, string precondition, JToken data)
+        {
+            StampControlCell(name, data);
+            var check = new JObject { ["name"] = name, ["passed"] = false, ["notShown"] = precondition, ["data"] = data };
+            checks.Add(check);
+            evidence.Event("check", check);
+        }
+
+        /// <summary>A check judged only once its precondition holds: otherwise "not shown: <paramref name="precondition"/>".</summary>
+        private void CheckWhen(bool reached, string precondition, string name, Func<bool> passed, JToken data)
+        {
+            if (!reached) NotShown(name, precondition, data);
+            else Check(name, passed(), data);
         }
 
         private static bool Near(float a, float b, float tolerance = 0.002f) => Math.Abs(a - b) <= tolerance;

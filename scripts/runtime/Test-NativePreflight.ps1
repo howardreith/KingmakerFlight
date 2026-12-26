@@ -56,8 +56,9 @@ try {
     $latest = $runs | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'run-summary.json') } | Select-Object -First 1
     foreach ($skipped in @($runs | Where-Object { $_.Name -gt $latest.Name })) {
         $recovered = Join-Path $lab.State ('recovered-' + $skipped.Name + '.json')
+        # R29 (b), the owner's choice of 2026-12-26: a summary or a receipt, nothing else. A launcher that stops before staging
+        # writes the recovery shortcut's own receipt (Invoke-NativeScenario); an empty folder is no longer accepted by name.
         if (Test-Path -LiteralPath $recovered) { Write-Host "Interrupted run $($skipped.Name) recovered: $(Get-Sha256 $recovered)"; continue }
-        if (Test-RunNeverStaged $skipped.FullName) { Write-Host "Run $($skipped.Name) never staged (an empty folder: its launcher stopped before staging)"; continue }
         throw "Run $($skipped.Name) has neither a summary nor a recovery record"
     }
     $prior = Get-Content -Raw (Join-Path $latest.FullName 'run-summary.json') | ConvertFrom-Json

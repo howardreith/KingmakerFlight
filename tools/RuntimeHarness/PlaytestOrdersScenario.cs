@@ -10,6 +10,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UI.Log;
 using Kingmaker.UI.SettingsUI;
+using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
@@ -248,6 +249,28 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.IsPaused = false;
             yield return SecondsRealtime(1f);
             lockout["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+            // S17: the switch to real time selects the whole party again (final5 run 20261224T060323Z recorded two units
+            // selected, and Flight took the clicks as a group order): the flyer alone, as a player would select it.
+            lockout["selectedAfterSwitch"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+            // R2-F8: selected as a player does, a click on the flyer through the game's own pointer at a point where its hit test
+            // finds her; the selection manager's calls only as a labelled fallback.
+            var selectTries = new JArray();
+            lockout["selectTries"] = selectTries;
+            if (UnitUnderPointer(a, out Vector2 selectAt, selectTries))
+            {
+                lockout["select"] = "player";
+                yield return PlayerClickAt(selectAt, .2f, lockout);
+            }
+            else
+            {
+                lockout["select"] = "direct select (control): the flyer not under the game's pointer";
+                foreach (var other in Game.Instance.UI.SelectionManager.SelectedUnits.Where(u => u != a).ToList())
+                    Game.Instance.UI.SelectionManager.UnselectUnit(other);
+                Select(a);
+            }
+            yield return SecondsRealtime(.3f);
+            lockout["selectedForCell"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+            lockout["flyerAloneSelected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count == 1 && Game.Instance.UI.SelectionManager.SelectedUnits[0] == a;
             int roundsBefore = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
 
             var refused = new JObject { ["case"] = "real time: the same turn from a moving order" };
@@ -267,7 +290,11 @@ namespace KingmakerFlight.RuntimeHarness
             SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = true;
             AimInjector.Destination = null;
             string refusal = (string)refused["message"] ?? "";
-            Check("orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken",
+            // Codex round 3 (R2-F8): the verdict needs the player's selection of the flyer alone. The cell's orders are the lab's
+            // direct ground clicks (a control of Flight's rule, not of the player's input), recorded as such.
+            lockout["orderInput"] = "the lab's direct ground clicks";
+            CheckWhen((string)lockout["select"] == "player" && (bool)lockout["flyerAloneSelected"], "the flyer alone selected through the game's pointer",
+                "orders lockout: a sharp turn failed in turn-based combat stays refused in real time until a 6 s round completes, then is taken", () =>
                 (int?)failed["rolled"] == 1 && (int?)failed["committed"] == 0 && (bool)lockout["realTime"]
                 && (int?)refused["turnCommitted"] == 0 && (int?)refused["turnRolled"] == 0 && refusal.Contains("within 45°")
                 && (int)lockout["roundsWhenRefused"] == 0 && (bool)lockout["roundCompleted"]
@@ -280,16 +307,57 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var first = new JObject();
             row["first"] = first;
-            yield return PlaytestRealTimeClick(a, GroundOf(a) + forward * 4f, first, input);
+            // s17-h7 (20261225T104607Z): a 4 m order had arrived by the turn's click, so the turn was given from rest (no roll,
+            // no refusal). The first order is 10 m.
+            yield return PlaytestRealTimeClick(a, GroundOf(a) + forward * 10f, first, input);
+            Vector3 moving = GroundOf(a);
             for (float w = 0f; w < .6f; w += .05f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.05f); }
             int rolled = product.PilotCheckCounts[0];
             var second = new JObject();
             row["second"] = second;
             Vector3 at = GroundOf(a);
-            yield return PlaytestRealTimeClick(a, at - forward * 1.8f + right * .88f, second, input);
+            // s17-h8 (20261225T121831Z): the first order's route bent (three points), so a turn aimed from `forward` was within
+            // 45 degrees of the flyer's real heading and took no roll. The turn is aimed from the heading measured over the
+            // 0.6 s (`forward` if it moved under 0.2 m).
+            Vector3 heading = (at - moving).To2D().To3D();
+            second["headingMoved"] = heading.magnitude;
+            second["headingOff"] = heading.magnitude < .2f ? 0f : Vector3.Angle(heading, forward);
+            if (heading.magnitude >= .2f)
+            {
+                forward = heading.normalized;
+                right = Vector3.Cross(Vector3.up, forward);
+            }
+            // S17 (s17-b 20261224T093242Z): the click came while the preview was still finding its route, and an order with a
+            // check asks for one more click. The pointer rests on the turn until the preview has decided (as a player sees
+            // it), the preview's own refusal is what the player reads, and a "click again" is answered once.
+            Vector3 turnPoint = at - forward * 1.8f + right * .88f;
+            if (Physics.Raycast(turnPoint + Vector3.up * 3f, Vector3.down, out RaycastHit turnHit, 6f, NativeProbe.GroundMask)) turnPoint = turnHit.point;
+            Vector3 turnScreen = Game.GetCamera().WorldToScreenPoint(turnPoint);
+            input.X = turnScreen.x;
+            input.Y = turnScreen.y;
+            input.Ground = turnPoint;
+            // Continuation 2 (R48): in real time the product finds the route only at the click (no speculative preview while the
+            // first order moves), so the frozen passes waited the whole 1.5 s for a price that never came, the first order
+            // arrived, and the turn was given from rest. The pointer rests 0.3 s, as a player aiming at the turn does.
+            for (float w = 0f; w < .3f; w += .05f)
+            {
+                string last = (product.AimTrace ?? new string[0]).LastOrDefault() ?? "";
+                if (last.Contains("drawn allowed") || last.Contains("drawn refused")) break;
+                Game.Instance.IsPaused = false;
+                yield return SecondsRealtime(.05f);
+            }
+            second["drawnAllowed"] = product.AimAllowed;
+            second["drawnLabel"] = product.AimLabel;
+            second["firstMoving"] = product.AimLegCount > 0 || a.View?.AgentASP?.IsReallyMoving == true;
+            yield return PlaytestRealTimeClick(a, turnPoint, second, input);
+            if ((int)second["committed"] == 0 && ((string)second["message"] ?? "").Contains("click again"))
+            {
+                second["clickedAgain"] = true;
+                yield return PlaytestRealTimeClick(a, turnPoint, second, input);
+            }
             row["turnCommitted"] = (int)second["committed"];
             row["turnRolled"] = product.PilotCheckCounts[0] - rolled;
-            row["message"] = (string)second["message"];
+            row["message"] = (string)second["message"] + " | " + (string)second["drawnLabel"];
             for (float w = 0f; w < 6f && product.AimLegCount > 0; w += .1f) { Game.Instance.IsPaused = false; yield return SecondsRealtime(.1f); }
         }
 

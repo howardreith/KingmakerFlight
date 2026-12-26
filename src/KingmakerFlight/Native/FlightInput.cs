@@ -100,20 +100,28 @@ namespace KingmakerFlight.Native
         internal static void Draw(bool keyHints = true)
         {
             if (Game.Instance?.Player == null || !InOrdinaryPlay()) return;
-            var lines = new List<string>();
+            // Sprint 17 (S17-5): the readout is a box without controls, so it is built and drawn on the repaint only, not
+            // again for the layout and input events of the same frame.
+            if (Event.current != null && Event.current.type != EventType.Repaint) return;
+            // Sprint 17 continuation (R42): the readout allocates nothing while its text is unchanged. The line list is reused,
+            // each flyer's line is kept while its name, height and keys are, and the text is joined only when a line changed.
+            List<string> lines = readoutLines;
+            lines.Clear();
             if (FlySpell.MassRequested)
             {
                 string recipients = MassFlyArea.Preview();
                 if (recipients != null) lines.Add(recipients);
             }
-            foreach (UnitEntityData unit in keyHints ? SelectedUnits() : new List<UnitEntityData>())
+            var selected = keyHints ? Game.Instance?.UI?.SelectionManager?.SelectedUnits : null;
+            for (int i = 0; selected != null && i < selected.Count; i++)
             {
+                UnitEntityData unit = selected[i];
+                if (unit == null) continue;
                 float? altitude = FlightApi.OwnedAltitude(unit);
                 // The mouse gesture is named in the line of the character it would aim for, and while aiming the readout
                 // says how to finish or cancel. (These hints were drawn above the game's bar and lay across its
                 // turn-based movement and action bar: owner review of Sprint 06.)
-                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.00") + " m  " + (keyHints && FlightAim.DestinationMode && FlightAim.AimsFor(unit)
-                    ? "(PgUp/PgDn preview · Ctrl + mouse height · End land)" : AimGesture.ReadoutKeys(FlightAim.AimsFor(unit))));
+                if (altitude.HasValue) lines.Add(FlyerLine(unit, altitude.Value, keyHints && FlightAim.DestinationMode && FlightAim.AimsFor(unit) ? 0 : FlightAim.AimsFor(unit) ? 1 : 2));
             }
 
             if (keyHints && FlightAim.AwaitingRoute)
@@ -153,22 +161,47 @@ namespace KingmakerFlight.Native
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);
             if (lines.Count == 0)
             {
-                LastDrawnLines = new string[0];
+                LastDrawnLines = NoLines;
+                readoutLinesText = null;
+                shownLines.Clear();
                 return;
             }
 
-            string text = string.Join("\n", lines.ToArray());
+            if (!SameLines(lines, shownLines))
+            {
+                ReadoutJoins++;
+                joinedText = string.Join("\n", lines.ToArray());
+                shownLines.Clear();
+                shownLines.AddRange(lines);
+            }
+            string text = joinedText;
             // Lines of different lengths (a flyer's line, the aim's two hints, a message) read as a list from the left.
-            var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
-            Vector2 size = style.CalcSize(new GUIContent(text));
+            if (readoutStyle == null) readoutStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
+            GUIStyle style = readoutStyle;
             // Under the pilot, long lines (a roll and its result) wrap within half the screen rather than run off it, while
             // the panel is hidden (so they never grow down into it); otherwise the readout is as in 0.1.2.
             float widest = Mathf.Max(240f, Screen.width * 0.5f);
-            if (((FlightApi.PilotEnabled && !FlightPanel.Visible) || GamepadFlightInput.DestinationLayer) && size.x > widest)
+            bool mayWrap = (FlightApi.PilotEnabled && !FlightPanel.Visible) || GamepadFlightInput.DestinationLayer;
+            // Sprint 17 (S17-5): the style is made once and the box measured only when its text or wrapping changes; a
+            // hovering flyer's unchanged readout otherwise allocated a style and two measurements on every GUI call.
+            if (!string.Equals(text, readoutText, StringComparison.Ordinal) || mayWrap != readoutMayWrap || widest != readoutWidest)
             {
-                style.wordWrap = true;
-                size = new Vector2(widest, style.CalcHeight(new GUIContent(text), widest));
+                readoutContent.text = text;
+                style.wordWrap = false;
+                Vector2 measured = style.CalcSize(readoutContent);
+                readoutWrapped = mayWrap && measured.x > widest;
+                if (readoutWrapped)
+                {
+                    style.wordWrap = true;
+                    measured = new Vector2(widest, style.CalcHeight(readoutContent, widest));
+                }
+                readoutText = text;
+                readoutMayWrap = mayWrap;
+                readoutWidest = widest;
+                readoutSize = measured;
             }
+            style.wordWrap = readoutWrapped;
+            Vector2 size = readoutSize;
             // With mouse and keyboard the readout sits at the left edge. The game's controller interface has the party's
             // portraits there (a column about a sixth of the screen's height wide), so in its gamepad mode the readout
             // starts to the right of them, where the flight panel also opens (run 20261210T054846Z drew the line across
@@ -181,10 +214,64 @@ namespace KingmakerFlight.Native
             var box = new Rect(left, 120f, size.x + 16f, size.y + 8f);
             GUI.Box(box, text, style);
             LastDrawnLeft = left;
-            LastDrawnRect = new[] { box.x, box.y, box.width, box.height };
+            if (LastDrawnRect == null) LastDrawnRect = new float[4];
+            LastDrawnRect[0] = box.x; LastDrawnRect[1] = box.y; LastDrawnRect[2] = box.width; LastDrawnRect[3] = box.height;
+            if (!ReferenceEquals(readoutLinesText, readoutText)) { LastDrawnLines = lines.ToArray(); readoutLinesText = readoutText; }
             LastDrawnFrame = Time.frameCount;
-            LastDrawnLines = lines.ToArray();
         }
+
+        private static readonly string[] NoLines = new string[0];
+        private static readonly List<string> readoutLines = new List<string>();
+        private static readonly List<string> shownLines = new List<string>();
+        private static string joinedText;
+
+        private sealed class KeptLine
+        {
+            public string Name;
+            public float Altitude;
+            public int Keys;
+            public string Line;
+        }
+
+        private static readonly Dictionary<string, KeptLine> keptLines = new Dictionary<string, KeptLine>(StringComparer.Ordinal);
+
+        // A flyer's line, made again only when its name, height or keys changed (keys: 0 while aiming destinations for it,
+        // 1 when the mouse would aim for it, 2 otherwise).
+        private static string FlyerLine(UnitEntityData unit, float altitude, int keys)
+        {
+            string name = unit.CharacterName;
+            if (!keptLines.TryGetValue(unit.UniqueId, out KeptLine kept))
+            {
+                if (keptLines.Count > 64) keptLines.Clear();
+                keptLines[unit.UniqueId] = kept = new KeptLine();
+            }
+            if (kept.Line == null || !ReferenceEquals(kept.Name, name) || kept.Altitude != altitude || kept.Keys != keys)
+            {
+                string before = kept.Line;
+                kept.Line = name + " flying at " + altitude.ToString("0.00") + " m  " + (keys == 0
+                    ? "(PgUp/PgDn preview · Ctrl + mouse height · End land)" : AimGesture.ReadoutKeys(keys == 1));
+                if (string.Equals(before, kept.Line, StringComparison.Ordinal)) ReadoutUnchangedBuilds++;
+                kept.Name = name;
+                kept.Altitude = altitude;
+                kept.Keys = keys;
+            }
+            return kept.Line;
+        }
+
+        private static bool SameLines(List<string> a, List<string> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (!ReferenceEquals(a[i], b[i]) && !string.Equals(a[i], b[i], StringComparison.Ordinal)) return false;
+            return true;
+        }
+
+        private static GUIStyle readoutStyle;
+        private static readonly GUIContent readoutContent = new GUIContent();
+        private static string readoutText, readoutLinesText;
+        private static bool readoutMayWrap, readoutWrapped;
+        private static float readoutWidest;
+        private static Vector2 readoutSize;
 
         /// <summary>Where the readout starts in the game's gamepad mode, as a fraction of the screen's height from the left edge.</summary>
         internal const float GamepadReadoutLeft = 0.19f;
@@ -196,6 +283,10 @@ namespace KingmakerFlight.Native
         internal static float[] LastDrawnRect { get; private set; }
 
         internal static int LastDrawnFrame { get; private set; } = -1;
+
+        // Lab diagnostics for the readout's allocation rule (Q3): text joins, and lines built again with the same text.
+        internal static int ReadoutJoins { get; private set; }
+        internal static int ReadoutUnchangedBuilds { get; set; }
 
         /// <summary>The lines the readout drew most recently (diagnostics for native tests).</summary>
         internal static string[] LastDrawnLines { get; private set; } = new string[0];

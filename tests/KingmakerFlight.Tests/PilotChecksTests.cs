@@ -70,13 +70,13 @@ namespace KingmakerFlight.Tests
             Assert.True(sharp.Reasons.All(r => r.Key == "sharp turn"), "the maneuver's key has no angle in it");
         }
 
-        private static PilotCheckContext Fly(int dex, int acp, params string[] failed) => new PilotCheckContext
+        internal static PilotCheckContext Fly(int dex, int acp, params string[] failed) => new PilotCheckContext
         {
             Modifier = FlyModifier.Compose(new FlyCheckInputs { DexterityModifier = dex, ArmorCheckPenalty = acp, Size = CreatureSize.Medium }, ManeuverProfiles.ForBuffName("BuffWingsDraconicRed")),
             FailedThisTurn = failed,
         };
 
-        private static AimQuote Sharp(PilotCheckContext check)
+        internal static AimQuote Sharp(PilotCheckContext check)
         {
             var route = new List<RoutePoint> { new RoutePoint(0, 0, 0), new RoutePoint(0, 0, 3) };
             return AimPlan.Quote(2f, 2f, 3f, null, CombatMode.TurnBased, true, 12f, null, ManeuverCost.Of(3f, 2f, 2f, PilotRules.Bends(route, 1f, 0f)), check);

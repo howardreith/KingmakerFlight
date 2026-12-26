@@ -65,10 +65,17 @@ namespace KingmakerFlight.Core
         public static readonly SpellSource CallOfTheWildMass = new SpellSource(SpellOwner.CallOfTheWild,
             "FlyMassAbility", "fc8b00640b5d409abce2f12678e9a9ac", "FlyBuff", CallOfTheWildFly.BuffGuid, 7);
 
-        public static readonly IReadOnlyList<SpellSource> All =
-            new ReadOnlyCollection<SpellSource>(new[] { FlightFly, CallOfTheWildFly, FlightMass, CallOfTheWildMass });
+        private static readonly SpellSource[] all = { FlightFly, CallOfTheWildFly, FlightMass, CallOfTheWildMass };
 
-        public static bool IsSpellBuff(string guid) => All.Any(s => s.BuffGuid == guid);
+        public static readonly IReadOnlyList<SpellSource> All = new ReadOnlyCollection<SpellSource>(all);
+
+        // Plain loops over the array (Sprint 17, S17-5): these run every frame for an airborne flyer's source check.
+        public static bool IsSpellBuff(string guid)
+        {
+            for (int i = 0; i < all.Length; i++)
+                if (all[i].BuffGuid == guid) return true;
+            return false;
+        }
 
         public static SpellSource ByBuffGuid(string guid)
         {
@@ -88,7 +95,12 @@ namespace KingmakerFlight.Core
             return spell != null && spell.BuffGuid == buff ? spell : null;
         }
 
-        public static SpellSource ByAbilityGuid(string guid) => All.FirstOrDefault(s => string.Equals(s.AbilityGuid, guid, StringComparison.Ordinal));
+        public static SpellSource ByAbilityGuid(string guid)
+        {
+            for (int i = 0; i < all.Length; i++)
+                if (string.Equals(all[i].AbilityGuid, guid, StringComparison.Ordinal)) return all[i];
+            return null;
+        }
 
         /// <summary>The Sorcerer/Wizard spell list (the game has no separate Sorcerer list).</summary>
         public const string WizardSpellList = "ba0401fdeb4062f40a7aa95b6f07fe89";

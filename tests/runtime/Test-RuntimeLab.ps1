@@ -680,14 +680,51 @@ try {
         $preflight = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Test-NativePreflight.ps1')
         Assert-That ($preflight -notmatch '@\(Compare-Inventory') 'the preflight wraps Compare-Inventory in @(), which always counts one'
         Assert-That ($preflight -match 'Test-InventoryUnchanged \$old \$end' -and $preflight -match 'Test-InventoryUnchanged \$a \$z') 'the preflight no longer compares both inventories'
-        # A run folder the launcher left empty never staged; any file in it (or a missing folder) is a run that did.
-        $empty = Join-Path $lab.Evidence '20261224T000000Z-empty'
-        New-Item -ItemType Directory -Force -Path $empty | Out-Null
-        Assert-That (Test-RunNeverStaged $empty) 'an empty run folder read as staged'
-        Set-Content -LiteralPath (Join-Path $empty 'owner-inventory-before.json') -Value '{}'
-        Assert-That (-not (Test-RunNeverStaged $empty)) 'a run folder with its inventory read as never staged'
-        Assert-That (-not (Test-RunNeverStaged (Join-Path $lab.Evidence 'missing'))) 'a missing folder read as never staged'
-        Assert-That ($preflight -match 'Test-RunNeverStaged \$skipped\.FullName') 'the preflight does not accept a never-staged run by name'
+        # R29 (b), the owner's choice of 2026-12-26: the preflight accepts a summary or a receipt only, never an empty folder by
+        # name; a launcher that stops before staging writes the recovery shortcut's own receipt after the same checks.
+        Assert-That ($preflight -notmatch 'Test-RunNeverStaged') 'the preflight still accepts an empty run folder by name'
+        Assert-That ($preflight -match 'neither a summary nor a recovery record') 'the preflight no longer refuses a run without a summary or a receipt'
+        $launcher = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Invoke-NativeScenario.ps1')
+        Assert-That ($launcher -match '\$journal = New-RunJournal \$lab \$runId' -and $launcher -match 'New-RunDirectories \$lab \$journal' -and $launcher -match 'Complete-UnstagedRun \$lab \$journal') 'the launcher does not write its journal before its directories, or does not close a pre-staging stop with the checked receipt'
+        Assert-That ($launcher.IndexOf('New-RunJournal $lab $runId') -lt $launcher.IndexOf('New-RunDirectories $lab $journal')) 'the launcher creates its directories before its journal'
+    }
+
+    Test-Case 'round 3 (R3-F4): a launcher stopping after its evidence folder and before its profile and backup leaves a checked receipt or a journal' {
+        param($lab)
+        # Profile creation fails after the evidence folder exists (its path taken by a file after the journal was written).
+        $journal = New-RunJournal $lab 'r29-profile-fails'
+        Assert-That ((Read-JournalWithSource $lab).Journal.runId -eq 'r29-profile-fails') 'the journal was not written before the directories'
+        Set-Content -LiteralPath $journal.profile -Value 'in the way'
+        Assert-Throws { New-RunDirectories $lab $journal } 'already exists' 'profile creation over an existing path'
+        Assert-That ((Test-Path -LiteralPath $journal.evidence) -and -not (Test-Path -LiteralPath $journal.backup)) 'the failure did not come after the evidence folder'
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'receipt') 'a stop between the evidence folder and the profile left no receipt'
+        $receipt = Get-Content -LiteralPath (Join-Path $lab.State 'recovered-r29-profile-fails.json') -Raw | ConvertFrom-Json
+        Assert-That ($receipt.journal_source -eq 'launcher' -and $receipt.copy_verified_unstaged -and -not $receipt.launch_recorded -and -not $receipt.baseline_recorded -and $receipt.owner_comparison -like 'unmeasured*') 'the receipt does not record its checks'
+        Assert-That (-not (Test-JournalPresent $lab)) 'the journal was kept after its receipt'
+        Remove-Item -LiteralPath $journal.profile -Force
+        # Backup creation fails: the same.
+        $journal = New-RunJournal $lab 'r29-backup-fails'
+        Set-Content -LiteralPath $journal.backup -Value 'in the way'
+        Assert-Throws { New-RunDirectories $lab $journal } 'already exists' 'backup creation over an existing path'
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'receipt') 'a stop before the backup left no receipt'
+        Remove-Item -LiteralPath $journal.backup -Force
+        # Contradictory evidence is never certified: a launch record, or a staged copy, keeps the journal.
+        $journal = New-RunJournal $lab 'r29-launched'
+        New-RunDirectories $lab $journal
+        Set-Content -LiteralPath (Join-Path $journal.evidence 'request.json') -Value '{}'
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'journal kept' -and (Test-JournalPresent $lab)) 'a run with a launch record was certified never staged'
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.State 'recovered-r29-launched.json'))) 'a receipt was written for a launched run'
+        Remove-Journal $lab
+        $journal = New-RunJournal $lab 'r29-staged'
+        New-RunDirectories $lab $journal
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
+        Assert-That ((Complete-UnstagedRun $lab $journal) -eq 'journal kept' -and (Test-JournalPresent $lab)) 'a staged copy was certified never staged'
+        Remove-Item -LiteralPath (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') -Recurse -Force
+        Remove-Journal $lab
+        # A run directory that already exists refuses before any journal is written (existing directories are never adopted).
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.Evidence 'r29-existing') | Out-Null
+        Assert-Throws { New-RunJournal $lab 'r29-existing' } 'already exists' 'a journal over an existing evidence folder'
+        Assert-That (-not (Test-JournalPresent $lab)) 'a journal was written for an existing run folder'
     }
 
     Test-Case 'save continuity starts from the newest run or a later owner snapshot' {
@@ -1384,6 +1421,31 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That ($uncontended.passed) "the uncontended complete result failed: $($uncontended.problems -join '; ')"
         $contended = Get-RunVerdict 's01a-teardown' $teardownResult ([pscustomobject]$exit) ([pscustomobject]@{ clean = $true })
         Assert-That (-not $contended.passed -and @($contended.problems).Count -eq 1 -and $contended.problems[0] -like "contention: *process $standInName*") "the transient contender's verdict was not attributed to it: $($contended.problems -join '; ')"
+    }
+
+    Test-Case 'R40: a check whose precondition was not reached is not shown: neither a pass nor a fail, listed, and the run does not pass' {
+        param($lab)
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        $names = @($script:RequiredChecks['s01a-teardown'].Keys)
+        function Result($checks) {
+            [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'; isolation = $isolation; checks = $checks
+                teardown = [pscustomobject]@{ grounded = $true; preObservation = $script:InjectedReadFailure; countReadFailures = @($script:InjectedCountFailure); productLanded = $true } }
+        }
+        $exit = [pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }
+        $clean = [pscustomobject]@{ clean = $true }
+        $passing = Get-RunVerdict 's01a-teardown' (Result @($names | ForEach-Object { [pscustomobject]@{ name = "$_ 1"; passed = $true } })) $exit $clean
+        Assert-That ($passing.passed -and $passing.outcome -eq 'pass' -and @($passing.not_shown).Count -eq 0) "every check passing did not pass: $($passing.problems -join '; ')"
+        $first = $names[0]
+        $unshown = @($names | ForEach-Object {
+            if ($_ -eq $first) { [pscustomobject]@{ name = "$_ 1"; passed = $false; notShown = 'the precondition' } }
+            else { [pscustomobject]@{ name = "$_ 1"; passed = $true } } })
+        $verdict = Get-RunVerdict 's01a-teardown' (Result $unshown) $exit $clean
+        Assert-That (-not $verdict.passed -and $verdict.outcome -eq 'not shown' -and @($verdict.problems).Count -eq 0 -and @($verdict.not_shown).Count -eq 1 -and
+            $verdict.not_shown[0] -eq "$first 1 not shown: the precondition") "a not-shown check was not listed apart: problems=$($verdict.problems -join '; ') notShown=$($verdict.not_shown -join '; ')"
+        $failing = @($unshown) + @([pscustomobject]@{ name = 'extra check: y'; passed = $false })
+        $both = Get-RunVerdict 's01a-teardown' (Result $failing) $exit $clean
+        Assert-That (-not $both.passed -and $both.outcome -eq 'fail' -and @($both.problems).Count -eq 1 -and @($both.not_shown).Count -eq 1) "a failure beside a not-shown check did not read as a failure: $($both.problems -join '; ')"
     }
 
     # --- identity, deadlines and verdicts --------------------------------------------------------------------------
@@ -3412,7 +3474,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true
                     outbound=2; shortOfOld=3.95; first=(4+$fees); approved=(4.05+$fees); charged=(4+$fees); returnFees=$fees; returnWalk=4
                     request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
-                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
+                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345;stopAllowance=.1
                 })
                 if (!$spell -and !$pilot) {
                     Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
@@ -3425,7 +3487,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                             request=[pscustomobject]@{delay=1;advance=.05};confirm=[pscustomobject]@{delay=1;advance=0}
                             first=4;approved=4.05;target=1.5;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0
                             orders=[int]$accept;settlements=[int]$accept;miss=.05;bytes=190;returnFees=0;returnWalk=2;charged=(2+2.05*[int]$accept)
-                            deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept)
+                            deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept);stopAllowance=.1
                         })
                     }
                 }
@@ -3451,7 +3513,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     wings=$true; exact=$true; sameTurn=$true; sameSource=$true; delayInstalled=$true; shown=$true; land=$true; grounded=$true
                     speed=6; genericSpeed=3; spellFeet=60; first=.1; spell=$spell; bound='one'; click='a|TakeOff|OK'
                     takeoffTime=(.5/6); takeoffSettlements=1; height=.5; launch=@((New-TurnHeight 1 .1),(New-TurnHeight 2 .5))
-                    handoff=2; shownHeight=1.5; releasedHeight=1.8; delayHeight=1.6; redirectRolls=0; withheld=1; quoted=3.4
+                    handoff=2; shownHeight=(1.5+.5*[int](!$pilot)); releasedHeight=(1.8+.2*[int](!$pilot)); delayHeight=(1.6+.4*[int](!$pilot))
+                    redirectRolls=0; withheld=1; quoted=3.4
                     previews=1; target=4.5; verticalPaid=3; settlements=1; orders=2; order='a|MoveOnly|moving'; miss=.1; final=2
                     budget=[pscustomobject]@{
                         external=$external;walkMetres=3.3;chargedMetres=(6.3+$external);expectedMetres=(6.3+$external)
@@ -3485,6 +3548,13 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 Add-Member -InputObject $row -NotePropertyName moving -NotePropertyValue $moving
                 $problems = @(Get-DirectMovementProblems $scenario $row)
                 Assert-That ($problems.Count -eq 0) "valid synthetic turn failed $problems"
+                # Q4 (b), the owner's decision of 2026-12-26: a reversal charged over its quote by less than the recorded stopping
+                # allowance is the game's stopping frame, not a fault.
+                $over = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                $over.reverse.returnWalk += .08
+                $over.reverse.charged += .08
+                $overProblems = @(Get-DirectMovementProblems $scenario $over)
+                Assert-That ($overProblems.Count -eq 0) "a reversal 0.08 m over its quote within the 0.1 m stopping allowance failed $overProblems"
                 # Corrupt every corresponding balance coherently, including the overlap frame.
                 foreach ($factor in 0,1,2) {
                     $bad = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
@@ -3530,7 +3600,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { if (!$spell) { $bad.low.left+=.2 } else { $bad.moving.budget.end=$null } },
                     { if (!$spell) { $bad.low.external=.2 } else { $bad.moving.budget.swap.turn++ } },
                     { if (!$spell) { $bad.low.path[1].height=.2 } else { $bad.moving.budget.end.speed++ } },
-                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.1; $bad.reverse.charged+=.1 },
+                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.2; $bad.reverse.charged+=.2 }, { $bad.reverse.stopAllowance=0 },
                     { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
                     { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
                     { $bad.moving.budget.end.balance=5.5 }, { $bad.moving.budget.end.balance=4.4 },
@@ -3539,7 +3609,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { $bad.moving.budget.swap.moved=0 }, { $bad.moving.budget.external=.2 }, { $bad.moving.budget.end.bends+=1.524 },
                     { $bad.moving.budget.start.frame=2 }, { $bad.moving.travel[1].balance=5.6 }, { $bad.moving.quoted=4 },
                     { $bad.moving.travel[1].height=4.5 }, { $bad.moving.sameSource=$false }, { $bad.moving.withheld=0 },
-                    { $bad.moving.releasedHeight=$bad.moving.delayHeight },
+                    { if ($pilot) { $bad.moving.releasedHeight=$bad.moving.delayHeight } else { $bad.moving.releasedHeight=$bad.moving.delayHeight+.1 } },
                     { if (!$spell) { $bad.moving.orders=3 } elseif ($pilot) { $bad.moving.loss.paid=.01 } else { $bad.moving.loss.finalPaid=1 } },
                     { if (!$spell) { $bad.moving.settlements=0 } elseif ($pilot) { $bad.moving.loss.peak=.5 } else { $bad.moving.loss.click=$null } },
                     { if ($pilot) { $bad.moving.previews=0 } else { $bad.moving.keys[1].message='earlier' } },
@@ -3911,6 +3981,41 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             $bad = ExampleCycle
             & $change $bad
             Assert-That (@(Get-PlayerOptionProblems 's13-learn-added' $bad).Count -gt 0) "admitted $change"
+        }
+    }
+
+    Test-Case 'round 3 (R3-F3): the walker stop control needs the player''s ground click, arrival and a straight path, and no flight source' {
+        Assert-That (-not $script:RequiredChecks['s17-walker-stop-open'].Contains('flight source:')) 'the grounded control still requires a flight source'
+        function WalkerMove([double] $walked, [double] $charged) {
+            # Round 4: the path walked is the route's debit; whatever the charge adds is debited on the frames after the stop.
+            $path = $walked + .02
+            [pscustomobject]@{ asked=$walked; input='player'; hovered=[pscustomobject]@{ handler='ClickGroundHandler' }; stillTurn=$true
+                toGoal=.1; walked=$walked; path=$path; charged=$charged; over=($charged-$walked); overPath=($charged-$path)
+                unobserved=[pscustomobject]@{ moved=0; debit=0 }; routeDebit=$path; stopDebit=($charged-$path); lateDebit=0 }
+        }
+        function Good { [pscustomobject]@{ flightActive=$false; moves=@((WalkerMove 2 2.15), (WalkerMove 3 3.02), (WalkerMove 4.5 4.5)) } }
+        $ok = @(Get-WalkerStopProblems (Good))
+        Assert-That ($ok.Count -eq 0) "a valid grounded walker record failed: $($ok -join '; ')"
+        foreach ($change in @(
+            { $r.moves[0].input='none (the point is off screen)' }, { $r.moves[1].hovered.handler='ClickUnitHandler' },
+            { $r.moves[2].toGoal=.8 }, { $r.moves[0].stillTurn=$false }, { $r.flightActive=$true },
+            # A bent route: 0.15 m more walked than displaced, which a straight-line reading would call a stopping frame.
+            { $r.moves=@((WalkerMove 2 2.0), (WalkerMove 3 3.0), (WalkerMove 4.5 4.5)); $r.moves[0].path=2.15; $r.moves[0].charged=2.15; $r.moves[0].overPath=0 },
+            { $r.moves=@((WalkerMove 2 2.02), (WalkerMove 3 3.02), (WalkerMove 4.5 4.52)) }, { $r.moves[0].overPath=.5 }, { $r.moves=@($r.moves[0]) },
+            # Round 4: an excess debited before arrival (on the moving frames), not on the stop.
+            { foreach ($m in $r.moves) { $m.routeDebit = $m.charged; $m.stopDebit = 0 } },
+            { $r.moves[0].routeDebit += .1; $r.moves[0].stopDebit -= .1 },
+            # An unobserved interval at dispatch: the walker had moved or been debited before the first sample.
+            { $r.moves[0].unobserved.moved = .2 }, { $r.moves[0].unobserved.debit = .05 },
+            # A route-distance discrepancy: the moving frames debited less than the path.
+            { $r.moves[1].routeDebit -= .1; $r.moves[1].stopDebit += .1 },
+            # Round 5: an exactly paid path whose last centimetre was debited after the movement (no charge over the path).
+            { $r.moves=@((WalkerMove 2 2.02), (WalkerMove 3 3.02), (WalkerMove 4.5 4.52)); $r.moves[0].routeDebit = 2.01; $r.moves[0].stopDebit = .01 },
+            # A later, unrelated debit in the settling, not on the stop.
+            { $r.moves[0].stopDebit = 0; $r.moves[0].lateDebit = .13 })) {
+            $r = Good
+            & $change
+            Assert-That (@(Get-WalkerStopProblems $r).Count -gt 0) "accepted $change"
         }
     }
 

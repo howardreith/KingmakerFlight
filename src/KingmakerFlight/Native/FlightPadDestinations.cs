@@ -19,6 +19,9 @@ namespace KingmakerFlight.Native
         private static CombatMode padCombat;
         private static DestinationPlan offFloorPlan;
         private static Vector2 padPointer;
+        /// <summary>Pad presses that approved nothing and were answered (R7-F1; the lab).</summary>
+        public static int PadPressesUnapproved { get; private set; }
+
         private static bool OffFloor => offFloorPlan != null;
         internal static bool PadPlan => aim?.Pad == true || OffFloor;
 
@@ -133,8 +136,13 @@ namespace KingmakerFlight.Native
             Vector2 right = player.GetAxis2D((int)RewiredActionType.RightStickX, (int)RewiredActionType.RightStickY);
             bool held = Held(RewiredActionType.DPadUp) || Held(RewiredActionType.DPadDown) || Held(RewiredActionType.Confirm)
                 || Held(RewiredActionType.Decline) || Held(RewiredActionType.Func02);
+            // A press confirms what was last rendered: an allowed offer, or the searching cue within the held-click window of one
+            // (the same question the mouse's click asks; the second freeze's review, finding 1: the press was dropped here).
+            // Codex round 9 (R9-F1): the press's one reading, carried with the press to the confirmation.
+            AimState pressAim = aim;
+            PressSnapshot? padPress = aim == null ? (PressSnapshot?)null : PressAt(aim, aim.QuoteShown && aim.Quote.Allowed);
             if (!pad.Sample(left.magnitude, held, Down(RewiredActionType.DPadUp), Down(RewiredActionType.DPadDown),
-                Down(RewiredActionType.Confirm), aim != null && aim.QuoteShown && aim.Quote.Allowed, CommitPending)) return false;
+                Down(RewiredActionType.Confirm), padPress?.Approved == true, CommitPending)) return false;
 
             bool back = Down(RewiredActionType.Decline);
             if (pad.Back(back, PadPlan, left.magnitude))
@@ -149,6 +157,13 @@ namespace KingmakerFlight.Native
             }
             if (right.magnitude > PadDestinationInput.DeadZone)
                 InGameInputLayer.OnMoveCamera(default(Rewired.InputActionEventData), right);
+            // R7-F1: a fresh press that approved nothing (the route still being found, the last price shown too long ago) is
+            // answered at once, so it is not taken for a lost press; nothing is ordered, approved, rolled or charged.
+            if (pad.Unapproved && aim != null && !aim.VerticalOnly)
+            {
+                PadPressesUnapproved++;
+                FlightInput.ShowMessage(aim.Unit.CharacterName + ": " + PressFeedback.ForUnapproved(aim.Offer.LastCue, aim.Quote.Refusal ?? aim.RouteProblem));
+            }
             if (CommitPending) { padRepeat.Reset(); return true; }
             bool up = Held(RewiredActionType.DPadUp), down = Held(RewiredActionType.DPadDown);
             float nudge = padRepeat.Read(pad.HeightSteps, up == down ? 0 : up ? 1 : -1, Time.unscaledDeltaTime);
@@ -191,6 +206,7 @@ namespace KingmakerFlight.Native
                 plan.Nudge(height, nudge, EndpointLimits(flyer, plan.OverFlyer || aim.VerticalOnly ? flyer.Position - Vector3.up * height : aim.Ground));
                 aim.Search.Motion(Time.unscaledTime);
                 aim.QuoteShown = false;
+                aim.Offer.Edited();
             }
             if (aim == null) return false;
             Vector3 foot = flyer.Position - Vector3.up * height;
@@ -201,6 +217,8 @@ namespace KingmakerFlight.Native
             aim.Pad = true;
             aim.Target = plan.Explicit ? plan.Height : height;
             input.ConfirmPressed = pad.Confirm && nudge == 0f;
+            input.Press = padPress;
+            input.PressAim = pressAim;
             return true;
         }
 

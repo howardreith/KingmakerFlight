@@ -187,6 +187,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
 
+        /// <summary>The routed sweep's cost on the current preview's route, with and without the fine stations (R2-F3; lab only).</summary>
+        public string LabRouteCost(UnitEntityData unit) => (string)Call("LabRouteCost", unit);
+
         public string ActiveFlightSourceObservation(UnitEntityData unit) => (string)Call("ActiveFlightSourceObservation", unit);
 
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
@@ -339,6 +342,11 @@ namespace KingmakerFlight.RuntimeHarness
             Call("SetRawInput", x, y, held, pressed, leftHeld, leftPressed, focused);
 
         public void ClearRawInput() => Call("ClearRawInput");
+
+        /// <summary>Sprint 17 (S17-5): the product's per-system cost sample, opened and closed around a window.</summary>
+        public void StartFrameCost() => Call("StartFrameCost");
+
+        public void StopFrameCost() => Call("StopFrameCost");
 
         /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
         public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);

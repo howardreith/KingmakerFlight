@@ -42,13 +42,23 @@ namespace KingmakerFlight.RuntimeHarness
             public int Casts;
             public string Last;
 
-            public void OnEventAboutToTrigger(RuleCastSpell evt) { }
+            // The second freeze's review, finding 2: a cast attempt, its result and its spell and target kept apart. Intended
+            // counts only a successful cast of Spell at Target (when both are set).
+            public Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility Spell;
+            public UnitEntityData Target;
+            public int Attempts, Intended;
+
+            public void OnEventAboutToTrigger(RuleCastSpell evt)
+            {
+                if (evt.Initiator == Caster) Attempts++;
+            }
 
             public void OnEventDidTrigger(RuleCastSpell evt)
             {
                 if (evt.Initiator != Caster) return;
                 Casts++;
-                Last = evt.Spell?.Blueprint?.name + (evt.Success ? " success" : " failed");
+                Last = evt.Spell?.Blueprint?.name + (evt.Success ? " success" : " failed") + " at " + (evt.SpellTarget?.Unit?.CharacterName ?? "a point");
+                if (evt.Success && Spell != null && Target != null && evt.Spell?.Blueprint == Spell && evt.SpellTarget?.Unit == Target) Intended++;
             }
         }
 
@@ -165,7 +175,8 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.WriteJson("attack", record);
         }
 
-        private IEnumerator PlaytestEnemyClick(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, JObject row)
+        private IEnumerator PlaytestEnemyClick(UnitEntityData a, UnitEntityData enemy, TurnController turn, CastCounter counter, JObject row,
+            bool playerPointer = false)
         {
             int casts = counter.Casts;
             Vector3 start = a.Position;
@@ -174,7 +185,25 @@ namespace KingmakerFlight.RuntimeHarness
             bool standard = a.HasStandardAction();
             row["standardBefore"] = standard;
             int stale = (int?)product.Optional("StaleApproachPathsCleared") ?? 0;
-            bool clicked = Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
+            bool clicked;
+            if (playerPointer)
+            {
+                // R2-F6: the player's click through the game's own pointer where its hit test finds the enemy; otherwise the unit
+                // handler's click, labelled as a control.
+                var tries = new JArray();
+                row["pointerTries"] = tries;
+                if (!UnitUnderPointer(enemy, out Vector2 at, tries))
+                {
+                    Focus(enemy);
+                    yield return Seconds(.4f);
+                }
+                bool under = UnitUnderPointer(enemy, out at, tries);
+                row["targetUnderPointer"] = under;
+                row["click"] = under ? "player" : "unit handler (control): the enemy not under the game's pointer";
+                if (under) yield return PlayerClickAt(at, .4f, row);
+                clicked = under || Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
+            }
+            else clicked = Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(enemy.View.gameObject, enemy.Position, 0, false, false);
             row["clicked"] = clicked;
             yield return Frames(2);
             row["command"] = a.Commands.Standard?.GetType().Name ?? a.Commands.Move?.GetType().Name;

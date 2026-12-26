@@ -139,7 +139,16 @@ namespace KingmakerFlight.Core
         public const float HoldbackSeconds = 0.05f;
 
         /// <summary>The extra kept back until the order ends (metres): <see cref="HoldbackSeconds"/> of travel at the approval's speed, at least <see cref="HoldbackMetres"/>.</summary>
-        public float Holdback => Math.Max(HoldbackMetres, SpeedAtApproval > 0f ? SpeedAtApproval * HoldbackSeconds : 0f);
+        public float Holdback => StoppingAllowance(SpeedAtApproval);
+
+        /// <summary>
+        /// The game's stopping overrun allowed on arrival (metres): <see cref="HoldbackSeconds"/> of travel at
+        /// <paramref name="speed"/>, at least <see cref="HoldbackMetres"/>. The owner's Q4 decision (b), 2026-12-26: a level
+        /// order keeps its quote, and on arrival it may be charged over the quote by up to this much, the game counting its
+        /// stopping frame (that it charges a walker's stop alike is not shown: that cell is blocked). The lab's
+        /// paid-not-above-quote term is widened by this rule, no other number.
+        /// </summary>
+        public static float StoppingAllowance(float speed) => Math.Max(HoldbackMetres, speed > 0f ? speed * HoldbackSeconds : 0f);
 
         /// <summary>
         /// What the order cost beyond its base so far (metres): the walk and Flight's extra together, less the base at

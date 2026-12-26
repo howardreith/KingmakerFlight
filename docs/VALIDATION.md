@@ -118,7 +118,24 @@ Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTAR
   stage lands where the flyer is, starts no walk and names the player's Stop); `s16-bounce-open` adds "bounce steady" (the
   body within 6 cm peak to peak of the carrier on every pass); every Sprint 16 check was run against the 0.1.5 product and
   each one still passing there names a behaviour 0.1.5 already had. The frozen matrix's results, the acceptance cases and
-  the status by owner item are in the evidence.
+  the status by owner item are in the evidence. S2-1 made 21 checks able to fail.
+
+### Sprint 17 qualification
+
+- `s17-lifecycle` (S17-1; tavern, out of combat): the pictured planned course started afresh for each event, fired in a
+  named stage. Kept: a selection change and a pause during the walk (nothing moves while paused), the Wings turned off
+  during the landing. Ended: combat starting during the walk (the walk stops), Flight disabled during the walk (it stops;
+  enabled again, Flight is active), the character falling unconscious during the walk (no walk ordered again).
+- `s17-cost-open` (S17-5): 10 s windows grounded idle, hovering idle at 2 m and flying destination orders, each with
+  Flight's per-system cost (its lab-only sample, closed otherwise) and the game's frame time, 95th percentile and
+  collections. Two rules, no time budget (the earlier 0.05 ms bar is withdrawn; time is reported per system): hovering
+  idle, the readout allocates nothing while its text is unchanged (`cost readout`: no line built again with the same text
+  and no join while the text stays, by the product's lab counters), and no answer that cannot have changed is worked out
+  again (`cost hover repeats`: no route or preview request). Heap bytes are reported, not judged: the counter steps in
+  4–8 KB chunks charged to whichever system was running (the frozen Sprint 17 passes).
+- Harness corrections carried into the Sprint 16 scenarios: the lockout cell selects the flyer alone after the switch to
+  real time; the configs pilot-off cell takes off on the spell; the gather exit cells wait for their takeoff and report it
+  (`gather exit setup`); the attack cells record the no-movement click on the ground for comparison.
 
 Not covered by a run: the remaining B2 controls (a locked and a reopened door, an uneven sill, a truly impassable path,
 the palace chandelier, Vordakai's wrong floor, the pictured dungeon corridor), the arch in turn-based combat, the pelvis on
