@@ -187,6 +187,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
 
+        /// <summary>The routed sweep's cost on the current preview's route, with and without the fine stations (R2-F3; lab only).</summary>
+        public string LabRouteCost(UnitEntityData unit) => (string)Call("LabRouteCost", unit);
+
         public string ActiveFlightSourceObservation(UnitEntityData unit) => (string)Call("ActiveFlightSourceObservation", unit);
 
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);

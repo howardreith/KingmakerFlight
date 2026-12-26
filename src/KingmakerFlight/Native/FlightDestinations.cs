@@ -434,10 +434,11 @@ namespace KingmakerFlight.Native
                     return false;
                 }
                 slots.Remove(flyer.UniqueId);
-                if (PressDecision.Of(aim.QuoteShown && aim.Quote.Allowed, HeldSince(aim)) == PressApproves.HeldOffer && HoldForSearch(aim))
+                PressApproves press = PressDecision.Of(aim.QuoteShown && aim.Quote.Allowed, HeldSince(aim));
+                if (press == PressApproves.HeldOffer && HoldForSearch(aim))
                 {
                     // R46: the price last shown, its route and owner, held for the search.
-                    aim.Approval = AimApproval.Of(aim.AllowedQuote);
+                    aim.Approval = PressFlow.Approve(press, aim.Quote, aim.AllowedQuote);
                     aim.ApprovedOwner = aim.AllowedOwner;
                     aim.ApprovedMovement = aim.AllowedMovement;
                     aim.ShownRoute = new List<Vector3>(aim.AllowedRoute);
@@ -446,7 +447,7 @@ namespace KingmakerFlight.Native
                 }
                 else
                 {
-                    aim.Approval = aim.QuoteShown && aim.Quote.Allowed ? AimApproval.Of(aim.Quote) : (AimApproval?)null;
+                    aim.Approval = PressFlow.Approve(press == PressApproves.ShownOffer ? press : PressApproves.Nothing, aim.Quote, aim.AllowedQuote);
                     aim.ApprovedOwner = aim.DrawnOwner;
                     aim.ApprovedMovement = aim.DrawnMovement;
                     aim.ShownRoute = aim.DrawnRoute;

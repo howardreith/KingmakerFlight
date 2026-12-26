@@ -159,18 +159,36 @@ namespace KingmakerFlight.RuntimeHarness
             // Round 4 (R2-F7): the witness is the product's own record of the last allowed rendering (every frame, with its
             // target), not the trace (which logs transitions only): the first frame after the input that rendered an allowed
             // offer for the requested target.
-            // Codex round 5 (R2-F7): the edit reaches Flight when the sample is sent in a later Update; the requested target is
-            // read once it has been delivered (two frames on), and a target still equal to the one before the edit is recorded.
-            yield return Frames(2);
+            // Codex round 6 (R2-F7): the witness is bound to the edit as Flight received it. For a native height edit, the frame on
+            // which Flight's target became different from the one before the edit (polled up to 10 frames); the Ctrl samples pin
+            // the same level, so their edit is the Ctrl press, delivered by the next sample. Then the first allowed rendering
+            // after that frame, for that target. An edit that never reached Flight is recorded and times nothing.
+            int deliveredFrame = -1;
             float requested = product.AimTarget ?? -1f;
+            if (native)
+            {
+                for (int k = 0; k < 10 && deliveredFrame < 0; k++)
+                {
+                    yield return null;
+                    requested = product.AimTarget ?? -1f;
+                    if (Math.Abs(requested - targetBeforeEdit) > .001f) deliveredFrame = Time.frameCount;
+                }
+            }
+            else
+            {
+                yield return Frames(2);
+                requested = product.AimTarget ?? -1f;
+                deliveredFrame = Time.frameCount;
+            }
             row["targetBeforeEdit"] = targetBeforeEdit;
-            row["targetDelivered"] = Math.Abs(requested - targetBeforeEdit) > .001f;
+            row["targetDelivered"] = deliveredFrame > 0;
+            row["deliveredFrame"] = deliveredFrame;
             int renderedAt = -1;
             float renderedSeconds = -1f;
-            while (Time.realtimeSinceStartup < limit && renderedAt < 0)
+            while (deliveredFrame > 0 && Time.realtimeSinceStartup < limit && renderedAt < 0)
             {
                 int last = (int?)product.Optional("AimLastAllowedFrame") ?? -1;
-                if (last > stillFrame && Math.Abs(((float?)product.Optional("AimLastAllowedTarget") ?? -9f) - requested) < .001f)
+                if (last > deliveredFrame && Math.Abs(((float?)product.Optional("AimLastAllowedTarget") ?? -9f) - requested) < .001f)
                 {
                     renderedAt = last;
                     renderedSeconds = Time.realtimeSinceStartup - stillAt;
@@ -180,8 +198,8 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return null;
             }
             TraceMove();
-            row["returnAllowedAfter"] = new JObject { ["allowed"] = renderedAt > 0, ["inputFrame"] = stillFrame, ["requested"] = requested,
-                ["drawnFrame"] = renderedAt, ["frames"] = renderedAt > 0 ? renderedAt - stillFrame : -1, ["seconds"] = renderedSeconds };
+            row["returnAllowedAfter"] = new JObject { ["allowed"] = renderedAt > 0, ["inputFrame"] = stillFrame, ["deliveredFrame"] = deliveredFrame,
+                ["requested"] = requested, ["drawnFrame"] = renderedAt, ["frames"] = renderedAt > 0 ? renderedAt - stillFrame : -1, ["seconds"] = renderedSeconds };
             if (sample == "pending")
             {
                 // R2-F7: the return clicked on a frame that draws the searching cue within 0.4 s of an allowed offer (the lost-click

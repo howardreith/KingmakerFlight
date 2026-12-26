@@ -34,6 +34,39 @@ namespace KingmakerFlight.Core
             shownAllowed ? PressApproves.ShownOffer : heldSince.HasValue ? PressApproves.HeldOffer : PressApproves.Nothing;
     }
 
+    /// <summary>What an approved order does once its route is back (the commit).</summary>
+    public enum PressOutcome
+    {
+        Commit,
+        AskAgain,
+        Cancelled,
+        Refused,
+        Expired,
+    }
+
+    /// <summary>
+    /// The press-to-order orchestration both adapters run (Codex round 6, R2-F7): at the press, <see cref="Approve"/> turns
+    /// <see cref="PressDecision"/>'s answer into the approval the order is settled against (the shown offer's, the held offer's,
+    /// or none); once the route is back, <see cref="Decide"/> turns the approval's verdict on the order as it would now be
+    /// dispatched into what happens: carried out, asked again (a dearer price or a worse risk), cancelled (a newer height
+    /// instruction), refused, or expired (no answer by the deadline). The mouse (FlightAim) and the pad (FlightDestinations)
+    /// call both; the commit (FlightAim.Commit) branches on Decide.
+    /// </summary>
+    public static class PressFlow
+    {
+        public static AimApproval? Approve(PressApproves decision, AimQuote shown, AimQuote held) =>
+            decision == PressApproves.ShownOffer ? AimApproval.Of(shown)
+            : decision == PressApproves.HeldOffer ? AimApproval.Of(held)
+            : (AimApproval?)null;
+
+        public static PressOutcome Decide(bool expired, bool answerAllowed, string approvalProblem) =>
+            expired ? PressOutcome.Expired
+            : approvalProblem != null && AimApproval.Cancels(approvalProblem) ? PressOutcome.Cancelled
+            : approvalProblem != null ? PressOutcome.AskAgain
+            : !answerAllowed ? PressOutcome.Refused
+            : PressOutcome.Commit;
+    }
+
     /// <summary>
     /// The offer a confirmation made during a route search approves (R46, then the second freeze's review). The question is
     /// asked of what was last rendered, never of the route data now: a route answer that arrives after the last draw and

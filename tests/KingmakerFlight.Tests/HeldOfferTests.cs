@@ -158,6 +158,47 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void BothAdaptersRunTheSamePressToOrderOrchestration()
+        {
+            // Codex round 6, R2-F7: the orchestration both adapters call, driven with controlled renders and route answers.
+            // The mouse passes "the label as the frame began", the pad "the quote on screen"; both call PressDecision, then
+            // PressFlow.Approve at the press and PressFlow.Decide on the answer (FlightAim.Commit branches on it).
+            AimQuote shown = Shown(5f);
+            foreach (bool pad in new[] { false, true })
+            {
+                string who = pad ? "pad" : "mouse";
+                // The press on the second searching frame, the callback just before it (no draw between) and just after it.
+                foreach (float callbackAt in new[] { 10.035f, 10.045f })
+                {
+                    var offer = AllowedThenSearching(10.016f, 10.033f);
+                    PressApproves press = PressDecision.Of(false, offer.Take(10.04f));
+                    AimApproval? approval = PressFlow.Approve(press, Shown(9f), shown);
+                    Assert.True(press == PressApproves.HeldOffer && approval.Value.CostMetres == 5f, who + ": held, approving the 5 m offer last rendered (callback at " + callbackAt + ")");
+                    offer.Rendered(RenderedCue.Allowed, callbackAt);
+                    Assert.True(PressFlow.Decide(false, true, approval.Value.Refusal(Shown(5f), 1.5f, false)) == PressOutcome.Commit, who + ": the same price: one order");
+                    Assert.True(PressFlow.Decide(false, true, approval.Value.Refusal(Shown(4.8f), 1.5f, false)) == PressOutcome.Commit, who + ": a better price: one order");
+                    Assert.True(PressFlow.Decide(false, true, approval.Value.Refusal(Shown(5.3f), 1.5f, false)) == PressOutcome.AskAgain, who + ": a dearer price: asked again, no order");
+                    Assert.True(PressFlow.Decide(false, true, approval.Value.Refusal(Shown(5f), 1.5f, true)) == PressOutcome.Cancelled, who + ": a height key (an edit) after the press: cancelled");
+                    Assert.True(PressFlow.Decide(false, false, null) == PressOutcome.Refused, who + ": the answer refused: no order");
+                    Assert.True(PressFlow.Decide(true, true, null) == PressOutcome.Expired, who + ": no answer by the deadline: nothing spent");
+                }
+                // Either side of 0.5 s: held at 0.5 s, nothing approved after it.
+                Assert.True(PressFlow.Approve(PressDecision.Of(false, AllowedThenSearching(10.05f).Take(10.5f)), Shown(9f), shown).HasValue, who + ": 0.5 s: held");
+                Assert.True(!PressFlow.Approve(PressDecision.Of(false, AllowedThenSearching(10.05f).Take(10.51f)), Shown(9f), shown).HasValue, who + ": 0.51 s: nothing approved");
+                // A refusal rendered before the press, and Stop (which ends the aim: no offer stands): nothing approved.
+                var refused = AllowedThenSearching(10.016f);
+                refused.Rendered(RenderedCue.Other, 10.03f);
+                Assert.True(PressDecision.Of(false, refused.Take(10.04f)) == PressApproves.Nothing, who + ": after a refusal or a Stop: nothing approved");
+                // A worse risk on the same price: asked again (a better chance is still the approved order).
+                AimApproval risky = AimApproval.Of(PilotChecksTests.Sharp(PilotChecksTests.Fly(2, 0)));
+                Assert.True(PressFlow.Decide(false, true, risky.Refusal(PilotChecksTests.Sharp(PilotChecksTests.Fly(2, -1)), 2f, false)) == PressOutcome.AskAgain, who + ": a worse chance: asked again");
+                Assert.True(PressFlow.Decide(false, true, risky.Refusal(PilotChecksTests.Sharp(PilotChecksTests.Fly(4, 0)), 2f, false)) == PressOutcome.Commit, who + ": a better chance: one order");
+            }
+            // The pad's shown offer: confirmed as it stands; a pad press with nothing approved gives no approval at all.
+            Assert.True(PressFlow.Approve(PressApproves.ShownOffer, shown, Shown(9f)).Value.CostMetres == 5f, "pad: the quote on screen");
+            Assert.True(!PressFlow.Approve(PressApproves.Nothing, shown, Shown(9f)).HasValue, "pad: nothing");
+        }
+
         public static void ThePressKeepsItsSnapshotWhenTheSameFrameDrawsARefusalOrANewOffer()
         {
             // Codex round 3, R3-F1: the press on the second searching frame, then the route callback's explicit refusal drawn

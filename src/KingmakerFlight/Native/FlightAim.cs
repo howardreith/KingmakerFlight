@@ -1060,7 +1060,8 @@ namespace KingmakerFlight.Native
             // The press consumes one snapshot (R3-F1): the timestamp is taken with the terms, so a refusal or offer this frame
             // draws cannot change what the press approved or what it records.
             float? heldSince = input.ConfirmPressed && !input.OverUi ? HeldSince(aim) : null;
-            bool held = PressDecision.Of(wasShown && onScreen.Allowed, heldSince) == PressApproves.HeldOffer;
+            PressApproves pressApproves = PressDecision.Of(wasShown && onScreen.Allowed, heldSince);
+            bool held = pressApproves == PressApproves.HeldOffer;
             AimQuote heldQuote = aim.AllowedQuote;
             List<Vector3> heldRoute = aim.AllowedRoute, heldFound = aim.AllowedFoundRoute;
             Vector3 heldFrom = aim.AllowedFrom;
@@ -1093,7 +1094,9 @@ namespace KingmakerFlight.Native
                 aim.ApprovedOwner = shownOwner;
                 aim.ApprovedMovement = shownMovement;
                 aim.Search.Recheck(shownOwner, Time.realtimeSinceStartup);
-                aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
+                // PressFlow (R2-F7): the shown or the held offer's approval; a press that approves neither still records what it
+                // was made on (its shown refusal), so the order is refused with the reason the player saw.
+                aim.Approval = PressFlow.Approve(pressApproves, onScreen, onScreen) ?? AimApproval.Of(wasShown ? onScreen : aim.Quote);
                 AimTraceNote(aim, "click on " + AimPlan.Shown(wasShown ? onScreen : aim.Quote).ToString().ToLowerInvariant() + (wasShown ? "" : " (not yet on screen)"));
                 // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
                 // click needs to be made again on the label that shows it (owner review of candidate 2).
@@ -1133,6 +1136,31 @@ namespace KingmakerFlight.Native
                 if (GamePaused()) aim.ResumeSearch = true;
                 else RequestNewRoute();
             }
+        }
+
+        /// <summary>
+        /// The lab (Codex round 6, R2-F3): the cost of the current preview's routed sweep, ten times over, with the caps' fine
+        /// stations as built and without them (the 0.2 m comb before R44), side by side on the same route at the same height and
+        /// strictness: "fine stations=..|besideStep=..|ms=..|refused=.. ; comb ...". Nothing is ordered or changed; the sweep's
+        /// own diagnostics are left as the last call set them.
+        /// </summary>
+        public static string LabRouteCost(UnitEntityData unit)
+        {
+            AimState state = aim;
+            if (state == null || state.Unit != unit || state.Route == null || state.VerticalOnly) return null;
+            var body = FloorGuard.Body(unit);
+            if (body == null) return null;
+            float from = FlightApi.OwnedAltitude(unit) ?? state.StartHeight;
+            string Measure(bool fine)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                string why = null;
+                for (int i = 0; i < 10; i++) why = FloorProbe.Route(body, from, state.Target, state.Route, strictness: HeadroomSampling.QuoteStrictness, fine: fine);
+                watch.Stop();
+                return (fine ? "fine" : "comb") + " stations=" + FloorProbe.LastSweepStations + "|besideStep=" + FloorProbe.LastSweepFine
+                    + "|ms=" + (watch.Elapsed.TotalMilliseconds / 10.0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "|refused=" + (why ?? "none");
+            }
+            return Measure(true) + " ; " + Measure(false);
         }
 
         /// <summary>The last committed order's terms: "cost=..|dc=..|frame=.." (R2-F7; the lab).</summary>
@@ -1746,6 +1774,9 @@ namespace KingmakerFlight.Native
         /// <summary>The turn's movement left and the unit's speed as the latest quote read them (see <see cref="Quote"/>).</summary>
         private static float quotedRemainingSeconds, quotedSpeed;
 
+        // The speed the clearance trail and the passage lead use (R6-F1): the turn's, or the flight speed outside an acting turn.
+        private static float clearanceSpeed;
+
         /// <summary>Quotes worked out since load and the time they took (R44's cost report; the lab).</summary>
         public static int QuoteCount { get; private set; }
 
@@ -1771,6 +1802,7 @@ namespace KingmakerFlight.Native
             // One reading of the turn serves the quote and, at the click, the approval the order is settled against.
             quotedRemainingSeconds = budget.RemainingSeconds(id);
             quotedSpeed = budget.SpeedMetresPerSecond(id);
+            clearanceSpeed = PassagePlanner.ClearanceSpeed(quotedSpeed, FlightApi.FlightSpeedOf(state.Unit));
             float remaining = Math.Max(0f, quotedRemainingSeconds * quotedSpeed - InterruptionDue(state.Unit));
             CombatMode mode = FlightInput.CurrentCombatMode();
             // While the Fly spell's descent runs, no aimed order is admitted, whatever other source is active (stage C,
@@ -1793,7 +1825,7 @@ namespace KingmakerFlight.Native
                 var body = FloorGuard.Body(state.Unit);
                 other = body == null ? FloorSafety.Missing
                     : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route, strictness: HeadroomSampling.QuoteStrictness,
-                        trail: state.VerticalOnly ? 0f : HeadroomSampling.QuoteTrail(quotedSpeed));
+                        trail: state.VerticalOnly ? 0f : HeadroomSampling.QuoteTrail(clearanceSpeed));
                 // A straight order that a low passage refuses is planned through it in stages under this one quote (owner
                 // item 9; Pro review R4/R5): a descent before the passage (in place when it is too near), the passage flown
                 // low, a climb back after it; or, too low to hover, a landing before it (or here) and a walk through.
@@ -1808,7 +1840,7 @@ namespace KingmakerFlight.Native
                     if (!staged.HasValue && course.Refusal == null && course.ClimbsBack)
                     {
                         CoursePlan margin = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum, FloorProbe.CapsAlong(body, state.Route), state.RouteMetres,
-                            CoursePlanner.ClimbMargin, PassagePlanner.LeadFor(quotedSpeed));
+                            CoursePlanner.ClimbMargin, PassagePlanner.LeadFor(clearanceSpeed));
                         if (margin.Refusal == null && !margin.Unchanged && margin.ClimbsBack)
                         {
                             staged = Staged(state, body, from, margin, mode, ownTurn, remaining);
@@ -1826,7 +1858,7 @@ namespace KingmakerFlight.Native
                     if (!staged.HasValue && course.Refusal == null && !course.Lands)
                     {
                         CoursePlan lower = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum,
-                            CoursePlanner.Lowered(FloorProbe.CapsAlong(body, state.Route), CoursePlanner.ClimbMargin), state.RouteMetres, PassagePlanner.LeadFor(quotedSpeed));
+                            CoursePlanner.Lowered(FloorProbe.CapsAlong(body, state.Route), CoursePlanner.ClimbMargin), state.RouteMetres, PassagePlanner.LeadFor(clearanceSpeed));
                         if (lower.Refusal == null && !lower.Unchanged && !lower.Lands)
                         {
                             staged = Staged(state, body, from, lower, mode, ownTurn, remaining);
@@ -1904,7 +1936,7 @@ namespace KingmakerFlight.Native
                         var travel = new Trajectory(Points(piece), stage.FromHeight, stage.ToHeight, stage.ReachBy);
                         string flight = FloorProbe.Route(body, stage.FromHeight, stage.ToHeight, piece, planned: travel,
                             origin: stage.FromAlong > 0.01f ? piece[0] : (Vector3?)null, strictness: HeadroomSampling.QuoteStrictness,
-                            trail: HeadroomSampling.QuoteTrail(quotedSpeed));
+                            trail: HeadroomSampling.QuoteTrail(clearanceSpeed));
                         notes.Add("fly " + metres.ToString("0.00") + " m " + stage.FromHeight.ToString("0.00") + "->" + stage.ToHeight.ToString("0.00")
                             + (flight == null ? "" : " (refused: " + flight + ")"));
                         if (flight != null) { LastPassageNote = string.Join("; ", notes.ToArray()); return null; }
@@ -2004,7 +2036,7 @@ namespace KingmakerFlight.Native
             if (state.PassageRoute != null && ReferenceEquals(state.PassageRoute, state.Route) && Math.Abs(state.PassageFrom - from) < .005f
                 && Math.Abs(state.PassageTarget - state.Target) < .001f && (state.Route[0] - state.PassageStart).sqrMagnitude < .0025f) return state.PassagePlan;
             List<HeadroomSample> caps = FloorProbe.CapsAlong(body, state.Route);
-            state.PassagePlan = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres, PassagePlanner.LeadFor(quotedSpeed));
+            state.PassagePlan = CoursePlanner.Plan(from, state.Target, Main.Limits.Minimum, caps, state.RouteMetres, PassagePlanner.LeadFor(clearanceSpeed));
             CoursePlan p = state.PassagePlan;
             LastPassage = "from " + from.ToString("0.00") + " to " + state.Target.ToString("0.00") + " over " + state.RouteMetres.ToString("0.00") + " m: "
                 + (p.Unchanged ? "unchanged" : p.ToString()) + "; lowest " + p.LowestCap.ToString("0.00") + " at " + p.LowestAt.ToString("0.00") + " m; "
@@ -2303,7 +2335,8 @@ namespace KingmakerFlight.Native
             // command since, the same legs, and no dearer than the label said (AimApproval).
             string changed = quote.Allowed && state.Approval.HasValue ? ApprovalProblem(state, quote, from) : null;
             state.Approval = null; // one click, one decision: whatever follows needs a new click
-            if (changed != null && AimApproval.Cancels(changed))
+            PressOutcome pressOutcome = PressFlow.Decide(false, quote.Allowed, changed);
+            if (pressOutcome == PressOutcome.Cancelled)
             {
                 HeightSupersessions++;
                 LastOrder = unit.CharacterName + "|" + quote.Sequence + "|flight order cancelled: " + changed + ".";
@@ -2311,7 +2344,7 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            if (changed != null || !quote.Allowed || !Replaceable(unit) || !FlightInput.InOrdinaryPlay())
+            if (pressOutcome != PressOutcome.Commit || !Replaceable(unit) || !FlightInput.InOrdinaryPlay())
             {
                 state.Search.EndReview();
                 if (state.Pad && changed != null && quote.Allowed) ReviewRedirect(state);
@@ -3821,7 +3854,7 @@ namespace KingmakerFlight.Native
             for (int i = Math.Max(0, first); i < path.Count; i++) route.Add(path[i]);
             float metres = AimRoute.Length(Points(route));
             CoursePlan plan = CoursePlanner.Plan(height.Value, height.Value, Main.Limits.Minimum, FloorProbe.CapsAlong(body, route), metres,
-                PassagePlanner.LeadFor(new TurnBudget().SpeedMetresPerSecond(unit.UniqueId)));
+                PassagePlanner.LeadFor(PassagePlanner.ClearanceSpeed(new TurnBudget().SpeedMetresPerSecond(unit.UniqueId), FlightApi.FlightSpeedOf(unit))));
             CourseStage firstStage = plan.Stages.Count > 0 ? plan.Stages[0] : default(CourseStage);
             float? low = plan.Refusal != null || plan.Lands || plan.Unchanged ? (float?)null : firstStage.ToHeight;
             LastNativePassage = unit.CharacterName + " " + height.Value.ToString("0.00") + " m over " + metres.ToString("0.00") + " m: " + plan + " (" + refusal + ")";

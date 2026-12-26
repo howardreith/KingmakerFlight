@@ -71,6 +71,13 @@ namespace KingmakerFlight.Core
         /// <summary>The lead for a flyer travelling at <paramref name="speed"/> (metres per second): <see cref="DefaultLead"/> and <see cref="LagSeconds"/> of travel.</summary>
         public static float LeadFor(float speed) => DefaultLead + (speed > 0f ? speed * LagSeconds : 0f);
 
+        /// <summary>
+        /// The speed the clearance trail and the passage lead are worked out at (Codex round 6, R6-F1): the turn's own speed while
+        /// the flyer prepares or acts in turn-based combat, otherwise its flight speed. The turn's reading is zero outside an
+        /// acting turn (exploration, real time), where the height written still trails the flight by a tick of travel.
+        /// </summary>
+        public static float ClearanceSpeed(float turnSpeed, float flightSpeed) => turnSpeed > 0f ? turnSpeed : Math.Max(0f, flightSpeed);
+
         /// <summary>The steepest planned descent (metres of height per metre of route): a smooth glide down, never a drop.</summary>
         public const float MaxDescentSlope = 4f;
 

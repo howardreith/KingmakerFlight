@@ -164,7 +164,7 @@ namespace KingmakerFlight.Tests
 
         private sealed class QuoteResult
         {
-            public int Orders, Accepted, Stopped, ClimbingBack, AcceptedClimbingBack;
+            public int Orders, Accepted, Stopped, ClimbingBack, AcceptedClimbingBack, ByTrailOnly, AcceptedByTrailOnly;
             public long QuoteStations;
         }
 
@@ -251,8 +251,14 @@ namespace KingmakerFlight.Tests
                 float from = Band - Headroom.Margin;
                 float to = Math.Min(from, Band - f.Top(length) - Headroom.Margin);
                 Func<float, float> straight = x => from + (to - from) * (x - origin) / (length - origin);
+                float trail = HeadroomSampling.QuoteTrail(3.048f);
                 long ignored = 0;
-                if (Sweep(f, origin, length, straight, HeadroomSampling.QuoteStrictness, true, ref ignored)) continue;
+                // Round 6: the straight quote as production takes it (with its trail); one it refuses goes to the planner.
+                if (Sweep(f, origin, length, x => HeadroomSampling.QuotedHeight(y => straight(origin + y), x - origin, trail),
+                    HeadroomSampling.QuoteStrictness, true, ref ignored)) continue;
+                long plainIgnored = 0;
+                bool byTrailOnly = Sweep(f, origin, length, straight, HeadroomSampling.QuoteStrictness, true, ref plainIgnored);
+                if (byTrailOnly) result.ByTrailOnly++;
                 // The caps at their stations, as the planner reads them (along the route from its start).
                 var caps = new List<HeadroomSample> { new HeadroomSample(0f, Band - f.Top(origin) - Headroom.Margin) };
                 int steps = (int)Math.Ceiling((length - origin) / FloorSafety.Step - 1e-6);
@@ -274,8 +280,19 @@ namespace KingmakerFlight.Tests
                 Func<float, float> course = x => FlownHeight(plan, from, x - origin);
                 result.Orders++;
                 if (plan.ClimbsBack) result.ClimbingBack++;
+                // Round 6: each flown stage quoted as FlightAim quotes it, over its own piece, the trail inside the stage.
                 long stations = 0;
-                if (!Sweep(f, origin, length, course, HeadroomSampling.QuoteStrictness, true, ref stations)) continue;
+                bool quoted = true;
+                foreach (CourseStage stage in plan.Stages)
+                {
+                    if (stage.Step != CourseStep.Fly || stage.Metres < 0.01f) continue;
+                    float a = origin + stage.FromAlong, z = origin + stage.ToAlong;
+                    float by = Math.Max(1e-4f, Math.Min(stage.ReachBy, stage.Metres));
+                    Func<float, float> stagePlan = y => stage.FromHeight + (stage.ToHeight - stage.FromHeight) * Math.Min(1f, Math.Max(0f, y) / by);
+                    if (!Sweep(f, a, z, x => HeadroomSampling.QuotedHeight(stagePlan, x - a, trail), HeadroomSampling.QuoteStrictness, true, ref stations)) { quoted = false; break; }
+                }
+                if (!quoted) continue;
+                if (byTrailOnly) result.AcceptedByTrailOnly++;
                 result.QuoteStations += stations;
                 result.Accepted++;
                 if (plan.ClimbsBack) result.AcceptedClimbingBack++;
@@ -326,6 +343,11 @@ namespace KingmakerFlight.Tests
             Assert.True(partWay.Accepted > 0 && partWay.AcceptedClimbingBack > 0, "no course over a step part way along, or none accepted climbing back after it ("
                 + partWay.Accepted + " accepted, " + partWay.AcceptedClimbingBack + " of them climbing back)");
             Assert.Equal(0, partWay.Stopped, partWay.Accepted + " planner courses accepted over a step part way along; " + partWay.Stopped + " stopped by a recheck in flight");
+            // Round 6: orders the straight quote refuses only because of its trail go to the planner too, and are covered.
+            Assert.True(nearEnd.ByTrailOnly + partWay.ByTrailOnly > 0, "no order was sent to the planner by the trail alone: the case is not exercised");
+            System.Console.WriteLine("planner courses: near end " + nearEnd.Accepted + "/" + nearEnd.Orders + " accepted (" + nearEnd.AcceptedByTrailOnly + " of "
+                + nearEnd.ByTrailOnly + " sent by the trail alone), part way " + partWay.Accepted + "/" + partWay.Orders + " (" + partWay.AcceptedByTrailOnly
+                + " of " + partWay.ByTrailOnly + "), climbing back accepted " + partWay.AcceptedClimbingBack);
         }
 
         public static void ADescendingQuoteJudgesTheHeightTheTrailCanStillBeAt()

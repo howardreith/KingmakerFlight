@@ -382,6 +382,7 @@ namespace KingmakerFlight.Native
         public static string LastRecovery => FlightAim.LastRecovery;
         public static int AiCommandsKeptPreview => FlightAim.AiCommandsKeptPreview;
         public static string LastCommitted => FlightAim.LastCommitted;
+        public static string LabRouteCost(UnitEntityData unit) => FlightAim.LabRouteCost(unit);
         public static int AimLastAllowedFrame => FlightAim.LastAllowedFrame;
         public static float AimLastAllowedTarget => FlightAim.LastAllowedTarget;
         public static string MovingOwnerWhy => FlightAim.MovingOwnerWhy();

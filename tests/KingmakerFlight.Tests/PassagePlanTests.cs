@@ -56,6 +56,15 @@ namespace KingmakerFlight.Tests
             Assert.True(plainLate.AltitudeAt(5.6f - 0.4f) > 1.18f + 1e-4f, "the sample lead alone leaves that trail above the cap");
         }
 
+        public static void TheClearanceSpeedIsTheFlightsOutsideAnActingTurn()
+        {
+            // Codex round 6, R6-F1: the turn reads no speed outside an acting turn; the flight's own speed stands in.
+            Assert.Near(3.048f, PassagePlanner.ClearanceSpeed(3.048f, 6.096f), "in an acting turn: the turn's speed");
+            Assert.Near(6.096f, PassagePlanner.ClearanceSpeed(0f, 6.096f), "in exploration or real time: the flight speed");
+            Assert.True(PassagePlanner.LeadFor(PassagePlanner.ClearanceSpeed(0f, 6.096f)) > PassagePlanner.DefaultLead, "the lead still covers the trail out of a turn");
+            Assert.True(HeadroomSampling.QuoteTrail(PassagePlanner.ClearanceSpeed(0f, 3.048f)) > 0f, "the quote's trail is not lost out of a turn");
+        }
+
         public static void ARouteThatFitsIsLeftAlone()
         {
             PassagePlan plan = PassagePlanner.Plan(1f, 1f, 0.5f, Doorway(1.18f), 10f);

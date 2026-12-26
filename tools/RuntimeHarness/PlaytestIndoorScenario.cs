@@ -301,6 +301,9 @@ namespace KingmakerFlight.RuntimeHarness
             int rechecks = (int?)product.Optional("RecheckRefusals") ?? -1;
             int nativeDescents = (int?)product.Optional("NativePassageDescents") ?? -1, nativeLandings = (int?)product.Optional("NativePassageLandings") ?? -1;
             int committed = product.AimOrdersCommitted;
+            // Codex round 6 (R2-F3): the routed sweep's cost on this route, side by side with and without R44's fine stations, in
+            // this build (after the preview's own readings above, before the click).
+            row["routeCost"] = product.LabRouteCost(a);
             // Codex round 3 (R3-F5): the order's prerequisites read again after the preview's wait, as the click is made: the
             // flight source Flight holds, the pilot, the height against the limit, and the acting turn with its movement.
             row["atOrder"] = new JObject
