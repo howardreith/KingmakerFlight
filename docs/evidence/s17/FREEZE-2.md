@@ -329,6 +329,132 @@ What it shows:
   enough clearance") and the teleport shift (CotW, once; three of six at `f5477ae`) failed on one stack. Six launch failures,
   all on Flight alone, at the same stage as before.
 
+## Block `s17-r2b` (`97396fc`)
+
+Newer evidence again: the owner's decisions R29 (b) and Q4 (b), the pending click's longer ask-again, and the setups `s17-r2a`
+found wrong. One run per stack; launch failures retried.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s17-walker-stop-open` | fail · `20261226T072733Z` (failed: flight source, walker stop setup; not shown: walker stop) | fail · `20261226T080620Z` (failed: flight source, walker stop setup; not shown: walker stop) |
+| `s15-turn-wings-open` | fail · `20261226T073044Z` (verdict: Sprint 15 evidence: native outbound inTime missing landed) | fail · `20261226T080952Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) |
+| `s15-turn-spell-open` | fail · `20261226T073352Z` (verdict: Sprint 15 evidence: missing or stale moving climb handoff) | fail · `20261226T081333Z` (verdict: Sprint 15 evidence: missing or stale moving climb handoff) |
+| `s15-turn-wings-pilot-open` | pass · `20261226T073551Z` | pass · `20261226T081546Z` |
+| `s15-turn-spell-pilot-open` | pass · `20261226T073801Z` | pass · `20261226T081815Z` |
+| `s16-attack-cells-open` | fail · `20261226T074001Z` (failed: attack moving, attack weapon; not shown: attack spent) | fail · `20261226T082036Z` (failed: attack moving, attack weapon; not shown: attack spent) |
+| `s16-gather` | launch failed<br>launch failed<br>fail · `20261226T074439Z` (not shown: gather cancelled, gather carried) | fail · `20261226T082455Z` (not shown: gather cancelled, gather carried) |
+| `s16-gather-open` | fail · `20261226T074614Z` (failed: gather ordinary; not shown: gather cancelled, gather carried) | fail · `20261226T082650Z` (not shown: gather cancelled, gather carried) |
+| `s17-lifecycle` | fail · `20261226T074839Z` (not shown: lifecycle fallen wing hit, lifecycle unconscious in combat) | fail · `20261226T082935Z` (not shown: lifecycle fallen wing hit, lifecycle unconscious in combat) |
+| `s16-indoor` | launch failed<br>fail · `20261226T075206Z` (failed: indoor arch turn) | fail · `20261226T083303Z` (not shown: indoor arch turn) |
+| `s16-indoor-spell` | fail · `20261226T075416Z` (failed: indoor arch turn) | fail · `20261226T083540Z` (not shown: indoor arch turn) |
+| `r01-floor-guard` | pass · `20261226T075627Z` | pass · `20261226T083830Z` |
+| `s17-placement-open` | launch failed<br>pass · `20261226T075902Z` | pass · `20261226T084104Z` |
+| `s16-passage-turn` | fail · `20261226T080016Z` (failed: passage setup) | fail · `20261226T084239Z` (failed: passage setup) |
+| `s16-realtime-open` | pass · `20261226T080342Z` | pass · `20261226T084627Z` |
+
+What it shows:
+
+- **Q4 under the owner's rule.** Every reversal's charge is within its recorded allowance (0.05 s of travel at the order's
+  speed: 0.15 m on Wings, 0.30 m on the spell): the spell with the pilot on 0.126 m (FA) and 0.163 m (CotW) over its quote,
+  without it 0.181 m (FA). Both pilot-on scenarios pass the lab's verdict on both stacks.
+- **What Q4 hid.** With the reversal no longer failing first, the spell with the pilot off fails the next rule on both
+  stacks: the moving climb's handoff. The height when the redirect is shown, when it is delayed, when the old order is
+  released and at the handoff are one value (1.87 m FA, 1.88 m CotW), where the rule needs the climb to go on while the
+  redirect is held. The retained records of every pilot-off spell run of the three passes and of `s17-r2a` read the same;
+  pass 2 named it, the others stopped on Q4 first ("rules after the first, never reached" in the table above). Wings with
+  the pilot off reads the same (1.45 m). Diagnosed from the code and the traces: with the pilot off the redirect is priced
+  by a first click, and terms that click returned hold the running climb until the confirmation settles (`RouteWindow.Offer`,
+  "only a deliberate order which returned reviewable terms can hold an order", added in `84b88e17` six hours after the
+  rule); with the pilot on the terms come from a still preview, which never holds. The rule was stale for the pilot off.
+  From the commit after `80a3eb79` it requires the four heights equal (within 1 mm) with the pilot off, and rising as
+  before with it on; its self-test covers both.
+- **The Wings reversal samples.** The `inTime` return is still priced 0.53–0.54 m under walk + 2 (0.34–0.41 m at the
+  freeze). Its landing, accepted at 1.5 m, was not grounded one second later (FA; on CotW the `late` sample's), and the
+  scenario stops its samples at a flyer still up, so `untaken` and `pending` were not reached: the pending click (Pro 1)
+  has no reading at `97396fc`. From `80a3eb79` the landing is waited for up to 4 s. The low landing passed on both stacks:
+  `s17-r2a`'s clearance refusal did not recur, and the new collider record had nothing to name.
+- **The walker's stop (Q4).** Not shown: no turn of the walker's came on either stack, and the run also failed its flight
+  source check, which needs a takeoff the cell never makes. From `80a3eb79` the cell has no source watch, the surprise
+  window is waited out before the enemy appears, and the combat and every turn are recorded.
+- **The arch turn, now recorded.** Flight alone, Wings and spell: the quoted order was committed and dropped 0.2 m before
+  the room's unverified band, its recheck refusing the leg "at 1.252 m" (Wings) and "at 1.465 m" (spell) against a cap of
+  1.18 m there. The flyer reached the band above the cap: its height trails the planned descent by an estimated 0.1 m (Wings) and
+  0.2 m (spell) of travel, and the planner's lead (0.25 m, one sample step and a little) does not cover it. From `80a3eb79`
+  the lead adds 0.05 s of travel at the flyer's speed, with a unit test. CotW: not shown, as in `s17-r2a`: the turn passed
+  during the climb, and at the click the flyer was not selected on its turn.
+- **The passage scenario's setup.** Both stacks held in a surprise round at 0 with no current unit (R48): the enemy, 2 m
+  away, began the fight on sight during the wait for the surprise window, while the window was still open. From
+  `80a3eb79` the window is waited out before the enemy appears. `s17-r2a` passed the same setup on both stacks.
+- **The attack cells.** `attack weapon` failed on both stacks for the first time: the game's cutscene mode started during
+  the approach (frame 2608) and interrupted the attack, as it interrupted `attack moving` in `s17-r2a` and again here (frames
+  1905 and 1892, about 24 frames after the click, on both stacks). Not explained; it shifted with the cells' timing.
+  `attack spent` is not shown: Flight refused every order meant to spend the movement ("not enough movement left: 90 ft
+  needed, 40 ft left"), because a flyer's order beyond its reach is refused. From `80a3eb79` the flyer is sent just short of
+  its reach.
+- **Blocked by the two-attempt rule** (no third attempt): gather's exit click (the pointer met a stair and the ground before
+  the exit on both stacks, with the camera over the exit); the knock-out in combat (now in combat at the hit, alive at −2 hit
+  points, but the fight ended within the 1.5 s the cell waits, so "in combat" read after it was false, and the walk's step at
+  the knock-out was not recorded); the fallen wing hit (no fight joined); `attack moving` (the cutscene).
+- **Also.** `gather ordinary` failed on Flight alone: the second flyer was not up (heights 1.5 m and none). The floor guard,
+  placement, real-time and both pilot-on reversal scenarios pass on both stacks. Four launch failures on Flight alone.
+
+## Block `s17-r2c` (`80a3eb79`)
+
+The setups `s17-r2b` found wrong and the arch's lead. One run per stack, no launch failures. The lab's verdicts were
+taken under the rules of `80a3eb79`, before the moving climb's handoff rule was corrected; the spell's are re-read below.
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s16-indoor` | pass · `20261226T090845Z` | pass · `20261226T093723Z` |
+| `s16-indoor-spell` | pass · `20261226T091052Z` | pass · `20261226T093959Z` |
+| `s16-passage-turn` | pass · `20261226T091312Z` | pass · `20261226T094234Z` |
+| `s16-passage-turn-off` | pass · `20261226T091606Z` | pass · `20261226T094544Z` |
+| `s17-pad-passage` | pass · `20261226T091855Z` | pass · `20261226T094859Z` |
+| `s17-walker-stop-open` | fail · `20261226T092020Z` (failed: walker stop setup; not shown: walker stop) | fail · `20261226T095045Z` (failed: walker stop setup; not shown: walker stop) |
+| `s15-turn-wings-open` | fail · `20261226T092332Z` (failed: direct reversal) | fail · `20261226T095416Z` (not shown: direct reversal) |
+| `s15-turn-spell-open` | fail · `20261226T092737Z` (verdict: Sprint 15 evidence: missing or stale moving climb handoff) | fail · `20261226T095836Z` (verdict: Sprint 15 evidence: missing or stale moving climb handoff) |
+| `s16-attack-cells-open` | fail · `20261226T092941Z` (failed: attack moving, attack weapon; not shown: attack spent) | fail · `20261226T100057Z` (failed: attack moving, attack weapon; not shown: attack five-foot step, attack spent) |
+| `s16-attack-indoor` | pass · `20261226T093420Z` | pass · `20261226T100554Z` |
+| `s16-attack-indoor-spell` | pass · `20261226T093549Z` | pass · `20261226T100745Z` |
+
+What it shows:
+
+- **The arch turn.** Passes on both stacks, Wings and spell (`s16-indoor`, `s16-indoor-spell`): the flyer selected alone
+  on its own turn at the click, and no recheck refused the leg. The first reading with Call of the Wild (not shown in
+  `s17-r2a` or `s17-r2b`).
+- **The passage scenario.** The setup passes on both stacks, and with it `s16-passage-turn`, `s16-passage-turn-off` and
+  `s17-pad-passage`.
+- **The spell with the pilot off.** The four handoff heights are again one value. The harness passes; the lab's verdict
+  fails only the stale rule. Re-read offline under the corrected rule (read-only, from the retained records), the four
+  pilot-off spell runs of `s17-r2b` and `s17-r2c` (`20261226T073352Z`, `20261226T081333Z`, `20261226T092737Z`,
+  `20261226T095836Z`) have no problem.
+- **The Wings `inTime` sample, diagnosed.** 0.53 m (FA) and 0.42 m (CotW) under walk + 2. The quote is the flat distance
+  from the turning point home plus the 2 m price of the 1 m climb (2.995 + 2 = 4.995 m FA, 3.047 + 2 = 5.047 m CotW), and
+  the charge equals the quote. The walked time counts what the quote does not: the old order's stopping overrun, 0.122 m
+  out and the same back, and the slant of the climb (a path of 3.42 m against 3.24 m flat, FA). The lab's rule that the
+  quote is walk + 2 within 0.2 m (`91fb540a`) does not hold for a return that starts with an overrun and climbs while it
+  walks; the flyer is charged its quote, not more. The rule is not changed here, so the scenario still fails it.
+- **The pending click (Pro 1, R2-F7).** Flight alone: the return was clicked on a frame drawing the searching cue, 0.035 s
+  after the last allowed offer (the offer allowed 7 frames, 0.30 s, after the pointer stopped). The outbound had already
+  ended (no owner at the press), so the click was not held for the search (held counter +0): the hold is only for the
+  moving owner the offer was drawn for. The click started the order's search at once; the route came back at 6.20 m,
+  the terms read 8.03 m at the press and 8.20 m after the search, were shown again, and the confirmation carried the
+  return out: one order, 8.196 m charged on an 8.196 m quote, at the destination. The harness reads it as failed: its
+  check expects a hold for an owner still moving. With Call of the Wild no searching cue came within 0.4 s of an allowed
+  offer in 1.5 s (allowed after 7 frames, 0.30 s): not shown. A held click for a live owner has no native reading; the
+  hold's predicate is covered offline (`MovingPreviewTests`).
+- **The walker's stop (Q4).** Not shown, second attempt: the enemy appeared after the surprise window, but no fight began
+  in 44 s of watching (out of combat, round 0, no current unit, no enemy in combat by the controller). Blocked by the
+  two-attempt rule. `CONTROLS.md` no longer says the game charges a walker's stop the same way.
+- **The attack cells.** `attack five-foot step` passes on Flight alone (the game's step, 0.57 m at 0.5 m up, then a
+  player's click on the enemy under the game's pointer: one cast, no movement); with Call of the Wild not shown, the step
+  not taken (0.33 m recorded); one attempt left. `attack spent`, second attempt: every spending order stopped at the
+  explicit preview's first click ("Check the movement cost and click again to fly.") and none was confirmed, so 12.1 m
+  stayed; blocked. `attack weapon`, second attempt: the cutscene mode again on both stacks (frames 2614 and 2646);
+  blocked. `attack moving` (blocked) read the same.
+- **The indoor attack pointer.** `s16-attack-indoor` and `s16-attack-indoor-spell` pass on both stacks with the enemy
+  clicked through the player's pointer.
+
 ## Every run of the three passes
 
 | Scenario | Stack | Pass 1 | Pass 2 | Pass 3 |

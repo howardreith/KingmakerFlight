@@ -3474,7 +3474,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     wings=$true; exact=$true; sameTurn=$true; sameSource=$true; delayInstalled=$true; shown=$true; land=$true; grounded=$true
                     speed=6; genericSpeed=3; spellFeet=60; first=.1; spell=$spell; bound='one'; click='a|TakeOff|OK'
                     takeoffTime=(.5/6); takeoffSettlements=1; height=.5; launch=@((New-TurnHeight 1 .1),(New-TurnHeight 2 .5))
-                    handoff=2; shownHeight=1.5; releasedHeight=1.8; delayHeight=1.6; redirectRolls=0; withheld=1; quoted=3.4
+                    handoff=2; shownHeight=(1.5+.5*[int](!$pilot)); releasedHeight=(1.8+.2*[int](!$pilot)); delayHeight=(1.6+.4*[int](!$pilot))
+                    redirectRolls=0; withheld=1; quoted=3.4
                     previews=1; target=4.5; verticalPaid=3; settlements=1; orders=2; order='a|MoveOnly|moving'; miss=.1; final=2
                     budget=[pscustomobject]@{
                         external=$external;walkMetres=3.3;chargedMetres=(6.3+$external);expectedMetres=(6.3+$external)
@@ -3569,7 +3570,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { $bad.moving.budget.swap.moved=0 }, { $bad.moving.budget.external=.2 }, { $bad.moving.budget.end.bends+=1.524 },
                     { $bad.moving.budget.start.frame=2 }, { $bad.moving.travel[1].balance=5.6 }, { $bad.moving.quoted=4 },
                     { $bad.moving.travel[1].height=4.5 }, { $bad.moving.sameSource=$false }, { $bad.moving.withheld=0 },
-                    { $bad.moving.releasedHeight=$bad.moving.delayHeight },
+                    { if ($pilot) { $bad.moving.releasedHeight=$bad.moving.delayHeight } else { $bad.moving.releasedHeight=$bad.moving.delayHeight+.1 } },
                     { if (!$spell) { $bad.moving.orders=3 } elseif ($pilot) { $bad.moving.loss.paid=.01 } else { $bad.moving.loss.finalPaid=1 } },
                     { if (!$spell) { $bad.moving.settlements=0 } elseif ($pilot) { $bad.moving.loss.peak=.5 } else { $bad.moving.loss.click=$null } },
                     { if ($pilot) { $bad.moving.previews=0 } else { $bad.moving.keys[1].message='earlier' } },

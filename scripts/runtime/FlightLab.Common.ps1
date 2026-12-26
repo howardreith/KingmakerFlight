@@ -4335,7 +4335,12 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $release = Read-FlightNumber $m 'releasedHeight'
             $delayed = Read-FlightNumber $m 'delayHeight'
             $rolls = Read-FlightNumber $m 'redirectRolls'
-            if ($shown -le .5 -or $delayed -lt $shown -or $release -le $delayed -or $handoff -lt $release -or $handoff -ge 4.49 -or
+            # With the pilot off the redirect is priced by a first click, whose reviewable terms hold the running climb until
+            # the confirmation is settled (RouteWindow.Offer, 84b88e17, after this rule was written): the four heights are one.
+            # With the pilot on the terms come from a still preview, which never holds the order: the climb goes on (s17-r2b).
+            $ordered = if ($pilot) { $delayed -ge $shown -and $release -gt $delayed -and $handoff -ge $release }
+                else { [math]::Abs($delayed - $shown) -le .001 -and [math]::Abs($release - $shown) -le .001 -and [math]::Abs($handoff - $shown) -le .001 }
+            if ($shown -le .5 -or !$ordered -or $handoff -ge 4.49 -or
                 (Read-FlightNumber $m 'withheld') -lt 1 -or (Read-FlightNumber $m 'quoted') -le 0 -or
                 ($pilot -and (Read-FlightNumber $m 'previews') -lt 1) -or
                 [math]::Abs((Read-FlightNumber $m 'target') - 4.5) -gt .002 -or
