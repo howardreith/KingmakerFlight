@@ -707,9 +707,6 @@ namespace KingmakerFlight.Native
 
         internal sealed class AimState
         {
-            // Codex round 10 (R2-F7): the confirmation's state and both devices' handling of it are Core's (AimConfirmation);
-            // the names below are views of it.
-            public readonly AimConfirmation<List<Vector3>, Vector3> C = new AimConfirmation<List<Vector3>, Vector3>(r => new List<Vector3>(r));
             public bool Pad;
             public DestinationPlan Destination;
             public long DestinationGeneration;
@@ -749,18 +746,16 @@ namespace KingmakerFlight.Native
             public Vector3 PassageStart;
             public float PassageFrom, PassageTarget;
             public int Refreshes;
-            public object DrawnOwner { get => C.DrawnOwner; set => C.DrawnOwner = value; }
-            public object ApprovedOwner { get => C.ApprovedOwner; set => C.ApprovedOwner = value; }
-            public float DrawnMovement { get => C.DrawnMovement; set => C.DrawnMovement = value; }
-            public float ApprovedMovement { get => C.ApprovedMovement; set => C.ApprovedMovement = value; }
+            public object DrawnOwner, ApprovedOwner;
+            public float DrawnMovement, ApprovedMovement;
             // R2-F7: the confirmation's state lives in a Core ConfirmationWindow; these names stay for the formation's use.
-            public ConfirmationWindow Window => C.Window;
+            public readonly ConfirmationWindow Window = new ConfirmationWindow();
             public bool ResumeSearch { get => Window.ResumeSearch; set => Window.ResumeSearch = value; }
             public float Target;
-            public bool VerticalOnly { get => C.VerticalOnly; set => C.VerticalOnly = value; }
-            public List<Vector3> Route { get => C.Route; set => C.Route = value; }
+            public bool VerticalOnly;
+            public List<Vector3> Route;
             public float RouteMetres;
-            public string RouteProblem { get => C.RouteProblem; set => C.RouteProblem = value; }
+            public string RouteProblem = AimRoute.Pending;
             public Vector3 RouteFrom;
             public Path Pending;
             public int RouteRequest => Search.Generation;
@@ -774,24 +769,24 @@ namespace KingmakerFlight.Native
             /// <summary>The frame of the last request, and for how many frames in a row the agent did not take it (AimRoute.MaxNotTaken).</summary>
             public int RequestedFrame;
             public int RouteNotTaken;
-            public bool Waiting { get => C.Waiting; set => C.Waiting = value; }
-            public bool CommitRequested { get => C.CommitRequested; set => C.CommitRequested = value; }
+            public bool Waiting;
+            public bool CommitRequested;
 
             /// <summary>Set when something else was asked of the character while the click waited for its route.</summary>
-            public string Superseded { get => C.Superseded; set => C.Superseded = value; }
+            public string Superseded;
 
             /// <summary>What the click approved: the order is dispatched as this, or not at all (AimApproval).</summary>
-            public AimApproval? Approval { get => C.Approval; set => C.Approval = value; }
+            public AimApproval? Approval;
 
             /// <summary>A height command was given to the character since the click (it cancels the click).</summary>
-            public bool HeightInstructed { get => C.HeightInstructed; set => C.HeightInstructed = value; }
+            public bool HeightInstructed;
 
             /// <summary>Ctrl has been up since the click: a Ctrl that is down when the order is confirmed is another press.</summary>
-            public bool CtrlReleasedSinceClick { get => C.CtrlReleasedSinceClick; set => C.CtrlReleasedSinceClick = value; }
+            public bool CtrlReleasedSinceClick;
 
             /// <summary>When the click's route check was answered (real time), to hold it to the click's deadline.</summary>
             public float RouteAnsweredAt { get => Window.AnsweredAt; set => Window.AnsweredAt = value; }
-            public Vector3 ShownFrom { get => C.ShownFrom; set => C.ShownFrom = value; }
+            public Vector3 ShownFrom;
 
             /// <summary>
             /// The route as the pathfinder itself gave it (beginning at its own snapped start), last found and as shown.
@@ -800,37 +795,34 @@ namespace KingmakerFlight.Native
             /// Two searches from one spot can snap their start differently along the way (seen up to 0.26 m apart, run
             /// 20261210T213243Z), which that comparison has always allowed for.
             /// </summary>
-            public List<Vector3> FoundRoute { get => C.FoundRoute; set => C.FoundRoute = value; }
-            public List<Vector3> ShownFoundRoute { get => C.ShownFoundRoute; set => C.ShownFoundRoute = value; }
+            public List<Vector3> FoundRoute, ShownFoundRoute;
             public float CommitDeadline { get => Window.Deadline; set => Window.Deadline = value; }
             public int PendingCompleteFrame = -1;
-            public List<Vector3> ShownRoute { get => C.ShownRoute; set => C.ShownRoute = value; }
+            public List<Vector3> ShownRoute;
             public string Selection;
             public object Turn;
             public CombatMode Mode;
-            public AimQuote Quote { get => C.Quote; set => C.Quote = value; }
+            public AimQuote Quote;
 
             /// <summary>The quote has been drawn at least once (a click approves what was on screen: AimApproval).</summary>
-            public bool QuoteShown { get => C.QuoteShown; set => C.QuoteShown = value; }
+            public bool QuoteShown;
 
 
             /// <summary>The route as last drawn (with where it was found from, and the pathfinder's own route): what a click approves.</summary>
-            public List<Vector3> DrawnRoute { get => C.DrawnRoute; set => C.DrawnRoute = value; }
-            public List<Vector3> DrawnFoundRoute { get => C.DrawnFoundRoute; set => C.DrawnFoundRoute = value; }
-            public Vector3 DrawnFrom { get => C.DrawnFrom; set => C.DrawnFrom = value; }
+            public List<Vector3> DrawnRoute, DrawnFoundRoute;
+            public Vector3 DrawnFrom;
 
             /// <summary>
             /// The last allowed offer drawn: what a confirmation made while the route is being found again approves (Pro
             /// review R46). Whether it still stands is read from what the preview last rendered (<see cref="Offer"/>), not from
             /// the route data now (the second freeze's review, finding 1).
             /// </summary>
-            public HeldOffer Offer => C.Offer;
-            public AimQuote AllowedQuote { get => C.AllowedQuote; set => C.AllowedQuote = value; }
-            public List<Vector3> AllowedRoute { get => C.AllowedRoute; set => C.AllowedRoute = value; }
-            public List<Vector3> AllowedFoundRoute { get => C.AllowedFoundRoute; set => C.AllowedFoundRoute = value; }
-            public Vector3 AllowedFrom { get => C.AllowedFrom; set => C.AllowedFrom = value; }
-            public object AllowedOwner { get => C.AllowedOwner; set => C.AllowedOwner = value; }
-            public float AllowedMovement { get => C.AllowedMovement; set => C.AllowedMovement = value; }
+            public readonly HeldOffer Offer = new HeldOffer();
+            public AimQuote AllowedQuote;
+            public List<Vector3> AllowedRoute, AllowedFoundRoute;
+            public Vector3 AllowedFrom;
+            public object AllowedOwner;
+            public float AllowedMovement;
         }
 
         private static AimState aim;
@@ -968,10 +960,192 @@ namespace KingmakerFlight.Native
             if (aim == null) return;
             string gone = Invalidated();
             if (gone != null) { Clear(gone); return; }
-            // Codex round 10 (R2-F7): the pad's confirmation (a pending press's cancellation, wait and decision; otherwise the
-            // preview and a press on what the frame began with) is AimConfirmation.PadFrame; AimWorld is its game side.
-            aim.C.PadFrame(input.ConfirmPressed, input.OverUi, input.CancelPressed,
-                input.Press.HasValue && ReferenceEquals(input.PressAim, aim) ? input.Press : null, new AimWorld(aim, input));
+            if (aim.CommitRequested)
+            {
+                // The click asked for the route again (asynchronously; a blocking search left later turn-based searches
+                // unanswered in runs 20261209T004041Z-005053Z): the order goes ahead only if it is the route that was shown.
+                // Escape or ability targeting still cancels meanwhile, and a search that does not return within 1.5 s
+                // refuses the order (the pointer is never held by a search alone).
+                // Whether the click is still the player's latest word is settled first, before anything more is asked
+                // of the pathfinder for it: a click that has been cancelled or replaced asks for no route again (its
+                // repeat would take the place of the newer order's own search on the same agent: third owner review).
+                if (aim.HeightInstructed)
+                {
+                    // A height key, the panel or the Wings icon since the click: that instruction stands, and the order
+                    // approved from the earlier height is not carried out (it would undo it, at a cost: AimApproval). The
+                    // command's own message (what it cost, or why it was refused) stays; a neutral line is added to it.
+                    // (First of these checks: an Escape in the same frame does not replace that message either.) A
+                    // command that showed no message of its own (the API) gets a line that names the character.
+                    CancelSupersededApproval();
+                    return;
+                }
+
+                if (input.CancelPressed) { Clear("flight order cancelled"); return; }
+                if (!PointerModeDefault()) { Clear("flight order cancelled: ability targeting started"); return; }
+
+                if (aim.Superseded != null)
+                {
+                    // The game's Stop or Hold, or another order, came while the click waited: the click is not carried out.
+                    string why = aim.Superseded == "stopped" ? "the character was stopped" : "the character was given another order";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|flight order cancelled: " + why + ".";
+                    Clear("flight order cancelled: " + why);
+                    return;
+                }
+
+                if (!aim.VerticalOnly && AwaitVerification(aim)) return;
+                if (aim.VerticalOnly)
+                {
+                    if (GamePaused()) return;
+                    aim.CommitRequested = false;
+                    if (aim.Destination?.OverFlyer == true)
+                        aim.Ground = aim.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    Commit(input.Pointer);
+                    return;
+                }
+            }
+            else
+            {
+                // An aim that ends in this frame asks for nothing more and accepts nothing more.
+                if (input.CancelPressed) { Clear("flight order cancelled"); return; }
+                if (!PointerModeDefault()) { Clear("flight order cancelled: ability targeting started"); return; }
+                PreviewRouteWhenStill(aim);
+            }
+
+            if (aim.CommitRequested)
+            {
+                if (aim.Destination != null)
+                    aim.Target = WithinHeadroom(aim, aim.Destination.AtHandoff(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight));
+                aim.CommitRequested = false;
+                if (aim.Route == null || !SameApprovedPath(aim))
+                {
+                    OrdersRefused++;
+                    string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
+                    FollowFlyer(aim);
+                    aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    ReviewRedirect(aim);
+                    string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
+                    FlightInput.ShowMessage(refusedText);
+                    Draw();
+                    ReleaseUnlessHeld(input);
+                    return;
+                }
+
+                // Follow the rechecked route for a moving handoff, or the
+                // originally displayed route for a stationary order.
+                List<Vector3> rechecked = aim.Route;
+                AimState clicked = aim;
+                if (!Continuing(aim)) aim.Route = aim.ShownRoute;
+                FollowFlyer(aim);
+                Commit(input.Pointer);
+                if (ReferenceEquals(aim, clicked))
+                {
+                    // Refused with the preview kept (a cost that rose, movement that no longer covers it). From here on
+                    // the preview shows the route this check found, which is also the one a second click's check will
+                    // be compared with: what is shown, what is compared and what is flown stay one route.
+                    aim.Route = rechecked;
+                    FollowFlyer(aim);
+                    aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    Draw();
+                    ReleaseUnlessHeld(input);
+                }
+
+                return;
+            }
+
+            float from = FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight;
+            // Within those 10 cm the route found is kept, but it is shown, measured and quoted from where the flyer is now.
+            // The label on screen as this frame began (drawn last frame) is what a click in this frame was made on.
+            AimQuote onScreen = aim.Quote;
+            bool wasShown = aim.QuoteShown;
+            // The route as drawn when this frame began (drawn last frame): a click in this frame approves that one.
+            List<Vector3> routeOnScreen = aim.DrawnRoute, foundOnScreen = aim.DrawnFoundRoute;
+            Vector3 fromOnScreen = aim.DrawnFrom;
+            object shownOwner = aim.DrawnOwner;
+            float shownMovement = aim.DrawnMovement;
+            // Whether a confirmation in this frame is held for the search, and the offer it approves, as rendered when the
+            // frame began: asked before this frame's route data and draw replace them (the second freeze's review, finding 1:
+            // a route answer between the last draw and the press took the old offer away).
+            // The press consumes one snapshot (R3-F1): the timestamp is taken with the terms, so a refusal or offer this frame
+            // draws cannot change what the press approved or what it records.
+            // Codex round 9 (R9-F1): one reading per press; the pad's, taken when it admitted the press, is carried here.
+            PressSnapshot pressSnapshot = !input.ConfirmPressed || input.OverUi ? PressSnapshot.Take(aim.Offer, wasShown && onScreen.Allowed, false, 0f)
+                : input.Press.HasValue && ReferenceEquals(input.PressAim, aim) ? input.Press.Value : PressAt(aim, wasShown && onScreen.Allowed);
+            float? heldSince = pressSnapshot.HeldSince;
+            PressApproves pressApproves = pressSnapshot.Approves;
+            bool held = pressApproves == PressApproves.HeldOffer;
+            AimQuote heldQuote = aim.AllowedQuote;
+            List<Vector3> heldRoute = aim.AllowedRoute, heldFound = aim.AllowedFoundRoute;
+            Vector3 heldFrom = aim.AllowedFrom;
+            object heldOwner = aim.AllowedOwner;
+            float heldMovement = aim.AllowedMovement;
+            FollowFlyer(aim);
+            aim.Quote = Quote(from);
+            if (!aim.Quote.Allowed) aim.Search.EndReview();
+            Draw();
+            aim.QuoteShown = true;
+            if (input.ConfirmPressed)
+            {
+                // A click on the interface is the interface's: the aim ignores it.
+                if (input.OverUi) return;
+                // What this click approves: the label as it stood when the button went down. This frame's quote is
+                // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
+                // order is the new one and is not carried out on a click that never saw it (Commit).
+                if (held)
+                {
+                    NoteHeld(aim, heldSince.Value);
+                    fromOnScreen = heldFrom;
+                    shownOwner = heldOwner;
+                    shownMovement = heldMovement;
+                    routeOnScreen = heldRoute;
+                    foundOnScreen = heldFound;
+                    onScreen = heldQuote;
+                    wasShown = true;
+                }
+                aim.ShownFrom = fromOnScreen;
+                aim.ApprovedOwner = shownOwner;
+                aim.ApprovedMovement = shownMovement;
+                aim.Search.Recheck(shownOwner, Time.realtimeSinceStartup);
+                // PressFlow (R2-F7): the shown or the held offer's approval; a press that approves neither still records what it
+                // was made on (its shown refusal), so the order is refused with the reason the player saw.
+                aim.Approval = PressFlow.Approve(pressApproves, onScreen, onScreen) ?? AimApproval.Of(wasShown ? onScreen : aim.Quote);
+                AimTraceNote(aim, "click on " + AimPlan.Shown(wasShown ? onScreen : aim.Quote).ToString().ToLowerInvariant() + (wasShown ? "" : " (not yet on screen)"));
+                // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
+                // click needs to be made again on the label that shows it (owner review of candidate 2).
+                // Sprint 08 independent review: no order at all is approved by a click that never saw it (the aim started, or
+                // its route came back, within this very frame), not only one with a Fly check.
+                if (!wasShown && aim.Approval.HasValue && aim.Approval.Value.ShownRefusal == null)
+                {
+                    AimApproval unseen = aim.Approval.Value;
+                    unseen.ShownRefusal = aim.Quote.Pilot?.CheckDc != null
+                        ? "the order's Fly check was not shown before the click: check it and click again"
+                        : "the order was not shown before the click: check it and click again";
+                    aim.Approval = unseen;
+                }
+                aim.HeightInstructed = false;
+                aim.CtrlReleasedSinceClick = false;
+                // A click that approves nothing (it was made on a refusal or a neutral cue, or never saw the order) is
+                // decided at once, without asking for the route again.
+                if (aim.VerticalOnly && GamePaused() && aim.Quote.Allowed && aim.Approval?.ShownRefusal == null)
+                {
+                    aim.CommitRequested = true;
+                    RememberCommands(aim.Unit);
+                    return;
+                }
+                if (!held && (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null || aim.Approval?.ShownRefusal != null || routeOnScreen == null))
+                {
+                    Commit(input.Pointer);
+                    return;
+                }
+
+                // A plan with a route: the route is found again, and the order is decided once it is back. What is compared
+                // and flown is the route as it was drawn when the click was made, never one found in this frame.
+                aim.ShownRoute = new List<Vector3>(routeOnScreen);
+                aim.ShownFoundRoute = foundOnScreen == null ? null : new List<Vector3>(foundOnScreen);
+                aim.CommitRequested = true;
+                RememberCommands(aim.Unit);
+                if (aim.Window.Open(Time.realtimeSinceStartup, GamePaused())) RequestNewRoute();
+            }
         }
 
         /// <summary>
@@ -1050,7 +1224,9 @@ namespace KingmakerFlight.Native
         // finding 1). The moving owner must still be the one the offer was drawn for.
         // Codex round 9 (R9-F1): the press's one reading of the clock; each adapter carries it through its processing.
         private static PressSnapshot PressAt(AimState state, bool shownAllowed) =>
-            state.C.PressAt(shownAllowed, MovingOwner(state), Time.realtimeSinceStartup);
+            PressSnapshot.Take(state.Offer, shownAllowed,
+                !state.VerticalOnly && state.AllowedRoute != null && ReferenceEquals(MovingOwner(state), state.AllowedOwner),
+                Time.realtimeSinceStartup);
 
         private static void NoteHeld(AimState state, float allowedAt)
         {
@@ -1062,17 +1238,14 @@ namespace KingmakerFlight.Native
 
         // Mouse and pad both confirm the last rendered offer. An expired click
         // cannot borrow a fresh search or become another offer after a stall.
-        // Codex rounds 9 and 10 (R2-F7): the confirmation's game side, for AimConfirmation and ConfirmationSequence.
-        private sealed class AimWorld : IAimWorld<List<Vector3>>
+        // Codex round 9 (R2-F7): the wait's order is ConfirmationSequence.Await's; this is its game side.
+        private static bool AwaitVerification(AimState state) => ConfirmationSequence.Await(state.Window, new AimHost(state));
+
+        private sealed class AimHost : IConfirmationHost
         {
             private readonly AimState state;
-            private readonly AimInput input;
 
-            public AimWorld(AimState state, AimInput input)
-            {
-                this.state = state;
-                this.input = input;
-            }
+            public AimHost(AimState state) { this.state = state; }
 
             public float Now => Time.realtimeSinceStartup;
             public bool Paused => GamePaused();
@@ -1082,90 +1255,17 @@ namespace KingmakerFlight.Native
             public void ServeSearch() => ServeRouteSearch(state);
             public bool RefreshMovingStart() => FlightAim.RefreshMovingStart(state);
             public void TimedOut() => TimeOut(state);
-
-            public bool Ended => !ReferenceEquals(aim, state);
-            public object MovingOwner => FlightAim.MovingOwner(state);
-            public float? Height => FlightApi.OwnedAltitude(state.Unit);
-            public bool Continuing => FlightAim.Continuing(state);
-            public bool HasDestination => state.Destination != null;
-            public bool ExplicitDestination => state.Destination?.Explicit == true;
-            public bool VerticalMoved => (state.Unit.Position - state.ShownFrom).To2D().magnitude > .05f;
-            public bool CanAct => Replaceable(state.Unit) && FlightInput.InOrdinaryPlay();
-            public bool PointerModeDefault => FlightAim.PointerModeDefault();
-            public bool SameApprovedPath() => FlightAim.SameApprovedPath(state);
-            public int Count(List<Vector3> route) => route.Count;
-            public List<Vector3> Copy(List<Vector3> route) => new List<Vector3>(route);
-            public AimQuote Requote() => Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
-
-            // Revalidated at the decision: the route from where the flyer is now, the height, the source, the turn and the
-            // movement left (the quote is recomputed now).
-            public AimQuote DecisionQuote()
-            {
-                float? from = FlightApi.OwnedAltitude(state.Unit);
-                return from.HasValue ? Quote(from.Value) : AimPlan.Quote(0f, state.Target, 0f, null, FlightInput.CurrentCombatMode(), false, 0f, "the character is not airborne");
-            }
-
-            public void FollowFlyer() => FlightAim.FollowFlyer(state);
-            public void Draw() => FlightAim.Draw();
-            public void PreviewWhenStill() => PreviewRouteWhenStill(state);
-            public void EndReview() => state.Search.EndReview();
-            public void Recheck(object owner) => state.Search.Recheck(owner, Time.realtimeSinceStartup);
-            public void RememberCommands() => FlightAim.RememberCommands(state.Unit);
-            public void NoteHeld(float allowedAt) => FlightAim.NoteHeld(state, allowedAt);
-            public void Trace(string note) => AimTraceNote(state, note);
-            public void Show(string message) => FlightInput.ShowMessage(message);
-            public void Clear(string reason) => FlightAim.Clear(reason);
-            public void CancelSuperseded() => CancelSupersededApproval();
-
-            public void CancelBy(string why)
-            {
-                LastOrder = state.Unit.CharacterName + "|" + state.Quote.Sequence + "|flight order cancelled: " + why + ".";
-                FlightAim.Clear("flight order cancelled: " + why);
-            }
-
-            public void SettleEndedOwner() => FlightAim.SettleEndedOwner(state);
-            public void ReviewRedirect() => FlightAim.ReviewRedirect(state);
-
-            public void RefuseRoute(string why)
-            {
-                OrdersRefused++;
-                string refusedText = state.Unit.CharacterName + ": cannot fly there: " + why + ".";
-                LastOrder = state.Unit.CharacterName + "|" + state.Quote.Sequence + "|" + refusedText;
-                FlightInput.ShowMessage(refusedText);
-            }
-
-            public void OfferTerms()
-            {
-                state.Destination.OfferTerms();
-                FlightAim.ReviewRedirect(state);
-            }
-
-            public void ReleaseUnlessHeld() => FlightAim.ReleaseUnlessHeld(input);
-
-            public void TargetAtHandoff()
-            {
-                if (state.Destination != null)
-                    state.Target = WithinHeadroom(state, state.Destination.AtHandoff(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight));
-            }
-
-            public void FollowOverFlyer()
-            {
-                if (state.Destination?.OverFlyer == true)
-                    state.Ground = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
-            }
-
-            public void ResetRefreshes() => state.Refreshes = 0;
-            public void Cancel(AimQuote quote, string problem) => CancelOrder(state, quote, problem);
-            public void Refuse(AimQuote quote, string problem) => RefuseOrder(state, quote, problem);
-            public bool Roll(AimQuote quote) => RollOrder(state, quote);
-            public void Dispatch(AimQuote quote) => DispatchOrder(state, quote, FlightApi.OwnedAltitude(state.Unit), input.Pointer);
         }
 
         private static void TimeOut(AimState state)
         {
             state.Search.StartMoved(Time.unscaledTime);
+            state.CommitRequested = state.Waiting = state.QuoteShown = false;
             state.Pending = null;
-            state.C.Expire();
+            state.Route = state.FoundRoute = null;
+            state.Approval = null;
+            state.ApprovedOwner = null;
+            state.RouteProblem = AimRoute.AgentBusy;
             state.Quote = Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
             OrdersRefused++;
             string reason = state.Unit.CharacterName + ": the route check timed out. Confirm again to fly.";
@@ -1451,8 +1551,10 @@ namespace KingmakerFlight.Native
         // turn-based combat the search completes without calling back: run 20261209T010514Z), from the frame's poll.
         private static void Accept(AimState state, Path path)
         {
-            if (!state.C.Answering(Time.realtimeSinceStartup)) return;
+            if (!state.Waiting) return;
+            state.Waiting = false;
             state.Pending = null;
+            state.Window.Answered(Time.realtimeSinceStartup);
             bool complete = path != null && !path.error && path.CompleteState == PathCompleteState.Complete && path.vectorPath != null && path.vectorPath.Count >= 2;
             // Reachable at all: the pinned point's own navmesh node is in the flyer's graph and connected region (the game's
             // flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight route to
@@ -2250,6 +2352,48 @@ namespace KingmakerFlight.Native
 
         /// <summary>Two-point segments ordered since load (turn-based routes are walked in them).</summary>
         public static int SegmentsIssued { get; private set; }
+
+        private static void Commit(Vector2 pointer)
+        {
+            AimState state = aim;
+            UnitEntityData unit = state.Unit;
+            float? from = FlightApi.OwnedAltitude(unit);
+            // Revalidated at the click: the bound unit (Invalidated ran this frame), the route from where it is now, the
+            // height, the source, the turn and the movement left (the quote is recomputed now).
+            AimQuote quote = from.HasValue ? Quote(from.Value) : AimPlan.Quote(0f, state.Target, 0f, null, FlightInput.CurrentCombatMode(), false, 0f, "the character is not airborne");
+            state.Quote = quote;
+            // The order as it would be made now must be the one the click approved: from the same height with no height
+            // command since, the same legs, and no dearer than the label said (AimApproval).
+            string changed = quote.Allowed && state.Approval.HasValue ? ApprovalProblem(state, quote, from) : null;
+            state.Approval = null; // one click, one decision: whatever follows needs a new click
+            // Codex round 9 (R2-F7): the decision's order is ConfirmationSequence.Decide's (cancel, refuse, or roll then dispatch);
+            // its effects are the game's.
+            ConfirmationSequence.Decide(quote.Allowed, changed, Replaceable(unit) && FlightInput.InOrdinaryPlay(), quote.Pilot?.CheckDc != null,
+                new CommitEffects(state, quote, changed, from, pointer));
+        }
+
+        private sealed class CommitEffects : IOrderEffects
+        {
+            private readonly AimState state;
+            private readonly AimQuote quote;
+            private readonly string changed;
+            private readonly float? from;
+            private readonly Vector2 pointer;
+
+            public CommitEffects(AimState state, AimQuote quote, string changed, float? from, Vector2 pointer)
+            {
+                this.state = state;
+                this.quote = quote;
+                this.changed = changed;
+                this.from = from;
+                this.pointer = pointer;
+            }
+
+            public void Cancel(string problem) => CancelOrder(state, quote, changed);
+            public void Refuse(string problem) => RefuseOrder(state, quote, changed);
+            public bool Roll() => RollOrder(state, quote);
+            public void Dispatch() => DispatchOrder(state, quote, from, pointer);
+        }
 
         private static void CancelOrder(AimState state, AimQuote quote, string changed)
         {
@@ -4129,9 +4273,15 @@ namespace KingmakerFlight.Native
                 lastShownReason = state.Quote.Refusal;
             }
 
-            // The rendered offer, the cue the held-click rule reads and the last allowed offer (Codex round 10: AimConfirmation).
-            object drawnOwner = MovingOwner(state);
-            state.C.Render(state.Unit.Position, drawnOwner, MovementSample(drawnOwner), Time.realtimeSinceStartup);
+            state.DrawnRoute = state.Route == null || !state.Quote.Allowed ? null : new List<Vector3>(state.Route);
+            state.DrawnFoundRoute = state.FoundRoute == null ? null : new List<Vector3>(state.FoundRoute);
+            state.DrawnFrom = state.Unit.Position;
+            state.DrawnOwner = MovingOwner(state);
+            state.DrawnMovement = MovementSample(state.DrawnOwner);
+            // What this frame renders, as the held-click rule reads it: an allowed offer, the searching cue, or anything else.
+            state.Offer.Rendered(state.DrawnRoute != null ? RenderedCue.Allowed
+                : state.Route == null && state.RouteProblem == AimRoute.Pending ? RenderedCue.Searching : RenderedCue.Other,
+                Time.realtimeSinceStartup);
             if (state.DrawnRoute == null) AllowedSinceFrame = -1;
             else if (AllowedSinceFrame < 0 || Math.Abs(AllowedSinceTarget - state.Target) > .001f)
             {
@@ -4143,6 +4293,12 @@ namespace KingmakerFlight.Native
             {
                 LastAllowedFrame = Time.frameCount;
                 LastAllowedTarget = state.Target;
+                state.AllowedQuote = state.Quote;
+                state.AllowedRoute = state.DrawnRoute;
+                state.AllowedFoundRoute = state.DrawnFoundRoute;
+                state.AllowedFrom = state.DrawnFrom;
+                state.AllowedOwner = state.DrawnOwner;
+                state.AllowedMovement = state.DrawnMovement;
             }
             AimPresentation show = AimPreview.For(state.Mode);
             // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still

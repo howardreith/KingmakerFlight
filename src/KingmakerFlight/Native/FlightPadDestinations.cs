@@ -159,11 +159,10 @@ namespace KingmakerFlight.Native
                 InGameInputLayer.OnMoveCamera(default(Rewired.InputActionEventData), right);
             // R7-F1: a fresh press that approved nothing (the route still being found, the last price shown too long ago) is
             // answered at once, so it is not taken for a lost press; nothing is ordered, approved, rolled or charged.
-            string unapproved = aim?.C.PadUnapproved(pad);
-            if (unapproved != null)
+            if (pad.Unapproved && aim != null && !aim.VerticalOnly)
             {
                 PadPressesUnapproved++;
-                FlightInput.ShowMessage(aim.Unit.CharacterName + ": " + unapproved);
+                FlightInput.ShowMessage(aim.Unit.CharacterName + ": " + PressFeedback.ForUnapproved(aim.Offer.LastCue, aim.Quote.Refusal ?? aim.RouteProblem));
             }
             if (CommitPending) { padRepeat.Reset(); return true; }
             bool up = Held(RewiredActionType.DPadUp), down = Held(RewiredActionType.DPadDown);
@@ -206,7 +205,8 @@ namespace KingmakerFlight.Native
                 }
                 plan.Nudge(height, nudge, EndpointLimits(flyer, plan.OverFlyer || aim.VerticalOnly ? flyer.Position - Vector3.up * height : aim.Ground));
                 aim.Search.Motion(Time.unscaledTime);
-                aim.C.Edited();
+                aim.QuoteShown = false;
+                aim.Offer.Edited();
             }
             if (aim == null) return false;
             Vector3 foot = flyer.Position - Vector3.up * height;

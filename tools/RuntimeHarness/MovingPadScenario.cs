@@ -22,7 +22,7 @@ namespace KingmakerFlight.RuntimeHarness
             var aim = product.Assembly.GetType("KingmakerFlight.Native.FlightAim")
                 .GetField("aim", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             if (aim == null) return;
-            // Codex round 10: AimState's confirmation members are properties (views of AimConfirmation); read either.
+            // Read as a field or a property (round 10's extraction, since withdrawn, made them properties).
             object Read(string name) => aim.GetType().GetField(name)?.GetValue(aim) ?? aim.GetType().GetProperty(name).GetValue(aim, null);
             var origin = (Vector3)Read("DrawnFrom");
             row["origin"] = new JArray(origin.x, origin.y, origin.z);

@@ -57,16 +57,16 @@ namespace KingmakerFlight.Tests
 
             public bool RefreshMovingStart() => false;
             public void TimedOut() => TimeOuts++;
-            public void Cancel(AimQuote quote, string problem) => Cancels++;
-            public void Refuse(AimQuote quote, string problem) => Refusals++;
+            public void Cancel(string problem) => Cancels++;
+            public void Refuse(string problem) => Refusals++;
 
-            public bool Roll(AimQuote quote)
+            public bool Roll()
             {
                 Rolls++;
                 return RollPasses;
             }
 
-            public void Dispatch(AimQuote quote)
+            public void Dispatch()
             {
                 Dispatches++;
                 Charged += Cost;
@@ -115,7 +115,7 @@ namespace KingmakerFlight.Tests
             }
             string problem = answer.Allowed ? approval.Value.Refusal(answer, answer.FromHeight, false) : null;
             approval = null; // one press, one decision
-            lab.Outcome = ConfirmationSequence.Decide(answer, problem, true, lab);
+            lab.Outcome = ConfirmationSequence.Decide(answer.Allowed, problem, true, answer.Pilot?.CheckDc != null, lab);
             return lab;
         }
 
