@@ -87,7 +87,8 @@ namespace KingmakerFlight.Tests
             public void TimedOut()
             {
                 TimeOuts++;
-                C.Expire(Requote());
+                C.Expire();
+                C.Quote = Requote();
                 Draw();
             }
 

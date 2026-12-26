@@ -143,17 +143,17 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// The check did not come back in time: the press approves nothing any more, the route is asked afresh by the preview,
-        /// and the label shows the quote from where the flyer is now.
+        /// The check did not come back in time: the press approves nothing any more and the route is asked afresh by the
+        /// preview; the label then shows the quote from where the flyer is now, made without the route (the caller quotes it
+        /// after this reset).
         /// </summary>
-        public void Expire(AimQuote now)
+        public void Expire()
         {
             CommitRequested = Waiting = QuoteShown = false;
             Route = FoundRoute = null;
             Approval = null;
             ApprovedOwner = null;
             RouteProblem = AimRoute.AgentBusy;
-            Quote = now;
         }
 
         /// <summary>The press's one reading (R9-F1): a held offer stands only for the moving owner it was drawn for.</summary>

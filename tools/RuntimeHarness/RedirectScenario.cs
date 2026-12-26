@@ -105,12 +105,18 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 farScreen = Game.GetCamera().WorldToScreenPoint(far);
                 var outboundClick = new JObject();
                 row["outboundClick"] = outboundClick;
+                // Round 10 (s17-r11b: the inTime outbound click made no move): what Flight and the flyer were doing when it came.
+                outboundClick["before"] = (string)product.Optional("MouseGates");
+                outboundClick["commands"] = a.Commands.Empty ? "empty" : (a.Commands.Move?.GetType().Name ?? "other") + " queue=" + a.Commands.Queue.Count;
+                outboundClick["altitude"] = product.OwnedAltitude(a) ?? -1f;
                 if (farScreen.z > 0f && Game.GetCamera().pixelRect.Contains(farScreen)) yield return PlayerClickAt(farScreen, .1f, outboundClick);
                 else
                 {
                     outboundClick["offScreen"] = true;
                     handler.OnClick(null, far, 0, false, false);
                 }
+                outboundClick["groundClick"] = (string)product.Optional("LastGroundClick");
+                outboundClick["after"] = (string)product.Optional("MouseGates");
             }
             else handler.OnClick(null, far, 0, false, false);
             input.Ctrl = false;

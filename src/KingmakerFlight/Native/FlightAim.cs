@@ -1165,7 +1165,8 @@ namespace KingmakerFlight.Native
         {
             state.Search.StartMoved(Time.unscaledTime);
             state.Pending = null;
-            state.C.Expire(Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight));
+            state.C.Expire();
+            state.Quote = Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
             OrdersRefused++;
             string reason = state.Unit.CharacterName + ": the route check timed out. Confirm again to fly.";
             LastOrder = state.Unit.CharacterName + "|" + state.Quote.Sequence + "|" + reason;
