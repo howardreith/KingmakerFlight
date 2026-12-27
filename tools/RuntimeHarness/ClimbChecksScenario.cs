@@ -231,8 +231,14 @@ namespace KingmakerFlight.RuntimeHarness
             both["heightA"] = product.OwnedAltitude(a);
             both["heightB"] = product.OwnedAltitude(b);
             both["message"] = product.PlayerMessage;
+            // Codex R2 (R1-F5): each flyer's own offer is displayed, each with that flyer's own Fly modifier.
+            string[] firstLines = ((string)both["firstMessage"] ?? "").Split('\n');
+            bool OfferShown(UnitEntityData u) => firstLines.Count(l => l.StartsWith(u.CharacterName + ": cannot change altitude: climbing", StringComparison.Ordinal)
+                && l.Contains("DC 20") && l.Contains("Press again") && l.Contains("Fly " + ((product.FlyModifierTotal(u) ?? 0) >= 0 ? "+" : "") + (product.FlyModifierTotal(u) ?? 0) + ",")) == 1;
+            both["offerShownA"] = OfferShown(a);
+            both["offerShownB"] = OfferShown(b);
             Check("climb checks two selected: with both flyers selected the first press offers each its own climb and changes nothing; the second confirms each flyer's own offer once (two rolls) and both climb",
-                (int)both["selected"] == 2 && (bool)both["realTime"] && t1[0] == t0[0] && Math.Abs((float)both["heightAfterFirstA"] - ta) < .005f && Math.Abs((float)both["heightAfterFirstB"] - tb) < .005f
+                (int)both["selected"] == 2 && (bool)both["realTime"] && (bool)both["offerShownA"] && (bool)both["offerShownB"] && t1[0] == t0[0] && Math.Abs((float)both["heightAfterFirstA"] - ta) < .005f && Math.Abs((float)both["heightAfterFirstB"] - tb) < .005f
                 && t2[0] - t1[0] == 2 && t2[2] - t1[2] == 2 && (product.OwnedAltitude(a) ?? 0f) > ta + .9f && (product.OwnedAltitude(b) ?? 0f) > tb + .9f, both);
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
@@ -260,6 +266,35 @@ namespace KingmakerFlight.RuntimeHarness
             string panelLines = string.Join(" | ", product.PanelLines ?? new string[0]) + " | " + string.Join(" | ", ((JArray)panel["lines"]).Select(t => (string)t).ToArray());
             Check("climb checks panel: in real-time combat the flight panel's planned climb shows its Fly check (DC 20) and its confirmation rolls it once and climbs",
                 (bool)panel["realTime"] && (bool)panel["pressHigher"] && panelLines.Contains("Fly DC 20") && (int)panel["rolled"] == 1 && (product.OwnedAltitude(a) ?? 0f) > pFrom + .9f, panel);
+
+            // 3c · Codex R2 (R1-F5): the original controller path in real time: gamepad flight mode opened by its own button, the
+            // plan raised with the D-pad and confirmed with the controller's Confirm, through the product's own button reads.
+            var pad = new JObject();
+            record["controller"] = pad;
+            pad["hook"] = VirtualPad.Install(harmony);
+            yield return HoldAt(a, 1.6f, pad);
+            float cFrom = product.OwnedAltitude(a) ?? -1f;
+            if (!product.GamepadModeOpen) yield return VirtualPad.Hold(PadOpen, .8f);
+            pad["open"] = product.GamepadModeOpen;
+            yield return VirtualPad.Press(PadUp);
+            yield return Frames(5);
+            pad["planned"] = product.PanelPlannedAltitude;
+            pad["lines"] = new JArray((product.PanelLines ?? new string[0]).Cast<object>().ToArray());
+            int[] g0 = ManeuverCounts();
+            ForcedDice.Queue(20);
+            yield return VirtualPad.Press(PadOk);
+            yield return Seconds(2.5f);
+            pad["rolled"] = ManeuverCounts()[0] - g0[0];
+            pad["from"] = cFrom;
+            pad["heightAfter"] = product.OwnedAltitude(a);
+            pad["message"] = product.PlayerMessage;
+            pad["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+            if (product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
+            yield return Frames(3);
+            string padLines = string.Join(" | ", ((JArray)pad["lines"]).Select(t => (string)t).ToArray());
+            CheckWhen((bool)pad["open"] && pad["hook"].Type == JTokenType.Null, "gamepad flight mode opened in real-time combat",
+                "climb checks controller: in real-time combat the controller's flight mode shows the planned climb's Fly check (DC 20) and its Confirm rolls it once and climbs",
+                () => (bool)pad["realTime"] && padLines.Contains("Fly DC 20") && (int)pad["rolled"] == 1 && ((float?)pad["heightAfter"] ?? 0f) > cFrom + .9f, pad);
 
             // 4 · A failure: a 1, no climb, one log line, a further press refused without a roll; B still climbs.
             var failure = new JObject();
@@ -301,7 +336,8 @@ namespace KingmakerFlight.RuntimeHarness
                 c3[0] - c2[0] == 1 && c3[1] - c2[1] == 1 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - f0) < .005f
                 && newLines.Count(l => l.Contains("vertical climb")) == 1 && (int)failure["delivered"] >= 1 && again != null && again.Mode == "RealTime" && !again.Accepted && (again.Refusal ?? "").Contains("a failed steep climb cannot be tried again") && c4[0] == c3[0], failure);
 
-            // 5 · The real-time failure carried into turn-based combat.
+            // 5 · The real-time failure carried into turn-based combat. A's flight is read before the switch (Codex R2, R1-F5).
+            long flightA = product.FlightSerialOf(a);
             var toTurn = new JObject();
             record["lockToTurnBased"] = toTurn;
             turnBased.CurrentValue = true;
@@ -316,13 +352,22 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(.5f);
             SetRemainingMetres(a, turn, 9f);
-            long flightA = product.FlightSerialOf(a);
+            toTurn["flightBeforeSwitch"] = flightA;
+            toTurn["flightOnTurn"] = product.FlightSerialOf(a);
             int[] l0 = ManeuverCounts();
             CommandOutcome lockedKey = Outcome(a, "ascend", toTurn, "key");
             var aimed = new JObject();
             toTurn["aimed"] = aimed;
             yield return DestinationAim(a, GroundOf(a), 1f, aimed, "preview");
+            // Codex R2 (R1-F5): the click itself is refused (its own message), starts no move and charges nothing.
+            float aimedBalance = turn.GetRemainingTime(), aimedHeight = product.OwnedAltitude(a) ?? -1f;
+            var aimedMove = a.Commands.Move;
             yield return DestinationCommit(GroundOf(a), aimed);
+            yield return Frames(5);
+            aimed["balanceChange"] = turn.GetRemainingTime() - aimedBalance;
+            aimed["heightChange"] = (product.OwnedAltitude(a) ?? -1f) - aimedHeight;
+            aimed["moveStarted"] = a.Commands.Move != null && !ReferenceEquals(a.Commands.Move, aimedMove) && !a.Commands.Move.IsFinished;
+            aimed["clickRefusal"] = (string)aimed["commit"]?["lastOrder"];
             int[] l1 = ManeuverCounts();
             CommandOutcome other = Outcome(a, "descend", toTurn, "descent");
             yield return Seconds(1.5f);
@@ -354,7 +399,9 @@ namespace KingmakerFlight.RuntimeHarness
             string aimedLabel = (string)aimed["preview"]?["label"] ?? "";
             Check("climb checks lock to turn-based: after A failed a climb in real time, on its next turn-based turn the climb key and the aimed climb are refused with no roll, a descent is allowed, and after that turn ends the first retry (same flight) rolls once and climbs",
                 lockedKey != null && lockedKey.Mode == "TurnBased" && !lockedKey.Accepted && (lockedKey.Refusal ?? "").Contains("a failed steep climb") && aimedLabel.Contains("a failed steep climb")
-                && (int?)aimed["commit"]?["committed"] == 0 && l1[0] == l0[0] && other != null && other.Accepted && retried, toTurn);
+                && (int?)aimed["commit"]?["committed"] == 0 && ((string)aimed["clickRefusal"] ?? "").Contains("cannot fly there: a failed steep climb")
+                && !(bool)aimed["moveStarted"] && Math.Abs((float)aimed["balanceChange"]) < 1e-4f && Math.Abs((float)aimed["heightChange"]) < .001f
+                && (long)toTurn["flightOnTurn"] == flightA && l1[0] == l0[0] && other != null && other.Accepted && retried, toTurn);
 
             // 6 · A turn-based failure carried into real time: refused at once, through 8 s of pause, until the round completes.
             var toReal = new JObject();
@@ -376,6 +423,9 @@ namespace KingmakerFlight.RuntimeHarness
                 Game.Instance.IsPaused = false;
                 yield return Frames(3);
                 toReal["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+                // Codex R2 (R1-F5): the game clock from the switch into real time to A's own clear (a round is 6 s of it).
+                double gameAtSwitch = Game.Instance.TimeController.GameTime.TotalSeconds;
+                toReal["flightAtSwitch"] = product.FlightSerialOf(a);
                 toReal["clearsAtKey"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
                 CommandOutcome rtKey = Outcome(a, "ascend", toReal, "key");
                 var rtAimed = new JObject();
@@ -430,6 +480,7 @@ namespace KingmakerFlight.RuntimeHarness
                 toReal["roundCompleted"] = cleared && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsBefore;
                 toReal["clearsAtRetry"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
                 toReal["gameSecondsToRound"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameStart;
+                toReal["gameSecondsSwitchToClear"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameAtSwitch;
                 yield return Frames(3);
                 float q0 = product.OwnedAltitude(a) ?? -1f;
                 int[] m3 = ManeuverCounts();
@@ -443,7 +494,8 @@ namespace KingmakerFlight.RuntimeHarness
                 toReal["retryFlight"] = product.FlightSerialOf(a);
                 Check("climb checks lock to real time: after A failed a climb on its turn-based turn, in real time the climb key is refused with no roll, 8 s of pause count no round and keep the lock, and after A's round completes the first retry (same flight) rolls once and climbs",
                     m1[0] - m0[0] == 1 && m1[1] - m0[1] == 1 && (bool)toReal["realTime"] && rtKey != null && rtKey.Mode == "RealTime" && !rtKey.Accepted && (rtKey.Refusal ?? "").Contains("a failed steep climb")
-                    && roundsPaused == 0 && afterPause != null && !afterPause.Accepted
+                    && roundsPaused == 0 && afterPause != null && !afterPause.Accepted && (long)toReal["flightAtSwitch"] == flightA
+                    && (double)toReal["gameSecondsSwitchToClear"] > 0 && (double)toReal["gameSecondsSwitchToClear"] <= 6.5
                     && (afterPause.Refusal ?? "").Contains("a failed steep climb") && m2[0] == m1[0] && (bool)toReal["roundCompleted"]
                     && retry != null && !retry.Accepted && (int)toReal["retryRolled"] == 1 && (product.OwnedAltitude(a) ?? 0f) > q0 + .9f && product.FlightSerialOf(a) == flightA, toReal);
             }

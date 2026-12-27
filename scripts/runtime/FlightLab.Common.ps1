@@ -4021,6 +4021,54 @@ function Get-WalkerStopProblems($Record) {
     } catch { "Walker stop: $($_.Exception.Message)" }
 }
 
+# Codex R2 (R1-F9): one field of the product's committed-order record ("cost=..|dc=..|frame=..|unit=..|serial=..|speed=..|move=..").
+function Get-FlightCommittedField([string] $Committed, [string] $Name) {
+    if (-not $Committed) { return $null }
+    foreach ($part in $Committed -split '\|') { if ($part.StartsWith($Name + '=')) { return $part.Substring($Name.Length + 1) } }
+    return $null
+}
+
+# Codex R2 (R1-F11): the hold in the product's ordered handoff events ("seq|frame|unit|timeMoved|remaining|what") for one unit.
+# The hold starts at the first event that shows the review holding the move or a pending confirmation (or, with -AnyStart, at
+# the first event), and ends at the first later event matching $Decision. Still: no tick in between moved the flyer more
+# than 1 mm from where the hold began, and the turn's movement and balance never changed. ResumedBy: the command of the first
+# tick after the decision that moved the flyer more than 5 mm. Null when no hold or decision is traced.
+function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [switch] $AnyStart) {
+    if ($null -eq $Events -or -not $UnitId) { return $null }
+    $rows = @()
+    foreach ($event in $Events) {
+        $parts = ([string]$event) -split '\|', 6
+        if ($parts.Count -eq 6 -and $parts[2] -ceq $UnitId) { $rows += ,$parts }
+    }
+    function At($what) {
+        if ($what -match ' at=(-?[0-9.]+),(-?[0-9.]+)') { return @([double]$Matches[1], [double]$Matches[2]) }
+        return $null
+    }
+    $start = -1
+    for ($i = 0; $i -lt $rows.Count; $i++) {
+        if ($AnyStart -or $rows[$i][5] -match '^held ' -or $rows[$i][5] -match ' review=1' -or $rows[$i][5] -match ' pending=1') { $start = $i; break }
+    }
+    if ($start -lt 0) { return $null }
+    $end = -1
+    for ($i = $start; $i -lt $rows.Count; $i++) { if ($rows[$i][5] -match $Decision) { $end = $i; break } }
+    if ($end -lt 0) { return $null }
+    $origin = $null
+    for ($i = $(if ($AnyStart) { $end } else { $start }); $i -ge 0 -and $null -eq $origin; $i--) { $origin = At $rows[$i][5] }
+    if ($null -eq $origin) { return $null }
+    $still = $true
+    for ($i = $start; $i -le $end; $i++) {
+        if ($rows[$i][3] -cne $rows[$start][3] -or $rows[$i][4] -cne $rows[$start][4]) { $still = $false }
+        $here = At $rows[$i][5]
+        if ($null -ne $here -and [math]::Sqrt([math]::Pow($here[0] - $origin[0], 2) + [math]::Pow($here[1] - $origin[1], 2)) -gt .001) { $still = $false }
+    }
+    $resumedBy = $null
+    for ($i = $end + 1; $i -lt $rows.Count -and $null -eq $resumedBy; $i++) {
+        $here = At $rows[$i][5]
+        if ($rows[$i][5] -match '^tick-end cmd=(\S+)' -and $null -ne $here -and [math]::Sqrt([math]::Pow($here[0] - $origin[0], 2) + [math]::Pow($here[1] - $origin[1], 2)) -gt .005) { $resumedBy = $Matches[1] }
+    }
+    return [pscustomobject]@{ Still = $still; ResumedBy = $resumedBy; Start = $start; End = $end }
+}
+
 function Get-DirectMovementProblems([string] $Scenario, $Record) {
     function Read-FlightNumber($Row, [string] $Key) {
         $value = Get-RawProperty $Row $Key
@@ -4156,15 +4204,22 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 # Codex R1-F6: the controlled timing observation at 0.20-0.30 s after release (one 40 ms frame of slack) and the
                 # press: the preview still shown, the flyer still moving on the very command running at first green, the old
                 # order's endpoint at least 1 m away, and at the timing observation already more than 0.5 m along.
+                # Codex R2 (R1-F6): the same order owner (by identity) at all three, the flyer itself the one selected character,
+                # the press observed inside the poll that read it, and the timing observation strictly inside 0.20-0.30 s.
                 $oldCommand = Read-FlightNumber $r 'oldCommand'
+                $ownerId = Read-FlightNumber $green 'ownerId'
+                $flyerId = [string](Get-RawProperty $r 'flyerId')
                 foreach ($obs in @((Get-RawProperty $r 'timing'), (Get-RawProperty $r 'press'))) {
                     $obsShown = Get-RawProperty $obs 'shown'
                     $obsMoving = Get-RawProperty $obs 'moving'
                     if ($null -eq $obs -or $obsShown -isnot [bool] -or !$obsShown -or $obsMoving -isnot [bool] -or !$obsMoving -or
                         (Read-FlightNumber $obs 'command') -ne $oldCommand -or (Read-FlightNumber $green 'command') -ne $oldCommand -or
-                        (Read-FlightNumber $obs 'oldMiss') -lt 1 -or (Read-FlightNumber $obs 'selected') -ne 1) { throw "bad moving stick observation $i" }
+                        $ownerId -eq 0 -or (Read-FlightNumber $obs 'ownerId') -ne $ownerId -or
+                        (Read-FlightNumber $obs 'oldMiss') -lt 1 -or (Read-FlightNumber $obs 'selected') -ne 1 -or
+                        -not $flyerId -or [string](Get-RawProperty $obs 'selectedId') -cne $flyerId) { throw "bad moving stick observation $i" }
                 }
-                if ($observed -lt .2 -or $observed -gt [math]::Max(.33, $seconds + .04) -or [math]::Abs((Read-FlightNumber $r.timing 'seconds') - $observed) -gt .001 -or
+                if ((Read-FlightNumber $r 'pressReadFrame') -le 0 -or (Read-FlightNumber $r.press 'frame') -ne (Read-FlightNumber $r 'pressReadFrame')) { throw "moving stick press not observed at its poll $i" }
+                if ($observed -lt .2 -or $observed -gt .3 -or [math]::Abs((Read-FlightNumber $r.timing 'seconds') - $observed) -gt .001 -or
                     (Read-FlightNumber $r.timing 'advance') -le .5) { throw "bad moving stick timing $i" }
                 if ($r.action -cne @('reverse','column','stop')[$i] -or (!$column -and $seconds -lt .15) -or $seconds -lt 0 -or $seconds -gt .3 -or
                     (Read-FlightNumber $r 'sweep') -ne 0 -or (Read-FlightNumber $r 'requests') -ne [int](!$column) -or
@@ -4174,9 +4229,20 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     [math]::Abs((Read-FlightNumber $r 'target') - $expected) -gt .001 -or
                     [math]::Abs((Read-FlightNumber $r 'height') - $expected) -gt .001) { throw "bad moving stick trial $i" }
                 if ($column) {
-                    # A mark following the moving flyer is read after the frame's movement tick: up to one step (recorded) behind it.
-                    $step = Read-FlightNumber $r 'columnStep'
-                    if ($step -lt 0 -or $step -gt .5 -or [math]::Abs((Read-FlightNumber $r 'column')) -gt [math]::Max(.05, $step + .01)) { throw 'vertical mark left behind' }
+                    # A mark following the moving flyer is read after the frame's movement tick (Codex R2, R1-F6): behind the flyer
+                    # along its own measured step in that tick, by no more than that step plus 1 cm, and within 1 cm of its line.
+                    $stepVector = Get-SpellArray $r 'columnStepVector'
+                    $offsetVector = Get-SpellArray $r 'columnOffsetVector'
+                    if ($null -eq $stepVector -or $null -eq $offsetVector -or $stepVector.Count -ne 2 -or $offsetVector.Count -ne 2) { throw 'vertical mark left behind' }
+                    $sx = [double]$stepVector[0]; $sz = [double]$stepVector[1]; $ox = [double]$offsetVector[0]; $oz = [double]$offsetVector[1]
+                    $length = [math]::Sqrt($sx * $sx + $sz * $sz)
+                    if ($length -gt .5) { throw 'vertical mark left behind' }
+                    if ($length -lt 1e-4) { if ([math]::Sqrt($ox * $ox + $oz * $oz) -gt .01) { throw 'vertical mark left behind' } }
+                    else {
+                        $along = ($ox * $sx + $oz * $sz) / $length
+                        $lateral = [math]::Abs($ox * $sz - $oz * $sx) / $length
+                        if ($along -lt -.01 -or $along -gt $length + .01 -or $lateral -gt .01) { throw 'vertical mark left behind' }
+                    }
                 } elseif ((Read-FlightNumber $r.reply 'delay') -lt 1 -or (Read-FlightNumber $r.reply 'advance') -le 0 -or
                     [math]::Abs((Read-FlightNumber $r 'markDrift')) -gt .001 -or
                     ($i -eq 0 -and [math]::Abs((Read-FlightNumber $r 'miss')) -ge .5) -or
@@ -4382,7 +4448,18 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $frames = Get-SpellArray $r 'handoffFrames'
                     if ($null -eq $frames -or $frames.Count -lt 3) { throw "native outbound $name handoff frames missing" }
                     $pendingRows = @($frames | Where-Object { $_[8] -eq $true })
-                    if ($pendingRows.Count -lt 1) { throw "native outbound $name never pending" }
+                    if ($pendingRows.Count -lt 2) { throw "native outbound $name never pending" }
+                    # Codex R2 (R1-F11): the product's own events, in order, from before the first click. From the first event that
+                    # shows the review's hold or the pending confirmation to the decision (expiry or cancellation for a late or
+                    # untaken click, the commit for an in-time one) no movement tick moves the flyer and the turn's movement and
+                    # balance stay as they were; the first tick that moves it after the decision is the outbound's (expired) or the
+                    # committed order's (in time).
+                    $outboundId = [string](Get-RawProperty $r 'outboundCommand')
+                    $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ([string](Get-RawProperty $r 'committed')) 'move' }
+                    $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^(expired|cancelled)' } else { '^commit ' })
+                    if ($null -eq $hold) { throw "native outbound $name hold or decision not traced" }
+                    if (-not $hold.Still) { throw "native outbound $name moved or was charged during its hold (events)" }
+                    if (-not $outboundId -or -not $committedMove -or $hold.ResumedBy -cne $committedMove) { throw "native outbound $name resumed under another command (events)" }
                     for ($k = 1; $k -lt $pendingRows.Count; $k++) {
                         if ([math]::Abs([double]$pendingRows[$k][2] - [double]$pendingRows[0][2]) -gt .001 -or
                             [math]::Abs([double]$pendingRows[$k][4] - [double]$pendingRows[0][4]) -gt .001) { throw "native outbound $name moved or was charged while held" }
@@ -4444,10 +4521,15 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             # terms at the approval), finite and positive, equal to the speed its charge was read with and to the flight speed
             # after it, and within 5% of the speed the flyer was observed to move at, gives the allowance max(0.10 m, 0.05 s x
             # speed); the recorded allowance must be that value.
-            $terms = [string](Get-RawProperty $back 'approvedTerms')
+            # Codex R2 (R1-F9): the approval is the committed order's own record (its unit, its approved speed, the move it
+            # launched), not a live reading; the move must be the one the flyer's first ticks after the commit run.
+            $committed = [string](Get-RawProperty $back 'committed')
             $approvedSpeed = 0.0
-            if (-not $terms -or -not [double]::TryParse(($terms -split '\|')[0], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $approvedSpeed) -or
+            if (-not $committed -or -not [double]::TryParse((Get-FlightCommittedField $committed 'speed'), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $approvedSpeed) -or
                 [double]::IsNaN($approvedSpeed) -or [double]::IsInfinity($approvedSpeed) -or $approvedSpeed -le 0) { throw 'combat reversal approved speed missing' }
+            if ((Get-FlightCommittedField $committed 'unit') -cne [string](Get-RawProperty $back 'unitId')) { throw 'combat reversal approval is another unit''s' }
+            $moveAfter = Get-FlightHandoffHold (Get-SpellArray $back 'handoffEvents') ([string](Get-RawProperty $back 'unitId')) '^commit ' -AnyStart
+            if ($null -eq $moveAfter -or $moveAfter.ResumedBy -cne (Get-FlightCommittedField $committed 'move')) { throw 'combat reversal moved under another order than the approved one' }
             $speed = Read-FlightNumber $back 'speed'
             $observedSpeed = Read-FlightNumber $back 'observedSpeed'
             if ([math]::Abs($speed - $approvedSpeed) -gt .001 -or [math]::Abs((Read-FlightNumber $back 'orderSpeed') - $approvedSpeed) -gt .001 -or
@@ -6171,7 +6253,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly controls setup:' = 1; 'formation setup:' = 1
-        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 1; 'formation replace one:' = 1
+        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 2; 'formation replace one:' = 2; 'formation take:' = 1
     }
     's15-formation-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -6285,7 +6367,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'climb checks exploration:' = 1; 'climb checks setup:' = 1; 'climb checks realtime offer:' = 1; 'climb checks realtime success:' = 1
         'climb checks two selected:' = 1; 'climb checks panel:' = 1; 'climb checks realtime failure:' = 1; 'climb checks second flyer:' = 1
-        'climb checks lock to turn-based:' = 1; 'climb checks lock to real time:' = 1; 'climb checks stale offer:' = 1; 'climb checks panel after lock:' = 1; 'climb checks lock to real time aimed:' = 1
+        'climb checks lock to turn-based:' = 1; 'climb checks lock to real time:' = 1; 'climb checks stale offer:' = 1; 'climb checks panel after lock:' = 1; 'climb checks controller:' = 1; 'climb checks lock to real time aimed:' = 1
     }
     's17-pad-realtime-open' = [ordered]@{
         'flight source:' = 1

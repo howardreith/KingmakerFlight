@@ -296,6 +296,18 @@ namespace KingmakerFlight.RuntimeHarness
             row["shown"] = product.AimAllowed && product.AimPreviewDrawn;
             row["first"] = product.AimCostMetres;
             row["firstDc"] = product.AimPilotParts?[5] ?? -1;
+            // Codex R2 (R1-F11): the frames and the product's ordered handoff events from before the first click (the review
+            // that holds the outbound starts there), with the review's hold as well as the pending confirmation in the
+            // sampler's last column; the identities the events are judged against.
+            var handoffApi = product.Assembly.GetType("KingmakerFlight.Native.FlightApi");
+            handoffApi.GetProperty("HandoffTrace").SetValue(null, true, null);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("handoffTrace", () => handoffApi.GetProperty("HandoffTrace").SetValue(null, false, null)));
+            row["unitId"] = a.UniqueId;
+            row["outboundCommand"] = old == null ? null : old.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(old);
+            HandoffSampler.Pending = () => product.AimCommitPending || ((bool?)product.Optional("AimHoldingForReview") ?? false);
+            HandoffSampler.Begin(a, turn, old, home, far, turn.GetRemainingTime(), turn.TimeMoved, product.FlightSpeedOf(a));
+            HandoffSampler.Phase = "review";
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("handoffSampler", () => HandoffSampler.Stop()));
             int rolls = product.PilotCheckCounts[0];
             var first = new JObject();
             row["request"] = first;
@@ -356,14 +368,14 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
             // Codex round 3 (R2-F7): a pending click that already committed (the same or a better price) is not clicked again.
-            // R1-F11: every frame from just before the confirming click (the hold) through the decision and the movement after it.
-            HandoffSampler.Pending = () => product.AimCommitPending;
-            HandoffSampler.Begin(a, turn, old, home, far, balance, moved, speed);
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("handoffSampler", () => HandoffSampler.Stop()));
+            // R1-F11: the sampler runs from before the first click (above); the confirming click's hold starts here.
+            HandoffSampler.Phase = "held";
             if (sample == "pending" && (int)row["beforeConfirm"] >= 1) confirm["skipped"] = "the first click committed the order";
             else yield return DelayedAnswer(a, () => handler.OnClick(null, home, 0, false, false), confirm,
                 timeout ? (Action)LongFrame : null, sample == "untaken");
             HandoffSampler.Phase = "decided";
+            // Codex R2 (R1-F9): the accepted order as the product committed it (unit, serial, approved speed, launched move).
+            row["committed"] = (string)product.Optional("LastCommitted");
             row["drift"] = (GroundOf(a) - at).To2D().magnitude;
             row["heldTime"] = turn.TimeMoved - moved;
             row["heldDebit"] = balance - turn.GetRemainingTime();
@@ -411,6 +423,8 @@ namespace KingmakerFlight.RuntimeHarness
             }
             // R1-F11: the sampled frames from before the hold to the end of the return (HandoffSampler's columns).
             row["handoffFrames"] = HandoffSampler.Stop();
+            row["handoffEvents"] = new JArray(((string[])product.Optional("HandoffEventLog") ?? new string[0]).Cast<object>().ToArray());
+            handoffApi.GetProperty("HandoffTrace").SetValue(null, false, null);
             row["nativeWalksStopped"] = (int?)product.Optional("NativeWalksStoppedAtHandoff");
             row["settlementAfterReturn"] = (string)product.Optional("LastSettlement");
             row["balanceAfterReturn"] = turn.GetRemainingTime() * speed;

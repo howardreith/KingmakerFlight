@@ -89,27 +89,60 @@ namespace KingmakerFlight.RuntimeHarness
                 // Codex R1-F6: three observations, each with the running command's identity and the order's owner: first green as
                 // it happens, the controlled timing observation at 0.25 s after release (or at first green if later), and the
                 // press itself.
+                // Codex R2 (R1-F6): the order the offer was drawn over (its identity, not a description), the selected character
+                // by identity, and the press observed inside the very poll that reads it (VirtualPad.OnFirstRead).
+                var aimField = product.Assembly.GetType("KingmakerFlight.Native.FlightAim").GetField("aim", BindingFlags.Static | BindingFlags.NonPublic);
+                int DrawnOwnerId()
+                {
+                    object state = aimField?.GetValue(null);
+                    if (state == null) return 0;
+                    object owner = state.GetType().GetField("DrawnOwner")?.GetValue(state) ?? state.GetType().GetProperty("DrawnOwner")?.GetValue(state, null);
+                    return owner == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(owner);
+                }
                 JObject Observe(string label)
                 {
                     var m = a.Commands.Move;
+                    var selected = Game.Instance.UI.SelectionManager.SelectedUnits;
                     return new JObject
                     {
                         ["label"] = label, ["seconds"] = Time.unscaledTime - still, ["frame"] = Time.frameCount, ["shown"] = product.AimPreviewDrawn && product.AimAllowed,
                         ["advance"] = (GroundOf(a) - at).To2D().magnitude, ["oldMiss"] = PadDistance(a, oldMark), ["moving"] = a.View?.AgentASP?.IsReallyMoving == true,
                         ["command"] = m == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m), ["owner"] = (string)product.Optional("MovingOwnerWhy"),
-                        ["selected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count, ["requests"] = product.AimPreviewRequests - previews,
+                        ["ownerId"] = DrawnOwnerId(), ["selected"] = selected.Count, ["selectedId"] = selected.Count == 1 ? selected[0].UniqueId : null,
+                        ["requests"] = product.AimPreviewRequests - previews,
                     };
                 }
-                while (Time.unscaledTime - still < 1.5f && !(product.AimPreviewDrawn && product.AimAllowed)) yield return null;
-                var green = Observe("first green");
-                green["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
-                row["firstGreen"] = green;
+                row["flyerId"] = a.UniqueId;
                 row["oldCommand"] = oldId;
-                while (Time.unscaledTime - still < .25f) yield return null;
-                yield return new WaitForEndOfFrame();
-                var timing = Observe("timing");
+                // First green as it happens and, independently, the controlled observation at the end of the first frame at or
+                // after 0.25 s since release (inside 0.20-0.30 s unless a frame is long: then it is out of the window and fails).
+                JObject green = null, timing = null;
+                while (Time.unscaledTime - still < 1.5f && (green == null || timing == null))
+                {
+                    if (green == null && product.AimPreviewDrawn && product.AimAllowed)
+                    {
+                        green = Observe("first green");
+                        green["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
+                    }
+                    if (timing == null && Time.unscaledTime - still >= .25f)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        timing = Observe("timing");
+                        if (green == null && product.AimPreviewDrawn && product.AimAllowed)
+                        {
+                            green = Observe("first green");
+                            green["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
+                        }
+                        continue;
+                    }
+                    yield return null;
+                }
+                green = green ?? Observe("first green (not shown)");
+                timing = timing ?? Observe("timing (not reached)");
+                green["oldActive"] = green["oldActive"] ?? false;
+                row["firstGreen"] = green;
                 row["timing"] = timing;
-                row["observedAt"] = Time.unscaledTime - still;
+                row["observedAt"] = (float)timing["seconds"];
                 row["seconds"] = (float)green["seconds"];
                 row["advance"] = (GroundOf(a) - at).To2D().magnitude;
                 row["requests"] = product.AimPreviewRequests - previews;
@@ -126,8 +159,18 @@ namespace KingmakerFlight.RuntimeHarness
                 // Sprint 18 (B): the walk's ticks in order up to now (what the continuity check saw, frame by frame).
                 row["walkTicksAtStill"] = new JArray(((string[])product.Optional("WalkTickLog") ?? new string[0]).Cast<object>().ToArray());
                 row["oldMiss"] = PadDistance(a, oldMark);
+                // Codex R2 (R1-F6): the column's mark against the flyer's own measured step in this frame's movement tick, as
+                // vectors: the flyer's ground position at the end of the previous frame and of this one, and the mark.
+                Vector3 before = GroundOf(a);
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                Vector3 after = GroundOf(a);
+                float[] mark = product.AimGround;
+                row["columnStepVector"] = new JArray(after.x - before.x, after.z - before.z);
+                row["columnOffsetVector"] = mark == null ? null : new JArray(after.x - mark[0], after.z - mark[2]);
                 ReadOrderOrigin(a, row);
-                row["press"] = Observe("press");
+                VirtualPad.OnFirstRead = () => row["press"] = Observe("press");
+                VirtualPad.FirstReadFrame = -1;
                 if (action == "column") yield return VirtualPad.Press(PadOk);
                 else
                 {
@@ -140,9 +183,15 @@ namespace KingmakerFlight.RuntimeHarness
                     {
                         yield return DelayedAnswer(a, () => VirtualPad.BeginHold(PadOk), reply,
                             action == "stop" ? (Action)(() => a.Commands.InterruptAll()) : null);
+                        // Codex R2 (R1-F6): the press stays held until the confirmation has been decided, not only answered.
+                        float decided = Time.realtimeSinceStartup + 2f;
+                        while (product.AimCommitPending && Time.realtimeSinceStartup < decided) yield return null;
+                        reply["decidedHeld"] = !product.AimCommitPending;
                     }
                     finally { VirtualPad.EndHold(); }
                 }
+                VirtualPad.OnFirstRead = null;
+                row["pressReadFrame"] = VirtualPad.FirstReadFrame;
                 limit = Time.realtimeSinceStartup + 6f;
                 while (Time.realtimeSinceStartup < limit && (product.AimLegCount != 0 || product.AimCommitPending))
                     yield return clip.Record(.12f);

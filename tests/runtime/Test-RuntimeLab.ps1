@@ -3271,9 +3271,10 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
     Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
     Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
         [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=@(.17,0,.17)[$_]
-            firstGreen=[pscustomobject]@{seconds=@(.17,0,.17)[$_];shown=$true;oldActive=$true;moving=$true;oldMiss=4.5;advance=.4;requests=@(1,0,1)[$_];command=77};observedAt=.25;oldCommand=77
-            timing=[pscustomobject]@{seconds=.25;shown=$true;moving=$true;oldMiss=4.3;advance=.8;command=77;selected=1}
-            press=[pscustomobject]@{seconds=.27;shown=$true;moving=$true;oldMiss=4.2;advance=.85;command=77;selected=1}
+            firstGreen=[pscustomobject]@{seconds=@(.17,0,.17)[$_];shown=$true;oldActive=$true;moving=$true;oldMiss=4.5;advance=.4;requests=@(1,0,1)[$_];command=77;ownerId=5;selected=1;selectedId='f1'};observedAt=.25;oldCommand=77
+            timing=[pscustomobject]@{seconds=.25;shown=$true;moving=$true;oldMiss=4.3;advance=.8;command=77;ownerId=5;selected=1;selectedId='f1'}
+            press=[pscustomobject]@{seconds=.27;frame=90;shown=$true;moving=$true;oldMiss=4.2;advance=.85;command=77;ownerId=5;selected=1;selectedId='f1'}
+            flyerId='f1';pressReadFrame=90;columnStepVector=@(0,-.1524);columnOffsetVector=@(0,-.1524)
             sweep=0;requests=@(1,0,1)[$_];advance=.75;oldMiss=4;owner='PendingLeg';movement=2;orders=@(2,2,1)[$_]
             target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=@(0,.1524,0)[$_];columnStep=.1524;markDrift=0;miss=@(.1,.75,4)[$_]
             reply=[pscustomobject]@{delay=1;advance=.05}} })
@@ -3291,11 +3292,15 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
     foreach ($change in @({ $bad.off.closed=$false }, { $bad.off.landing[0].height=0 }, { $bad.on.rise[0].entity=0 },
         { $bad.opposite[0].heldDebit=.01 }, { $bad.opposite[1].confirmed=2.8 }, { $bad.opposite[0].rolls=1 },
         { $bad.opposite[0].approved=1 }, { $bad.opposite[1].partial=0 }, { $bad.opposite[1].sameFlight=$false },
-        { $bad.on.redirects[0].requests=0 }, { $bad.on.redirects[0].reply.delay=0 }, { $bad.on.redirects[1].column=.6 },
+        { $bad.on.redirects[0].requests=0 }, { $bad.on.redirects[0].reply.delay=0 }, { $bad.on.redirects[1].columnOffsetVector=@(0,-.6) },
         { $bad.on.redirects[1].oldActive=$false }, { $bad.on.redirects[2].orders=2 }, { $bad.on.redirects[0].markDrift=.6 },
         { $bad.on.redirects[0].seconds=.1; $bad.on.redirects[0].firstGreen.seconds=.1 }, { $bad.on.redirects[2].seconds=0; $bad.on.redirects[2].firstGreen.seconds=0 },
-        { $bad.on.redirects[1].seconds=.4; $bad.on.redirects[1].firstGreen.seconds=.4 }, { $bad.on.redirects[1].column=.2 },
-        { $bad.on.redirects[1].columnStep=$null }, { $bad.on.redirects[1].columnStep=.04 }, { $bad.on.redirects[0].firstGreen.moving=$false },
+        { $bad.on.redirects[1].seconds=.4; $bad.on.redirects[1].firstGreen.seconds=.4 }, { $bad.on.redirects[1].columnOffsetVector=@(0,-.2) },
+        { $bad.on.redirects[1].columnStepVector=$null }, { $bad.on.redirects[1].columnStepVector=@(0,-.04) }, { $bad.on.redirects[0].firstGreen.moving=$false },
+        { $bad.on.redirects[1].columnOffsetVector=@(.05,-.1) }, { $bad.on.redirects[1].columnOffsetVector=@(0,.05) },
+        { $bad.on.redirects[0].observedAt=.32; $bad.on.redirects[0].timing.seconds=.32 }, { $bad.on.redirects[2].press.ownerId=6 },
+        { $bad.on.redirects[0].firstGreen.ownerId=0; $bad.on.redirects[0].timing.ownerId=0; $bad.on.redirects[0].press.ownerId=0 },
+        { $bad.on.redirects[0].timing.selectedId='f2' }, { $bad.on.redirects[2].pressReadFrame=89 }, { $bad.on.redirects[0].pressReadFrame=-1 },
         { $bad.on.redirects[2].firstGreen.oldMiss=.3 }, { $bad.on.redirects[0].firstGreen.oldActive=$false }, { $bad.on.redirects[1].firstGreen=$null },
         { $bad.on.redirects[0].observedAt=1.2; $bad.on.redirects[0].timing.seconds=1.2 }, { $bad.on.redirects[0].timing.advance=.4 }, { $bad.on.redirects[0].firstGreen.seconds=.25 },
         { $bad.on.redirects[0].timing.shown=$false }, { $bad.on.redirects[2].press.moving=$false }, { $bad.on.redirects[0].press.command=78 },
@@ -3498,6 +3503,9 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
                     drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
                     speed=3.048;orderSpeed=3.048;stopAllowance=.1524;approvedTerms='3.048|wings|4|21';observedSpeed=3.02
+                    unitId='u1';committed='cost=4.0500|dc=none|frame=40|unit=u1|serial=2|speed=3.0480|move=UnitMoveTo#55'
+                    handoffEvents=@('1|39|u1|1.00000|4.00000|tick-end cmd=UnitMoveTo#11 at=0.0000,0.0000 review=0 pending=0','2|40|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=40|unit=u1|serial=2|speed=3.0480|move=UnitMoveTo#55',
+                        '3|41|u1|1.03000|3.97000|tick-end cmd=UnitMoveTo#55 at=-0.1000,0.0000 review=0 pending=0')
                 })
                 if (!$spell -and !$pilot) {
                     Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
@@ -3511,6 +3519,10 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                             first=4;approved=4.05;target=1.5;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0
                             orders=[int]$accept;settlements=[int]$accept;miss=.05;bytes=190;returnFees=0;returnWalk=2;charged=(2+2.05*[int]$accept)
                             deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept);stopAllowance=.1
+                            unitId='u1';outboundCommand='UnitMoveTo#11';committed=$(if ($accept) { 'cost=4.0500|dc=none|frame=13|unit=u1|serial=1|speed=3.0480|move=UnitMoveTo#55' } else { $null })
+                            handoffEvents=@('1|10|u1|1.00000|4.00000|tick-end cmd=UnitMoveTo#11 at=0.0000,0.0000 review=0 pending=0','2|11|u1|1.00000|4.00000|held cmd=UnitMoveTo#11 at=0.0000,0.0000 review=1 pending=0','3|12|u1|1.00000|4.00000|held cmd=UnitMoveTo#11 at=0.0000,0.0000 review=1 pending=1',
+                                $(if ($accept) { '4|13|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=13|unit=u1|serial=1|speed=3.0480|move=UnitMoveTo#55' } else { '4|13|u1|1.00000|4.00000|expired' }),
+                                ('5|14|u1|1.03000|3.97000|tick-end cmd=' + $(if ($accept) { 'UnitMoveTo#55' } else { 'UnitMoveTo#11' }) + ' at=0.1000,0.0000 review=0 pending=0'))
                             handoffFrames=@(@(1,'held',0,4,0,0,'outbound',$true,$false),@(2,'held',0,4,0,0,'outbound',$false,$true),@(3,'held',0,4,0,0,'outbound',$false,$true),
                                 @(4,'decided',0,4,0,0,$(if ($accept) { 'new#1' } else { 'outbound' }),$true,$false),@(5,'decided',$(if ($accept) { -.1 } else { .1 }),3.9,.1,.03,$(if ($accept) { 'new#1' } else { 'outbound' }),$true,$false))
                         })
@@ -3592,7 +3604,10 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { $q4.reverse.stopAllowance=.41 }, { $q4.reverse.speed=$null }, { $q4.reverse.orderSpeed=$null }, { $q4.reverse.speed=0 },
                     { $q4.reverse.speed='NaN' }, { $q4.reverse.orderSpeed=6.096 }, { $q4.reverse.stopAllowance=.1 },
                     { $q4.reverse.speed=3.5; $q4.reverse.orderSpeed=3.5; $q4.reverse.approvedTerms='3.5|wings|4|21'; $q4.reverse.stopAllowance=.175; $q4.reverse.returnWalk=4.2; $q4.reverse.charged=4.2+$fees },
-                    { $q4.reverse.approvedTerms=$null }, { $q4.reverse.approvedTerms='fast|wings' }, { $q4.reverse.observedSpeed=$null },
+                    { $q4.reverse.committed=$null }, { $q4.reverse.committed=$q4.reverse.committed.Replace('speed=3.0480','speed=fast') }, { $q4.reverse.observedSpeed=$null },
+                    { $q4.reverse.committed=$q4.reverse.committed.Replace('unit=u1','unit=u2') }, { $q4.reverse.committed=$q4.reverse.committed.Replace('move=UnitMoveTo#55','move=UnitMoveTo#56') },
+                    { $q4.reverse.speed=3.1; $q4.reverse.orderSpeed=3.1; $q4.reverse.stopAllowance=.155 }, { $q4.reverse.handoffEvents=@() },
+                    { $q4.reverse.handoffEvents[2]=$q4.reverse.handoffEvents[2].Replace('UnitMoveTo#55','UnitMoveTo#11') },
                     { $q4.reverse.orderSpeed=2.5 })) {
                     $q4 = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
                     & $change
@@ -3627,7 +3642,13 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                         { $bad.opposite[0].handoffCount=2 }, { $bad.opposite[1].settlements=1 }, { $bad.opposite[1].readTime=0 },
                         { $bad.late.handoffFrames[2][2]=.05 }, { $bad.untaken.handoffFrames[2][4]=.05 }, { $bad.late.handoffFrames[4][6]='new#9' },
                         { $bad.untaken.handoffFrames[3][6]='new#9'; $bad.untaken.handoffFrames[4][6]='new#9' }, { $bad.inTime.handoffFrames[4][6]='outbound'; $bad.inTime.handoffFrames[3][6]='outbound' },
-                        { $bad.late.handoffFrames=@() }, { foreach ($f in $bad.untaken.handoffFrames) { $f[8]=$false } }, { $bad.inTime.drift=.05 }, { $bad.inTime.heldDebit=.03 })) {
+                        { $bad.late.handoffFrames=@() }, { foreach ($f in $bad.untaken.handoffFrames) { $f[8]=$false } }, { $bad.inTime.drift=.05 }, { $bad.inTime.heldDebit=.03 },
+                        { $bad.late.handoffFrames[1][8]=$false }, { $bad.late.handoffEvents=@() },
+                        { $bad.untaken.handoffEvents[2]=$bad.untaken.handoffEvents[2].Replace('at=0.0000,0.0000','at=0.0500,0.0000') },
+                        { $bad.late.handoffEvents[2]=$bad.late.handoffEvents[2].Replace('|1.00000|4.00000|','|1.02000|3.98000|') },
+                        { $bad.late.handoffEvents[4]=$bad.late.handoffEvents[4].Replace('UnitMoveTo#11','UnitMoveTo#99') },
+                        { $bad.inTime.handoffEvents[4]=$bad.inTime.handoffEvents[4].Replace('UnitMoveTo#55','UnitMoveTo#11') },
+                        { $bad.inTime.handoffEvents[3]='4|13|u1|1.00000|4.00000|expired' }, { $bad.untaken.outboundCommand=$null })) {
                         $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
                         & $change
                         Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"

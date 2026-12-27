@@ -10,12 +10,14 @@ using UnityEngine;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// Sprint 18 (Codex R1-F11): every frame of a reversal's handoff, from just before the confirming click (the hold) to the
-    /// first movement after the decision and on. Each row: [frame, phase, metres along the outbound heading from where the
-    /// sampling began (+ outward), distance from home, metres charged since approval, turn movement seconds since approval,
-    /// the moving command ("outbound", "new#id" or "none"), the agent moving, the product's confirmation still pending]. The
-    /// phase is the scenario's: "held" until the confirmation's delayed answer has been delivered, then "decided"; the last
-    /// column is the product's own state, so an expiry is seen in the frame it happens.
+    /// Sprint 18 (Codex R1-F11): every frame of a reversal's handoff, from just before the first click (the review that holds
+    /// the outbound; Codex R2) to the first movement after the decision and on. Each row: [frame, phase, metres along the
+    /// outbound heading from where the sampling began (+ outward), distance from home, metres charged since the sampling
+    /// began, turn movement seconds since the sampling began,
+    /// the moving command ("outbound", "new#id" or "none"), the agent moving, the product's review hold or confirmation
+    /// pending]. The phase is the scenario's: "review" from the first click, "held" from the confirming click until its
+    /// delayed answer has been delivered, then "decided"; the last column is the product's own state, so an expiry is seen
+    /// in the frame it happens.
     /// </summary>
     internal sealed class HandoffSampler : MonoBehaviour
     {

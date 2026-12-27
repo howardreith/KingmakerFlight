@@ -203,7 +203,11 @@ namespace KingmakerFlight.RuntimeHarness
                     cell["moves"] = new JArray(group.Select(u => u.Commands.Move == null ? "none" : u.Commands.Move.GetType().Name
                         + (u.Commands.Move.IsFinished ? "(done)" : "")).Cast<object>().ToArray());
                 }
-                bool ok = setup && frozen && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
+                // Codex R2 (R1-F8): the selection the cell made is the one in force while the group travels back.
+                string selectedNow = (string)cell["selectedAfterSwap"] ?? "";
+                bool selectionAsMade = swap ? selectedNow == walker.CharacterName : selectedNow.Split('+').Length == 3;
+                cell["selectionAsMade"] = selectionAsMade;
+                bool ok = setup && frozen && selectionAsMade && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
                     && (int)cell["orders"] == 4 && product.AimLegCount == 0 && misses.All(m => m < .5f)
                     && ReachedStep(wings, 2.65f) && ReachedStep(spell, 2.65f) && walker.FlyHeight == 0f
@@ -217,21 +221,28 @@ namespace KingmakerFlight.RuntimeHarness
                 selection.Stop();
                 yield return Seconds(.3f);
             }
-            if (diagnose) yield return FormationStopOne(group, wings, spell, walker, home, dir, record);
-            if (diagnose) yield return FormationReplaceOne(group, wings, spell, walker, home, dir, record);
-            if (!diagnose) yield return FormationTake(group, input, record);
+            if (diagnose)
+            {
+                // Codex R2 (R1-F8): each one-member control with destination controls off and on.
+                foreach (bool destinations in new[] { false, true })
+                {
+                    yield return FormationStopOne(group, wings, spell, walker, home, dir, record, destinations);
+                    yield return FormationReplaceOne(group, wings, spell, walker, home, dir, record, destinations);
+                }
+            }
+            yield return FormationTake(group, input, record);
         }
 
         // Sprint 18 (C): a level formation order, then the player's Stop on the Wings flyer alone while the group travels. The
         // stopped flyer stays where it stopped (no stale order of the group's returns to it, for 3 s after the others arrive),
         // and the others still reach their own slots. Sideways, away from the area cutscene's trigger.
-        private IEnumerator FormationStopOne(UnitEntityData[] group, UnitEntityData wings, UnitEntityData spell, UnitEntityData walker, Vector3 home, Vector3 dir, JObject record)
+        private IEnumerator FormationStopOne(UnitEntityData[] group, UnitEntityData wings, UnitEntityData spell, UnitEntityData walker, Vector3 home, Vector3 dir, JObject record, bool destinations)
         {
-            var cell = new JObject();
-            record["stop-one"] = cell;
+            var cell = new JObject { ["destinations"] = destinations };
+            record["stop-one-" + (destinations ? "on" : "off")] = cell;
             var selection = Game.Instance.UI.SelectionManager;
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
-            product.SetDestinationControls(false);
+            product.SetDestinationControls(destinations);
             Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
             Select(wings);
             selection.SelectUnit(spell.View, false, true, false);
@@ -241,10 +252,11 @@ namespace KingmakerFlight.RuntimeHarness
             var expected = ExpectedFormation(group, point);
             int orders = product.AimOrdersCommitted;
             FormationProbe.Events.Clear();
+            Vector3 wingsFrom = wings.Position;
             handler.OnClick(null, point, 0, false, false);
-            double at = Game.Instance.TimeController.GameTime.TotalSeconds;
-            while (Game.Instance.TimeController.GameTime.TotalSeconds - at < .8) yield return null;
+            yield return UntilTravelling(wings, wingsFrom, cell);
             Select(wings);
+            cell["selectedForStop"] = FormationProbe.Selected();
             selection.Stop();
             Vector3 stoppedAt = wings.Position;
             int ordersAtStop = product.AimOrdersCommitted;
@@ -273,21 +285,27 @@ namespace KingmakerFlight.RuntimeHarness
             cell["probe"] = new JArray(FormationProbe.Events.Cast<object>().ToArray());
             cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
             // The stop step of the game's agent (one tick at its speed) is allowed; no return toward the group's slot.
-            bool ok = wingsMoved < .3f && misses[0] > 1f && misses[1] < .5f && misses[2] < .5f
-                && product.AimOrdersCommitted - ordersAtStop == 0 && product.AimLegCount == 0 && Math.Abs(wings.FlyHeight - h) < .02f;
-            Check("formation stop one: Stop on the Wings flyer alone while the group travels leaves it where it stopped (no stale order returns for 3 s after the others arrive) and the others reach their own slots", ok, cell);
+            cell["formationMarkers"] = (int?)product.Optional("FormationMarkersShown");
+            float[] stopLive = (float[])product.Optional("AimOrderMarkerLive");
+            cell["markerShown"] = stopLive != null && stopLive.Length >= 3 && stopLive[0] + stopLive[1] + stopLive[2] > 0f;
+            cell["selectedAfter"] = FormationProbe.Selected();
+            bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (string)cell["selectedForStop"] == wings.CharacterName
+                && wingsMoved < .3f && misses[0] > 1f && misses[1] < .5f && misses[2] < .5f && (int)cell["ordersBeforeStop"] >= 1
+                && product.AimOrdersCommitted - ordersAtStop == 0 && product.AimLegCount == 0 && Math.Abs(wings.FlyHeight - h) < .02f
+                && (int?)cell["formationMarkers"] == 0 && !(bool)cell["markerShown"] && (string)cell["selectedAfter"] == walker.CharacterName;
+            Check("formation stop one: [destinations " + (destinations ? "on" : "off") + "] Stop on the Wings flyer alone, travelling on the group's order, leaves it where it stopped (no stale order returns for 3 s after the others arrive), the others reach their own slots, and no marker or clover is left", ok, cell);
         }
 
         // Sprint 18 (Codex R1-F8): a level formation order, then a genuine replacement for the Fly recipient alone while the
         // group travels: an ordinary click with it alone selected. It goes to its new point; the Wings flyer and the walker keep
         // their own slots; no order of the group's returns to it; no marker is left once all have arrived.
-        private IEnumerator FormationReplaceOne(UnitEntityData[] group, UnitEntityData wings, UnitEntityData spell, UnitEntityData walker, Vector3 home, Vector3 dir, JObject record)
+        private IEnumerator FormationReplaceOne(UnitEntityData[] group, UnitEntityData wings, UnitEntityData spell, UnitEntityData walker, Vector3 home, Vector3 dir, JObject record, bool destinations)
         {
-            var cell = new JObject();
-            record["replace-one"] = cell;
+            var cell = new JObject { ["destinations"] = destinations };
+            record["replace-one-" + (destinations ? "on" : "off")] = cell;
             var selection = Game.Instance.UI.SelectionManager;
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
-            product.SetDestinationControls(false);
+            product.SetDestinationControls(destinations);
             Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
             Select(wings);
             selection.SelectUnit(spell.View, false, true, false);
@@ -298,9 +316,9 @@ namespace KingmakerFlight.RuntimeHarness
             var expected = ExpectedFormation(group, point);
             FormationProbe.Events.Clear();
             int orders = product.AimOrdersCommitted;
+            Vector3 spellFrom = spell.Position;
             handler.OnClick(null, point, 0, false, false);
-            double at = Game.Instance.TimeController.GameTime.TotalSeconds;
-            while (Game.Instance.TimeController.GameTime.TotalSeconds - at < .8) yield return null;
+            yield return UntilTravelling(spell, spellFrom, cell);
             Select(spell);
             yield return Frames(2);
             cell["selectedForReplacement"] = FormationProbe.Selected();
@@ -327,12 +345,37 @@ namespace KingmakerFlight.RuntimeHarness
             float[] live = (float[])product.Optional("AimOrderMarkerLive");
             cell["markerLive"] = live == null ? null : new JArray(live.Cast<object>().ToArray());
             cell["markerShown"] = live != null && live.Length >= 3 && live[0] + live[1] + live[2] > 0f;
+            cell["formationMarkers"] = (int?)product.Optional("FormationMarkersShown");
+            // The replacement is material: its point is at least 3 m from the slot the group's order gave the Fly recipient, which
+            // it does not reach.
+            cell["replacementFromSlot"] = (other - expected[1]).To2D().magnitude;
+            cell["spellSlotMiss"] = (spell.Position - expected[1]).To2D().magnitude;
             cell["probe"] = new JArray(FormationProbe.Events.Cast<object>().ToArray());
             cell["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
-            bool ok = ((string)cell["selectedForReplacement"] ?? "") == spell.CharacterName && misses[0] < .5f && spellMiss < 1f && misses[2] < .5f
-                && product.AimLegCount == 0 && (int)cell["ordersForReplacement"] <= 1 && !(bool)cell["markerShown"];
-            Check("formation replace one: a new destination for the Fly recipient alone while the group travels takes it there; the Wings flyer and the walker keep their own slots and nothing of the group's returns to it", ok, cell);
+            bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (int)cell["ordersForGroup"] >= 1
+                && ((string)cell["selectedForReplacement"] ?? "") == spell.CharacterName && misses[0] < .5f && spellMiss < .5f && misses[2] < .5f
+                && (float)cell["replacementFromSlot"] >= 3f && (float)cell["spellSlotMiss"] > 2f
+                && product.AimLegCount == 0 && (int)cell["ordersForReplacement"] == 1 && !(bool)cell["markerShown"] && (int?)cell["formationMarkers"] == 0;
+            Check("formation replace one: [destinations " + (destinations ? "on" : "off") + "] a new destination for the Fly recipient alone, travelling on the group's order, takes it there by one order; the Wings flyer and the walker keep their own slots, nothing of the group's returns to it, and no marker or clover is left", ok, cell);
+        }
+
+        // Codex R2 (R1-F8): until the affected member travels on the group's order (moving, its move running, at least 0.5 m
+        // from where it started) or 3 s of game time pass; what was seen is recorded.
+        private IEnumerator UntilTravelling(UnitEntityData member, Vector3 from, JObject cell)
+        {
+            double at = Game.Instance.TimeController.GameTime.TotalSeconds;
+            while (Game.Instance.TimeController.GameTime.TotalSeconds - at < 3.0)
+            {
+                var move = member.Commands.Move;
+                if (member.View?.AgentASP?.IsReallyMoving == true && move != null && !move.IsFinished && (member.Position - from).To2D().magnitude >= .5f) break;
+                yield return null;
+            }
+            var running = member.Commands.Move;
+            cell["affectedMoving"] = member.View?.AgentASP?.IsReallyMoving == true && running != null && !running.IsFinished;
+            cell["affectedTravelled"] = (member.Position - from).To2D().magnitude;
+            cell["affectedCommand"] = running == null ? null : running.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(running);
+            cell["legsAtIntervention"] = product.AimLegCount;
         }
 
         private static Vector3[] ExpectedFormation(UnitEntityData[] group, Vector3 anchor)

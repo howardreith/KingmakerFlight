@@ -33,6 +33,24 @@ namespace KingmakerFlight.RuntimeHarness
         private static int heldFirstFrame = -1;
         private static float heldUntil = -1f;
 
+        /// <summary>
+        /// Called once inside the product's own read that first answers an injected press or held press (then cleared): the lab
+        /// observes the game at the very poll that sees the input (Codex R2, R1-F6). The frame it ran in is kept.
+        /// </summary>
+        public static Action OnFirstRead;
+
+        public static int FirstReadFrame = -1;
+
+        private static void FirstRead()
+        {
+            Action observe = OnFirstRead;
+            OnFirstRead = null;
+            if (observe == null) return;
+            FirstReadFrame = Time.frameCount;
+            try { observe(); }
+            catch (Exception) { }
+        }
+
         /// <summary>Reads answered by an injected press, by action id (diagnostics).</summary>
         public static readonly Dictionary<int, int> ReadsAnswered = new Dictionary<int, int>();
 
@@ -144,6 +162,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (actionId == heldAction && Time.frameCount == heldFirstFrame)
             {
                 Count(actionId);
+                FirstRead();
                 __result = true;
                 return false;
             }
@@ -157,6 +176,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             if ((actionId != pressedAction && actionId != pressedAlso) || Time.frameCount != pressedFrame) return true;
             ReadsAnswered[actionId] = ReadsAnswered.TryGetValue(actionId, out int count) ? count + 1 : 1;
+            FirstRead();
             __result = true;
             return false;
         }
