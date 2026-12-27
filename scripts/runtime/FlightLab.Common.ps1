@@ -6119,7 +6119,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly controls setup:' = 1; 'formation setup:' = 1
-        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1
+        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 1
     }
     's15-formation-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -6131,7 +6131,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1
+        'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1; 'moving pad: cancel:' = 1
     }
     's16-orders-spell-open' = [ordered]@{
         'flight source:' = 1

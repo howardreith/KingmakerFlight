@@ -217,7 +217,64 @@ namespace KingmakerFlight.RuntimeHarness
                 selection.Stop();
                 yield return Seconds(.3f);
             }
+            if (diagnose) yield return FormationStopOne(group, wings, spell, walker, home, dir, record);
             if (!diagnose) yield return FormationTake(group, input, record);
+        }
+
+        // Sprint 18 (C): a level formation order, then the player's Stop on the Wings flyer alone while the group travels. The
+        // stopped flyer stays where it stopped (no stale order of the group's returns to it, for 3 s after the others arrive),
+        // and the others still reach their own slots. Sideways, away from the area cutscene's trigger.
+        private IEnumerator FormationStopOne(UnitEntityData[] group, UnitEntityData wings, UnitEntityData spell, UnitEntityData walker, Vector3 home, Vector3 dir, JObject record)
+        {
+            var cell = new JObject();
+            record["stop-one"] = cell;
+            var selection = Game.Instance.UI.SelectionManager;
+            var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
+            product.SetDestinationControls(false);
+            Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
+            Select(wings);
+            selection.SelectUnit(spell.View, false, true, false);
+            selection.SelectUnit(walker.View, false, true, false);
+            yield return Seconds(.5f);
+            var point = Node(home - side * 6f);
+            var expected = ExpectedFormation(group, point);
+            int orders = product.AimOrdersCommitted;
+            FormationProbe.Events.Clear();
+            handler.OnClick(null, point, 0, false, false);
+            double at = Game.Instance.TimeController.GameTime.TotalSeconds;
+            while (Game.Instance.TimeController.GameTime.TotalSeconds - at < .8) yield return null;
+            Select(wings);
+            selection.Stop();
+            Vector3 stoppedAt = wings.Position;
+            int ordersAtStop = product.AimOrdersCommitted;
+            float h = wings.FlyHeight;
+            yield return Frames(2);
+            Select(walker);
+            double stopAt = Game.Instance.TimeController.GameTime.TotalSeconds;
+            float wingsMoved = 0f;
+            for (float w = 0f; w < 25f; w += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                wingsMoved = Math.Max(wingsMoved, (wings.Position - stoppedAt).To2D().magnitude);
+                bool others = new[] { spell, walker }.All(u => u.View?.AgentASP?.IsReallyMoving != true);
+                if (Game.Instance.TimeController.GameTime.TotalSeconds - stopAt > 1.0 && others && product.AimLegCount == 0) break;
+            }
+            double settled = Game.Instance.TimeController.GameTime.TotalSeconds;
+            while (Game.Instance.TimeController.GameTime.TotalSeconds - settled < 3.0) { yield return null; wingsMoved = Math.Max(wingsMoved, (wings.Position - stoppedAt).To2D().magnitude); }
+            var misses = group.Select((u, i) => (expected[i] - u.Position).To2D().magnitude).ToArray();
+            cell["misses"] = new JArray(misses);
+            cell["wingsMovedAfterStop"] = wingsMoved;
+            cell["wingsHeightAtStop"] = h;
+            cell["wingsHeight"] = wings.FlyHeight;
+            cell["ordersBeforeStop"] = ordersAtStop - orders;
+            cell["ordersAfterStop"] = product.AimOrdersCommitted - ordersAtStop;
+            cell["legs"] = product.AimLegCount;
+            cell["probe"] = new JArray(FormationProbe.Events.Cast<object>().ToArray());
+            cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
+            // The stop step of the game's agent (one tick at its speed) is allowed; no return toward the group's slot.
+            bool ok = wingsMoved < .3f && misses[0] > 1f && misses[1] < .5f && misses[2] < .5f
+                && product.AimOrdersCommitted - ordersAtStop == 0 && product.AimLegCount == 0 && Math.Abs(wings.FlyHeight - h) < .02f;
+            Check("formation stop one: Stop on the Wings flyer alone while the group travels leaves it where it stopped (no stale order returns for 3 s after the others arrive) and the others reach their own slots", ok, cell);
         }
 
         private static Vector3[] ExpectedFormation(UnitEntityData[] group, Vector3 anchor)

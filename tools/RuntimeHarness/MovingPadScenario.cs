@@ -143,6 +143,46 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return Seconds(1.5f);
                 }
             }
+
+            // Sprint 18 (B): cancel while the old order moves. A new point aimed and shown, then B / Circle: the offer is
+            // dismissed, the old order keeps flying to its own point, and nothing else is committed.
+            var cancel = new JObject();
+            cell["cancel"] = cancel;
+            int ordersBefore = product.AimOrdersCommitted;
+            Focus(a);
+            yield return Seconds(.4f);
+            Vector3 from = GroundOf(a);
+            PadAxes.Left = Vector2.left * .9f;
+            for (int i = 0; i < 120 && PadDistance(a, product.AimGround) < 7; i++) yield return null;
+            PadAxes.Left = Vector2.zero;
+            yield return Seconds(.4f);
+            var cancelMark = product.AimGround;
+            yield return VirtualPad.Press(PadOk);
+            float until = Time.realtimeSinceStartup + 2f;
+            while (Time.realtimeSinceStartup < until && (GroundOf(a) - from).To2D().magnitude < .5f) yield return null;
+            var running = a.Commands.Move;
+            int requests = product.AimPreviewRequests;
+            PadAxes.Left = Vector2.right * .9f;
+            for (int i = 0; i < 60 && PadDistance(a, product.AimGround) < 3; i++) yield return null;
+            PadAxes.Left = Vector2.zero;
+            float since = Time.unscaledTime;
+            while (Time.unscaledTime - since < 1.5f && !(product.AimPreviewDrawn && product.AimAllowed)) yield return null;
+            cancel["shown"] = product.AimPreviewDrawn && product.AimAllowed;
+            cancel["requests"] = product.AimPreviewRequests - requests;
+            yield return VirtualPad.Press(PadBack);
+            yield return Frames(3);
+            cancel["previewAfter"] = product.AimPreviewDrawn;
+            cancel["oldActive"] = running != null && !running.IsFinished && ReferenceEquals(running, a.Commands.Move);
+            until = Time.realtimeSinceStartup + 6f;
+            while (Time.realtimeSinceStartup < until && product.AimLegCount != 0) yield return clip.Record(.12f);
+            yield return Frames(6);
+            cancel["orders"] = product.AimOrdersCommitted - ordersBefore;
+            cancel["oldMiss"] = PadDistance(a, cancelMark);
+            cancel["finished"] = product.AimLegCount == 0 && !product.AimCommitPending;
+            cancel["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
+            Check("moving pad: cancel: B dismisses a new offer shown while the old order moves; the old order arrives at its own point and nothing else is committed",
+                (bool)cancel["shown"] && !(bool)cancel["previewAfter"] && (bool)cancel["oldActive"] && (int)cancel["orders"] == 1
+                && (float)cancel["oldMiss"] < .5f && (bool)cancel["finished"], cancel);
         }
 
         // The console layer is created during area load. Keep the acting-turn
