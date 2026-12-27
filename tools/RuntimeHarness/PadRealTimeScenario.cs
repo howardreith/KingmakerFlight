@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.SettingsUI;
+using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
