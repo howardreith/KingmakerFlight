@@ -38,6 +38,9 @@ namespace KingmakerFlight.RuntimeHarness
             public static int Misses, Writes, Lands;
             public static float Height, PricePaid, Before;
             public static string Line;
+            // Every settlement line recorded since the trial began (R13-F1: the landing's record replaces the glide's as the last).
+            public static readonly System.Collections.Generic.List<string> Settled = new System.Collections.Generic.List<string>();
+            public static void Settlement(string line) => Settled.Add(line);
             public static UnitEntityData Flyer;
             public static ProductAccess Access;
 
@@ -91,17 +94,19 @@ namespace KingmakerFlight.RuntimeHarness
             var hit = aimType.GetMethod("MovementGroundAt", flags);
             var land = product.Assembly.GetType("KingmakerFlight.Native.FlightPanel").GetMethod("Land", flags);
             var write = product.ApiType.GetMethod("FollowTrajectory", flags);
+            var settle = product.ApiType.GetMethod("RecordContinuousSettlement", flags);
             HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(PadEdges).GetMethod(name));
             harmony.Patch(poll, Hook(nameof(PadEdges.Poll)), null);
             harmony.Patch(hit, Hook(nameof(PadEdges.Hit)), Hook(nameof(PadEdges.Observed)));
             harmony.Patch(write, null, Hook(nameof(PadEdges.Wrote)));
             harmony.Patch(land, Hook(nameof(PadEdges.Landing)), Hook(nameof(PadEdges.Landed)));
+            harmony.Patch(settle, Hook(nameof(PadEdges.Settlement)), null);
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("padEdges", () =>
             {
                 PadEdges.Miss = false;
                 PadEdges.InvalidHit = null;
                 RouteAnswer.AtAnswer = PadEdges.Watch = PadEdges.Sample = null;
-                foreach (var method in new[] { hit, land, write, poll }) harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
+                foreach (var method in new[] { hit, land, write, poll, settle }) harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
             }));
         }
 
@@ -214,6 +219,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 start = a.Position;
             int orders = product.AimOrdersCommitted, moves = PadMoves.Count, rolls = product.PilotCheckCounts[0];
             int settled = product.Settlements, lands = PadEdges.Lands, writes = PadEdges.Writes;
+            PadEdges.Settled.Clear();
             yield return AimWithStick(a, 5.5f);
             yield return VirtualPad.Press(rising ? PadUp : PadDown);
             yield return VirtualPad.Press(rising ? PadUp : PadDown);
@@ -283,15 +289,17 @@ namespace KingmakerFlight.RuntimeHarness
             data["laterMotion"] = (a.Position - end).To2D().magnitude;
             data["settlements"] = product.Settlements - settled;
             data["account"] = product.LastSettlement;
+            data["settlementLines"] = new JArray(PadEdges.Settled.Cast<object>().ToArray());
+            var ledger = MovingLandLedger.Judge(PadEdges.Settled, native, shown, spend);
+            data["ledgerProblems"] = new JArray(ledger.Cast<object>().ToArray());
             data["commands"] = PadMoves.Count - moves;
             data["commandsAtY"] = walksAtPress - moves;
             data["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
             Check("pad moving land: " + (rising ? "ascent" : "descent"), (bool)data["sameTurn"] && initial > 11.99f
                 && distance > 4f && travel > 1f && travel < distance - 0.5f && atPress > writes && PadEdges.Writes == atPress
                 && (rising ? shown > from + 0.1f : shown < from - 0.1f) && Math.Abs(shown - PadEdges.Height) < 0.001f
-                && (string)data["line"] == PadEdges.Line && account.StartsWith("vertical=land ") && account.Contains("outcome=arrived")
-                && Math.Abs(Field(account, "quote=") - shown) < 0.002f && Math.Abs(Field(account, "charged=") - shown) < 0.002f
-                && landed && LandedState(a) && PadEdges.Lands == lands + 1 && product.Settlements > settled
+                && (string)data["line"] == PadEdges.Line && ledger.Count == 0
+                && landed && LandedState(a) && PadEdges.Lands == lands + 1 && product.Settlements == settled + 2
                 && product.AimOrdersCommitted == orders + 1 && product.PilotCheckCounts[0] == rolls && walksAtPress > moves && PadMoves.Count == walksAtPress
                 && !a.View.MovementAgent.IsReallyMoving && (float)data["laterMotion"] < 0.01f && Math.Abs(expected - spend) < 0.15f, data);
             // Restore a failed trial to the same initial state for the next observation.

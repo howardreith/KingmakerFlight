@@ -34,6 +34,9 @@
     <Compile Include="..\..\tools\RuntimeHarness\DiagonalRules.cs" Link="Linked\DiagonalRules.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\SourceRules.cs" Link="Linked\SourceRules.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\MemberRead.cs" Link="Linked\MemberRead.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\MovingLandLedger.cs" Link="Linked\MovingLandLedger.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\DisableVerdicts.cs" Link="Linked\DisableVerdicts.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\DoorwayCrossing.cs" Link="Linked\DoorwayCrossing.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\KingmakerFlight\KingmakerFlight.csproj">

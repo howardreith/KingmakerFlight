@@ -1,0 +1,91 @@
+using System.Collections.Generic;
+using KingmakerFlight.RuntimeHarness;
+
+namespace KingmakerFlight.Tests
+{
+    /// <summary>
+    /// The harness's rules for the moving landing's ledger (<see cref="MovingLandLedger"/>, Codex round 14, R13-F1) and for the
+    /// disable cell's paced order and teleport pin (<see cref="DisableVerdicts"/>, R13-F2): a valid record passes and each
+    /// missing or wrong observation fails.
+    /// </summary>
+    public static class HarnessVerdictTests
+    {
+        private const string Glide = "walked=2.3000 route=5.8000 base=7.8000 extra=2.0000 charged=0.7500 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled";
+        private const string Land = "vertical=land quote=1.7500 charged=1.7500 height=0.0000 outcome=arrived";
+
+        // The walk 2.3, the glide's earned height 0.75 and the landing 1.75: 4.8 in all.
+        private static List<string> Problems(params string[] lines) => MovingLandLedger.Judge(lines, 2.3f, 1.75f, 4.8f);
+
+        public static void TheMovingLandingsTwoAccountsReconcile()
+        {
+            Assert.True(Problems(Glide, Land).Count == 0, "the glide's and the landing's accounts reconcile: " + string.Join("; ", Problems(Glide, Land)));
+            Assert.True(Problems(Land).Count > 0, "a missing glide account");
+            Assert.True(Problems(Glide, Glide, Land).Count > 0, "a duplicate glide account");
+            Assert.True(Problems(Glide).Count > 0, "a missing landing account");
+            Assert.True(Problems(Land, Glide).Count > 0, "the landing settled first");
+            Assert.True(Problems(Glide.Replace("residual=0.0000", "residual=0.0400"), Land).Count > 0, "a nonzero residual");
+            Assert.True(MovingLandLedger.Judge(new[] { Glide, Land }, 2.3f, 1.75f, 4.9f).Count > 0, "a 0.10 m unexplained debit");
+            Assert.True(MovingLandLedger.Judge(new[] { Glide, Land }, 2.4f, 1.75f, 4.9f).Count > 0, "a walk the glide did not account for");
+            Assert.True(Problems(Glide, Land.Replace("charged=1.7500", "charged=1.8500")).Count > 0, "a landing charged above its shown price");
+            Assert.True(Problems(Glide, Land, "vertical=altitude quote=1.0000 charged=1.0000 height=2.0000 outcome=arrived").Count > 0, "another settlement");
+            Assert.True(float.IsNaN(MovingLandLedger.Field(Land, "walked")) && MovingLandLedger.Field(Glide, "walked") == 2.3f, "fields by key");
+        }
+
+        private static DisableVerdicts.Recovery Recovered() => new DisableVerdicts.Recovery
+        {
+            ActiveWhenDisabled = false, ActiveAfter = true, LandedAfter = .1f, MovedWhileDisabled = 0f, TakeoffAccepted = true, TakeoffHeight = .5f,
+        };
+
+        public static void TheDisabledPacedOrderEndsAndFlightRecovers()
+        {
+            List<string> P(DisableVerdicts.Recovery r, float before, float after, float moved, int legs, params string[] commands) =>
+                DisableVerdicts.PacedOrder(r, before, after, moved, legs, commands);
+            Assert.True(P(Recovered(), .64f, -1f, .2f, 0).Count == 0, "the paced order ends, the override goes, a takeoff works");
+            Assert.True(P(Recovered(), -1f, -1f, .2f, 0).Count > 0, "no override before");
+            Assert.True(P(Recovered(), .64f, .64f, .2f, 0).Count > 0, "the override left");
+            Assert.True(P(Recovered(), .64f, -1f, 2.5f, 0).Count > 0, "the order ran on after disabling");
+            Assert.True(P(Recovered(), .64f, -1f, .2f, 1).Count > 0, "a flight leg left");
+            Assert.True(P(Recovered(), .64f, -1f, .2f, 0, "UnitMoveTo").Count > 0, "a move command left");
+            var moving = Recovered(); moving.MovedWhileDisabled = 1f;
+            Assert.True(P(moving, .64f, -1f, .2f, 0).Count > 0, "moving while disabled");
+            var grounded = Recovered(); grounded.TakeoffAccepted = false;
+            Assert.True(P(grounded, .64f, -1f, .2f, 0).Count > 0, "no takeoff after enabling");
+            var low = Recovered(); low.TakeoffHeight = null;
+            Assert.True(P(low, .64f, -1f, .2f, 0).Count > 0, "a takeoff that never got up");
+        }
+
+        public static void TheDisabledPinIsGoneAndAnUnpinnedCastArrives()
+        {
+            const string pinnedState = "Flight Tester|6.22|(-8.92, 0.70, -1.68)|16.24|5.73|pinned";
+            const string pointer = "Flight Tester|1.50|(-8.92, 0.70, -1.68)|16.24|3.00|pointer";
+            DisableVerdicts.Cast Arrived() => new DisableVerdicts.Cast { Casts = 1, Result = "Success", Offset = .02f, AboveFloor = .5f, Owned = .5f };
+            List<string> P(string atDisable, string whileDisabled, string afterEnable, DisableVerdicts.Cast cast) =>
+                DisableVerdicts.TeleportPin(Recovered(), atDisable, 6.22f, whileDisabled, afterEnable, .5f, cast);
+            Assert.True(P(pinnedState, null, null, Arrived()).Count == 0, "pinned, gone while disabled and after, the cast at 0.5 m");
+            Assert.True(P(pointer, null, null, Arrived()).Count > 0, "an aim height that was never pinned");
+            Assert.True(P(pinnedState, pinnedState, null, Arrived()).Count > 0, "the pin survived the disable");
+            Assert.True(P(pinnedState, null, pinnedState, Arrived()).Count > 0, "a pin after enabling");
+            Assert.True(P(pinnedState, null, null, new DisableVerdicts.Cast { Casts = 0, Result = "Fail", Offset = 3f, AboveFloor = .5f, Owned = .5f }).Count > 0,
+                "a failed cast with the altitude unchanged");
+            Assert.True(P(pinnedState, null, null, new DisableVerdicts.Cast { Casts = 1, Result = "Success", Offset = 3f, AboveFloor = .5f, Owned = .5f }).Count > 0,
+                "a cast that did not reach its point");
+            Assert.True(P(pinnedState, null, null, new DisableVerdicts.Cast { Casts = 1, Result = "Success", Offset = .02f, AboveFloor = 6.22f, Owned = 6.22f }).Count > 0,
+                "arrived at the pinned height");
+            Assert.True(P(pinnedState, null, null, null).Count > 0, "no cast");
+        }
+
+        public static void ThePadPassageNeedsTheCursorInTheBackRoomAndACrossingOfTheDoorway()
+        {
+            float[] doorSide = { 0f, -2f }, doorway = { 0f, 0f }, backRoom = { 0f, 2f };
+            Assert.True(DoorwayCrossing.InBackRoom(new[] { .3f, 1.8f }, doorSide, doorway, backRoom, 1.5f), "a cursor in the back room");
+            Assert.True(!DoorwayCrossing.InBackRoom(new[] { 0f, -.4f }, doorSide, doorway, backRoom, 1.5f), "a cursor that missed (the door side)");
+            Assert.True(!DoorwayCrossing.InBackRoom(new[] { 4f, 2f }, doorSide, doorway, backRoom, 1.5f), "a cursor beyond the line but far from the point");
+            var through = new List<float[]> { new[] { 0f, -1.5f }, new[] { .1f, -.3f }, new[] { .1f, .4f }, new[] { 0f, 1.9f } };
+            Assert.True(DoorwayCrossing.ThroughTheDoorway(through, doorSide, doorway, backRoom) && DoorwayCrossing.Lateral(through, doorSide, doorway, backRoom) < .2f, "through the doorway");
+            var round = new List<float[]> { new[] { 0f, -1.5f }, new[] { 3f, -1f }, new[] { 3f, 1f }, new[] { 0f, 1.9f } };
+            Assert.True(!DoorwayCrossing.ThroughTheDoorway(round, doorSide, doorway, backRoom), "round by another opening, ending at the same place");
+            var never = new List<float[]> { new[] { 0f, 1.2f }, new[] { 0f, 1.9f } };
+            Assert.True(DoorwayCrossing.Lateral(never, doorSide, doorway, backRoom) == null && !DoorwayCrossing.ThroughTheDoorway(never, doorSide, doorway, backRoom), "no crossing");
+        }
+    }
+}

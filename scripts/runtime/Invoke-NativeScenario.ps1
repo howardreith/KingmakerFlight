@@ -199,10 +199,7 @@ try {
                 try {
                     Assert-SaveResult $lab $summary $result $profile $saveName $WriterRunId
                 }
-                catch {
-                    $verdict.problems = @($verdict.problems) + @("save trial: $($_.Exception.Message)")
-                    $verdict.passed = $false
-                }
+                catch { $verdict = Add-VerdictProblem $verdict "save trial: $($_.Exception.Message)" }
             }
             $summary.exit = $exit
             $summary.restoration = $restoration

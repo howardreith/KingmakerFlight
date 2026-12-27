@@ -7505,14 +7505,24 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
     }
 }
 
+# A problem found after Get-RunVerdict (the save transfer, the release): the final verdict fails, and its outcome says so
+# (Codex round 14, R13-F7: a late failure left outcome=pass beside passed=false). Returns the verdict.
+function Add-VerdictProblem($Verdict, [string] $Problem) {
+    $Verdict.problems = @(@($Verdict.problems) + $Problem)
+    $Verdict.passed = $false
+    if ($Verdict -is [System.Collections.IDictionary]) { $Verdict['outcome'] = 'fail' }
+    elseif ($Verdict.PSObject.Properties['outcome']) { $Verdict.outcome = 'fail' }
+    else { $Verdict | Add-Member -NotePropertyName outcome -NotePropertyValue 'fail' }
+    return $Verdict
+}
+
 # A run passes only if it also released what it owned: its Flight lock and its reservation (a passing run never leaves a
 # journal, so its reservation must be 'released'). Returns the verdict with any release problem added.
 function Add-ReleaseToVerdict($Verdict, $Release) {
     $lock = [bool] (Get-OptionalValue $Release @('flight_lock_released'))
     $reservation = [string] (Get-OptionalValue $Release @('reservation'))
     if (-not $lock -or $reservation -ne 'released') {
-        $Verdict.passed = $false
-        $Verdict.problems = @(@($Verdict.problems) + "release not confirmed: flight lock released=$lock, reservation=$reservation")
+        $Verdict = Add-VerdictProblem $Verdict "release not confirmed: flight lock released=$lock, reservation=$reservation"
     }
     return $Verdict
 }

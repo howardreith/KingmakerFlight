@@ -78,6 +78,12 @@ function Get-S17SaveProblems([string] $Scenario, $Trial) {
                 's17-save-teleport-write' {
                     if ((V @('teleport', 'casts')) -ne 1 -or -not ((N @('teleport', 'floorDelta')) -ge .6) -or -not ([Math]::Abs((N @('teleport', 'owned')) - 2) -le .02) -or
                         -not ([Math]::Abs($height - 2) -le .001)) { $problems += 'not 2 m over another floor' }
+                    # The floor reached, not the one aimed at (R13-F4): the saved snapshot's support (and the arrival support,
+                    # when recorded) is the intended floor and at least 0.6 m from the start floor.
+                    $saved = N @('before', 'support')
+                    $arrived = V @('teleport', 'arrivalSupport')
+                    if (-not ([Math]::Abs($saved - (N @('teleport', 'toFloor'))) -le .05) -or -not ([Math]::Abs($saved - (N @('teleport', 'fromFloor'))) -ge .6) -or
+                        ($null -ne $arrived -and -not ([Math]::Abs([double]$arrived - $saved) -le .05))) { $problems += 'the floor reached is not the other floor' }
                 }
                 's17-save-fight-write' {
                     if ((V @('fight', 'inCombat')) -ne $true -or (V @('fight', 'turnBased')) -ne $false -or (V @('fight', 'saveAllowed')) -ne $false -or

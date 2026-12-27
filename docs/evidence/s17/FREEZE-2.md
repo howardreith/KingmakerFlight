@@ -1290,7 +1290,7 @@ cold, after its own preflight, with the writer's run ID. The record's own rules 
 
 | Scenario | What it does | Flight alone | With Call of the Wild |
 |---|---|---|---|
-| `s17-save-motion-write` | Four saves asked for while the flyer climbs (0.5 to 1.5 m), travels, descends (1.5 to 0.5 m) and lands, by the player's own commands; each refused before any slot with Flight's message; then airborne again, at rest at 0.5 m, a save accepted | pass · `20261227T051302Z` | pass · `20261227T052101Z` |
+| `s17-save-motion-write` | Four saves asked for while the flyer climbs (0.5 to 1.5 m), travels, descends (1.5 to 0.5 m) and lands, by the player's own commands; each refused before any slot with Flight's message; then airborne again, at rest at 0.5 m, a save accepted | **blocked after two attempts** (`20261227T041049Z`, `20261227T043534Z`); a third run, `20261227T051302Z`, passed outside the allowance and is a diagnostic reading only | pass · `20261227T052101Z` (its first attempt on this stack) |
 | `s17-save-passage-write` | A planned passage under the arch ending at an unstepped height (1.448 m, 5.2 cm off the half-metre steps), at rest, saved | pass · `20261227T051400Z` | pass · `20261227T052220Z` |
 | `s17-save-passage-read` | Loaded cold: airborne out of combat at 1.448 m, the height unchanged before input, then landed on the saved floor | pass · `20261227T051522Z` | pass · `20261227T052404Z` |
 | `s17-save-teleport-write` | Dimension Door to a floor 0.663 m lower, arriving 2.0 m above it, saved | pass · `20261227T051612Z` | pass · `20261227T052516Z` |
@@ -1298,7 +1298,17 @@ cold, after its own preflight, with the writer's run ID. The record's own rules 
 | `s17-save-fight-write` | Turn-based mode off, a real-time fight at 1.5 m: during it the game itself does not allow saving (`IsSaveAllowed` false); the fight won, at rest, saved | pass · `20261227T051834Z` | pass · `20261227T052822Z` |
 | `s17-save-fight-read` | Loaded cold at 1.5 m out of combat; landed on the saved floor | pass · `20261227T052011Z` | pass · `20261227T053020Z` |
 
-Block `s17-s2c` (`1776e5c`), both stacks, no launch failure. Earlier readings:
+Block `s17-s2c` (`1776e5c`), both stacks, no launch failure. The attempt ledger (two controlled attempts per cell and
+stack; a run that reached the harness counts, a refused launch does not):
+
+| Cell | Stack | Attempt 1 | Attempt 2 | Qualifying disposition |
+|---|---|---|---|---|
+| `s17-save-motion-write` | Flight alone | `20261227T041049Z` (`745a605`): reached the harness, no motion to refuse (error) | `20261227T043534Z` (`4e4d697`): reached the harness, no motion to refuse (error) | **blocked**; `20261227T051302Z` (`1776e5c`, pass) was a third run outside the allowance (Codex round 14, R13-F5) and is not credited |
+| `s17-save-motion-write` | Call of the Wild | `20261227T052101Z` (`1776e5c`): pass | none | pass |
+| passage, teleport, fight writers and readers | Flight alone | `s17-s2b` (`4e4d697`): all pass | `s17-s2c` (`1776e5c`): all pass | pass (`s17-s2a`'s writers after the unresolved run were refused launch, no attempt) |
+| passage, teleport, fight writers and readers | Call of the Wild | `s17-s2c` (`1776e5c`): all pass | none | pass |
+
+The motion writer's refusal is credited on Call of the Wild alone; on Flight alone the cell is blocked. Earlier readings:
 
 - `s17-s2a` (`745a605`, Flight alone): the motion writer's run `20261227T041049Z` timed out in its probes (an altitude set
   through the API is reached at once out of combat, so nothing was in motion to refuse), and the save trial's verdict
@@ -1312,7 +1322,8 @@ Block `s17-s2c` (`1776e5c`), both stacks, no launch failure. Earlier readings:
   reaches an API height at once). From `1776e5c` it climbs, descends and lands by the player's commands, which move.
 
 Not covered by a cell: a save asked for during the exit gather, during a native move Flight holds for a low passage, after
-a wing hit's drop, and between a teleport's cast and its arrival. The save refusal's rule is the same code path
+a wing hit's drop, between a teleport's cast and its arrival, and during a planned course's grounded walk (lifecycle gap 5,
+below). The save refusal's rule is the same code path
 (`FlightPersistence.Capture`: any unfinished leg or move, a landing, combat, or an unverified support refuses), but
 these states were not driven. The snapshot format is unchanged (no product change).
 
@@ -1348,7 +1359,7 @@ run in this checkpoint, with the behaviour each covers:
 | An invalid destination | `s09-pad-edges-open` (`pad cross`: a point off the floor gives no order, the edit is kept, a genuine Stop ends it); `s04-gamepad-open` (a climb beyond the movement left shown refused and refused on Confirm) | edges: those checks pass, both stacks; `s04-gamepad-open` passes, both stacks (`s17-s4e`) |
 | A required check | `s09-pad-pilot-open` (`pad order VerticalOnly`: the climb's Fly check rolled once on Confirm; `pad held failure`); `s07-pad-open` (`pad panel`, `pad same poll`) | pass, both stacks; `s07-pad-open` see below |
 | Cancellation | `s09-pad-*` (`pad cursor`: free cancel; `pad pending`; `pad forced close`; `pad fresh vertical`); `s04-gamepad-open` (Decline) | pass, both stacks |
-| Landing | `s09-pad-flight-open`, `s09-pad-pilot-open` (`pad landing`); `s09-pad-edges-open` (`pad short land`, `pad moving land`); `s09-pad-supersede-open` (`pad waiting: land`) | pass, both stacks, except `pad moving land: descent` (below) |
+| Landing | `s09-pad-flight-open`, `s09-pad-pilot-open` (`pad landing`); `s09-pad-edges-open` (`pad short land`, `pad moving land`); `s09-pad-supersede-open` (`pad waiting: land`) | pass, both stacks, except `pad moving land` (blocked; its ledger not shown, below) |
 
 The Sprint 7 and 9 pad cells had last run on 2026-12-16/17. In `s17-s3s4a` (`1776e5c`, attempt 1) they failed on both
 stacks on expectations older than rules 0.1.5 shipped: Wings climbs cost twice the rise (`74875ce3`), a height change
@@ -1374,7 +1385,13 @@ Blocked after two attempts (the corrections their readings point to are committe
   climb to stop at Y. The behaviour shown is the shipped rule; the cell has not passed under it.
 - `pad moving land: descent`: every reading matches (landed, the landing at its shown 1.75 m price, spend within 0.01 m of
   walk + earned height + landing), but its precondition failed: the trial began at 10.6 m left, not 12, because the setup
-  climb was still charging on game time. The ascent passes on both stacks.
+  climb was still charging on game time. Those readings were judged without the glide's own account: the check kept only
+  the last settlement line, which the landing's replaces (Codex round 14, R13-F1). The ledger is restored
+  (`MovingLandLedger`: one glide account and one landing account, the glide reconciled with no residual and its walk equal to
+  the game's walk debit, the landing at its shown price, the whole debit explained to 2 mm; tested offline with missing,
+  duplicate, residual and 0.10 m unexplained-debit cases), but the retained readings of `s17-s3s4a` and `s17-s4b` do not hold
+  the glide's account, so the ledger is **not shown** for either direction. The ascent's earlier passes, counted without
+  it, are withdrawn. The cell stays blocked; no further attempt.
 - `s07-pad-open` with Flight alone, `pad unseen confirm`: its descent, blank and refused-then-affordable cases are only
   shown and then carried out once, as required; the takeoff case's precondition failed (1.5 s after Land the flyer, 3 m
   up, was still landing on game time). It passes with Call of the Wild.
@@ -1453,8 +1470,16 @@ R50 as the handoff disposes of it, each with its reason:
   - gap 2, Flight's leg or course stage kept while a knocked-out flyer cannot move: no offline test (decided in the native
     leg tick against the game's command list); its native cell is the knock-out in combat, blocked after two attempts;
   - gap 4, Flight's disable clearing the cross-mode lockout and keeping the turn's travel record (`FlightPilot`): the clear
-    is native, not separated into a rule, so it has no offline test; the S17-3 disable cell is later work;
-  - gap 5, a course in its walk not saved and a save refused while airborne: the S17-2 save cells, later work;
+    is native, not separated into a rule, so it has no offline test; the S17-3 disable cell has no lockout state (its
+    precondition, "lockout taken", is blocked after two attempts);
+  - gap 5, a course in its walk not saved and a save refused while airborne. Final status: the airborne refusal is the
+    motion writer's cell (passes with Call of the Wild; blocked on Flight alone, R13-F5). The grounded walk of a planned
+    course (landed before a low passage, walking under it) is **untested**: no save trial was built for it in S17-2, whose
+    cells are airborne states, and none of their refusals is evidence for it. By the code path, Flight checks a save only
+    while it owns a flight (`FlightPersistence.Preflight` returns early when no flyer is airborne), so with the walker the
+    only flyer, nothing of Flight's would refuse it and the course (its walk and anything after) is not part of the save:
+    a reload would leave the character on the ground wherever the save was made, the course gone. Not observed natively;
+    the owner's practice sheet keeps "save only at rest";
   - gaps 6 and 7, Flight's exit gather against combat start and the before-exit autosave: no test (the open-sky exit cell
     is blocked after two attempts; the tavern gather passes);
   - gap 8, the teleport pin's lifetime against Wings off, combat or death (`PointTeleports`): no test; low risk, the pin is

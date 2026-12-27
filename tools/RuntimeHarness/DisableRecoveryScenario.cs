@@ -65,9 +65,12 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 Vector3 at = a.Position;
                 row["heightAtDisable"] = Height();
+                // The teleport aim's state at each step, read before the harness clears any input (R13-F2).
+                row["teleportAtDisable"] = product.TeleportAimState;
                 product.SetEnabled(false);
                 yield return null;
                 row["activeWhenDisabled"] = product.Active;
+                row["teleportWhileDisabled"] = product.TeleportAimState;
                 float landedAfter = -1f;
                 var samples = new JArray();
                 for (float w = 0f; w < 10f; w += .1f)
@@ -85,9 +88,12 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 rest = a.Position;
                 yield return Seconds(1.5f);
                 row["movedWhileDisabled"] = (a.Position - rest).To2D().magnitude;
+                row["legsWhileDisabled"] = product.AimLegCount;
+                row["teleportBeforeEnable"] = product.TeleportAimState;
                 product.SetEnabled(true);
                 yield return Seconds(1f);
                 row["activeAfter"] = product.Active;
+                row["teleportAfterEnable"] = product.TeleportAimState;
                 row["heightAfterEnable"] = product.OwnedAltitude(a);
                 Outcome(a, "ascend", row, "takeoffAfter");
                 yield return Seconds(1.5f);
@@ -197,8 +203,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (pacing) yield return DisableAndWatch(paced);
             CheckWhen(pacing, "real-time combat and an order Flight paces (the game's speed overridden)",
                 "disable realtime: disabling Flight during a paced real-time order gives the game its speed back and lands the flyer",
-                () => !(bool)paced["activeWhenDisabled"] && (float)paced["speedOverrideAfter"] < 0f && (float)paced["landedAfter"] >= 0f
-                    && (bool)paced["activeAfter"], paced);
+                () => Judged(paced, DisableVerdicts.PacedOrder(RecoveryOf(paced), overrideSeen, (float)paced["speedOverrideAfter"],
+                    (float)paced["movedAfterDisable"], (int)paced["legsWhileDisabled"], ((JArray)paced["commandsAfter"]).Select(c => (string)c))), paced);
             if (enemy != null) yield return EndCombatHere(enemy);
             turnBased.CurrentValue = turnBasedBefore;
 
@@ -266,13 +272,28 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 AimInjector.Running = injecting;
             }
-            bool pinShown = (bool)pinned["found"] && pin > 2f;
+            bool pinShown = (bool)pinned["found"] && pin > 2f && DisableVerdicts.Pinned((string)pinned["pinnedState"]);
             CheckWhen(pinShown, "a Dimension Door arrival height pinned above the flyer while it aims",
                 "disable teleport pin: disabling Flight while a teleport arrival height is pinned lands the flyer and leaves no pin; enabled again, an unpinned cast arrives at the flyer's height then",
-                () => !(bool)pinned["activeWhenDisabled"] && (float)pinned["landedAfter"] >= 0f && (bool)pinned["activeAfter"]
-                    && pinned["heightBeforeCast"].Type != JTokenType.Null && (int?)pinned["cast"]?["casts"] == 1
-                    && Math.Abs(((float?)pinned["cast"]["owned"] ?? -9f) - (float)pinned["heightBeforeCast"]) < .05f
-                    && Math.Abs(((float?)pinned["cast"]["owned"] ?? -9f) - pin) > .3f, pinned);
+                () => Judged(pinned, DisableVerdicts.TeleportPin(RecoveryOf(pinned), (string)pinned["teleportAtDisable"], pin,
+                    (string)pinned["teleportWhileDisabled"], (string)pinned["teleportAfterEnable"], (float?)pinned["heightBeforeCast"],
+                    pinned["cast"] is JObject cj ? new DisableVerdicts.Cast { Casts = (int?)cj["casts"] ?? 0, Result = (string)cj["result"],
+                        Offset = (float?)cj["offset"] ?? float.NaN, AboveFloor = (float?)cj["aboveFloor"] ?? float.NaN, Owned = (float?)cj["owned"] } : null)), pinned);
+        }
+
+        // DisableAndWatch's record as the rule reads it.
+        private static DisableVerdicts.Recovery RecoveryOf(JObject row) => new DisableVerdicts.Recovery
+        {
+            ActiveWhenDisabled = (bool?)row["activeWhenDisabled"] ?? true, ActiveAfter = (bool?)row["activeAfter"] ?? false,
+            LandedAfter = (float?)row["landedAfter"] ?? -1f, MovedWhileDisabled = (float?)row["movedWhileDisabled"] ?? 9f,
+            TakeoffAccepted = (bool?)row["takeoffAfter"]?["accepted"] ?? false, TakeoffHeight = (float?)row["takeoffAfterHeight"],
+        };
+
+        // The rule's problems kept in the record; true when there are none.
+        private static bool Judged(JObject row, List<string> problems)
+        {
+            row["verdictProblems"] = new JArray(problems.Cast<object>().ToArray());
+            return problems.Count == 0;
         }
     }
 }

@@ -93,12 +93,34 @@ namespace KingmakerFlight.RuntimeHarness
                 && (aimPoint - doorSide).To2D().magnitude > (doorway - doorSide).To2D().magnitude;
             record["drawnLabel"] = product.AimLabel;
             record["drawnAllowed"] = product.AimAllowed;
+            // The game's own cursor at the confirmation, on the floor, measured apart from Flight's snapped point (R13-F3).
+            float[] XZ(Vector3 v) => new[] { v.x, v.z };
+            Vector2 cursor = RewiredCursorController.CursorPos;
+            Vector3? cursorGround = Physics.Raycast(Game.GetCamera().ScreenPointToRay(new Vector3(cursor.x, cursor.y, 0f)), out RaycastHit cursorHit, 200f, NativeProbe.GroundMask)
+                ? cursorHit.point : (Vector3?)null;
+            record["labPoint"] = new JArray(backRoom.x, backRoom.y, backRoom.z);
+            record["cursorAtConfirm"] = cursor.ToString();
+            record["cursorGround"] = cursorGround.HasValue ? new JArray(cursorGround.Value.x, cursorGround.Value.y, cursorGround.Value.z) : null;
+            record["cursorToPoint"] = cursorGround.HasValue ? (cursorGround.Value - backRoom).To2D().magnitude : -1f;
+            record["cursorToAim"] = cursorGround.HasValue && aimed != null ? (cursorGround.Value - aimPoint).To2D().magnitude : -1f;
+            record["cursorInBackRoom"] = cursorGround.HasValue && DoorwayCrossing.InBackRoom(XZ(cursorGround.Value), XZ(doorSide), XZ(doorway), XZ(backRoom), 1.5f);
             int committed = product.AimOrdersCommitted, moves = PadMoves.Count;
             Vector3 start = a.Position;
+            var path = new List<float[]> { XZ(start) };
+            float lowest = float.MaxValue;
             yield return VirtualPad.Press(PadOk);
             var seen = new JArray();
             record["messages"] = seen;
-            yield return PlaytestSettle(a, 20f, seen);
+            yield return PlaytestSettle(a, 20f, seen, () =>
+            {
+                path.Add(XZ(a.Position));
+                lowest = Math.Min(lowest, product.OwnedAltitude(a) ?? 0f);
+            });
+            float? lateral = DoorwayCrossing.Lateral(path, XZ(doorSide), XZ(doorway), XZ(backRoom));
+            record["pathSamples"] = path.Count;
+            record["crossingLateral"] = lateral;
+            record["throughDoorway"] = DoorwayCrossing.ThroughTheDoorway(path, XZ(doorSide), XZ(doorway), XZ(backRoom));
+            record["lowestOnTheWay"] = lowest == float.MaxValue ? -1f : lowest;
             record["committed"] = product.AimOrdersCommitted - committed;
             record["moves"] = PadMoves.Count - moves;
             record["message"] = product.PlayerMessage;
@@ -107,15 +129,16 @@ namespace KingmakerFlight.RuntimeHarness
             // As the mouse's cell: the rest from the ordered point (here, where the game's cursor aimed).
             record["rest"] = (a.Position - aimPoint).To2D().magnitude;
             record["restFromLabPoint"] = (a.Position - backRoom).To2D().magnitude;
+            record["restFromCursor"] = cursorGround.HasValue ? (a.Position - cursorGround.Value).To2D().magnitude : -1f;
             record["moved"] = (a.Position - start).To2D().magnitude;
             record["height"] = product.OwnedAltitude(a);
             if (product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
             if (linked) selection.LinkUnit(a);
             // The aim must have reached the back room for the order to be the pictured one.
-            CheckWhen((bool)record["aimInBackRoom"] && (bool)record["drawnAllowed"],
-                "the stick brought the game's cursor onto the back room and the order was allowed",
-                "pad passage: a controller order beside the low doorway into the back room is carried as the mouse's pictured course (one order, the course done, within a metre, no clearance refusal)",
-                () => (int)record["committed"] == 1 && (string)record["stage"] == "done" && (float)record["rest"] < 1f
+            CheckWhen((bool)record["aimInBackRoom"] && (bool)record["cursorInBackRoom"] && (bool)record["drawnAllowed"],
+                "the stick brought the game's cursor onto the back room (the cursor's own floor point and Flight's point both there) and the order was allowed",
+                "pad passage: a controller order beside the low doorway into the back room is carried as the mouse's pictured course (one order, through the doorway, the course done, within a metre, no clearance refusal)",
+                () => (int)record["committed"] == 1 && (string)record["stage"] == "done" && (float)record["rest"] < 1f && (bool)record["throughDoorway"]
                     && !seen.Any(m => ((string)m).Contains("clearance")), record);
         }
 

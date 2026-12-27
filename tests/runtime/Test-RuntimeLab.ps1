@@ -1401,6 +1401,17 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $passing = [pscustomobject]@{ passed = $true; problems = @() }
         Assert-That (-not (Add-ReleaseToVerdict $passing ([pscustomobject]@{ flight_lock_released = $false; reservation = 'released' })).passed) 'an unconfirmed lock release passed'
         Assert-That ((Add-ReleaseToVerdict ([pscustomobject]@{ passed = $true; problems = @() }) ([pscustomobject]@{ flight_lock_released = $true; reservation = 'released' })).passed) 'a confirmed release failed'
+        # R13-F7: from a passing preliminary verdict (Get-RunVerdict's shape), a failed save transfer and an unconfirmed
+        # release each end passed=false and outcome=fail; a clean pass and an otherwise clean unshown case keep theirs.
+        function New-Preliminary([string] $Outcome) { [ordered]@{ passed = ($Outcome -eq 'pass'); outcome = $Outcome; problems = @(); not_shown = @(); status = 'passed' } }
+        $saved = Add-VerdictProblem (New-Preliminary 'pass') 'save trial: the archive was not transferred'
+        Assert-That (-not $saved.passed -and $saved.outcome -ceq 'fail' -and @($saved.problems).Count -eq 1) 'a failed save transfer kept outcome=pass'
+        $unreleased = Add-ReleaseToVerdict ([pscustomobject] (New-Preliminary 'pass')) ([pscustomobject]@{ flight_lock_released = $true; reservation = 'held' })
+        Assert-That (-not $unreleased.passed -and $unreleased.outcome -ceq 'fail') 'an unconfirmed release kept outcome=pass'
+        $clean = Add-ReleaseToVerdict ([pscustomobject] (New-Preliminary 'pass')) ([pscustomobject]@{ flight_lock_released = $true; reservation = 'released' })
+        Assert-That ($clean.passed -and $clean.outcome -ceq 'pass') 'a clean pass changed'
+        $unshown = Add-ReleaseToVerdict ([pscustomobject] (New-Preliminary 'not shown')) ([pscustomobject]@{ flight_lock_released = $true; reservation = 'released' })
+        Assert-That (-not $unshown.passed -and $unshown.outcome -ceq 'not shown') 'a clean unshown case changed'
         # The exit wait: a contender that appears and clears while the game is still alive is kept; the verdict fails.
         $game = Start-Process -FilePath $standIn -ArgumentList @('-n', '7', '127.0.0.1') -WindowStyle Hidden -PassThru
         $contenders.Add($game)
@@ -3779,7 +3790,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             's17-save-passage-write' = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=1.344; before=(New-At 1.344 0); after=(New-At 1.344 0)
                 passage=[pscustomobject]@{ committed=1; offStep=.156; lowest=1.08; rest=.1; final=1.344 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_PASSAGE.zks' } }
             's17-save-teleport-write' = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=2.0; before=(New-At 2 3); after=(New-At 2 3)
-                teleport=[pscustomobject]@{ casts=1; floorDelta=1.2; owned=2.0 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_TELEPORT.zks' } }
+                teleport=[pscustomobject]@{ casts=1; floorDelta=1.2; owned=2.0; fromFloor=1.8; toFloor=3.0; arrivalSupport=3.0 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_TELEPORT.zks' } }
             's17-save-fight-write' = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=1.5; before=(New-At 1.5 0); after=(New-At 1.5 0)
                 fight=[pscustomobject]@{ inCombat=$true; turnBased=$false; saveAllowed=$false; foes=1 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_FIGHT.zks' } }
         }
@@ -3806,6 +3817,14 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
         $bad = $writers['s17-save-teleport-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $bad.teleport.floorDelta = .2
         Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $bad).Count -gt 0) 'accepted the same floor'
+        # R13-F4: the target on another level, but the arrival and the save (and so a faithful reload) on the original level.
+        $bad = $writers['s17-save-teleport-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+        $bad.before.support = 1.8; $bad.after.support = 1.8; $bad.teleport.arrivalSupport = 1.8
+        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $bad).Count -gt 0) 'accepted a target floor never reached'
+        $bad = $writers['s17-save-teleport-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $bad.teleport.arrivalSupport = 1.8
+        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $bad).Count -gt 0) 'accepted an arrival on the start floor'
+        $old = $writers['s17-save-teleport-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $old.teleport.PSObject.Properties.Remove('arrivalSupport')
+        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $old).Count -eq 0) 'a record without the arrival field (the retained runs) failed on its saved support'
         $bad = $writers['s17-save-fight-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $bad.fight.saveAllowed = $true
         Assert-That (@(Get-S17SaveProblems 's17-save-fight-write' $bad).Count -gt 0) 'accepted a save allowed in combat'
         foreach ($change in @({ $bad.landed.support = 3.0 }, { $bad.restored.inCombat = $true }, { $bad.idle.heightBits++ }, { $bad.landed.ok = $false }, { $bad.requests = 1 })) {

@@ -223,7 +223,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(4);
             yield return PlaytestBlink(flyer, fact.Data, other.Value, counter, stacked);
             stacked["toFloor"] = other.Value.y;
-            RequireSave("arrived at 2 m on the other floor", PlaytestArrived(stacked, 2f), stacked);
+            // The floor reached, observed under the flyer (Codex round 14, R13-F4: the target alone is not the floor reached).
+            float reached = GroundOf(flyer).y;
+            stacked["arrivalSupport"] = reached;
+            RequireSave("arrived at 2 m on the other floor", PlaytestArrived(stacked, 2f) && Mathf.Abs(reached - other.Value.y) < .05f
+                && Mathf.Abs(reached - here.y) >= .6f, stacked);
         }
 
         // A real-time fight on Wings at 1.5 m against a native kobold: the game refuses a save while it lasts; the fight is won
