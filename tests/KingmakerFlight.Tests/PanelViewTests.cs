@@ -38,6 +38,17 @@ namespace KingmakerFlight.Tests
             Assert.Equal("the cost shown changed", PanelView.Changed(pressed, new PanelView("a", 3f, 5f, "Climb to 5.0 m?\nRefused: not enough movement left this turn.")), "same plan, new cost");
         }
 
+        public static void AConfirmHeldThroughAnotherOrderOrAModeChangeDoesNotAct()
+        {
+            // Sprint 18 (Codex R2, R1-F1): pressed on a climb's offer; before release another command replaced the course and
+            // finished (or the combat mode went and came back), and the panel shows the same height, plan, cost and terms.
+            const string climb = "Climb to 4.0 m?\nFly check DC 20: Fly +2, 15% to succeed.";
+            var pressed = new PanelView("a", 3f, 4f, climb, "3.048|wings|1|-", "7|2");
+            Assert.Null(PanelView.Changed(pressed, new PanelView("a", 3f, 4f, climb, "3.048|wings|1|-", "7|2")), "nothing came between");
+            Assert.Equal("another order or combat mode began", PanelView.Changed(pressed, new PanelView("a", 3f, 4f, climb, "3.048|wings|1|-", "8|2")), "a replacing order, already finished");
+            Assert.Equal("another order or combat mode began", PanelView.Changed(pressed, new PanelView("a", 3f, 4f, climb, "3.048|wings|1|-", "7|4")), "a combat-mode round trip");
+        }
+
         public static void APressWhoseViewWasDiscardedDoesNotAct()
         {
             Assert.Equal("the panel changed", PanelView.Changed(null, new PanelView("a", 3f, null, LandAt3)), "view discarded when the panel hid");

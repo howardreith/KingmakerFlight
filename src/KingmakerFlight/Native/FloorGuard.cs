@@ -142,7 +142,12 @@ namespace KingmakerFlight.Native
             if (refusal == null)
             {
                 if (FlightAim.ReviewingWalk(body.Unit) && ReferenceEquals(__instance, body.Unit.View?.AgentASP)
-                    && forceMode?.GetValue(__instance) is bool forced && !forced) return false;
+                    && forceMode?.GetValue(__instance) is bool forced && !forced)
+                {
+                    FlightAim.NoteHandoffTick(body.Unit, "held", __instance.transform.position);
+                    return false;
+                }
+                FlightAim.NoteHandoffTick(body.Unit, "tick-begin", __instance.transform.position);
                 FlightAim.WalkTick(body.Unit, true, __instance.transform.position);
                 tickStart = __instance.transform.position;
                 tickAgent = __instance;
@@ -165,6 +170,7 @@ namespace KingmakerFlight.Native
             UnitFlightBody body = Owner(__instance.Unit);
             if (body == null) return;
             FlightAim.WalkTick(body.Unit, false, __instance.transform.position);
+            FlightAim.NoteHandoffTick(body.Unit, "tick-end", __instance.transform.position);
             // The stopping step of a walk a height change interrupted, measured in this tick with its own delta (Codex R1-F4).
             if (ReferenceEquals(tickAgent, __instance))
                 FlightAim.StoppingTick(body.Unit, tickStart, __instance.transform.position, Kingmaker.Game.Instance?.TimeController?.DeltaTime ?? 0f);

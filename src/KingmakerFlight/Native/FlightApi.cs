@@ -400,6 +400,23 @@ namespace KingmakerFlight.Native
             set => FlightAim.TraceWalkTicks = value;
         }
 
+        /// <summary>The handoff's ordered events (Codex R2, R1-F11; diagnostics and the lab).</summary>
+        public static string[] HandoffEventLog => FlightAim.HandoffEvents.ToArray();
+
+        /// <summary>Switches the handoff event trace on or off and clears it (diagnostics; off by default, never set by the product).</summary>
+        public static bool HandoffTrace
+        {
+            get => FlightAim.TraceHandoff;
+            set
+            {
+                FlightAim.TraceHandoff = value;
+                FlightAim.HandoffEvents.Clear();
+            }
+        }
+
+        /// <summary>Whether a redirect's review holds the aimed flyer's moving order now (the lab).</summary>
+        public static bool AimHoldingForReview => FlightAim.HoldingForReview;
+
         /// <summary>Stopping steps of interrupted walks that height changes followed (Sprint 18, A; the lab).</summary>
         public static int StoppingStepsFollowed => FlightAim.StoppingStepsFollowed;
 
@@ -857,6 +874,9 @@ namespace KingmakerFlight.Native
         public static float[] AimOrderMarkerFootprint => Triple(FlightAim.OrderMarkerFootprint);
 
         public static int AimOrderMarkersShown => FlightAim.OrderMarkersShown;
+
+        /// <summary>Formation slot markers, the formation preview's markers and slot clovers shown now (Sprint 18, Codex R2; the lab).</summary>
+        public static int FormationMarkersShown => FlightAim.FormationMarkersShown;
 
         public static string AimLastOrderMarkerEnd => FlightAim.LastOrderMarkerEnd;
 

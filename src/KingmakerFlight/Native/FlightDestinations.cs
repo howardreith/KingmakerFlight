@@ -502,15 +502,19 @@ namespace KingmakerFlight.Native
         {
             // Sprint 18 (R1-F10): a running native walk this order replaces is stopped like the old leg below (R34): in
             // turn-based combat the walk's agent otherwise carried its velocity into the new move, stepping 0.112 m outward
-            // on its first tick and charging the turn back with no progress (s18-c2 handoff frames, 20261227T150141Z).
-            bool nativeRunning = ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Move != null && !nativeWalk.Move.IsFinished
+            // on its first tick and charging the turn back with no progress (s18-c2 handoff frames, 20261227T150141Z). Only a
+            // replacement: a descent or landing that adapts the same move (a low passage's hold, the walk to an exit, under
+            // keepingWalk) leaves it going (Codex R2-F1).
+            bool nativeRunning = keepingWalk == 0 && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Move != null && !nativeWalk.Move.IsFinished
                 && ReferenceEquals(nativeWalk.Move, unit.Commands.Move);
             if (ReferenceEquals(nativeWalk?.Unit, unit)) nativeWalk = null;
+            NoteReplacement(unit);
             slots.Remove(unit.UniqueId);
             EndSlotMarker(unit.UniqueId);
             StopVertical(unit.UniqueId, false);
             if (!legs.TryGetValue(unit.UniqueId, out var old))
             {
+                NoteHandoff(unit, "retire native=" + (nativeRunning ? 1 : 0) + " kept=" + (keepingWalk > 0 ? 1 : 0));
                 if (nativeRunning && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
                 {
                     NativeWalksStoppedAtHandoff++;

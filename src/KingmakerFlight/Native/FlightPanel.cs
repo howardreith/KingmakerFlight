@@ -471,7 +471,8 @@ namespace KingmakerFlight.Native
         private static PanelView View(string button) =>
             new PanelView(unit?.UniqueId, shownAltitude, plan?.Target,
                 button == "land" ? landCost?.text : button == "confirm" ? order?.text + " | " + cost?.text + " | " + (climbNote ?? "") : null,
-                button == "land" || button == "confirm" ? FlightApi.OrderTerms(unit) : null);
+                button == "land" || button == "confirm" ? FlightApi.OrderTerms(unit) : null,
+                button == "land" || button == "confirm" ? FlightPilot.SituationOf(unit) : null);
 
         /// <summary>A mouse press began on <paramref name="button"/>: records what the panel showed for it.</summary>
         internal static void PointerDown(string button)

@@ -185,6 +185,44 @@ namespace KingmakerFlight.Native
             catch (Exception) { }
         }
 
+        // Codex R2 (R1-F11), diagnostics for the lab: the handoff's events in the order they happen, each with a sequence
+        // number, the frame, the unit, the turn's movement seconds and remaining time, and what happened: a movement tick of
+        // the agent (begin and end, its command and position, whether the review held it or a confirmation was pending), a
+        // tick the review held back, the aim's own notes, an expiry, a cancellation, the commit and the retired course. Off
+        // unless the lab switches it on (no string per tick in ordinary play).
+        internal static readonly List<string> HandoffEvents = new List<string>();
+
+        internal static bool TraceHandoff;
+
+        private static int handoffSequence;
+
+        internal static void NoteHandoff(UnitEntityData unit, string what)
+        {
+            if (!TraceHandoff) return;
+            try
+            {
+                var plain = System.Globalization.CultureInfo.InvariantCulture;
+                var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                HandoffEvents.Add(++handoffSequence + "|" + Time.frameCount + "|" + (unit?.UniqueId ?? "-") + "|"
+                    + (turn == null ? "-" : turn.TimeMoved.ToString("0.00000", plain)) + "|" + (turn == null ? "-" : turn.GetRemainingTime().ToString("0.00000", plain))
+                    + "|" + what);
+                if (HandoffEvents.Count > 400) HandoffEvents.RemoveAt(0);
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>A movement tick's event (the lab): its command, the agent's position, and the review's and the confirmation's state.</summary>
+        internal static void NoteHandoffTick(UnitEntityData unit, string kind, Vector3 at)
+        {
+            if (!TraceHandoff || unit == null) return;
+            var plain = System.Globalization.CultureInfo.InvariantCulture;
+            NoteHandoff(unit, kind + " cmd=" + CommandId(unit.Commands.Move) + " at=" + at.x.ToString("0.0000", plain) + "," + at.z.ToString("0.0000", plain)
+                + " review=" + (ReviewingWalk(unit) ? 1 : 0) + " pending=" + (CommitPending ? 1 : 0));
+        }
+
+        /// <summary>Whether a redirect's review holds the aimed flyer's moving order now (the lab; Codex R2, R1-F11).</summary>
+        internal static bool HoldingForReview => aim?.Unit != null && ReviewingWalk(aim.Unit);
+
         private static float MovementSample(object owner) =>
             (owner as PendingLeg)?.Exploration?.Metres
             ?? Game.Instance?.TurnBasedCombatController?.CurrentTurn?.TimeMoved ?? 0f;

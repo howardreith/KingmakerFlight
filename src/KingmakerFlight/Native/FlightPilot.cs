@@ -202,6 +202,12 @@ namespace KingmakerFlight.Native
         private static long modeEpoch;
         private static CombatMode lastMode;
 
+        /// <summary>
+        /// The unit's command and combat-mode epochs as one token: a held panel press records it at pointer-down, and its click
+        /// acts only if no command, replacement or mode change came between (Codex R2, R1-F1).
+        /// </summary>
+        internal static string SituationOf(UnitEntityData unit) => unit == null ? null : FlightAim.CommandEpochOf(unit) + "|" + modeEpoch;
+
         private static void NoteMode()
         {
             CombatMode mode = FlightInput.CurrentCombatMode();

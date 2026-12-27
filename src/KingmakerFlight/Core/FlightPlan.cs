@@ -104,14 +104,21 @@ namespace KingmakerFlight.Core
     /// </summary>
     public sealed class PanelView
     {
-        public PanelView(string unitId, float? altitude, float? planned, string quote, string terms = null)
+        public PanelView(string unitId, float? altitude, float? planned, string quote, string terms = null, string situation = null)
         {
             UnitId = unitId;
             Altitude = altitude;
             Planned = planned;
             Quote = quote ?? "";
             Terms = terms;
+            Situation = situation;
         }
+
+        /// <summary>
+        /// The character's command and combat-mode epochs when shown (Sprint 18, Codex R2), or null when not read: a command,
+        /// a replacing order or a mode change between press and release is a change though everything shown is the same.
+        /// </summary>
+        public string Situation { get; }
 
         /// <summary>The order's terms when shown (speed, source, flight, turn: Sprint 13), or null when not read.</summary>
         public string Terms { get; }
@@ -137,6 +144,7 @@ namespace KingmakerFlight.Core
             if (!Same(pressed.Planned, released.Planned)) return "the planned order changed";
             if (!string.Equals(pressed.Quote, released.Quote, StringComparison.Ordinal)) return "the cost shown changed";
             if (!string.Equals(pressed.Terms, released.Terms, StringComparison.Ordinal)) return "the order's speed, source or turn changed";
+            if (!string.Equals(pressed.Situation, released.Situation, StringComparison.Ordinal)) return "another order or combat mode began";
             return null;
         }
 

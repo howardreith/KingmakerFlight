@@ -368,6 +368,16 @@ namespace KingmakerFlight.Native
             catch (Exception) { }
         }
 
+        // Codex R2 (R1-F1): a Flight order that replaces the unit's course (a new order, a formation slot, a height change)
+        // counts too, though Flight issues its commands itself: an offer made before it lapses even once that order has
+        // finished. Flight's own continuation of a running order never comes here.
+        private static void NoteReplacement(UnitEntityData unit)
+        {
+            if (unit?.Commands == null) return;
+            try { commandEpochs.GetOrCreateValue(unit.Commands).Value++; }
+            catch (Exception) { }
+        }
+
         // A command run or queued for a unit. Never throws; the game's call always goes ahead.
         private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
@@ -1141,6 +1151,7 @@ namespace KingmakerFlight.Native
 
             public void CancelBy(string why)
             {
+                NoteHandoff(state.Unit, "cancelled: " + why);
                 LastOrder = state.Unit.CharacterName + "|" + state.Quote.Sequence + "|flight order cancelled: " + why + ".";
                 FlightAim.Clear("flight order cancelled: " + why);
             }
@@ -1183,6 +1194,7 @@ namespace KingmakerFlight.Native
 
         private static void TimeOut(AimState state)
         {
+            NoteHandoff(state.Unit, "expired");
             state.C.TimeOut(Time.unscaledTime);
             state.Pending = null;
             state.Quote = Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
@@ -2382,8 +2394,14 @@ namespace KingmakerFlight.Native
             OrdersCommitted++;
             // The lab (Codex round 4, R2-F7): the committed order's own terms, read here and not from the preview (which the
             // commit clears), with the frame.
+            // Codex R2 (R1-F9): with the unit, the commit's serial, the speed the order was approved at (the quote's turn speed,
+            // which its charge uses) and the move it launched, so the lab binds Q4 to this order and no live reading.
             LastCommitted = "cost=" + quote.CostMetres.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
-                + "|dc=" + (quote.Pilot?.CheckDc?.ToString() ?? "none") + "|frame=" + Time.frameCount;
+                + "|dc=" + (quote.Pilot?.CheckDc?.ToString() ?? "none") + "|frame=" + Time.frameCount
+                + "|unit=" + unit.UniqueId + "|serial=" + OrdersCommitted
+                + "|speed=" + quotedSpeed.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
+                + "|move=" + CommandId(legs.TryGetValue(unit.UniqueId, out PendingLeg launched) ? launched.Move : unit.Commands.Move);
+            NoteHandoff(unit, "commit " + LastCommitted);
             if (quote.Passage != null)
             {
                 FlightCombatLog.Write(quote.Passage);
@@ -4336,6 +4354,7 @@ namespace KingmakerFlight.Native
                 + " route#" + (state?.RouteRequest ?? 0) + " " + what;
             trace.Enqueue(line);
             while (trace.Count > 200) trace.Dequeue();
+            NoteHandoff(state?.Unit, "aim " + what);
         }
 
         /// <summary>Whether any of the preview's or the confirmation's objects exist (none after a reset).</summary>
