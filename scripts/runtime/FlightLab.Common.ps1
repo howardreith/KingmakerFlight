@@ -5509,6 +5509,48 @@ $script:RequiredChecks = @{
         'save: independent party' = 1
         'save: settled archive' = 1
     }
+    # Sprint 17 · S17-2: the save trials.
+    's17-save-motion-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: sourced takeoff' = 1; 'save: refused while climbing' = 1; 'save: refused while travelling' = 1
+        'save: refused while descending' = 1; 'save: refused while landing' = 1; 'save: landed between' = 1; 'save: four refusals, then airborne at rest' = 1
+        'save: at rest before the save' = 1; 'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's17-save-passage-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: sourced takeoff' = 1; 'save: passage ended at an unstepped height' = 1
+        'save: at rest before the save' = 1; 'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's17-save-teleport-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: sourced takeoff' = 1; 'save: another floor found' = 1; 'save: arrived at 2 m on the other floor' = 1
+        'save: at rest before the save' = 1; 'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's17-save-fight-write' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: sourced takeoff' = 1; 'save: native opponent' = 1; 'save: the game refuses a save in real-time combat' = 1
+        'save: the fight won, the flyer still at its height' = 1
+        'save: at rest before the save' = 1; 'save: legal before request' = 1; 'save: live snapshot' = 1; 'save: settled archive' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's17-save-passage-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: light on' = 1; 'save: restored airborne, out of combat' = 1; 'save: landed on the saved floor' = 1; 'save: light off' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's17-save-teleport-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: light on' = 1; 'save: restored airborne, out of combat' = 1; 'save: landed on the saved floor' = 1; 'save: light off' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
+    's17-save-fight-read' = [ordered]@{
+        'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
+        'save: light on' = 1; 'save: restored airborne, out of combat' = 1; 'save: landed on the saved floor' = 1; 'save: light off' = 1
+        'save: only the load counter changed' = 1; 'save: bounded operations' = 1
+    }
     's15-hover-write' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
         'save: sourced takeoff' = 1; 'save: in-place fraction' = 1; 'save: legal before request' = 1
@@ -7342,7 +7384,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
-    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or ($Scenario -like 's15-*' -and $Scenario -cin $script:SaveTrials)) { $problems += @(Get-TrialTeardownProblems $Result) }
+    if ($Scenario -like 's12-*' -or $Scenario -like 's13-air-*' -or (($Scenario -like 's15-*' -or $Scenario -like 's17-save-*') -and $Scenario -cin $script:SaveTrials)) { $problems += @(Get-TrialTeardownProblems $Result) }
         if ($Scenario -like 's13-air-*') { $problems += @(Get-TeardownRound4Problems $Result) }
         if ($Scenario -eq 's01a-teardown') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
@@ -7389,6 +7431,9 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             }
         elseif ($Scenario -ceq 's17-walker-stop-open') {
             $problems += @(Get-WalkerStopProblems (Get-StageRecord $Result 'walker stop'))
+        }
+        elseif ($Scenario -clike 's17-save-*') {
+            $problems += @(Get-S17SaveProblems $Scenario (Get-RawProperty $Result 'trial'))
         }
         elseif ($Scenario -clike 's15-hover-*') {
             $problems += @(Get-DirectMovementProblems $Scenario (Get-RawProperty $Result 'trial'))

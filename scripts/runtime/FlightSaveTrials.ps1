@@ -1,6 +1,6 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write')
+$script:SaveWriters = @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write','s17-save-motion-write','s17-save-passage-write','s17-save-teleport-write','s17-save-fight-write')
 # Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
 $script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-reload','s13-learn-absent-write','s13-air-absent-write')
 $script:SaveReaders = @{
@@ -33,8 +33,69 @@ $script:SaveReaders = @{
     's13-air-practice' = 's13-air-write'
     's13-air-absent-write' = 's13-air-write'
     's13-air-return-read' = 's13-air-absent-write'
+    # Sprint 17 · S17-2: cold reloads after a passage ending at an unstepped height, a teleport to another floor and a real-time fight.
+    's17-save-passage-read' = 's17-save-passage-write'
+    's17-save-teleport-read' = 's17-save-teleport-write'
+    's17-save-fight-read' = 's17-save-fight-write'
 }
 $script:SaveTrials = @($script:SaveWriters + @($script:SaveReaders.Keys) | Sort-Object -Unique)
+
+# Sprint 17 · S17-2: an S17 save trial's own record. A writer saved once, at rest, at the height it recorded, after its state
+# (four refusals in motion; an unstepped passage height; 2 m over another floor; a won real-time fight that refused a save).
+# A reader found the flyer airborne out of combat and landed it on the saved floor.
+function Get-S17SaveProblems([string] $Scenario, $Trial) {
+    if (-not $Trial) { return @('missing trial record') }
+    $problems = @()
+    $writer = $Scenario -cin $script:SaveWriters
+    $want = if ($writer) { 1 } else { 0 }
+    if ($Trial.requests -ne $want -or $Trial.prepared -ne $want -or $Trial.denied -ne 0) { $problems += 'unexpected save operations' }
+    if ($writer) {
+        $height = Get-OptionalValue $Trial @('savedHeight')
+        if ($null -eq $height -or [double]$height -lt .49) { $problems += 'no saved height' }
+        foreach ($key in @('before', 'after')) { if ((Get-OptionalValue $Trial @($key, 'ok')) -ne $true) { $problems += "save snapshot '$key' not at rest" } }
+        if ($null -eq (Get-OptionalValue $Trial @('before', 'heightBits')) -or (Get-OptionalValue $Trial @('before', 'heightBits')) -ne (Get-OptionalValue $Trial @('after', 'heightBits'))) { $problems += 'height changed across the save' }
+        if ($null -ne $height -and [Math]::Abs([double](Get-OptionalValue $Trial @('before', 'owned')) - [double]$height) -gt .001) { $problems += 'saved at another height' }
+        $name = Get-OptionalValue $Trial @('archive', 'file')
+        $expected = @{ 's17-save-motion-write' = 'FLIGHT_S17_REST'; 's17-save-passage-write' = 'FLIGHT_S17_PASSAGE'; 's17-save-teleport-write' = 'FLIGHT_S17_TELEPORT'; 's17-save-fight-write' = 'FLIGHT_S17_FIGHT' }[$Scenario]
+        if ([string]$name -cne "Manual_2_$expected.zks") { $problems += "unexpected archive '$name'" }
+        switch -CaseSensitive ($Scenario) {
+            's17-save-motion-write' {
+                $probes = @(Get-OptionalValue $Trial @('probes'))
+                $states = @($probes | ForEach-Object { [string]$_.state })
+                if (($states -join ',') -cne 'climbing,travelling,descending,landing') { $problems += "motion probes '$($states -join ',')'" }
+                foreach ($probe in $probes) {
+                    if ($probe.probes -ne 1 -or ([string]$probe.message) -notlike '*before saving*') { $problems += "probe '$($probe.state)' not refused" }
+                }
+                if ([Math]::Abs([double]$height - .5) -gt .001) { $problems += 'not at rest at 0.5 m' }
+            }
+            's17-save-passage-write' {
+                $passage = Get-OptionalValue $Trial @('passage')
+                if (-not $passage -or $passage.committed -ne 1 -or [double]$passage.offStep -le .02 -or [double]$passage.lowest -ge 2.4 -or [double]$passage.rest -ge .6 -or
+                    [Math]::Abs([double]$passage.final - [double]$height) -gt .001) { $problems += 'the passage did not end at its unstepped height' }
+            }
+            's17-save-teleport-write' {
+                $teleport = Get-OptionalValue $Trial @('teleport')
+                if (-not $teleport -or $teleport.casts -ne 1 -or [double]$teleport.floorDelta -lt .6 -or [Math]::Abs([double]$teleport.owned - 2) -gt .02 -or
+                    [Math]::Abs([double]$height - 2) -gt .001) { $problems += 'not 2 m over another floor' }
+            }
+            's17-save-fight-write' {
+                $fight = Get-OptionalValue $Trial @('fight')
+                if (-not $fight -or $fight.inCombat -ne $true -or $fight.turnBased -ne $false -or $fight.saveAllowed -ne $false -or [int]$fight.foes -lt 1 -or
+                    [Math]::Abs([double]$height - 1.5) -gt .001) { $problems += 'no refused save in a won real-time fight at 1.5 m' }
+            }
+        }
+    }
+    else {
+        foreach ($key in @('first', 'idle', 'landed')) { if ((Get-OptionalValue $Trial @($key, 'ok')) -ne $true) { $problems += "cold snapshot '$key' failed" } }
+        if ((Get-OptionalValue $Trial @('first', 'heightBits')) -ne (Get-OptionalValue $Trial @('idle', 'heightBits'))) { $problems += 'height changed before input' }
+        if ((Get-OptionalValue $Trial @('restored', 'inCombat')) -ne $false -or [double](Get-OptionalValue $Trial @('first', 'owned')) -lt .49) { $problems += 'not restored airborne out of combat' }
+        $first = Get-OptionalValue $Trial @('first')
+        $landed = Get-OptionalValue $Trial @('landed')
+        if ($first -and $landed -and ($null -eq $first.support -or $null -eq $landed.support -or [Math]::Abs([double]$first.support - [double]$landed.support) -gt .05 -or
+            [Math]::Abs([double]$first.x - [double]$landed.x) -gt .05 -or [Math]::Abs([double]$first.z - [double]$landed.z) -gt .05)) { $problems += 'landed off the saved floor' }
+    }
+    $problems
+}
 
 function Assert-TransferPair([string] $Scenario, [string] $Writer, [string] $Fixture) {
     if ($Scenario -cnotin $script:SaveTrials) {
@@ -81,6 +142,10 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
     if ($Scenario -ceq 's15-mass-pair-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S15_PAIR\.zks\z' }
     if ($Scenario -ceq 's15-mass-one-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S15_ONE\.zks\z' }
     if ($Scenario -ceq 's15-hover-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S15_HOVER\.zks\z' }
+    if ($Scenario -ceq 's17-save-motion-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S17_REST\.zks\z' }
+    if ($Scenario -ceq 's17-save-passage-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S17_PASSAGE\.zks\z' }
+    if ($Scenario -ceq 's17-save-teleport-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S17_TELEPORT\.zks\z' }
+    if ($Scenario -ceq 's17-save-fight-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S17_FIGHT\.zks\z' }
     if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
     $path = Join-Path $Root $file
     Assert-WritableDestination $Root $path 'Save artifact'
@@ -93,7 +158,7 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
         foreach ($name in @('header.json','player.json','party.json','statistic.json')) {
             if ($names -cnotcontains $name -or $zip.GetEntry($name).Length -lt 2) { throw "Absent member $name" }
         }
-        $air = $Scenario -cin @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write','s13-air-write')
+        $air = $Scenario -cin @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write','s13-air-write','s17-save-motion-write','s17-save-passage-write','s17-save-teleport-write','s17-save-fight-write')
         if (($names -ccontains 'kmflight.resume') -ne $air) { throw 'Wrong optional record state.' }
         foreach ($entry in $zip.Entries) {
             if ($entry.FullName -cnotmatch '\A[a-zA-Z0-9._ -]+\z' -or $entry.FullName -in @('.', '..')) { throw 'Unexpected member path.' }
@@ -153,6 +218,8 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
             if (!$Summary.saved.heightBits -or $Result.trial.first.heightBits -ne $Summary.saved.heightBits) { throw 'Changed fractional hover.' }
             Assert-ColdPosition $Summary.other $Result.trial.companion
         }
+        # S17-2: the exact saved height (an unstepped passage height, 2 m over the other floor, the fight's height) on the saved floor.
+        if ($Summary.scenario -clike 's17-save-*' -and (!$Summary.saved.heightBits -or $Result.trial.first.heightBits -ne $Summary.saved.heightBits)) { throw 'Changed saved height.' }
         if ($Summary.scenario -cin @('s12-party-read','s13-air-read','s13-air-practice','s13-air-absent-write','s13-air-return-read')) { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
         # Stage D round 4 (Codex R1-F3): a round-4 reader's unrelated state against its writer's.
         if ($Summary.scenario -clike 's13-air-*' -and (Get-OptionalValue $Result.trial @('dRound')) -eq 4) { Assert-UnrelatedTransfer $Summary.scenario $Summary.unrelated (Get-OptionalValue $Result.trial @('unrelatedAtLoad')) }

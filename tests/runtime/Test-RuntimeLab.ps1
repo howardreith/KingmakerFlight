@@ -3756,6 +3756,62 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
     }
 
+    Test-Case 'Sprint 17 save trials: fixed pairs, their archives and their own records' {
+        param($lab)
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        foreach ($kind in @('passage', 'teleport', 'fight')) {
+            $id = "20261227T000000Z-s17-save-$kind-write"
+            Assert-TransferPair "s17-save-$kind-write" '' $seed
+            Assert-TransferPair "s17-save-$kind-read" $id $seed
+            Assert-That ("s17-save-$kind-read" -cnotin $script:SaveWriters) 'cold input allowed a save'
+            Assert-Throws { Assert-TransferPair "s17-save-$kind-read" '20261227T000000Z-s15-hover-write' $seed } 'writer' 'another writer'
+            Assert-Throws { Assert-TransferPair "s17-save-$kind-write" $id $seed } 'cannot take' 'reused writer'
+        }
+        Assert-TransferPair 's17-save-motion-write' '' $seed
+        Assert-That ('s17-save-motion-read' -cnotin $script:SaveTrials) 'the motion writer has no reader'
+        function New-At([double] $h, [double] $support) {
+            [pscustomobject]@{ unit='a'; ok=$true; owned=$h; x=1.0; z=2.0; support=$support; heightBits=[BitConverter]::ToInt32([BitConverter]::GetBytes([single]$h),0) }
+        }
+        $probes = @('climbing','travelling','descending','landing') | ForEach-Object { [pscustomobject]@{ state=$_; probes=1; message='Flight Tester is flying. Stop on clear ground and land before saving.' } }
+        $writers = @{
+            's17-save-motion-write' = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=.5; before=(New-At .5 0); after=(New-At .5 0); probes=$probes
+                archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_REST.zks' } }
+            's17-save-passage-write' = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=1.344; before=(New-At 1.344 0); after=(New-At 1.344 0)
+                passage=[pscustomobject]@{ committed=1; offStep=.156; lowest=1.08; rest=.1; final=1.344 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_PASSAGE.zks' } }
+            's17-save-teleport-write' = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=2.0; before=(New-At 2 3); after=(New-At 2 3)
+                teleport=[pscustomobject]@{ casts=1; floorDelta=1.2; owned=2.0 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_TELEPORT.zks' } }
+            's17-save-fight-write' = [pscustomobject]@{ requests=1; prepared=1; denied=0; savedHeight=1.5; before=(New-At 1.5 0); after=(New-At 1.5 0)
+                fight=[pscustomobject]@{ inCombat=$true; turnBased=$false; saveAllowed=$false; foes=1 }; archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S17_FIGHT.zks' } }
+        }
+        foreach ($name in $writers.Keys) {
+            $problems = @(Get-S17SaveProblems $name $writers[$name])
+            Assert-That ($problems.Count -eq 0) "valid $name failed: $problems"
+        }
+        $reader = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=(New-At 1.344 0); idle=(New-At 1.344 0); restored=[pscustomobject]@{ inCombat=$false }
+            landed=[pscustomobject]@{ ok=$true; x=1.01; z=2.0; support=.01 } }
+        Assert-That (@(Get-S17SaveProblems 's17-save-passage-read' $reader).Count -eq 0) 'valid reader failed'
+        foreach ($change in @({ $bad.probes = @($bad.probes[0..2]) }, { $bad.probes[1].message = 'Saved.' }, { $bad.probes[2].probes = 0 },
+            { $bad.after.heightBits++ }, { $bad.savedHeight = 1.0 }, { $bad.archive.file = 'Manual_2_FLIGHT_S15_HOVER.zks' }, { $bad.requests = 0 })) {
+            $bad = $writers['s17-save-motion-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-S17SaveProblems 's17-save-motion-write' $bad).Count -gt 0) "accepted $change"
+        }
+        foreach ($change in @({ $bad.passage.offStep = 0 }, { $bad.passage.committed = 0 })) {
+            $bad = $writers['s17-save-passage-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-S17SaveProblems 's17-save-passage-write' $bad).Count -gt 0) "accepted $change"
+        }
+        $bad = $writers['s17-save-teleport-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $bad.teleport.floorDelta = .2
+        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $bad).Count -gt 0) 'accepted the same floor'
+        $bad = $writers['s17-save-fight-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $bad.fight.saveAllowed = $true
+        Assert-That (@(Get-S17SaveProblems 's17-save-fight-write' $bad).Count -gt 0) 'accepted a save allowed in combat'
+        foreach ($change in @({ $bad.landed.support = 3.0 }, { $bad.restored.inCombat = $true }, { $bad.idle.heightBits++ }, { $bad.landed.ok = $false }, { $bad.requests = 1 })) {
+            $bad = $reader | ConvertTo-Json -Depth 9 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-S17SaveProblems 's17-save-passage-read' $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
     Test-Case 'Sprint 15 shared saves keep recipient identity, spent slots and the right survivor across process boundaries' {
         param($lab)
         $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'

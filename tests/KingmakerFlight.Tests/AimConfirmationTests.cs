@@ -269,9 +269,10 @@ namespace KingmakerFlight.Tests
 
         private static string Name(bool pad) => pad ? "pad" : "mouse";
 
-        private static void Pending(Game g, float until, bool held = false)
+        // Frames until the given time, or until the stop condition holds.
+        private static void Pending(Game g, float until, bool held = false, System.Func<bool> stop = null)
         {
-            while (g.Now < until - Frame / 2) g.Step(held: held);
+            while (g.Now < until - Frame / 2 && (stop == null || !stop())) g.Step(held: held);
         }
 
         /// <summary>A flyer under a moving order (turn-based), its first preview answered with <paramref name="price"/> and shown from 10.0 s.</summary>
@@ -279,7 +280,9 @@ namespace KingmakerFlight.Tests
         {
             var g = new Game(pad, 9.5f);
             g.Prices["r1"] = price;
-            while (g.PreviewRequests == 0) g.Step();   // the preview, after its dwell
+            // The preview, after its dwell (bounded: a regression that never asks for it fails here, Codex round 12, R12-F1).
+            Pending(g, 9.9f, stop: () => g.PreviewRequests > 0);
+            Assert.True(g.PreviewRequests == 1, Name(pad) + ": the first preview is asked within its dwell");
             g.Deliver();
             Pending(g, 10f);
             Assert.True(g.C.Offer.LastCue == RenderedCue.Allowed && g.C.QuoteShown && g.Messages.Count == 0, Name(pad) + ": the price is shown");

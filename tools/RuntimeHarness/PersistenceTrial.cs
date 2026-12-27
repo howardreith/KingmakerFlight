@@ -86,6 +86,8 @@ namespace KingmakerFlight.RuntimeHarness
             float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read" && request.Scenario != "s13-air-return-read"
                 ? (OpenTrial ? .5f : HoverTrial ? 1.37f : 2.5f) : 0;
             if (MassSave && Cold) first = SingleMassReader ? 0f : 1.5f;
+            // S17-2: a reader expects the height as loaded; the transfer rules compare its bits with the writer's saved height.
+            if (S17Save && Cold) first = product.OwnedAltitude(flyer) ?? 0f;
             var initial = Snapshot(flyer, first);
             trial["first"] = initial;
             trial["companion"] = Snapshot(second, Cold && MassSave ? 3.5f : PairTrial && Cold ? 1.5f : 0);
@@ -113,12 +115,14 @@ namespace KingmakerFlight.RuntimeHarness
             else if (SaveBoundary.Slots) yield return CycleSlots(path);
             else
             {
-                if (Cold && HoverTrial) yield return HoverAfterLoad();
+                if (Cold && S17Save) yield return S17AfterLoad(first);
+                else if (S17Save) yield return S17PrepareWriter();
+                else if (Cold && HoverTrial) yield return HoverAfterLoad();
                 else if (Cold) yield return FlyTrial ? FlyLoadedPlay(first) : LoadedPlay(first);
                 else yield return FlyTrial ? FlyPrepareWriter() : PrepareWriter();
                 if (RetryTrial) yield return DescentProbe();
                 if (LateTrial) yield return LateRequests();
-                if (SaveBoundary.Writer) yield return SaveOnce(HoverTrial ? (float?)1.37f : null);
+                if (SaveBoundary.Writer) yield return SaveOnce(HoverTrial ? (float?)1.37f : S17Save ? s17Height : null);
                 if (LateTrial) yield return LateUnload();
             }
             trial["countedHash"] = SaveBoundary.LoadedHash;
@@ -559,7 +563,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private IEnumerator TrialCleanup(JObject record)
         {
-            if (HoverTrial || MassSave)
+            if (HoverTrial || MassSave || S17Save)
             {
                 AimInjector.Destination = null;
                 foreach (var cleanup in scenarioCleanups) Attempt(record, cleanup.Key, cleanup.Value);
