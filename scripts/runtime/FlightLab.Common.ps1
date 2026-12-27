@@ -4142,8 +4142,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 $seconds = Read-FlightNumber $r 'seconds'
                 $column = $i -eq 1
                 $expected = if ($column) { 3.47 } else { 2.47 }
-                # Sprint 18 (B): first green after the route window's 0.15 s dwell and by 0.3 s, while the old order still ran with at
-                # least 1 m to go and the flyer moving; the continued movement (0.5 m) is read at the separate 0.4-0.5 s observation.
+                # Sprint 18 (B): first green by 0.3 s, after the route window's 0.15 s dwell for the trials that search a route (the
+                # column's D-pad height edit follows the flyer and searches none: it shows at once), while the old order still ran
+                # with at least 1 m to go and the flyer moving; the continued movement (0.5 m) is read at the 0.4-0.5 s observation.
                 $green = Get-RawProperty $r 'firstGreen'
                 $greenShown = Get-RawProperty $green 'shown'
                 $greenActive = Get-RawProperty $green 'oldActive'
@@ -4152,7 +4153,7 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 if ($null -eq $green -or $greenShown -isnot [bool] -or !$greenShown -or $greenActive -isnot [bool] -or !$greenActive -or
                     $greenMoving -isnot [bool] -or !$greenMoving -or [math]::Abs((Read-FlightNumber $green 'seconds') - $seconds) -gt .001 -or
                     (Read-FlightNumber $green 'oldMiss') -lt 1 -or $observed -lt .4 -or $observed -gt .5) { throw "bad moving stick first green $i" }
-                if ($r.action -cne @('reverse','column','stop')[$i] -or $seconds -lt .15 -or $seconds -gt .3 -or
+                if ($r.action -cne @('reverse','column','stop')[$i] -or (!$column -and $seconds -lt .15) -or $seconds -lt 0 -or $seconds -gt .3 -or
                     (Read-FlightNumber $r 'sweep') -ne 0 -or (Read-FlightNumber $r 'requests') -ne [int](!$column) -or
                     (Read-FlightNumber $r 'advance') -le .5 -or (Read-FlightNumber $r 'oldMiss') -lt 1 -or
                     $r.owner -cne 'PendingLeg' -or (Read-FlightNumber $r 'movement') -le .5 -or
@@ -4160,7 +4161,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     [math]::Abs((Read-FlightNumber $r 'target') - $expected) -gt .001 -or
                     [math]::Abs((Read-FlightNumber $r 'height') - $expected) -gt .001) { throw "bad moving stick trial $i" }
                 if ($column) {
-                    if ([math]::Abs((Read-FlightNumber $r 'column')) -gt .05) { throw 'vertical mark left behind' }
+                    # A mark following the moving flyer is read after the frame's movement tick: up to one step (recorded) behind it.
+                    $step = Read-FlightNumber $r 'columnStep'
+                    if ($step -lt 0 -or $step -gt .5 -or [math]::Abs((Read-FlightNumber $r 'column')) -gt [math]::Max(.05, $step + .01)) { throw 'vertical mark left behind' }
                 } elseif ((Read-FlightNumber $r.reply 'delay') -lt 1 -or (Read-FlightNumber $r.reply 'advance') -le 0 -or
                     [math]::Abs((Read-FlightNumber $r 'markDrift')) -gt .001 -or
                     ($i -eq 0 -and [math]::Abs((Read-FlightNumber $r 'miss')) -ge .5) -or
@@ -4199,7 +4202,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     [math]::Abs((Read-FlightNumber $r 'preLandPaid') - $partial) -gt .01 -or
                     [math]::Abs((Read-FlightNumber $r 'totalPaid') - $partial - $at) -gt .01 -or
                     (Read-FlightNumber $r 'landSettlements') -ne 2 -or (Read-FlightNumber $r.end 'height') -ne 0 -or
-                    (Read-FlightNumber $r.end 'game') -le (Read-FlightNumber $r.pressLand 'game') -or
+                    # Sprint 18: in turn-based combat the game clock stands still during the acting turn (equal at press and end in
+                    # every retained run since Sprint 17), so the landing's end is ordered by frame; its path shows the descent.
+                    (Read-FlightNumber $r.end 'frame') -le (Read-FlightNumber $r.pressLand 'frame') -or
                     !(Test-FlightFrameRange (Get-SpellArray $r 'landing') $at 0)) { throw 'missing paid moving Y' }
             }
             return

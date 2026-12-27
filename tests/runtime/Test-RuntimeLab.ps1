@@ -3270,10 +3270,10 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         }
     Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
     Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
-        [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=.17
-            firstGreen=[pscustomobject]@{seconds=.17;shown=$true;oldActive=$true;moving=$true;oldMiss=4.5;advance=.4;requests=@(1,0,1)[$_]};observedAt=.45
+        [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=@(.17,0,.17)[$_]
+            firstGreen=[pscustomobject]@{seconds=@(.17,0,.17)[$_];shown=$true;oldActive=$true;moving=$true;oldMiss=4.5;advance=.4;requests=@(1,0,1)[$_]};observedAt=.45
             sweep=0;requests=@(1,0,1)[$_];advance=.75;oldMiss=4;owner='PendingLeg';movement=2;orders=@(2,2,1)[$_]
-            target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=0;markDrift=0;miss=@(.1,.75,4)[$_]
+            target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=@(0,.1524,0)[$_];columnStep=.1524;markDrift=0;miss=@(.1,.75,4)[$_]
             reply=[pscustomobject]@{delay=1;advance=.05}} })
     Add-Member -InputObject $record -NotePropertyName combat -NotePropertyValue @(0,1 | ForEach-Object {
         $at = @(2.5,1.5)[$_]
@@ -3281,7 +3281,7 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
             paused=[bool]$_;pending=[bool]$_;owner='RiseOrDescent';originRadius=20;offset=0;column=0;movement=0
             start=.5;shown=1;press=@(1.05,1)[$_];top=2;target=2;drift=0;debit=0;spent=3;orders=1;settlements=2;rolls=0;path=(Pad-Samples 1.5 2)
             direction=@('up','down')[$_];shownLand=[pscustomobject]@{frame=10;height=$at};pressLand=[pscustomobject]@{frame=11;height=$at;game=10}
-            preLandPaid=@(1,.5)[$_];totalPaid=@(3.5,2)[$_];landSettlements=2;end=[pscustomobject]@{height=0;game=11};landing=(Pad-Samples 1 0)}
+            preLandPaid=@(1,.5)[$_];totalPaid=@(3.5,2)[$_];landSettlements=2;end=[pscustomobject]@{height=0;game=11;frame=12};landing=(Pad-Samples 1 0)}
     })
     Add-Member -InputObject $record -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $true)
     $valid = @(Get-DirectMovementProblems 's15-pad-open' $record)
@@ -3291,7 +3291,9 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         { $bad.opposite[0].approved=1 }, { $bad.opposite[1].partial=0 }, { $bad.opposite[1].sameFlight=$false },
         { $bad.on.redirects[0].requests=0 }, { $bad.on.redirects[0].reply.delay=0 }, { $bad.on.redirects[1].column=.6 },
         { $bad.on.redirects[1].oldActive=$false }, { $bad.on.redirects[2].orders=2 }, { $bad.on.redirects[0].markDrift=.6 },
-        { $bad.on.redirects[0].seconds=.1; $bad.on.redirects[0].firstGreen.seconds=.1 }, { $bad.on.redirects[0].firstGreen.moving=$false },
+        { $bad.on.redirects[0].seconds=.1; $bad.on.redirects[0].firstGreen.seconds=.1 }, { $bad.on.redirects[2].seconds=0; $bad.on.redirects[2].firstGreen.seconds=0 },
+        { $bad.on.redirects[1].seconds=.4; $bad.on.redirects[1].firstGreen.seconds=.4 }, { $bad.on.redirects[1].column=.2 },
+        { $bad.on.redirects[1].columnStep=$null }, { $bad.on.redirects[1].columnStep=.04 }, { $bad.on.redirects[0].firstGreen.moving=$false },
         { $bad.on.redirects[2].firstGreen.oldMiss=.3 }, { $bad.on.redirects[0].firstGreen.oldActive=$false }, { $bad.on.redirects[1].firstGreen=$null },
         { $bad.on.redirects[0].observedAt=1.2 }, { $bad.on.redirects[0].advance=.4 }, { $bad.on.redirects[0].firstGreen.seconds=.25 },
         { $bad.combat[0].originRadius=0 }, { $bad.combat[1].debit=.2 }, { $bad.combat[1].pending=$false },

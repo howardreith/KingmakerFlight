@@ -373,6 +373,8 @@ namespace KingmakerFlight.RuntimeHarness
                 int[] m2 = ManeuverCounts();
                 toReal["roundsWhilePaused"] = roundsPaused;
                 toReal["rolledWhileLocked"] = m2[0] - m1[0];
+                // A's lockout clears counted here, before B's climb (s18-c4: A's round could complete during it).
+                int clearsBefore = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":"));
                 var control = new JObject();
                 record["secondFlyer"] = control;
                 Select(b);
@@ -397,8 +399,7 @@ namespace KingmakerFlight.RuntimeHarness
 
                 // Until A's own lockout is cleared by a completed round (PilotRealTimeRounds also counts B's rounds).
                 double gameStart = Game.Instance.TimeController.GameTime.TotalSeconds;
-                int clearsBefore = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":"));
-                bool cleared = false;
+                bool cleared = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clearsBefore;
                 for (float w = 0f; w < 30f && !cleared; w += .1f)
                 {
                     Game.Instance.IsPaused = false;
@@ -406,6 +407,7 @@ namespace KingmakerFlight.RuntimeHarness
                     cleared = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clearsBefore;
                 }
                 toReal["roundCompleted"] = cleared && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsBefore;
+                toReal["clearsAtRetry"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
                 toReal["gameSecondsToRound"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameStart;
                 yield return Frames(3);
                 float q0 = product.OwnedAltitude(a) ?? -1f;

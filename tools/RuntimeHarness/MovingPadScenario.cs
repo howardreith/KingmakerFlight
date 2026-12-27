@@ -35,6 +35,10 @@ namespace KingmakerFlight.RuntimeHarness
             row["heldClicks"] = (int?)product.Optional("ClicksHeldForSearch");
             row["movement"] = (float)Read("DrawnMovement");
             row["column"] = PadDistance(a, product.AimGround);
+            // Sprint 18 (B): the flyer's step in this frame's movement tick. Flight places the mark in its poll, before the game's
+            // movement tick moves the flyer in the same frame (the event order the walk trace established), so a mark that
+            // follows the flyer reads up to one such step behind it here.
+            row["columnStep"] = a.CurrentSpeedMps * (Game.Instance?.TimeController?.DeltaTime ?? 0f);
         }
 
         private IEnumerator MovingStick(UnitEntityData a, JObject cell, ClipRecorder clip)
@@ -205,12 +209,16 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return new WaitForEndOfFrame();
                     ReadOrderOrigin(a, row);
                     row["shown"] = a.FlyHeight;
+                    // Sprint 18: whether the game actually stayed paused in the turn-based turn (s18-c4: the paused trial drifted 0.23 m).
+                    row["pausedAtShown"] = Game.Instance.IsPaused;
                     row["target"] = product.AimTarget;
                     row["allowed"] = product.AimAllowed && product.AimPreviewDrawn;
                     VirtualPad.BeginHold(PadOk);
                     yield return new WaitForEndOfFrame();
                     row["press"] = a.FlyHeight;
                     row["pending"] = product.AimCommitPending;
+                    row["pausedAtPress"] = Game.Instance.IsPaused;
+                    row["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
                     row["drift"] = Mathf.Abs(a.FlyHeight - held);
                     row["debit"] = (balance - turn.GetRemainingTime()) * speed;
                 }
