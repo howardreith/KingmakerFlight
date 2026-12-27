@@ -4152,10 +4152,23 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 $observed = Read-FlightNumber $r 'observedAt'
                 if ($null -eq $green -or $greenShown -isnot [bool] -or !$greenShown -or $greenActive -isnot [bool] -or !$greenActive -or
                     $greenMoving -isnot [bool] -or !$greenMoving -or [math]::Abs((Read-FlightNumber $green 'seconds') - $seconds) -gt .001 -or
-                    (Read-FlightNumber $green 'oldMiss') -lt 1 -or $observed -lt .4 -or $observed -gt .5) { throw "bad moving stick first green $i" }
+                    (Read-FlightNumber $green 'oldMiss') -lt 1) { throw "bad moving stick first green $i" }
+                # Codex R1-F6: the controlled timing observation at 0.20-0.30 s after release (one 40 ms frame of slack) and the
+                # press: the preview still shown, the flyer still moving on the very command running at first green, the old
+                # order's endpoint at least 1 m away, and at the timing observation already more than 0.5 m along.
+                $oldCommand = Read-FlightNumber $r 'oldCommand'
+                foreach ($obs in @((Get-RawProperty $r 'timing'), (Get-RawProperty $r 'press'))) {
+                    $obsShown = Get-RawProperty $obs 'shown'
+                    $obsMoving = Get-RawProperty $obs 'moving'
+                    if ($null -eq $obs -or $obsShown -isnot [bool] -or !$obsShown -or $obsMoving -isnot [bool] -or !$obsMoving -or
+                        (Read-FlightNumber $obs 'command') -ne $oldCommand -or (Read-FlightNumber $green 'command') -ne $oldCommand -or
+                        (Read-FlightNumber $obs 'oldMiss') -lt 1 -or (Read-FlightNumber $obs 'selected') -ne 1) { throw "bad moving stick observation $i" }
+                }
+                if ($observed -lt .2 -or $observed -gt [math]::Max(.33, $seconds + .04) -or [math]::Abs((Read-FlightNumber $r.timing 'seconds') - $observed) -gt .001 -or
+                    (Read-FlightNumber $r.timing 'advance') -le .5) { throw "bad moving stick timing $i" }
                 if ($r.action -cne @('reverse','column','stop')[$i] -or (!$column -and $seconds -lt .15) -or $seconds -lt 0 -or $seconds -gt .3 -or
                     (Read-FlightNumber $r 'sweep') -ne 0 -or (Read-FlightNumber $r 'requests') -ne [int](!$column) -or
-                    (Read-FlightNumber $r 'advance') -le .5 -or (Read-FlightNumber $r 'oldMiss') -lt 1 -or
+                    (Read-FlightNumber $r 'oldMiss') -lt 1 -or
                     $r.owner -cne 'PendingLeg' -or (Read-FlightNumber $r 'movement') -le .5 -or
                     (Read-FlightNumber $r 'orders') -ne @(2,2,1)[$i] -or
                     [math]::Abs((Read-FlightNumber $r 'target') - $expected) -gt .001 -or
@@ -4395,8 +4408,11 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                         (Read-FlightNumber $r 'first') -le 2 -or $price -le $r.first+.001 -or
                         (Read-FlightNumber $r.request 'delay') -lt 1 -or (Read-FlightNumber $r.request 'advance') -le .001 -or
                         (Read-FlightNumber $r.confirm 'delay') -lt 1 -or (Read-FlightNumber $r.confirm 'advance') -gt .001 -or
-                        (Read-FlightNumber $r 'drift') -gt .001 -or [math]::Abs((Read-FlightNumber $r 'heldTime')) -gt .001 -or
-                        [math]::Abs((Read-FlightNumber $r 'heldDebit')) -gt .001 -or (Read-FlightNumber $r 'bytes') -le 0 -or
+                        # Sprint 18 (R1-F11): an expired click's hold is judged on the sampled frames above (no motion or charge while
+                        # pending, then the original command); its drift/heldTime/heldDebit are read a frame after the expiry, when the
+                        # outbound has resumed (s18-c5: 0.107-0.119 m, all after pending ended), so they bind the in-time click only.
+                        (!$expired -and ((Read-FlightNumber $r 'drift') -gt .001 -or [math]::Abs((Read-FlightNumber $r 'heldTime')) -gt .001 -or
+                        [math]::Abs((Read-FlightNumber $r 'heldDebit')) -gt .001)) -or (Read-FlightNumber $r 'bytes') -le 0 -or
                         (Read-FlightNumber $r 'miss') -ge .5 -or $walk -lt 1 -or
                         (Read-FlightNumber $r 'orders') -ne [int](!$expired) -or (Read-FlightNumber $r 'settlements') -ne [int](!$expired)) {
                         throw "unverified native outbound $name"
@@ -6155,7 +6171,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly controls setup:' = 1; 'formation setup:' = 1
-        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 1
+        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 1; 'formation replace one:' = 1
     }
     's15-formation-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

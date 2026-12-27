@@ -85,16 +85,30 @@ namespace KingmakerFlight.RuntimeHarness
                 // still ran and how far it still had to go); the cell then looks again at a controlled 0.45 s after release, where
                 // continued movement is shown independently, before the press.
                 float still = Time.unscaledTime;
-                while (Time.unscaledTime - still < 1.5f && !(product.AimPreviewDrawn && product.AimAllowed)) yield return null;
-                var green = new JObject
+                int oldId = old == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(old);
+                // Codex R1-F6: three observations, each with the running command's identity and the order's owner: first green as
+                // it happens, the controlled timing observation at 0.25 s after release (or at first green if later), and the
+                // press itself.
+                JObject Observe(string label)
                 {
-                    ["seconds"] = Time.unscaledTime - still, ["shown"] = product.AimPreviewDrawn && product.AimAllowed, ["frame"] = Time.frameCount,
-                    ["advance"] = (GroundOf(a) - at).To2D().magnitude, ["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move),
-                    ["oldMiss"] = PadDistance(a, oldMark), ["moving"] = a.View?.AgentASP?.IsReallyMoving == true, ["requests"] = product.AimPreviewRequests - previews,
-                };
+                    var m = a.Commands.Move;
+                    return new JObject
+                    {
+                        ["label"] = label, ["seconds"] = Time.unscaledTime - still, ["frame"] = Time.frameCount, ["shown"] = product.AimPreviewDrawn && product.AimAllowed,
+                        ["advance"] = (GroundOf(a) - at).To2D().magnitude, ["oldMiss"] = PadDistance(a, oldMark), ["moving"] = a.View?.AgentASP?.IsReallyMoving == true,
+                        ["command"] = m == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m), ["owner"] = (string)product.Optional("MovingOwnerWhy"),
+                        ["selected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count, ["requests"] = product.AimPreviewRequests - previews,
+                    };
+                }
+                while (Time.unscaledTime - still < 1.5f && !(product.AimPreviewDrawn && product.AimAllowed)) yield return null;
+                var green = Observe("first green");
+                green["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
                 row["firstGreen"] = green;
-                while (Time.unscaledTime - still < .45f) yield return null;
+                row["oldCommand"] = oldId;
+                while (Time.unscaledTime - still < .25f) yield return null;
                 yield return new WaitForEndOfFrame();
+                var timing = Observe("timing");
+                row["timing"] = timing;
                 row["observedAt"] = Time.unscaledTime - still;
                 row["seconds"] = (float)green["seconds"];
                 row["advance"] = (GroundOf(a) - at).To2D().magnitude;
@@ -113,6 +127,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["walkTicksAtStill"] = new JArray(((string[])product.Optional("WalkTickLog") ?? new string[0]).Cast<object>().ToArray());
                 row["oldMiss"] = PadDistance(a, oldMark);
                 ReadOrderOrigin(a, row);
+                row["press"] = Observe("press");
                 if (action == "column") yield return VirtualPad.Press(PadOk);
                 else
                 {

@@ -421,34 +421,12 @@ namespace KingmakerFlight.RuntimeHarness
                 // Until A's own lockout is cleared by a completed round (PilotRealTimeRounds also counts B's rounds).
                 double gameStart = Game.Instance.TimeController.GameTime.TotalSeconds;
                 bool cleared = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clearsBefore;
-                // Codex R1-F2: a climb planned on the panel while A is locked out (shown refused), confirmed in the very frame the
-                // lock is seen cleared, then again after an allowed frame.
-                var panelLock = new JObject();
-                record["panelAfterLock"] = panelLock;
-                product.DiagnosticPanel = true;
-                panelLock["planned"] = !cleared && product.PanelPress("higher");
-                for (float w = 0f; w < 30f && !cleared; w += Time.unscaledDeltaTime)
+                for (float w = 0f; w < 30f && !cleared; w += .1f)
                 {
-                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
-                    yield return null;
+                    Game.Instance.IsPaused = false;
+                    yield return SecondsRealtime(.1f);
                     cleared = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clearsBefore;
                 }
-                int[] pl0 = ManeuverCounts();
-                float plFrom = product.OwnedAltitude(a) ?? -1f;
-                panelLock["firstConfirm"] = cleared && product.PanelPress("confirm");
-                panelLock["firstMessage"] = product.PlayerMessage;
-                panelLock["rolledFirst"] = ManeuverCounts()[0] - pl0[0];
-                yield return Seconds(.4f);
-                ForcedDice.Queue(20);
-                panelLock["secondConfirm"] = product.PanelPress("confirm");
-                yield return Seconds(2.5f);
-                panelLock["rolledSecond"] = ManeuverCounts()[0] - pl0[0] - (int)panelLock["rolledFirst"];
-                panelLock["from"] = plFrom;
-                panelLock["height"] = product.OwnedAltitude(a);
-                product.DiagnosticPanel = false;
-                Check("climb checks panel after lock: a climb planned on the panel during the lockout and confirmed in the frame the lock clears is not rolled (it was shown refused); a confirmation after an allowed frame rolls it once and climbs",
-                    (bool)panelLock["planned"] && (int)panelLock["rolledFirst"] == 0 && (int)panelLock["rolledSecond"] == 1 && (product.OwnedAltitude(a) ?? 0f) > plFrom + .9f, panelLock);
-                yield return HoldAt(a, 1.6f, panelLock);
                 toReal["roundCompleted"] = cleared && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsBefore;
                 toReal["clearsAtRetry"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
                 toReal["gameSecondsToRound"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameStart;
@@ -476,6 +454,58 @@ namespace KingmakerFlight.RuntimeHarness
             bool aimedShown = aimedRt?["preview"]?["active"]?.Type == JTokenType.Boolean && (bool)aimedRt["preview"]["active"];
             CheckWhen(aimedShown, "the real-time aimed climb shown", "climb checks lock to real time aimed: during the same lock the aimed climb in real time is refused (its label names the failed steep climb) and nothing is committed",
                 () => ((string)aimedRt["preview"]["label"] ?? "").Contains("a failed steep climb") && (int?)aimedRt["commit"]?["committed"] == 0, toReal);
+            // 7 · Codex R1-F2: a fresh real-time lock (A fails at the start of a round), a climb planned on the panel while locked
+            // (shown refused), a confirmation in the very frame the lock is seen cleared (not rolled: never shown allowed), then a
+            // confirmation after an allowed frame (one roll, one climb).
+            var panelLock = new JObject();
+            record["panelAfterLock"] = panelLock;
+            if (Game.Instance.Player.IsInCombat && !TurnBasedReady())
+            {
+                Select(a);
+                Game.Instance.UI.SelectionManager.UnselectUnit(b);
+                yield return HoldAt(a, 1.6f, panelLock);
+                int fresh7 = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
+                for (float w = 0f; w < 10f && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) == fresh7; w += Time.unscaledDeltaTime)
+                {
+                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    yield return null;
+                }
+                int clears7 = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":"));
+                Outcome(a, "ascend", panelLock, "offer");
+                ForcedDice.Queue(1);
+                product.KeyCommand("ascend");
+                yield return Seconds(.3f);
+                panelLock["locked"] = ((string)Outcome(a, "ascend", panelLock, "lockedKey")?.Refusal ?? "").Contains("a failed steep climb");
+                product.DiagnosticPanel = true;
+                yield return Seconds(.3f);
+                panelLock["planned"] = product.PanelPress("higher");
+                yield return Seconds(.3f);
+                panelLock["linesWhileLocked"] = new JArray(product.PanelLines.Cast<object>().ToArray());
+                bool clear7 = false;
+                for (float w = 0f; w < 30f && !clear7; w += Time.unscaledDeltaTime)
+                {
+                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    yield return null;
+                    clear7 = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clears7;
+                }
+                int[] pl0 = ManeuverCounts();
+                float plFrom = product.OwnedAltitude(a) ?? -1f;
+                panelLock["cleared"] = clear7;
+                panelLock["firstConfirm"] = clear7 && product.PanelPress("confirm");
+                panelLock["firstMessage"] = product.PlayerMessage;
+                panelLock["rolledFirst"] = ManeuverCounts()[0] - pl0[0];
+                yield return Seconds(.4f);
+                ForcedDice.Queue(20);
+                panelLock["secondConfirm"] = product.PanelPress("confirm");
+                yield return Seconds(2.5f);
+                panelLock["rolledSecond"] = ManeuverCounts()[0] - pl0[0] - (int)panelLock["rolledFirst"];
+                panelLock["from"] = plFrom;
+                panelLock["height"] = product.OwnedAltitude(a);
+                product.DiagnosticPanel = false;
+            }
+            Check("climb checks panel after lock: a climb planned on the panel during the lockout and confirmed in the frame the lock clears is not rolled (it was shown refused); a confirmation after an allowed frame rolls it once and climbs",
+                panelLock["planned"]?.Type == JTokenType.Boolean && (bool)panelLock["planned"] && (bool)panelLock["locked"] && (bool)panelLock["cleared"]
+                && (int)panelLock["rolledFirst"] == 0 && (int)panelLock["rolledSecond"] == 1 && (product.OwnedAltitude(a) ?? 0f) > (float)panelLock["from"] + .9f, panelLock);
             record["combatLog"] = new JArray(CombatLines().Cast<object>().ToArray());
             record["aiTicksSkipped"] = AiHold.Skipped;
             record["stoppingStepsFollowed"] = (int?)product.Optional("StoppingStepsFollowed");

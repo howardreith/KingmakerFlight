@@ -218,6 +218,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.3f);
             }
             if (diagnose) yield return FormationStopOne(group, wings, spell, walker, home, dir, record);
+            if (diagnose) yield return FormationReplaceOne(group, wings, spell, walker, home, dir, record);
             if (!diagnose) yield return FormationTake(group, input, record);
         }
 
@@ -275,6 +276,60 @@ namespace KingmakerFlight.RuntimeHarness
             bool ok = wingsMoved < .3f && misses[0] > 1f && misses[1] < .5f && misses[2] < .5f
                 && product.AimOrdersCommitted - ordersAtStop == 0 && product.AimLegCount == 0 && Math.Abs(wings.FlyHeight - h) < .02f;
             Check("formation stop one: Stop on the Wings flyer alone while the group travels leaves it where it stopped (no stale order returns for 3 s after the others arrive) and the others reach their own slots", ok, cell);
+        }
+
+        // Sprint 18 (Codex R1-F8): a level formation order, then a genuine replacement for the Fly recipient alone while the
+        // group travels: an ordinary click with it alone selected. It goes to its new point; the Wings flyer and the walker keep
+        // their own slots; no order of the group's returns to it; no marker is left once all have arrived.
+        private IEnumerator FormationReplaceOne(UnitEntityData[] group, UnitEntityData wings, UnitEntityData spell, UnitEntityData walker, Vector3 home, Vector3 dir, JObject record)
+        {
+            var cell = new JObject();
+            record["replace-one"] = cell;
+            var selection = Game.Instance.UI.SelectionManager;
+            var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
+            product.SetDestinationControls(false);
+            Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
+            Select(wings);
+            selection.SelectUnit(spell.View, false, true, false);
+            selection.SelectUnit(walker.View, false, true, false);
+            yield return Seconds(.5f);
+            cell["selectedForGroup"] = FormationProbe.Selected();
+            var point = Node(home + side * 6f);
+            var expected = ExpectedFormation(group, point);
+            FormationProbe.Events.Clear();
+            int orders = product.AimOrdersCommitted;
+            handler.OnClick(null, point, 0, false, false);
+            double at = Game.Instance.TimeController.GameTime.TotalSeconds;
+            while (Game.Instance.TimeController.GameTime.TotalSeconds - at < .8) yield return null;
+            Select(spell);
+            yield return Frames(2);
+            cell["selectedForReplacement"] = FormationProbe.Selected();
+            var other = Node(home + side * 6f + dir * 4f);
+            int ordersAtReplace = product.AimOrdersCommitted;
+            handler.OnClick(null, other, 0, false, false);
+            yield return Frames(3);
+            Select(walker);
+            for (float w = 0f; w < 25f; w += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                if (group.All(u => u.View?.AgentASP?.IsReallyMoving != true) && product.AimLegCount == 0) break;
+            }
+            double settled = Game.Instance.TimeController.GameTime.TotalSeconds;
+            while (Game.Instance.TimeController.GameTime.TotalSeconds - settled < 3.0) yield return null;
+            float spellMiss = (spell.Position - other).To2D().magnitude;
+            var misses = new[] { (expected[0] - wings.Position).To2D().magnitude, spellMiss, (expected[2] - walker.Position).To2D().magnitude };
+            cell["misses"] = new JArray(misses);
+            cell["ordersForGroup"] = ordersAtReplace - orders;
+            cell["ordersForReplacement"] = product.AimOrdersCommitted - ordersAtReplace;
+            cell["legs"] = product.AimLegCount;
+            // A marker still shown once all have arrived (the live order marker; null when none).
+            cell["markerLive"] = product.Optional("AimOrderMarkerLive") == null ? null : new JArray(((float[])product.Optional("AimOrderMarkerLive")).Cast<object>().ToArray());
+            cell["probe"] = new JArray(FormationProbe.Events.Cast<object>().ToArray());
+            cell["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
+            cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
+            bool ok = ((string)cell["selectedForReplacement"] ?? "") == spell.CharacterName && misses[0] < .5f && spellMiss < 1f && misses[2] < .5f
+                && product.AimLegCount == 0 && (int)cell["ordersForReplacement"] <= 1 && cell["markerLive"]?.Type != JTokenType.Array;
+            Check("formation replace one: a new destination for the Fly recipient alone while the group travels takes it there; the Wings flyer and the walker keep their own slots and nothing of the group's returns to it", ok, cell);
         }
 
         private static Vector3[] ExpectedFormation(UnitEntityData[] group, Vector3 anchor)

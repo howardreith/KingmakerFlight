@@ -3271,7 +3271,9 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
     Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
     Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
         [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=@(.17,0,.17)[$_]
-            firstGreen=[pscustomobject]@{seconds=@(.17,0,.17)[$_];shown=$true;oldActive=$true;moving=$true;oldMiss=4.5;advance=.4;requests=@(1,0,1)[$_]};observedAt=.45
+            firstGreen=[pscustomobject]@{seconds=@(.17,0,.17)[$_];shown=$true;oldActive=$true;moving=$true;oldMiss=4.5;advance=.4;requests=@(1,0,1)[$_];command=77};observedAt=.25;oldCommand=77
+            timing=[pscustomobject]@{seconds=.25;shown=$true;moving=$true;oldMiss=4.3;advance=.8;command=77;selected=1}
+            press=[pscustomobject]@{seconds=.27;shown=$true;moving=$true;oldMiss=4.2;advance=.85;command=77;selected=1}
             sweep=0;requests=@(1,0,1)[$_];advance=.75;oldMiss=4;owner='PendingLeg';movement=2;orders=@(2,2,1)[$_]
             target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=@(0,.1524,0)[$_];columnStep=.1524;markDrift=0;miss=@(.1,.75,4)[$_]
             reply=[pscustomobject]@{delay=1;advance=.05}} })
@@ -3295,7 +3297,9 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         { $bad.on.redirects[1].seconds=.4; $bad.on.redirects[1].firstGreen.seconds=.4 }, { $bad.on.redirects[1].column=.2 },
         { $bad.on.redirects[1].columnStep=$null }, { $bad.on.redirects[1].columnStep=.04 }, { $bad.on.redirects[0].firstGreen.moving=$false },
         { $bad.on.redirects[2].firstGreen.oldMiss=.3 }, { $bad.on.redirects[0].firstGreen.oldActive=$false }, { $bad.on.redirects[1].firstGreen=$null },
-        { $bad.on.redirects[0].observedAt=1.2 }, { $bad.on.redirects[0].advance=.4 }, { $bad.on.redirects[0].firstGreen.seconds=.25 },
+        { $bad.on.redirects[0].observedAt=1.2; $bad.on.redirects[0].timing.seconds=1.2 }, { $bad.on.redirects[0].timing.advance=.4 }, { $bad.on.redirects[0].firstGreen.seconds=.25 },
+        { $bad.on.redirects[0].timing.shown=$false }, { $bad.on.redirects[2].press.moving=$false }, { $bad.on.redirects[0].press.command=78 },
+        { $bad.on.redirects[1].timing.oldMiss=.4 }, { $bad.on.redirects[0].press=$null }, { $bad.on.redirects[2].timing.selected=2 },
         { $bad.combat[0].originRadius=0 }, { $bad.combat[1].debit=.2 }, { $bad.combat[1].pending=$false },
         { $bad.combat[1].pausedAtPress=$false }, { $bad.combat[1].pausedAtShown=$null }, { $bad.combat[0].pausedAtShown=$true },
         { $bad.combat[0].landSettlements=1 }, { $bad.combat[0].preLandPaid=0 }, { $bad.combat[1].totalPaid=3 },
@@ -3608,6 +3612,11 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     if (($result.Count -eq 0) -ne ($factor -eq 1)) {throw "factor $factor incorrectly verified"}
                 }
                 if (!$spell -and !$pilot) {
+                    # Sprint 18 (R1-F11): an untaken click's drift read a frame after its expiry (the outbound resumed) with a clean sampled hold.
+                    $late = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                    $late.untaken.drift = .1185; $late.untaken.heldTime = .0389; $late.untaken.heldDebit = .0389
+                    $lateProblems = @(Get-DirectMovementProblems $scenario $late)
+                    Assert-That ($lateProblems.Count -eq 0) "an untaken click's post-expiry drift with a clean hold failed $lateProblems"
                     foreach ($change in @({ $bad.opposite[0].request.delay=0 }, { $bad.opposite[1].confirm.delay=0 },
                         { $bad.inTime.outboundCtrl=$true }, { $bad.inTime.outboundLegs=1 }, { $bad.inTime.owner='PendingLeg' },
                         { $bad.inTime.charged+=.01 }, { $bad.inTime.height=.5 }, { $bad.late.orders=1 },
@@ -3618,7 +3627,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                         { $bad.opposite[0].handoffCount=2 }, { $bad.opposite[1].settlements=1 }, { $bad.opposite[1].readTime=0 },
                         { $bad.late.handoffFrames[2][2]=.05 }, { $bad.untaken.handoffFrames[2][4]=.05 }, { $bad.late.handoffFrames[4][6]='new#9' },
                         { $bad.untaken.handoffFrames[3][6]='new#9'; $bad.untaken.handoffFrames[4][6]='new#9' }, { $bad.inTime.handoffFrames[4][6]='outbound'; $bad.inTime.handoffFrames[3][6]='outbound' },
-                        { $bad.late.handoffFrames=@() }, { foreach ($f in $bad.untaken.handoffFrames) { $f[8]=$false } })) {
+                        { $bad.late.handoffFrames=@() }, { foreach ($f in $bad.untaken.handoffFrames) { $f[8]=$false } }, { $bad.inTime.drift=.05 }, { $bad.inTime.heldDebit=.03 })) {
                         $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
                         & $change
                         Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"
