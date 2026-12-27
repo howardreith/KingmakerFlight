@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using Kingmaker;
@@ -10,6 +11,7 @@ using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -36,6 +38,15 @@ namespace KingmakerFlight.RuntimeHarness
                 o["raw"] = string.Join(", ", u.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name
                     + (c.IsStarted ? " started" : "") + (c.IsFinished ? " finished" : "") + (c.CanStart ? " canStart" : "")).ToArray());
                 o["inGui"] = Kingmaker.Controllers.Clicks.PointerController.InGui;
+                // InGui is the EventSystem's reading of the real mouse (not the lab's scripted pointer): what it finds there.
+                if (EventSystem.current != null)
+                {
+                    Vector3 mouse = Input.mousePosition;
+                    o["mouse"] = new JArray(mouse.x, mouse.y);
+                    var hits = new List<RaycastResult>();
+                    EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = mouse }, hits);
+                    o["guiHits"] = string.Join(" | ", hits.Take(4).Select(h => UiPath(h.gameObject)).ToArray());
+                }
                 o["moving"] = u.View.IsMoving();
                 o["getUp"] = u.View.IsGetUp;
                 var path = Kingmaker.TurnBasedMode.PathVisualizer.Instance?.CurrentPathForUnit(u.View);
@@ -43,6 +54,13 @@ namespace KingmakerFlight.RuntimeHarness
             }
             catch (Exception exception) { o["error"] = exception.GetType().Name + ": " + exception.Message; }
             return o;
+        }
+
+        private static string UiPath(GameObject g)
+        {
+            string path = g == null ? "null" : g.name;
+            for (Transform t = g?.transform.parent; t != null && path.Length < 160; t = t.parent) path = t.name + "/" + path;
+            return path;
         }
 
         // Retain the actual answer, including its own request generation. Never
