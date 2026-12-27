@@ -144,7 +144,8 @@ targeted blocks; these readings change no status above.
   does not pace (no override), so the cell was not shown. From `c140415` it gives the CONTROLS climbing example.
 - Not covered by a cell: the maneuver lockout and the teleport height pin, which the same recovery step names. S17-2
   (saves) has no cells: its writer and reader trials need entries in the guarded save-trial script, left for a reviewed
-  change.
+  change. (Superseded: the teleport pin and S17-2 have cells from the final checkpoint; see
+  "The final checkpoint" below.)
 
 ## Cells without a reading (R2-F11)
 
@@ -1274,6 +1275,128 @@ the frame the preview's refresh starts) and R11-F2 (a harness reader, not blocki
   game stalled), so the request was clicked on the searching cue, held, and committed at the revised price; its validator
   records the missing shown reading. Its second attempt (`s17-r13b`) drew the allowed return 7 frames (0.31 s) after the
   input and fails only the known `inTime` rule.
+
+## The final checkpoint: S17-2, S17-3 and S17-4
+
+Harness, lab scripts and documents only after `0efc0e3`: the product's source is unchanged (DLL
+`fc1f1aa0fd1f173460823587c2d7db54d8d6af11eda7a949f63f9f8d5f43edaf` in every run below); the one test change is R12-F1's
+bounded preview wait (`745a605`). Failed and refused readings are kept. The two-attempt rule applies to each cell.
+
+### S17-2, saves (`745a605`, `4e4d697`, `1776e5c`)
+
+Writer and reader pairs through the guarded save-trial script (`scripts/runtime/FlightSaveTrials.ps1`): a writer saves
+once, at rest, at the height it records, into a manual slot it names; its reader is a fresh process that loads that slot
+cold, after its own preflight, with the writer's run ID. The record's own rules (`Get-S17SaveProblems`) judge each trial.
+
+| Scenario | What it does | Flight alone | With Call of the Wild |
+|---|---|---|---|
+| `s17-save-motion-write` | Four saves asked for while the flyer climbs (0.5 to 1.5 m), travels, descends (1.5 to 0.5 m) and lands, by the player's own commands; each refused before any slot with Flight's message; then airborne again, at rest at 0.5 m, a save accepted | pass · `20261227T051302Z` | pass · `20261227T052101Z` |
+| `s17-save-passage-write` | A planned passage under the arch ending at an unstepped height (1.448 m, 5.2 cm off the half-metre steps), at rest, saved | pass · `20261227T051400Z` | pass · `20261227T052220Z` |
+| `s17-save-passage-read` | Loaded cold: airborne out of combat at 1.448 m, the height unchanged before input, then landed on the saved floor | pass · `20261227T051522Z` | pass · `20261227T052404Z` |
+| `s17-save-teleport-write` | Dimension Door to a floor 0.663 m lower, arriving 2.0 m above it, saved | pass · `20261227T051612Z` | pass · `20261227T052516Z` |
+| `s17-save-teleport-read` | Loaded cold at 2.0 m over that floor; landed on it | pass · `20261227T051744Z` | pass · `20261227T052712Z` |
+| `s17-save-fight-write` | Turn-based mode off, a real-time fight at 1.5 m: during it the game itself does not allow saving (`IsSaveAllowed` false); the fight won, at rest, saved | pass · `20261227T051834Z` | pass · `20261227T052822Z` |
+| `s17-save-fight-read` | Loaded cold at 1.5 m out of combat; landed on the saved floor | pass · `20261227T052011Z` | pass · `20261227T053020Z` |
+
+Block `s17-s2c` (`1776e5c`), both stacks, no launch failure. Earlier readings:
+
+- `s17-s2a` (`745a605`, Flight alone): the motion writer's run `20261227T041049Z` timed out in its probes (an altitude set
+  through the API is reached at once out of combat, so nothing was in motion to refuse), and the save trial's verdict
+  then threw under strict mode after the copy was restored but before the run was released. The run was left unresolved
+  with the reservation held; native work stopped, and the owner authorised the lab's supervised recovery
+  (`-RecoverOnly`: recovered, no leak, no owner difference). The other writers were refused launch while it was held.
+  Fixed in `4e4d697` (the verdict reads every field optionally and never throws; self-tests for a trial that stopped
+  early).
+- `s17-s2b` (`4e4d697`, Flight alone): the passage, teleport and fight pairs pass (`20261227T043619Z`, `043727Z`,
+  `043811Z`, `043938Z`, `044020Z`, `044332Z`); the motion writer errored again (`20261227T043534Z`: the carrier also
+  reaches an API height at once). From `1776e5c` it climbs, descends and lands by the player's commands, which move.
+
+Not covered by a cell: a save asked for during the exit gather, during a native move Flight holds for a low passage, after
+a wing hit's drop, and between a teleport's cast and its arrival. The save refusal's rule is the same code path
+(`FlightPersistence.Capture`: any unfinished leg or move, a landing, combat, or an unverified support refuses), but
+these states were not driven. The snapshot format is unchanged (no product change).
+
+### S17-3, disabling (`1776e5c`)
+
+`s17-disable-open` gains its fourth state. Block `s17-s3s4a`: pass · `20261227T054230Z` (Flight alone), pass ·
+`20261227T054438Z` (with Call of the Wild).
+
+- Hovering, during a flight order and during a paced real-time order: as in `s17-h12` above, passing again.
+- **The teleport pin (new).** The flyer at 1.5 m aims Dimension Door at a floor point 3 m away, and the arrival height is
+  pinned at 6.22 m by Ctrl and the pointer (the game's pointer on the floor, under the ability's handler). Flight is
+  disabled: it is inactive, the flyer lands (0.1 s), nothing moves while disabled. Enabled again, Flight is active, the
+  aim has no pin, a takeoff works, and an unpinned cast arrives at the flyer's height then (0.5 m), not at the pinned
+  6.22 m.
+- **The maneuver lockout: no cell.** Disabling clears lockouts in code (`FlightPilot.Reset` calls `Lockout.Clear()`), but
+  the lockout's own precondition, "lockout taken", is a cell blocked after two attempts in this sprint, so no state
+  with a lockout could be built to disable. Its rule is tested offline only.
+
+The procedure a player follows is CONTROLS "When something looks stuck", step 3 (`1192dae`); the lab-cell sentence there
+now names the teleport pin.
+
+### S17-4, the controller (`f2d3aa98`, `e55ce48`, `026bb307`, `efbe63b3`)
+
+The Sprint 16 behaviours given with the gamepad (the game in its gamepad mode, the lab's injected Rewired reads). Cells
+run in this checkpoint, with the behaviour each covers:
+
+| Behaviour | Cell (check) | Reading |
+|---|---|---|
+| A one-press order | `s09-pad-flight-open` and `s09-pad-pilot-open` (`pad order VerticalOnly`, `MoveOnly`, `Diagonal`: one displayed approval, one native execution at the quote) | pass, both stacks (`s17-s4b`) |
+| A planned passage | `s17-pad-passage` (the pictured course through the tavern's low doorway) | pass, both stacks (`s17-s3s4a`) |
+| The teleport height equivalent | none | **not built**: CONTROLS says there is no controller equivalent in this candidate |
+| A real-time order | `s17-pad-realtime-open` (new: in real-time combat, the stick's point, 1 m up, A on the displayed price) | **blocked after two attempts**: in both attempts the real-time fight against a passive opponent ended by itself while the aim was being made (in combat at selection; the panel already said landing is free out of combat by the stick's reading), and no aim started (the flyer alone selected in attempt 2); the cause of the missing aim is not established. Out of combat, where the game also runs in real time, the pad's orders pass (`s17-pad-passage`; `s04-gamepad-open`'s takeoff) |
+| An invalid destination | `s09-pad-edges-open` (`pad cross`: a point off the floor gives no order, the edit is kept, a genuine Stop ends it); `s04-gamepad-open` (a climb beyond the movement left shown refused and refused on Confirm) | edges: those checks pass, both stacks; `s04-gamepad-open` passes, both stacks (`s17-s4e`) |
+| A required check | `s09-pad-pilot-open` (`pad order VerticalOnly`: the climb's Fly check rolled once on Confirm; `pad held failure`); `s07-pad-open` (`pad panel`, `pad same poll`) | pass, both stacks; `s07-pad-open` see below |
+| Cancellation | `s09-pad-*` (`pad cursor`: free cancel; `pad pending`; `pad forced close`; `pad fresh vertical`); `s04-gamepad-open` (Decline) | pass, both stacks |
+| Landing | `s09-pad-flight-open`, `s09-pad-pilot-open` (`pad landing`); `s09-pad-edges-open` (`pad short land`, `pad moving land`); `s09-pad-supersede-open` (`pad waiting: land`) | pass, both stacks, except `pad moving land: descent` (below) |
+
+The Sprint 7 and 9 pad cells had last run on 2026-12-16/17. In `s17-s3s4a` (`1776e5c`, attempt 1) they failed on both
+stacks on expectations older than rules 0.1.5 shipped: Wings climbs cost twice the rise (`74875ce3`), a height change
+moves on game time and settles its earned share (`795bbbbd`), a refused Land keeps the legal glide (`6ac3fbd2`), and the
+controller's native-move refusal was reworded (`be2d3b15`). `f2d3aa98` reads them with those rules (prices, the
+vertical order's own settlement, readings after the height settles, the moving refusal's budget, the moving landing's
+own settlement record; the moving landing no longer reconciles the glide's walked and residual fields, which are no
+longer the last record, and is judged by its spend against walk, earned height and landing). Attempt 2, `s17-s4b`
+(`f2d3aa98`):
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s09-pad-flight-open` | pass · `20261227T064109Z` | pass · `20261227T064314Z` |
+| `s09-pad-pilot-open` | pass · `20261227T064540Z` | pass · `20261227T064748Z` |
+| `s09-pad-edges-open` | fail · `20261227T065018Z` (failed: pad moving land) | fail · `20261227T065223Z` (failed: pad moving land) |
+| `s09-pad-supersede-open` | fail · `20261227T065448Z` (failed: pad moving refusal) | fail · `20261227T065648Z` (failed: pad moving refusal) |
+| `s07-pad-open` | fail · `20261227T065912Z` (failed: pad unseen confirm) | pass · `20261227T070106Z` |
+
+Blocked after two attempts (the corrections their readings point to are committed in `e55ce48`, not run):
+
+- `pad moving refusal`: Land refused at 5.22 and 5.25 m ("not enough movement left"); the order then went on to its
+  shown 6.0 m and point and charged its quote (4.745 m), as `6ac3fbd2`'s kept glide does. The check still expected the
+  climb to stop at Y. The behaviour shown is the shipped rule; the cell has not passed under it.
+- `pad moving land: descent`: every reading matches (landed, the landing at its shown 1.75 m price, spend within 0.01 m of
+  walk + earned height + landing), but its precondition failed: the trial began at 10.6 m left, not 12, because the setup
+  climb was still charging on game time. The ascent passes on both stacks.
+- `s07-pad-open` with Flight alone, `pad unseen confirm`: its descent, blank and refused-then-affordable cases are only
+  shown and then carried out once, as required; the takeoff case's precondition failed (1.5 s after Land the flyer, 3 m
+  up, was still landing on game time). It passes with Call of the Wild.
+
+`s17-s4d` (`026bb307`): attempt 1, both cells failed:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s17-pad-realtime-open` | fail · `20261227T071631Z` (failed: pad realtime) | fail · `20261227T071811Z` (failed: pad realtime) |
+| `s04-gamepad-open` | fail · `20261227T072019Z` (failed: gamepad combat) | fail · `20261227T072259Z` (failed: gamepad combat) |
+
+- `s17-pad-realtime-open`: the flight mode opened (Flight alone) or not (Call of the Wild), and no aim started.
+- `s04-gamepad-open`: the climb and the landing were read while still moving on game time (3.89 m of 4.0 m, then 2.68 m), and the climb's expected price was the pre-0.1.5 one (1 m of movement per metre; the plan showed 6.6 ft for 1 m). Its refused climb passed.
+
+`s17-s4e` (`efbe63b3`), attempt 2 (the flyer alone selected; the gamepad cell read with twice the rise and after the motion ends):
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s17-pad-realtime-open` | fail · `20261227T073910Z` (failed: pad realtime) | fail · `20261227T074052Z` (failed: pad realtime) |
+| `s04-gamepad-open` | pass · `20261227T074253Z` | pass · `20261227T074538Z` |
+
+`s04-gamepad-open` covers, on both stacks, the free takeoff by D-pad up and Confirm, a climb beyond the movement left shown refused and refused on Confirm, D-pad down recovering it and Confirm spending exactly its quote (twice the rise), the land button landing for its shown cost on the next turn, Decline cancelling a plan and closing the mode, and the closes forced by windows, layers, a changed flyer and disabling Flight. The real-time pad order stays uncovered by a passing cell. (`s17-s4c` stopped at its gate: the new cell did not compile; nothing was launched.)
 
 ## The private handoff (R2-F12)
 
