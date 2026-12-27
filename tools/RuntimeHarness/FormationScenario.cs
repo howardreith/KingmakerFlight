@@ -323,12 +323,15 @@ namespace KingmakerFlight.RuntimeHarness
             cell["ordersForReplacement"] = product.AimOrdersCommitted - ordersAtReplace;
             cell["legs"] = product.AimLegCount;
             // A marker still shown once all have arrived (the live order marker; null when none).
-            cell["markerLive"] = product.Optional("AimOrderMarkerLive") == null ? null : new JArray(((float[])product.Optional("AimOrderMarkerLive")).Cast<object>().ToArray());
+            // The order marker's three lines' drawn point counts come first (FlightAim's Live): any above zero is a marker left shown.
+            float[] live = (float[])product.Optional("AimOrderMarkerLive");
+            cell["markerLive"] = live == null ? null : new JArray(live.Cast<object>().ToArray());
+            cell["markerShown"] = live != null && live.Length >= 3 && live[0] + live[1] + live[2] > 0f;
             cell["probe"] = new JArray(FormationProbe.Events.Cast<object>().ToArray());
             cell["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
             bool ok = ((string)cell["selectedForReplacement"] ?? "") == spell.CharacterName && misses[0] < .5f && spellMiss < 1f && misses[2] < .5f
-                && product.AimLegCount == 0 && (int)cell["ordersForReplacement"] <= 1 && cell["markerLive"]?.Type != JTokenType.Array;
+                && product.AimLegCount == 0 && (int)cell["ordersForReplacement"] <= 1 && !(bool)cell["markerShown"];
             Check("formation replace one: a new destination for the Fly recipient alone while the group travels takes it there; the Wings flyer and the walker keep their own slots and nothing of the group's returns to it", ok, cell);
         }
 
