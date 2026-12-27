@@ -35,6 +35,9 @@ namespace KingmakerFlight.Tests
             string realTime = AimPlan.PilotCheckRefusal(climb, new PilotCheckContext { Modifier = modifier, FailedThisTurn = failed, Mode = CombatMode.RealTime });
             Assert.Contains("a failed steep climb cannot be tried again this turn", turnBased, "turn-based refusal as before");
             Assert.Contains("a failed steep climb cannot be tried again until this flyer completes a round of combat time", realTime, "real-time refusal");
+            Assert.True(!realTime.Contains("next turn"), "the real-time refusal does not promise the next turn (s18-c2 self-review)");
+            Assert.Contains("open again when this flyer's round of combat time completes", realTime, "and says when it opens");
+            Assert.Contains("steep climbs are open again next turn", turnBased, "turn-based wording unchanged");
             Assert.Null(AimPlan.PilotCheckRefusal(climb, new PilotCheckContext { Modifier = modifier, FailedThisTurn = new string[0], Mode = CombatMode.RealTime }), "no lock: allowed");
         }
 
