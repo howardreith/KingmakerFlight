@@ -457,6 +457,23 @@ namespace KingmakerFlight.Native
         /// <summary>Real-time rounds judged since load (tests).</summary>
         public static int RealTimeRounds { get; private set; }
 
+        /// <summary>
+        /// Sprint 18 (A), diagnostics: the latest lockouts a completed round cleared, "frame name: keys (cause, mode)", so the lab
+        /// can tell a round that genuinely completed during a mode switch from one counted by the switch itself.
+        /// </summary>
+        internal static readonly List<string> LockoutClears = new List<string>();
+
+        private static void CompleteRound(string unitId, string cause)
+        {
+            ICollection<string> held = Lockout.Active(unitId);
+            if (held.Count != 0)
+            {
+                LockoutClears.Add(Time.frameCount + " " + unitId + ": " + string.Join(",", held.ToArray()) + " (" + cause + ", " + FlightInput.CurrentCombatMode() + ")");
+                if (LockoutClears.Count > 12) LockoutClears.RemoveAt(0);
+            }
+            Lockout.RoundCompleted(unitId);
+        }
+
 
 
         private static void TickRealTime()
@@ -473,7 +490,7 @@ namespace KingmakerFlight.Native
             for (int i = turnRounds.Count - 1; i >= 0; i--)
             {
                 if (Time.frameCount - turnRounds[i].Value < 2) continue;
-                if (mode == CombatMode.TurnBased) Lockout.RoundCompleted(turnRounds[i].Key);
+                if (mode == CombatMode.TurnBased) CompleteRound(turnRounds[i].Key, "turn ended " + (Time.frameCount - turnRounds[i].Value) + " frames ago, still turn-based");
                 turnRounds.RemoveAt(i);
             }
             if (mode == CombatMode.OutOfCombat)
@@ -496,7 +513,7 @@ namespace KingmakerFlight.Native
                     // S17-1: a lock waiting on a grounded unit ends with its own six-second round.
                     if (Lockout.Active(unit.UniqueId).Count == 0) { groundRounds.Remove(unit.UniqueId); continue; }
                     if (!groundRounds.TryGetValue(unit.UniqueId, out RoundClock ground)) groundRounds[unit.UniqueId] = new RoundClock(now);
-                    else if (ground.Tick(now, delta, 0f, false, 0f).HasValue) { groundRounds.Remove(unit.UniqueId); Lockout.RoundCompleted(unit.UniqueId); }
+                    else if (ground.Tick(now, delta, 0f, false, 0f).HasValue) { groundRounds.Remove(unit.UniqueId); CompleteRound(unit.UniqueId, "grounded real-time round"); }
                     continue;
                 }
                 ManeuverProfile profile = FlightApi.ProfileOf(unit);
@@ -514,7 +531,7 @@ namespace KingmakerFlight.Native
                 float? completed = round.Clock.Tick(now, delta, step, unit.View?.AgentASP?.IsReallyMoving == true, unit.CurrentSpeedMps);
                 if (!completed.HasValue) continue;
                 RealTimeRounds++;
-                Lockout.RoundCompleted(unit.UniqueId);
+                CompleteRound(unit.UniqueId, "real-time round");
                 float airborne = completed.Value;
                 Settle(new EndedTurn { Unit = unit, Flight = flight, Airborne = airborne, NormalMove = FlyReadings.NormalMoveMetres(unit), AutomaticHover = profile.AutomaticHover }, true);
             }

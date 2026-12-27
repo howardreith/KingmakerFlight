@@ -395,6 +395,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>Stopping steps of interrupted walks that height changes followed (Sprint 18, A; the lab).</summary>
         public static int StoppingStepsFollowed => FlightAim.StoppingStepsFollowed;
+
+        /// <summary>The latest lockouts a completed round cleared, with the round's cause (Sprint 18, A; the lab).</summary>
+        public static string[] PilotLockoutClears => FlightPilot.LockoutClears.ToArray();
         public static string MouseGates => FlightAim.MouseGates();
         public static int QuoteCount => FlightAim.QuoteCount;
         public static double QuoteMilliseconds => FlightAim.QuoteTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

@@ -90,11 +90,12 @@ namespace KingmakerFlight.Native
             bool keepWalk = keepingWalk > 0;
             var motion = new VerticalMotion(FlightApi.Controller, body, quote, context.Source, context.Budget, speed,
                 token => FlightApi.TakeoffSpeed(unit, token));
+            // Whatever stops the moving agent here (the retired course's leg or the walk below), its stopping step follows
+            // (s18-c3: the pad's column order retired a moving leg first, so the walk read finished).
+            bool stoppedWalk = !keepWalk && unit.View?.AgentASP?.IsReallyMoving == true;
             RetireCourse(unit);
-            bool stoppedWalk = false;
             if (!keepWalk && walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
             {
-                stoppedWalk = unit.View?.AgentASP?.IsReallyMoving == true;
                 issuing++;
                 try { walk.Interrupt(false); }
                 finally { issuing--; }
