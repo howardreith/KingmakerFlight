@@ -6269,7 +6269,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'climb checks exploration:' = 1; 'climb checks setup:' = 1; 'climb checks realtime offer:' = 1; 'climb checks realtime success:' = 1
         'climb checks two selected:' = 1; 'climb checks panel:' = 1; 'climb checks realtime failure:' = 1; 'climb checks second flyer:' = 1
-        'climb checks lock to turn-based:' = 1; 'climb checks lock to real time:' = 1; 'climb checks lock to real time aimed:' = 1
+        'climb checks lock to turn-based:' = 1; 'climb checks lock to real time:' = 1; 'climb checks stale offer:' = 1; 'climb checks panel after lock:' = 1; 'climb checks lock to real time aimed:' = 1
     }
     's17-pad-realtime-open' = [ordered]@{
         'flight source:' = 1

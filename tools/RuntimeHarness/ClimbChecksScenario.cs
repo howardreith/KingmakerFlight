@@ -158,6 +158,24 @@ namespace KingmakerFlight.RuntimeHarness
                 first != null && first.Mode == "RealTime" && !first.Accepted && firstText.Contains("DC 20") && firstText.Contains("% to succeed") && firstText.Contains("Press again") && firstText.Contains("blocked")
                 && (int)offer["rolled"] == 0 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - h0) < .005f && legsBefore == 1 && (int)offer["legsAfter"] == 1 && (float)offer["movedAfterPress"] > .3f, offer);
 
+            // 1b · Codex R1-F1: walk A replaced by walk B (an ordinary click at the same height and speed) between the presses.
+            // The next press is a fresh offer (no roll) and B keeps walking; the press after that is B's own confirmation (2).
+            var stale = new JObject();
+            record["staleOffers"] = stale;
+            Game.Instance.ClickEventsController.GetHandler<Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler>().OnClick(null, Node(home + right * 6f), 0, false, false);
+            yield return Seconds(.3f);
+            var walkB = a.Commands.Move;
+            stale["walkB"] = walkB == null ? null : walkB.GetType().Name + (ReferenceEquals(walkB, oldWalk) ? " (A)" : " (B)");
+            int[] st0 = ManeuverCounts();
+            CommandOutcome afterB = Outcome(a, "ascend", stale, "pressAfterB");
+            yield return Seconds(.3f);
+            stale["rolled"] = ManeuverCounts()[0] - st0[0];
+            stale["bStillRunning"] = walkB != null && !walkB.IsFinished && ReferenceEquals(walkB, a.Commands.Move);
+            stale["height"] = product.OwnedAltitude(a);
+            Check("climb checks stale offer: after walk A is replaced by walk B between the presses, the next press offers again (no roll, no climb) and walk B keeps walking",
+                walkB != null && !ReferenceEquals(walkB, oldWalk) && afterB != null && afterB.Mode == "RealTime" && !afterB.Accepted && (afterB.Refusal ?? "").Contains("Press again")
+                && (int)stale["rolled"] == 0 && (bool)stale["bStillRunning"] && Math.Abs((product.OwnedAltitude(a) ?? -1f) - h0) < .005f, stale);
+
             // 2 · The second press within 5 s: one roll (a 20) and one timed climb.
             var success = new JObject();
             record["success"] = success;
@@ -256,6 +274,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
             failure["freshRound"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > freshFrom;
             int logBefore = CombatLines().Length;
+            int deliveredBefore = (int?)product.Optional("CombatLogDelivered") ?? 0;
             float f0 = product.OwnedAltitude(a) ?? -1f;
             Outcome(a, "ascend", failure, "offer");
             yield return Seconds(.2f);
@@ -273,12 +292,14 @@ namespace KingmakerFlight.RuntimeHarness
             failure["heightAfter"] = product.OwnedAltitude(a);
             failure["from"] = f0;
             failure["logLines"] = new JArray(newLines.Cast<object>().ToArray());
+            // Delivered to the game's own combat log (FlightCombatLog.Delivered counts lines handed to it), not only recorded.
+            failure["delivered"] = ((int?)product.Optional("CombatLogDelivered") ?? 0) - deliveredBefore;
             failure["againRolled"] = c4[0] - c3[0];
             failure["againRefusal"] = again?.Refusal;
             failure["message"] = product.PlayerMessage;
             Check("climb checks realtime failure: with a 1 the climb is not made, one combat log line says so, and a further climb key is refused without a roll",
                 c3[0] - c2[0] == 1 && c3[1] - c2[1] == 1 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - f0) < .005f
-                && newLines.Count(l => l.Contains("vertical climb")) == 1 && again != null && again.Mode == "RealTime" && !again.Accepted && (again.Refusal ?? "").Contains("a failed steep climb cannot be tried again") && c4[0] == c3[0], failure);
+                && newLines.Count(l => l.Contains("vertical climb")) == 1 && (int)failure["delivered"] >= 1 && again != null && again.Mode == "RealTime" && !again.Accepted && (again.Refusal ?? "").Contains("a failed steep climb cannot be tried again") && c4[0] == c3[0], failure);
 
             // 5 · The real-time failure carried into turn-based combat.
             var toTurn = new JObject();
@@ -400,12 +421,34 @@ namespace KingmakerFlight.RuntimeHarness
                 // Until A's own lockout is cleared by a completed round (PilotRealTimeRounds also counts B's rounds).
                 double gameStart = Game.Instance.TimeController.GameTime.TotalSeconds;
                 bool cleared = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clearsBefore;
-                for (float w = 0f; w < 30f && !cleared; w += .1f)
+                // Codex R1-F2: a climb planned on the panel while A is locked out (shown refused), confirmed in the very frame the
+                // lock is seen cleared, then again after an allowed frame.
+                var panelLock = new JObject();
+                record["panelAfterLock"] = panelLock;
+                product.DiagnosticPanel = true;
+                panelLock["planned"] = !cleared && product.PanelPress("higher");
+                for (float w = 0f; w < 30f && !cleared; w += Time.unscaledDeltaTime)
                 {
-                    Game.Instance.IsPaused = false;
-                    yield return SecondsRealtime(.1f);
+                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    yield return null;
                     cleared = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clearsBefore;
                 }
+                int[] pl0 = ManeuverCounts();
+                float plFrom = product.OwnedAltitude(a) ?? -1f;
+                panelLock["firstConfirm"] = cleared && product.PanelPress("confirm");
+                panelLock["firstMessage"] = product.PlayerMessage;
+                panelLock["rolledFirst"] = ManeuverCounts()[0] - pl0[0];
+                yield return Seconds(.4f);
+                ForcedDice.Queue(20);
+                panelLock["secondConfirm"] = product.PanelPress("confirm");
+                yield return Seconds(2.5f);
+                panelLock["rolledSecond"] = ManeuverCounts()[0] - pl0[0] - (int)panelLock["rolledFirst"];
+                panelLock["from"] = plFrom;
+                panelLock["height"] = product.OwnedAltitude(a);
+                product.DiagnosticPanel = false;
+                Check("climb checks panel after lock: a climb planned on the panel during the lockout and confirmed in the frame the lock clears is not rolled (it was shown refused); a confirmation after an allowed frame rolls it once and climbs",
+                    (bool)panelLock["planned"] && (int)panelLock["rolledFirst"] == 0 && (int)panelLock["rolledSecond"] == 1 && (product.OwnedAltitude(a) ?? 0f) > plFrom + .9f, panelLock);
+                yield return HoldAt(a, 1.6f, panelLock);
                 toReal["roundCompleted"] = cleared && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsBefore;
                 toReal["clearsAtRetry"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
                 toReal["gameSecondsToRound"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameStart;
