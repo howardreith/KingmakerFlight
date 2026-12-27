@@ -707,9 +707,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s15-formation")
+            if (scenario == "s15-formation" || scenario == "s18-formation")
             {
-                yield return DirectFormation(flyer, ally);
+                yield return DirectFormation(flyer, ally, scenario == "s18-formation");
                 yield break;
             }
 

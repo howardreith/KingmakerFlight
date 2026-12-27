@@ -4142,7 +4142,17 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 $seconds = Read-FlightNumber $r 'seconds'
                 $column = $i -eq 1
                 $expected = if ($column) { 3.47 } else { 2.47 }
-                if ($r.action -cne @('reverse','column','stop')[$i] -or $seconds -lt .2 -or $seconds -gt .3 -or
+                # Sprint 18 (B): first green after the route window's 0.15 s dwell and by 0.3 s, while the old order still ran with at
+                # least 1 m to go and the flyer moving; the continued movement (0.5 m) is read at the separate 0.4-0.5 s observation.
+                $green = Get-RawProperty $r 'firstGreen'
+                $greenShown = Get-RawProperty $green 'shown'
+                $greenActive = Get-RawProperty $green 'oldActive'
+                $greenMoving = Get-RawProperty $green 'moving'
+                $observed = Read-FlightNumber $r 'observedAt'
+                if ($null -eq $green -or $greenShown -isnot [bool] -or !$greenShown -or $greenActive -isnot [bool] -or !$greenActive -or
+                    $greenMoving -isnot [bool] -or !$greenMoving -or [math]::Abs((Read-FlightNumber $green 'seconds') - $seconds) -gt .001 -or
+                    (Read-FlightNumber $green 'oldMiss') -lt 1 -or $observed -lt .4 -or $observed -gt .5) { throw "bad moving stick first green $i" }
+                if ($r.action -cne @('reverse','column','stop')[$i] -or $seconds -lt .15 -or $seconds -gt .3 -or
                     (Read-FlightNumber $r 'sweep') -ne 0 -or (Read-FlightNumber $r 'requests') -ne [int](!$column) -or
                     (Read-FlightNumber $r 'advance') -le .5 -or (Read-FlightNumber $r 'oldMiss') -lt 1 -or
                     $r.owner -cne 'PendingLeg' -or (Read-FlightNumber $r 'movement') -le .5 -or
@@ -4381,6 +4391,12 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $paid = Read-FlightNumber $back 'charged'
             $fees = Read-FlightNumber $back 'returnFees'
             $walk = Read-FlightNumber $back 'returnWalk'
+            # Q4 (b) checked here, not taken from the product (Sprint 18, D1): a finite positive speed, the one the order's flight
+            # is charged at, gives the allowance max(0.10 m, 0.05 s x speed); the recorded allowance must be that value.
+            $speed = Read-FlightNumber $back 'speed'
+            if ($speed -le 0 -or [math]::Abs($speed - (Read-FlightNumber $back 'orderSpeed')) -gt .001) { throw 'combat reversal speed is not the order''s' }
+            $allowance = [math]::Max(.10, .05 * $speed)
+            if ([math]::Abs((Read-FlightNumber $back 'stopAllowance') - $allowance) -gt .001) { throw 'combat reversal allowance is not Q4 (b) at the order''s speed' }
             if ((Read-FlightNumber $back 'outbound') -lt 1 -or (Read-FlightNumber $back 'shortOfOld') -lt 1 -or
                 (Read-FlightNumber $back.request 'delay') -lt 1 -or (Read-FlightNumber $back.request 'advance') -le .001 -or
                 (Read-FlightNumber $back.confirm 'delay') -lt 1 -or (Read-FlightNumber $back.confirm 'advance') -gt .001 -or
@@ -4392,7 +4408,7 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 (Read-FlightNumber $back 'dc') -ne (21 * [int]$pilot - 1) -or
                 [math]::Abs($fees - 3.048 * [int]$pilot) -gt .001 -or $walk -lt 1 -or
                 # Q4 (b): the paid-not-above-quote term widened by the recorded ProgressCharge.StoppingAllowance only.
-                [math]::Abs($paid - $walk - $fees) -gt .01 -or (Read-FlightNumber $back 'stopAllowance') -le 0 -or $paid -gt $offer + (Read-FlightNumber $back 'stopAllowance') + .001 -or $offer - $paid -ge .2 -or
+                [math]::Abs($paid - $walk - $fees) -gt .01 -or $paid -gt $offer + $allowance + .001 -or $offer - $paid -ge .2 -or
                 (Read-FlightNumber $back 'beforeConfirm') -ne 1 -or (Read-FlightNumber $back 'orders') -ne 2 -or
                 (Read-FlightNumber $back 'miss') -ge .5 -or (Read-FlightNumber $back 'bytes') -le 0) { throw 'unverified combat reversal' }
             $landing = if ($spell) { 2 } else { 4 }
@@ -6093,6 +6109,12 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly controls setup:' = 1; 'direct turn setup:' = 1; 'direct turn price:' = 3; 'direct turn take:' = 1
+    }
+    's18-formation-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fly controls setup:' = 1; 'formation setup:' = 1
+        'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1
     }
     's15-formation-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

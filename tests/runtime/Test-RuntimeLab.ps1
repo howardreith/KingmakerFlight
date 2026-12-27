@@ -3270,7 +3270,8 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         }
     Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
     Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
-        [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=.25
+        [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=.17
+            firstGreen=[pscustomobject]@{seconds=.17;shown=$true;oldActive=$true;moving=$true;oldMiss=4.5;advance=.4;requests=@(1,0,1)[$_]};observedAt=.45
             sweep=0;requests=@(1,0,1)[$_];advance=.75;oldMiss=4;owner='PendingLeg';movement=2;orders=@(2,2,1)[$_]
             target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=0;markDrift=0;miss=@(.1,.75,4)[$_]
             reply=[pscustomobject]@{delay=1;advance=.05}} })
@@ -3290,6 +3291,9 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         { $bad.opposite[0].approved=1 }, { $bad.opposite[1].partial=0 }, { $bad.opposite[1].sameFlight=$false },
         { $bad.on.redirects[0].requests=0 }, { $bad.on.redirects[0].reply.delay=0 }, { $bad.on.redirects[1].column=.6 },
         { $bad.on.redirects[1].oldActive=$false }, { $bad.on.redirects[2].orders=2 }, { $bad.on.redirects[0].markDrift=.6 },
+        { $bad.on.redirects[0].seconds=.1; $bad.on.redirects[0].firstGreen.seconds=.1 }, { $bad.on.redirects[0].firstGreen.moving=$false },
+        { $bad.on.redirects[2].firstGreen.oldMiss=.3 }, { $bad.on.redirects[0].firstGreen.oldActive=$false }, { $bad.on.redirects[1].firstGreen=$null },
+        { $bad.on.redirects[0].observedAt=1.2 }, { $bad.on.redirects[0].advance=.4 }, { $bad.on.redirects[0].firstGreen.seconds=.25 },
         { $bad.combat[0].originRadius=0 }, { $bad.combat[1].debit=.2 }, { $bad.combat[1].pending=$false },
         { $bad.combat[0].landSettlements=1 }, { $bad.combat[0].preLandPaid=0 }, { $bad.combat[1].totalPaid=3 },
             { $bad.on.upLand.press.height=3.1 }, { $bad.on.downLand.released=$false }, { $bad.on.upLand.shown.frame=8 },
@@ -3485,7 +3489,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true
                     outbound=2; shortOfOld=3.95; first=(4+$fees); approved=(4.05+$fees); charged=(4+$fees); returnFees=$fees; returnWalk=4
                     request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
-                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345;stopAllowance=.1
+                    drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
+                    speed=3.048;orderSpeed=3.048;stopAllowance=.1524
                 })
                 if (!$spell -and !$pilot) {
                     Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
@@ -3566,6 +3571,21 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 $over.reverse.charged += .08
                 $overProblems = @(Get-DirectMovementProblems $scenario $over)
                 Assert-That ($overProblems.Count -eq 0) "a reversal 0.08 m over its quote within the 0.1 m stopping allowance failed $overProblems"
+                # Sprint 18 (D1): the allowance is derived from the order's speed (3.048 m/s: 0.1524 m). A 4.20 m return on a 4.05 m
+                # quote is within it; the pilot-off sample charged 4.45 m with a reported 0.41 m allowance is not, nor an inflated
+                # allowance whose spend happens to fit, nor a missing, invalid or foreign speed.
+                $fit = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                $fit.reverse.returnWalk = 4.20
+                $fit.reverse.charged = 4.20 + $fees
+                $fitProblems = @(Get-DirectMovementProblems $scenario $fit)
+                Assert-That ($fitProblems.Count -eq 0) "a 4.20 m return on a 4.05 m quote within the derived 0.1524 m allowance failed $fitProblems"
+                foreach ($change in @({ $q4.reverse.returnWalk=4.45; $q4.reverse.charged=4.45+$fees; $q4.reverse.stopAllowance=.41 },
+                    { $q4.reverse.stopAllowance=.41 }, { $q4.reverse.speed=$null }, { $q4.reverse.orderSpeed=$null }, { $q4.reverse.speed=0 },
+                    { $q4.reverse.speed='NaN' }, { $q4.reverse.orderSpeed=6.096 }, { $q4.reverse.stopAllowance=.1 })) {
+                    $q4 = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                    & $change
+                    Assert-That (@(Get-DirectMovementProblems $scenario $q4).Count -gt 0) "Q4 (b) accepted $change"
+                }
                 # Corrupt every corresponding balance coherently, including the overlap frame.
                 foreach ($factor in 0,1,2) {
                     $bad = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
@@ -3611,7 +3631,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { if (!$spell) { $bad.low.left+=.2 } else { $bad.moving.budget.end=$null } },
                     { if (!$spell) { $bad.low.external=.2 } else { $bad.moving.budget.swap.turn++ } },
                     { if (!$spell) { $bad.low.path[1].height=.2 } else { $bad.moving.budget.end.speed++ } },
-                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.2; $bad.reverse.charged+=.2 }, { $bad.reverse.stopAllowance=0 },
+                    { $bad.reverse.approved=$bad.reverse.first }, { $bad.reverse.returnWalk+=.25; $bad.reverse.charged+=.25 }, { $bad.reverse.stopAllowance=0 },
                     { $bad.moving.first = 0 }, { $bad.moving.exact=$false }, { $bad.moving.handoff=4.5 },
                     { $bad.moving.verticalPaid=6 }, { $bad.moving.settlements=2 }, { $bad.moving.redirectRolls=2 },
                     { $bad.moving.budget.end.balance=5.5 }, { $bad.moving.budget.end.balance=4.4 },

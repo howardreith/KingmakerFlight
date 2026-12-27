@@ -73,14 +73,26 @@ namespace KingmakerFlight.RuntimeHarness
                 var at = GroundOf(a);
                 var floor = product.AimGround;
                 // Up to 1.5 s for the preview while the old order runs (0.24 s was a handful of frames at the lab's frame rate).
+                // Sprint 18 (B): first green is recorded as it happens (its time, how far the flyer had gone, whether the old order
+                // still ran and how far it still had to go); the cell then looks again at a controlled 0.45 s after release, where
+                // continued movement is shown independently, before the press.
                 float still = Time.unscaledTime;
                 while (Time.unscaledTime - still < 1.5f && !(product.AimPreviewDrawn && product.AimAllowed)) yield return null;
+                var green = new JObject
+                {
+                    ["seconds"] = Time.unscaledTime - still, ["shown"] = product.AimPreviewDrawn && product.AimAllowed, ["frame"] = Time.frameCount,
+                    ["advance"] = (GroundOf(a) - at).To2D().magnitude, ["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move),
+                    ["oldMiss"] = PadDistance(a, oldMark), ["moving"] = a.View?.AgentASP?.IsReallyMoving == true, ["requests"] = product.AimPreviewRequests - previews,
+                };
+                row["firstGreen"] = green;
+                while (Time.unscaledTime - still < .45f) yield return null;
                 yield return new WaitForEndOfFrame();
-                row["seconds"] = Time.unscaledTime - still;
+                row["observedAt"] = Time.unscaledTime - still;
+                row["seconds"] = (float)green["seconds"];
                 row["advance"] = (GroundOf(a) - at).To2D().magnitude;
                 row["requests"] = product.AimPreviewRequests - previews;
-                row["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
-                row["displayed"] = product.AimPreviewDrawn && product.AimAllowed;
+                row["oldActive"] = (bool)green["oldActive"] && old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
+                row["displayed"] = (bool)green["shown"] && product.AimPreviewDrawn && product.AimAllowed;
                 row["target"] = product.AimTarget;
                 // Pro review R22 probe: what holds the pad's preview back while the earlier order runs.
                 row["legsAtStill"] = product.AimLegCount;
@@ -89,6 +101,8 @@ namespace KingmakerFlight.RuntimeHarness
                 row["commandsAtStill"] = new JArray(a.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c.IsFinished ? "(done)" : "")
                     + (c is UnitMoveTo m ? (m.CreatedByPlayer ? " player" : " game") : "")).Cast<object>().ToArray());
                 row["traceAtStill"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
+                // Sprint 18 (B): the walk's ticks in order up to now (what the continuity check saw, frame by frame).
+                row["walkTicksAtStill"] = new JArray(((string[])product.Optional("WalkTickLog") ?? new string[0]).Cast<object>().ToArray());
                 row["oldMiss"] = PadDistance(a, oldMark);
                 ReadOrderOrigin(a, row);
                 if (action == "column") yield return VirtualPad.Press(PadOk);

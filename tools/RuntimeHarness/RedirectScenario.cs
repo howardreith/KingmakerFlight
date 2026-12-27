@@ -418,6 +418,8 @@ namespace KingmakerFlight.RuntimeHarness
             // Q4 (b), the owner's decision of 2026-12-26: the stopping overrun the verdict allows on arrival, from the product's own
             // rule (ProgressCharge.StoppingAllowance at this order's speed), recorded with the charge.
             row["speed"] = speed;
+            // Sprint 18 (D1): the speed the flight's movement is charged at, beside the game's speed the charge was read with.
+            row["orderSpeed"] = product.FlightSpeedOf(a);
             row["stopAllowance"] = (float)product.Assembly.GetType("KingmakerFlight.Core.ProgressCharge", true).GetMethod("StoppingAllowance").Invoke(null, new object[] { speed });
             row["sameTurn"] = ReferenceEquals(CurrentTurn, turn) && turn.Unit == a;
             row["trace"] = new JArray(product.AimTrace);

@@ -17,7 +17,7 @@ namespace KingmakerFlight.RuntimeHarness
     {
         // A real level-five cast, an activated Wings source, and the caster walking.
         // Selection and resolved clicks are injected. No claim about hardware arbitration.
-        private IEnumerator DirectFormation(UnitEntityData spell, UnitEntityData wings)
+        private IEnumerator DirectFormation(UnitEntityData spell, UnitEntityData wings, bool diagnose = false)
         {
             var record = new JObject { ["input"] = "selection manager, injected cursor, native ground handler" };
             stages.Add(new JObject { ["label"] = "formation", ["record"] = record });
@@ -62,9 +62,19 @@ namespace KingmakerFlight.RuntimeHarness
             var home = GroundOf(wings);
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
             var selection = Game.Instance.UI.SelectionManager;
-            foreach (bool enabled in new[] { false, true })
+            // Sprint 18 (C), `s18-formation-open`: the same redirect with the selection held as well as swapped to the walker,
+            // each member's interruptions probed (walker included) with the cutscene lock and the cutscenes playing.
+            if (diagnose)
             {
-                string name = enabled ? "on" : "off";
+                record["probe"] = FormationProbe.Install(harmony);
+                FormationProbe.Watched = group;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("formationProbe", () => FormationProbe.Uninstall(harmony)));
+            }
+            foreach (string name in diagnose ? new[] { "off", "off-held", "on", "on-held" } : new[] { "off", "on" })
+            {
+                bool enabled = name.StartsWith("on", StringComparison.Ordinal);
+                bool swap = !name.EndsWith("-held", StringComparison.Ordinal);
+                FormationProbe.Events.Clear();
                 var cell = new JObject();
                 record[name] = cell;
                 product.SetDestinationControls(enabled);
@@ -159,7 +169,10 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["sentTo"] = new JArray(group.Select(u => u.Commands.Move == null ? null : new JArray(u.Commands.Move.Target.x, u.Commands.Move.Target.z)).Cast<object>().ToArray());
                 cell["expected"] = new JArray(expected.Select(e => new JArray(e.x, e.z)).Cast<object>().ToArray());
                 input.Ctrl = false;
-                Select(walker);
+                if (swap) Select(walker);
+                cell["swapped"] = swap;
+                cell["selectedAfterSwap"] = FormationProbe.Selected();
+                cell["sceneAtSwap"] = FormationProbe.Scene();
                 // Until the group has arrived (its legs over and nobody moving), at least 1 s of game time, at most 25 s.
                 double redirectAt = Game.Instance.TimeController.GameTime.TotalSeconds;
                 yield return clip.Record(25f, 1, () => Game.Instance.TimeController.GameTime.TotalSeconds - redirectAt >= 1.0 && product.AimLegCount == 0
@@ -179,13 +192,20 @@ namespace KingmakerFlight.RuntimeHarness
                 // R38 (s17-m 20261224T180939Z): both legs were cancelled "stopped" at one frame after the selection swap; the
                 // interrupt that cancelled them, with its caller, is in the command log.
                 cell["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
+                if (diagnose)
+                {
+                    cell["probe"] = new JArray(FormationProbe.Events.Cast<object>().ToArray());
+                    cell["sceneAtEnd"] = FormationProbe.Scene();
+                    cell["moves"] = new JArray(group.Select(u => u.Commands.Move == null ? "none" : u.Commands.Move.GetType().Name
+                        + (u.Commands.Move.IsFinished ? "(done)" : "")).Cast<object>().ToArray());
+                }
                 bool ok = setup && frozen && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
                     && (int)cell["orders"] == 4 && product.AimLegCount == 0 && misses.All(m => m < .5f)
                     && ReachedStep(wings, 2.65f) && ReachedStep(spell, 2.65f) && walker.FlyHeight == 0f
                     && !product.OwnedAltitude(walker).HasValue && product.SourcedFlightOf(wings) == wingSource
                     && product.SourcedFlightOf(spell) == spellSource && (long)cell["bytes"] > 0 && clip.Failure == null;
-                Check("formation " + name + ": level travel then airborne redirect and native ground slots after selection swap", ok, cell);
+                Check("formation " + name + ": level travel then airborne redirect and native ground slots " + (swap ? "after selection swap" : "with the selection held"), ok, cell);
                 evidence.WriteJson("formation-" + name, cell);
                 Select(wings);
                 selection.SelectUnit(spell.View, false, true, false);
@@ -193,7 +213,7 @@ namespace KingmakerFlight.RuntimeHarness
                 selection.Stop();
                 yield return Seconds(.3f);
             }
-            yield return FormationTake(group, input, record);
+            if (!diagnose) yield return FormationTake(group, input, record);
         }
 
         private static Vector3[] ExpectedFormation(UnitEntityData[] group, Vector3 anchor)
