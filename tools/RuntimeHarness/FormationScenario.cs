@@ -317,7 +317,9 @@ namespace KingmakerFlight.RuntimeHarness
             selection.SelectUnit(walker.View, false, true, false);
             yield return Seconds(.5f);
             cell["selectedForGroup"] = FormationProbe.Selected();
-            var point = Node(home + side * 6f);
+            // From where stop one left the group (home + side x 6), back home: s18-r2b sent both trials to the same point, so
+            // the Fly recipient had nowhere to travel. The replacement point is 4 m on and 2 m aside, clear of the trigger.
+            var point = Node(home);
             var expected = ExpectedFormation(group, point);
             FormationProbe.Events.Clear();
             int orders = product.AimOrdersCommitted;
@@ -327,7 +329,7 @@ namespace KingmakerFlight.RuntimeHarness
             Select(spell);
             yield return Frames(2);
             cell["selectedForReplacement"] = FormationProbe.Selected();
-            var other = Node(home + side * 6f + dir * 4f);
+            var other = Node(home + dir * 4f + side * 2f);
             int ordersAtReplace = product.AimOrdersCommitted;
             handler.OnClick(null, other, 0, false, false);
             yield return Frames(3);
