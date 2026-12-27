@@ -306,6 +306,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(2);
             row["oldActive"] = old != null && ReferenceEquals(old, a.Commands.Move) && !old.IsFinished;
             row["approved"] = product.AimCostMetres;
+            // Sprint 18 (R1-F9): the order's terms as approved (speed|source|flight|turn), read with the approved price.
+            row["approvedTerms"] = product.OrderTermsOf(a);
             row["dc"] = product.AimPilotParts?[5] ?? -1;
             row["revised"] = product.AimAllowed && product.AimPreviewDrawn;
             row["earlyRolls"] = product.PilotCheckCounts[0] - rolls;
@@ -354,9 +356,14 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
             // Codex round 3 (R2-F7): a pending click that already committed (the same or a better price) is not clicked again.
+            // R1-F11: every frame from just before the confirming click (the hold) through the decision and the movement after it.
+            HandoffSampler.Pending = () => product.AimCommitPending;
+            HandoffSampler.Begin(a, turn, old, home, far, balance, moved, speed);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("handoffSampler", () => HandoffSampler.Stop()));
             if (sample == "pending" && (int)row["beforeConfirm"] >= 1) confirm["skipped"] = "the first click committed the order";
             else yield return DelayedAnswer(a, () => handler.OnClick(null, home, 0, false, false), confirm,
                 timeout ? (Action)LongFrame : null, sample == "untaken");
+            HandoffSampler.Phase = "decided";
             row["drift"] = (GroundOf(a) - at).To2D().magnitude;
             row["heldTime"] = turn.TimeMoved - moved;
             row["heldDebit"] = balance - turn.GetRemainingTime();
@@ -387,18 +394,7 @@ namespace KingmakerFlight.RuntimeHarness
             var firstMoves = new JArray();
             row["firstMovesAfterHandoff"] = firstMoves;
             Vector3 handoffAt = GroundOf(a);
-            // Sprint 18 (D2): every frame of the first 0.6 s after the handoff: [frame, game seconds since the handoff, metres
-            // along the outbound heading from the handoff point (+ outward), distance from home, metres charged since approval,
-            // turn movement seconds since approval, the moving command ("outbound", "new#id" or "none"), the agent moving, the
-            // agent's velocity in m/s]. The outward step and the return's progress are then separable.
-            var stamps = new JArray();
-            row["handoffFrames"] = stamps;
-            Vector3 outward = far - home;
-            outward.y = 0f;
-            outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : Vector3.forward;
-            FieldInfo velocityField = a.View?.AgentASP?.GetType().GetField("m_Velocity", BindingFlags.Instance | BindingFlags.NonPublic);
-            double handoffGame = Game.Instance.TimeController.GameTime.TotalSeconds;
-            float stampUntil = Time.realtimeSinceStartup + .6f;
+
             while (Time.realtimeSinceStartup < limit && (product.AimCommitPending || product.AimLegCount > 0
                 || (timeout && old != null && !old.IsFinished)))
             {
@@ -411,20 +407,11 @@ namespace KingmakerFlight.RuntimeHarness
                             + (ReferenceEquals(move, old) ? " (the outbound)" : "")),
                         ["legs"] = product.AimLegCount, ["charged"] = Math.Round((balance - turn.GetRemainingTime()) * speed, 3) });
                 }
-                if (Time.realtimeSinceStartup < stampUntil)
-                {
-                    var move = a.Commands.Move;
-                    object velocity = velocityField?.GetValue(a.View.AgentASP);
-                    Vector3 off = GroundOf(a) - handoffAt;
-                    stamps.Add(new JArray(Time.frameCount, Math.Round(Game.Instance.TimeController.GameTime.TotalSeconds - handoffGame, 4),
-                        Math.Round(Vector3.Dot(new Vector3(off.x, 0f, off.z), outward), 4), Math.Round((GroundOf(a) - home).To2D().magnitude, 4),
-                        Math.Round((balance - turn.GetRemainingTime()) * speed, 4), Math.Round(turn.TimeMoved - moved, 4),
-                        move == null ? "none" : ReferenceEquals(move, old) ? "outbound" : "new#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(move),
-                        a.View?.AgentASP?.IsReallyMoving == true, velocity is Vector2 v ? Math.Round(v.magnitude, 4) : -1.0));
-                    yield return null;
-                }
-                else yield return clip.Record(.12f);
+                yield return clip.Record(.12f);
             }
+            // R1-F11: the sampled frames from before the hold to the end of the return (HandoffSampler's columns).
+            row["handoffFrames"] = HandoffSampler.Stop();
+            row["nativeWalksStopped"] = (int?)product.Optional("NativeWalksStoppedAtHandoff");
             row["settlementAfterReturn"] = (string)product.Optional("LastSettlement");
             row["balanceAfterReturn"] = turn.GetRemainingTime() * speed;
             row["commandEventsAfterReturn"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
@@ -444,6 +431,14 @@ namespace KingmakerFlight.RuntimeHarness
             row["speed"] = speed;
             // Sprint 18 (D1): the speed the flight's movement is charged at, beside the game's speed the charge was read with.
             row["orderSpeed"] = product.FlightSpeedOf(a);
+            // R1-F9: the speed the flyer actually moved at, from the handoff frames after the turn (frame 5 on): the distance
+            // home it closed over the turn movement seconds it was charged for, independent of any speed reading.
+            row["observedSpeed"] = -1f;
+            if (row["handoffFrames"] is JArray hf && hf.Count >= 10)
+            {
+                double d0 = (double)hf[4][3], d1 = (double)hf[hf.Count - 1][3], t0 = (double)hf[4][5], t1 = (double)hf[hf.Count - 1][5];
+                if (t1 - t0 > .05) row["observedSpeed"] = (float)((d0 - d1) / (t1 - t0));
+            }
             row["stopAllowance"] = (float)product.Assembly.GetType("KingmakerFlight.Core.ProgressCharge", true).GetMethod("StoppingAllowance").Invoke(null, new object[] { speed });
             row["sameTurn"] = ReferenceEquals(CurrentTurn, turn) && turn.Unit == a;
             row["trace"] = new JArray(product.AimTrace);

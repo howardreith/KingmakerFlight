@@ -4178,6 +4178,13 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $expected = $i -eq 1 -or $flag -notin @('paused','pending')
                     if ($value -isnot [bool] -or $value -ne $expected) { throw "bad combat pad $flag" }
                 }
+                # Sprint 18 (R1-F7): the game's own pause state at the shown frame and at the press, not only the request. A
+                # requested pause the game did not hold is a failed setup, reported apart from movement under a held pause.
+                foreach ($key in 'pausedAtShown','pausedAtPress') {
+                    $observed = Get-RawProperty $r $key
+                    if ($observed -isnot [bool]) { throw "combat pad $key missing" }
+                    if ($observed -ne ($i -eq 1)) { throw $(if ($i -eq 1) { "combat pad pause not held by the game ($key)" } else { "combat pad paused unexpectedly ($key)" }) }
+                }
                 $shown = Read-FlightNumber $r 'shown'
                 $top = Read-FlightNumber $r 'top'
                 $press = Read-FlightNumber $r 'press'
@@ -4356,6 +4363,27 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                         $value = Get-RawProperty $r $flag
                         if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "native outbound $name missing $flag" }
                     }
+                    # Sprint 18 (R1-F11): the sampled frames from before the hold. While the product's confirmation is pending
+                    # the flyer neither moves nor is charged; a late or untaken click then resumes the very outbound command
+                    # (no other command ever runs), and an in-time one moves under the new order.
+                    $frames = Get-SpellArray $r 'handoffFrames'
+                    if ($null -eq $frames -or $frames.Count -lt 3) { throw "native outbound $name handoff frames missing" }
+                    $pendingRows = @($frames | Where-Object { $_[8] -eq $true })
+                    if ($pendingRows.Count -lt 1) { throw "native outbound $name never pending" }
+                    for ($k = 1; $k -lt $pendingRows.Count; $k++) {
+                        if ([math]::Abs([double]$pendingRows[$k][2] - [double]$pendingRows[0][2]) -gt .001 -or
+                            [math]::Abs([double]$pendingRows[$k][4] - [double]$pendingRows[0][4]) -gt .001) { throw "native outbound $name moved or was charged while held" }
+                    }
+                    $lastPending = [array]::IndexOf($frames, $pendingRows[-1])
+                    $resumed = $null
+                    for ($k = $lastPending + 1; $k -lt $frames.Count; $k++) {
+                        if ([math]::Abs([double]$frames[$k][2] - [double]$pendingRows[-1][2]) -gt .005) { $resumed = $frames[$k]; break }
+                    }
+                    if ($null -eq $resumed) { throw "native outbound $name never moved after its hold" }
+                    if ($expired -and ([string]$resumed[6] -cne 'outbound' -or @($frames | Where-Object { ([string]$_[6]).StartsWith('new#') }).Count -ne 0)) {
+                        throw "expired $name resumed another command"
+                    }
+                    if (!$expired -and -not ([string]$resumed[6]).StartsWith('new#')) { throw "in-time $name moved under the old command after its hold" }
                     $walk = Read-FlightNumber $r 'returnWalk'
                     $paid = Read-FlightNumber $r 'charged'
                     $price = Read-FlightNumber $r 'approved'
@@ -4396,11 +4424,19 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $paid = Read-FlightNumber $back 'charged'
             $fees = Read-FlightNumber $back 'returnFees'
             $walk = Read-FlightNumber $back 'returnWalk'
-            # Q4 (b) checked here, not taken from the product (Sprint 18, D1): a finite positive speed, the one the order's flight
-            # is charged at, gives the allowance max(0.10 m, 0.05 s x speed); the recorded allowance must be that value.
+            # Q4 (b) checked here, not taken from the product (Sprint 18, D1, R1-F9): the speed the order was approved at (its
+            # terms at the approval), finite and positive, equal to the speed its charge was read with and to the flight speed
+            # after it, and within 5% of the speed the flyer was observed to move at, gives the allowance max(0.10 m, 0.05 s x
+            # speed); the recorded allowance must be that value.
+            $terms = [string](Get-RawProperty $back 'approvedTerms')
+            $approvedSpeed = 0.0
+            if (-not $terms -or -not [double]::TryParse(($terms -split '\|')[0], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $approvedSpeed) -or
+                [double]::IsNaN($approvedSpeed) -or [double]::IsInfinity($approvedSpeed) -or $approvedSpeed -le 0) { throw 'combat reversal approved speed missing' }
             $speed = Read-FlightNumber $back 'speed'
-            if ($speed -le 0 -or [math]::Abs($speed - (Read-FlightNumber $back 'orderSpeed')) -gt .001) { throw 'combat reversal speed is not the order''s' }
-            $allowance = [math]::Max(.10, .05 * $speed)
+            $observedSpeed = Read-FlightNumber $back 'observedSpeed'
+            if ([math]::Abs($speed - $approvedSpeed) -gt .001 -or [math]::Abs((Read-FlightNumber $back 'orderSpeed') - $approvedSpeed) -gt .001 -or
+                $observedSpeed -le 0 -or [math]::Abs($observedSpeed - $approvedSpeed) -gt .05 * $approvedSpeed) { throw 'combat reversal speed is not the approved order''s' }
+            $allowance = [math]::Max(.10, .05 * $approvedSpeed)
             if ([math]::Abs((Read-FlightNumber $back 'stopAllowance') - $allowance) -gt .001) { throw 'combat reversal allowance is not Q4 (b) at the order''s speed' }
             if ((Read-FlightNumber $back 'outbound') -lt 1 -or (Read-FlightNumber $back 'shortOfOld') -lt 1 -or
                 (Read-FlightNumber $back.request 'delay') -lt 1 -or (Read-FlightNumber $back.request 'advance') -le .001 -or

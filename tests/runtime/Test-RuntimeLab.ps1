@@ -3278,7 +3278,7 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
     Add-Member -InputObject $record -NotePropertyName combat -NotePropertyValue @(0,1 | ForEach-Object {
         $at = @(2.5,1.5)[$_]
         [pscustomobject]@{turn=($_+2);launch=$true;key=$true;allowed=$true;next=$true;sameTurn=$true;released=$true
-            paused=[bool]$_;pending=[bool]$_;owner='RiseOrDescent';originRadius=20;offset=0;column=0;movement=0
+            paused=[bool]$_;pending=[bool]$_;pausedAtShown=[bool]$_;pausedAtPress=[bool]$_;owner='RiseOrDescent';originRadius=20;offset=0;column=0;movement=0
             start=.5;shown=1;press=@(1.05,1)[$_];top=2;target=2;drift=0;debit=0;spent=3;orders=1;settlements=2;rolls=0;path=(Pad-Samples 1.5 2)
             direction=@('up','down')[$_];shownLand=[pscustomobject]@{frame=10;height=$at};pressLand=[pscustomobject]@{frame=11;height=$at;game=10}
             preLandPaid=@(1,.5)[$_];totalPaid=@(3.5,2)[$_];landSettlements=2;end=[pscustomobject]@{height=0;game=11;frame=12};landing=(Pad-Samples 1 0)}
@@ -3297,6 +3297,7 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         { $bad.on.redirects[2].firstGreen.oldMiss=.3 }, { $bad.on.redirects[0].firstGreen.oldActive=$false }, { $bad.on.redirects[1].firstGreen=$null },
         { $bad.on.redirects[0].observedAt=1.2 }, { $bad.on.redirects[0].advance=.4 }, { $bad.on.redirects[0].firstGreen.seconds=.25 },
         { $bad.combat[0].originRadius=0 }, { $bad.combat[1].debit=.2 }, { $bad.combat[1].pending=$false },
+        { $bad.combat[1].pausedAtPress=$false }, { $bad.combat[1].pausedAtShown=$null }, { $bad.combat[0].pausedAtShown=$true },
         { $bad.combat[0].landSettlements=1 }, { $bad.combat[0].preLandPaid=0 }, { $bad.combat[1].totalPaid=3 },
             { $bad.on.upLand.press.height=3.1 }, { $bad.on.downLand.released=$false }, { $bad.on.upLand.shown.frame=8 },
         { $bad.on.target=2.37 }, { $bad.on.verticalMoves=1 }, { $bad.on.sweep=1 }, { $bad.on.stationary=2 }, { $bad.on.travel=0 },
@@ -3492,7 +3493,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     outbound=2; shortOfOld=3.95; first=(4+$fees); approved=(4.05+$fees); charged=(4+$fees); returnFees=$fees; returnWalk=4
                     request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
                     drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
-                    speed=3.048;orderSpeed=3.048;stopAllowance=.1524
+                    speed=3.048;orderSpeed=3.048;stopAllowance=.1524;approvedTerms='3.048|wings|4|21';observedSpeed=3.02
                 })
                 if (!$spell -and !$pilot) {
                     Add-Member -InputObject $row -NotePropertyName opposite -NotePropertyValue @(New-OppositeEdits $false)
@@ -3506,6 +3507,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                             first=4;approved=4.05;target=1.5;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0
                             orders=[int]$accept;settlements=[int]$accept;miss=.05;bytes=190;returnFees=0;returnWalk=2;charged=(2+2.05*[int]$accept)
                             deadline=1.5;answer=(1.51*[int]($sample -eq 'late'));resumed=.7;requests=1;refusals=1;height=(.5+[int]$accept);stopAllowance=.1
+                            handoffFrames=@(@(1,'held',0,4,0,0,'outbound',$true,$false),@(2,'held',0,4,0,0,'outbound',$false,$true),@(3,'held',0,4,0,0,'outbound',$false,$true),
+                                @(4,'decided',0,4,0,0,$(if ($accept) { 'new#1' } else { 'outbound' }),$true,$false),@(5,'decided',$(if ($accept) { -.1 } else { .1 }),3.9,.1,.03,$(if ($accept) { 'new#1' } else { 'outbound' }),$true,$false))
                         })
                     }
                 }
@@ -3583,7 +3586,10 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 Assert-That ($fitProblems.Count -eq 0) "a 4.20 m return on a 4.05 m quote within the derived 0.1524 m allowance failed $fitProblems"
                 foreach ($change in @({ $q4.reverse.returnWalk=4.45; $q4.reverse.charged=4.45+$fees; $q4.reverse.stopAllowance=.41 },
                     { $q4.reverse.stopAllowance=.41 }, { $q4.reverse.speed=$null }, { $q4.reverse.orderSpeed=$null }, { $q4.reverse.speed=0 },
-                    { $q4.reverse.speed='NaN' }, { $q4.reverse.orderSpeed=6.096 }, { $q4.reverse.stopAllowance=.1 })) {
+                    { $q4.reverse.speed='NaN' }, { $q4.reverse.orderSpeed=6.096 }, { $q4.reverse.stopAllowance=.1 },
+                    { $q4.reverse.speed=3.5; $q4.reverse.orderSpeed=3.5; $q4.reverse.approvedTerms='3.5|wings|4|21'; $q4.reverse.stopAllowance=.175; $q4.reverse.returnWalk=4.2; $q4.reverse.charged=4.2+$fees },
+                    { $q4.reverse.approvedTerms=$null }, { $q4.reverse.approvedTerms='fast|wings' }, { $q4.reverse.observedSpeed=$null },
+                    { $q4.reverse.orderSpeed=2.5 })) {
                     $q4 = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
                     & $change
                     Assert-That (@(Get-DirectMovementProblems $scenario $q4).Count -gt 0) "Q4 (b) accepted $change"
@@ -3609,7 +3615,10 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                         { $bad.late.resumed=0 }, { $bad.untaken.requests=2 }, { $bad.untaken.retryEligible=$false },
                         { $bad.untaken.pending=$true }, { $bad.untaken.resumeCommand=$false },
                         { $bad.opposite[0].walk=0 }, { $bad.opposite[1].paid+=.01 }, { $bad.opposite[0].earlySettlements=1 },
-                        { $bad.opposite[0].handoffCount=2 }, { $bad.opposite[1].settlements=1 }, { $bad.opposite[1].readTime=0 })) {
+                        { $bad.opposite[0].handoffCount=2 }, { $bad.opposite[1].settlements=1 }, { $bad.opposite[1].readTime=0 },
+                        { $bad.late.handoffFrames[2][2]=.05 }, { $bad.untaken.handoffFrames[2][4]=.05 }, { $bad.late.handoffFrames[4][6]='new#9' },
+                        { $bad.untaken.handoffFrames[3][6]='new#9'; $bad.untaken.handoffFrames[4][6]='new#9' }, { $bad.inTime.handoffFrames[4][6]='outbound'; $bad.inTime.handoffFrames[3][6]='outbound' },
+                        { $bad.late.handoffFrames=@() }, { foreach ($f in $bad.untaken.handoffFrames) { $f[8]=$false } })) {
                         $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
                         & $change
                         Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"
