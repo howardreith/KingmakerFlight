@@ -387,6 +387,18 @@ namespace KingmakerFlight.RuntimeHarness
             var firstMoves = new JArray();
             row["firstMovesAfterHandoff"] = firstMoves;
             Vector3 handoffAt = GroundOf(a);
+            // Sprint 18 (D2): every frame of the first 0.6 s after the handoff: [frame, game seconds since the handoff, metres
+            // along the outbound heading from the handoff point (+ outward), distance from home, metres charged since approval,
+            // turn movement seconds since approval, the moving command ("outbound", "new#id" or "none"), the agent moving, the
+            // agent's velocity in m/s]. The outward step and the return's progress are then separable.
+            var stamps = new JArray();
+            row["handoffFrames"] = stamps;
+            Vector3 outward = far - home;
+            outward.y = 0f;
+            outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : Vector3.forward;
+            FieldInfo velocityField = a.View?.AgentASP?.GetType().GetField("m_Velocity", BindingFlags.Instance | BindingFlags.NonPublic);
+            double handoffGame = Game.Instance.TimeController.GameTime.TotalSeconds;
+            float stampUntil = Time.realtimeSinceStartup + .6f;
             while (Time.realtimeSinceStartup < limit && (product.AimCommitPending || product.AimLegCount > 0
                 || (timeout && old != null && !old.IsFinished)))
             {
@@ -399,7 +411,19 @@ namespace KingmakerFlight.RuntimeHarness
                             + (ReferenceEquals(move, old) ? " (the outbound)" : "")),
                         ["legs"] = product.AimLegCount, ["charged"] = Math.Round((balance - turn.GetRemainingTime()) * speed, 3) });
                 }
-                yield return clip.Record(.12f);
+                if (Time.realtimeSinceStartup < stampUntil)
+                {
+                    var move = a.Commands.Move;
+                    object velocity = velocityField?.GetValue(a.View.AgentASP);
+                    Vector3 off = GroundOf(a) - handoffAt;
+                    stamps.Add(new JArray(Time.frameCount, Math.Round(Game.Instance.TimeController.GameTime.TotalSeconds - handoffGame, 4),
+                        Math.Round(Vector3.Dot(new Vector3(off.x, 0f, off.z), outward), 4), Math.Round((GroundOf(a) - home).To2D().magnitude, 4),
+                        Math.Round((balance - turn.GetRemainingTime()) * speed, 4), Math.Round(turn.TimeMoved - moved, 4),
+                        move == null ? "none" : ReferenceEquals(move, old) ? "outbound" : "new#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(move),
+                        a.View?.AgentASP?.IsReallyMoving == true, velocity is Vector2 v ? Math.Round(v.magnitude, 4) : -1.0));
+                    yield return null;
+                }
+                else yield return clip.Record(.12f);
             }
             row["settlementAfterReturn"] = (string)product.Optional("LastSettlement");
             row["balanceAfterReturn"] = turn.GetRemainingTime() * speed;
