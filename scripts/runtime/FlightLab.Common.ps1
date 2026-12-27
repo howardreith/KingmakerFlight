@@ -2863,7 +2863,7 @@ function Get-FlyPairProblems([string] $Scenario, $Trial) {
 }
 
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
-    if (($Scenario -cnotlike 's13-*' -and $Scenario -cnotlike 's15-mass-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+    if (($Scenario -cnotlike 's13-*' -and $Scenario -cnotlike 's15-mass-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's18-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
     $p = @()
     $choice = Get-RawProperty $Result 'playerOption'
@@ -6228,7 +6228,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'climb checks exploration:' = 1; 'climb checks setup:' = 1; 'climb checks realtime offer:' = 1; 'climb checks realtime success:' = 1
         'climb checks two selected:' = 1; 'climb checks panel:' = 1; 'climb checks realtime failure:' = 1; 'climb checks second flyer:' = 1
-        'climb checks lock to turn-based:' = 1; 'climb checks lock to real time:' = 1
+        'climb checks lock to turn-based:' = 1; 'climb checks lock to real time:' = 1; 'climb checks lock to real time aimed:' = 1
     }
     's17-pad-realtime-open' = [ordered]@{
         'flight source:' = 1
@@ -7448,7 +7448,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

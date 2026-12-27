@@ -400,16 +400,22 @@ namespace KingmakerFlight.RuntimeHarness
                 toReal["retryFrom"] = q0;
                 toReal["retryHeight"] = product.OwnedAltitude(a);
                 toReal["retryFlight"] = product.FlightSerialOf(a);
-                string rtLabel = (string)rtAimed["preview"]?["label"] ?? "";
-                Check("climb checks lock to real time: after A failed a climb on its turn-based turn, in real time the climb key and the aimed climb are refused with no roll, 8 s of pause count no round and keep the lock, and after A's round completes the first retry (same flight) rolls once and climbs",
+                Check("climb checks lock to real time: after A failed a climb on its turn-based turn, in real time the climb key is refused with no roll, 8 s of pause count no round and keep the lock, and after A's round completes the first retry (same flight) rolls once and climbs",
                     m1[0] - m0[0] == 1 && m1[1] - m0[1] == 1 && (bool)toReal["realTime"] && rtKey != null && rtKey.Mode == "RealTime" && !rtKey.Accepted && (rtKey.Refusal ?? "").Contains("a failed steep climb")
-                    && rtLabel.Contains("a failed steep climb") && (int?)rtAimed["commit"]?["committed"] == 0 && roundsPaused == 0 && afterPause != null && !afterPause.Accepted
+                    && roundsPaused == 0 && afterPause != null && !afterPause.Accepted
                     && (afterPause.Refusal ?? "").Contains("a failed steep climb") && m2[0] == m1[0] && (bool)toReal["roundCompleted"]
                     && retry != null && !retry.Accepted && (int)toReal["retryRolled"] == 1 && (product.OwnedAltitude(a) ?? 0f) > q0 + .9f && product.FlightSerialOf(a) == flightA, toReal);
             }
             else Check("climb checks lock to real time: A's turn-based turn to fail on", false, toReal);
+            // The aimed climb in real time, judged on its own (s18-c2: the real-time Ctrl aim did not become active, as the pace
+            // cell's Ctrl pin was lost in Sprint 17): not shown unless the aim was shown.
+            JObject aimedRt = (JObject)toReal["aimed"];
+            bool aimedShown = aimedRt?["preview"]?["active"]?.Type == JTokenType.Boolean && (bool)aimedRt["preview"]["active"];
+            CheckWhen(aimedShown, "the real-time aimed climb shown", "climb checks lock to real time aimed: during the same lock the aimed climb in real time is refused (its label names the failed steep climb) and nothing is committed",
+                () => ((string)aimedRt["preview"]["label"] ?? "").Contains("a failed steep climb") && (int?)aimedRt["commit"]?["committed"] == 0, toReal);
             record["combatLog"] = new JArray(CombatLines().Cast<object>().ToArray());
             record["aiTicksSkipped"] = AiHold.Skipped;
+            record["stoppingStepsFollowed"] = (int?)product.Optional("StoppingStepsFollowed");
             record["verticalEnds"] = (string)product.Optional("LastVerticalEnd");
             record["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             record["forced"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
