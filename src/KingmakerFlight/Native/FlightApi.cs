@@ -389,6 +389,9 @@ namespace KingmakerFlight.Native
         public static float AimAllowedSinceTarget => FlightAim.AllowedSinceTarget;
         public static float AimAllowedSinceTime => FlightAim.AllowedSinceTime;
         public static string MovingOwnerWhy => FlightAim.MovingOwnerWhy();
+
+        /// <summary>The latest exploration-walk ticks with their continuity readings (Sprint 18, B; diagnostics and the lab).</summary>
+        public static string[] WalkTickLog => FlightAim.WalkTicks.ToArray();
         public static string MouseGates => FlightAim.MouseGates();
         public static int QuoteCount => FlightAim.QuoteCount;
         public static double QuoteMilliseconds => FlightAim.QuoteTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

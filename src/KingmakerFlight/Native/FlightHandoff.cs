@@ -145,15 +145,35 @@ namespace KingmakerFlight.Native
         // Exploration has no TimeMoved. Measure only steps made inside the
         // actual agent tick on this command. A teleport between ticks, an
         // oversized step or a command replacement breaks this continuity.
-        internal static void WalkTick(UnitEntityData unit, bool before)
+        internal static void WalkTick(UnitEntityData unit, bool before, Vector3? agentAt = null)
         {
             if (!legs.TryGetValue(unit.UniqueId, out var leg) || leg.Exploration == null
                 || !ReferenceEquals(leg.Unit, unit) || leg.Move == null) return;
             var at = unit.Position;
-            if (before)
-                leg.Exploration.Begin(at.x, at.z, ReferenceEquals(unit.Commands.Move, leg.Move)
-                    && !leg.Move.IsFinished && leg.Cancelled == null, StepAllowanceMetres(leg, true));
-            else leg.Exploration.End(at.x, at.z, StepAllowanceMetres(leg));
+            bool owns = before && ReferenceEquals(unit.Commands.Move, leg.Move) && !leg.Move.IsFinished && leg.Cancelled == null;
+            float allowance = before ? StepAllowanceMetres(leg, true) : StepAllowanceMetres(leg);
+            float gap = leg.Exploration.Distance(at.x, at.z);
+            if (before) leg.Exploration.Begin(at.x, at.z, owns, allowance);
+            else leg.Exploration.End(at.x, at.z, allowance);
+            NoteWalkTick(unit, before, owns, gap, allowance, leg.Exploration.Broken, agentAt.HasValue ? (agentAt.Value - at).To2D().magnitude : -1f);
+        }
+
+        // Sprint 18 (B), diagnostics for the lab: the latest ticks of exploration walks, in order, with the frame, the game's
+        // and Unity's deltas, the move seen since the last followed point and the allowance it was judged against.
+        internal static readonly List<string> WalkTicks = new List<string>();
+
+        private static void NoteWalkTick(UnitEntityData unit, bool before, bool owns, float gap, float allowance, bool broken, float agentOff)
+        {
+            try
+            {
+                var plain = System.Globalization.CultureInfo.InvariantCulture;
+                WalkTicks.Add(Time.frameCount + " " + unit.CharacterName + (before ? " begin" : " end") + (before && !owns ? "(not owned)" : "")
+                    + " gap=" + gap.ToString("0.0000", plain) + " allow=" + allowance.ToString("0.0000", plain)
+                    + " gameDt=" + (Game.Instance?.TimeController?.DeltaTime ?? 0f).ToString("0.00000", plain) + " unityDt=" + Time.deltaTime.ToString("0.00000", plain)
+                    + " speed=" + unit.CurrentSpeedMps.ToString("0.000", plain) + " agentOff=" + agentOff.ToString("0.0000", plain) + (broken ? " BROKEN" : ""));
+                if (WalkTicks.Count > 48) WalkTicks.RemoveAt(0);
+            }
+            catch (Exception) { }
         }
 
         private static float MovementSample(object owner) =>

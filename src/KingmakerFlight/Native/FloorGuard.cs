@@ -139,7 +139,7 @@ namespace KingmakerFlight.Native
             {
                 if (FlightAim.ReviewingWalk(body.Unit) && ReferenceEquals(__instance, body.Unit.View?.AgentASP)
                     && forceMode?.GetValue(__instance) is bool forced && !forced) return false;
-                FlightAim.WalkTick(body.Unit, true);
+                FlightAim.WalkTick(body.Unit, true, __instance.transform.position);
                 return true;
             }
             body.StopReason = refusal;
@@ -158,7 +158,7 @@ namespace KingmakerFlight.Native
         {
             UnitFlightBody body = Owner(__instance.Unit);
             if (body == null) return;
-            FlightAim.WalkTick(body.Unit, false);
+            FlightAim.WalkTick(body.Unit, false, __instance.transform.position);
             if (body.StopReason == null) return;
             string why = body.StopReason;
             body.StopReason = null;

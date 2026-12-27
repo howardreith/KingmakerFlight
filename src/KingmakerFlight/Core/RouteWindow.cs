@@ -22,6 +22,12 @@ namespace KingmakerFlight.Core
 
         public bool At(float px, float pz) => !broken && Gap(px, pz) <= Nudge;
 
+        /// <summary>How far a point is from where the walk was last followed (diagnostics).</summary>
+        public float Distance(float px, float pz) => Gap(px, pz);
+
+        /// <summary>Whether the walk's continuity is broken (diagnostics).</summary>
+        public bool Broken => broken;
+
         private bool Within(float px, float pz, float limit) => !broken && Gap(px, pz) <= System.Math.Max(Nudge, limit);
 
         /// <summary>Nudges between ticks followed so far, in metres (diagnostics; also in <see cref="Metres"/>).</summary>
