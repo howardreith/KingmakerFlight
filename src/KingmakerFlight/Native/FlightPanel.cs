@@ -323,7 +323,7 @@ namespace KingmakerFlight.Native
                 // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it (its own row).
                 climbNote = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
                 // Every frame a climb from the air is on show, allowed or refused, under the pilot.
-                if (owned.HasValue && plan.Target.HasValue && plan.Target.Value > owned.Value && FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode()))
+                if (owned.HasValue && plan.Target.HasValue && plan.Target.Value > owned.Value && FlightApi.ManeuverChecksApply(unit, FlightInput.CurrentCombatMode()))
                     FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value, quote.Allowed && climbNote != null);
                 NoteShownPlan(owned, plan.Target, quote.Allowed);
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
@@ -410,7 +410,7 @@ namespace KingmakerFlight.Native
             if (!plan.Pending) return null;
             // Under the pilot only the plan on screen as allowed on an earlier frame is carried out: climbs, descents and
             // takeoffs alike, with or without a Fly check (owner review of candidate 3). Nothing changes; the plan stays shown.
-            if (FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+            if (FlightApi.ManeuverChecksApply(unit, FlightInput.CurrentCombatMode())
                 && !(shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, FlightApi.OwnedAltitude(unit)) && SameHeight(shownPlanTarget, plan.Target)
                     && shownPlanAllowedSince < Time.frameCount))
             {

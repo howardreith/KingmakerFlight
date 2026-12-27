@@ -1987,9 +1987,10 @@ namespace KingmakerFlight.Native
         {
             // Turn-based: the flyer's own turn. Real time (Pro review R11/R12): every order; one that replaces a moving order is
             // judged from that order's heading where the flyer is (R24), an idle hovering flyer's from none.
-            if (!FlightApi.PilotEnabled || !(mode == CombatMode.TurnBased && ownTurn || mode == CombatMode.RealTime)) return null;
+            // Sprint 18, A: the one eligibility rule the direct climbs use too.
+            if (!FlightApi.PilotEnabled) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
-            if (profile == null || !profile.PilotApplies) return null;
+            if (!ManeuverEligibility.ChecksApply(FlightApi.PilotEnabled, profile != null && profile.PilotApplies, mode, ownTurn)) return null;
             TurnTravel travel = mode == CombatMode.TurnBased ? FlightTravel.Current(state.Unit) : null;
             bool heading = travel != null && travel.HasHeading;
             float? inX = heading ? travel.HeadingX : (float?)null, inZ = heading ? travel.HeadingZ : (float?)null;

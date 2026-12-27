@@ -362,6 +362,9 @@ namespace KingmakerFlight.Core
         public FlyModifier Modifier;
 
         public ICollection<string> FailedThisTurn;
+
+        /// <summary>The combat mode the order is made in (a real-time refusal names the round, not the turn).</summary>
+        public CombatMode Mode;
     }
 
     /// <summary>
@@ -980,7 +983,7 @@ namespace KingmakerFlight.Core
             {
                 foreach (ManeuverReason reason in pilot.Reasons)
                 {
-                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn" + FailedAlternatives(reason.Key);
+                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again " + ManeuverEligibility.RetryAfter(check.Mode) + FailedAlternatives(reason.Key);
                 }
             }
 

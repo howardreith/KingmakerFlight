@@ -33,6 +33,17 @@ namespace KingmakerFlight.Native
         // Set while a descent or landing for a low passage is started under one of the game's own moves (NativePassage):
         // that move is held, never replaced, and goes on once the height is made.
         private static int keepingWalk;
+        /// <summary>
+        /// The unit's current flight order (a course or a height change), or null: a climb confirmed by key is bound to the
+        /// order it was offered over (Sprint 18, A3).
+        /// </summary>
+        internal static object CurrentOrderOf(UnitEntityData unit)
+        {
+            if (unit == null) return null;
+            if (legs.TryGetValue(unit.UniqueId, out PendingLeg leg)) return leg;
+            return vertical.TryGetValue(unit.UniqueId, out RiseOrDescent order) ? order : null;
+        }
+
         internal static bool Landing(UnitEntityData unit) => unit != null && vertical.TryGetValue(unit.UniqueId, out var v)
             && !v.Motion.Finished && v.Motion.Landing;
 

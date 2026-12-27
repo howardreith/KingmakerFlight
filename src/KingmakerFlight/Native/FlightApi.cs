@@ -1342,7 +1342,8 @@ namespace KingmakerFlight.Native
                 // After a five-foot step (or in its mode) no movement but a landing (owner review of candidate 2).
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
-                PilotClimbGate = !preview && FlightPilot.SettledDepth == 0 && PilotAppliesTo(unit, mode) ? GateFor(unit) : null,
+                // Real time too (Sprint 18, A): the checks are the aimed orders' (ManeuverChecksApply), not the turn's budget rules.
+                PilotClimbGate = !preview && FlightPilot.SettledDepth == 0 && ManeuverChecksApply(unit, mode) ? GateFor(unit) : null,
                 // The one headroom decision over the flyer's own support (owner item 10).
                 Headroom = unit == null || !IsHeldAirborne(unit) ? Headroom.Unknown : FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * (OwnedAltitude(unit) ?? 0f)),
             };
@@ -1360,6 +1361,18 @@ namespace KingmakerFlight.Native
             if (!new TurnBudget().IsActing(unit.UniqueId)) return false;
             ManeuverProfile profile = ProfileOf(unit);
             return profile != null && profile.PilotApplies;
+        }
+
+        /// <summary>
+        /// Whether the pilot's Fly checks (and a failure's lockout) apply to the unit's orders now (Sprint 18, A): on its own
+        /// turn-based turn, as <see cref="PilotAppliesTo"/>, and in real-time combat, as for aimed orders, whichever control
+        /// gives the order. Only the checks: turn budgets, five-foot steps and the game's own moves keep PilotAppliesTo.
+        /// </summary>
+        internal static bool ManeuverChecksApply(UnitEntityData unit, CombatMode mode)
+        {
+            if (!PilotEnabled || unit == null || mode == CombatMode.OutOfCombat) return false;
+            ManeuverProfile profile = ProfileOf(unit);
+            return ManeuverEligibility.ChecksApply(PilotEnabled, profile != null && profile.PilotApplies, mode, mode == CombatMode.TurnBased && new TurnBudget().IsActing(unit.UniqueId));
         }
 
         /// <summary>
