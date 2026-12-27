@@ -470,6 +470,9 @@ namespace KingmakerFlight.Native
             return why == null;
         }
 
+        /// <summary>Running native walks whose agent was stopped as a Flight order replaced them in turn-based combat (the lab).</summary>
+        internal static int NativeWalksStoppedAtHandoff { get; private set; }
+
         /// <summary>Why the latest order could not be replaced (the lab).</summary>
         internal static string LastNotReplaceable { get; private set; }
 
@@ -497,11 +500,25 @@ namespace KingmakerFlight.Native
 
         private static void RetireCourse(UnitEntityData unit)
         {
+            // Sprint 18 (R1-F10): a running native walk this order replaces is stopped like the old leg below (R34): in
+            // turn-based combat the walk's agent otherwise carried its velocity into the new move, stepping 0.112 m outward
+            // on its first tick and charging the turn back with no progress (s18-c2 handoff frames, 20261227T150141Z).
+            bool nativeRunning = ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Move != null && !nativeWalk.Move.IsFinished
+                && ReferenceEquals(nativeWalk.Move, unit.Commands.Move);
             if (ReferenceEquals(nativeWalk?.Unit, unit)) nativeWalk = null;
             slots.Remove(unit.UniqueId);
             EndSlotMarker(unit.UniqueId);
             StopVertical(unit.UniqueId, false);
-            if (!legs.TryGetValue(unit.UniqueId, out var old)) return;
+            if (!legs.TryGetValue(unit.UniqueId, out var old))
+            {
+                if (nativeRunning && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+                {
+                    NativeWalksStoppedAtHandoff++;
+                    try { unit.View?.AgentASP?.Stop(); }
+                    catch (Exception) { }
+                }
+                return;
+            }
             legs.Remove(unit.UniqueId);
             bool running = old.Move != null && !old.Move.IsFinished;
             issuing++;

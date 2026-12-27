@@ -403,6 +403,9 @@ namespace KingmakerFlight.Native
         /// <summary>Stopping steps of interrupted walks that height changes followed (Sprint 18, A; the lab).</summary>
         public static int StoppingStepsFollowed => FlightAim.StoppingStepsFollowed;
 
+        /// <summary>Native walks whose agent was stopped as a Flight order replaced them in turn-based combat (Sprint 18; the lab).</summary>
+        public static int NativeWalksStoppedAtHandoff => FlightAim.NativeWalksStoppedAtHandoff;
+
         /// <summary>The latest lockouts a completed round cleared, with the round's cause (Sprint 18, A; the lab).</summary>
         public static string[] PilotLockoutClears => FlightPilot.LockoutClears.ToArray();
         public static string MouseGates => FlightAim.MouseGates();
