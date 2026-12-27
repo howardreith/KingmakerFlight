@@ -33,13 +33,25 @@ namespace KingmakerFlight.RuntimeHarness
             if (!r.TakeoffAccepted || !(r.TakeoffHeight >= .45f)) problems.Add("no working takeoff after enabling");
         }
 
-        public static List<string> PacedOrder(Recovery r, float overrideBefore, float overrideAfter, float movedAfterDisable, int legsAfter, IEnumerable<string> commandsAfter)
+        private static float Distance(float[] a, float[] b) =>
+            a == null || b == null ? float.NaN : (float)Math.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
+
+        /// <summary>How much nearer the order's own point (x, z) the flyer came between two positions (negative: farther).</summary>
+        public static float Progress(float[] orderPoint, float[] from, float[] to) => Distance(from, orderPoint) - Distance(to, orderPoint);
+
+        /// <param name="atDisable">Where the flyer was when Flight was disabled; <paramref name="atRest"/> once it had landed;
+        /// <paramref name="endDisabled"/> before Flight was enabled again (x, z). The interrupted order is judged by progress toward
+        /// its own point, so a game command of its own (the party AI's attack on the opponent, s17-r14a) is not taken for it.</param>
+        public static List<string> PacedOrder(Recovery r, float overrideBefore, float overrideAfter, float[] orderPoint, float[] atDisable,
+            float[] atRest, float[] endDisabled, int legsAfter, IEnumerable<string> commandsAfter)
         {
             var problems = new List<string>();
+            r.MovedWhileDisabled = Math.Max(0f, Progress(orderPoint, atRest, endDisabled));
             Recovered(r, problems);
             if (!(overrideBefore > 0f)) problems.Add("no paced speed override before disabling");
             if (overrideAfter >= 0f) problems.Add("speed override left " + overrideAfter);
-            if (movedAfterDisable >= 1f) problems.Add("the order ran on after disabling " + movedAfterDisable);
+            float onward = Progress(orderPoint, atDisable, endDisabled);
+            if (!(onward < .3f)) problems.Add("the order ran on after disabling: " + onward + " m nearer its point");
             if (legsAfter != 0) problems.Add("flight legs left " + legsAfter);
             List<string> moves = (commandsAfter ?? Enumerable.Empty<string>()).Where(c => c == "UnitMoveTo" || c == "UnitMoveToProper").ToList();
             if (moves.Count > 0) problems.Add("move commands left: " + string.Join(",", moves));

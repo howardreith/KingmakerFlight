@@ -51,5 +51,18 @@ namespace KingmakerFlight.RuntimeHarness
 
         public static bool ThroughTheDoorway(IList<float[]> path, float[] doorSide, float[] doorway, float[] backRoom) =>
             Lateral(path, doorSide, doorway, backRoom) is float lateral && lateral <= HalfWidth;
+
+        /// <summary>
+        /// The doorway observed on the walk itself: some sample, taken while the flyer was on the ground, had an overhead (the
+        /// distance up to the first surface; negative: none within reach) of <paramref name="maxLintel"/> or less, the low lintel
+        /// the course lands for. The lab's doorway point is an estimate (s17-r14a), so its line alone does not place the doorway.
+        /// </summary>
+        public static bool UnderLowLintel(IList<float> overheads, IList<bool> grounded, float maxLintel)
+        {
+            if (overheads == null || grounded == null) return false;
+            for (int i = 0; i < Math.Min(overheads.Count, grounded.Count); i++)
+                if (grounded[i] && overheads[i] > 0f && overheads[i] <= maxLintel) return true;
+            return false;
+        }
     }
 }

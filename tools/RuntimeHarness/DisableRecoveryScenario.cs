@@ -67,6 +67,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["heightAtDisable"] = Height();
                 // The teleport aim's state at each step, read before the harness clears any input (R13-F2).
                 row["teleportAtDisable"] = product.TeleportAimState;
+                row["posAtDisable"] = new JArray(at.x, at.z);
                 product.SetEnabled(false);
                 yield return null;
                 row["activeWhenDisabled"] = product.Active;
@@ -86,9 +87,13 @@ namespace KingmakerFlight.RuntimeHarness
                 row["commandsAfter"] = new JArray(a.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).Cast<object>().ToArray());
                 row["speedOverrideAfter"] = a.View?.AgentASP?.MaxSpeedOverride ?? -1f;
                 Vector3 rest = a.Position;
+                row["posAtRest"] = new JArray(rest.x, rest.z);
+                row["commandTargets"] = new JArray(a.Commands.Raw.Where(c => c != null && !c.IsFinished)
+                    .Select(c => c.GetType().Name + (c.TargetUnit != null ? " at " + c.TargetUnit.CharacterName : "")).Cast<object>().ToArray());
                 yield return Seconds(1.5f);
                 row["movedWhileDisabled"] = (a.Position - rest).To2D().magnitude;
                 row["legsWhileDisabled"] = product.AimLegCount;
+                row["posEndDisabled"] = new JArray(a.Position.x, a.Position.z);
                 row["teleportBeforeEnable"] = product.TeleportAimState;
                 product.SetEnabled(true);
                 yield return Seconds(1f);
@@ -162,6 +167,8 @@ namespace KingmakerFlight.RuntimeHarness
             // Flight paces only an order that climbs on the way (s17-h11: a level order set no override): the CONTROLS example,
             // 2 m ahead and 4 m up by Ctrl and the pointer, as the pace cell gives it; Flight is disabled while it is paced.
             Vector3 p1 = GroundOf(a) - right * 2f;
+            paced["orderPoint"] = new JArray(p1.x, p1.z);
+            paced["enemyAt"] = enemy == null ? null : new JArray(enemy.Position.x, enemy.Position.z);
             if (Physics.Raycast(p1 + Vector3.up * 8f, Vector3.down, out RaycastHit p1Floor, 16f, NativeProbe.GroundMask)) p1 = p1Floor.point;
             float overrideSeen = -1f;
             if ((bool)paced["inCombat"] && !(bool)paced["turnBased"])
@@ -204,7 +211,8 @@ namespace KingmakerFlight.RuntimeHarness
             CheckWhen(pacing, "real-time combat and an order Flight paces (the game's speed overridden)",
                 "disable realtime: disabling Flight during a paced real-time order gives the game its speed back and lands the flyer",
                 () => Judged(paced, DisableVerdicts.PacedOrder(RecoveryOf(paced), overrideSeen, (float)paced["speedOverrideAfter"],
-                    (float)paced["movedAfterDisable"], (int)paced["legsWhileDisabled"], ((JArray)paced["commandsAfter"]).Select(c => (string)c))), paced);
+                    XZOf(paced["orderPoint"]), XZOf(paced["posAtDisable"]), XZOf(paced["posAtRest"]), XZOf(paced["posEndDisabled"]),
+                    (int)paced["legsWhileDisabled"], ((JArray)paced["commandsAfter"]).Select(c => (string)c))), paced);
             if (enemy != null) yield return EndCombatHere(enemy);
             turnBased.CurrentValue = turnBasedBefore;
 
@@ -280,6 +288,8 @@ namespace KingmakerFlight.RuntimeHarness
                     pinned["cast"] is JObject cj ? new DisableVerdicts.Cast { Casts = (int?)cj["casts"] ?? 0, Result = (string)cj["result"],
                         Offset = (float?)cj["offset"] ?? float.NaN, AboveFloor = (float?)cj["aboveFloor"] ?? float.NaN, Owned = (float?)cj["owned"] } : null)), pinned);
         }
+
+        private static float[] XZOf(JToken t) => t is JArray v && v.Count == 2 ? new[] { (float)v[0], (float)v[1] } : null;
 
         // DisableAndWatch's record as the rule reads it.
         private static DisableVerdicts.Recovery RecoveryOf(JObject row) => new DisableVerdicts.Recovery

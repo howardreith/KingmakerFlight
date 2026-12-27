@@ -107,6 +107,8 @@ namespace KingmakerFlight.RuntimeHarness
             int committed = product.AimOrdersCommitted, moves = PadMoves.Count;
             Vector3 start = a.Position;
             var path = new List<float[]> { XZ(start) };
+            var overheads = new List<float>();
+            var walking = new List<bool>();
             float lowest = float.MaxValue;
             yield return VirtualPad.Press(PadOk);
             var seen = new JArray();
@@ -115,11 +117,22 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 path.Add(XZ(a.Position));
                 lowest = Math.Min(lowest, product.OwnedAltitude(a) ?? 0f);
+                Vector3 feet = a.Position + Vector3.up * .05f;
+                overheads.Add(Physics.Raycast(feet, Vector3.up, out RaycastHit above, 4f, NativeProbe.GroundMask) ? above.distance + .05f : -1f);
+                walking.Add(!product.OwnedAltitude(a).HasValue);
             });
             float? lateral = DoorwayCrossing.Lateral(path, XZ(doorSide), XZ(doorway), XZ(backRoom));
             record["pathSamples"] = path.Count;
             record["crossingLateral"] = lateral;
-            record["throughDoorway"] = DoorwayCrossing.ThroughTheDoorway(path, XZ(doorSide), XZ(doorway), XZ(backRoom));
+            // Through the doorway: the line between the rooms crossed toward the back room, and the low lintel walked under
+            // (s17-r14a: the lab's doorway point is an estimate; the flyer crossed its line 1.55-1.60 m from it).
+            bool crossed = lateral.HasValue;
+            bool lintel = DoorwayCrossing.UnderLowLintel(overheads, walking, 1.6f);
+            float lowestOverhead = overheads.Where(o => o > 0f).DefaultIfEmpty(-1f).Min();
+            record["crossedLine"] = crossed;
+            record["underLowLintel"] = lintel;
+            record["lowestOverhead"] = lowestOverhead;
+            record["throughDoorway"] = crossed && lintel;
             record["lowestOnTheWay"] = lowest == float.MaxValue ? -1f : lowest;
             record["committed"] = product.AimOrdersCommitted - committed;
             record["moves"] = PadMoves.Count - moves;
