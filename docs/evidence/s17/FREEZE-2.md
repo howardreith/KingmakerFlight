@@ -1449,8 +1449,9 @@ cells: two attempts each, both stacks. `s17-r14a` (`1b24df0b`), attempt 1:
   own. The rule judged raw movement, so it could not tell the interrupted order from the party AI's attack.
 - `pad passage`: the game's cursor, ray-cast to the floor at the confirmation, was in the back room 0.89 m from the lab's
   point, and Flight's point was 3 mm from it; the flyer ended 0.02-0.03 m from both. It crossed the line of the lab's doorway
-  point 1.55-1.60 m from that point, outside the 0.75 m half-width. That point (TV3) is an estimate: the planner's own record
-  put the low lintel (1.10 m) 2.37 m along the route.
+  point 1.55-1.60 m from that point, outside the 0.75 m half-width. That point (TV3) is an estimate, so the reading does not
+  show whether the flyer went through the intended opening or another. (The planner's record of a lowest 1.10 m at 2.37 m
+  along the route is its altitude cap for the course, not an identification of the opening.)
 
 `s17-r14b` (`007522ce`), attempt 2 (the paced order judged by progress toward its own point, with positions and command
 targets recorded; the doorway judged by the low lintel walked under between the rooms):
@@ -1472,14 +1473,14 @@ targets recorded; the doorway judged by the low lintel walked under between the 
 - `pad passage` fails again, and is **blocked after two attempts** under the new rules. The independent cursor
   measurement holds (in the back room, 0.89-0.92 m from the lab's point; Flight's point 5-9 mm from the cursor's; the flyer
   0.003-0.03 m from the order and the cursor), and the flyer crossed from the common room into the back room, but the lab's
-  upward probe found no overhead at any sample (its ground mask does not include the doorway's lintel), so the passage
-  through the doorway itself is **not shown** by an independent observation. The cell and the offline tests now use one
-  traversal rule (`DoorwayCrossing.Traversal`, Codex round 15, R13-F3): the crossing of the line between the rooms toward
-  the back room, and a low lintel walked under on the ground within 1 m of that crossing; a path round the opening with a
-  low overhead elsewhere, a path without a crossing and a path with no lintel observed all fail. Under it these readings
-  stay unshown. The product's own record says the course
-  landed before the low passage and walked through it (lowest clearance 1.10 m); that is the product's account, not the
-  lab's.
+  upward probe found no overhead at any sample (why is not established), so the passage through the doorway itself is
+  **not shown** by an independent observation. The product's own messages say the course landed before the low passage
+  and walked through it; that is the product's account, not the lab's. The cell and the offline tests now use one
+  traversal rule (`DoorwayCrossing.Traversal`, Codex rounds 15 and 16, R13-F3): the crossing of the line between the rooms
+  toward the back room within 0.75 m of the doorway point, and a low lintel walked under on the ground within 1 m of that
+  crossing; a path round the opening 3 m sideways with the very observations of a valid traversal, a path round it with a
+  low overhead elsewhere, a path without a crossing, a path with no lintel observed and one under the lintel only while
+  airborne all fail. The doorway point being an estimate, these readings stay unshown, not shown as a bypass.
 
 ## The private handoff (R2-F12)
 

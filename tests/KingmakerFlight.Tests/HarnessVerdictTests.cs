@@ -46,8 +46,11 @@ namespace KingmakerFlight.Tests
                 var path = new List<float[]>();
                 float[] from = at;
                 foreach (float[] to in legs)
+                {
                     for (int i = 1; i <= 10; i++)
                         path.Add(new[] { from[0] + (to[0] - from[0]) * i / 10f, from[1] + (to[1] - from[1]) * i / 10f });
+                    from = to;
+                }
                 return path;
             }
             List<string> P(DisableVerdicts.Recovery r, float before, float after, List<float[]> path, int legs, params string[] commands) =>
@@ -111,6 +114,8 @@ namespace KingmakerFlight.Tests
             Assert.True(DoorwayCrossing.Traversal(throughPath, lintelAtDoor, onFoot, doorSide, doorway, backRoom), "a valid traversal");
             Assert.True(!DoorwayCrossing.Traversal(roundPath, new List<float> { 1.1f, -1f, -1f, -1f }, new List<bool> { true, true, true, true }, doorSide, doorway, backRoom),
                 "round the opening, with a low grounded overhead elsewhere (at the start)");
+            Assert.True(!DoorwayCrossing.Traversal(roundPath, lintelAtDoor, onFoot, doorSide, doorway, backRoom),
+                "round the opening 3 m sideways, with the very observations of the valid traversal (Codex round 16)");
             Assert.True(!DoorwayCrossing.Traversal(P(new[] { 0f, 1.2f }, new[] { 0f, 1.9f }), new List<float> { 1.1f, 1.1f }, new List<bool> { true, true }, doorSide, doorway, backRoom),
                 "no crossing");
             Assert.True(!DoorwayCrossing.Traversal(throughPath, new List<float> { -1f, -1f, -1f, -1f }, onFoot, doorSide, doorway, backRoom),
