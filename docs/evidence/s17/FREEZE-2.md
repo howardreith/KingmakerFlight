@@ -1353,7 +1353,7 @@ run in this checkpoint, with the behaviour each covers:
 | Behaviour | Cell (check) | Reading |
 |---|---|---|
 | A one-press order | `s09-pad-flight-open` and `s09-pad-pilot-open` (`pad order VerticalOnly`, `MoveOnly`, `Diagonal`: one displayed approval, one native execution at the quote) | pass, both stacks (`s17-s4b`) |
-| A planned passage | `s17-pad-passage` (the pictured course through the tavern's low doorway) | pass, both stacks (`s17-s3s4a`) |
+| A planned passage | `s17-pad-passage` (the pictured course through the tavern's low doorway) | passed both stacks on its former checks (`s17-s3s4a`); under R13-F3's checks **blocked after two attempts**: cursor and final errors shown, the doorway crossing not shown (see "Round 14 corrections, natively") |
 | The teleport height equivalent | none | **not built**: CONTROLS says there is no controller equivalent in this candidate |
 | A real-time order | `s17-pad-realtime-open` (new: in real-time combat, the stick's point, 1 m up, A on the displayed price) | **blocked after two attempts**: in both attempts the real-time fight against a passive opponent ended by itself while the aim was being made (in combat at selection; the panel already said landing is free out of combat by the stick's reading), and no aim started (the flyer alone selected in attempt 2); the cause of the missing aim is not established. Out of combat, where the game also runs in real time, the pad's orders pass (`s17-pad-passage`; `s04-gamepad-open`'s takeoff) |
 | An invalid destination | `s09-pad-edges-open` (`pad cross`: a point off the floor gives no order, the edit is kept, a genuine Stop ends it); `s04-gamepad-open` (a climb beyond the movement left shown refused and refused on Confirm) | edges: those checks pass, both stacks; `s04-gamepad-open` passes, both stacks (`s17-s4e`) |
@@ -1414,6 +1414,47 @@ Blocked after two attempts (the corrections their readings point to are committe
 | `s04-gamepad-open` | pass · `20261227T074253Z` | pass · `20261227T074538Z` |
 
 `s04-gamepad-open` covers, on both stacks, the free takeoff by D-pad up and Confirm, a climb beyond the movement left shown refused and refused on Confirm, D-pad down recovering it and Confirm spending exactly its quote (twice the rise), the land button landing for its shown cost on the next turn, Decline cancelling a plan and closing the mode, and the closes forced by windows, layers, a changed flyer and disabling Flight. The real-time pad order stays uncovered by a passing cell. (`s17-s4c` stopped at its gate: the new cell did not compile; nothing was launched.)
+
+## Round 14 corrections, natively
+
+Codex round 14's verdict rules for the disable cell (R13-F2) and the pad passage (R13-F3), run as new versions of those
+cells: two attempts each, both stacks. `s17-r14a` (`1b24df0b`), attempt 1:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s17-disable-open` | fail · `20261227T084311Z` (failed: disable realtime) | fail · `20261227T084517Z` (failed: disable realtime) |
+| `s17-pad-passage` | fail · `20261227T084745Z` (failed: pad passage) | fail · `20261227T084919Z` (failed: pad passage) |
+
+- `disable teleport pin` passes the new rule on both stacks: the aim pinned at 6.22 m when Flight was disabled (its pinned
+  mode read then), no pin while disabled or after enabling (read before the harness clears any input), the flyer landed,
+  a takeoff worked, and the unpinned cast succeeded at its point at 0.5 m.
+- `disable realtime` failed the new rule: after the disable the flyer moved 2.29 m, with a `UnitAttack` command of the game's
+  own. The rule judged raw movement, so it could not tell the interrupted order from the party AI's attack.
+- `pad passage`: the game's cursor, ray-cast to the floor at the confirmation, was in the back room 0.89 m from the lab's
+  point, and Flight's point was 3 mm from it; the flyer ended 0.02-0.03 m from both. It crossed the line of the lab's doorway
+  point 1.55-1.60 m from that point, outside the 0.75 m half-width. That point (TV3) is an estimate: the planner's own record
+  put the low lintel (1.10 m) 2.37 m along the route.
+
+`s17-r14b` (`007522ce`), attempt 2 (the paced order judged by progress toward its own point, with positions and command
+targets recorded; the doorway judged by the low lintel walked under between the rooms):
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s17-disable-open` | pass · `20261227T090451Z` | pass · `20261227T090700Z` |
+| `s17-pad-passage` | fail · `20261227T090929Z` (failed: pad passage) | fail · `20261227T091103Z` (failed: pad passage) |
+
+- `disable realtime` passes on both stacks: Flight disabled with the paced override on (0.66); afterwards no override, no
+  flight leg, no move command; the flyer landed and moved 2.2-2.4 m toward the opponent under the game's `UnitAttack at
+  Kobold`, away from the order's point (its distance to that point grew from 3.9 to 6.0 m, and to 5.7 m with Call of the Wild); enabled
+  again, a takeoff to 0.5 m. With the teleport pin's pass in both blocks, `s17-disable-open` passes under R13-F2's rules on
+  both stacks.
+- `pad passage` fails again, and is **blocked after two attempts** under the new rules. The independent cursor
+  measurement holds (in the back room, 0.89-0.92 m from the lab's point; Flight's point 5-9 mm from the cursor's; the flyer
+  0.003-0.03 m from the order and the cursor), and the flyer crossed from the common room into the back room, but the lab's
+  upward probe found no overhead at any sample (its ground mask does not include the doorway's lintel), so the passage
+  through the doorway itself is **not shown** by an independent observation. The product's own record says the course
+  landed before the low passage and walked through it (lowest clearance 1.10 m); that is the product's account, not the
+  lab's.
 
 ## The private handoff (R2-F12)
 
