@@ -15,6 +15,36 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
+        // The turn controller's click prediction as its own click reads it (the lab; read only, by reflection where private).
+        private static JObject PredictionState(UnitEntityData a)
+        {
+            var o = new JObject();
+            try
+            {
+                TurnController turn = CurrentTurn;
+                if (turn == null) { o["turn"] = "none"; return o; }
+                const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                UnitEntityData u = turn.Unit;
+                o["actingIsFlyer"] = u == a;
+                o["status"] = turn.Status.ToString();
+                o["needNew"] = (bool?)typeof(TurnController).GetField("m_NeedNewPredictions", any)?.GetValue(turn);
+                o["highlightedUnit"] = (typeof(TurnController).GetField("m_HighlightedUnit", any)?.GetValue(turn) as UnitEntityData)?.CharacterName;
+                o["highlightedObject"] = typeof(TurnController).GetField("m_HighlightedObject", any)?.GetValue(turn)?.ToString();
+                o["overTerrain"] = turn.IsOverTerrain;
+                o["running"] = u.Commands.IsRunning();
+                o["empty"] = u.Commands.Empty;
+                o["raw"] = string.Join(", ", u.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name
+                    + (c.IsStarted ? " started" : "") + (c.IsFinished ? " finished" : "") + (c.CanStart ? " canStart" : "")).ToArray());
+                o["inGui"] = Kingmaker.Controllers.Clicks.PointerController.InGui;
+                o["moving"] = u.View.IsMoving();
+                o["getUp"] = u.View.IsGetUp;
+                var path = Kingmaker.TurnBasedMode.PathVisualizer.Instance?.CurrentPathForUnit(u.View);
+                o["path"] = path?.vectorPath == null ? -1 : path.vectorPath.Count;
+            }
+            catch (Exception exception) { o["error"] = exception.GetType().Name + ": " + exception.Message; }
+            return o;
+        }
+
         // Retain the actual answer, including its own request generation. Never
         // inject a price, an owner or a replacement path into the product.
         private static IEnumerator DelayedAnswer(UnitEntityData actor, Action press, JObject row,
@@ -109,7 +139,11 @@ namespace KingmakerFlight.RuntimeHarness
                 outboundClick["before"] = (string)product.Optional("MouseGates");
                 outboundClick["commands"] = a.Commands.Empty ? "empty" : (a.Commands.Move?.GetType().Name ?? "other") + " queue=" + a.Commands.Queue.Count;
                 outboundClick["altitude"] = product.OwnedAltitude(a) ?? -1f;
-                if (farScreen.z > 0f && Game.GetCamera().pixelRect.Contains(farScreen)) yield return PlayerClickAt(farScreen, .1f, outboundClick);
+                // Round 11 (s17-r11b/c): the game's turn-based click walks only on a fresh prediction with a path for the acting
+                // unit; its state before the hover, at the press and at the release.
+                outboundClick["prediction"] = PredictionState(a);
+                if (farScreen.z > 0f && Game.GetCamera().pixelRect.Contains(farScreen))
+                    yield return PlayerClickAt(farScreen, .1f, outboundClick, when => outboundClick["prediction_" + when] = PredictionState(a));
                 else
                 {
                     outboundClick["offScreen"] = true;
