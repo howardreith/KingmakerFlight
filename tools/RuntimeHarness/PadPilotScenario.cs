@@ -32,6 +32,20 @@ namespace KingmakerFlight.RuntimeHarness
 
         // One confirmation that must only show the plan (a direction and A in one poll, or A alone when direction < 0), then
         // a fresh A: what each changed.
+        // Since 0.1.5 a height change moves on game time (795bbbbd): wait until the flyer's height has stopped changing and
+        // the carrier agrees with it (or it has landed) before reading what a confirmed order did. Bounded; read either way.
+        private IEnumerator HeightSettled(UnitEntityData a, float timeout)
+        {
+            float until = Time.realtimeSinceStartup + timeout, last = float.NaN;
+            for (int still = 0; still < 8 && Time.realtimeSinceStartup < until;)
+            {
+                yield return null;
+                float now = product.OwnedAltitude(a) ?? 0f;
+                still = Math.Abs(now - last) < 0.0005f && Math.Abs(a.FlyHeight - now) < 0.02f ? still + 1 : 0;
+                last = now;
+            }
+        }
+
         private IEnumerator SamePollRound(UnitEntityData a, TurnController turn, float speed, JObject r, int direction, int confirm)
         {
             int[] c0 = product.PilotCheckCounts;
@@ -52,6 +66,7 @@ namespace KingmakerFlight.RuntimeHarness
             float rem1 = turn.GetRemainingTime() * speed;
             yield return PadPress(a, "Confirm", r, "freshConfirm");
             yield return Seconds(1.0f);
+            yield return HeightSettled(a, 6f);
             r["heightAfterFresh"] = product.OwnedAltitude(a);
             r["spentAfterFresh"] = rem1 - turn.GetRemainingTime() * speed;
             r["rolledTotal"] = product.PilotCheckCounts[0] - c0[0];
@@ -163,6 +178,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && ((string)open["message"] ?? "").Contains("d20 20 ") && padRolls == 1, open);
 
             // Up and A in one poll: the edit is only shown; a fresh A after it is on screen rolls once (candidate 2 review).
+            yield return HeightSettled(a, 6f);
             var poll = new JObject();
             record["samePoll"] = poll;
             int up = (int)PadActions["DPadUp"], confirmButton = (int)PadActions["Confirm"];
@@ -189,6 +205,7 @@ namespace KingmakerFlight.RuntimeHarness
                 r["messageAfterPoll"] = product.PlayerMessage;
                 yield return PadPress(a, "Confirm", r, "freshConfirm");
                 yield return Seconds(0.8f);
+                yield return HeightSettled(a, 6f);
                 r["rolledAfterFresh"] = product.PilotCheckCounts[0] - q0[0];
                 r["rise"] = (product.OwnedAltitude(a) ?? 0f) - qh0;
                 r["dropped"] = ForcedDice.DropQueued();
@@ -276,9 +293,9 @@ namespace KingmakerFlight.RuntimeHarness
             native["movedMetres"] = (a.Position - from).To2D().magnitude;
             native["spentMetres"] = rem - turn.GetRemainingTime() * speed;
             native["message"] = product.PlayerMessage;
-            Check("pad native: the game's own move order for A in gamepad mode is refused before it starts (no movement, no charge), and the message says a controller changes height and lands while horizontal flight is ordered with the mouse",
+            Check("pad native: the game's own move order for A in gamepad mode is refused before it starts (no movement, no charge), and the message says how a controller player prices a flight (a ground click, or destination controls)",
                 (int)native["refused"] == 1 && (float)native["movedMetres"] < 0.01f && Math.Abs((float)native["spentMetres"]) < 0.001f
-                    && ((string)native["message"] ?? "").Contains("a controller can change height and land"), native);
+                    && ((string)native["message"] ?? "").Contains("enable destination controls to aim with a controller"), native);
         }
     }
 }

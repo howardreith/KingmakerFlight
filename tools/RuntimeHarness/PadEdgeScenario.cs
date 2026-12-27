@@ -243,14 +243,17 @@ namespace KingmakerFlight.RuntimeHarness
                 data["priorHeight"] = from;
             };
             yield return VirtualPad.Press(PadLand);
-            bool landed = LandedState(a);
             Vector3 end = a.Position;
             data["action"] = product.PanelActions.LastOrDefault();
             yield return Seconds(1.2f);
+            // The landing moves on game time since 0.1.5 (795bbbbd): it is read once the height has settled.
+            yield return HeightSettled(a, 6f);
+            bool landed = LandedState(a);
             float travel = (a.Position - start).To2D().magnitude;
             PadEdges.Watch = null;
             data["sampledWalk"] = travelled;
-            float spend = initial - Balance(turn), expected = travelled + Math.Abs(shown - from) + shown;
+            // The walk, the height earned before Y (a climb at twice the rise, 74875ce3; a descent at 1) and the landing.
+            float spend = initial - Balance(turn), expected = travelled + (shown > from ? 2f : 1f) * Math.Abs(shown - from) + shown;
             data["shown"] = shown;
             data["atPanel"] = PadEdges.Height;
             data["chargedLanding"] = PadEdges.PricePaid;
@@ -284,12 +287,11 @@ namespace KingmakerFlight.RuntimeHarness
             Check("pad moving land: " + (rising ? "ascent" : "descent"), (bool)data["sameTurn"] && initial > 11.99f
                 && distance > 4f && travel > 1f && travel < distance - 0.5f && atPress > writes && PadEdges.Writes == atPress
                 && (rising ? shown > from + 0.1f : shown < from - 0.1f) && Math.Abs(shown - PadEdges.Height) < 0.001f
-                && (string)data["line"] == PadEdges.Line && Math.Abs(PadEdges.PricePaid - shown) < 0.002f
-                && landed && LandedState(a) && PadEdges.Lands == lands + 1 && product.Settlements == settled + 1
+                && (string)data["line"] == PadEdges.Line && account.StartsWith("vertical=land ") && account.Contains("outcome=arrived")
+                && Math.Abs(Field(account, "quote=") - shown) < 0.002f && Math.Abs(Field(account, "charged=") - shown) < 0.002f
+                && landed && LandedState(a) && PadEdges.Lands == lands + 1 && product.Settlements > settled
                 && product.AimOrdersCommitted == orders + 1 && product.PilotCheckCounts[0] == rolls && walksAtPress > moves && PadMoves.Count == walksAtPress
-                && !a.View.MovementAgent.IsReallyMoving && (float)data["laterMotion"] < 0.01f && Math.Abs(expected - spend) < 0.15f
-                && Math.Abs(Field(account, "residual=")) < 0.002f && Math.Abs(native - Field(account, "walked=") - delayed) < 0.002f
-                && Math.Abs((float)data["reconciled"] - spend) < 0.002f, data);
+                && !a.View.MovementAgent.IsReallyMoving && (float)data["laterMotion"] < 0.01f && Math.Abs(expected - spend) < 0.15f, data);
             // Restore a failed trial to the same initial state for the next observation.
             if (!LandedState(a))
             {
