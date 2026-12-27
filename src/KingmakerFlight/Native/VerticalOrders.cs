@@ -20,7 +20,14 @@ namespace KingmakerFlight.Native
             internal int Started;
             internal Action<VerticalMotion> KeyReceipt;
             internal string StopCause;
+
+            // Ticks left in which the stopping step of a walk this order interrupted is followed (Core StoppingStep).
+            internal int StoppingTicks;
+            internal float Followed;
         }
+
+        /// <summary>Stopping steps of interrupted walks followed by height changes since load (the lab).</summary>
+        internal static int StoppingStepsFollowed { get; private set; }
 
         /// <summary>How the latest height change that did not arrive ended, and what stopped it (the lab and the log; Sprint 17).</summary>
         internal static string LastVerticalEnd { get; private set; }
@@ -84,14 +91,19 @@ namespace KingmakerFlight.Native
             var motion = new VerticalMotion(FlightApi.Controller, body, quote, context.Source, context.Budget, speed,
                 token => FlightApi.TakeoffSpeed(unit, token));
             RetireCourse(unit);
+            bool stoppedWalk = false;
             if (!keepWalk && walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
             {
+                stoppedWalk = unit.View?.AgentASP?.IsReallyMoving == true;
                 issuing++;
                 try { walk.Interrupt(false); }
                 finally { issuing--; }
             }
             RememberCommands(unit);
-            vertical[id] = new RiseOrDescent { Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount };
+            vertical[id] = new RiseOrDescent
+            {
+                Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount, StoppingTicks = stoppedWalk ? StoppingStep.Ticks : 0,
+            };
             return new ControlResult(quote.Action, null, quote.From, quote.From, 0f, quote.Mode, pending: true);
         }
 
@@ -154,6 +166,18 @@ namespace KingmakerFlight.Native
                     order.StopCause = unit == null || unit.Destroyed ? "unit gone" : "protected descent";
                     StopVertical(pair.Key, true);
                     continue;
+                }
+                if (order.StoppingTicks > 0)
+                {
+                    // The walk this order interrupted takes its stopping step on the agent's next tick: followed, not a displacement.
+                    order.StoppingTicks--;
+                    float moved = (unit.Position - order.Anchor).To2D().magnitude;
+                    if (StoppingStep.Follows(moved, unit.CurrentSpeedMps, Game.Instance?.TimeController?.DeltaTime ?? 0f))
+                    {
+                        order.Anchor = unit.Position;
+                        order.Followed += moved;
+                        StoppingStepsFollowed++;
+                    }
                 }
                 bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
