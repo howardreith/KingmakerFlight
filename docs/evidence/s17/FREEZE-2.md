@@ -1165,7 +1165,10 @@ extraction. Harness `6a69634`, `9e1895f`, `ef43dfe`; product `4045faa`.
   press commits once); a shown check rolled once, and a failed roll doing nothing more; an owner change, a height
   instruction, Stop, the expiry (no renewed hold) and the pad's cancel while the press waits; an edit during the search (no
   hold) and a second press (the pad's gate admits none; the mouse's click replaces the aim and nothing is dispatched).
-  The fake's counts are not the game's; the native cells observe the game's own.
+  The fake's counts are not the game's; the native cells observe the game's own. (Corrected after round 12: "no renewed
+  hold" there counted held clicks, not the movement review hold, whose methods the fake left empty; the pad's cancel was
+  given to its frame directly, not through its Back; the second press was two fresh button-downs, not a held button; and
+  the steps after a dispatch did not advance. Round 12 below replaces these.)
 
 `s17-r12a` (`78fc2fc`: the extraction with the prediction reading), one run per stack:
 
@@ -1207,6 +1210,71 @@ extraction. Harness `6a69634`, `9e1895f`, `ef43dfe`; product `4045faa`.
   passed to the kobold, so the flyer was not the acting unit when the lab selected it (its precondition; the arch turn is one of
   the cells blocked after two attempts); its real-time arch passed.
 
+## After the twelfth review (round 12)
+
+Codex round 12 (on `b5fb4e5`) kept R2-F7 open, the review hold not being observable, and found R11-F1 (a pad press lost on
+the frame the preview's refresh starts) and R11-F2 (a harness reader, not blocking). Code `0efc0e3`.
+
+- **The pad's press on the frame a refresh starts (R11-F1).** The pad's frame refreshed the preview before taking what was
+  on screen: when the flyer had moved off its route's start, the refresh cleared the route and the shown flag, so a press
+  admitted on the green offer was taken as unseen and refused at once ("finding the route"), with no retry instruction.
+  The frame now takes the offer on screen and the press before the refresh, and a fresh press on the shown offer whose
+  route the refresh has just cleared waits for its verification as a held press does: the verification decides it on the
+  route, owner, price and risk shown, refuses another route or a changed price with its reason, and a missing answer times
+  out with the instruction to confirm again. Tested on both devices (the mouse's click is taken before its frame): the
+  matching answer dispatches once at the shown price; a dearer answer, another route and no answer do nothing but say why;
+  the late answer does nothing; nothing is rolled or charged without approval. With the former order the pad's case fails
+  as the review describes (checked by restoring it).
+- **The movement review hold, observable (R2-F7).** The hold is the confirmation's own: its search window
+  (`AimConfirmation.Search`, the aim's `RouteWindow`), opened for a redirect's revised terms (`OfferReview`: turn-based,
+  with a destination, the terms allowed, the moving order), renewed once by a fresh press for its verification (the
+  press's `Recheck`), ended by the timeout (`TimeOut`: a new search generation), an edit (the window's `Motion`) and a
+  refused or unallowed answer (the refusal's review keeps a refused pad press's allowed terms under review), and read by
+  `Holds` (no Stop or other order and no height instruction since, within its time), to which the adapter's walk adds the
+  game's conditions (the same character and destination, an active source, the order still the flyer's moving one). These
+  were the adapter's (`ReviewRedirect`, `TimeOut`, `RefuseOrder`, `Reviewing`); the behaviour is unchanged. The tests'
+  fake now runs that window and its generation check, and each frame as its adapter runs it: the pad's as `PreparePad` does
+  (its one reading, the button gate with the button's held state and its fresh edge, Back cancelling the plan, the answer to
+  an unapproved press, the early return while a press waits) and the mouse's as `FlightDestinations` does (Escape and a
+  click replacing a pending one, the click, the pending frame or preview); after an order the steps go on, and a
+  confirmation the pad's gate would admit is counted. On both devices: the revised terms hold the moving order; unanswered,
+  it lapses after 1.5 s with nothing asked or done; a fresh press renews it once past its first 1.5 s; with no answer the
+  timeout ends it (at the same time as the renewed 1.5 s) with its message, and the late answer neither renews it nor does
+  anything; answered in time, one dispatch at the revised price; an edit, Stop or a height instruction ends it and nothing
+  renews it; the cancel (the pad's Back, the mouse's Escape) while the renewed verification waits ends the aim, and its
+  answer is discarded; a button held through the decision and the revised terms confirms nothing more and renews nothing;
+  out of turn-based combat no hold is opened. The earlier cases now also run through the device handling (the cancel through
+  Back and Escape, the expiry with its late answer, the edit through the answers that follow, a held button after a
+  dispatch and after a failed roll). The fake's counts and its walk are not the game's; the native cells observe the game's.
+- **The harness reader (R11-F2).** A member that is a field on the comparison builds and a property since the extraction is
+  read by which kind exists (`MemberRead`, tested with field and property stand-ins), so a null moving owner reads as null on
+  either; the round-11 control's scenario error may have been this reader.
+
+`s17-r13a` (`0efc0e3`), one run per stack:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261227T025234Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) | fail · `20261227T025605Z` (verdict: Sprint 15 evidence: native outbound inTime missing shown) |
+| `s15-turn-wings-pilot-open` | pass · `20261227T025959Z` | pass · `20261227T030208Z` |
+| `s16-passage-turn-off` | pass · `20261227T030438Z` | pass · `20261227T030736Z` |
+| `s17-pad-passage` | pass · `20261227T031045Z` | pass · `20261227T031210Z` |
+| `s16-realtime-open` | pass · `20261227T031357Z` | pass · `20261227T031635Z` |
+
+`s17-r13b` (`0efc0e3`), the Wings turn without the pending sample with Call of the Wild, its second attempt:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` |  | fail · `20261227T032613Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) |
+
+- The pilot-on Wings turn (the order's Fly check), the turn sill, the pad's passage and real time pass on both stacks after
+  the change. The Wings turn without the pending sample passes every harness check on both stacks (its outbound, in-time,
+  late and untaken reversals, the paid opposite edits, the timed keys, the redirect, the landing and the takes) and fails the
+  lab's known `inTime` rule (walk + 2) on Flight alone. With Call of the Wild in `s17-r13a` the lab's 0.75 s real-time wait for
+  the return's allowed drawing ran out within five frames (the edit delivered at frame 2524, the request clicked at 2527: the
+  game stalled), so the request was clicked on the searching cue, held, and committed at the revised price; its validator
+  records the missing shown reading. Its second attempt (`s17-r13b`) drew the allowed return 7 frames (0.31 s) after the
+  input and fails only the known `inTime` rule.
+
 ## The private handoff (R2-F12)
 
 The owner's handoff stays outside the repository by rule (it carries machine paths and the owner's practice notes). What it
@@ -1214,7 +1282,7 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 45023 | `5b6bde39ae572c9af9c92db7684585bd6068f050b1f88868dd8dec16fa9b0b4c` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 45439 | `c6cce8a6f72a6cb47f3df2ec6923b0dce46050b3cb4d03d1760a2ea8923b15a8` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
 | `SPRINT_17_PRACTICE_2026-12-25.md` | 3377 | `8e86f5ec576e069a38f6b16c225830e781bfef6887bb0a38d7dfaed14893566e` | The shorter practice sheet for `f5477ae` (44 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
