@@ -77,15 +77,29 @@ namespace KingmakerFlight.RuntimeHarness
             var tick = typeof(PointerController).GetMethod("Tick", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null, Type.EmptyTypes, null);
             var box = typeof(Kingmaker.UI.Selection.MultiplySelection).GetMethod("DragBoxSelection");
+            // Round 11 (s17-r12a to s17-r12c: the inTime outbound click made no move on f1a3cb9's product and on the extraction
+            // alike): two more game methods read PointerController.InGui, which is the EventSystem's reading of the real mouse,
+            // not of the scripted pointer. With the real mouse resting over the turn-based action bar, the path display cleared
+            // the acting unit's path every frame (PathVisualizer.Update) and the turn controller never refreshed its prediction
+            // (TurnController.Tick), so the game's own turn-based click had no path and did nothing. While the pointer is
+            // scripted they read it as the scripted, world-only pointer, as PointerController.Tick already does.
+            var pathDisplay = typeof(Kingmaker.TurnBasedMode.PathVisualizer).GetMethod("Update", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null, Type.EmptyTypes, null);
+            var turnTick = typeof(TurnBased.Controllers.TurnController).GetMethod("Tick", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null, Type.EmptyTypes, null);
             scenarioCleanups.Add(new KeyValuePair<string, Action>("pointer witness", () =>
             {
                 PointerWitness.End();
                 pointerTicksListening = false;
+                if (pathDisplay != null) harmony.Unpatch(pathDisplay, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
+                if (turnTick != null) harmony.Unpatch(turnTick, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
                 harmony.Unpatch(box, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
                 harmony.Unpatch(tick, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
                 harmony.Unpatch(tick, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
             }));
             harmony.Patch(box, null, null, new Harmony12.HarmonyMethod(typeof(PointerWitness).GetMethod(nameof(PointerWitness.Substitute))));
+            foreach (var reader in new[] { pathDisplay, turnTick })
+                if (reader != null) harmony.Patch(reader, null, null, new Harmony12.HarmonyMethod(typeof(PointerWitness).GetMethod(nameof(PointerWitness.Substitute))));
             harmony.Patch(tick, new Harmony12.HarmonyMethod(typeof(PointerWitness).GetMethod(nameof(PointerWitness.Entry))), null,
                 new Harmony12.HarmonyMethod(typeof(PointerWitness).GetMethod(nameof(PointerWitness.Observe))));
         }
