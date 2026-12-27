@@ -308,11 +308,15 @@ namespace KingmakerFlight.RuntimeHarness
             float plannedChange = recovered == null ? float.NaN : recovered[0] - 3f;
             // The displayed cost line as the rule gives it from the game itself (Codex gamepad round 2, as the mouse
             // scenario does): a metre of movement per metre of height change, and the live turn's movement left.
-            string expectedCost = recovered == null ? null : "Costs " + FeetText(plannedChange) + " of movement; " + FeetText(before * liveSpeed) + " left this turn.";
+            // Since 0.1.5 a Wings climb costs twice the rise (74875ce3).
+            float climbPrice = 2f * plannedChange;
+            string expectedCost = recovered == null ? null : "Costs " + FeetText(climbPrice) + " of movement; " + FeetText(before * liveSpeed) + " left this turn.";
             recoveredPlan["expectedCostLine"] = expectedCost;
             yield return PadPress(flyer, "Confirm", combat, "recoveredConfirm");
             if (!LastPadPressReceived()) yield break;
             yield return Seconds(0.5f);
+            // The climb moves on game time since 0.1.5 (795bbbbd): read once it has ended.
+            yield return HeightSettled(flyer, 6f);
             float after = turn.GetRemainingTime();
             JObject afterRecovered = PadState(flyer);
             afterRecovered["spentSeconds"] = before - after;
@@ -322,7 +326,7 @@ namespace KingmakerFlight.RuntimeHarness
             combat["afterRecoveredConfirm"] = afterRecovered;
             Check("gamepad combat: D-pad down recovered an affordable climb, and Confirm spent exactly the quoted movement",
                 recovered != null && recovered[6] == 1f && recovered[0] > 3f && Math.Abs(measuredChange - plannedChange) <= 0.05f
-                && Near(before - after, plannedChange / liveSpeed, 0.01f) && Near(recovered[2], plannedChange / liveSpeed, 0.01f) && Near(before - after, measuredChange / liveSpeed, 0.05f)
+                && Near(before - after, climbPrice / liveSpeed, 0.01f) && Near(recovered[2], climbPrice / liveSpeed, 0.01f) && Near(before - after, 2f * measuredChange / liveSpeed, 0.05f)
                 && LinesExactly(recoveredPlan, expectedCost) && product.OwnedAltitude(flyer) == recovered[0] && Raised(afterRecovered["flyer"], recovered[0]), afterRecovered);
 
             // 4. The next turn: the land button lands, for its quoted cost.
@@ -348,6 +352,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return PadPress(flyer, "Land", combat, "land");
             if (!LastPadPressReceived()) yield break;
             yield return Seconds(1f);
+            yield return HeightSettled(flyer, 6f);
             JObject landed = PadState(flyer);
             landed["spentSeconds"] = landBefore - next.GetRemainingTime();
             landed["flyer"] = NativeProbe.Unit(flyer, product);

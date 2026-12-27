@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.SettingsUI;
@@ -59,11 +60,20 @@ namespace KingmakerFlight.RuntimeHarness
             bool shown = false;
             if (ready)
             {
+                // The pad aims for exactly one selected flyer (s17-s4d: no aim started in real-time combat): the flyer alone.
                 Select(a);
+                foreach (UnitEntityData other in Game.Instance.Player.Party)
+                    if (other != a && other.View != null) Game.Instance.UI.SelectionManager.UnselectUnit(other);
                 Focus(a);
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
                 yield return Seconds(0.5f);
+                order["selected"] = new JArray(Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => (object)u.CharacterName).ToArray());
+                order["pausedBefore"] = Game.Instance.IsPaused;
+                order["inCombatBefore"] = Game.Instance.Player.IsInCombat;
                 yield return VirtualPad.Hold(PadOpen, 0.75f);
                 order["modeOpen"] = product.GamepadModeOpen;
+                order["aimReady"] = product.AimReady;
+                order["readout"] = new JArray(product.ReadoutLines());
                 Vector3 start = a.Position;
                 int orders = product.AimOrdersCommitted, moves = PadMoves.Count;
                 yield return AimWithStick(a, 3f);
@@ -79,6 +89,9 @@ namespace KingmakerFlight.RuntimeHarness
                 order["target"] = target;
                 order["distance"] = distance;
                 order["routePoints"] = product.AimRouteLinePoints;
+                order["aimActive"] = product.AimActive;
+                order["paused"] = Game.Instance.IsPaused;
+                order["hint"] = PadLines();
                 order["hit"] = goal == null ? null : new JArray(goal);
                 yield return Seconds(0.4f);
                 yield return VirtualPad.Press(PadOk);
