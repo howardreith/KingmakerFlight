@@ -40,21 +40,34 @@ namespace KingmakerFlight.Tests
         {
             // The order's point 2 m to the side (x = -2); the opponent ahead (+z).
             float[] order = { -2f, 0f }, at = { -.5f, 0f };
-            List<string> P(DisableVerdicts.Recovery r, float before, float after, float[] rest, float[] end, int legs, params string[] commands) =>
-                DisableVerdicts.PacedOrder(r, before, after, order, at, rest, end, legs, commands);
-            Assert.True(P(Recovered(), .64f, -1f, at, at, 0).Count == 0, "the paced order ends, the override goes, a takeoff works");
-            Assert.True(P(Recovered(), .64f, -1f, new[] { -.5f, .5f }, new[] { -.4f, 2.3f }, 0, "UnitAttack").Count == 0,
-                "the game's own attack walks it 2.3 m toward the opponent, not toward the order's point");
-            Assert.True(P(Recovered(), -1f, -1f, at, at, 0).Count > 0, "no override before");
-            Assert.True(P(Recovered(), .64f, .64f, at, at, 0).Count > 0, "the override left");
-            Assert.True(P(Recovered(), .64f, -1f, new[] { -1.9f, 0f }, new[] { -1.9f, 0f }, 0).Count > 0, "the order ran on to its point after disabling");
-            Assert.True(P(Recovered(), .64f, -1f, at, new[] { -1.5f, 0f }, 0).Count > 0, "moving on toward the order's point while disabled");
-            Assert.True(P(Recovered(), .64f, -1f, at, at, 1).Count > 0, "a flight leg left");
-            Assert.True(P(Recovered(), .64f, -1f, at, at, 0, "UnitMoveTo").Count > 0, "a move command left");
+            List<float[]> Path(params float[][] legs)
+            {
+                // 0.1 s samples along straight legs between the given points, starting where Flight was disabled.
+                var path = new List<float[]>();
+                float[] from = at;
+                foreach (float[] to in legs)
+                    for (int i = 1; i <= 10; i++)
+                        path.Add(new[] { from[0] + (to[0] - from[0]) * i / 10f, from[1] + (to[1] - from[1]) * i / 10f });
+                return path;
+            }
+            List<string> P(DisableVerdicts.Recovery r, float before, float after, List<float[]> path, int legs, params string[] commands) =>
+                DisableVerdicts.PacedOrder(r, before, after, order, at, path, legs, commands);
+            var still = Path(at);
+            Assert.True(P(Recovered(), .64f, -1f, still, 0).Count == 0, "the paced order ends, the override goes, a takeoff works");
+            Assert.True(P(Recovered(), .64f, -1f, Path(new[] { -.4f, 2.3f }), 0, "UnitAttack").Count == 0,
+                "interrupted, then the game's own attack walks it 2.3 m toward the opponent");
+            Assert.True(P(Recovered(), .64f, -1f, Path(new[] { -1.9f, 0f }, new[] { -.4f, 2.3f }), 0, "UnitAttack").Count > 0,
+                "the order runs on toward its point before an unrelated attack moves the flyer away (net progress negative)");
+            Assert.True(P(Recovered(), .64f, -1f, null, 0).Count > 0, "no sampled interval: no cancellation shown");
+            Assert.True(P(Recovered(), -1f, -1f, still, 0).Count > 0, "no override before");
+            Assert.True(P(Recovered(), .64f, .64f, still, 0).Count > 0, "the override left");
+            Assert.True(P(Recovered(), .64f, -1f, Path(new[] { -1.9f, 0f }), 0).Count > 0, "the order ran on to its point after disabling");
+            Assert.True(P(Recovered(), .64f, -1f, still, 1).Count > 0, "a flight leg left");
+            Assert.True(P(Recovered(), .64f, -1f, still, 0, "UnitAttack", "UnitMoveTo").Count > 0, "a move command at some sample");
             var grounded = Recovered(); grounded.TakeoffAccepted = false;
-            Assert.True(P(grounded, .64f, -1f, at, at, 0).Count > 0, "no takeoff after enabling");
+            Assert.True(P(grounded, .64f, -1f, still, 0).Count > 0, "no takeoff after enabling");
             var low = Recovered(); low.TakeoffHeight = null;
-            Assert.True(P(low, .64f, -1f, at, at, 0).Count > 0, "a takeoff that never got up");
+            Assert.True(P(low, .64f, -1f, still, 0).Count > 0, "a takeoff that never got up");
         }
 
         public static void TheDisabledPinIsGoneAndAnUnpinnedCastArrives()
@@ -89,6 +102,21 @@ namespace KingmakerFlight.Tests
             Assert.True(!DoorwayCrossing.ThroughTheDoorway(round, doorSide, doorway, backRoom), "round by another opening, ending at the same place");
             var never = new List<float[]> { new[] { 0f, 1.2f }, new[] { 0f, 1.9f } };
             Assert.True(DoorwayCrossing.Lateral(never, doorSide, doorway, backRoom) == null && !DoorwayCrossing.ThroughTheDoorway(never, doorSide, doorway, backRoom), "no crossing");
+            // The cell's traversal rule (R13-F3): the crossing, and a low lintel walked under at it.
+            List<float[]> P(params float[][] p) => new List<float[]>(p);
+            var throughPath = P(new[] { 0f, -1.5f }, new[] { 0f, -.4f }, new[] { 0f, .3f }, new[] { 0f, 1.9f });
+            var roundPath = P(new[] { 0f, -1.5f }, new[] { 3f, -1f }, new[] { 3f, 1f }, new[] { 0f, 1.9f });
+            var lintelAtDoor = new List<float> { -1f, 1.1f, 1.12f, -1f };
+            var onFoot = new List<bool> { false, true, true, true };
+            Assert.True(DoorwayCrossing.Traversal(throughPath, lintelAtDoor, onFoot, doorSide, doorway, backRoom), "a valid traversal");
+            Assert.True(!DoorwayCrossing.Traversal(roundPath, new List<float> { 1.1f, -1f, -1f, -1f }, new List<bool> { true, true, true, true }, doorSide, doorway, backRoom),
+                "round the opening, with a low grounded overhead elsewhere (at the start)");
+            Assert.True(!DoorwayCrossing.Traversal(P(new[] { 0f, 1.2f }, new[] { 0f, 1.9f }), new List<float> { 1.1f, 1.1f }, new List<bool> { true, true }, doorSide, doorway, backRoom),
+                "no crossing");
+            Assert.True(!DoorwayCrossing.Traversal(throughPath, new List<float> { -1f, -1f, -1f, -1f }, onFoot, doorSide, doorway, backRoom),
+                "no lintel observed (unshown)");
+            Assert.True(!DoorwayCrossing.Traversal(throughPath, lintelAtDoor, new List<bool> { false, false, false, true }, doorSide, doorway, backRoom),
+                "under the lintel only while airborne");
             // The doorway observed by its lintel: walked under an overhead of 1.6 m or less, between the two rooms.
             var overheads = new List<float> { -1f, 2.9f, 1.1f, 1.12f, -1f };
             var walking = new List<bool> { false, false, true, true, true };

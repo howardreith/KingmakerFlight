@@ -106,7 +106,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["cursorInBackRoom"] = cursorGround.HasValue && DoorwayCrossing.InBackRoom(XZ(cursorGround.Value), XZ(doorSide), XZ(doorway), XZ(backRoom), 1.5f);
             int committed = product.AimOrdersCommitted, moves = PadMoves.Count;
             Vector3 start = a.Position;
-            var path = new List<float[]> { XZ(start) };
+            var path = new List<float[]>();
             var overheads = new List<float>();
             var walking = new List<bool>();
             float lowest = float.MaxValue;
@@ -132,7 +132,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["crossedLine"] = crossed;
             record["underLowLintel"] = lintel;
             record["lowestOverhead"] = lowestOverhead;
-            record["throughDoorway"] = crossed && lintel;
+            // The traversal's one rule, shared with the offline tests (R13-F3).
+            record["throughDoorway"] = DoorwayCrossing.Traversal(path, overheads, walking, XZ(doorSide), XZ(doorway), XZ(backRoom));
             record["lowestOnTheWay"] = lowest == float.MaxValue ? -1f : lowest;
             record["committed"] = product.AimOrdersCommitted - committed;
             record["moves"] = PadMoves.Count - moves;

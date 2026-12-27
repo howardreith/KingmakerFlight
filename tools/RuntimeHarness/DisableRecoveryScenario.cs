@@ -74,9 +74,19 @@ namespace KingmakerFlight.RuntimeHarness
                 row["teleportWhileDisabled"] = product.TeleportAimState;
                 float landedAfter = -1f;
                 var samples = new JArray();
+                // The whole disabled interval, every 0.1 s: where the flyer is and every command it holds (R13-F2).
+                var disabledPath = new JArray();
+                var commandsSeen = new HashSet<string>();
+                row["disabledPath"] = disabledPath;
+                void Watch()
+                {
+                    if (disabledPath.Count < 300) disabledPath.Add(new JArray(Math.Round(a.Position.x, 3), Math.Round(a.Position.z, 3)));
+                    foreach (var held in a.Commands.Raw.Where(x => x != null && !x.IsFinished)) commandsSeen.Add(held.GetType().Name);
+                }
                 for (float w = 0f; w < 10f; w += .1f)
                 {
                     yield return Seconds(.1f);
+                    Watch();
                     if (samples.Count < 100) samples.Add(Math.Round(Height(), 3));
                     if (landedAfter < 0f && Height() < .05f) landedAfter = w + .1f;
                     if (landedAfter >= 0f && w > landedAfter + 1f) break;
@@ -88,9 +98,10 @@ namespace KingmakerFlight.RuntimeHarness
                 row["speedOverrideAfter"] = a.View?.AgentASP?.MaxSpeedOverride ?? -1f;
                 Vector3 rest = a.Position;
                 row["posAtRest"] = new JArray(rest.x, rest.z);
+                for (int k = 0; k < 15; k++) { yield return Seconds(.1f); Watch(); }
+                row["commandsSeen"] = new JArray(commandsSeen.Cast<object>().ToArray());
                 row["commandTargets"] = new JArray(a.Commands.Raw.Where(c => c != null && !c.IsFinished)
                     .Select(c => c.GetType().Name + (c.TargetUnit != null ? " at " + c.TargetUnit.CharacterName : "")).Cast<object>().ToArray());
-                yield return Seconds(1.5f);
                 row["movedWhileDisabled"] = (a.Position - rest).To2D().magnitude;
                 row["legsWhileDisabled"] = product.AimLegCount;
                 row["posEndDisabled"] = new JArray(a.Position.x, a.Position.z);
@@ -211,8 +222,8 @@ namespace KingmakerFlight.RuntimeHarness
             CheckWhen(pacing, "real-time combat and an order Flight paces (the game's speed overridden)",
                 "disable realtime: disabling Flight during a paced real-time order gives the game its speed back and lands the flyer",
                 () => Judged(paced, DisableVerdicts.PacedOrder(RecoveryOf(paced), overrideSeen, (float)paced["speedOverrideAfter"],
-                    XZOf(paced["orderPoint"]), XZOf(paced["posAtDisable"]), XZOf(paced["posAtRest"]), XZOf(paced["posEndDisabled"]),
-                    (int)paced["legsWhileDisabled"], ((JArray)paced["commandsAfter"]).Select(c => (string)c))), paced);
+                    XZOf(paced["orderPoint"]), XZOf(paced["posAtDisable"]), ((JArray)paced["disabledPath"]).Select(XZOf).ToList(),
+                    (int)paced["legsWhileDisabled"], ((JArray)paced["commandsSeen"]).Select(c => (string)c))), paced);
             if (enemy != null) yield return EndCombatHere(enemy);
             turnBased.CurrentValue = turnBasedBefore;
 

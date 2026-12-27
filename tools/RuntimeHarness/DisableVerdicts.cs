@@ -39,19 +39,29 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>How much nearer the order's own point (x, z) the flyer came between two positions (negative: farther).</summary>
         public static float Progress(float[] orderPoint, float[] from, float[] to) => Distance(from, orderPoint) - Distance(to, orderPoint);
 
-        /// <param name="atDisable">Where the flyer was when Flight was disabled; <paramref name="atRest"/> once it had landed;
-        /// <paramref name="endDisabled"/> before Flight was enabled again (x, z). The interrupted order is judged by progress toward
-        /// its own point, so a game command of its own (the party AI's attack on the opponent, s17-r14a) is not taken for it.</param>
+        /// <param name="atDisable">Where the flyer was when Flight was disabled (x, z).</param>
+        /// <param name="disabledPath">The flyer's positions sampled every 0.1 s from the disable until Flight was enabled again.</param>
+        /// <param name="commandsSeen">Every command type the flyer held at any of those samples.</param>
+        /// <remarks>The interrupted order is judged by progress toward its own point at every sample, so a game command of its own
+        /// that later moves the flyer away (the party AI's attack on the opponent, s17-r14a) can neither be taken for the order nor
+        /// hide it (Codex round 15, R13-F2: net progress at the end could). Without the sampled interval, no cancellation is
+        /// shown.</remarks>
         public static List<string> PacedOrder(Recovery r, float overrideBefore, float overrideAfter, float[] orderPoint, float[] atDisable,
-            float[] atRest, float[] endDisabled, int legsAfter, IEnumerable<string> commandsAfter)
+            IList<float[]> disabledPath, int legsAfter, IEnumerable<string> commandsSeen)
         {
             var problems = new List<string>();
-            r.MovedWhileDisabled = Math.Max(0f, Progress(orderPoint, atRest, endDisabled));
+            // Movement while disabled is judged below, toward the order's point; the game's own commands may move the flyer.
+            r.MovedWhileDisabled = 0f;
             Recovered(r, problems);
             if (!(overrideBefore > 0f)) problems.Add("no paced speed override before disabling");
             if (overrideAfter >= 0f) problems.Add("speed override left " + overrideAfter);
-            float onward = Progress(orderPoint, atDisable, endDisabled);
-            if (!(onward < .3f)) problems.Add("the order ran on after disabling: " + onward + " m nearer its point");
+            if (disabledPath == null || disabledPath.Count < 10) problems.Add("the disabled interval was not sampled: no cancellation shown");
+            else
+            {
+                float onward = disabledPath.Max(p => Progress(orderPoint, atDisable, p));
+                if (!(onward < .3f)) problems.Add("the order ran on after disabling: " + onward + " m nearer its point at some sample");
+            }
+            var commandsAfter = commandsSeen;
             if (legsAfter != 0) problems.Add("flight legs left " + legsAfter);
             List<string> moves = (commandsAfter ?? Enumerable.Empty<string>()).Where(c => c == "UnitMoveTo" || c == "UnitMoveToProper").ToList();
             if (moves.Count > 0) problems.Add("move commands left: " + string.Join(",", moves));

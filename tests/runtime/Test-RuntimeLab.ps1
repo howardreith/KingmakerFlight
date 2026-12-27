@@ -3823,8 +3823,14 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $bad).Count -gt 0) 'accepted a target floor never reached'
         $bad = $writers['s17-save-teleport-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $bad.teleport.arrivalSupport = 1.8
         Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $bad).Count -gt 0) 'accepted an arrival on the start floor'
+        # A record before the arrival field: its arrival point and height above the floor are the witness (R13-F4, round 15).
         $old = $writers['s17-save-teleport-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $old.teleport.PSObject.Properties.Remove('arrivalSupport')
-        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $old).Count -eq 0) 'a record without the arrival field (the retained runs) failed on its saved support'
+        $old.teleport | Add-Member -NotePropertyName arrived -NotePropertyValue @(1.0, 5.0, 2.0); $old.teleport | Add-Member -NotePropertyName aboveFloor -NotePropertyValue 2.0
+        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $old).Count -eq 0) 'a legacy record whose arrival point gives the reached floor failed'
+        $old.teleport.arrived = @(1.0, 3.8, 2.0)
+        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $old).Count -gt 0) 'a legacy arrival on the start floor earned arrival credit'
+        $old.teleport.PSObject.Properties.Remove('arrived')
+        Assert-That (@(Get-S17SaveProblems 's17-save-teleport-write' $old).Count -gt 0) 'a record with no arrival witness passed'
         $bad = $writers['s17-save-fight-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json; $bad.fight.saveAllowed = $true
         Assert-That (@(Get-S17SaveProblems 's17-save-fight-write' $bad).Count -gt 0) 'accepted a save allowed in combat'
         foreach ($change in @({ $bad.landed.support = 3.0 }, { $bad.restored.inCombat = $true }, { $bad.idle.heightBits++ }, { $bad.landed.ok = $false }, { $bad.requests = 1 })) {

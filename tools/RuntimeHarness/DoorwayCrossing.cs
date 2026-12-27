@@ -57,6 +57,34 @@ namespace KingmakerFlight.RuntimeHarness
         /// distance up to the first surface; negative: none within reach) of <paramref name="maxLintel"/> or less, the low lintel
         /// the course lands for. The lab's doorway point is an estimate (s17-r14a), so its line alone does not place the doorway.
         /// </summary>
+        /// <summary>
+        /// The pad passage's traversal, the one rule the cell and the tests use (Codex round 15, R13-F3): the trajectory crossed
+        /// the line between the rooms toward the back room, and at that crossing (within <paramref name="near"/>) the flyer walked
+        /// on the ground under an overhead of <paramref name="maxLintel"/> or less, the intended opening's low lintel. A crossing
+        /// elsewhere, a low overhead elsewhere, or no lintel observed at all does not qualify (then the traversal is unshown).
+        /// <paramref name="path"/>, <paramref name="overheads"/> and <paramref name="grounded"/> are the same samples.
+        /// </summary>
+        public static bool Traversal(IList<float[]> path, IList<float> overheads, IList<bool> grounded, float[] doorSide, float[] doorway,
+            float[] backRoom, float maxLintel = 1.6f, float near = 1f)
+        {
+            if (path == null || overheads == null || grounded == null || path.Count != overheads.Count || path.Count != grounded.Count) return false;
+            float[] axis = Axis(doorSide, backRoom);
+            for (int i = 1; i < path.Count; i++)
+            {
+                float a = Along(path[i - 1], doorway, axis), b = Along(path[i], doorway, axis);
+                if (a > 0f || b <= 0f) continue;
+                float t = a / (a - b);
+                var at = new[] { path[i - 1][0] + t * (path[i][0] - path[i - 1][0]), path[i - 1][1] + t * (path[i][1] - path[i - 1][1]) };
+                for (int k = 0; k < path.Count; k++)
+                {
+                    float dx = path[k][0] - at[0], dz = path[k][1] - at[1];
+                    if (grounded[k] && overheads[k] > 0f && overheads[k] <= maxLintel && Math.Sqrt(dx * dx + dz * dz) <= near) return true;
+                }
+                return false;
+            }
+            return false;
+        }
+
         public static bool UnderLowLintel(IList<float> overheads, IList<bool> grounded, float maxLintel)
         {
             if (overheads == null || grounded == null) return false;

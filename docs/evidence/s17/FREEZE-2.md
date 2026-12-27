@@ -1308,7 +1308,22 @@ stack; a run that reached the harness counts, a refused launch does not):
 | passage, teleport, fight writers and readers | Flight alone | `s17-s2b` (`4e4d697`): all pass | `s17-s2c` (`1776e5c`): all pass | pass (`s17-s2a`'s writers after the unresolved run were refused launch, no attempt) |
 | passage, teleport, fight writers and readers | Call of the Wild | `s17-s2c` (`1776e5c`): all pass | none | pass |
 
-The motion writer's refusal is credited on Call of the Wild alone; on Flight alone the cell is blocked. Earlier readings:
+The motion writer's refusal is credited on Call of the Wild alone; on Flight alone the cell is blocked.
+
+The teleport pairs' floors, from the retained records (Codex rounds 14 and 15, R13-F4). The source is the floor under the
+flyer before the cast; the intended floor is the cast's target; the arrival support is the arrival point less its height
+above the floor beneath it, both recorded at arrival (these runs predate the harness's own `arrivalSupport` field); the
+saved support is the writer's snapshot at the save; the loaded and landed supports are the reader's, after the cold load
+and after its landing. Replayed with the corrected verdict (an arrival witness required, on the intended floor and 0.6 m or
+more from the source, equal to the saved support), each writer has no problem.
+
+| Writer (commit) | Reader | Stack | Source | Intended | Arrival (point − height) | Saved | Loaded | Landed | Replay |
+|---|---|---|---|---|---|---|---|---|---|
+| `20261227T043811Z` (`4e4d697`) | `20261227T043938Z` | Flight alone | 0.853 | 0.189 | 0.189 (2.189 − 2.000) | 0.189 | 0.189 | 0.189 | pass |
+| `20261227T051612Z` (`1776e5c`) | `20261227T051744Z` | Flight alone | 0.853 | 0.189 | 0.189 (2.189 − 2.000) | 0.189 | 0.189 | 0.189 | pass |
+| `20261227T052516Z` (`1776e5c`) | `20261227T052712Z` | Call of the Wild | 0.853 | 0.189 | 0.189 (2.189 − 2.000) | 0.189 | 0.189 | 0.189 | pass |
+
+Earlier readings:
 
 - `s17-s2a` (`745a605`, Flight alone): the motion writer's run `20261227T041049Z` timed out in its probes (an altitude set
   through the API is reached at once out of combat, so nothing was in motion to refuse), and the save trial's verdict
@@ -1332,7 +1347,9 @@ these states were not driven. The snapshot format is unchanged (no product chang
 `s17-disable-open` gains its fourth state. Block `s17-s3s4a`: pass · `20261227T054230Z` (Flight alone), pass ·
 `20261227T054438Z` (with Call of the Wild).
 
-- Hovering, during a flight order and during a paced real-time order: as in `s17-h12` above, passing again.
+- Hovering, during a flight order and during a paced real-time order: as in `s17-h12` above, passing again on their former
+  checks. Under the round-14 and round-15 rules the paced order's cancellation is not shown (see "Round 14 corrections,
+  natively").
 - **The teleport pin (new).** The flyer at 1.5 m aims Dimension Door at a floor point 3 m away, and the arrival height is
   pinned at 6.22 m by Ctrl and the pointer (the game's pointer on the floor, under the ability's handler). Flight is
   disabled: it is inactive, the flyer lands (0.1 s), nothing moves while disabled. Enabled again, Flight is active, the
@@ -1446,13 +1463,21 @@ targets recorded; the doorway judged by the low lintel walked under between the 
 - `disable realtime` passes on both stacks: Flight disabled with the paced override on (0.66); afterwards no override, no
   flight leg, no move command; the flyer landed and moved 2.2-2.4 m toward the opponent under the game's `UnitAttack at
   Kobold`, away from the order's point (its distance to that point grew from 3.9 to 6.0 m, and to 5.7 m with Call of the Wild); enabled
-  again, a takeoff to 0.5 m. With the teleport pin's pass in both blocks, `s17-disable-open` passes under R13-F2's rules on
-  both stacks.
+  again, a takeoff to 0.5 m. Codex round 15 (R13-F2) found that this rule, net progress between three positions, could
+  hide an order that ran on toward its point before the attack moved the flyer away. The rule now judges every 0.1 s sample
+  of the disabled interval (no sample nearer the order's point by 0.3 m, no move command at any sample; tested offline with
+  an order that runs on and then an attack that moves away, which fails). These records hold only the three positions, so
+  the paced order's **cancellation is not shown**; its override removal, landing and recovery are. The cell's two attempts
+  under the new rules are used; it is not run again. The teleport pin, hovering and the flight order pass on both stacks.
 - `pad passage` fails again, and is **blocked after two attempts** under the new rules. The independent cursor
   measurement holds (in the back room, 0.89-0.92 m from the lab's point; Flight's point 5-9 mm from the cursor's; the flyer
   0.003-0.03 m from the order and the cursor), and the flyer crossed from the common room into the back room, but the lab's
   upward probe found no overhead at any sample (its ground mask does not include the doorway's lintel), so the passage
-  through the doorway itself is **not shown** by an independent observation. The product's own record says the course
+  through the doorway itself is **not shown** by an independent observation. The cell and the offline tests now use one
+  traversal rule (`DoorwayCrossing.Traversal`, Codex round 15, R13-F3): the crossing of the line between the rooms toward
+  the back room, and a low lintel walked under on the ground within 1 m of that crossing; a path round the opening with a
+  low overhead elsewhere, a path without a crossing and a path with no lintel observed all fail. Under it these readings
+  stay unshown. The product's own record says the course
   landed before the low passage and walked through it (lowest clearance 1.10 m); that is the product's account, not the
   lab's.
 
