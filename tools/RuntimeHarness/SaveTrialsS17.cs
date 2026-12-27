@@ -72,13 +72,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(6);
         }
 
-        // One save asked for while the flyer is in motion: Flight refuses it before any slot (the probe is SaveBoundary's).
+        // One save asked for while the flyer is in motion: Flight refuses it before any slot (the probe is SaveBoundary's). The
+        // motion is read from the carrier, which moves; the owned altitude is the order's height at once (s17-s2a).
         private IEnumerator S17Probe(string state, Func<bool> underWay, JArray probes)
         {
             yield return WaitFor(state + " under way", 8, () => underWay() && SaveAllowedNow());
             var row = new JObject
             {
-                ["state"] = state, ["frame"] = Time.frameCount, ["owned"] = product.OwnedAltitude(flyer),
+                ["state"] = state, ["frame"] = Time.frameCount, ["owned"] = product.OwnedAltitude(flyer), ["carrier"] = flyer.FlyHeight,
                 ["moving"] = flyer.View.MovementAgent.IsReallyMoving, ["legs"] = product.AimLegCount, ["position"] = NativeProbe.V(flyer.Position)
             };
             probes.Add(row);
@@ -105,7 +106,7 @@ namespace KingmakerFlight.RuntimeHarness
             var probes = new JArray();
             trial["probes"] = probes;
             trial["climb"] = product.TrySetAltitude(flyer, 2.5f);
-            yield return S17Probe("climbing", () => (product.OwnedAltitude(flyer) ?? 0f) > .6f && (product.OwnedAltitude(flyer) ?? 9f) < 2.3f, probes);
+            yield return S17Probe("climbing", () => flyer.FlyHeight > .6f && flyer.FlyHeight < 2.3f, probes);
             yield return WaitFor("climb to 2.5", 12, () => ReachedStep(flyer, 2.5f) && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(6);
             var go = new UnitMoveTo(AisleWalk, .3f);
@@ -114,11 +115,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitFor("travel finished", 12, () => go.IsFinished && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(6);
             trial["descent"] = product.TrySetAltitude(flyer, 1.5f);
-            yield return S17Probe("descending", () => (product.OwnedAltitude(flyer) ?? 9f) < 2.4f && (product.OwnedAltitude(flyer) ?? 0f) > 1.6f, probes);
+            yield return S17Probe("descending", () => flyer.FlyHeight < 2.4f && flyer.FlyHeight > 1.6f, probes);
             yield return WaitFor("descent to 1.5", 12, () => ReachedStep(flyer, 1.5f) && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(6);
             var landing = Outcome(flyer, "land", trial, "land");
-            yield return S17Probe("landing", () => (product.OwnedAltitude(flyer) ?? 9f) < 1.4f && (product.OwnedAltitude(flyer) ?? 0f) > .1f, probes);
+            yield return S17Probe("landing", () => flyer.FlyHeight < 1.4f && flyer.FlyHeight > .1f && product.OwnedAltitude(flyer).HasValue, probes);
             yield return WaitFor("landed", 15, () => !product.OwnedAltitude(flyer).HasValue && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(8);
             RequireSave("landed between", landing != null && landing.Accepted && (bool)Snapshot(flyer, 0)["ok"]);

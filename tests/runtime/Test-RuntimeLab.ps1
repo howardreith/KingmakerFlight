@@ -3790,6 +3790,9 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         $reader = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=(New-At 1.344 0); idle=(New-At 1.344 0); restored=[pscustomobject]@{ inCombat=$false }
             landed=[pscustomobject]@{ ok=$true; x=1.01; z=2.0; support=.01 } }
         Assert-That (@(Get-S17SaveProblems 's17-save-passage-read' $reader).Count -eq 0) 'valid reader failed'
+        # A trial that stopped early (no counts, no snapshots) is a list of problems, never an exception (s17-s2a).
+        Assert-That (@(Get-S17SaveProblems 's17-save-motion-write' ([pscustomobject]@{ writer=''; probes=@() })).Count -gt 0) 'accepted an early stop'
+        Assert-That (@(Get-S17SaveProblems 's17-save-passage-read' ([pscustomobject]@{ writer='x' })).Count -gt 0) 'accepted an empty reader'
         foreach ($change in @({ $bad.probes = @($bad.probes[0..2]) }, { $bad.probes[1].message = 'Saved.' }, { $bad.probes[2].probes = 0 },
             { $bad.after.heightBits++ }, { $bad.savedHeight = 1.0 }, { $bad.archive.file = 'Manual_2_FLIGHT_S15_HOVER.zks' }, { $bad.requests = 0 })) {
             $bad = $writers['s17-save-motion-write'] | ConvertTo-Json -Depth 9 | ConvertFrom-Json

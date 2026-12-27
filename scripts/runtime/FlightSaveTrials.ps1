@@ -42,59 +42,59 @@ $script:SaveTrials = @($script:SaveWriters + @($script:SaveReaders.Keys) | Sort-
 
 # Sprint 17 · S17-2: an S17 save trial's own record. A writer saved once, at rest, at the height it recorded, after its state
 # (four refusals in motion; an unstepped passage height; 2 m over another floor; a won real-time fight that refused a save).
-# A reader found the flyer airborne out of combat and landed it on the saved floor.
+# A reader found the flyer airborne out of combat and landed it on the saved floor. Every field is read optionally and the
+# function never throws: a trial that stopped early is a list of problems, and the run is still resolved (s17-s2a).
 function Get-S17SaveProblems([string] $Scenario, $Trial) {
     if (-not $Trial) { return @('missing trial record') }
-    $problems = @()
-    $writer = $Scenario -cin $script:SaveWriters
-    $want = if ($writer) { 1 } else { 0 }
-    if ($Trial.requests -ne $want -or $Trial.prepared -ne $want -or $Trial.denied -ne 0) { $problems += 'unexpected save operations' }
-    if ($writer) {
-        $height = Get-OptionalValue $Trial @('savedHeight')
-        if ($null -eq $height -or [double]$height -lt .49) { $problems += 'no saved height' }
-        foreach ($key in @('before', 'after')) { if ((Get-OptionalValue $Trial @($key, 'ok')) -ne $true) { $problems += "save snapshot '$key' not at rest" } }
-        if ($null -eq (Get-OptionalValue $Trial @('before', 'heightBits')) -or (Get-OptionalValue $Trial @('before', 'heightBits')) -ne (Get-OptionalValue $Trial @('after', 'heightBits'))) { $problems += 'height changed across the save' }
-        if ($null -ne $height -and [Math]::Abs([double](Get-OptionalValue $Trial @('before', 'owned')) - [double]$height) -gt .001) { $problems += 'saved at another height' }
-        $name = Get-OptionalValue $Trial @('archive', 'file')
-        $expected = @{ 's17-save-motion-write' = 'FLIGHT_S17_REST'; 's17-save-passage-write' = 'FLIGHT_S17_PASSAGE'; 's17-save-teleport-write' = 'FLIGHT_S17_TELEPORT'; 's17-save-fight-write' = 'FLIGHT_S17_FIGHT' }[$Scenario]
-        if ([string]$name -cne "Manual_2_$expected.zks") { $problems += "unexpected archive '$name'" }
-        switch -CaseSensitive ($Scenario) {
-            's17-save-motion-write' {
-                $probes = @(Get-OptionalValue $Trial @('probes'))
-                $states = @($probes | ForEach-Object { [string]$_.state })
-                if (($states -join ',') -cne 'climbing,travelling,descending,landing') { $problems += "motion probes '$($states -join ',')'" }
-                foreach ($probe in $probes) {
-                    if ($probe.probes -ne 1 -or ([string]$probe.message) -notlike '*before saving*') { $problems += "probe '$($probe.state)' not refused" }
+    try {
+        function V([string[]] $Path) { Get-OptionalValue $Trial $Path }
+        function N([string[]] $Path) { $x = V $Path; if ($null -eq $x) { [double]::NaN } else { [double]$x } }
+        $problems = @()
+        $writer = $Scenario -cin $script:SaveWriters
+        $want = if ($writer) { 1 } else { 0 }
+        if ((V @('requests')) -ne $want -or (V @('prepared')) -ne $want -or (V @('denied')) -ne 0) { $problems += 'unexpected save operations' }
+        if ($writer) {
+            $height = N @('savedHeight')
+            if (-not ($height -ge .49)) { $problems += 'no saved height' }
+            foreach ($key in @('before', 'after')) { if ((V @($key, 'ok')) -ne $true) { $problems += "save snapshot '$key' not at rest" } }
+            if ($null -eq (V @('before', 'heightBits')) -or (V @('before', 'heightBits')) -ne (V @('after', 'heightBits'))) { $problems += 'height changed across the save' }
+            if (-not ([Math]::Abs((N @('before', 'owned')) - $height) -le .001)) { $problems += 'saved at another height' }
+            $expected = @{ 's17-save-motion-write' = 'FLIGHT_S17_REST'; 's17-save-passage-write' = 'FLIGHT_S17_PASSAGE'; 's17-save-teleport-write' = 'FLIGHT_S17_TELEPORT'; 's17-save-fight-write' = 'FLIGHT_S17_FIGHT' }[$Scenario]
+            if ([string](V @('archive', 'file')) -cne "Manual_2_$expected.zks") { $problems += "unexpected archive '$(V @('archive', 'file'))'" }
+            switch -CaseSensitive ($Scenario) {
+                's17-save-motion-write' {
+                    $probes = @(V @('probes') | Where-Object { $null -ne $_ })
+                    $states = @($probes | ForEach-Object { [string](Get-OptionalValue $_ @('state')) })
+                    if (($states -join ',') -cne 'climbing,travelling,descending,landing') { $problems += "motion probes '$($states -join ',')'" }
+                    foreach ($probe in $probes) {
+                        if ((Get-OptionalValue $probe @('probes')) -ne 1 -or ([string](Get-OptionalValue $probe @('message'))) -notlike '*before saving*') { $problems += "probe '$(Get-OptionalValue $probe @('state'))' not refused" }
+                    }
+                    if (-not ([Math]::Abs($height - .5) -le .001)) { $problems += 'not at rest at 0.5 m' }
                 }
-                if ([Math]::Abs([double]$height - .5) -gt .001) { $problems += 'not at rest at 0.5 m' }
-            }
-            's17-save-passage-write' {
-                $passage = Get-OptionalValue $Trial @('passage')
-                if (-not $passage -or $passage.committed -ne 1 -or [double]$passage.offStep -le .02 -or [double]$passage.lowest -ge 2.4 -or [double]$passage.rest -ge .6 -or
-                    [Math]::Abs([double]$passage.final - [double]$height) -gt .001) { $problems += 'the passage did not end at its unstepped height' }
-            }
-            's17-save-teleport-write' {
-                $teleport = Get-OptionalValue $Trial @('teleport')
-                if (-not $teleport -or $teleport.casts -ne 1 -or [double]$teleport.floorDelta -lt .6 -or [Math]::Abs([double]$teleport.owned - 2) -gt .02 -or
-                    [Math]::Abs([double]$height - 2) -gt .001) { $problems += 'not 2 m over another floor' }
-            }
-            's17-save-fight-write' {
-                $fight = Get-OptionalValue $Trial @('fight')
-                if (-not $fight -or $fight.inCombat -ne $true -or $fight.turnBased -ne $false -or $fight.saveAllowed -ne $false -or [int]$fight.foes -lt 1 -or
-                    [Math]::Abs([double]$height - 1.5) -gt .001) { $problems += 'no refused save in a won real-time fight at 1.5 m' }
+                's17-save-passage-write' {
+                    if ((V @('passage', 'committed')) -ne 1 -or -not ((N @('passage', 'offStep')) -gt .02) -or -not ((N @('passage', 'lowest')) -lt 2.4) -or
+                        -not ((N @('passage', 'rest')) -lt .6) -or -not ([Math]::Abs((N @('passage', 'final')) - $height) -le .001)) { $problems += 'the passage did not end at its unstepped height' }
+                }
+                's17-save-teleport-write' {
+                    if ((V @('teleport', 'casts')) -ne 1 -or -not ((N @('teleport', 'floorDelta')) -ge .6) -or -not ([Math]::Abs((N @('teleport', 'owned')) - 2) -le .02) -or
+                        -not ([Math]::Abs($height - 2) -le .001)) { $problems += 'not 2 m over another floor' }
+                }
+                's17-save-fight-write' {
+                    if ((V @('fight', 'inCombat')) -ne $true -or (V @('fight', 'turnBased')) -ne $false -or (V @('fight', 'saveAllowed')) -ne $false -or
+                        -not ((N @('fight', 'foes')) -ge 1) -or -not ([Math]::Abs($height - 1.5) -le .001)) { $problems += 'no refused save in a won real-time fight at 1.5 m' }
+                }
             }
         }
+        else {
+            foreach ($key in @('first', 'idle', 'landed')) { if ((V @($key, 'ok')) -ne $true) { $problems += "cold snapshot '$key' failed" } }
+            if ($null -eq (V @('first', 'heightBits')) -or (V @('first', 'heightBits')) -ne (V @('idle', 'heightBits'))) { $problems += 'height changed before input' }
+            if ((V @('restored', 'inCombat')) -ne $false -or -not ((N @('first', 'owned')) -ge .49)) { $problems += 'not restored airborne out of combat' }
+            if (-not ([Math]::Abs((N @('first', 'support')) - (N @('landed', 'support'))) -le .05) -or -not ([Math]::Abs((N @('first', 'x')) - (N @('landed', 'x'))) -le .05) -or
+                -not ([Math]::Abs((N @('first', 'z')) - (N @('landed', 'z'))) -le .05)) { $problems += 'landed off the saved floor' }
+        }
+        $problems
     }
-    else {
-        foreach ($key in @('first', 'idle', 'landed')) { if ((Get-OptionalValue $Trial @($key, 'ok')) -ne $true) { $problems += "cold snapshot '$key' failed" } }
-        if ((Get-OptionalValue $Trial @('first', 'heightBits')) -ne (Get-OptionalValue $Trial @('idle', 'heightBits'))) { $problems += 'height changed before input' }
-        if ((Get-OptionalValue $Trial @('restored', 'inCombat')) -ne $false -or [double](Get-OptionalValue $Trial @('first', 'owned')) -lt .49) { $problems += 'not restored airborne out of combat' }
-        $first = Get-OptionalValue $Trial @('first')
-        $landed = Get-OptionalValue $Trial @('landed')
-        if ($first -and $landed -and ($null -eq $first.support -or $null -eq $landed.support -or [Math]::Abs([double]$first.support - [double]$landed.support) -gt .05 -or
-            [Math]::Abs([double]$first.x - [double]$landed.x) -gt .05 -or [Math]::Abs([double]$first.z - [double]$landed.z) -gt .05)) { $problems += 'landed off the saved floor' }
-    }
-    $problems
+    catch { @("S17 save record unreadable: $($_.Exception.Message)") }
 }
 
 function Assert-TransferPair([string] $Scenario, [string] $Writer, [string] $Fixture) {
