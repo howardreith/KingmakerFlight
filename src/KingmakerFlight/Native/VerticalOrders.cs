@@ -21,8 +21,10 @@ namespace KingmakerFlight.Native
             internal Action<VerticalMotion> KeyReceipt;
             internal string StopCause;
 
-            // Ticks left in which the stopping step of a walk this order interrupted is followed (Core StoppingStep).
+            // The stopping step of a walk this order interrupted (Core StoppingStep): frames left to observe it, the walk's
+            // heading at the interrupt, and the step followed (once).
             internal int StoppingTicks;
+            internal Vector2 StopHeading;
             internal float Followed;
         }
 
@@ -93,6 +95,7 @@ namespace KingmakerFlight.Native
             // Whatever stops the moving agent here (the retired course's leg or the walk below), its stopping step follows
             // (s18-c3: the pad's column order retired a moving leg first, so the walk read finished).
             bool stoppedWalk = !keepWalk && unit.View?.AgentASP?.IsReallyMoving == true;
+            Vector2 stopHeading = stoppedWalk ? unit.View.AgentASP.MoveDirection : Vector2.zero;
             RetireCourse(unit);
             if (!keepWalk && walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
             {
@@ -103,9 +106,25 @@ namespace KingmakerFlight.Native
             RememberCommands(unit);
             vertical[id] = new RiseOrDescent
             {
-                Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount, StoppingTicks = stoppedWalk ? StoppingStep.Ticks : 0,
+                Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount, StoppingTicks = stoppedWalk ? StoppingStep.Ticks : 0, StopHeading = stopHeading,
             };
             return new ControlResult(quote.Action, null, quote.From, quote.From, 0f, quote.Mode, pending: true);
+        }
+
+        /// <summary>
+        /// One movement tick of the game's agent for <paramref name="unit"/> (FloorGuard's tick hooks): if a height change of
+        /// the unit interrupted a moving walk and still awaits that walk's stopping step, a step made in this tick that
+        /// StoppingStep accepts moves the order's anchor by exactly that step, once (Codex R1-F4).
+        /// </summary>
+        internal static void StoppingTick(UnitEntityData unit, Vector3 before, Vector3 after, float deltaSeconds)
+        {
+            if (unit == null || !vertical.TryGetValue(unit.UniqueId, out var order) || order.StoppingTicks <= 0 || order.Motion.Finished) return;
+            Vector3 step = after - before;
+            if (!StoppingStep.Follows(step.x, step.z, order.StopHeading.x, order.StopHeading.y, unit.CurrentSpeedMps, deltaSeconds)) return;
+            order.Anchor += new Vector3(step.x, 0f, step.z);
+            order.Followed = new Vector2(step.x, step.z).magnitude;
+            order.StoppingTicks = 0;
+            StoppingStepsFollowed++;
         }
 
         private static void FinishVertical(string id, RiseOrDescent order)
@@ -168,18 +187,8 @@ namespace KingmakerFlight.Native
                     StopVertical(pair.Key, true);
                     continue;
                 }
-                if (order.StoppingTicks > 0)
-                {
-                    // The walk this order interrupted takes its stopping step on the agent's next tick: followed, not a displacement.
-                    order.StoppingTicks--;
-                    float moved = (unit.Position - order.Anchor).To2D().magnitude;
-                    if (StoppingStep.Follows(moved, unit.CurrentSpeedMps, Game.Instance?.TimeController?.DeltaTime ?? 0f))
-                    {
-                        order.Anchor = unit.Position;
-                        order.Followed += moved;
-                        StoppingStepsFollowed++;
-                    }
-                }
+                // The window in which the interrupted walk's stopping step may be observed (in the movement tick: StoppingTick).
+                if (order.StoppingTicks > 0) order.StoppingTicks--;
                 bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
                     || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;

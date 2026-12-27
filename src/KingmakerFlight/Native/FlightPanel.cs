@@ -322,10 +322,12 @@ namespace KingmakerFlight.Native
                 cost.text = FlightPanelText.Cost(quote);
                 // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it (its own row).
                 climbNote = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
-                // Every frame a climb from the air is on show, allowed or refused, under the pilot.
+                // Every frame a climb from the air is on show, allowed or refused, under the pilot. Allowed means the quote and
+                // the climb's check both allow it (R1-F2): a locked-out climb shown on earlier frames never counts as seen allowed.
+                bool offerAllowed = quote.Allowed && (!owned.HasValue || !plan.Target.HasValue || FlightPilot.ClimbOfferAllowed(unit, owned.Value, plan.Target.Value));
                 if (owned.HasValue && plan.Target.HasValue && plan.Target.Value > owned.Value && FlightApi.ManeuverChecksApply(unit, FlightInput.CurrentCombatMode()))
-                    FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value, quote.Allowed && climbNote != null);
-                NoteShownPlan(owned, plan.Target, quote.Allowed);
+                    FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value, offerAllowed);
+                NoteShownPlan(owned, plan.Target, offerAllowed);
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
             }
             else

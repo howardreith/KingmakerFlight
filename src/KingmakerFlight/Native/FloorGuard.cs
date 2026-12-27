@@ -123,6 +123,10 @@ namespace KingmakerFlight.Native
 
         // TickMovement debits time before it attempts a shift. Recheck the
         // remaining path before that tick, including native untargeted moves.
+        // The agent whose movement tick is under way and where it stood when the tick began (TickMovement is synchronous).
+        private static UnitMovementAgent tickAgent;
+        private static Vector3 tickStart;
+
         private static bool BeforeTick(UnitMovementAgent __instance)
         {
             UnitFlightBody body = Owner(__instance.Unit);
@@ -140,6 +144,8 @@ namespace KingmakerFlight.Native
                 if (FlightAim.ReviewingWalk(body.Unit) && ReferenceEquals(__instance, body.Unit.View?.AgentASP)
                     && forceMode?.GetValue(__instance) is bool forced && !forced) return false;
                 FlightAim.WalkTick(body.Unit, true, __instance.transform.position);
+                tickStart = __instance.transform.position;
+                tickAgent = __instance;
                 return true;
             }
             body.StopReason = refusal;
@@ -159,6 +165,10 @@ namespace KingmakerFlight.Native
             UnitFlightBody body = Owner(__instance.Unit);
             if (body == null) return;
             FlightAim.WalkTick(body.Unit, false, __instance.transform.position);
+            // The stopping step of a walk a height change interrupted, measured in this tick with its own delta (Codex R1-F4).
+            if (ReferenceEquals(tickAgent, __instance))
+                FlightAim.StoppingTick(body.Unit, tickStart, __instance.transform.position, Kingmaker.Game.Instance?.TimeController?.DeltaTime ?? 0f);
+            tickAgent = null;
             if (body.StopReason == null) return;
             string why = body.StopReason;
             body.StopReason = null;

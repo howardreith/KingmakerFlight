@@ -46,6 +46,10 @@ namespace KingmakerFlight.RuntimeHarness
             var trials = new JArray();
             cell["redirects"] = trials;
             cell["delayInstalled"] = InstallRouteAnswerDelay();
+            // The walk-tick trace is off in ordinary play; the cell switches it on for its own records.
+            var trace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("WalkTickTrace");
+            trace?.SetValue(null, true, null);
+            scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("walkTickTrace", () => trace?.SetValue(null, false, null)));
             foreach (string action in new[] { "reverse", "column", "stop" })
             {
                 int orders = product.AimOrdersCommitted;

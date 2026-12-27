@@ -11,8 +11,9 @@ namespace KingmakerFlight.Tests
         private static readonly object TurnA = new object(), TurnB = new object(), CourseA = new object(), CourseB = new object();
 
         private static ClimbConfirmations.Offer Offer(string unit, CombatMode mode = CombatMode.RealTime, int modifier = 4, int dc = 20, object order = null,
-            object turn = null, long flight = 1, string terms = "9.144|wings|1|-", float from = 1.2f, float rise = 1f) =>
-            new ClimbConfirmations.Offer { UnitId = unit, Mode = mode, Modifier = modifier, Dc = dc, Order = order, Turn = turn, Flight = flight, Terms = terms, From = from, Rise = rise };
+            object turn = null, long flight = 1, string terms = "9.144|wings|1|-", float from = 1.2f, float rise = 1f, long commands = 7, long modes = 3) =>
+            new ClimbConfirmations.Offer { UnitId = unit, Mode = mode, Modifier = modifier, Dc = dc, Order = order, Turn = turn, Flight = flight, Terms = terms, From = from, Rise = rise,
+                CommandEpoch = commands, ModeEpoch = modes };
 
         public static void DirectClimbsAndAimedOrdersShareOneEligibility()
         {
@@ -79,11 +80,21 @@ namespace KingmakerFlight.Tests
             Refused(Offer("l", order: CourseA), Offer("l", order: CourseB), 1f, "a replaced order");
             Refused(Offer("l"), Offer("l", order: CourseB), 1f, "a new order given since");
             Refused(Offer("l"), Offer("l"), 5.01f, "after the window");
+            // R1-F1: a native walk A replaced by walk B at the same height and speed carries no Flight order on either side; the
+            // command epoch tells them apart, as it does a Stop. A real-time -> turn-based -> real-time round trip between the
+            // presses matches mode and terms again; the mode epoch does not.
+            Refused(Offer("l"), Offer("l", commands: 8), 1f, "a genuine new command (native walk B) or a Stop since the offer");
+            Refused(Offer("l"), Offer("l", modes: 5), 1f, "a combat-mode round trip since the offer");
+            Refused(Offer("l", order: CourseA), Offer("l", commands: 8), 1f, "a Flight course replaced by a native walk");
 
             var worse = new ClimbConfirmations();
             worse.Press(Offer("l", modifier: 4), 0f, 5f, out _);
             Assert.Equal(ClimbConfirmations.Answer.Changed, worse.Press(Offer("l", modifier: 2), 1f, 5f, out _), "a worse risk is offered again");
             Assert.Equal(ClimbConfirmations.Answer.Confirmed, worse.Press(Offer("l", modifier: 2), 2f, 5f, out _), "and the new offer then confirms");
+
+            var progress = new ClimbConfirmations();
+            progress.Press(Offer("l", order: CourseA), 0f, 5f, out _);
+            Assert.Equal(ClimbConfirmations.Answer.Confirmed, progress.Press(Offer("l", order: CourseA), 1f, 5f, out _), "the same order progressing (no command given): confirmed");
 
             var ended = new ClimbConfirmations();
             ended.Press(Offer("l", order: CourseA), 0f, 5f, out _);

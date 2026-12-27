@@ -49,6 +49,8 @@ namespace KingmakerFlight.Native
             public long Flight;
             public CombatMode Mode;
             public object Turn;
+            public long CommandEpoch;
+            public long ModeEpoch;
             public float From;
             public float Target;
             public int? Modifier;
@@ -196,6 +198,18 @@ namespace KingmakerFlight.Native
         // current after a switch, so a turn-based offer must not pass as a real-time one: Sprint 18, A3).
         private static object CheckTurn(CombatMode mode) => mode == CombatMode.TurnBased ? Game.Instance?.TurnBasedCombatController?.CurrentTurn : null;
 
+        // Sprint 18 (R1-F1): counts combat-mode changes as Flight's frame sees them, so an offer does not survive a round trip.
+        private static long modeEpoch;
+        private static CombatMode lastMode;
+
+        private static void NoteMode()
+        {
+            CombatMode mode = FlightInput.CurrentCombatMode();
+            if (mode == lastMode) return;
+            lastMode = mode;
+            modeEpoch++;
+        }
+
         /// <summary>
         /// Rolls the order's one check (its highest DC) for <paramref name="unit"/>, with one reading of its modifier.
         /// Returns the result, or null with <paramref name="refusal"/> when it cannot be rolled (an input missing, a
@@ -223,7 +237,7 @@ namespace KingmakerFlight.Native
             Tell(unit, what + " (" + maneuvers + "): " + result.Describe()
                 + (result.Success ? "." : "; the order was not carried out, and that maneuver cannot be tried again " + ManeuverEligibility.RetryAfter(mode) + "."));
             FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, maneuvers, result,
-                result.Success ? "The order goes ahead." : PilotLog.Blocked(cost.Reasons.Select(r => r.Key).ToArray())), PilotLog.Breakdown(context.Modifier));
+                result.Success ? "The order goes ahead." : PilotLog.Blocked(mode, cost.Reasons.Select(r => r.Key).ToArray())), PilotLog.Breakdown(context.Modifier));
             return result;
         }
 
@@ -250,6 +264,7 @@ namespace KingmakerFlight.Native
                 {
                     UnitId = unit.UniqueId, Flight = flight, Mode = mode, Turn = turn, Order = FlightAim.CurrentOrderOf(unit), Terms = FlightApi.OrderTerms(unit),
                     From = from, Rise = rise, Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
+                    CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
                 };
                 ClimbConfirmations.Answer answer = keyOffers.Press(offer, Time.realtimeSinceStartup, ConfirmSeconds, out ClimbConfirmations.Offer pending);
                 if (answer != ClimbConfirmations.Answer.Confirmed)
@@ -276,6 +291,7 @@ namespace KingmakerFlight.Native
                 // turn: otherwise it is refused once, with the new risk now shown, and the next confirmation rolls it.
                 ShownPanelRisk shown = panelShown;
                 bool same = shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && shown.Mode == mode && ReferenceEquals(shown.Turn, turn)
+                    && shown.CommandEpoch == FlightAim.CommandEpochOf(unit) && shown.ModeEpoch == modeEpoch
                     && Mathf.Abs(shown.From - from) < 0.001f && Mathf.Abs(shown.Target - (from + rise)) < 0.001f;
                 // Seen first: the offer must have been on screen, allowed, on an earlier frame (an edit and a confirmation in one
                 // frame, or a refusal that became affordable on the confirming frame, only show the offer).
@@ -288,7 +304,8 @@ namespace KingmakerFlight.Native
                     StaleConfirmations++;
                     panelShown = new ShownPanelRisk
                     {
-                        UnitId = unit.UniqueId, Flight = flight, Mode = mode, Turn = turn, From = from, Target = from + rise, Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
+                        UnitId = unit.UniqueId, Flight = flight, Mode = mode, Turn = turn, CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
+                        From = from, Target = from + rise, Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
                         DisplayedModifier = context.Modifier.Total, DisplayedDc = cost.CheckDc.Value,
                     };
                     LastWasPreview = true;
@@ -313,7 +330,7 @@ namespace KingmakerFlight.Native
             Lockout.Fail(unit.UniqueId, "steep climb");
             string again = ManeuverEligibility.RetryAfter(mode);
             Tell(unit, "vertical climb: " + result.Describe() + "; the climb was not made, and cannot be tried again " + again + ".");
-            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, climb, result, PilotLog.Blocked("steep climb")), PilotLog.Breakdown(context.Modifier));
+            FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, climb, result, PilotLog.Blocked(mode, "steep climb")), PilotLog.Breakdown(context.Modifier));
             return "the Fly check for the climb failed (" + result.Describe() + "); it cannot be tried again " + again;
         }
 
@@ -540,6 +557,7 @@ namespace KingmakerFlight.Native
         /// <summary>Per frame: ended turns settled, the landings failed checks asked for, and the game's own moves stopped.</summary>
         internal static void Tick()
         {
+            NoteMode();
             try { TickRealTime(); }
             catch (Exception exception) { Main.Log("Pilot real-time round failed: " + exception.Message); }
 
@@ -699,7 +717,8 @@ namespace KingmakerFlight.Native
             ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             int? shownModifier = modifier.Available ? modifier.Total : (int?)null;
-            if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && shown.Mode == mode && ReferenceEquals(shown.Turn, turn) && Mathf.Abs(shown.From - from) < 0.001f
+            if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && shown.Mode == mode && ReferenceEquals(shown.Turn, turn)
+                && shown.CommandEpoch == FlightAim.CommandEpochOf(unit) && shown.ModeEpoch == modeEpoch && Mathf.Abs(shown.From - from) < 0.001f
                 && Mathf.Abs(shown.Target - target) < 0.001f)
             {
                 if (shown.DisplayedFrame != Time.frameCount)
@@ -718,7 +737,8 @@ namespace KingmakerFlight.Native
 
             panelShown = new ShownPanelRisk
             {
-                UnitId = unit.UniqueId, Flight = flight, Mode = mode, Turn = turn, From = from, Target = target, Modifier = shownModifier, Dc = cost.CheckDc,
+                UnitId = unit.UniqueId, Flight = flight, Mode = mode, Turn = turn, CommandEpoch = FlightAim.CommandEpochOf(unit), ModeEpoch = modeEpoch,
+                From = from, Target = target, Modifier = shownModifier, Dc = cost.CheckDc,
                 DisplayedModifier = shownModifier, DisplayedDc = cost.CheckDc, AllowedSinceFrame = allowed ? Time.frameCount : int.MaxValue,
             };
         }
@@ -792,6 +812,18 @@ namespace KingmakerFlight.Native
             if (travel == null) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(unit);
             return "after this order, turn end: " + Projection(travel.AirborneMetres + quote.Pilot.RouteMetres, travel.NormalMoveMetres, profile != null && profile.AutomaticHover, FlightApi.FlyModifierOf(unit));
+        }
+
+        /// <summary>
+        /// Whether a planned climb's Fly check may be offered now (Sprint 18, R1-F2): no check needed, or one that can be rolled
+        /// (not a failed maneuver still locked out, a modifier available). The panel's note is text; this is the decision, so a
+        /// refusal shown in the note is never recorded as an allowed offer.
+        /// </summary>
+        internal static bool ClimbOfferAllowed(UnitEntityData unit, float from, float target)
+        {
+            if (target <= from || !FlightApi.ManeuverChecksApply(unit, FlightInput.CurrentCombatMode())) return true;
+            ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>(), FlightApi.RatesOf(unit).DescentShare);
+            return cost.CheckDc == null || AimPlan.PilotCheckRefusal(cost, CheckContext(unit)) == null;
         }
 
         /// <summary>The flight panel's note for a planned climb from the air under the pilot (the check it needs), or null.</summary>

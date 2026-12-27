@@ -347,9 +347,31 @@ namespace KingmakerFlight.Native
             catch (Exception) { }
         }
 
+        // Sprint 18 (R1-F1): each command list's epoch, counting every run or interruption that is not Flight's own issuing.
+        // Keyed by the list itself, so the game's click prediction (a temporary list) never counts. A key offer or a shown
+        // panel risk is bound to it: a genuine new command, native walk or Stop given since lapses the offer.
+        private sealed class EpochBox
+        {
+            public long Value;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UnitCommands, EpochBox> commandEpochs =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<UnitCommands, EpochBox>();
+
+        internal static long CommandEpochOf(UnitEntityData unit) =>
+            unit?.Commands != null && commandEpochs.TryGetValue(unit.Commands, out EpochBox box) ? box.Value : 0;
+
+        private static void BumpCommandEpoch(UnitCommands commands)
+        {
+            if (commands == null || issuing > 0) return;
+            try { commandEpochs.GetOrCreateValue(commands).Value++; }
+            catch (Exception) { }
+        }
+
         // A command run or queued for a unit. Never throws; the game's call always goes ahead.
         private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
+            BumpCommandEpoch(__instance);
             NoteCommandEvent(__instance, cmd, "run");
             try { WatchApproach(__instance, cmd); }
             catch (Exception) { }
@@ -415,6 +437,7 @@ namespace KingmakerFlight.Native
         // An interruption of a unit's commands (the game's Stop and Hold among them).
         private static void CommandInterruptPrefix(UnitCommands __instance)
         {
+            BumpCommandEpoch(__instance);
             NoteCommandEvent(__instance, null, "interrupt");
             try { NoteForeign(__instance, null, "stopped"); }
             catch (Exception) { }

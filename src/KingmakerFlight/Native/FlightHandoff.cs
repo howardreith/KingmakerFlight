@@ -167,8 +167,12 @@ namespace KingmakerFlight.Native
         // and Unity's deltas, the move seen since the last followed point and the allowance it was judged against.
         internal static readonly List<string> WalkTicks = new List<string>();
 
+        /// <summary>Whether walk ticks are traced (off unless the lab switches it on: no string per tick in ordinary play; R1-F15).</summary>
+        internal static bool TraceWalkTicks;
+
         private static void NoteWalkTick(UnitEntityData unit, bool before, bool owns, float gap, float allowance, bool broken, float agentOff)
         {
+            if (!TraceWalkTicks) return;
             try
             {
                 var plain = System.Globalization.CultureInfo.InvariantCulture;

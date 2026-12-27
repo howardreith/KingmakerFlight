@@ -27,7 +27,8 @@ namespace KingmakerFlight.Core
     /// confirm) and changes nothing; a second press within the window confirms that offer and rolls it once. Each flyer
     /// has its own offer, so one press over several selected flyers offers each its own risk and the next press confirms
     /// each unchanged one, never another flyer's. An offer does not survive a different combat mode, turn, flight, terms
-    /// (speed and source), height, rise or a replaced order (an order that merely ended is not a replacement), and a worse
+    /// (speed and source), height, rise, any genuine command or Stop given to the flyer since (its command epoch), any combat-
+    /// mode change since (the mode epoch), or a replaced order (an order that merely ended is not a replacement), and a worse
     /// risk (a lower modifier or a higher DC) needs a new offer.
     /// </summary>
     public sealed class ClimbConfirmations
@@ -43,6 +44,15 @@ namespace KingmakerFlight.Core
 
             /// <summary>The flight order the flyer was under when it was offered (null at rest).</summary>
             public object Order;
+
+            /// <summary>
+            /// The flyer's command epoch when offered (R1-F1): it counts every command run or interruption of the flyer's own
+            /// command list that was not Flight's own issuing, so a replaced native walk, a Stop or a new order lapses the offer.
+            /// </summary>
+            public long CommandEpoch;
+
+            /// <summary>The combat-mode epoch when offered: a mode change since, even a round trip back, lapses the offer.</summary>
+            public long ModeEpoch;
 
             public string Terms;
             public float From;
@@ -96,6 +106,7 @@ namespace KingmakerFlight.Core
         /// <summary>Whether <paramref name="later"/> is the climb <paramref name="offered"/> was offered for (its risk aside).</summary>
         public static bool Same(Offer offered, Offer later) =>
             offered.UnitId == later.UnitId && offered.Flight == later.Flight && offered.Mode == later.Mode && ReferenceEquals(offered.Turn, later.Turn)
+            && offered.CommandEpoch == later.CommandEpoch && offered.ModeEpoch == later.ModeEpoch
             && (later.Order == null || ReferenceEquals(offered.Order, later.Order))
             && string.Equals(offered.Terms, later.Terms, StringComparison.Ordinal)
             && Math.Abs(offered.From - later.From) < 0.001f && Math.Abs(offered.Rise - later.Rise) < 0.001f;

@@ -393,6 +393,13 @@ namespace KingmakerFlight.Native
         /// <summary>The latest exploration-walk ticks with their continuity readings (Sprint 18, B; diagnostics and the lab).</summary>
         public static string[] WalkTickLog => FlightAim.WalkTicks.ToArray();
 
+        /// <summary>Switches the walk-tick trace on or off (diagnostics; off by default, never set by the product itself).</summary>
+        public static bool WalkTickTrace
+        {
+            get => FlightAim.TraceWalkTicks;
+            set => FlightAim.TraceWalkTicks = value;
+        }
+
         /// <summary>Stopping steps of interrupted walks that height changes followed (Sprint 18, A; the lab).</summary>
         public static int StoppingStepsFollowed => FlightAim.StoppingStepsFollowed;
 

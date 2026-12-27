@@ -521,7 +521,7 @@ namespace KingmakerFlight.Core
             {
                 string[] shownKeys = CheckKeys;
                 string added = now.Pilot.Reasons.Select(r => r.Key).FirstOrDefault(k => shownKeys == null || !shownKeys.Contains(k));
-                if (added != null) return "a failure would now also block " + added + "s for the rest of this turn, which was not shown: check it again";
+                if (added != null) return "a failure would now also block " + added + "s " + ManeuverEligibility.BlockedFor(now.Mode) + ", which was not shown: check it again";
             }
 
             if (matchDisplayedQuote)
@@ -1061,7 +1061,8 @@ namespace KingmakerFlight.Core
             }
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
-            if (quote.Mode == CombatMode.RealTime) return height + " · real time: takes game time, no turn movement";
+            // Real time (Sprint 18, R1-F3): no turn movement, but the pilot's check and its consequence are shown as in turn-based combat.
+            if (quote.Mode == CombatMode.RealTime) return height + " · real time: takes game time, no turn movement" + PilotRisk(quote, " · ");
             if (!quote.Charged) return height + " · no movement cost";
             // Subtract in metres before formatting. Only horizontal travel
             // has a native final step whose length can differ from the quote.
@@ -1072,11 +1073,16 @@ namespace KingmakerFlight.Core
                 : height + " · costs " + FlightPanelText.Feet(quote.CostMetres) + " of " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             if (quote.Pilot == null) return cost;
             // The pilot's breakdown, and its check (the order's one roll) when it needs one.
-            return cost + (destination ? "\n(" : " (") + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
-                ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
-                    + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out"
-                        + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked " + ManeuverEligibility.BlockedFor(quote.Mode) : " · chance unavailable")
-                : "");
+            return cost + (destination ? "\n(" : " (") + quote.Pilot.Breakdown() + ")" + PilotRisk(quote, " · ");
+        }
+
+        // The order's one Fly check, its chance and what a failure blocks, in the quote's combat mode ("" when none is needed).
+        private static string PilotRisk(AimQuote quote, string separator)
+        {
+            if (quote.Pilot == null || !quote.Pilot.CheckDc.HasValue) return "";
+            return separator + "Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
+                + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out"
+                    + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked " + ManeuverEligibility.BlockedFor(quote.Mode) : " · chance unavailable");
         }
     }
 }

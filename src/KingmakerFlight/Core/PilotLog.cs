@@ -24,7 +24,10 @@ namespace KingmakerFlight.Core
             actor + " · " + what + (string.IsNullOrEmpty(consequence) ? "." : ". " + consequence);
 
         /// <summary>What a failed order's maneuvers block for the rest of the turn ("sharp turn", "reversal", "steep climb").</summary>
-        public static string Blocked(params string[] keys)
+        public static string Blocked(params string[] keys) => Blocked(CombatMode.TurnBased, keys);
+
+        /// <summary>The same in <paramref name="mode"/>: in real time until the flyer completes a round (Sprint 18, R1-F3).</summary>
+        public static string Blocked(CombatMode mode, params string[] keys)
         {
             bool turn = false, climb = false, other = false;
             foreach (string key in keys ?? new string[0])
@@ -38,7 +41,7 @@ namespace KingmakerFlight.Core
                 : turn ? "Another sharp turn is"
                 : climb ? "Steep climbs are"
                 : other ? "That maneuver is" : null;
-            return "No movement spent." + (blocked == null ? "" : " " + blocked + " unavailable until next turn.");
+            return "No movement spent." + (blocked == null ? "" : " " + blocked + " unavailable " + (mode == CombatMode.RealTime ? "until this flyer completes a round of combat time." : "until next turn."));
         }
 
         /// <summary>
