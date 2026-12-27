@@ -327,8 +327,10 @@ out of the scene), the mod retries every frame until it completes.
 3. If a character still does not respond, disable Flight in Unity Mod Manager, wait until every flyer has landed, then
    enable it again. Disabling ends every order, course, held move, exit gather and teleport height pin. It gives a
    real-time order's speed back to the game and clears maneuver lockouts and queued wing-hit landings.
-4. Save only at rest. Flight refuses a save while a flyer is travelling or landing, or during combat with a flyer aloft,
-   and says why ("Stop on clear ground and land before saving"). The refused save writes nothing.
+4. Save only at rest. Flight refuses a save while a flyer is climbing, travelling, descending or landing, and says why
+   ("Stop on clear ground and land before saving"); during a fight the game itself does not allow saving. The refused
+   save writes nothing. A save made at rest, hovering, loads with the flyer at the saved height over the same floor
+   (lab cells `s17-save-*`: after a passage ending between steps, a teleport to another floor and a real-time fight).
 5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).
 
 An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used, its
@@ -342,4 +344,5 @@ character, and the message says so ("the takeoff stopped below the lowest hover;
 
 Lab cells: `s17-lifecycle` covers Stop-style events against a planned course in game. Disabling and enabling during a
 course's walk is its `lifecycle disable` cell. `s17-disable-open` disables while hovering, during a flight order and
-during a paced real-time order. The lockout and the teleport pin have no cell.
+during a paced real-time order, and while a teleport arrival height is pinned (the flyer lands, no pin is left, and a
+cast after enabling again arrives at the flyer's height then). The maneuver lockout has no cell.

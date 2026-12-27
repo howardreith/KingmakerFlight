@@ -203,6 +203,8 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(5);
                 yield return VirtualPad.Press(PadOk);
                 yield return Seconds(0.8f);
+                // The climb charges its earned share as it moves (795bbbbd); the trial's balance is set once it has ended (s17-s4b).
+                yield return HeightSettled(a, 6f);
             }
             Focus(a);
             SetRemainingMetres(a, turn, 12f);

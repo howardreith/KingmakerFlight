@@ -363,7 +363,7 @@ namespace KingmakerFlight.RuntimeHarness
             NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
-            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad" || scenario == "s15-pad") EnterGamepadMode();
+            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad" || scenario == "s15-pad" || scenario == "s17-pad-realtime") EnterGamepadMode();
             if (IsOpenVariant(request.Scenario))
             {
                 yield return EnterOpenArea(flyer, ally, false);
@@ -545,7 +545,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-floor" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
+            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-floor" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview" || scenario == "s17-pad-realtime")
             {
                 yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot" || scenario == "s09-pad-fee", scenario), flyer, ally);
                 yield break;

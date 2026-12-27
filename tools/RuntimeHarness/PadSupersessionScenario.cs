@@ -139,13 +139,16 @@ namespace KingmakerFlight.RuntimeHarness
             yield return VirtualPad.Press(PadLand);
             string reason = product.PlayerMessage;
             yield return Seconds(2.6f);
+            yield return HeightSettled(a, 6f);
             float distance = (a.Position - start).To2D().magnitude, spend = budget - Balance(turn);
             float expected = distance + 2f * (atY - 5f);
-            Check("pad moving refusal: stop rising and finish walk", shown && written > writes && written == PadEdges.Writes
-                && atY > 5f && atY < 6f && product.OwnedAltitude(a) == atY && (reason ?? "").Contains("not enough")
+            // 6ac3fbd2 (0.1.5): a refused Land keeps the legal glide, so the order goes on to its shown height and point at its quote
+            // (s17-s4b: refused at 5.22 and 5.25 m, ended at 6.0 m, charged the quote).
+            Check("pad moving refusal: a refused Land keeps the legal glide; the order finishes at its shown height and point, at its quote", shown && written > writes
+                && atY > 5f && atY < 6f && ReachedStep(a, 6f) && (reason ?? "").Contains("not enough")
                 && PadEdges.Lands == lands && product.AimOrdersCommitted == orders + 1 && PadMoves.Count == moves + 1
                 && rolls == product.PilotCheckCounts[0] && product.Settlements == settled + 1 && ReferenceEquals(turn, CurrentTurn)
-                && PadDistance(a, goal) < 0.15f && Math.Abs(spend - expected) < 0.15f,
+                && PadDistance(a, goal) < 0.15f && Math.Abs(spend - quote) < 0.15f,
                 new JObject { ["budget"] = budget, ["quote"] = quote, ["heightAtY"] = atY, ["end"] = product.OwnedAltitude(a),
                     ["message"] = reason, ["laterWrites"] = PadEdges.Writes - written, ["walk"] = distance, ["spent"] = spend,
                     ["expected"] = expected, ["left"] = Balance(turn), ["settlements"] = product.Settlements - settled,

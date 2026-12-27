@@ -6200,6 +6200,12 @@ $script:RequiredChecks = @{
         'fixture is inside the isolated profile' = 1
         'pad passage setup:' = 1; 'pad passage:' = 1
     }
+    's17-pad-realtime-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'pad destination setup:' = 1; 'pad entry:' = 1; 'pad cursor:' = 1; 'pad pending:' = 1; 'pad forced close:' = 1; 'pad realtime:' = 1
+    }
     's17-attack-repeat-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

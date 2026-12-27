@@ -265,6 +265,7 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 12f);
             yield return PadPress(a, "Land", padTakeoff, "land");
             yield return Seconds(1.5f);
+            yield return HeightSettled(a, 6f);
             padTakeoff["groundedBefore"] = !product.OwnedAltitude(a).HasValue;
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.3f);
