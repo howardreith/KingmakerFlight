@@ -1085,8 +1085,9 @@ invalidations and the hold), so they do not establish either device's sequence.
   the Wings turn then failed on both stacks in both attempts (`s17-r11b`, `s17-r11c`): the outbound click went the game's
   way (recorded: no aim, the flyer's commands empty, at 0.5 m) and the game made no move, where the same cell passed four of
   four runs before (`s17-r9a`, `s17-r10a`). The cause was not found within the two attempts, so the product and its tests
-  are `f1a3cb9`'s again (`2fcc62c`; source identical), and the extraction is kept off this branch for a later, separately
-  qualified attempt. R2-F7 stays open.
+  were `f1a3cb9`'s again (`2fcc62c`; source identical). (Corrected after the owner authorized further attempts: the cause
+  was the lab's pointer, not the extraction; `f1a3cb9`'s product failed the same way once the real mouse rested where it did,
+  and the extraction is back on the branch, `4045faa`: see "The regression traced to the lab's pointer" below.)
 - **Call sites and coverage, corrected.** The pad's confirmation is `FlightAim.Poll`'s; every mouse click, Ctrl-pinned or not,
   is `FlightDestinations`' (through `PrepareMouse` and the ground-click hook): rounds 6, 7 and 9 named them wrongly. The tests of
   rounds 6 and 9 drive Core pieces in an order the test supplies; they do not run either device's own handling (corrected in
@@ -1124,8 +1125,87 @@ invalidations and the hold), so they do not establish either device's sequence.
   native samples ran in `s17-r11b` and `s17-r11c` and failed as above. The pilot-on turn, the turn sill, real time and the
   pad's passage passed; the pad's passage with Call of the Wild missed its point once (the cursor never reached the back
   room) and passed on its second run; the indoor cells on Flight alone did not show their arch turn (the flyer was not
-  selected) and in `s17-r11b` also their teleport (the pin was not read). None of these runs is evidence for the product
-  now on the branch, which is `f1a3cb9`'s.
+  selected) and in `s17-r11b` also their teleport (the pin was not read). (Corrected after `s17-r12a` to `s17-r12e`: the
+  Wings turns' failures here were the lab's pointer, below; these runs are not evidence for either product's native samples.)
+
+## The regression traced to the lab's pointer; the extraction back (R2-F7)
+
+Round 11 stopped for the owner's decision; the owner authorized further native attempts to diagnose and qualify the
+extraction. Harness `6a69634`, `9e1895f`, `ef43dfe`; product `4045faa`.
+
+- **Cause.** The game's own turn-based click walks only along the path its path display computed for the acting unit, and
+  two game methods drop that path while `PointerController.InGui` is true: the path display clears it every frame
+  (`PathVisualizer.Update`) and the turn controller does not refresh its prediction (`TurnController.Tick`). `InGui` is the
+  EventSystem's reading of the real mouse, not of the lab's scripted pointer; the lab already read its pointer as world-only
+  inside the game's pointer tick, but not in those two methods. Recorded at the outbound click (`s17-r12a`, `s17-r12b`,
+  before the hover, at the press and at the release): the flyer's own turn, no command running or startable, not moving,
+  nothing highlighted, `InGui` true with the real mouse at (826, 196) of 1600 by 900 over the turn-based action bar, no path.
+  On `f1a3cb9`'s product the outbound click made no move with the same reading (`s17-r12c`; the run then ended in a scenario
+  error before that sample's check was written), so the round-10 regression was where the real mouse rested from about
+  20:00 UTC, not the extraction.
+- **The lab's fix (`ef43dfe`).** While the lab scripts the pointer, those two methods read it as the scripted world-only
+  pointer, as the game's pointer tick already did. With it, `f1a3cb9`'s product passes the Wings turn's harness checks again
+  (`s17-r12d`). Every turn-based native walk the lab clicked before this fix depended on where the real mouse rested.
+- **The extraction (`4045faa`, source identical to `86aa5a2`).** The aim's confirmation is Core's `AimConfirmation`: the
+  rendered offer and the last allowed one, the route state the preview and verification answers change, the press's one
+  reading, the pad's frame (`PadFrame`: a pending press's cancellation, wait and decision; otherwise the preview and a press
+  on what the frame began with) and its answer to an unapproved press (`PadUnapproved`), the mouse's click (`MouseConfirm`),
+  pending frame (`MouseFrame`: cancellation, wait, route comparison, decision, or the price to check again) and preview
+  (`MousePreview`), the decision and the timeout. `FlightAim.Poll` calls `PadFrame`; `FlightDestinations` calls the mouse's
+  three; the game is behind `IAimWorld` (`AimWorld`: the clock, pause, route agent, flyer, owner, quote, drawing, messages and
+  the order's effects). `AimConfirmationTests` run both devices through that handling, each frame as its adapter runs it
+  (the pad's one reading, its button gate and answer, then `PadFrame`; the mouse's click, then its pending frame or preview),
+  against a fake game with a controlled clock, a route agent whose callbacks are delivered when the test says (a replaced
+  search's answer discarded), a moving owner it can change and counted effects: a press on the second searching frame (held,
+  one verification, one dispatch at the shown price, nothing repeated); presses 0.49 s and 0.51 s after the price (held and
+  committed once; nothing held, the pad's press answered, the mouse asked to check the price again, nothing dispatched,
+  rolled or charged); the preview's answer just before the press (the drawn offer held) and just after it (the replaced
+  answer discarded, the verification commits once), and a verification finding another route (not approved); cheaper,
+  dearer and new-check answers (one dispatch at its price; asked again, nothing rolled, the old approval not reused, a fresh
+  press commits once); a shown check rolled once, and a failed roll doing nothing more; an owner change, a height
+  instruction, Stop, the expiry (no renewed hold) and the pad's cancel while the press waits; an edit during the search (no
+  hold) and a second press (the pad's gate admits none; the mouse's click replaces the aim and nothing is dispatched).
+  The fake's counts are not the game's; the native cells observe the game's own.
+
+`s17-r12a` (`78fc2fc`: the extraction with the prediction reading), one run per stack:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261227T010026Z` (failed: direct reversal) | fail · `20261227T010342Z` (failed: direct reversal) |
+
+`s17-r12b` (`3d6da1c`: the extraction, the reading adding the real mouse and the interface under it) and `s17-r12c`
+(`9e1895f`: `f1a3cb9`'s product with the same reading), Flight alone:
+
+| Scenario | Extraction (`s17-r12b`) | `f1a3cb9`'s product (`s17-r12c`) |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261227T011330Z` (failed: direct reversal) | fail · `20261227T012212Z` (verdict: required check missing: flight source:; required check missing: direct turn take:; scenario status 'error'; Sprint 15 evidence: missing or invalid bytes) |
+
+`s17-r12d` (`ef43dfe`: the lab's fix, `f1a3cb9`'s product), Flight alone:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261227T013155Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) |  |
+
+`s17-r12e` (`4045faa`: the extraction with the lab's fix), one run per stack:
+
+| Scenario | Flight alone | With Call of the Wild |
+|---|---|---|
+| `s15-turn-wings-timeout-open` | fail · `20261227T014051Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) | fail · `20261227T014433Z` (verdict: Sprint 15 evidence: unverified in-time default redirect) |
+| `s15-turn-wings-pilot-open` | pass · `20261227T014830Z` | pass · `20261227T015039Z` |
+| `s16-passage-turn-off` | pass · `20261227T015308Z` | pass · `20261227T015557Z` |
+| `s17-pad-passage` | pass · `20261227T015907Z` | pass · `20261227T020032Z` |
+| `s16-realtime-open` | pass · `20261227T020216Z` | pass · `20261227T020455Z` |
+| `s16-indoor` | fail · `20261227T020744Z` (not shown: indoor arch turn) | fail · `20261227T020955Z` (not shown: indoor arch turn) |
+
+- In `s17-r12a` to `s17-r12c` the outbound click made no move on both products, with the reading above; the Wings turn's
+  earlier samples passed. With the lab's fix the Wings turn passes every harness check on `f1a3cb9`'s product (`s17-r12d`) and on the
+  extraction on both stacks (`s17-r12e`: the outbound, in-time, late and untaken reversals, the paid opposite edits, the
+  timed keys, the redirect, the landing and the takes) and fails only the lab's known `inTime` rule (walk + 2), as in
+  `s17-r9a` and `s17-r10a`.
+- On the extraction the pilot-on Wings turn (the order's Fly check rolled through the decision), the turn sill, real time and
+  the pad's passage pass on both stacks. The indoor cell's arch turn was not shown on both stacks: after the climb the turn
+  passed to the kobold, so the flyer was not the acting unit when the lab selected it (its precondition; the arch turn is one of
+  the cells blocked after two attempts); its real-time arch passed.
 
 ## The private handoff (R2-F12)
 
@@ -1134,7 +1214,7 @@ holds as submitted for round 4, so that its contents can be checked without publ
 
 | File | Bytes | SHA-256 | What it holds |
 |---|---|---|---|
-| `SPRINT_17_HANDOFF_2026-12-24.md` | 44386 | `7f030c89eaa83802eaa8ba11a16b411e6a72fb9932722547d300e5d78ebf7b76` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
+| `SPRINT_17_HANDOFF_2026-12-24.md` | 45023 | `5b6bde39ae572c9af9c92db7684585bd6068f050b1f88868dd8dec16fa9b0b4c` | At the top: the owner's decisions R29 (b) and Q4 (b), with the questions as they were put. Then the round-2 and round-3 status per finding with the blocks and commits; the status by owner item on `f5477ae`; R44, R45 and R46 in four lines each (cause, fix, test, cell); every block with its commit, runs and launch failures; the cells blocked after two attempts with their last readings; R49 and R50 dispositions; the frozen package with its hashes. |
 | `SPRINT_17_PRACTICE_2026-12-25.md` | 3377 | `8e86f5ec576e069a38f6b16c225830e781bfef6887bb0a38d7dfaed14893566e` | The shorter practice sheet for `f5477ae` (44 lines; the sheet of 2026-12-24 had 49): only checks the lab could not show, each with what to do and what to expect, then three known issues that are not the player's error. |
 
 The frozen package it names is the one above: `f5477ae`, ZIP `b7c400f7...` (the full hash in "The candidate").
