@@ -70,10 +70,14 @@ namespace KingmakerFlight.RuntimeHarness
                 FormationProbe.Watched = group;
                 scenarioCleanups.Add(new KeyValuePair<string, Action>("formationProbe", () => FormationProbe.Uninstall(harmony)));
             }
-            foreach (string name in diagnose ? new[] { "off", "off-held", "on", "on-held" } : new[] { "off", "on" })
+            // s18-c3: in all four cells a game cutscene (its Lock controls) interrupted all three members at one point of the
+            // travel back past the start. The "-side" cells redirect sideways instead, away from that point (selection swapped).
+            Vector3 side = Vector3.Cross(Vector3.up, dir).normalized;
+            foreach (string name in diagnose ? new[] { "off", "off-held", "on", "on-held", "off-side", "on-side" } : new[] { "off", "on" })
             {
                 bool enabled = name.StartsWith("on", StringComparison.Ordinal);
                 bool swap = !name.EndsWith("-held", StringComparison.Ordinal);
+                bool sideways = name.EndsWith("-side", StringComparison.Ordinal);
                 FormationProbe.Events.Clear();
                 var cell = new JObject();
                 record[name] = cell;
@@ -106,7 +110,7 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["legs"] = product.AimLegCount;
                 cell["selected"] = selected;
                 bool level = ReachedStep(wings, 1.37f) && ReachedStep(spell, 3.50f) && product.AimLegCount == 2;
-                var target = Node(home - dir * 3f);
+                var target = sideways ? Node(home + dir * 4f + side * 3f) : Node(home - dir * 3f);
                 input.X += 80;
                 input.Ground = target;
                 input.Ctrl = true;
@@ -131,7 +135,7 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["heldA"] = product.FormationSubmissions - submitted;
                 input.Ctrl = false;
                 yield return Frames(3);
-                target = Node(home - dir * 5f);
+                target = sideways ? Node(home + dir * 4f + side * 5f) : Node(home - dir * 5f);
                 input.X += 60;
                 input.Ground = target;
                 input.Ctrl = true;

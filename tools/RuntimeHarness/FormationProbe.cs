@@ -94,11 +94,15 @@ namespace KingmakerFlight.RuntimeHarness
         {
             try
             {
-                Events.Add(Time.frameCount + " cutscene lock " + @lock + " " + Scene() + " from " + Caller());
+                Events.Add(Time.frameCount + " cutscene lock " + @lock + " " + Scene() + " at " + Positions() + " from " + Caller());
                 if (Events.Count > 200) Events.RemoveAt(0);
             }
             catch (Exception) { }
         }
+
+        // Where the watched members stand (x, z), for the trigger's place.
+        private static string Positions() => string.Join(" ", Watched.Where(u => u != null)
+            .Select(u => u.CharacterName + "(" + u.Position.x.ToString("0.00") + "," + u.Position.z.ToString("0.00") + ")").ToArray());
 
         public static string Selected()
         {

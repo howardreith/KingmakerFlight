@@ -247,6 +247,14 @@ namespace KingmakerFlight.RuntimeHarness
             var failure = new JObject();
             record["failure"] = failure;
             yield return HoldAt(a, 1.6f, failure);
+            // At the start of a fresh real-time round (s18-c3: a round can genuinely complete during the switch that follows).
+            int freshFrom = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
+            for (float w = 0f; w < 10f && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) == freshFrom; w += Time.unscaledDeltaTime)
+            {
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                yield return null;
+            }
+            failure["freshRound"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > freshFrom;
             int logBefore = CombatLines().Length;
             float f0 = product.OwnedAltitude(a) ?? -1f;
             Outcome(a, "ascend", failure, "offer");
@@ -272,24 +280,6 @@ namespace KingmakerFlight.RuntimeHarness
                 c3[0] - c2[0] == 1 && c3[1] - c2[1] == 1 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - f0) < .005f
                 && newLines.Count(l => l.Contains("vertical climb")) == 1 && again != null && again.Mode == "RealTime" && !again.Accepted && (again.Refusal ?? "").Contains("a failed steep climb cannot be tried again") && c4[0] == c3[0], failure);
 
-            var control = new JObject();
-            record["secondFlyer"] = control;
-            Select(b);
-            Game.Instance.UI.SelectionManager.UnselectUnit(a);
-            yield return HoldAt(b, 1.6f, control);
-            yield return Frames(3);
-            float b0 = product.OwnedAltitude(b) ?? -1f;
-            int[] d0 = ManeuverCounts();
-            CommandOutcome bOffer = Outcome(b, "ascend", control, "offer");
-            ForcedDice.Queue(20);
-            product.KeyCommand("ascend");
-            yield return Seconds(2.5f);
-            control["rolled"] = ManeuverCounts()[0] - d0[0];
-            control["from"] = b0;
-            control["heightAfter"] = product.OwnedAltitude(b);
-            Check("climb checks second flyer: while A is locked out, B's climb key is offered and confirmed with one roll, and B climbs",
-                bOffer != null && bOffer.Mode == "RealTime" && !bOffer.Accepted && (int)control["rolled"] == 1 && (product.OwnedAltitude(b) ?? 0f) > b0 + .9f, control);
-
             // 5 · The real-time failure carried into turn-based combat.
             var toTurn = new JObject();
             record["lockToTurnBased"] = toTurn;
@@ -300,6 +290,7 @@ namespace KingmakerFlight.RuntimeHarness
             TurnController turn = null;
             yield return FlyerTurn(a, null, t => turn = t);
             toTurn["ownTurn"] = turn?.Unit == a;
+            toTurn["clearsAtTurn"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
             if (turn?.Unit != a) { Check("climb checks lock to turn-based: A's turn-based turn after its real-time failure", false, toTurn); yield break; }
             Select(a);
             yield return Seconds(.5f);
@@ -364,6 +355,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Game.Instance.IsPaused = false;
                 yield return Frames(3);
                 toReal["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+                toReal["clearsAtKey"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
                 CommandOutcome rtKey = Outcome(a, "ascend", toReal, "key");
                 var rtAimed = new JObject();
                 toReal["aimed"] = rtAimed;
@@ -381,13 +373,39 @@ namespace KingmakerFlight.RuntimeHarness
                 int[] m2 = ManeuverCounts();
                 toReal["roundsWhilePaused"] = roundsPaused;
                 toReal["rolledWhileLocked"] = m2[0] - m1[0];
+                var control = new JObject();
+                record["secondFlyer"] = control;
+                Select(b);
+                Game.Instance.UI.SelectionManager.UnselectUnit(a);
+                yield return HoldAt(b, 1.6f, control);
+                yield return Frames(3);
+                float b0 = product.OwnedAltitude(b) ?? -1f;
+                int[] d0 = ManeuverCounts();
+                CommandOutcome bOffer = Outcome(b, "ascend", control, "offer");
+                ForcedDice.Queue(20);
+                product.KeyCommand("ascend");
+                yield return Seconds(2.5f);
+                control["rolled"] = ManeuverCounts()[0] - d0[0];
+                control["from"] = b0;
+                control["heightAfter"] = product.OwnedAltitude(b);
+                Check("climb checks second flyer: while A is locked out, B's climb key is offered and confirmed with one roll, and B climbs",
+                    bOffer != null && bOffer.Mode == "RealTime" && !bOffer.Accepted && (int)control["rolled"] == 1 && (product.OwnedAltitude(b) ?? 0f) > b0 + .9f, control);
+
+                Select(a);
+                Game.Instance.UI.SelectionManager.UnselectUnit(b);
+                yield return Frames(3);
+
+                // Until A's own lockout is cleared by a completed round (PilotRealTimeRounds also counts B's rounds).
                 double gameStart = Game.Instance.TimeController.GameTime.TotalSeconds;
-                for (float w = 0f; w < 30f && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) == roundsBefore; w += .1f)
+                int clearsBefore = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":"));
+                bool cleared = false;
+                for (float w = 0f; w < 30f && !cleared; w += .1f)
                 {
                     Game.Instance.IsPaused = false;
                     yield return SecondsRealtime(.1f);
+                    cleared = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Count(l => l.Contains(" " + a.UniqueId + ":")) > clearsBefore;
                 }
-                toReal["roundCompleted"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsBefore;
+                toReal["roundCompleted"] = cleared && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsBefore;
                 toReal["gameSecondsToRound"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameStart;
                 yield return Frames(3);
                 float q0 = product.OwnedAltitude(a) ?? -1f;
@@ -416,6 +434,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["combatLog"] = new JArray(CombatLines().Cast<object>().ToArray());
             record["aiTicksSkipped"] = AiHold.Skipped;
             record["stoppingStepsFollowed"] = (int?)product.Optional("StoppingStepsFollowed");
+            record["lockoutClears"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
             record["verticalEnds"] = (string)product.Optional("LastVerticalEnd");
             record["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             record["forced"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
