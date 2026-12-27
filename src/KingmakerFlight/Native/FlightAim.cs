@@ -709,7 +709,8 @@ namespace KingmakerFlight.Native
         {
             // Codex round 10 (R2-F7): the confirmation's state and both devices' handling of it are Core's (AimConfirmation);
             // the names below are views of it.
-            public readonly AimConfirmation<List<Vector3>, Vector3> C = new AimConfirmation<List<Vector3>, Vector3>(r => new List<Vector3>(r));
+            public readonly AimConfirmation<List<Vector3>, Vector3> C = new AimConfirmation<List<Vector3>, Vector3>(r => new List<Vector3>(r),
+                new RouteWindow(Time.unscaledTime));
             public bool Pad;
             public DestinationPlan Destination;
             public long DestinationGeneration;
@@ -726,7 +727,7 @@ namespace KingmakerFlight.Native
 
             /// <summary>The gesture's accumulated vertical motion (pixels; AimGesture.Advance) and the pointer's last height.</summary>
             public float Offset;
-            public readonly RouteWindow Search = new RouteWindow(Time.unscaledTime);
+            public RouteWindow Search => C.Search;
             public Vector2 Pointer;
 
             /// <summary>Where the pointer was when this level preview started; it keeps its floor point near there (DestinationPlan.KeepsDrawnPoint).</summary>
@@ -1108,8 +1109,6 @@ namespace KingmakerFlight.Native
             public void FollowFlyer() => FlightAim.FollowFlyer(state);
             public void Draw() => FlightAim.Draw();
             public void PreviewWhenStill() => PreviewRouteWhenStill(state);
-            public void EndReview() => state.Search.EndReview();
-            public void Recheck(object owner) => state.Search.Recheck(owner, Time.realtimeSinceStartup);
             public void RememberCommands() => FlightAim.RememberCommands(state.Unit);
             public void NoteHeld(float allowedAt) => FlightAim.NoteHeld(state, allowedAt);
             public void Trace(string note) => AimTraceNote(state, note);
@@ -1124,7 +1123,8 @@ namespace KingmakerFlight.Native
             }
 
             public void SettleEndedOwner() => FlightAim.SettleEndedOwner(state);
-            public void ReviewRedirect() => FlightAim.ReviewRedirect(state);
+            public bool TurnBased => state.Mode == CombatMode.TurnBased;
+            public bool Pad => state.Pad;
 
             public void RefuseRoute(string why)
             {
@@ -1134,11 +1134,8 @@ namespace KingmakerFlight.Native
                 FlightInput.ShowMessage(refusedText);
             }
 
-            public void OfferTerms()
-            {
-                state.Destination.OfferTerms();
-                FlightAim.ReviewRedirect(state);
-            }
+            // The terms offered again (the review that follows is AimConfirmation.OfferReview's).
+            public void OfferTerms() => state.Destination.OfferTerms();
 
             public void ReleaseUnlessHeld() => FlightAim.ReleaseUnlessHeld(input);
 
@@ -1163,9 +1160,8 @@ namespace KingmakerFlight.Native
 
         private static void TimeOut(AimState state)
         {
-            state.Search.StartMoved(Time.unscaledTime);
+            state.C.TimeOut(Time.unscaledTime);
             state.Pending = null;
-            state.C.Expire();
             state.Quote = Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
             OrdersRefused++;
             string reason = state.Unit.CharacterName + ": the route check timed out. Confirm again to fly.";
@@ -2262,8 +2258,7 @@ namespace KingmakerFlight.Native
         private static void RefuseOrder(AimState state, AimQuote quote, string changed)
         {
             UnitEntityData unit = state.Unit;
-            state.Search.EndReview();
-            if (state.Pad && changed != null && quote.Allowed) ReviewRedirect(state);
+            // The review is settled before this effect (AimConfirmation's refusal, round 12).
             OrdersRefused++;
             string reason = changed ?? (!quote.Allowed ? quote.Refusal : !Replaceable(unit) ? AimPlan.Busy : "the game left ordinary play");
             string refused = unit.CharacterName + ": cannot fly there: " + reason + ".";

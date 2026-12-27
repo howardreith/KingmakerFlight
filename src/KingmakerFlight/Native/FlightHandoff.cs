@@ -128,21 +128,13 @@ namespace KingmakerFlight.Native
             return reasons.Count == 0 ? "none found" : string.Join(", ", reasons.ToArray());
         }
 
-        private static void ReviewRedirect(AimState state)
-        {
-            state.Search.EndReview();
-            if (state.Mode != CombatMode.TurnBased || state.Destination == null || !state.Quote.Allowed) return;
-            object order = MovingOwner(state);
-            if (order != null) state.Search.Offer(order, Time.realtimeSinceStartup);
-        }
-
         // Each tick checks the exact order. Ending this review cannot resume an
         // independent UI hold or stop a replacement on the same character.
         private static bool Reviewing(UnitEntityData unit, object order)
         {
             var state = aim;
-            return state != null && ReferenceEquals(unit, state.Unit) && state.Superseded == null
-                && !state.HeightInstructed && state.Search.Reviewing(order, Time.realtimeSinceStartup)
+            // The review's own conditions are AimConfirmation.Holds (round 12); the game's follow.
+            return state != null && ReferenceEquals(unit, state.Unit) && state.C.Holds(order, Time.realtimeSinceStartup)
                 && MatchesDestination(unit) && FlightSourceRegistry.IsActive(unit, FlightApi.SourcedFlightOf(unit))
                 && ReferenceEquals(MovingOwner(state), order);
         }

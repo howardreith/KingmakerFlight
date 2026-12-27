@@ -33,6 +33,7 @@
     <Compile Include="..\..\tools\RuntimeHarness\AimSteadyRules.cs" Link="Linked\AimSteadyRules.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\DiagonalRules.cs" Link="Linked\DiagonalRules.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\SourceRules.cs" Link="Linked\SourceRules.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\MemberRead.cs" Link="Linked\MemberRead.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\KingmakerFlight\KingmakerFlight.csproj">

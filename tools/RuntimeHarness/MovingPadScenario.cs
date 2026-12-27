@@ -22,8 +22,9 @@ namespace KingmakerFlight.RuntimeHarness
             var aim = product.Assembly.GetType("KingmakerFlight.Native.FlightAim")
                 .GetField("aim", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             if (aim == null) return;
-            // Read as a field or a property (round 10's extraction, since withdrawn, made them properties).
-            object Read(string name) => aim.GetType().GetField(name)?.GetValue(aim) ?? aim.GetType().GetProperty(name).GetValue(aim, null);
+            // Fields on the comparison builds, properties since the extraction (R11-F2: chosen by which exists, so a null
+            // moving owner reads as null on either).
+            object Read(string name) => MemberRead.Value(aim, name);
             var origin = (Vector3)Read("DrawnFrom");
             row["origin"] = new JArray(origin.x, origin.y, origin.z);
             row["originRadius"] = origin.To2D().magnitude;

@@ -41,8 +41,6 @@ namespace KingmakerFlight.Core
         void Draw();
 
         void PreviewWhenStill();
-        void EndReview();
-        void Recheck(object owner);
         void RememberCommands();
         void NoteHeld(float allowedAt);
         void Trace(string note);
@@ -51,13 +49,18 @@ namespace KingmakerFlight.Core
         void CancelSuperseded();
         void CancelBy(string why);
         void SettleEndedOwner();
-        void ReviewRedirect();
         void RefuseRoute(string why);
         void OfferTerms();
         void ReleaseUnlessHeld();
         void TargetAtHandoff();
         void FollowOverFlyer();
         void ResetRefreshes();
+
+        /// <summary>Turn-based combat: a redirect's reviewable terms hold the moving order (round 12).</summary>
+        bool TurnBased { get; }
+
+        /// <summary>The aim is the pad's (a refused pad press keeps its revised terms under review).</summary>
+        bool Pad { get; }
     }
 
     /// <summary>
@@ -102,7 +105,18 @@ namespace KingmakerFlight.Core
 
         private readonly Func<TRoute, TRoute> copy;
 
-        public AimConfirmation(Func<TRoute, TRoute> copy) { this.copy = copy; }
+        /// <summary>
+        /// The aim's route searches and the movement review hold (Codex round 11, R2-F7): a redirect whose terms are offered for
+        /// review holds the moving order for a bounded time (<see cref="RouteWindow.Offer"/>); a fresh press renews it once for
+        /// its verification (<see cref="RouteWindow.Recheck"/>); an edit, the timeout and a refused or unallowed answer end it.
+        /// </summary>
+        public readonly RouteWindow Search;
+
+        public AimConfirmation(Func<TRoute, TRoute> copy, RouteWindow search)
+        {
+            this.copy = copy;
+            Search = search;
+        }
 
         private TRoute Copy(TRoute route) => route == null ? null : copy(route);
 
@@ -156,6 +170,35 @@ namespace KingmakerFlight.Core
             RouteProblem = AimRoute.AgentBusy;
         }
 
+        /// <summary>
+        /// The timeout (round 12: formerly the adapter's): a new search generation, so a late answer is discarded, which also
+        /// ends the review hold (<paramref name="searchNow"/> is the search window's clock); then <see cref="Expire"/>.
+        /// </summary>
+        public void TimeOut(float searchNow)
+        {
+            Search.StartMoved(searchNow);
+            Expire();
+        }
+
+        /// <summary>
+        /// A redirect's revised terms, offered for review, hold the moving order (turn-based, with a destination, the terms
+        /// allowed); anything else ends the review (round 12: formerly the adapter's ReviewRedirect).
+        /// </summary>
+        public void OfferReview(IAimWorld<TRoute> world)
+        {
+            Search.EndReview();
+            if (!world.TurnBased || !world.HasDestination || !Quote.Allowed) return;
+            object order = world.MovingOwner;
+            if (order != null) Search.Offer(order, world.Now);
+        }
+
+        /// <summary>
+        /// Whether the review still holds <paramref name="order"/>: no Stop or other order and no height instruction since, and
+        /// within its time. The adapter adds the game's own conditions (the same character and destination, an active source,
+        /// the order still the flyer's moving one).
+        /// </summary>
+        public bool Holds(object order, float now) => Superseded == null && !HeightInstructed && Search.Reviewing(order, now);
+
         /// <summary>The press's one reading (R9-F1): a held offer stands only for the moving owner it was drawn for.</summary>
         public PressSnapshot PressAt(bool shownAllowed, object movingOwner, float now) =>
             PressSnapshot.Take(Offer, shownAllowed, !VerticalOnly && AllowedRoute != null && ReferenceEquals(movingOwner, AllowedOwner), now);
@@ -182,7 +225,33 @@ namespace KingmakerFlight.Core
             Quote = quote;
             string changed = quote.Allowed && Approval.HasValue ? Problem(quote, world) : null;
             Approval = null; // one press, one decision: whatever follows needs a new press
-            return ConfirmationSequence.Decide(quote, changed, world.CanAct, world);
+            return ConfirmationSequence.Decide(quote, changed, world.CanAct, new Effects(this, world));
+        }
+
+        // The order's effects are the game's; a refusal first settles the review (round 12: formerly inside the adapter's
+        // refusal): it ends, and a refused pad press whose revised terms are allowed keeps them under review.
+        private sealed class Effects : IOrderEffects
+        {
+            private readonly AimConfirmation<TRoute, TPoint> c;
+            private readonly IAimWorld<TRoute> world;
+
+            public Effects(AimConfirmation<TRoute, TPoint> c, IAimWorld<TRoute> world)
+            {
+                this.c = c;
+                this.world = world;
+            }
+
+            public void Cancel(AimQuote quote, string problem) => world.Cancel(quote, problem);
+
+            public void Refuse(AimQuote quote, string problem)
+            {
+                c.Search.EndReview();
+                if (world.Pad && problem != null && quote.Allowed) c.OfferReview(world);
+                world.Refuse(quote, problem);
+            }
+
+            public bool Roll(AimQuote quote) => world.Roll(quote);
+            public void Dispatch(AimQuote quote) => world.Dispatch(quote);
         }
 
         /// <summary>
@@ -212,16 +281,6 @@ namespace KingmakerFlight.Core
                     Decide(world);
                     return;
                 }
-            }
-            else
-            {
-                if (cancel) { world.Clear("flight order cancelled"); return; }
-                if (!world.PointerModeDefault) { world.Clear("flight order cancelled: ability targeting started"); return; }
-                world.PreviewWhenStill();
-            }
-
-            if (CommitRequested)
-            {
                 world.TargetAtHandoff();
                 CommitRequested = false;
                 if (Route == null || !world.SameApprovedPath())
@@ -229,7 +288,7 @@ namespace KingmakerFlight.Core
                     string why = Route == null ? RouteProblem ?? "no route to that point" : "the route changed since the preview; check it again";
                     world.FollowFlyer();
                     Quote = world.Requote();
-                    world.ReviewRedirect();
+                    OfferReview(world);
                     world.RefuseRoute(why);
                     world.Draw();
                     world.ReleaseUnlessHeld();
@@ -252,7 +311,11 @@ namespace KingmakerFlight.Core
                 return;
             }
 
+            if (cancel) { world.Clear("flight order cancelled"); return; }
+            if (!world.PointerModeDefault) { world.Clear("flight order cancelled: ability targeting started"); return; }
             // The label and route on screen as this frame began (drawn last frame) are what a press in this frame was made on.
+            // Codex round 11 (R11-F1): taken before the preview's refresh, which clears the route and the shown flag when the flyer
+            // has moved off the route's start; a press admitted on the offer shown is not made unseen by it.
             AimQuote onScreen = Quote;
             bool wasShown = QuoteShown;
             TRoute routeOnScreen = DrawnRoute, foundOnScreen = DrawnFoundRoute;
@@ -268,9 +331,14 @@ namespace KingmakerFlight.Core
             TPoint heldFrom = AllowedFrom;
             object heldOwner = AllowedOwner;
             float heldMovement = AllowedMovement;
+            world.PreviewWhenStill();
+            // The offer shown was allowed and approved by this press, but the refresh has just asked for the route again: the
+            // press waits for that answer as a held press does, and the verification decides it on the route, owner, price and
+            // risk shown (or refuses it, or times out, each with its message).
+            bool refreshed = press.Approves == PressApproves.ShownOffer && routeOnScreen != null && Route == null;
             world.FollowFlyer();
             Quote = world.Requote();
-            if (!Quote.Allowed) world.EndReview();
+            if (!Quote.Allowed) Search.EndReview();
             world.Draw();
             QuoteShown = true;
             if (!pressed || overUi) return;
@@ -288,7 +356,7 @@ namespace KingmakerFlight.Core
             ShownFrom = fromOnScreen;
             ApprovedOwner = shownOwner;
             ApprovedMovement = shownMovement;
-            world.Recheck(shownOwner);
+            Search.Recheck(shownOwner, world.Now);
             // The shown or the held offer's approval; a press that approves neither still records what it was made on (its
             // shown refusal), so the order is refused with the reason the player saw.
             Approval = PressFlow.Approve(press.Approves, onScreen, onScreen) ?? AimApproval.Of(wasShown ? onScreen : Quote);
@@ -311,7 +379,7 @@ namespace KingmakerFlight.Core
                 return;
             }
             // A press that approves nothing (a refusal or a neutral cue, or never saw the order) is decided at once.
-            if (!held && (VerticalOnly || !Quote.Allowed || Route == null || Approval?.ShownRefusal != null || routeOnScreen == null))
+            if (!held && !refreshed && (VerticalOnly || !Quote.Allowed || Route == null || Approval?.ShownRefusal != null || routeOnScreen == null))
             {
                 Decide(world);
                 return;
@@ -350,7 +418,7 @@ namespace KingmakerFlight.Core
             CommitRequested = true;
             CtrlReleasedSinceClick = !ctrl;
             world.ResetRefreshes();
-            world.Recheck(ApprovedOwner);
+            Search.Recheck(ApprovedOwner, world.Now);
             world.RememberCommands();
             if (Window.Open(world.Now, world.Paused, !VerticalOnly)) world.RequestRoute();
             world.Draw();
@@ -362,7 +430,7 @@ namespace KingmakerFlight.Core
             world.PreviewWhenStill();
             world.FollowFlyer();
             Quote = world.Requote();
-            if (!Quote.Allowed) world.EndReview();
+            if (!Quote.Allowed) Search.EndReview();
             world.Draw();
             QuoteShown = Quote.Allowed;
         }
@@ -394,13 +462,14 @@ namespace KingmakerFlight.Core
             {
                 Approval = null;
                 world.OfferTerms();
+                OfferReview(world);
                 QuoteShown = true;
                 world.Draw();
                 world.Show("Check the movement cost and click again to fly.");
                 return;
             }
             if (!needsTerms) Approval = null;
-            world.EndReview();
+            Search.EndReview();
             Decide(world);
         }
     }
