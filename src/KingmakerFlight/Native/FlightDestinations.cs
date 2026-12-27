@@ -43,6 +43,25 @@ namespace KingmakerFlight.Native
             return source != null && FlightSourceRegistry.IsActive(unit, source) ? unit : null;
         }
 
+        // Why no single selected flyer could be aimed for (the lab's record of a ground click; Sprint 17).
+        // Continuation 2 (R48 diagnostics, the lab): the mouse gates that can leave a Ctrl press without an aim.
+        internal static string MouseGates() =>
+            "flyer " + (MouseFlyer()?.CharacterName ?? "none (" + NoFlyerWhy() + ")") + "; needNeutral " + needNeutral + "; editingBlocked " + editingBlocked
+            + "; waitForIntent " + waitForIntent + "; heldAfterConfirm " + heldAfterConfirm + "; lastModifier " + lastModifier + "; aim " + (aim == null ? "none" : aim.Unit.CharacterName);
+
+        private static string NoFlyerWhy()
+        {
+            var selected = Game.Instance?.UI?.SelectionManager?.SelectedUnits;
+            if (GroupSelected) return "group of " + (selected?.Count ?? 0) + ", none eligible";
+            if (selected == null || selected.Count != 1) return (selected?.Count ?? 0) + " selected";
+            UnitEntityData unit = selected[0];
+            if (!FlightInput.PartyControllable(unit)) return "not controllable";
+            if (!FlightPilot.PlayerDirected(unit)) return "not player-directed";
+            if (!FlightApi.IsHeldAirborne(unit)) return "not held airborne";
+            string source = FlightApi.SourcedFlightOf(unit);
+            return source == null ? "no source" : !FlightSourceRegistry.IsActive(unit, source) ? "source " + source + " inactive" : "eligible now";
+        }
+
         private static bool DestinationContext(AimInput input) =>
             Ready && FlightApi.Active && input.Focused && !GamepadMode() && PointerModeDefault()
             && FlightInput.InOrdinaryPlay() && !FlightInput.TextFieldFocused() && !ModManagerWindowOpen();
@@ -133,8 +152,11 @@ namespace KingmakerFlight.Native
         // `dismissed`: the player's own Escape, Shift or other click ended the preview, which then stays away under a still
         // pointer even once no order is running (Pro review R19). Any other recovery (another unit's turn, a selection
         // change) keeps an order's wait as it was, so the preview still returns once that order is over (owner item 6).
-        private static void RecoverDestination(AimInput input, bool dismissed = false)
+        private static void RecoverDestination(AimInput input, bool dismissed = false, string why = null)
         {
+            // R2-F9 diagnostics (the lab): why the destination input last recovered, and whether a held gesture then had to be
+            // released (needNeutral) before it could aim again.
+            LastRecovery = (why ?? (dismissed ? "dismissed by the player" : "context changed")) + (GestureHeld(input) ? ", a gesture held" : "") + " @ frame " + Time.frameCount;
             pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
@@ -146,6 +168,9 @@ namespace KingmakerFlight.Native
             recoveryPointer = input.Pointer;
             Clear(null);
         }
+        /// <summary>Why the destination input last recovered (R2-F9; the lab).</summary>
+        internal static string LastRecovery { get; private set; }
+
         // The one headroom decision (owner item 10). A route still needs a full physical sweep.
         private static AltitudeLimits EndpointLimits(UnitEntityData unit, Vector3 ground) => HeadroomOf(unit, ground).Limits(Main.Limits);
 
@@ -187,7 +212,34 @@ namespace KingmakerFlight.Native
                 && !Input.GetMouseButton(1) && !Input.GetMouseButtonUp(1)) pressedSelection = null;
         }
 
+        /// <summary>Errors inside Flight's ground-click patches since load, after which the game's click ran unchanged (the lab).</summary>
+        internal static int GroundClickErrors { get; private set; }
+
+        /// <summary>The latest of those errors (the lab).</summary>
+        internal static string LastGroundClickError { get; private set; }
+
+        // R39: never lets a failure escape into the game's click. On any error the game's own click runs unchanged and the
+        // error is counted.
         private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
+        {
+            try { return GroundClickPrefixUnguarded(worldPosition, button, simulate, ref __result, ref __state); }
+            catch (Exception exception)
+            {
+                __state = null;
+                NoteGroundClickError("prefix", exception);
+                return true;
+            }
+        }
+
+        private static void NoteGroundClickError(string where, Exception exception)
+        {
+            GroundClickErrors++;
+            LastGroundClickError = where + ": " + exception.GetType().Name + ": " + exception.Message;
+            LastGroundClick = "the game's: Flight's " + where + " failed";
+            Main.Log("Ground click " + LastGroundClickError);
+        }
+
+        private static bool GroundClickPrefixUnguarded(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
         {
             __state = null;
             // Where a click went (the lab): the gate that left it to the game, or Flight's.
@@ -199,8 +251,11 @@ namespace KingmakerFlight.Native
             LastGroundClick = "the game's: pressed for another selection";
             if (pressedSelection != null && pressedFrame <= Time.frameCount && pressedSelection != SelectionKey()) return true;
             var flyer = MouseFlyer();
-            LastGroundClick = "the game's: no flyer to aim for";
-            if (flyer == null) return true;
+            if (flyer == null)
+            {
+                LastGroundClick = "the game's: no flyer to aim for (" + NoFlyerWhy() + ")";
+                return true;
+            }
             LastGroundClick = "the game's: Ctrl editing blocked";
             if (input.ModifierHeld && (editingBlocked || needNeutral)) return true;
             LastGroundClick = "the game's: another aim";
@@ -356,7 +411,7 @@ namespace KingmakerFlight.Native
                 aim.Search.Motion(Time.unscaledTime);
                 aim.Pointer = input.Pointer;
             }
-            if (changedHeight) aim.QuoteShown = false;
+            if (changedHeight) aim.C.Edited();
             aim.Target = target;
             aim.Offset = plan.Offset;
             if (DestinationMode && input.EnterDown && plan.Explicit)
@@ -375,21 +430,8 @@ namespace KingmakerFlight.Native
                     return false;
                 }
                 slots.Remove(flyer.UniqueId);
-                aim.Approval = aim.QuoteShown && aim.Quote.Allowed ? AimApproval.Of(aim.Quote) : (AimApproval?)null;
-                aim.ApprovedOwner = aim.DrawnOwner;
-                aim.ApprovedMovement = aim.DrawnMovement;
-                aim.ShownRoute = aim.DrawnRoute;
-                aim.ShownFoundRoute = aim.DrawnFoundRoute;
-                aim.ShownFrom = aim.DrawnFrom;
-                aim.CommitRequested = true;
-                aim.CtrlReleasedSinceClick = !ctrl;
-                aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
-                aim.Refreshes = 0;
-                aim.Search.Recheck(aim.ApprovedOwner, Time.realtimeSinceStartup);
-                RememberCommands(flyer);
-                if (!aim.VerticalOnly && !GamePaused()) RequestNewRoute();
-                else aim.ResumeSearch = !aim.VerticalOnly;
-                Draw();
+                // Codex rounds 9 and 10 (R9-F1, R2-F7): the click's one reading, and its handling, are AimConfirmation's.
+                aim.C.MouseConfirm(PressAt(aim, aim.QuoteShown && aim.Quote.Allowed), ctrl, new AimWorld(aim, input));
             }
             return true;
         }
@@ -400,45 +442,12 @@ namespace KingmakerFlight.Native
             string invalid = Invalidated();
             if (invalid != null) { Clear(invalid); return; }
             AimState state = aim;
-            float from = FlightApi.OwnedAltitude(state.Unit).Value;
+            // A destination aim exists only for an airborne flyer (its height is read as before, unguarded).
+            if (!FlightApi.OwnedAltitude(state.Unit).HasValue) throw new InvalidOperationException("Flight aim: the flyer is not airborne");
             if (state.CommitRequested)
             {
-                if (state.HeightInstructed) { CancelSupersededApproval(); return; }
-                if (state.Superseded != null) { Clear(null); return; }
-                if (state.VerticalOnly)
-                {
-                    if (GamePaused()) return;
-                }
-                bool samePath = state.VerticalOnly;
-                if (!state.VerticalOnly)
-                {
-                    if (AwaitVerification(state)) return;
-                    SettleEndedOwner(state);
-                    samePath = SameApprovedPath(state);
-                    // An order from rest flies the route that was drawn once the fresh search confirms it, as the
-                    // original mouse path does: pathfinder variance alone never changes its price (owner item 6).
-                    if (samePath && !Continuing(state) && state.ShownRoute != null && state.ShownRoute.Count >= 2)
-                        state.Route = new List<Vector3>(state.ShownRoute);
-                    if (state.Route != null) FollowFlyer(state);
-                }
-                state.Target = WithinHeadroom(state, state.Destination.AtHandoff(from));
-                state.CommitRequested = false;
-                state.Quote = Quote(from);
-                bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
-                if (needsTerms && state.Quote.Allowed && (!state.Approval.HasValue ||
-                    ApprovalProblem(state, state.Quote, from) != null || !samePath))
-                {
-                    state.Approval = null;
-                    state.Destination.OfferTerms();
-                    ReviewRedirect(state);
-                    state.QuoteShown = true;
-                    Draw();
-                    FlightInput.ShowMessage("Check the movement cost and click again to fly.");
-                    return;
-                }
-                if (!needsTerms) state.Approval = null;
-                state.Search.EndReview();
-                Commit(input.Pointer);
+                // Codex round 10 (R2-F7): the pending click's cancellation, wait, route comparison and decision.
+                state.C.MouseFrame(new AimWorld(state, input));
                 return;
             }
 
@@ -451,12 +460,7 @@ namespace KingmakerFlight.Native
                 Draw();
                 return;
             }
-            PreviewRouteWhenStill(state);
-            FollowFlyer(state);
-            state.Quote = Quote(from);
-            if (!state.Quote.Allowed) state.Search.EndReview();
-            Draw();
-            state.QuoteShown = state.Quote.Allowed;
+            state.C.MousePreview(new AimWorld(state, input));
         }
 
         private static bool Replaceable(UnitEntityData unit)
@@ -499,9 +503,20 @@ namespace KingmakerFlight.Native
             StopVertical(unit.UniqueId, false);
             if (!legs.TryGetValue(unit.UniqueId, out var old)) return;
             legs.Remove(unit.UniqueId);
+            bool running = old.Move != null && !old.Move.IsFinished;
             issuing++;
             try { Abandon(old); }
             finally { issuing--; }
+            // R34 (item 6): interrupting the old leg's move alone leaves its native movement running a little further
+            // (FloorStop's note), and in turn-based combat that movement is charged: every combat reversal was charged
+            // 0.2-0.9 m over its quote, the flyer first carrying on 9-24 cm away from home (s17-j 20261224T165553Z,
+            // 165811Z). The agent is stopped as well, so the new order starts from where its quote was measured. Out of
+            // combat nothing is charged and the motion is left as it was.
+            if (running && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+            {
+                try { unit.View?.AgentASP?.Stop(); }
+                catch (Exception) { }
+            }
         }
     }
 }

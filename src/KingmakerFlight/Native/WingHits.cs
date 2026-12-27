@@ -71,7 +71,8 @@ namespace KingmakerFlight.Native
         /// <summary>Per frame: each recorded hit's check, and on a failure its drop.</summary>
         internal static void Tick()
         {
-            if (due.Count == 0) return;
+            // S17-1: a hit recorded the frame before a pause is settled after it (no roll or drop while paused).
+            if (due.Count == 0 || Kingmaker.Game.Instance.IsPaused) return;
             var hits = new List<KeyValuePair<UnitEntityData, long>>(due);
             due.Clear();
             foreach (KeyValuePair<UnitEntityData, long> hit in hits)
@@ -84,6 +85,9 @@ namespace KingmakerFlight.Native
         private static void Resolve(UnitEntityData unit, long flight)
         {
             if (unit == null || FlightApi.FlightSerialOf(unit) != flight || !FlightApi.IsHeldAirborne(unit)) return;
+            // The lifecycle matrix's gap 3: a hit that left the character dead or unconscious rolls no Fly check (what happens
+            // to an unconscious flyer is not this check's to decide).
+            if (!WingHitRules.RollsAtResolve(unit.Descriptor.State.IsDead, unit.Descriptor.State.IsConscious)) return;
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             float? height = FlightApi.OwnedAltitude(unit);
             if (!height.HasValue) return;

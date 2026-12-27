@@ -160,6 +160,9 @@ namespace KingmakerFlight.Tests
             Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, MoveSucceeded = true, OffMetres = .6f }) == "next", "the walk's own success is an arrival");
             Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = .56f }) == "next", "ended on its own 0.56 m short: as near as the game walks");
             Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, MoveInterrupted = true, OffMetres = .56f }) != "next", "a Stop 0.56 m short is a stop");
+            // R33: the game itself interrupted the walk 0.56 m short (the game alone, with no course, stopped 0.57 m short).
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, MoveInterrupted = true, InterruptedByGame = true, OffMetres = .56f }) == "next", "the game's own interruption 0.56 m short: as near as the game walks");
+            Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, MoveInterrupted = true, InterruptedByGame = true, OffMetres = 1.5f }) != "next", "the game's interruption 1.5 m short is not near");
             Assert.True(CourseRules.Judge(CourseStep.Walk, new StageObservation { Completed = true, OffMetres = 1.5f }) != "next", "1.5 m short is not near");
             Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Running = true, Seconds = 3f }) == null, "landing under way");
             Assert.True(CourseRules.Judge(CourseStep.Land, new StageObservation { Running = true, Seconds = 9f }) != null, "landing that never finishes");

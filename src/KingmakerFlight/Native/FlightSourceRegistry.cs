@@ -371,20 +371,77 @@ namespace KingmakerFlight.Native
             if (!tokens.TryGetValue(token, out WeakReference reference) || !(reference.Target is Buff buff)) return false;
             try
             {
-                if (!SafeBuffs(unit).Any(b => ReferenceEquals(b, buff))) return false;
+                if (!HasBuff(unit, buff)) return false;
                 // A Fly spell effect: the same exact instance, still the recognized spell's, active and unsuppressed.
                 if (FlySpell.SourceOf(buff) != null) return FlySpell.FlightAdmitted && buff.Active && !buff.IsSuppressed;
                 BlueprintBuff blueprint = buff.Blueprint;
                 FlightSource source = FlightSources.ByBuffGuid(blueprint?.AssetGuid);
                 if (source == null || !buff.Active || buff.IsSuppressed) return false;
                 BlueprintScriptableObject current = ResourcesLibrary.TryGetBlueprint(source.BuffGuid);
-                return ReferenceEquals(current, blueprint) && Identify(source, current, Signatures(blueprint)) == null;
+                return ReferenceEquals(current, blueprint) && Verified(source, blueprint);
             }
             catch (Exception exception)
             {
                 Fail(exception);
                 return false;
             }
+        }
+
+        // Whether the exact buff instance is on the unit, without copying the list (a per-frame check while airborne).
+        private static bool HasBuff(UnitEntityData unit, Buff buff)
+        {
+            try
+            {
+                foreach (Buff b in unit.Descriptor.Buffs.Enumerable)
+                    if (ReferenceEquals(b, buff)) return true;
+                return false;
+            }
+            catch (Exception exception) { Fail(exception); return false; }
+        }
+
+        // Sprint 17 (S17-5): the identity verdict of an active source, kept while the blueprint, its component array, every
+        // component and the Airborne feature's components are the same objects, and recomputed in full at least every
+        // IdentityRecheckFrames frames (a component's fields changed in place). Rebuilding the signatures every frame cost an
+        // airborne flyer about a kilobyte a frame.
+        private const int IdentityRecheckFrames = 30;
+
+        private sealed class IdentityVerdict
+        {
+            public BlueprintBuff Blueprint;
+            public BlueprintComponent[] Array;
+            public BlueprintComponent[] Components;
+            public BlueprintComponent[] AirborneArray;
+            public bool Verified;
+            public int Frame;
+        }
+
+        private static readonly Dictionary<string, IdentityVerdict> verdicts = new Dictionary<string, IdentityVerdict>(StringComparer.OrdinalIgnoreCase);
+
+        private static bool Verified(FlightSource source, BlueprintBuff blueprint)
+        {
+            BlueprintComponent[] array = blueprint.ComponentsArray;
+            BlueprintComponent[] airborne = (ResourcesLibrary.TryGetBlueprint(FlightSources.AirborneFeatureGuid) as BlueprintFeature)?.ComponentsArray;
+            int frame = UnityEngine.Time.frameCount;
+            if (verdicts.TryGetValue(source.BuffGuid, out IdentityVerdict kept) && ReferenceEquals(kept.Blueprint, blueprint)
+                && ReferenceEquals(kept.Array, array) && ReferenceEquals(kept.AirborneArray, airborne) && SameComponents(kept.Components, array)
+                && frame - kept.Frame < IdentityRecheckFrames && frame >= kept.Frame)
+                return kept.Verified;
+            bool verified = Identify(source, blueprint, Signatures(blueprint)) == null;
+            verdicts[source.BuffGuid] = new IdentityVerdict
+            {
+                Blueprint = blueprint, Array = array, Components = array == null ? null : (BlueprintComponent[])array.Clone(),
+                AirborneArray = airborne, Verified = verified, Frame = frame,
+            };
+            return verified;
+        }
+
+        private static bool SameComponents(BlueprintComponent[] kept, BlueprintComponent[] now)
+        {
+            if (kept == null || now == null) return kept == now;
+            if (kept.Length != now.Length) return false;
+            for (int i = 0; i < kept.Length; i++)
+                if (!ReferenceEquals(kept[i], now[i])) return false;
+            return true;
         }
 
         private static List<Buff> SafeBuffs(UnitEntityData unit)

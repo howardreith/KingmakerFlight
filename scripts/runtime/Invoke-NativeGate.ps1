@@ -33,9 +33,9 @@ foreach ($run in $scenarios) {
     $result = if (Test-Path -LiteralPath $resultPath) { Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json } else { $null }
     Write-GateRecord $run $summary $result
     $staged = @(Get-OptionalValue $summary @('third_party_mods') | Where-Object { $null -ne $_ } | ForEach-Object { "$($_.id) $($_.version)" })
-    Write-Host "native gate: run=$($summary.runId) scenario=$run verdict=$($summary.verdict.passed) status=$($summary.result) window_input=$($summary.window_input) leak=$($summary.restoration.leak) reservation=$(Get-OptionalValue $summary @('release', 'reservation')) commit=$($summary.commit) dll=$($summary.dll_sha256) fixture=$(Get-OptionalValue $summary @('fixture')) fixture_sha256=$(Get-OptionalValue $summary @('fixture_sha256')) third_party_mods=[$($staged -join ', ')]"
+    Write-Host "native gate: run=$($summary.runId) scenario=$run verdict=$($summary.verdict.passed) outcome=$(([string](Get-OptionalValue $summary @('verdict', 'outcome'))) -replace ' ', '-') status=$($summary.result) window_input=$($summary.window_input) leak=$($summary.restoration.leak) reservation=$(Get-OptionalValue $summary @('release', 'reservation')) commit=$($summary.commit) dll=$($summary.dll_sha256) fixture=$(Get-OptionalValue $summary @('fixture')) fixture_sha256=$(Get-OptionalValue $summary @('fixture_sha256')) third_party_mods=[$($staged -join ', ')]"
     if ($summary.commit -ne (Get-GitMetadata).Commit -or $summary.dirty) { $failures += "$run is not bound to the clean current candidate" }
-    elseif (-not $summary.verdict.passed) { $failures += "$run did not pass: $($summary.verdict.problems -join '; ')" }
+    elseif (-not $summary.verdict.passed) { $failures += "$run did not pass: $(@(@($summary.verdict.problems) + @(Get-OptionalValue $summary @('verdict', 'not_shown'))) -join '; ')" }
     elseif ((Get-OptionalValue $summary @('release', 'reservation')) -ne 'released' -or -not (Get-OptionalValue $summary @('release', 'flight_lock_released'))) { $failures += "$run did not release what it owned: reservation=$(Get-OptionalValue $summary @('release', 'reservation')) lock_released=$(Get-OptionalValue $summary @('release', 'flight_lock_released'))" }
     else {
         # The run is the one that was asked for: its fixture and exactly the requested third-party mods, as recorded.

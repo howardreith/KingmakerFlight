@@ -229,3 +229,45 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   Before Sprint 12, saves retained this marked value. The [exploration experiment](SAVE-LIFECYCLE.md)
   now projects the verified ground state into the archive and keeps flight data in an optional entry.
   See the [measured limits](evidence/s12/QUALIFICATION.md) before testing.
+
+## Sprint 17 contracts
+
+- **Flight-source identity, kept for up to 30 frames.** An airborne flyer's source is checked every frame: the buff or
+  feature instance is still present, active and unsuppressed. The blueprint identity check (its components and the
+  Airborne feature's components compared with the published signatures) is cached per source while the same blueprint,
+  component array, components and Airborne feature array are in place, and rebuilt in full every 30 frames
+  (`FlightSourceRegistry.IdentityRecheckFrames`). A source removed or suppressed is therefore seen on the next frame; a
+  component's fields changed in place, without a new object, is seen within 30 frames.
+- **The lab's input sample (`FlightApi.SetRawInput`).** Public for the lab harness only; the product never calls it.
+  While a sample is set, Flight's own input path reads that sample instead of the player's devices (the game's own pointer
+  and click still follow the real mouse). `ClearRawInput` gives the devices back. Flight also clears it when it is
+  disabled and when an area begins to unload (`FlightAim.Reset`), so a sample never outlives a disable or a transition.
+- **Ground-click patches.** Flight's prefix and postfix on the game's ground click never let an error reach the game's
+  click: on any error the game's own click runs unchanged, and the error is counted for the lab
+  (`GroundClickErrors`).
+- **Height changes and the party AI.** A command the party AI decides for a character does not end that character's
+  height change under way; the player's commands, the game's Stop and a script's command do. A takeoff that ends below
+  the minimum hover lands the character and says so.
+- **A course's climb back after a low passage (Q2 as answered).** The climb back is planned to the requested height under
+  the sampled ceilings first, the route check judging it; refused, 5 cm under the sampled ceilings; where neither fits, the
+  course keeps the passage height to its end, and the landing stays the last resort. Beside a step (any sample reading a
+  support lift over 5 mm, or a change of floor level over 5 mm) the ceilings are sampled every 2.5 cm (`HeadroomSampling`). A course may
+  therefore end lower than the requested height; the player-facing rule is one order, no landing, as high as the route
+  check accepts, and one climb-key press back to the limit.
+- **A recheck is never a second opinion (continuation 2, R44).** A recheck of a running order answers a changed world
+  or a changed order. It is never a second opinion on the route the quote accepted. The quote's route sweep and the
+  running leg's recheck take the same stations by the same rule: every 0.2 m along the route, and every 2.5 cm between
+  two stations beside a step. The quote, and a planned course's own sweeps, judge the body 5 mm higher than a recheck
+  does (`HeadroomSampling.QuoteStrictness`). That covers what still differs between two sets of stations: the recheck
+  starts its stations wherever the flyer is. Where the unverified band is met, the record names the first place, its
+  height and the cap there (`FloorProbe.LastRefusal`). Refused rechecks are counted for the lab (`RecheckRefusals`).
+  Every support check (the caps, the route sweep and the check of each native step) casts its contact ray from the same
+  height over the floor point: the minimum hover plus 2 m (R32). The body's own clearance is the capsule sweep's.
+- **Support sampling and placement prediction are separate (second freeze review, R2-F1).** Support sampling reads the
+  floor and its lift, from one low origin for every check (above). Placement prediction asks where the game's own
+  movement will put the character. Its placement ray starts 2 m above the raised body, so a surface above the swept
+  capsule but below that origin (a thin beam, an upper floor's edge) would become the new floor. The route sweep refuses
+  a station where that ray meets anything before the floor (from the higher of the previous station and the body, plus
+  2 m), and so does the check of each shifted write. The caps include the same limit: the lowest placement-mask surface
+  over the point, less 2 m, binds like a solid surface. `d2633d7` had dropped the prediction with the contact origins;
+  it is restored.

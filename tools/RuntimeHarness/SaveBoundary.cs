@@ -27,7 +27,8 @@ namespace KingmakerFlight.RuntimeHarness
             "s12-party-write", "s12-ground-write", "s12-slots", "s12-quick-write", "s12-exit-write", "s12-late-write",
             "s13-learn-write", "s13-learn-absent-write", "s13-learn-pair-off-write", "s13-learn-pair-on-write",
             "s15-hover-write", "s15-mass-pair-write", "s15-mass-one-write",
-            "s13-air-write", "s13-air-absent-write", "s13-air-retry-write" }.Contains(run.Scenario);
+            "s13-air-write", "s13-air-absent-write", "s13-air-retry-write",
+            "s17-save-motion-write", "s17-save-passage-write", "s17-save-teleport-write", "s17-save-fight-write" }.Contains(run.Scenario);
 
         internal static void Install(HarmonyInstance harmony, HarnessRequest request)
         {
@@ -72,6 +73,11 @@ namespace KingmakerFlight.RuntimeHarness
         internal static bool Quick => run.Scenario == "s12-quick-write";
         // One save asked for during the Fly spell's descent, refused by Flight before any slot (a probe, as Quick's).
         internal static bool Retry => run.Scenario == "s13-air-retry-write";
+        // S17-2: four saves asked for while the flyer climbs, travels, descends and lands, each refused by Flight before any
+        // slot (probes, as Quick's), then one successful new slot at rest.
+        internal static bool Motion => run.Scenario == "s17-save-motion-write";
+        internal const string MotionProbeName = "FLIGHT_S17_MOTION";
+        private static int ProbeLimit => Motion ? 4 : 1;
         internal static bool Automatic => run.Scenario == "s12-exit-write";
         // Two refused writes, then one successful new slot.
         internal static bool Late => run.Scenario == "s12-late-write";
@@ -84,7 +90,10 @@ namespace KingmakerFlight.RuntimeHarness
             : run.Scenario == "s13-learn-pair-on-write" ? "FLIGHT_S13_PAIR_ON"
             : run.Scenario == "s15-hover-write" ? "FLIGHT_S15_HOVER"
             : run.Scenario == "s13-air-write" ? "FLIGHT_S13_AIR" : run.Scenario == "s13-air-absent-write" ? "FLIGHT_S13_AIR_RETURN"
-            : run.Scenario == "s13-air-retry-write" ? "FLIGHT_S13_RETRY" : "FLIGHT_S12";
+            : run.Scenario == "s13-air-retry-write" ? "FLIGHT_S13_RETRY"
+            : run.Scenario == "s17-save-motion-write" ? "FLIGHT_S17_REST" : run.Scenario == "s17-save-passage-write" ? "FLIGHT_S17_PASSAGE"
+            : run.Scenario == "s17-save-teleport-write" ? "FLIGHT_S17_TELEPORT" : run.Scenario == "s17-save-fight-write" ? "FLIGHT_S17_FIGHT"
+            : "FLIGHT_S12";
         private static SaveInfo.SaveType Operation => Automatic ? SaveInfo.SaveType.Auto : Quick ? SaveInfo.SaveType.Quick : SaveInfo.SaveType.Manual;
         private static string Pattern => Quick ? @"\AQuick_[0-9]+\.zks\z" : Automatic ? @"\AAuto_[0-9]+\.zks\z" :
             @"\AManual_[0-9]+_" + ManualName + @"\.zks\z";
@@ -125,8 +134,9 @@ namespace KingmakerFlight.RuntimeHarness
         internal static void Probe(SaveInfo save)
         {
             Verify();
-            if (!(Quick || Retry) || armed || Requests != 0 || Probes != 0 || save == null || save.IsActuallySaved ||
-                save.Type != SaveInfo.SaveType.Manual || save.Name != (Retry ? "FLIGHT_S13_DESCENT" : "FLIGHT_S12_MOTION") || !Game.Instance.SaveManager.IsSaveAllowed())
+            if (!(Quick || Retry || Motion) || armed || moving != null || Requests != 0 || Probes >= ProbeLimit || save == null || save.IsActuallySaved ||
+                save.Type != SaveInfo.SaveType.Manual || save.Name != (Retry ? "FLIGHT_S13_DESCENT" : Motion ? MotionProbeName : "FLIGHT_S12_MOTION")
+                || !Game.Instance.SaveManager.IsSaveAllowed())
                 throw new InvalidOperationException("Unexpected travel probe.");
             moving = save;
         }
@@ -179,7 +189,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ExitProbes++;
                 return true;
             }
-            if ((Quick || Retry) && moving != null && ReferenceEquals(moving, saveInfo) && !armed)
+            if ((Quick || Retry || Motion) && moving != null && ReferenceEquals(moving, saveInfo) && !armed)
             {
                 Verify();
                 moving = null;

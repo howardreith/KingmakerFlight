@@ -112,6 +112,10 @@ namespace KingmakerFlight.RuntimeHarness
             record["pilotOffState"] = product.PilotEnabled;
             Select(a);
             Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            // The Wings granted for cell 2 are put away first: the retake must bind to the spell (final5 run 20261224T062906Z
+            // took off on the Wings, so its pilot-off cell never ran on the spell).
+            if (wings != null && wings.IsOn) wings.IsOn = false;
+            yield return Frames(6);
             Outcome(a, "ascend", record, "retake");
             yield return Seconds(1.5f);
             yield return ConfigsFight(a, GroundOf(a) + right * 8f, record, "combat2", e => enemy = e, t => turn = t);

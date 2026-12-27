@@ -19,6 +19,9 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
+        // The native samples without the pending one (s15-turn-wings-timeout-open, R8-F1).
+        private bool turnWithoutPending;
+
         private IEnumerator DirectTurn(UnitEntityData a, UnitEntityData b, bool spell, bool pilot)
         {
             var record = new JObject { ["spell"] = spell, ["pilot"] = pilot,
@@ -177,7 +180,9 @@ namespace KingmakerFlight.RuntimeHarness
                         if (!spell && !pilot && LandedState(a))
                         {
                             yield return VerticalReversals(a, reversal, input, record, clip);
-                            foreach (string sample in new[] { "inTime", "late", "untaken" })
+                            // Codex round 8 (R8-F1): `s15-turn-wings-timeout-open` runs the native samples without the pending one,
+                            // which is blocked after two attempts and is not repeated.
+                            foreach (string sample in turnWithoutPending ? new[] { "inTime", "late", "untaken" } : new[] { "inTime", "late", "untaken", "pending" })
                             {
                                 var prior = CurrentTurn;
                                 if (prior?.Unit != a || !LandedState(a)) break;
@@ -188,6 +193,23 @@ namespace KingmakerFlight.RuntimeHarness
                                 yield return ReverseTurn(a, next, input, false, false, record, sample);
                             }
                             reversal = CurrentTurn;
+                            // s17-h9 (20261225T135457Z, 135811Z): the first run to reach here; after the untaken sample the
+                            // landing left her at 0.5 m (its answer is now recorded in the sample). Landed on her next turn.
+                            if (reversal?.Unit == a && !LandedState(a))
+                            {
+                                var landing = new JObject();
+                                record["landingBeforeMoving"] = landing;
+                                yield return EndTurn(reversal);
+                                TurnController next = null;
+                                yield return FlyerTurn(a, reversal, t => next = t);
+                                if (next?.Unit == a)
+                                {
+                                    Outcome(a, "land", landing, "landing");
+                                    for (float waited = 0f; waited < 3f && !LandedState(a); waited += .2f) yield return Seconds(.2f);
+                                }
+                                landing["landed"] = LandedState(a);
+                                reversal = CurrentTurn;
+                            }
                         }
                         if (reversal?.Unit == a && LandedState(a))
                             yield return MovingTurn(a, reversal, spell, pilot, input, record, clip);
@@ -470,7 +492,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.4f);
             Outcome(a, "ascend", row, "launch");
             yield return Seconds(1f);
-            if (!ReachedStep(a, .5f)) { Check("low landing: no hover", false, row); yield break; }
+            if (!ReachedStep(a, .5f))
+            {
+                // R2a follow-up: where the takeoff was refused and by what (the refusal names the collider the body met).
+                row["at"] = new JArray(a.Position.x, a.Position.y, a.Position.z);
+                row["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
+                row["refusalAt"] = (string)product.Optional("RouteRefusalAt");
+                Check("low landing: no hover", false, row);
+                yield break;
+            }
             float speed = product.FlightSpeedOf(a);
             if (!changeSpeed) SetRemainingMetres(a, turn, .5f);
             var ground = GroundOf(a);

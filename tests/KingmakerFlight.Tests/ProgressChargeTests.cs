@@ -90,6 +90,23 @@ namespace KingmakerFlight.Tests
             Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "within the extra: no residual");
         }
 
+        public static void ASmallClimbCannotAbsorbALargerStoppingOverrun()
+        {
+            // Codex round 4, R4-F1: a 0.02 m climb on a 3 m walk, pilot off (base H + 2V = 3.04 m, extra 0.04 m), with a walking
+            // overrun of 0.08 m. The extra absorbs what it can; the 0.04 m it cannot is the order's residual, recorded. So the
+            // player documents cannot promise that every climbing order pays exactly its quote.
+            var charge = new ProgressCharge(3.04f, 3f, Speed);
+            Fly(charge, 0f, 1f, 1f + 0.08f / 3f);
+            Near(0f, charge.ChargedMetres, 0.0001f, "the whole 0.04 m extra absorbed by the overrun: nothing charged on top");
+            Near(0.04f, charge.ResidualAt(1f, 1f), 0.001f, "0.08 m over, 0.04 m absorbed: 0.04 m residual");
+            Near(3.08f, charge.WalkedMetres + charge.ChargedMetres, 0.001f, "paid 3.08 m on a 3.04 m quote");
+            // With a 1 m climb (2 m extra) the same overrun is absorbed: paid exactly the quote.
+            var tall = new ProgressCharge(5f, 3f, Speed);
+            Fly(tall, 0f, 1f, 1f + 0.08f / 3f);
+            Near(0f, tall.ResidualAt(1f, 1f), 0.0001f, "a 2 m extra absorbs 0.08 m");
+            Near(5f, tall.WalkedMetres + tall.ChargedMetres, 0.001f, "paid the quote");
+        }
+
         public static void AStoppingOverrunAtTheSpellsSpeedIsAbsorbedByTheExtraKeptBack()
         {
             // Sprint 13 stage D (native 20261218T225618Z, the gamepad's combined order on the Fly spell): 4.7726 m ahead and

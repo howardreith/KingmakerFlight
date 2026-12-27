@@ -40,6 +40,12 @@ namespace KingmakerFlight.Native
 
         private static void GroundClickPostfix(NativeWalk __state)
         {
+            try { GroundClickPostfixUnguarded(__state); }
+            catch (Exception exception) { NoteGroundClickError("postfix", exception); }
+        }
+
+        private static void GroundClickPostfixUnguarded(NativeWalk __state)
+        {
             if (__state == null) return;
             __state.Move = __state.Commands.Move;
             nativeWalk = __state.Current ? __state : null;
@@ -69,17 +75,57 @@ namespace KingmakerFlight.Native
                 && !leg.HeightInstructed && !leg.BlockedAt.HasValue && !leg.GlideHeld) return leg;
             if (state.Mode == CombatMode.TurnBased && !state.Pad && state.Destination?.Explicit == true
                 && !DestinationMode && !FlightApi.PilotEnabled && !NativeStepSelected()
-                && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Current && nativeWalk.Move.IsRunning
+                // Continuation 2 (R46, s17-h8 20261225T120809Z): not the move's IsRunning. The game starts a UnitMoveTo only
+                // when it has arrived (UnitCommand.Start needs the unit close enough), so a walk under way never reads as
+                // running; Current already requires the move unfinished and the current one.
+                && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Current
                 && FlightPilot.PlayerDirected(unit)) return nativeWalk;
             return null;
         }
 
-        private static void ReviewRedirect(AimState state)
+        // R46 diagnostics (the lab): why the running order is not the aim's moving owner (the first condition that fails).
+        internal static string MovingOwnerWhy()
         {
-            state.Search.EndReview();
-            if (state.Mode != CombatMode.TurnBased || state.Destination == null || !state.Quote.Allowed) return;
-            object order = MovingOwner(state);
-            if (order != null) state.Search.Offer(order, Time.realtimeSinceStartup);
+            AimState state = aim;
+            if (state == null) return "no aim";
+            var unit = state.Unit;
+            if (MovingOwner(state) != null) return "owner: " + MovingOwner(state).GetType().Name;
+            if (state.Mode == CombatMode.RealTime) return "real-time combat";
+            if (!ReferenceEquals(state.Turn, CurrentTurn())) return "another turn";
+            if (!Replaceable(unit)) return "not replaceable";
+            if (!legs.TryGetValue(unit.UniqueId, out var leg)) return "no leg of Flight's (" + (nativeWalk == null ? "no native walk" : "native walk not eligible: " + NativeWalkWhy(state)) + ")";
+            return !ReferenceEquals(leg.Unit, unit) ? "leg of another unit" : leg.Move == null ? "leg has no move" : leg.Move.IsFinished ? "leg move finished"
+                : !ReferenceEquals(leg.Move, unit.Commands.Move) ? "leg move is not the current move"
+                : leg.Exploration != null && !leg.Exploration.At(unit.Position.x, unit.Position.z) ? "exploration walk not at the flyer (" + leg.Exploration.Why(unit.Position.x, unit.Position.z) + ")"
+                : leg.HeightInstructed ? "height instructed" : leg.BlockedAt.HasValue ? "blocked" : leg.GlideHeld ? "glide held" : "unknown";
+        }
+
+        // Which of the native walk's owner conditions fails (diagnostics, the lab).
+        private static string NativeWalkWhy(AimState state)
+        {
+            var unit = state.Unit;
+            var walk = nativeWalk;
+            var move = walk?.Move;
+            var reasons = new List<string>();
+            if (state.Mode != CombatMode.TurnBased) reasons.Add("not turn-based");
+            if (state.Pad) reasons.Add("pad");
+            if (state.Destination?.Explicit != true) reasons.Add("no explicit height");
+            if (DestinationMode) reasons.Add("destination controls on");
+            if (FlightApi.PilotEnabled) reasons.Add("pilot on");
+            if (NativeStepSelected()) reasons.Add("five-foot step");
+            if (!ReferenceEquals(walk?.Unit, unit)) reasons.Add("another unit's walk");
+            if (move == null) reasons.Add("no move");
+            else
+            {
+                if (!move.CreatedByPlayer) reasons.Add("move not the player's");
+                if (move.IsFinished) reasons.Add("move finished");
+                if (move.ForcedPath != null) reasons.Add("move has a forced path");
+                if (!ReferenceEquals(move, unit.Commands.Move)) reasons.Add("move not current");
+            }
+            if (unit.Commands.HasAiCommand()) reasons.Add("an AI command");
+            if (walk != null && !walk.Current && reasons.Count == 0) reasons.Add("another turn or flight");
+            if (!FlightPilot.PlayerDirected(unit)) reasons.Add("not player-directed");
+            return reasons.Count == 0 ? "none found" : string.Join(", ", reasons.ToArray());
         }
 
         // Each tick checks the exact order. Ending this review cannot resume an
@@ -87,8 +133,8 @@ namespace KingmakerFlight.Native
         private static bool Reviewing(UnitEntityData unit, object order)
         {
             var state = aim;
-            return state != null && ReferenceEquals(unit, state.Unit) && state.Superseded == null
-                && !state.HeightInstructed && state.Search.Reviewing(order, Time.realtimeSinceStartup)
+            // The review's own conditions are AimConfirmation.Holds (round 12); the game's follow.
+            return state != null && ReferenceEquals(unit, state.Unit) && state.C.Holds(order, Time.realtimeSinceStartup)
                 && MatchesDestination(unit) && FlightSourceRegistry.IsActive(unit, FlightApi.SourcedFlightOf(unit))
                 && ReferenceEquals(MovingOwner(state), order);
         }
@@ -106,7 +152,7 @@ namespace KingmakerFlight.Native
             var at = unit.Position;
             if (before)
                 leg.Exploration.Begin(at.x, at.z, ReferenceEquals(unit.Commands.Move, leg.Move)
-                    && !leg.Move.IsFinished && leg.Cancelled == null);
+                    && !leg.Move.IsFinished && leg.Cancelled == null, StepAllowanceMetres(leg, true));
             else leg.Exploration.End(at.x, at.z, StepAllowanceMetres(leg));
         }
 
@@ -137,17 +183,6 @@ namespace KingmakerFlight.Native
             if (ended && (state.Unit.Position - state.ShownFrom).To2D().magnitude <= .1f) state.ApprovedOwner = null;
         }
 
-        private static string ApprovalProblem(AimState state, AimQuote quote, float? height)
-        {
-            var approval = state.Approval.Value;
-            if (state.Destination == null) return approval.Refusal(quote, height, state.HeightInstructed);
-            bool advancing = Continuing(state);
-            if (!advancing && (state.ApprovedOwner != null ||
-                (state.VerticalOnly && (state.Unit.Position - state.ShownFrom).To2D().magnitude > .05f)))
-                return AimApproval.OrderChanged;
-            return approval.RedirectRefusal(quote, height, state.HeightInstructed, advancing, !state.Destination.Explicit);
-        }
-
         private static bool SameApprovedPath(AimState state)
         {
             if (!Continuing(state))
@@ -158,7 +193,8 @@ namespace KingmakerFlight.Native
             // A new search still has to match every remaining piece. Only the
             // initial connector can shorten while following the approved path.
             if (!ConnectorOnRoute(start, state.ShownRoute[1], state.ShownRoute)
-                && !(state.ShownRoute.Count == 2 && DirectStickRoute(state, start))) return false;
+                && !(state.ShownRoute.Count == 2 && DirectStickRoute(state, start))
+                && !AlongFirstPiece(state, start, state.ShownRoute, state.ShownFoundRoute)) return false;
             var shown = new List<Vector3>(state.ShownRoute) { [0] = start };
             var fresh = new List<Vector3>(state.Route) { [0] = start };
             return SameRegion(state.Unit, state.GroundNode) && SameRoute(fresh, shown);
@@ -172,12 +208,24 @@ namespace KingmakerFlight.Native
             && MovingOwner(state) is PendingLeg && SameRegion(state.Unit, state.GroundNode)
             && (ObstacleAnalyzer.TraceAlongNavmesh(start, state.Route[1]) - state.Route[1]).sqrMagnitude < .000001f;
 
+        // R46: a moving flyer's route still holds while the flyer is on the line of the route's first piece (a reversal moves
+        // backwards along it) and the straight line to the route's next point is walkable (AimRoute.KeepsFirstPiece). One rule
+        // for the mouse and the pad, in combat and out of it.
+        private static bool AlongFirstPiece(AimState state, Vector3 start, List<Vector3> route, List<Vector3> found)
+        {
+            if (route == null || route.Count < 2 || found == null || found.Count < 1) return false;
+            Vector3 next = route[1], origin = found[0];
+            return SameRegion(state.Unit, state.GroundNode)
+                && AimRoute.KeepsFirstPiece(new RoutePoint(origin.x, origin.y, origin.z), new RoutePoint(next.x, next.y, next.z), new RoutePoint(start.x, start.y, start.z))
+                && (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude < .000001f;
+        }
+
         private static bool Reconnect(AimState state)
         {
             if (state.Route == null || state.Route.Count < 2) return false;
             var start = state.Unit.Position - Vector3.up * (FlightApi.OwnedAltitude(state.Unit) ?? 0f);
             Vector3 next = state.Route[1];
-            if (!DirectStickRoute(state, start) && (!SameRegion(state.Unit, state.GroundNode)
+            if (!DirectStickRoute(state, start) && !AlongFirstPiece(state, start, state.Route, state.FoundRoute) && (!SameRegion(state.Unit, state.GroundNode)
                 || (ObstacleAnalyzer.TraceAlongNavmesh(start, next) - next).sqrMagnitude >= .000001f
                 || !ConnectorOnRoute(start, next, state.Route))) return false;
             state.RouteFrom = state.Unit.Position;

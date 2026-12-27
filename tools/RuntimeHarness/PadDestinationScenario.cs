@@ -99,6 +99,15 @@ namespace KingmakerFlight.RuntimeHarness
                 if (scenario == "s09-pad-edges") yield return PadEdgeExploration(a);
                 if (scenario == "s09-pad-preview") yield return PreviewSweep(a, null, "pad", null);
             }
+            if (scenario == "s17-pad-realtime")
+            {
+                // S17-4: the real-time order on the pad, in real-time combat instead of the turn-based cells below.
+                Game.Instance.UI.SelectionManager.Stop();
+                yield return Seconds(1f);
+                yield return PadRealTime(a, b);
+                if (linked) selection.LinkUnit(a);
+                yield break;
+            }
             Game.Instance.UI.SelectionManager.Stop();
             yield return Seconds(1f);
             Focus(a);

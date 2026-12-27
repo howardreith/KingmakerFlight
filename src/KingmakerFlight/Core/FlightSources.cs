@@ -185,8 +185,13 @@ namespace KingmakerFlight.Core
             return -1;
         }
 
-        public static FlightSource ByBuffGuid(string guid) =>
-            guid == null ? null : wings.FirstOrDefault(s => string.Equals(s.BuffGuid, guid, StringComparison.OrdinalIgnoreCase));
+        public static FlightSource ByBuffGuid(string guid)
+        {
+            if (guid == null) return null;
+            for (int i = 0; i < wings.Length; i++)
+                if (string.Equals(wings[i].BuffGuid, guid, StringComparison.OrdinalIgnoreCase)) return wings[i];
+            return null;
+        }
 
         /// <summary>Null when a resolved buff is exactly the expected source; otherwise why it is not.</summary>
         public static string Mismatch(FlightSource expected, string resolvedName, string resolvedType, IList<string> componentSignatures)

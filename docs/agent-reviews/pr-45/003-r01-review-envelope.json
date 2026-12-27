@@ -1,0 +1,121 @@
+{
+  "B": "92f49a0b48cb9f00d121940e49770bbf3bbb9e68",
+  "H": "c078fb430c8aad717f45ef8d2985a3bf55ae3463",
+  "M": "92f49a0b48cb9f00d121940e49770bbf3bbb9e68",
+  "amendment_revision": null,
+  "amendment_sha256": "none",
+  "checkpoint_id": "freeze-2",
+  "checkpoint_type": "intermediate",
+  "fatal": false,
+  "guidance_revision": null,
+  "guidance_sha256": "none",
+  "invocation": {
+    "completed": true,
+    "duration_s": 408.1,
+    "errors": [],
+    "exit_code": 0,
+    "failed": false,
+    "observed": {
+      "approval_policy": "never",
+      "cli_version": "0.179.0",
+      "network": "restricted",
+      "observed_effort": "max",
+      "observed_model": "gpt-6.3-astra",
+      "plan_type": "pro",
+      "rollout_found": true,
+      "sandbox": "read-only",
+      "source": "Codex session rollout (CLI-recorded thread settings; not model-authored)",
+      "subagent_suspected": false,
+      "turn_efforts": [
+        "max"
+      ],
+      "turn_models": [
+        "gpt-6.3-astra"
+      ],
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 321521,
+        "input_tokens": 339050,
+        "output_tokens": 2088,
+        "reasoning_output_tokens": 595,
+        "total_tokens": 341138
+      }
+    },
+    "requested": {
+      "effort": "max",
+      "model": "gpt-6.3-astra",
+      "sandbox": "read-only"
+    },
+    "thread_id": "01a2b024-0494-7481-9038-4438d35cd6f4",
+    "timed_out": false
+  },
+  "mission": {
+    "id": "flight-s17-c2",
+    "sha256": "57063be9d559cae5a47c200d51d58f1c3e61bb0d588bfce9b20f755c193ab80f"
+  },
+  "ok": true,
+  "path": "~\\.agent-review\\state\\kingmaker-flight-claude-flight-s17-qualify-20261225210424-5bf4\\rounds\\r01\\envelope-1.json",
+  "pr": 45,
+  "project_sha256": "233826d972f3de96520428ee9f91a1b69ca8572b57e48969d5117c6f4e7541af",
+  "protocol": "agent-review.v1",
+  "publication": "r01-review",
+  "published": [
+    {
+      "comment_id": 8082400434,
+      "of": 1,
+      "part": 1,
+      "url": "https://github.com/howardreith/KingmakerFlight/pull/45#issuecomment-8082400434"
+    }
+  ],
+  "raw_result_if_rejected": null,
+  "reasons": [],
+  "repository": "howardreith/KingmakerFlight",
+  "request_id": "kingmaker-flight-claude-flight-s17-qualify-20261225210424-5bf4-r01-02dd32",
+  "response_sha256": "5efc7aecc68e4f143fee52e23b687acb01e4d3209459bc8c57578c0eff140044",
+  "result": {
+    "candidate_commit": "c078fb430c8aad717f45ef8d2985a3bf55ae3463",
+    "checkpoint_id": "freeze-2",
+    "checkpoint_type": "intermediate",
+    "decision": "blocked",
+    "decision_rationale": "The Windows sandbox repeatedly failed to launch its setup helper with error 1223 (orchestrator_helper_launch_canceled). Every read-only command failed before execution, including a single-file read and a retry with explicit PowerShell and snapshot paths. No alternative workspace reader was available. I could not inspect the candidate or its evidence, so I cannot issue a valid checkpoint verdict. Restore read-only snapshot access and repeat the review against the same commit.",
+    "evidence_assessment": {
+      "executed_verification": [],
+      "inspected": [
+        "Controller-provided review request, checkpoint contract, repository instructions embedded in the request, and gate status metadata."
+      ],
+      "limitations": [
+        "The mission, developer report, tool transcript, prior-findings ledger, feature diff, changed-files list, repository instructions on disk, implementation, tests and qualification records were inaccessible.",
+        "The controller reports a passing test gate, but I could not independently inspect its receipt or establish its coverage of the frozen candidate.",
+        "No adjacent implementation paths or native observations could be examined. No builds, runtime workflows, network requests or writes were attempted."
+      ],
+      "required_gaps": [
+        "Complete source and evidence inspection remains outstanding because snapshot access failed. The availability and sufficiency of the candidate's required evidence are undetermined."
+      ],
+      "source_inspection_only": []
+    },
+    "findings": [],
+    "prior_finding_assessments": [],
+    "request_id": "kingmaker-flight-claude-flight-s17-qualify-20261225210424-5bf4-r01-02dd32",
+    "round": 1,
+    "schema_version": "agent-review.review.v1",
+    "summary": {
+      "delivered_behavior": "Candidate behavior and qualification status remain unverified. The access failure establishes no candidate defect.",
+      "pending_later_phase_work": [
+        "S17-2 saves",
+        "S17-3 disable and recovery cells",
+        "S17-4 controller"
+      ],
+      "remaining_owner_review": [
+        "R29 and Q4 remain reserved for the owner.",
+        "Owner judgment of visual and playtest acceptance remains pending."
+      ],
+      "scope_reviewed": "Reviewed the supplied freeze-2 contract and review constraints only. The full feature diff, affected callers, adjacent paths, failure handling, potentially misleading passing tests, frozen-run attribution and handoff evidence could not be assessed.",
+      "unresolved_questions": [
+        "Whether the implementation and frozen qualification records satisfy all six checkpoint exit conditions remains undetermined."
+      ]
+    }
+  },
+  "round": 1,
+  "validated_at": "2026-12-26T02:24:48Z",
+  "workflow_fingerprint": "85362faeb520f5135e8b6f164b88ed8ea42aa095f3262576fb94515527ea44b1"
+}

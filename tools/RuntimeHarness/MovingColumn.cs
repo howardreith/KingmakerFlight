@@ -20,7 +20,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["origin"] = new JArray(origin.x, origin.y, origin.z);
             row["snapped"] = new JArray(snapped.x, snapped.y, snapped.z);
             row["distance"] = (snapped - origin).To2D().magnitude;
-            row["vertical"] = (bool?)state?.GetType().GetField("VerticalOnly").GetValue(state);
+            // A field on the comparison builds, a property since the extraction (R11-F2: chosen by which exists).
+            row["vertical"] = state == null ? null : (bool?)MemberRead.Value(state, "VerticalOnly");
             row["sequence"] = product.AimSequenceName;
             row["path"] = product.AimPreviewRoute == null ? null : new JArray(product.AimPreviewRoute);
             return row;

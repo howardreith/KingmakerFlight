@@ -92,11 +92,31 @@ namespace KingmakerFlight.Native
             teleportGuide.Show(point, height, Legal);
         }
 
+        // The last floor reading's parts, kept as they are so an aiming frame builds no text; the lab formats them on reading.
+        private static bool floorRead;
+        private static Vector2 floorPointer;
+        private static GameObject floorHit;
+        private static Vector3 floorAt;
+        private static System.Type floorHandler;
+        private static int floorFrame;
+
+        /// <summary>Continuation 2 (the lab): what the last floor reading under the pointer saw (indoors the aim named the world
+        /// origin in every pass).</summary>
+        internal static string TeleportFloorReading => !floorRead ? null
+            : "pointer " + floorPointer.ToString("F0") + " hit " + (floorHit != null ? floorHit.name : "none") + " at " + floorAt.ToString("F2")
+                + " handler " + (floorHandler?.Name ?? "none") + " frame " + floorFrame;
+
         // The game's own reading of the point under the pointer in ability targeting (a character there: its position).
         private static Vector3? TeleportFloorAt(Vector2 pointer)
         {
             if (Game.Instance?.ClickEventsController == null || Game.GetCamera() == null) return null;
             Game.Instance.ClickEventsController.SelectClickObject(pointer, out GameObject hit, out Vector3 at, out var handler);
+            floorRead = true;
+            floorPointer = pointer;
+            floorHit = hit;
+            floorAt = at;
+            floorHandler = handler?.GetType();
+            floorFrame = Time.frameCount;
             if (!(handler is ClickWithSelectedAbilityHandler)) return null;
             UnitEntityView unit = hit != null ? hit.GetComponent<UnitEntityView>() : null;
             if (unit != null && unit.EntityData != null && unit.EntityData.IsInGame && !unit.EntityData.Destroyed) return unit.EntityData.Position;

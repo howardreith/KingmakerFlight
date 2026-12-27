@@ -114,7 +114,16 @@ namespace KingmakerFlight.RuntimeHarness
                 row["atLimit"] = atLimit;
                 bool ok = (bool?)row["ready"] == true && atLimit && reported && (cell.Name == "doorway" ? cast || stoppedWithReason
                     : cell.Name == "doorway high" ? (cast || stoppedWithReason) && (bool?)row["pausedHold"] == true : cast);
-                Check("attack indoor " + cell.Name + ": " + cell.Text, ok, row);
+                // Rule 5: the high doorway cell is about a held approach. One that reached its enemy with no hold (in reach from
+                // the limit) is not shown; one that neither cast nor stopped with a reason fails all the same.
+                // R2-F6: judged only from a player's click through the game's own pointer (a unit handler click is a control).
+                bool player = (string)row["click"] == "player";
+                if (cell.Name == "doorway high")
+                    CheckWhen(player && ((bool?)row["pausedHold"] == true || !(cast || stoppedWithReason)),
+                        "the enemy clicked through the game's own pointer, and the approach held for a descent or landing (none was needed: the enemy was in reach from the limit)",
+                        "attack indoor " + cell.Name + ": " + cell.Text, () => ok, row);
+                else CheckWhen(player || (bool?)row["ready"] != true, "the enemy clicked through the game's own pointer",
+                    "attack indoor " + cell.Name + ": " + cell.Text, () => ok, row);
             }
             evidence.WriteJson("attack-indoor", record);
         }
@@ -179,7 +188,7 @@ namespace KingmakerFlight.RuntimeHarness
                 int logBefore = ((string[])product.Optional("CombatLogRecent") ?? new string[0]).Length;
                 float flightBefore = (float?)product.Optional("FlightSpentSeconds") ?? 0f;
                 row["messageBefore"] = product.PlayerMessage;
-                yield return PlaytestEnemyClick(a, enemy, turn, counter, row);
+                yield return PlaytestEnemyClick(a, enemy, turn, counter, row, playerPointer: true);
                 if ((int?)row["casts"] == 0 && ReferenceEquals(turn, CurrentTurn) && a.HasStandardAction())
                 {
                     // The legal next action after a stop: the enemy within range (test setup), clicked.
@@ -189,7 +198,7 @@ namespace KingmakerFlight.RuntimeHarness
                     closer.y = 0f;
                     enemy.Position = Kingmaker.View.ObstacleAnalyzer.GetNearestNode(a.Position + closer.normalized * Math.Max(1f, range - 1f)).clampedPosition;
                     yield return Seconds(.5f);
-                    yield return PlaytestEnemyClick(a, enemy, turn, counter, next);
+                    yield return PlaytestEnemyClick(a, enemy, turn, counter, next, playerPointer: true);
                     row["nextCasts"] = (int?)next["casts"];
                 }
                 row["flightSpent"] = ((float?)product.Optional("FlightSpentSeconds") ?? 0f) - flightBefore;

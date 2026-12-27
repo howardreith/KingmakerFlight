@@ -332,11 +332,11 @@ namespace KingmakerFlight.RuntimeHarness
                 float[] route = product.AimPreviewRoute;
                 int shownLegs = vertical ? 0 : (route?.Length ?? 0) / 3 - 1;
                 float path = RouteLength(route);
-                // The Wings' Sprint 8 prices, or the spell's: 1 m straight up 2 either way; a combined climb of 1 m beside a
-                // path of at least 1 m H + 2 with the pilot off, max(H, 1) + 1 = H + 1 with it on.
+                // The Wings' prices since 0.1.5 (twice the rise, 74875ce3), or the spell's: 1 m straight up 2 either way; a
+                // combined climb of 1 m beside a path of at least 1 m H + 2 with the pilot off, max(H, 1) + 1 = H + 1 with it on.
                 float expected = flySpellPrices
                     ? (vertical ? SpellUpPrice(0f, 1f, pilot) : combined ? SpellUpPrice(path, 1f, pilot) : path)
-                    : vertical ? (pilot ? 2f : 1f) : path + (combined ? 1f : 0f);
+                    : vertical ? 2f : path + (combined ? (pilot ? 1f : 2f) : 0f);
                 float target = kind == "MoveOnly" ? height : height + 1f;
                 float quote = product.AimCostMetres ?? -1f;
                 bool shown = product.AimPreviewDrawn && product.AimAllowed && product.AimSequenceName == kind
@@ -391,7 +391,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && commands == legs && legs == shownLegs && (vertical ? commands == 0 : commands > 0 && distance > 2f && path >= distance - 0.01f)
                     && error >= 0f && error < 0.15f
                     && (int)order["rolls"] == (vertical && pilot ? 1 : 0) && ReachedStep(a, target)
-                    && (int)order["settlements"] == (combined ? 1 : 0), order);
+                    && (int)order["settlements"] == (combined || vertical ? 1 : 0), order);
                 if (!complete) yield break;
             }
             long bytes = film.Save(Path.Combine(evidence.Directory, "clips", "s09-pad.gif"));

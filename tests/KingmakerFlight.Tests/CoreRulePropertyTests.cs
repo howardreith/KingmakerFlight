@@ -25,7 +25,7 @@ namespace KingmakerFlight.Tests
                 {
                     Running = r.Next(2) == 0, Completed = r.Next(2) == 0, Replaced = r.Next(4) == 0, FlightEnded = r.Next(4) == 0,
                     TurnChanged = r.Next(6) == 0, OffMetres = F(r, 0f, 2f), Seconds = F(r, 0f, 12f), MoveSucceeded = r.Next(2) == 0,
-                    MoveInterrupted = r.Next(3) == 0,
+                    MoveInterrupted = r.Next(3) == 0, InterruptedByGame = r.Next(2) == 0,
                 };
                 string judged = CourseRules.Judge(step, o);
                 if (o.TurnChanged || o.Replaced)
@@ -35,7 +35,7 @@ namespace KingmakerFlight.Tests
                 if (judged == "next")
                     Assert.True(!o.Running && o.Completed && !o.TurnChanged && !o.Replaced, "only a completed stage moves on: " + step);
                 if (judged == "next" && step == CourseStep.Walk)
-                    Assert.True(o.MoveSucceeded || o.OffMetres <= CourseRules.WalkArrivalMetres || (!o.MoveInterrupted && o.OffMetres <= CourseRules.WalkNearMetres),
+                    Assert.True(o.MoveSucceeded || o.OffMetres <= CourseRules.WalkArrivalMetres || ((!o.MoveInterrupted || o.InterruptedByGame) && o.OffMetres <= CourseRules.WalkNearMetres),
                         "a walk arrives by its move, near its point, or at the rule's distance");
                 if (o.Running && !o.TurnChanged && !o.Replaced && !(o.FlightEnded && step != CourseStep.Land && step != CourseStep.Walk))
                     Assert.True(judged == null || (step == CourseStep.Land && o.Seconds > CourseRules.LandingSeconds), "a stage under way waits, but for a stuck landing");

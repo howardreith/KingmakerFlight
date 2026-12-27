@@ -132,7 +132,7 @@ namespace KingmakerFlight.RuntimeHarness
                 || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write" || PlaytestSpellScenario(request.Scenario)
                 || request.Scenario == "s16-configs-open")
                 ChooseSpellFlight();
-            if (MassSave || HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            if (MassSave || HoverTrial || S17Save || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return PersistenceTrial();
                 yield break;
@@ -207,6 +207,20 @@ namespace KingmakerFlight.RuntimeHarness
             originalProductActive = product.Active;
             Focus(flyer);
             yield return Seconds(2);
+
+            if (request.Scenario == "s17-lifecycle")
+            {
+                yield return QualifyLifecycle(flyer, ally);
+                yield break;
+            }
+
+            if (request.Scenario == "s17-pad-passage")
+            {
+                // The console UI and its gamepad layers load with an area: gamepad mode before the tavern's transition.
+                EnterGamepadMode();
+                yield return PadPassage(flyer, ally);
+                yield break;
+            }
 
             if (request.Scenario == "s16-passage-turn" || request.Scenario == "s16-passage-turn-off")
             {
@@ -349,7 +363,7 @@ namespace KingmakerFlight.RuntimeHarness
             NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
-            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad" || scenario == "s15-pad") EnterGamepadMode();
+            if (scenario == "s04-gamepad" || scenario == "s07-pad" || scenario.StartsWith("s09-pad-", StringComparison.Ordinal) || scenario == "s13-fly-pad" || scenario == "s15-pad" || scenario == "s17-pad-realtime") EnterGamepadMode();
             if (IsOpenVariant(request.Scenario))
             {
                 yield return EnterOpenArea(flyer, ally, false);
@@ -531,7 +545,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-floor" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
+            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-floor" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview" || scenario == "s17-pad-realtime")
             {
                 yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot" || scenario == "s09-pad-fee", scenario), flyer, ally);
                 yield break;
@@ -585,6 +599,37 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s17-attack-repeat")
+            {
+                yield return WithSourceWatch(QualifyAttackRepeat(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-walker-stop")
+            {
+                // No source watch: nothing flies here (r2b: its takeoff check failed for want of a takeoff).
+                yield return QualifyWalkerStop(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-placement")
+            {
+                yield return WithSourceWatch(QualifyPlacement(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-disable")
+            {
+                yield return WithSourceWatch(QualifyDisable(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s17-cost")
+            {
+                yield return WithSourceWatch(QualifyCost(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-bounce")
             {
                 yield return WithSourceWatch(PlaytestBounce(flyer, ally), flyer, ally);
@@ -623,6 +668,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s16-attack-step")
+            {
+                yield return WithSourceWatch(PlaytestAttackCells(flyer, ally, true), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s16-attack" || scenario == "s16-attack-spell")
             {
                 playtestSpell = PlaytestSpellScenario(scenario);
@@ -645,6 +696,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (scenario.StartsWith("s15-turn-", StringComparison.Ordinal))
             {
+                turnWithoutPending = scenario.EndsWith("-timeout", StringComparison.Ordinal);
                 yield return DirectTurn(flyer, ally, scenario.Contains("-spell"), scenario.EndsWith("-pilot", StringComparison.Ordinal));
                 yield break;
             }
@@ -984,7 +1036,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             result["teardown"] = record;
-            if (MassSave || HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
+            if (MassSave || HoverTrial || S17Save || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
                 yield return TrialCleanup(record);
                 RestoreSpellFlight(record);
@@ -2012,6 +2064,25 @@ namespace KingmakerFlight.RuntimeHarness
             var check = new JObject { ["name"] = name, ["passed"] = passed, ["data"] = data };
             checks.Add(check);
             evidence.Event("check", check);
+        }
+
+        /// <summary>
+        /// Pro review R40: a check whose precondition the run did not reach. It records the precondition by name and is neither
+        /// a pass nor a fail; the verdict lists it apart and the run does not pass.
+        /// </summary>
+        private void NotShown(string name, string precondition, JToken data)
+        {
+            StampControlCell(name, data);
+            var check = new JObject { ["name"] = name, ["passed"] = false, ["notShown"] = precondition, ["data"] = data };
+            checks.Add(check);
+            evidence.Event("check", check);
+        }
+
+        /// <summary>A check judged only once its precondition holds: otherwise "not shown: <paramref name="precondition"/>".</summary>
+        private void CheckWhen(bool reached, string precondition, string name, Func<bool> passed, JToken data)
+        {
+            if (!reached) NotShown(name, precondition, data);
+            else Check(name, passed(), data);
         }
 
         private static bool Near(float a, float b, float tolerance = 0.002f) => Math.Abs(a - b) <= tolerance;

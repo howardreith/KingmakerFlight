@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KingmakerFlight.Core;
 
@@ -35,6 +36,33 @@ namespace KingmakerFlight.Tests
                 Assert.True(travel.AltitudeAt(s.Along) <= s.Cap + 1e-4f, "under every cap at " + s.Along + ": " + travel.AltitudeAt(s.Along));
             Assert.Near(3f, travel.AltitudeAt(0f), "starts at its height");
             Assert.True(travel.AltitudeAt(1f) < 3f && travel.AltitudeAt(1f) > 1f, "a smooth descent, not a drop");
+        }
+
+        public static void AFasterFlyerDescendsEarlierByTheTravelItsHeightTrails()
+        {
+            Assert.Near(PassagePlanner.DefaultLead, PassagePlanner.LeadFor(0f), "no speed: the sample lead alone");
+            Assert.Near(PassagePlanner.DefaultLead + 6.096f * PassagePlanner.LagSeconds, PassagePlanner.LeadFor(6.096f), "the Fly spell at 60 ft");
+            PassagePlan wings = PassagePlanner.Plan(2.5f, 2.5f, 0.5f, Doorway(1.18f), 10f, PassagePlanner.LeadFor(3.048f));
+            PassagePlan spell = PassagePlanner.Plan(2.5f, 2.5f, 0.5f, Doorway(1.18f), 10f, PassagePlanner.LeadFor(6.096f));
+            Assert.True(wings.Lowered && spell.Lowered, "both lowered");
+            Assert.True(spell.ReachBy < wings.ReachBy, "the faster flyer is low sooner: " + spell.ReachBy + " < " + wings.ReachBy);
+            // r2b, the spell: its height 0.2 m of travel behind the plan, at a band edge up to a sample step (0.2 m) before
+            // the sample that found it, still under the cap there (with the sample lead alone it is not).
+            var late = new Trajectory(Straight(10f), 2.5f, spell.Target, spell.ReachBy);
+            foreach (HeadroomSample s in Doorway(1.18f))
+                Assert.True(late.AltitudeAt(Math.Max(0f, s.Along - 0.4f)) <= s.Cap + 1e-4f, "under every cap 0.4 m late at " + s.Along);
+            PassagePlan plain = PassagePlanner.Plan(2.5f, 2.5f, 0.5f, Doorway(1.18f), 10f);
+            var plainLate = new Trajectory(Straight(10f), 2.5f, plain.Target, plain.ReachBy);
+            Assert.True(plainLate.AltitudeAt(5.6f - 0.4f) > 1.18f + 1e-4f, "the sample lead alone leaves that trail above the cap");
+        }
+
+        public static void TheClearanceSpeedIsTheFlightsOutsideAnActingTurn()
+        {
+            // Codex round 6, R6-F1: the turn reads no speed outside an acting turn; the flight's own speed stands in.
+            Assert.Near(3.048f, PassagePlanner.ClearanceSpeed(3.048f, 6.096f), "in an acting turn: the turn's speed");
+            Assert.Near(6.096f, PassagePlanner.ClearanceSpeed(0f, 6.096f), "in exploration or real time: the flight speed");
+            Assert.True(PassagePlanner.LeadFor(PassagePlanner.ClearanceSpeed(0f, 6.096f)) > PassagePlanner.DefaultLead, "the lead still covers the trail out of a turn");
+            Assert.True(HeadroomSampling.QuoteTrail(PassagePlanner.ClearanceSpeed(0f, 3.048f)) > 0f, "the quote's trail is not lost out of a turn");
         }
 
         public static void ARouteThatFitsIsLeftAlone()

@@ -245,6 +245,9 @@ namespace KingmakerFlight.Native
 
         private static TurnController Acting(UnitEntityData unit)
         {
+            // Sprint 17: only while combat is turn-based. After a switch to real time the game can keep its last turn as current,
+            // and that turn's record (its failed maneuvers) would refuse a real-time order after the lockout's round ended.
+            if (FlightInput.CurrentCombatMode() != CombatMode.TurnBased) return null;
             TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             return unit != null && turn?.Unit != null && string.Equals(turn.Unit.UniqueId, unit.UniqueId, StringComparison.Ordinal)
                 && (turn.Status == TurnController.TurnStatus.Preparing || turn.Status == TurnController.TurnStatus.Acting) ? turn : null;

@@ -19,8 +19,10 @@ walking (Sprint 06; it replaces the Sprint 03 stance, whose 45° knees and folde
 
 While the character travels (0.5 m/s or faster) the legs sweep modestly rearward, easing in and out over 0.35 s of game
 time: the thighs swing 10° back and the lower legs trail 12° further, so the feet trail the hips by about 22 cm. The legs
-do not cycle. The torso and the hips are not touched: there is no added body lean, and the pelvis stays exactly where the
-animation puts it.
+do not cycle. The torso and the hips are not turned: there is no added body lean. Since Sprint 16 (owner item 2) the
+pelvis's height above the root follows a slow average (0.45 s of game time) of its animated height while travelling, so
+the walking stride's rise and fall (about 12 cm) no longer bobs the gliding body; its sway and every other bone stay as
+animated, and the animated value is restored before the next simulation.
 
 The legs are drawn up only for clearance. Each frame the stance takes the reference surface (the ground the flight's
 altitude is measured from: the unit's own height less its altitude) and keeps the lowest point of each foot, toes

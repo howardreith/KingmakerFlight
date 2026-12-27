@@ -36,6 +36,12 @@ namespace KingmakerFlight.Core
         /// <summary>How far a failed check drops the flyer (10 ft).</summary>
         public const float DropMetres = 3.048f;
 
+        /// <summary>
+        /// Whether a queued check is still rolled when it resolves: not for a flyer the hit left dead or unconscious (the
+        /// lifecycle matrix's gap 3, `40b31b8`; what happens to an unconscious flyer is not this check's to decide).
+        /// </summary>
+        public static bool RollsAtResolve(bool dead, bool conscious) => !dead && conscious;
+
         /// <summary>Whether a resolved damaging event calls for the check.</summary>
         public static bool Applies(bool pilotOn, bool airborne, bool boundToSpell, bool pilotCovers, int damage) =>
             pilotOn && airborne && !boundToSpell && pilotCovers && damage > 0;

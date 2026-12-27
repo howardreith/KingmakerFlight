@@ -7,16 +7,56 @@ namespace KingmakerFlight.Core
         private bool broken, measuring;
         public float Metres { get; private set; }
 
+        /// <summary>
+        /// Continuation 2 (Pro review R46): the most the flyer may be nudged between two ticks of its own walk and still be on
+        /// it. The pad's walk broke on 1 mm (s17-h7 20261225T102810Z), which left the running order without an owner; a
+        /// teleport is metres. A nudge is followed and counted as walked. With the game's step for the tick (see
+        /// <see cref="Begin"/>) a move between ticks may be one step: the pad's walk then broke on 53 mm, one step at its
+        /// speed (s17-h8 20261225T120053Z).
+        /// </summary>
+        public const float Nudge = .01f;
+
         public WalkTrace(float x, float z) { this.x = x; this.z = z; }
         private float Gap(float px, float pz) =>
             (float)System.Math.Sqrt((px - x) * (px - x) + (pz - z) * (pz - z));
 
-        public bool At(float px, float pz) => !broken && Gap(px, pz) <= .001f;
+        public bool At(float px, float pz) => !broken && Gap(px, pz) <= Nudge;
 
-        public void Begin(float px, float pz, bool ownsMove)
+        private bool Within(float px, float pz, float limit) => !broken && Gap(px, pz) <= System.Math.Max(Nudge, limit);
+
+        /// <summary>Nudges between ticks followed so far, in metres (diagnostics; also in <see cref="Metres"/>).</summary>
+        public float Nudged { get; private set; }
+
+        /// <summary>Why the walk is not at a point (diagnostics): broken, or how far off it is (metres).</summary>
+        public string Why(float px, float pz) => broken ? "broken: " + BrokenBy : Gap(px, pz).ToString("0.000") + " m off";
+
+        /// <summary>What broke the walk's continuity, once (diagnostics).</summary>
+        public string BrokenBy { get; private set; }
+
+        private void Break(string why)
         {
-            measuring = ownsMove && At(px, pz);
-            if (!At(px, pz)) broken = true;
+            if (!broken) BrokenBy = why;
+            broken = true;
+        }
+
+        /// <summary>
+        /// The start of a tick of the walk. On its own move the flyer may have moved since the last tick by up to
+        /// <paramref name="step"/> (the game's step for one tick at its speed, at least <see cref="Nudge"/>), which is followed and
+        /// counted as walked; more, or any move on a tick it does not own, breaks the walk.
+        /// </summary>
+        public void Begin(float px, float pz, bool ownsMove, float step = Nudge)
+        {
+            bool within = ownsMove ? Within(px, pz, step) : At(px, pz);
+            measuring = ownsMove && within;
+            if (!within) Break("moved " + Gap(px, pz).ToString("0.000") + " m between ticks" + (ownsMove ? " (over " + System.Math.Max(Nudge, step).ToString("0.000") + " m)" : " (not its move)"));
+            else if (measuring)
+            {
+                float nudge = Gap(px, pz);
+                Metres += nudge;
+                Nudged += nudge;
+                x = px;
+                z = pz;
+            }
         }
 
         public void End(float px, float pz, float limit)
@@ -28,7 +68,7 @@ namespace KingmakerFlight.Core
                 x = px;
                 z = pz;
             }
-            else if (!At(px, pz)) broken = true;
+            else if (!At(px, pz)) Break(measuring ? "a step of " + step.ToString("0.000") + " m over the allowance " + limit.ToString("0.000") + " m" : "moved " + step.ToString("0.000") + " m in a tick it did not own");
             measuring = false;
         }
     }
