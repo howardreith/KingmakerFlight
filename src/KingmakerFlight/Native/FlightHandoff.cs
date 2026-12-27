@@ -145,17 +145,22 @@ namespace KingmakerFlight.Native
         // Exploration has no TimeMoved. Measure only steps made inside the
         // actual agent tick on this command. A teleport between ticks, an
         // oversized step or a command replacement breaks this continuity.
+        // Sprint 18 (B): the tick is judged on the agent's own position. The game's movement controller copies the agent's
+        // position into the unit's only after TickMovement returns, so the unit's position read around the tick is the
+        // previous tick's: the whole step then appeared between ticks and was judged against the next frame's delta, and a
+        // shorter next frame broke a genuine walk (s18-c1 trace).
         internal static void WalkTick(UnitEntityData unit, bool before, Vector3? agentAt = null)
         {
             if (!legs.TryGetValue(unit.UniqueId, out var leg) || leg.Exploration == null
                 || !ReferenceEquals(leg.Unit, unit) || leg.Move == null) return;
-            var at = unit.Position;
+            var data = unit.Position;
+            var at = agentAt ?? data;
             bool owns = before && ReferenceEquals(unit.Commands.Move, leg.Move) && !leg.Move.IsFinished && leg.Cancelled == null;
             float allowance = before ? StepAllowanceMetres(leg, true) : StepAllowanceMetres(leg);
             float gap = leg.Exploration.Distance(at.x, at.z);
             if (before) leg.Exploration.Begin(at.x, at.z, owns, allowance);
             else leg.Exploration.End(at.x, at.z, allowance);
-            NoteWalkTick(unit, before, owns, gap, allowance, leg.Exploration.Broken, agentAt.HasValue ? (agentAt.Value - at).To2D().magnitude : -1f);
+            NoteWalkTick(unit, before, owns, gap, allowance, leg.Exploration.Broken, agentAt.HasValue ? (agentAt.Value - data).To2D().magnitude : -1f);
         }
 
         // Sprint 18 (B), diagnostics for the lab: the latest ticks of exploration walks, in order, with the frame, the game's
