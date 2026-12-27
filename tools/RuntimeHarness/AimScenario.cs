@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
+using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.Utility;
@@ -435,6 +436,65 @@ namespace KingmakerFlight.RuntimeHarness
                 ["ground"] = product.AimGround == null ? null : new JArray(product.AimGround),
                 ["routeState"] = product.AimRouteState,
             };
+        }
+
+        // Pro review R22: the aim as Flight reads input since 0.1.5 (ab15b7a removed the older Ctrl-aim path the helpers above
+        // drive): the destination input focused, Ctrl held over the floor point, the pointer raised `rise` metres' worth of the
+        // gesture; the preview recorded once its route is known.
+        private DestinationSample destinationAim;
+
+        private IEnumerator DestinationAim(UnitEntityData unit, Vector3 ground, float rise, JObject into, string label = "probe")
+        {
+            StartInjector();
+            ground.y = unit.Position.y - (product.OwnedAltitude(unit) ?? 0f);
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(ground);
+            destinationAim = new DestinationSample { Ground = ground, X = screen.x, Y = screen.y, Focused = true };
+            AimInjector.Destination = destinationAim;
+            yield return Frames(3);
+            destinationAim.Ctrl = true;
+            yield return Frames(3);
+            float pixels = (5f + 60f * rise) * Screen.height / 1080f;
+            for (float moved = 0f; moved < pixels; moved += 6f)
+            {
+                destinationAim.Y += Math.Min(6f, pixels - moved);
+                yield return null;
+            }
+            for (int i = 0; i < 120 && product.AimActive && product.AimRouteMetres == null; i++) yield return null;
+            yield return Frames(6);
+            into[label] = new JObject
+            {
+                ["active"] = product.AimActive, ["target"] = product.AimTarget, ["routeMetres"] = product.AimRouteMetres, ["sequence"] = product.AimSequenceName,
+                ["costMetres"] = product.AimCostMetres, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel,
+                ["ground"] = product.AimGround == null ? null : new JArray(product.AimGround), ["routeState"] = product.AimRouteState,
+            };
+        }
+
+        // The click on the aimed point through the game's ground click handler, Ctrl released after it, a second click when the
+        // destination controls ask for the price to be confirmed; records the commit and the game's move orders.
+        private IEnumerator DestinationCommit(Vector3 ground, JObject into, string label = "commit")
+        {
+            int orders = MoveOrderCounter.Count;
+            int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused;
+            Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, destinationAim?.Ground ?? ground, 0, false, false);
+            yield return Frames(3);
+            if (destinationAim != null) destinationAim.Ctrl = false;
+            yield return Frames(3);
+            bool again = false;
+            if (product.AimOrdersCommitted == committed && (product.PlayerMessage ?? "").Contains("click again"))
+            {
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, destinationAim?.Ground ?? ground, 0, false, false);
+                again = true;
+                yield return Frames(3);
+            }
+            into[label] = new JObject
+            {
+                ["committed"] = product.AimOrdersCommitted - committed, ["refused"] = product.AimOrdersRefused - refused, ["lastOrder"] = product.AimLastOrder,
+                ["confirmedAgain"] = again, ["ordersBefore"] = orders, ["message"] = product.PlayerMessage,
+            };
+            yield return Seconds(0.3f);
+            ((JObject)into[label])["moveOrders"] = MoveOrderCounter.Count - orders;
+            into["moveOrders"] = MoveOrderCounter.Count - orders;
+            AimInjector.Destination = null;
         }
 
         /// <summary>Releases Ctrl (the injector keeps supplying "no Ctrl").</summary>

@@ -39,7 +39,8 @@ maneuverability, hover ability or Fly bonus, so these values are adaptations:
 | Source bonus | None | — |
 | Duration | While the Wings toggle is on (a class feature with no duration of its own; Red played in S03) | Not traced |
 | Loss | The flight's free source-lost landing (Sprint 03) | Not traced; Flight releases a flight whose source ends |
-| Unsupported | Winged damage (DC 10 or lose 10 ft), collision (DC 25), wind, falling | — |
+| Winged damage | With the pilot on (Sprint 16): one DC 10 check per damaging event; a failure drops 10 ft, or touches down safely below the minimum hover (see [Sprint 16 adaptations](#sprint-16-adaptations)) | — |
+| Unsupported | Collision (DC 25), wind, falling damage | — |
 
 **Several active sources.** With the pilot on, a takeoff chooses the first active recognized source in the canonical
 order (`FlightSources.Supported`, `SourceChoice`), never the order buffs are stored in. With the pilot off, the first in
@@ -316,7 +317,37 @@ Confirm rolls it.
 
 **No forced-roll control is shipped.** The product has no way to fix a die.
 
+## Sprint 16 adaptations
+
+- **Winged damage (Core `WingHitRules`).** With the pilot on, a flyer whose bound source is physical wings makes one
+  DC 10 Fly check per resolved damaging event (all its components together), in or out of its own turn, in either combat
+  mode. A failure drops it 10 ft (3.048 m) with no movement spent and no attack of opportunity. **Adaptation:** a drop
+  that would end below the minimum hover is a safe touchdown with no falling damage, and failing by five or more has no
+  further effect; falling stays with a separate project. Travel under way ends, settled for what it earned (a paid ascent
+  is charged only for the height climbed). A flyer bound to the Fly spell is exempt, whatever Wings it also has. Zero
+  damage rolls nothing.
+- **Real-time rounds (Core `RoundClock`, `ManeuverLockout`, `RealTimePace`).** Kingmaker has no per-creature round in
+  real time, so the pilot uses an explicit game-time equivalent: six game seconds of real-time combat per creature, the
+  clock standing still while paused or turn-based. Slow flight or hover is judged once per completed round, and each order
+  rolls one check for its hardest maneuver, as on a turn. A failed maneuver stays locked out until the creature completes
+  a round in either mode; switching modes completes none. An order's height and turns are paid in elapsed game time at
+  its turn-based price. **Adaptation (turns):** a turn needs a heading, and a real-time flyer has one only while it
+  moves: a new order that replaces a moving order is judged from that order's heading where the flyer is (so a reversal
+  given as a new order is checked), while an idle, hovering flyer turns freely. Turns within one order are judged as in
+  turn-based combat.
+- **Approaches under the pilot.** An approach to attack or cast is the game's own move: it is not priced as a flight and
+  has no turn check (the game pays it from the turn's movement as a walk would be). Only its passage through a low opening
+  is Flight's: the move waits while the flyer descends, or lands, at a height key's price.
+- **Low passages.** A planned course's descents and climbs are priced as any descent or climb of the same size along its
+  route; a landing at the source's descent share; a walk at its length. Formation members follow the same plan, out of
+  combat only. A climb back after the passage is planned to the requested height under the sampled ceilings first, the
+  route check judging it; refused, 5 cm under them; where none fits (a flyer at the indoor limit over a sill or ramp a few
+  centimetres high) the course keeps the passage height to its end.
+- **Deadlines.** Every deadline an order keeps (a native move held for a passage's descent or landing, a planned
+  landing, the window in which a point teleport places its units, the exit's wait for descents) runs on the game's clock,
+  which a pause stops.
+
 ## Not in this build
 
-Fly ranks or a Fly skill, the Fly spell and its bonuses, Hover, Wingover and Flyby Attack, winged damage, collision,
-wind, falling, enemy flyers, airborne persistence, ceilings and general 3D routing.
+Fly ranks or a Fly skill, Hover, Wingover and Flyby Attack, collision, wind, falling damage, enemy flyers and general 3D
+routing.

@@ -323,12 +323,14 @@ namespace KingmakerFlight.Native
         private static void Show(string text)
         {
             keyLines = null;
+            // The log gets each message once: the pinned roll above it is display only (it was logged when rolled).
+            string logged = text;
             if (pinned != null && Time.realtimeSinceStartup < pinnedUntil && text != null && !text.Contains(pinned) && (pinnedRoll == null || !text.Contains(pinnedRoll)))
                 text = pinned + "\n" + text;
             message = text;
             messageFrame = Time.frameCount;
             messageUntil = Time.realtimeSinceStartup + MessageSeconds;
-            Main.Log(text.Replace("\n", "; "));
+            if (logged != null) Main.Log(logged.Replace("\n", "; "));
         }
     }
 }

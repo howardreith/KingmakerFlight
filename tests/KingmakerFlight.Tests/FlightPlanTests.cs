@@ -122,7 +122,8 @@ namespace KingmakerFlight.Tests
                 }
             }
 
-            Assert.True(allowed == 7 && refused == 22, "every case decided as expected: " + allowed + " allowed, " + refused + " refused");
+            // Sprint 16: a takeoff in real-time combat is allowed (owner item 7).
+            Assert.True(allowed == 8 && refused == 21, "every case decided as expected: " + allowed + " allowed, " + refused + " refused");
         }
 
         public static void AQuotedTurnBasedOrderShowsItsCostAndTheMovementLeft()

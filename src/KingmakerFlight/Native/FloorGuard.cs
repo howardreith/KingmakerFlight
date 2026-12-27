@@ -128,6 +128,13 @@ namespace KingmakerFlight.Native
             UnitFlightBody body = Owner(__instance.Unit);
             if (body == null) return true;
             string refusal = __instance.IsReallyMoving ? Recheck(body, __instance) : null;
+            if (refusal != null)
+            {
+                // One of the game's own moves (no order of Flight's) is adapted to a low passage instead of stopped: held
+                // while the flyer descends or lands for it (Pro review R2/R3).
+                refusal = FlightAim.NativePassage(body, __instance.Path?.vectorPath, Math.Max(0, (int)index.GetValue(__instance)), refusal);
+                if (refusal == null) return false;
+            }
             if (refusal == null)
             {
                 if (FlightAim.ReviewingWalk(body.Unit) && ReferenceEquals(__instance, body.Unit.View?.AgentASP)

@@ -129,7 +129,8 @@ namespace KingmakerFlight.RuntimeHarness
                 || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
                 || request.Scenario.StartsWith("s15-mass-", StringComparison.Ordinal)
                 || request.Scenario == "s15-pose-open" || request.Scenario == "s15-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
-                || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write")
+                || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write" || PlaytestSpellScenario(request.Scenario)
+                || request.Scenario == "s16-configs-open")
                 ChooseSpellFlight();
             if (MassSave || HoverTrial || request.Scenario.StartsWith("s12-", StringComparison.Ordinal) || request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal))
             {
@@ -206,6 +207,35 @@ namespace KingmakerFlight.RuntimeHarness
             originalProductActive = product.Active;
             Focus(flyer);
             yield return Seconds(2);
+
+            if (request.Scenario == "s16-passage-turn" || request.Scenario == "s16-passage-turn-off")
+            {
+                passagePilot = request.Scenario == "s16-passage-turn";
+                yield return PlaytestPassageTurn(flyer, ally);
+                yield break;
+            }
+
+            if (request.Scenario == "s16-gather")
+            {
+                yield return PlaytestGather(flyer, ally);
+                yield break;
+            }
+
+            if (request.Scenario.StartsWith("s16-attack-indoor", StringComparison.Ordinal))
+            {
+                playtestSpell = PlaytestSpellScenario(request.Scenario);
+                // Pro review R25: the cap cell runs from a fresh load of its own (a third tavern fight in a row never started a turn).
+                attackIndoorCap = request.Scenario.Contains("-cap");
+                yield return PlaytestAttackIndoor(flyer, ally);
+                yield break;
+            }
+
+            if (request.Scenario == "s16-indoor" || request.Scenario == "s16-indoor-spell")
+            {
+                playtestSpell = PlaytestSpellScenario(request.Scenario);
+                yield return PlaytestIndoor(flyer, ally);
+                yield break;
+            }
 
             if (request.Scenario.StartsWith("r01-", StringComparison.Ordinal))
             {
@@ -546,6 +576,64 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario.StartsWith("s15-mass", StringComparison.Ordinal))
             {
                 yield return SharedCast(flyer, ally, scenario == "s15-mass-baseline", scenario == "s15-mass-dispel");
+                yield break;
+            }
+
+            if (scenario == "s16-configs")
+            {
+                yield return PlaytestConfigs(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s16-bounce")
+            {
+                yield return WithSourceWatch(PlaytestBounce(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s16-winghit")
+            {
+                yield return WithSourceWatch(PlaytestWingHits(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s16-teleport" || scenario == "s16-teleport-spell")
+            {
+                playtestSpell = PlaytestSpellScenario(scenario);
+                yield return WithSourceWatch(PlaytestTeleport(flyer, ally), flyer, ally, PlaytestSpellBuff);
+                yield break;
+            }
+
+            if (scenario == "s16-realtime" || scenario == "s16-realtime-spell")
+            {
+                playtestSpell = PlaytestSpellScenario(scenario);
+                yield return WithSourceWatch(PlaytestRealTime(flyer, ally), flyer, ally, PlaytestSpellBuff);
+                yield break;
+            }
+
+            if (scenario == "s16-gather")
+            {
+                yield return PlaytestGatherOpen(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s16-attack-cells")
+            {
+                yield return WithSourceWatch(PlaytestAttackCells(flyer, ally), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s16-attack" || scenario == "s16-attack-spell")
+            {
+                playtestSpell = PlaytestSpellScenario(scenario);
+                yield return WithSourceWatch(PlaytestAttack(flyer, ally), flyer, ally, PlaytestSpellBuff);
+                yield break;
+            }
+
+            if (scenario == "s16-orders" || scenario == "s16-orders-spell")
+            {
+                playtestSpell = PlaytestSpellScenario(scenario);
+                yield return WithSourceWatch(PlaytestOrders(flyer, ally), flyer, ally, PlaytestSpellBuff);
                 yield break;
             }
 

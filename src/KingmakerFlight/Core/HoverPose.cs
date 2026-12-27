@@ -290,6 +290,21 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>The blend weight of the stance a given time after takeoff (0 to 1).</summary>
+        /// <summary>How quickly the pelvis steadying follows a change of its share (seconds of game time to ~63%).</summary>
+        public const float PelvisBlendSeconds = 0.15f;
+
+        /// <summary>
+        /// Pro review R19: the share of the stride's rise and fall taken out of the pelvis, eased toward `target` (the travel
+        /// weight, or 0 while casting or attacking) over game time, so an action starting mid-glide never drops the hips in one
+        /// frame. Unchanged while paused.
+        /// </summary>
+        public static float PelvisShare(float share, float target, float seconds)
+        {
+            target = target < 0f ? 0f : target > 1f ? 1f : target;
+            if (!(seconds > 0f)) return share;
+            return share + (target - share) * (1f - (float)Math.Exp(-seconds / PelvisBlendSeconds));
+        }
+
         public static float Weight(float secondsAirborne) =>
             secondsAirborne <= 0f ? 0f : secondsAirborne >= BlendInSeconds ? 1f : secondsAirborne / BlendInSeconds;
 

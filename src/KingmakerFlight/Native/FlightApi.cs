@@ -71,6 +71,7 @@ namespace KingmakerFlight.Native
 
             FlightTravel.Start();
             FlightPilot.Start();
+            WingHits.Start();
             Active = true;
         }
 
@@ -360,6 +361,83 @@ namespace KingmakerFlight.Native
 
         /// <summary>The aimed order legs still pending (tests).</summary>
         public static int AimLegCount => FlightAim.LegCount;
+
+        /// <summary>Sprint 16: Flight's combat log entries since load (written, delivered to the game's log view) and the latest ones.</summary>
+        public static int CombatLogWritten => FlightCombatLog.Written;
+
+        public static int CombatLogDelivered => FlightCombatLog.Delivered;
+
+        public static string[] CombatLogRecent => FlightCombatLog.Recent;
+
+        public static string[] CombatLogRecentTooltips => FlightCombatLog.RecentTooltips;
+
+        /// <summary>Sprint 16: the last passage decision, its sampled headroom and where the last route sweep refused (diagnostics).</summary>
+        public static string PassageDecision => FlightAim.LastPassage + (FlightAim.LastPassageNote == null ? "" : "; " + FlightAim.LastPassageNote);
+
+        public static string[] PassageCaps => FloorProbe.LastCaps.ToArray();
+
+        public static string RouteRefusalAt => FloorProbe.LastRefusal;
+
+        /// <summary>Sprint 16: descents an exit started, and exits held for them.</summary>
+        public static int ExitDescents => FlightAim.ExitDescents;
+
+        public static int ExitsHeld => FlightAim.ExitsHeld;
+
+        public static int ExitLandings => FlightAim.ExitLandings;
+
+        public static int ExitChecks => FlightAim.ExitChecks;
+
+        /// <summary>Sprint 16: orders that landed before a passage and walked through (completed, dropped) and the latest stage.</summary>
+        public static int LandWalksCompleted => FlightAim.LandWalksCompleted;
+
+        public static int LandWalksDropped => FlightAim.LandWalksDropped;
+
+        public static string LandWalkStage => FlightAim.LandWalkStage;
+
+        public static int CoursesCompleted => FlightAim.CoursesCompleted;
+
+        public static int CoursesDropped => FlightAim.CoursesDropped;
+
+        public static string CourseStepNow => FlightAim.CourseStepNow;
+
+        public static string LastNotReplaceable => FlightAim.LastNotReplaceable;
+
+        public static string LastGroundClick => FlightAim.LastGroundClick;
+
+        public static string LastWalkResult => FlightAim.LastWalkResult;
+
+        /// <summary>Real-time orders paced to their price since load, and the latest pace (Pro review R24, the lab).</summary>
+        public static int RealTimePaced => FlightAim.RealTimePaced;
+
+        public static string LastPace => FlightAim.LastPace;
+
+        public static int NativePassageDescents => FlightAim.NativePassageDescents;
+
+        public static int NativePassageLandings => FlightAim.NativePassageLandings;
+
+        public static string LastNativePassage => FlightAim.LastNativePassage;
+
+        /// <summary>The latest command runs and interruptions on airborne flyers, with their callers (the lab).</summary>
+        public static string[] CommandEvents => FlightAim.CommandEvents.ToArray();
+
+        /// <summary>Turn movement seconds Flight itself has debited since load (the game's own moves and actions excluded).</summary>
+        public static float FlightSpentSeconds => TurnBudget.SpentSecondsTotal;
+
+        /// <summary>Stale turn-based paths cleared before an airborne flyer's approach (Pro review R2, owner item 4).</summary>
+        public static int StaleApproachPathsCleared => ReachGuard.StalePathsCleared;
+
+        /// <summary>Point teleports observed since load and the latest (Pro review R15).</summary>
+        public static int TeleportsSeen => PointTeleports.Seen;
+
+        public static string LastTeleport => PointTeleports.Last;
+
+        /// <summary>Sprint 16: real-time pilot rounds judged since load.</summary>
+        public static int PilotRealTimeRounds => FlightPilot.RealTimeRounds;
+
+        /// <summary>Sprint 16: the committed order's game indicator (pieces, shown, x, y, z, alpha), or null.</summary>
+        public static float[] OrderCloverLive => FlightAim.OrderCloverLive;
+
+        public static string[] OrderCloverDescribe => FlightAim.OrderCloverDescribe;
 
         /// <summary>The Fly command's last click, as "name|decision|text" (tests; however it was dispatched).</summary>
         public static string FlyCommandLastClick => FlyActionBar.LastClick;
@@ -1232,6 +1310,8 @@ namespace KingmakerFlight.Native
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
                 PilotClimbGate = !preview && FlightPilot.SettledDepth == 0 && PilotAppliesTo(unit, mode) ? GateFor(unit) : null,
+                // The one headroom decision over the flyer's own support (owner item 10).
+                Headroom = unit == null || !IsHeldAirborne(unit) ? Headroom.Unknown : FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * (OwnedAltitude(unit) ?? 0f)),
             };
         }
 
@@ -1548,27 +1628,109 @@ namespace KingmakerFlight.Native
         public static float ReadoutLeft => FlightInput.LastDrawnLeft;
 
         /// <summary>
-        /// The build's combat outcome: in the game's native turn-based combat (the supported combat mode) flyers stay
-        /// airborne; when real-time combat starts every airborne unit lands.
+        /// Combat starting (Sprint 16, owner item 7): in turn-based and real-time combat alike, flyers stay airborne; only the
+        /// flight sources are checked again.
         /// </summary>
         internal static void OnCombatStarted() => Guarded(() =>
         {
             CheckSources();
             int pending = Controls?.OnCombatStarted(FlightInput.CurrentCombatMode() == CombatMode.TurnBased) ?? 0;
-            if (pending > 0) Main.Log(pending + " landing(s) at combat start could not complete yet; retrying every frame.");
+            if (pending > 0) Main.Log(pending + " landing(s) pending at combat start; retrying every frame.");
             return true;
         });
 
-        /// <summary>The defined outcome of a combat-mode switch: to real time during combat, every flyer lands.</summary>
+        /// <summary>A combat-mode switch (Sprint 16, owner item 7): either way, nobody lands; the flight sources are checked again.</summary>
         internal static void OnCombatModeChanged(bool turnBased) => Guarded(() =>
         {
             CheckSources();
             int pending = Controls?.OnCombatModeChanged(turnBased, FlightInput.InCombat()) ?? 0;
-            if (pending > 0) Main.Log(pending + " landing(s) after the switch to real time could not complete yet; retrying every frame.");
+            if (pending > 0) Main.Log(pending + " landing(s) pending after the combat mode switch; retrying every frame.");
             return true;
         });
 
         public static float? OwnedAltitude(UnitEntityData unit) => unit == null ? null : Controller?.OwnedAltitude(unit.UniqueId);
+
+        /// <summary>Sprint 16: hits to physical wings under the pilot: [checks, failures, drops, touchdowns].</summary>
+        public static int[] WingHitCounts => new[] { WingHits.Checks, WingHits.Failures, WingHits.Drops, WingHits.Touchdowns };
+
+        /// <summary>
+        /// Sprint 16: an involuntary drop to <paramref name="altitude"/> through Flight's own writer, free and immediate (a
+        /// failed check after a hit to the wings). Null when made; otherwise why not.
+        /// </summary>
+        internal static string DropTo(UnitEntityData unit, float altitude)
+        {
+            if (unit == null || Controller == null) return "no flight";
+            var record = Controller.Find(unit.UniqueId);
+            return record == null ? "no flight" : Controller.TryDescendTo(record.Body, altitude);
+        }
+
+        /// <summary>Sprint 16: native relocations followed to a new floor since load, and arrivals lowered to the destination's headroom.</summary>
+        public static int Relocations { get; private set; }
+
+        public static int RelocationsLowered { get; private set; }
+
+        /// <summary>Teleports that arrived at a pinned height (Pro review R16), the pin as drawn now, and clicks sent to the pinned point.</summary>
+        public static int TeleportArrivals { get; private set; }
+
+        public static string TeleportAimState => FlightAim.TeleportAimState;
+
+        public static int TeleportClicksPinned => FlightAim.TeleportClicksPinned;
+
+        /// <summary>
+        /// Native tests (Pro review R23): a labelled raw keyboard and mouse sample in place of the devices from this frame on
+        /// (held keys and the pointer persist; presses count on the first frame Flight reads them), read by Flight's own input path exactly as
+        /// a player's would be. Keys are UnityEngine.KeyCode values. ClearRawInput gives the devices back.
+        /// </summary>
+        public static void SetRawInput(float x, float y, int[] held, int[] pressed, bool leftHeld, bool leftPressed, bool focused)
+        {
+            var sample = new RawInput.Sample { Pointer = new Vector2(x, y), Focused = focused };
+            foreach (int key in held ?? new int[0]) sample.Held.Add((KeyCode)key);
+            foreach (int key in pressed ?? new int[0]) sample.Down.Add((KeyCode)key);
+            sample.Button[0] = leftHeld;
+            sample.ButtonDown[0] = leftPressed;
+            RawInput.Set(sample);
+        }
+
+        public static void ClearRawInput() => RawInput.Clear();
+
+        public static int RawInputFrames => RawInput.LabFrames;
+
+        // A relocated flyer keeps its height above the destination floor, within that floor's headroom (owner item 5).
+        private static void SettleRelocations()
+        {
+            if (Controller == null) return;
+            foreach (FlightRecord record in new List<FlightRecord>(Controller.Owned))
+            {
+                if (!(record.Body is UnitFlightBody body) || !body.RelocationPending) continue;
+                body.RelocationPending = false;
+                Relocations++;
+                float? height = Controller.OwnedAltitude(body.Id);
+                UnitEntityData unit = body.Unit;
+                if (!height.HasValue || unit == null) continue;
+                Headroom room = FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * height.Value);
+                if (room.GroundOnly)
+                {
+                    PointTeleports.TakeArrival(unit); // S17-1: the pin is spent by this arrival, landed or not.
+                    RelocationsLowered++;
+                    Controller.Land(record.Body);
+                    FlightInput.ShowMessage(unit.CharacterName + ": no room to hover here after the teleport; landing.");
+                    continue;
+                }
+                // The pinned arrival height when the caster set one while aiming (Pro review R16), else the height it had.
+                float? pinned = PointTeleports.TakeArrival(unit);
+                float wanted = pinned ?? height.Value;
+                float allowed = Math.Max(Main.Limits.Minimum, room.Clamp(wanted));
+                string why = allowed < height.Value - 0.005f ? Controller.TryDescendTo(body, allowed)
+                    : allowed > height.Value + 0.005f ? Controller.TrySetAltitude(body, allowed) : null;
+                if (allowed < wanted - 0.005f && why == null)
+                {
+                    RelocationsLowered++;
+                    FlightInput.ShowMessage(unit.CharacterName + ": arrived at " + allowed.ToString("0.00") + " m, the " + room.Reason + " here.");
+                }
+                if (pinned.HasValue) TeleportArrivals++;
+                Main.Log("Relocation: " + unit.CharacterName + " followed to a new floor at " + (Controller.OwnedAltitude(body.Id) ?? 0f).ToString("0.00") + " m" + (why == null ? "" : " (" + why + ")"));
+            }
+        }
 
         public static string[] RecentEvents()
         {
@@ -1585,6 +1747,10 @@ namespace KingmakerFlight.Native
             // A Fly spell's descent goes down first (its hold ends at the bottom), then the source check releases what has
             // lost its source, before the controller's upkeep, so a lost source is seen before a pending landing is retried
             // (and charged) or a lost view chooses another release reason.
+            try { WingHits.Tick(); }
+            catch (Exception exception) { Main.Log("Wing hits failed: " + exception.Message); }
+            try { SettleRelocations(); }
+            catch (Exception exception) { Main.Log("Relocation settlement failed: " + exception.Message); }
             try { FlyDescent.Tick(); }
             catch (Exception exception) { Main.Log("Fly descent failed: " + exception.Message); }
             CheckSources();

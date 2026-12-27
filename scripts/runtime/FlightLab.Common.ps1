@@ -617,6 +617,28 @@ function Compare-Inventory($before, $after) {
     return ,$differences
 }
 
+# True when two inventories are identical. Compare-Inventory returns its difference list as one array (`return ,$x`):
+# wrapping the call in @() counts that array as a single item and reports a change every time.
+# A run folder with nothing in it: its launcher stopped before staging began (staging writes the owner inventory first), so
+# nothing of the copy or the owner's state was touched (continuation 2: a cold reader refused for a missing writer receipt).
+function Test-RunNeverStaged([string] $Folder) {
+    return (Test-Path -LiteralPath $Folder -PathType Container) -and @(Get-ChildItem -LiteralPath $Folder -Recurse -Force -File).Count -eq 0
+}
+
+function Test-InventoryUnchanged($before, $after) { return (Compare-Inventory $before $after).Count -eq 0 }
+
+# The owner's save files (path|size|time|hash lines) in an inventory.
+function Get-SaveLines($inventory) { return ,([string[]] @(@($inventory.owner_profile) | Where-Object { $_ -match '\.zks\|' })) }
+
+# The saves a new session must find unchanged: the owner's recorded snapshot when it was taken after the newest run,
+# otherwise that run's closing inventory. A later run supersedes the snapshot.
+function Resolve-SaveBaseline([string] $LatestRunId, $RunEnd, $Snapshot) {
+    if ($Snapshot -and ([string] $Snapshot.after_run) -ceq $LatestRunId) {
+        return [pscustomobject]@{ Source = "owner snapshot $($Snapshot.taken_utc)"; Saves = [string[]] @($Snapshot.saves) }
+    }
+    return [pscustomobject]@{ Source = "run $LatestRunId"; Saves = Get-SaveLines $RunEnd }
+}
+
 function Get-InventoryDigest($inventory) {
     $text = ($inventory.Keys | ForEach-Object { $_ + "`n" + (@($inventory[$_]) -join "`n") }) -join "`n--`n"
     $hasher = [Security.Cryptography.SHA256]::Create()
@@ -908,8 +930,12 @@ function Resolve-FixtureMaster($lab, [string] $Fixture) {
 
 # Whether the native gate runs a scenario: every scenario the verdict has required checks for, except the supervised
 # fixture tool (the one run that writes a save; it is run by hand).
+# Scenarios whose expectations a later sprint replaced (their verdict rules stay for the recorded results). Sprint 16
+# continuation (Pro review R13): the forced-grounding real-time contract of Sprint 13 is replaced by s16-realtime-spell-open.
+$script:RetiredScenarios = @('s13-fly-realtime-open')
+
 function Test-GateScenario([string] $Scenario) {
-    return ($Scenario -cne 's00-make-fixture') -and (@($script:RequiredChecks.Keys) -ccontains $Scenario)
+    return ($Scenario -cne 's00-make-fixture') -and (@($script:RequiredChecks.Keys) -ccontains $Scenario) -and ($Scenario -cnotin $script:RetiredScenarios)
 }
 
 # Copies the fixture master into the run profile and verifies the staged bytes against the master's recorded identity;
@@ -2388,9 +2414,10 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         (Get-RawProperty $x 'restored') -ne $true -or -not (Test-Near (Get-RawProperty $x 'carrierAfterRestore') 0 0.001) -or -not ((Get-RawProperty $x 'walkAfter') -gt 1)) {
         $p += 'descent: the descent interrupted by another writer (admitted, let go, released by another cause, restored, a walk) was not measured'
     }
-    # A Ctrl aim during the descent (the game paused by the harness, then undone and read back), with the Wings still on and on
-    # the spell alone: the preview and the confirmed click both refused with the descent's reason (the click's frame recorded,
-    # nothing committed, at least one refused, no move order dispatched), no leg, move, roll or settlement; landed.
+    # A Ctrl click during the descent (the game paused by the harness, then undone and read back), with the Wings still on and on
+    # the spell alone. Since 0.1.5 (ab15b7a) a descending flyer starts no Flight aim: the click reaches the game's own move, which
+    # the descent refuses with its reason (Pro review R22): no aim, nothing committed, at least one move refused, the reason
+    # shown; no leg, move, roll or settlement; landed.
     $aimHeld = {
         param($Aim)
         $commit = Get-RawProperty $Aim 'commit'
@@ -2398,15 +2425,11 @@ function Get-FlyDescentProblems($Record, [bool] $Cotw) {
         $null -ne $Aim -and (& $cellBound $Aim 'Expired') -and (Get-RawProperty $Aim 'onSpell') -eq $true -and (Get-RawProperty $Aim 'shortened') -eq $true -and (Get-RawProperty $Aim 'descending') -eq $true -and
             (Get-RawProperty $Aim 'paused') -eq $true -and (Get-RawProperty $Aim 'aimPausePausedBefore') -eq $false -and [string] (Get-RawProperty $Aim 'aimPauseUndo') -ceq 'restored to the captured value' -and
             (Test-DescentNumber (Get-RawProperty $Aim 'heightAtPause')) -and (Test-Near (Get-RawProperty $Aim 'heightWhilePaused') ([double] (Get-RawProperty $Aim 'heightAtPause')) 0.001) -and
-            ([string] (Get-RawProperty $Aim 'label')).Contains('drifting down') -and $null -ne $commit -and (Get-RawProperty $commit 'committed') -eq 0 -and (Get-RawProperty $commit 'refused') -ge 1 -and
-            (Get-RawProperty $commit 'moveOrders') -eq 0 -and (Get-RawProperty $commit 'capturedAtClick') -eq $true -and (Test-DescentNumber (Get-RawProperty $commit 'confirmFrame')) -and (Get-RawProperty $commit 'confirmFrame') -gt 0 -and
-            ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|") -and ([string] (Get-RawProperty $commit 'lastOrder')).Contains('drifting down') -and
-            (Get-RawProperty $Aim 'committed') -eq 0 -and (Get-RawProperty $Aim 'ordersRefused') -ge 1 -and [string] (Get-RawProperty $Aim 'lastOrder') -ceq [string] (Get-RawProperty $commit 'lastOrder') -and
+            $null -ne $commit -and (Get-RawProperty $commit 'aimActive') -eq $false -and (Get-RawProperty $commit 'committed') -eq 0 -and
+            ([string] (Get-RawProperty $commit 'message')).Contains('drifting down') -and (Get-RawProperty $Aim 'movesRefused') -ge 1 -and
+            (Get-RawProperty $Aim 'committed') -eq 0 -and
             (Get-RawProperty $Aim 'legsAfter') -eq 0 -and (Test-DescentNumber $moved) -and $moved -ge 0 -and $moved -le 0.05 -and (Get-RawProperty $Aim 'rolled') -eq 0 -and (Get-RawProperty $Aim 'settlementsAdded') -eq 0 -and
-            (Get-RawProperty $Aim 'landed') -eq $true -and ([string] (Get-RawProperty $Aim 'last')).Contains('|landed|') -and
-            # The preview itself (Codex R1-F11 of stage C, round 4): drawn, refused, naming the descent.
-            $null -ne (Get-RawProperty $Aim 'probe') -and (Get-RawProperty (Get-RawProperty $Aim 'probe') 'active') -eq $true -and (Get-RawProperty (Get-RawProperty $Aim 'probe') 'allowed') -eq $false -and
-            ([string] (Get-RawProperty (Get-RawProperty $Aim 'probe') 'label')).Contains('drifting down')
+            (Get-RawProperty $Aim 'landed') -eq $true -and ([string] (Get-RawProperty $Aim 'last')).Contains('|landed|')
     }
     $aim = Get-RawProperty $Record 'aim'
     if (-not (& $aimHeld $aim) -or (Get-RawProperty $aim 'wingsOn') -ne $true -or -not ([string] (Get-RawProperty $aim 'activeSourceDuring')).StartsWith('BuffWings') -or
@@ -2583,8 +2606,8 @@ function Get-FlyDescentTurnProblems($Result, $Record, [bool] $Cotw) {
     $commit = Get-RawProperty $order 'commit'
     if ((Get-RawProperty $probe 'allowed') -ne $true -or -not (Test-DescentNumber (Get-RawProperty $probe 'costMetres')) -or -not (Test-Near (Get-RawProperty $probe 'costMetres') ([double] (Get-RawProperty $order 'quoted')) 0.0005) -or
         -not (Test-DescentNumber (Get-RawProperty $probe 'routeMetres')) -or -not ((Get-RawProperty $probe 'routeMetres') -gt 0) -or -not (Test-DescentNumber (Get-RawProperty $probe 'target')) -or
-        $null -eq $commit -or (Get-RawProperty $commit 'refused') -ne 0 -or (Get-RawProperty $commit 'moveOrders') -ne 1 -or (Get-RawProperty $commit 'capturedAtClick') -ne $true -or
-        -not (Test-DescentNumber (Get-RawProperty $commit 'confirmFrame')) -or -not ((Get-RawProperty $commit 'confirmFrame') -gt 0) -or -not ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|")) {
+        $null -eq $commit -or (Get-RawProperty $commit 'refused') -ne 0 -or (Get-RawProperty $commit 'moveOrders') -ne 1 -or
+        -not ([string] (Get-RawProperty $commit 'lastOrder')).StartsWith("$name|")) {
         $p += 'descent turn: the paid order''s approved terms (the preview''s cost, route and target, the recipient''s one committed click) were not recorded'
     }
     # The settlement: one receipt at the removal whose walk and climb charge are what the turn's movement lost since the order
@@ -4102,7 +4125,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $steps = if ($writer) { 'fraction' } else { 'high','low' }
             foreach ($step in $steps) {
                 $order = Get-RawProperty $Record $step
-                $from = @{ fraction=.5; high=1.37; low=5.5 }[$step]
+                # Since Sprint 16 the reader's low order starts at the planned course's passage height (Pro review R22).
+                $from = if ($step -ceq 'low') { Read-FlightNumber (Get-RawProperty $Record 'blocked') 'height' } else { @{ fraction=.5; high=1.37 }[$step] }
                 $to = @{ fraction=1.37; high=5.5; low=.5 }[$step]
                 if ((Read-FlightNumber $order 'orders') -ne 1 -or (Read-FlightNumber $order 'searches') -ne 0 -or
                     [math]::Abs((Read-FlightNumber $order 'from')-$from) -ge .001 -or
@@ -4113,13 +4137,16 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 if ($Record.archive.file -cne 'Manual_2_FLIGHT_S15_HOVER.zks' -or $Record.archive.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'unexpected archive' }
                 return
             }
+            # Pro review R22: the high order under the chandelier is a planned course since Sprint 16 (a descent in place to the
+            # passage's height, the passage flown low): one order, no roll or preview, carried out to its point at that height.
             $b = $Record.blocked
-            foreach ($field in 'orders','settlements','rolls','previews') {
-                if ((Read-FlightNumber $b $field) -ne 0) { throw "refusal $field" }
+            foreach ($field in 'rolls','previews') {
+                if ((Read-FlightNumber $b $field) -ne 0) { throw "planned course $field" }
             }
-            if ($b.red -isnot [bool] -or !$b.red -or $b.reason -notmatch 'chandelier' -or (Read-FlightNumber $b 'drift') -ge .002 -or
-                (Read-FlightNumber $b 'paths') -lt 1 -or [math]::Abs((Read-FlightNumber $b 'height')-5.5) -ge .001 -or
-                (Read-FlightNumber $b.middle 'remaining') -ge 0) { throw 'missing indoor refusal' }
+            $passage = Read-FlightNumber $b 'passageHeight'
+            if ((Read-FlightNumber $b 'orders') -ne 1 -or $b.red -isnot [bool] -or $b.red -or "$($b.reason) $($b.notice)" -notmatch 'low passage' -or
+                $passage -ge 5.5 -or $passage -lt .5 -or (Read-FlightNumber $b 'lowest') -gt ($passage + .01) -or (Read-FlightNumber $b 'height') -lt ($passage - .02) -or
+                (Read-FlightNumber $b 'rest') -ge .6 -or $b.stage -cne 'done' -or (Read-FlightNumber $b 'paths') -lt 1) { throw 'missing planned indoor course' }
             foreach ($key in 'airMove','walk') {
                 $move = Get-RawProperty $Record $key
                 if ($move.unit -cne $saved.unit -or (Read-FlightNumber $move 'distance') -le 1 -or
@@ -4562,16 +4589,27 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             (Read-FlightNumber $native 'outbound') -le .75 -or (Read-FlightNumber $native 'miss') -ge .4 -or
             (Read-FlightNumber $native 'pauseDrift') -ge .001 -or [math]::Abs((Read-FlightNumber $native 'before')-.5) -ge .001 -or
             [math]::Abs((Read-FlightNumber $native 'after')-.5) -ge .001) { throw 'invalid native level reversal' }
-        $lines = Get-SpellArray $native 'lines'
-        if ($lines.Count -ne 17) { throw 'missing native endpoint' }
-        foreach ($n in $lines) { $null = Read-FlightNumber ([pscustomobject]@{ n=$n }) 'n' }
-        if ($lines[0] -lt 3 -or $lines[1] -ne 2 -or $lines[2] -lt 3 -or $lines[3] -ne 0 -or $lines[4] -ne 0 -or
-            [math]::Abs($lines[9]-$lines[6]-.45) -ge .001) { throw 'wrong native marker count or altitude' }
-        foreach ($axis in 0..2) {
+        $clover = Get-OptionalValue $native @('clover')
+        if ($null -ne $clover) {
+            # Sprint 16 (C1): the game's four-part indicator, shown, at the 0.5 m aerial endpoint over the clicked ground.
+            $c = @($clover)
+            if ($c.Count -ne 6) { throw 'missing native endpoint' }
+            if ((Read-FlightNumber ([pscustomobject]@{ n=$c[0] }) 'n') -lt 4 -or $c[1] -ne 1 -or
+                [math]::Abs($c[3] - (Read-FlightNumber $native 'cloverGround') - .5) -ge .02) { throw 'wrong native marker count or altitude' }
+        }
+        else {
+            $lines = Get-SpellArray $native 'lines'
+            if ($lines.Count -ne 17) { throw 'missing native endpoint' }
+            foreach ($n in $lines) { $null = Read-FlightNumber ([pscustomobject]@{ n=$n }) 'n' }
+            if ($lines[0] -lt 3 -or $lines[1] -ne 2 -or $lines[2] -lt 3 -or $lines[3] -ne 0 -or $lines[4] -ne 0 -or
+                [math]::Abs($lines[9]-$lines[6]-.45) -ge .001) { throw 'wrong native marker count or altitude' }
+        }
+        # The line marker's own geometry (before Sprint 16's game indicator replaced it at the endpoint).
+        if ($null -eq $clover) { foreach ($axis in 0..2) {
             if ([math]::Abs($lines[5+$axis]-$lines[11+$axis]) -ge .001 -or
                 [math]::Abs($lines[8+$axis]-$lines[14+$axis]) -ge .001 -or
                 ($axis -ne 1 -and [math]::Abs($lines[5+$axis]-$lines[8+$axis]) -ge .001)) { throw 'displaced marker' }
-        }
+        } }
         foreach ($key in 'red','pendingCaptions','sweepSearches','afterPause','ordersDuringDrag','pointerTicksSuppressed') {
             if ((Read-FlightNumber $Record $key) -ne 0) { throw "unexpected $key" }
         }
@@ -5381,7 +5419,7 @@ $script:RequiredChecks = @{
     }
     's15-hover-read' = [ordered]@{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: first control' = 1; 'save: stable before input' = 1
-        'save: light on' = 1; 'save: in-place high' = 1; 'save: high route blocked' = 1; 'save: in-place low' = 1
+        'save: light on' = 1; 'save: in-place high' = 1; 'save: high route planned' = 1; 'save: in-place low' = 1
         'save: under chandelier' = 1; 'save: resumed control' = 1; 'save: controlled landing' = 1; 'save: light off' = 1
         'save: walk away' = 1; 'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
@@ -5921,6 +5959,144 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'direct pad setup:' = 1; 'direct pad height:' = 2; 'direct pad level:' = 1; 'direct pad land:' = 2; 'direct pad recording:' = 1
+    }
+    's16-orders-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
+        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1; 'orders lockout:' = 1
+        'orders spell:' = 1
+    }
+    's16-attack-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack setup:' = 1; 'attack approach:' = 1; 'attack in range:' = 1
+    }
+    's16-indoor-spell' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1; 'indoor arch turn:' = 1
+    }
+    's16-teleport-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'teleport setup:' = 1; 'teleport level:' = 1; 'teleport floor:' = 1; 'teleport next:' = 1
+        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1; 'teleport control:' = 1
+    }
+    's16-realtime-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
+        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime expiry:' = 1; 'realtime dispel:' = 1; 'realtime pace:' = 1
+    }
+    's16-passage-turn' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1
+    }
+    's16-passage-turn-off' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'passage pictured:' = 1; 'passage setup:' = 1; 'passage door:' = 1; 'passage stop:' = 1; 'passage redirect:' = 1; 'passage unaffordable:' = 1; 'passage sill:' = 1
+    }
+    's16-gather' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'gather setup:' = 1; 'gather ordinary:' = 1; 'gather cancelled:' = 1; 'gather carried:' = 1
+    }
+    's16-configs-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'configs setup:' = 1; 'configs pilot off:' = 1; 'configs original:' = 1; 'configs both:' = 1; 'configs pace:' = 1
+    }
+    's16-bounce-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'bounce measured:' = 1
+    }
+    's16-winghit-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'winghit high:' = 1; 'winghit success:' = 1; 'winghit zero:' = 1; 'winghit dedupe:' = 1; 'winghit low:' = 1; 'winghit off:' = 1
+    }
+    's16-teleport-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'teleport setup:' = 1; 'teleport level:' = 1; 'teleport floor:' = 1; 'teleport next:' = 1
+        'teleport pinned:' = 1; 'teleport escape:' = 1; 'teleport range:' = 1; 'teleport shift:' = 1; 'teleport control:' = 1; 'teleport party:' = 1
+    }
+    's16-realtime-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'realtime entry:' = 1; 'realtime order:' = 1; 'realtime pause:' = 1; 'realtime rounds:' = 1; 'realtime takeoff:' = 1
+        'realtime modes:' = 1; 'realtime exit:' = 1; 'realtime own:' = 1; 'realtime stop:' = 1; 'realtime winghit:' = 1; 'realtime pace:' = 1
+    }
+    's16-attack-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack setup:' = 1; 'attack approach:' = 1; 'attack in range:' = 1
+    }
+    's16-attack-indoor-cap' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway high:' = 1
+    }
+    's16-attack-indoor-cap-spell' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor cap:' = 1; 'attack indoor doorway high:' = 1
+    }
+    's16-attack-cells-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'attack cells setup:' = 1; 'attack explicit:' = 1; 'attack stop:' = 1; 'attack moving:' = 1; 'attack spent:' = 1
+        'attack weapon:' = 1; 'attack death:' = 1; 'attack grounded:' = 1
+    }
+    's16-gather-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'gather open setup:' = 1; 'gather ordinary:' = 1; 'gather cancelled:' = 1; 'gather carried:' = 1
+    }
+    's16-attack-indoor' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor doorway:' = 1
+    }
+    's16-attack-indoor-spell' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'attack indoor setup:' = 1; 'attack indoor low:' = 1; 'attack indoor doorway:' = 1
+    }
+    's16-indoor' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'indoor cap:' = 1; 'indoor order:' = 1; 'indoor key:' = 1; 'indoor doorway:' = 1; 'indoor sill:' = 1; 'indoor teleport:' = 1; 'indoor arch:' = 1; 'indoor arch turn:' = 1
+    }
+    's16-orders-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'orders setup:' = 1; 'orders marker compare:' = 1; 'orders wobble:' = 1; 'orders marker:' = 1; 'orders again:' = 1; 'orders bend:' = 1; 'orders failed:' = 1
+        'orders refused:' = 1; 'orders onward:' = 1; 'orders next turn:' = 1; 'orders log:' = 1; 'orders lockout:' = 1
     }
     's15-direct-open' = [ordered]@{
         'native level:' = 1
@@ -7031,7 +7207,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

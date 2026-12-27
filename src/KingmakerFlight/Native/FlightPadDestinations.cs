@@ -188,7 +188,7 @@ namespace KingmakerFlight.Native
                 {
                     Start(flyer, flyer.Position - Vector3.up * height, plan, true);
                 }
-                plan.Nudge(height, nudge, Main.Limits);
+                plan.Nudge(height, nudge, EndpointLimits(flyer, plan.OverFlyer || aim.VerticalOnly ? flyer.Position - Vector3.up * height : aim.Ground));
                 aim.Search.Motion(Time.unscaledTime);
                 aim.QuoteShown = false;
             }

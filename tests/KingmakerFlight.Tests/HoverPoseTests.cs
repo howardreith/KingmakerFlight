@@ -339,5 +339,16 @@ namespace KingmakerFlight.Tests
             Assert.Equal(1f, HoverPose.Weight(10f), "stays full");
             Assert.Equal(0f, HoverPose.Weight(-1f), "never negative");
         }
+
+        public static void ACastStartingMidGlideEasesThePelvisSteadyingOutInsteadOfDroppingIt()
+        {
+            // Pro review R19: one 0.04 s frame after the cast starts, most of the steadying is still there.
+            float share = HoverPose.PelvisShare(1f, 0f, .04f);
+            Assert.True(share > .6f && share < .9f, "eased, not dropped: " + share);
+            for (int i = 0; i < 25; i++) share = HoverPose.PelvisShare(share, 0f, .04f);
+            Assert.True(share < .01f, "gone within a second: " + share);
+            Assert.Equal(.5f, HoverPose.PelvisShare(.5f, 1f, 0f), "unchanged while paused");
+            Assert.True(HoverPose.PelvisShare(0f, 2f, 10f) <= 1f, "never beyond the full share");
+        }
     }
 }

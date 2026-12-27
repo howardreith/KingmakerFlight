@@ -35,6 +35,96 @@ Kingmaker Flight distinguishes seven kinds of evidence and never relabels one as
 
 ## Native scenarios
 
+### Sprint 16 playtest
+
+Run each through the guarded gate with `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`, on Flight alone and with
+`-WithMods CallOfTheWild`. Each certifies its own observations by named checks; results and run IDs are in
+[the Sprint 16 evidence](evidence/s16/README.md). The baseline comparison runs the same harness on the 0.1.5 product source.
+
+- `s16-orders-open` (owner items 6, 8, 1): destination controls and the pilot on, a Wings flyer on its acting turn. A drawn
+  level offer clicked after a 2 px wobble and 4 cm floor offset commits on that click; a straight click after the arrival
+  and a right-angle bend each commit once; the die fixed at 1, a 154° turn spends and moves nothing and leaves one combat
+  log line; the same turn again is refused without a roll and explained once; a straight continuation flies; the next
+  turn allows the sharp turn again. Every roll appears in the game's own Combat channel as often as Flight wrote it.
+  The committed order shows the game's four-part indicator at its aerial endpoint, with no line ring and no floor
+  pointer, gone after arrival; a walker's native pointer and the flyer's indicator are photographed at one camera pose.
+- `s16-attack-open` (item 4): Acid Splash as the auto-use default attack, clicked through the game's unit click handler on
+  an enemy outside its range: the flyer approaches to legal range at its height and the rulebook records one cast; in range
+  on the next turn it casts without moving.
+- `s16-indoor` (items 10, 9; tavern and Vordakai's Tomb loaded through the game's own area load): a Ctrl drag far above the
+  indoor band stops at the flyer's headroom with a quiet label and reverses at once; the capped order flies without a
+  clearance refusal; a climb key at the cap stops there; a level order through the tavern doorway (too narrow for the body
+  at any hover) flies to the near side, lands and walks through; from 2.5 m on Vordakai's granted approach a level order
+  descends before the arch, passes under it low and arrives.
+- `s16-teleport-open` (item 5): the game's Dimension Door, cast by its own command, to a point on the same floor and to the
+  largest floor change of at least 0.6 m within 16 m: one cast, the arrival at 2 m above the destination floor, then a
+  legal height order.
+- `s16-realtime-open` (item 7): real-time combat with pause against an enemy whose AI acts; the flyer stays airborne at
+  entry, a real-time order flies, a paused order is replaced and only the final one runs, at least two 6 s rounds are judged
+  with each roll logged once, a landing and a takeoff in combat, turn-based and back, and combat ending.
+- `s16-winghit-open` (item 8): game damage rules on a Wings flyer under the pilot: a failed DC 10 check at 5 m drops it to
+  1.952 m, a success holds, zero damage rolls nothing, one rule with two components rolls once, two rules roll twice, a
+  failure at 0.5 m touches down, and the pilot off rolls nothing.
+- `s16-bounce-open` (item 2): a measurement. Four steady level passes at 0.5 m and 3 m record per frame the floor, carrier,
+  root, pelvis and spine; detrended peak-to-peak and RMS are reported for the body against the carrier and against its root.
+
+**Continuation (Pro review of `629ee87`).** Run the protected no-launch preflight first:
+`scripts/runtime/Test-NativePreflight.ps1 -Scenario <s> -GateLog evidence/s16/gate-<sha7>.txt [-WithMods CallOfTheWild] -WhatIf`
+(with `-OwnerSnapshot "<the owner's confirmation>"` once, when the owner confirms saves made between sessions as their own).
+
+- `-spell` variants of `s16-orders`, `s16-attack`, `s16-indoor`, `s16-teleport` and `s16-realtime` (R1): the owner's
+  configuration, spell flight on and a Wizard's Fly (Call of the Wild's on that stack) on the wingless flyer, no Wings.
+  The orders variant also checks the spell's parts in a roll's combat log tooltip.
+- `s16-configs-open` (R1, Call of the Wild): an ordinary level click on one click for a Fly-spell flyer with the pilot off,
+  on the original controls, and a Wings flyer on defaults; with Wings and Fly both present, a hit on the spell-bound flyer
+  rolls nothing.
+- `s16-attack-indoor` and `-spell` (R2, item 4; capital tavern): Acid Splash on an out-of-range enemy at 0.5 m, at the
+  indoor limit (climbed with the key) and through the low doorway: legal range and one cast, or one reason; movement spent
+  beyond the move and the cast's own 20 ft is a reported descent or landing. `s16-attack-open` keeps the outdoor cell.
+- `s16-passage-turn` and `-off` (R8; tavern): the pictured start already in the doorway; in turn-based combat an order
+  through the doorway charged what it was quoted, a Stop, a redirect and an unaffordable plan.
+- `s16-indoor` now also expects the Vordakai order to climb back after the arch, and records the door's clip.
+- `s16-teleport-open` (R16) adds the arrival height pinned in the game's own point targeting (Ctrl+wheel, then an exact
+  pin), Escape, the 3D range limit, Shift by its blueprint (absent from the Flight-alone library) and, on Wings, Dimension
+  Door's party form with an airborne companion.
+- `s16-realtime-open` (R10, R13) judges the order where it ends (the party AI may then take the idle flyer, as it does a
+  walker, recorded with a walker control), and adds the flyer's own attack and spell, a Stop, a wing hit (Wings) and the
+  spell's expiry and dispel (spell); `s13-fly-realtime-open` is retired.
+- `s16-gather` (R17; tavern): two flyers and a walker on defaults: an ordinary doorway starts no gather, an exit cancelled
+  while converging transitions nothing, and an exit carried out has the flyers low before everyone is gathered.
+
+**Continuation 2 (Pro review of `ffa52ae`).** One matrix on one frozen commit, product and harness together.
+
+- `s16-teleport-open` now chooses the arrival height by a raw Ctrl press and mouse motion read through Flight's own input
+  path (no injected floor point, wheel or height setter), clicks where the pointer ended, pauses 10 s from the delivery's
+  start, binds the 3D range limit, casts Shift with its resource where its blueprint exists, and checks that a scripted
+  placement is not followed as a teleport. `s16-indoor` adds a Dimension Door pinned above the tavern's ceiling and a
+  level order at the indoor limit across a sill; its doorway landing is paused 10 s.
+- `s16-realtime-open` judges the paused order after its commit and leg (the first order never ran) and times the
+  CONTROLS example in game seconds against a level order of its price, pilot on and off. `s16-orders-open` adds a sharp
+  turn failed in turn-based combat and refused in real time until a round completes.
+- `s16-attack-indoor-cap` (and `-spell`) runs the cap cell and a doorway approach from the indoor limit (held for a
+  descent, paused 10 s inside the hold) from a fresh load; the doorway cell at 0.5 m counts a stop only with a reason and a
+  next action that succeeds. `s16-attack-cells-open`: an explicit cast,
+  Stop, a moving enemy, no movement left, the flyer's weapon, the target's death and a grounded caster.
+- `s16-gather-open`: two flyers and a walker at the outdoor area's exit under open sky.
+- `s16-passage-turn` runs its redirect and unaffordable cells on the flyer's own turn and redirects during the flight
+  stage; `-off` adds the sill in turn-based combat. `s16-indoor` adds the arch in turn-based combat. `s16-configs-open`
+  switches the pilot only out of combat (two fights), records the defaults click without counting it (the game's own
+  turn-based move follows its path display for the real mouse) and times the real-time pace with the pilot off.
+- The older cells drive input as Flight reads it since 0.1.5 and wait on game time (the protected descent, floor, S15
+  formation, pad and turn scenarios); the hover reader expects the planned course under the chandelier.
+- Continuation 2 added after the review: `s16-passage-turn` ends with "passage stop landing" (Stop during the landing
+  stage lands where the flyer is, starts no walk and names the player's Stop); `s16-bounce-open` adds "bounce steady" (the
+  body within 6 cm peak to peak of the carrier on every pass); every Sprint 16 check was run against the 0.1.5 product and
+  each one still passing there names a behaviour 0.1.5 already had. The frozen matrix's results, the acceptance cases and
+  the status by owner item are in the evidence.
+
+Not covered by a run: the remaining B2 controls (a locked and a reopened door, an uneven sill, a truly impassable path,
+the palace chandelier, Vordakai's wrong floor, the pictured dungeon corridor), the arch in turn-based combat, the pelvis on
+a tiled floor, a scripted relocation (left to the game by code), a physical controller, and visual judgement. These are
+listed with the owner checks in the evidence.
+
 ### Sprint 15 movement
 
 Use `s15-direct-open` and `s15-formation-open` through the guarded gate on the isolated fast-start fixture, first on Flight alone and then with the pinned Call of the Wild. Record the product and harness hashes for each run. The first case uses Wings with the pilot off. The second turns on Spell flight for a Wizard cast, keeps the caster walking and repeats the order with destination controls off and on. Compare the same scene on the pre-formation and post-formation builds.
@@ -645,7 +735,7 @@ Rules: [FLY-SPELL.md](FLY-SPELL.md) (Saves of a spell flyer). Results: [STAGE-D.
 | `s13-fly-controls-open`, `s13-fly-controls-pilot-open` | The `s09-destinations` cells on the spell (pilot off; pilot on), with the experimental destination controls turned on by the harness and restored after:<br>• the grounded PageUp takeoff;<br>• the ordinary level click;<br>• the PageUp/PageDown preview over the flyer and the Page keys' fallback;<br>• the first Ctrl+wheel edit;<br>• level, vertical and combined orders in turn-based combat, with forecasts and debits: level 4 m costs 4, 1 m up costs 2, 6 m forward and 1 m up costs 8 (pilot on 7);<br>• a changed approval refused and recovered, and cancels;<br>• Shift, UI and non-movement input left unclaimed;<br>• delayed routes and the native handover.<br>Then the spell's price table, each order previewed and checked against the formula for the route shown:<br>• level 4 m costs 4;<br>• 4 m forward and 2 m up costs 8 (pilot on 6);<br>• 2 m straight up costs 4;<br>• 4 m straight down costs 2, carried out for exactly its quote;<br>• 4 m forward and 2 m down costs 5 (pilot on 4).<br>A cancelled preview spends and rolls nothing. |
 | `s13-fly-pad-open` | In gamepad mode, the `s09-pad-floor` cells on the spell:<br>• entry and takeoff, the cursor, a forced close and a pending cancel;<br>• a roof refused (a harness collider 2.5 m up), approval and recovery;<br>• vertical, level and combined orders: 1 m up costs 2, a combined 1 m climb costs its path plus 2, a level order costs its path;<br>• Land from 2.5 m costs half the drop (1.25 m);<br>• exit. |
 | `s13-fly-wrong-icon-open` | Pro's W1, out of combat, a recipient with both the Fly spell and Wings, the bar slots' own pointer-down, pointer-up and click handlers (injected UI events): five 8 m climbs from 0.5 to 4.5 m on a clear heading — on the spell uninterrupted; on the spell with the Wings action pressed halfway and held through arrival, then clicked; on the Wings uninterrupted; on the Wings with the Fly command pressed halfway; on the spell with the Fly command pressed halfway (the right icon). Each wrong press must reach the uninterrupted climb's height (within 0.15 m) with its own arrival message, no held-change refusal, the source's own refusal at the click and the character still up on its source; the right-icon press holds (within 0.1 m) and lands on its click. Each climb records any interruption of its order and who caused it. |
-| `s13-fly-realtime-open` | The existing grounded fallback, on the spell:<br>• an aimed order under way when real-time combat starts is ended and the flyer landed, with the same spell instance still running;<br>• the Fly command takes no one off in real-time combat;<br>• after a switch to turn-based during the combat, the command takes off on the flyer's turn for 0.5 m of movement;<br>• switching back to real time lands it again. |
+| `s13-fly-realtime-open` | **Retired in Sprint 16**: the gate no longer runs it (real-time combat keeps flyers airborne); `s16-realtime-spell-open` runs the new contract on the spell. Its expectations describe 0.1.5. The existing grounded fallback, on the spell:<br>• an aimed order under way when real-time combat starts is ended and the flyer landed, with the same spell instance still running;<br>• the Fly command takes no one off in real-time combat;<br>• after a switch to turn-based during the combat, the command takes off on the flyer's turn for 0.5 m of movement;<br>• switching back to real time lands it again. |
 
 The real-time fallback also requires an ordinary ground walk of about 3 m in the same combat, measured to rest on support with AI control restored.
 

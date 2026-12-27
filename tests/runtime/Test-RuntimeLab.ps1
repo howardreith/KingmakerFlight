@@ -666,6 +666,42 @@ try {
         Assert-That ((Compare-Inventory $a ([ordered]@{ k = [string[]] @('x', 'y') })).Count -eq 0) 'identical lists differed'
     }
 
+    Test-Case 'a retired scenario is not run by the gate' {
+        param($lab)
+        Assert-That (-not (Test-GateScenario 's13-fly-realtime-open')) 'the retired forced-grounding real-time scenario is still admitted'
+        Assert-That (Test-GateScenario 's16-realtime-spell-open') 'its replacement is not admitted'
+    }
+
+    Test-Case 'the preflight counts inventory differences correctly' {
+        param($lab)
+        $a = [ordered]@{ k = [string[]] @('x', 'y') }
+        Assert-That (Test-InventoryUnchanged $a ([ordered]@{ k = [string[]] @('x', 'y') })) 'identical inventories reported as changed'
+        Assert-That (-not (Test-InventoryUnchanged $a ([ordered]@{ k = [string[]] @('x') }))) 'a removed line was missed'
+        $preflight = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Test-NativePreflight.ps1')
+        Assert-That ($preflight -notmatch '@\(Compare-Inventory') 'the preflight wraps Compare-Inventory in @(), which always counts one'
+        Assert-That ($preflight -match 'Test-InventoryUnchanged \$old \$end' -and $preflight -match 'Test-InventoryUnchanged \$a \$z') 'the preflight no longer compares both inventories'
+        # A run folder the launcher left empty never staged; any file in it (or a missing folder) is a run that did.
+        $empty = Join-Path $lab.Evidence '20261224T000000Z-empty'
+        New-Item -ItemType Directory -Force -Path $empty | Out-Null
+        Assert-That (Test-RunNeverStaged $empty) 'an empty run folder read as staged'
+        Set-Content -LiteralPath (Join-Path $empty 'owner-inventory-before.json') -Value '{}'
+        Assert-That (-not (Test-RunNeverStaged $empty)) 'a run folder with its inventory read as never staged'
+        Assert-That (-not (Test-RunNeverStaged (Join-Path $lab.Evidence 'missing'))) 'a missing folder read as never staged'
+        Assert-That ($preflight -match 'Test-RunNeverStaged \$skipped\.FullName') 'the preflight does not accept a never-staged run by name'
+    }
+
+    Test-Case 'save continuity starts from the newest run or a later owner snapshot' {
+        param($lab)
+        $runEnd = [ordered]@{ owner_profile = [string[]] @('Saved Games\\a.zks|1|1|h1', 'Settings\\x.json|1|1|h2') }
+        $baseline = Resolve-SaveBaseline 'run-2' $runEnd $null
+        Assert-That ($baseline.Source -eq 'run run-2' -and @($baseline.Saves).Count -eq 1 -and $baseline.Saves[0] -like '*a.zks*') "run baseline wrong: $($baseline.Source) $($baseline.Saves -join ';')"
+        $snapshot = [pscustomobject]@{ taken_utc = 't'; after_run = 'run-2'; saves = @('Saved Games\\a.zks|1|1|h1', 'Saved Games\\b.zks|2|2|h3') }
+        $baseline = Resolve-SaveBaseline 'run-2' $runEnd $snapshot
+        Assert-That ($baseline.Source -eq 'owner snapshot t' -and @($baseline.Saves).Count -eq 2) 'a snapshot taken after the newest run was ignored'
+        $baseline = Resolve-SaveBaseline 'run-3' $runEnd $snapshot
+        Assert-That ($baseline.Source -eq 'run run-3' -and @($baseline.Saves).Count -eq 1) 'a snapshot older than the newest run was used'
+    }
+
     Test-Case 'a Steam mirror created during the run is a leak' {
         param($lab)
         $journal = New-StagedRun $lab 'mirror'
@@ -2253,12 +2289,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).low; $d.samples[(Release $d)][7] = 0.12; $d.derived.supportAtRelease = 0.12 } 'a positive release clearance'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).wings.derived.supportAtRelease = 0.03 } 'a support summary that disagrees with its samples'
         # The aim's click and refusal evidence.
-        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.commit.PSObject.Properties.Remove('confirmFrame') } 'a missing aim confirmation'
-        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.commit.refused = 0 } 'an aim click not refused'
-        Fails 's13-fly-descent-open.solo' { param($r) $a = (StageOf $r).aimSpellOnly; $a.commit.lastOrder = ([string] $a.commit.lastOrder) -replace 'the Fly spell has ended: the character is drifting down to the ground', 'no flight source'
-            $a.lastOrder = $a.commit.lastOrder } 'a spell-only aim refused for a missing source, not the descent'
-        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.label = '4.0 m' } 'a spell-only aim preview without the refusal'
-        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aimSpellOnly.commit.moveOrders = 1 } 'a spell-only aim that dispatched a move'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.commit.message = 'Flight Tester: moving.' } 'an aim click without the descent''s reason'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.movesRefused = 0 } 'an aim click not refused'
+        Fails 's13-fly-descent-open.solo' { param($r) $a = (StageOf $r).aimSpellOnly; $a.commit.message = ([string] $a.commit.message) -replace 'the Fly spell has ended: the character is drifting down to the ground', 'no flight source'
+        } 'a spell-only aim refused for a missing source, not the descent'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.commit.aimActive = $true } 'a spell-only aim started during the descent'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aimSpellOnly.commit.committed = 1 } 'a spell-only aim that committed an order'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.settlementsAdded = 1 } 'a spell-only aim that spent movement'
         Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aimSpellOnly.activeSourceDuring = 'BuffWingsDraconicRed#3' } 'a spell-only aim with the Wings active'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('aimSpellOnly') } 'a missing spell-only aim record'
@@ -2277,7 +2313,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).order.probe.allowed = $false } 'a contradictory paid probe'
         Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $o.probe.costMetres = [double] $o.quoted + 2 } 'a probe priced otherwise than the quote'
         Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; $o.commit.lastOrder = ([string] $o.commit.lastOrder) -replace '^[^|]*', 'Somebody Else' } 'a paid order by another actor'
-        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.commit.PSObject.Properties.Remove('confirmFrame') } 'a paid order without its click'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.commit.moveOrders = 0 } 'a paid order without its move'
         Fails 's13-fly-descent-turn-open.cotw' { param($r) foreach ($rule in @((StageOf $r).order.rules)) { $rule.resolved = $false } } 'an unresolved turn dispel rule'
         Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $rc = [string] $o.atSettlement.lastSettlement; $plain = [Globalization.CultureInfo]::InvariantCulture
             $w = [double] [regex]::Match($rc, 'walked=([0-9.]+)').Groups[1].Value; $c = [double] [regex]::Match($rc, ' charged=([0-9.]+)').Groups[1].Value
@@ -2299,8 +2335,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-open.cotw' { param($r) $s = StageOf $r; $s.wings.samples = $s.low.samples } 'the Wings cell carrying the low cell''s samples'
         Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).secondCaster.PSObject.Properties.Remove('tokenAfterTakeoff') } 'a missing second-caster takeoff token'
         Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).secondCaster; $c.tokenBefore = (StageOf $r).recast.tokenBefore } 'a second caster replacing another flight than the recast''s'
-        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.PSObject.Properties.Remove('probe') } 'a missing aim probe'
-        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.probe.allowed = $true } 'an allowed aim probe'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.PSObject.Properties.Remove('commit') } 'a missing aim click'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.movesRefused = 0 } 'a spell-only click not refused'
         Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $o.beforeOrder.settlements = 0; $o.beforeRemoval.settlements = 1; $o.atSettlement.settlements = 2; $o.afterLanding.settlements = 2 } 'settlement counts 0, 1, 2, 2'
         Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).order.beforeRemoval.PSObject.Properties.Remove('settlements') } 'a missing settlement count'
         # (Codex R5-F1 of stage C) The two Wings checks are separate requirements, and the round's evidence is required on every
@@ -3612,7 +3648,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
     }
 
-    Test-Case 'Sprint 15 verifies the fractional writer, separate cold input, chandelier refusal and same-aisle retry' {
+    Test-Case 'Sprint 15 verifies the fractional writer, separate cold input, the chandelier course and same-aisle retry' {
         param($lab)
         $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
         $id = '20261221T000000Z-s15-hover-write'
@@ -3631,8 +3667,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             heightBits=[BitConverter]::ToInt32([BitConverter]::GetBytes([single]1.37),0) }
         $w = [pscustomobject]@{ requests=1; prepared=1; denied=0; before=$at; after=$at; fraction=(New-HoverStep .5 1.37)
             archive=[pscustomobject]@{ file='Manual_2_FLIGHT_S15_HOVER.zks'; sha256=('a'*64) } }
-        $r = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=$at; idle=$at; high=(New-HoverStep 1.37 5.5); low=(New-HoverStep 5.5 .5)
-            blocked=[pscustomobject]@{red=$true;reason='chandelier';drift=0;orders=0;previews=0;settlements=0;rolls=0;paths=1;height=5.5;middle=[pscustomobject]@{remaining=-.1}}
+        $r = [pscustomobject]@{ requests=0; prepared=0; denied=0; first=$at; idle=$at; high=(New-HoverStep 1.37 5.5); low=(New-HoverStep 1.16 .5)
+            blocked=[pscustomobject]@{red=$false;reason='Flight Tester|Diagonal|following the planned course.';notice='Flight Tester descends here to 1.16 m to pass the low passage.';orders=1;previews=0;rolls=0;paths=1;height=1.16;passageHeight=1.16;lowest=1.16;rest=.2;stage='done'}
             airMove=[pscustomobject]@{unit='a';distance=6;endError=.01;finished=$true;ordersSinceClick=1;owned=.5}
             passage=[pscustomobject]@{continuous=$true;nearLight=1;peak=.04;corrected=.02;offset=.1}
             landed=[pscustomobject]@{carrier=0}
@@ -3641,8 +3677,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         Assert-That ($problems.Count -eq 0) "valid synthetic save chain failed $problems"
         $w.after = $null
         Assert-That (@(Get-DirectMovementProblems 's15-hover-write' $w).Count -gt 0) 'missing writer state'
-        foreach ($change in @({ $bad.first.owned=1.5 }, { $bad.idle.heightBits++ }, { $bad.high.orders=2 }, { $bad.blocked.red=$false },
-            { $bad.blocked.settlements=1 }, { $bad.blocked.middle.remaining=.1 }, { $bad.airMove.distance=.1 },
+        foreach ($change in @({ $bad.first.owned=1.5 }, { $bad.idle.heightBits++ }, { $bad.high.orders=2 }, { $bad.blocked.red=$true },
+            { $bad.blocked.lowest=1.5 }, { $bad.blocked.stage='dropped: the flight was stopped' }, { $bad.airMove.distance=.1 },
             { $bad.low.samples=@() }, { $bad.passage.nearLight=0 }, { $bad.walk.carrier=.5 }, { $bad.requests=1 })) {
             $bad = $r | ConvertTo-Json -Depth 9 | ConvertFrom-Json
             & $change

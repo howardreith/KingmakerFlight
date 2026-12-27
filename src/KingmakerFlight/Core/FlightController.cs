@@ -46,8 +46,6 @@ namespace KingmakerFlight.Core
         BodyInvalid,
         ViewLost,
         ForeignWriter,
-        CombatStarted,
-        CombatModeChanged,
         Fault,
 
         /// <summary>The unit's flight source (its Wings buff) ended or was suppressed while it flew.</summary>

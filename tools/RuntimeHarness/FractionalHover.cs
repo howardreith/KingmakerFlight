@@ -79,25 +79,37 @@ namespace KingmakerFlight.RuntimeHarness
             input.X += 130f;
             yield return Frames(2);
             Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, AisleGoal, 0, false, false);
+            // Pro review R22: since Sprint 16 the high order under the chandelier is planned (a descent in place to the
+            // passage's height, the passage flown low), not refused. Waited for to its end, the lowest height sampled.
+            float lowest = flyer.FlyHeight;
             yield return Seconds(.3f);
-            yield return WaitFor("route decision", 6, () => !product.AimCommitPending);
+            yield return WaitFor("planned course", 30, () =>
+            {
+                lowest = Math.Min(lowest, flyer.FlyHeight);
+                return !product.AimCommitPending && product.AimLegCount == 0 && product.Optional("CourseStepNow") == null && !product.AimDescentPending;
+            });
             yield return Frames(4);
-            refused["reason"] = product.AimLastOrder;
+            string reason = product.AimLastOrder ?? "";
+            refused["reason"] = reason;
+            refused["notice"] = product.PlayerMessage;
             refused["red"] = product.AimDrawnRefused;
-            refused["drift"] = (flyer.Position - before).magnitude;
             refused["height"] = flyer.FlyHeight;
+            refused["lowest"] = lowest;
+            refused["rest"] = (flyer.Position - AisleGoal).To2D().magnitude;
             refused["orders"] = product.AimOrdersCommitted - orders;
             refused["rolls"] = product.PilotCheckCounts[0] - rolls;
-            refused["settlements"] = product.Settlements - fees;
             refused["previews"] = product.AimPreviewRequests - previews;
             refused["paths"] = product.AimRouteRequests - paths;
-            evidence.Shot("fraction-high-refused");
-            RequireSave("high route blocked", (bool)refused["red"] && (product.AimLastOrder ?? "").Contains("chandelier")
-                && (float)refused["drift"] < .002f && ReachedStep(flyer, AisleHigh) && product.AimLegCount == 0
-                && (int)refused["orders"] == 0 && (int)refused["rolls"] == 0 && (int)refused["settlements"] == 0
-                && (int)refused["previews"] == 0 && (int)refused["paths"] > 0, refused);
+            refused["stage"] = (string)product.Optional("LandWalkStage");
+            evidence.Shot("fraction-high-planned");
+            float? passage = PlannedHeight(reason + " " + (product.PlayerMessage ?? ""));
+            refused["passageHeight"] = passage;
+            RequireSave("high route planned", !(bool)refused["red"] && passage.HasValue && passage.Value < AisleHigh
+                && (int)refused["orders"] == 1 && (int)refused["rolls"] == 0 && (int)refused["previews"] == 0
+                && lowest <= passage.Value + .01f && (float)refused["rest"] < .6f && (string)refused["stage"] == "done", refused);
             yield return HoverOrder(input, .5f, "low");
-            yield return TravelAfterLoad(AisleGoal, .5f, "airMove", input);
+            // The crossing back under the chandelier at 0.5 m, then the landing and a walk along the aisle.
+            yield return TravelAfterLoad(AisleHome, .5f, "airMove", input);
             RequireSave("resumed control", (bool)trial["airMove"]["ok"]);
             input.Ui = true;
             var land = Outcome(flyer, "land", trial, "land");
@@ -105,8 +117,24 @@ namespace KingmakerFlight.RuntimeHarness
             trial["landed"] = Snapshot(flyer, 0);
             RequireSave("controlled landing", land?.Accepted == true && (bool)trial["landed"]["ok"]);
             yield return WitnessIcon(false);
-            yield return TravelAfterLoad(flyer.Position - Vector3.forward * 1.6f, 0, "walk");
+            Vector3 along = AisleGoal - flyer.Position;
+            along.y = 0f;
+            yield return TravelAfterLoad(flyer.Position + along.normalized * 1.6f, 0, "walk");
             RequireSave("walk away", (bool)trial["walk"]["ok"]);
+        }
+
+        // The height a planned course's notice names: "... descends here to 1.16 m to pass the low passage."
+        private static float? PlannedHeight(string text)
+        {
+            foreach (string mark in new[] { "descends here to ", "descends to " })
+            {
+                int i = text.IndexOf(mark, StringComparison.Ordinal);
+                if (i < 0) continue;
+                string rest = text.Substring(i + mark.Length);
+                int j = rest.IndexOf(" m", StringComparison.Ordinal);
+                if (j > 0 && float.TryParse(rest.Substring(0, j), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float h)) return h;
+            }
+            return null;
         }
     }
 }

@@ -36,6 +36,30 @@ namespace KingmakerFlight.Native
         internal static int FormationSubmissions { get; private set; }
         private static readonly Dictionary<string, FormationSlot> slots = new Dictionary<string, FormationSlot>();
         private static readonly Dictionary<string, DestinationMarker> slotMarkers = new Dictionary<string, DestinationMarker>();
+
+        // Each slot's own copy of the game's indicator at its aerial endpoint (owner item 1; Pro review R19), kept for reuse.
+        private static readonly Dictionary<string, OrderClover> slotClovers = new Dictionary<string, OrderClover>();
+
+        // Marks a slot's confirmation: the game's indicator where it can be built, the line marker only where it cannot.
+        private static void ShowSlot(string id, DestinationMarker marker, Vector3 ground, float height)
+        {
+            EnsurePreview();
+            if (!slotClovers.TryGetValue(id, out OrderClover clover) || clover == null) slotClovers[id] = clover = OrderClover.Build(previewRoot.transform);
+            if (clover == null)
+            {
+                marker.Show(ground, height, Confirmed);
+                return;
+            }
+            marker.Mark(ground, height, Confirmed);
+            clover.Show(ground + Vector3.up * height);
+        }
+
+        private static void TickSlotClovers()
+        {
+            var selected = Game.Instance?.UI?.SelectionManager?.SelectedUnits;
+            foreach (KeyValuePair<string, OrderClover> entry in slotClovers)
+                entry.Value?.Tick(selected != null && selected.Any(u => u.UniqueId == entry.Key));
+        }
         private static readonly List<DestinationMarker> formationPreview = new List<DestinationMarker>();
         private static readonly List<DestinationMarker> spareMarkers = new List<DestinationMarker>();
         private static Action<UnitEntityData, Vector3, float?, float, float, bool> walkSlot;
@@ -103,7 +127,8 @@ namespace KingmakerFlight.Native
             FormationSubmissions++;
             Clear(null);
             heldAfterConfirm = lastModifier;
-            waitForIntent = true;
+            waitForIntent = waitAfterOrder = true;
+            waitTurn = CurrentTurn();
             recoveryPointer = pointer;
             foreach (var slot in group)
             {
@@ -129,7 +154,8 @@ namespace KingmakerFlight.Native
                 float current = FlightApi.OwnedAltitude(unit).Value;
                 var plan = edit.ForMember(current, FlightApi.FlightSerialOf(unit), FlightApi.SourcedFlightOf(unit), CurrentTurn());
                 var state = BuildAim(unit, slot.Ground, plan, false);
-                state.Target = plan.Height;
+                // Each member within the headroom over its own slot (owner item 10).
+                state.Target = FloorProbe.HeadroomAt(unit, state.Ground).Clamp(plan.Height);
                 state.CommitRequested = true;
                 state.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 slot.Order = state;
@@ -208,9 +234,28 @@ namespace KingmakerFlight.Native
                 }
                     slots.Remove(pair.Key);
                     float from = FlightApi.OwnedAltitude(unit).Value;
-                    state.Target = state.Destination.AtHandoff(from);
+                    state.Target = FloorProbe.HeadroomAt(unit, state.Ground).Clamp(state.Destination.AtHandoff(from));
                     FollowFlyer(state);
                     AimQuote quote = Quote(from, state);
+                    // A slot behind a low passage follows its planned course like the leader's own order (descend, pass low,
+                    // climb back, or land and walk through), out of combat as every slot order (Pro review R3).
+                    if (quote.Staged && quote.Allowed && !quote.Charged && quote.Pilot == null && state.Course != null)
+                    {
+                        RetireCourse(unit);
+                        var run = new StagedRun
+                        {
+                            Unit = unit, Plan = state.Course, Pieces = state.CoursePieces, Quotes = state.CourseQuotes, Turn = CurrentTurn(),
+                            Mode = FlightInput.CurrentCombatMode(), Flight = FlightApi.FlightSerialOf(unit),
+                        };
+                        stagedRuns.Remove(unit.UniqueId);
+                        string refused = NextStage(run);
+                        if (refused != null) { BlockedSlot(unit, refused); continue; }
+                        stagedRuns[unit.UniqueId] = run;
+                        OrdersCommitted++;
+                        if (!slotMarkers.TryGetValue(pair.Key, out var planned)) slotMarkers[pair.Key] = planned = FormationMarker();
+                        ShowSlot(pair.Key, planned, state.Ground, quote.ToHeight);
+                        continue;
+                    }
                     if (!quote.Allowed || quote.Charged || quote.Pilot != null)
                     {
                         if (quote.Refusal != AimPlan.NothingToDo)
@@ -225,15 +270,16 @@ namespace KingmakerFlight.Native
                     else
                     {
                         RetireCourse(unit);
-                        LaunchCourse(unit, state.Route, state.Ground, state.Target, from, quote, slot);
+                        LaunchCourse(unit, state.Route, state.Ground, quote.Passage != null ? quote.ToHeight : state.Target, from, quote, slot);
                     }
                     OrdersCommitted++;
                     if (!slotMarkers.TryGetValue(pair.Key, out var marker)) slotMarkers[pair.Key] = marker = FormationMarker();
-                    marker.Show(state.Ground, state.Target, Confirmed);
+                    ShowSlot(pair.Key, marker, state.Ground, state.Target);
                 }
             }
             foreach (string id in slotMarkers.Keys.ToArray())
-                if (!legs.ContainsKey(id) && !vertical.ContainsKey(id)) EndSlotMarker(id);
+                if (!legs.ContainsKey(id) && !vertical.ContainsKey(id) && !stagedRuns.ContainsKey(id)) EndSlotMarker(id);
+            TickSlotClovers();
         }
 
         // Recheck the actual first segment against the graph and the entire route against
@@ -260,6 +306,7 @@ namespace KingmakerFlight.Native
 
         private static void EndSlotMarker(string id)
         {
+            if (slotClovers.TryGetValue(id, out OrderClover clover)) clover?.Hide();
             if (!slotMarkers.TryGetValue(id, out var marker)) return;
             marker.Hide();
             spareMarkers.Add(marker);

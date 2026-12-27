@@ -32,7 +32,12 @@ namespace KingmakerFlight.Core
         private float baseProgress, baseAltitude, baseSlope;
 
         /// <param name="route">The approved route (world points, its first the flyer's own ground point); Y is ignored.</param>
-        public Trajectory(IList<RoutePoint> route, float startAltitude, float targetAltitude)
+        /// <param name="reachByMetres">
+        /// Sprint 16 (owner item 9): the height change is completed this far along the route and held from there, so a flyer
+        /// is already low before a low passage; the whole route by default. The change stays monotonic, so what it earns and
+        /// what is charged for it are unchanged.
+        /// </param>
+        public Trajectory(IList<RoutePoint> route, float startAltitude, float targetAltitude, float reachByMetres = float.PositiveInfinity)
         {
             points = route == null ? new RoutePoint[0] : new List<RoutePoint>(route).ToArray();
             cumulative = new float[Math.Max(1, points.Length)];
@@ -41,8 +46,12 @@ namespace KingmakerFlight.Core
             StartAltitude = startAltitude;
             TargetAltitude = targetAltitude;
             baseAltitude = startAltitude;
-            baseSlope = HorizontalMetres > 0f ? Math.Abs(targetAltitude - startAltitude) / HorizontalMetres : 0f;
+            ReachByMetres = Math.Min(HorizontalMetres, Math.Max(0.01f, float.IsNaN(reachByMetres) ? HorizontalMetres : reachByMetres));
+            baseSlope = HorizontalMetres > 0f ? Math.Abs(targetAltitude - startAltitude) / ReachByMetres : 0f;
         }
+
+        /// <summary>How far along the route the height change is complete (the route's length unless planned earlier).</summary>
+        public float ReachByMetres { get; }
 
         /// <summary>
         /// The steepest climb or descent a released press may resume at (metres of height per metre of route), unless the
@@ -130,7 +139,7 @@ namespace KingmakerFlight.Core
             baseProgress = Math.Min(ProgressMetres, HorizontalMetres);
             baseAltitude = heldAltitude;
             float rest = HorizontalMetres - baseProgress;
-            float own = HorizontalMetres > 0f ? Math.Abs(TargetAltitude - StartAltitude) / HorizontalMetres : 0f;
+            float own = HorizontalMetres > 0f ? Math.Abs(TargetAltitude - StartAltitude) / ReachByMetres : 0f;
             float needed = rest > 1e-5f ? Math.Abs(TargetAltitude - heldAltitude) / rest : float.PositiveInfinity;
             float limit = Math.Max(own, MaxReleaseSlope);
             // Under the maneuverability pilot the resumed climb stays within the maneuver the order was approved as (owner
@@ -154,7 +163,8 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>On this approved slope the height over the normal arrival radius exceeds the final correction limit.</summary>
-        public bool NeedsMovementTick => Math.Abs(TargetAltitude - StartAltitude) * ArrivalRadiusMetres > MaxFinalCorrectionMetres * HorizontalMetres;
+        public bool NeedsMovementTick => ReachByMetres >= HorizontalMetres - ArrivalRadiusMetres
+            && Math.Abs(TargetAltitude - StartAltitude) * ArrivalRadiusMetres > MaxFinalCorrectionMetres * HorizontalMetres;
 
         /// <summary>
         /// Stop between movement and the next poll. A completed interior leg can include the game's

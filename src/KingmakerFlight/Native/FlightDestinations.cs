@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
@@ -19,6 +20,13 @@ namespace KingmakerFlight.Native
         private static long nextDestinationGeneration;
         private static bool needNeutral;
         private static bool waitForIntent;
+
+        // The wait was armed by an order Flight carried out (not by a cancel or an Escape): only such a wait ends by itself
+        // once that order is over in turn-based combat (Pro review R19).
+        private static bool waitAfterOrder;
+
+        // The turn the wait was armed in: on a later turn a still pointer previews again whatever armed it (owner item 6).
+        private static object waitTurn;
         private static Vector2 recoveryPointer;
         private static readonly HeightRepeat pageRepeat = new HeightRepeat();
         private static readonly DestinationPress enterPress = new DestinationPress();
@@ -45,16 +53,16 @@ namespace KingmakerFlight.Native
 
         private static void ReadDestinationInput(ref AimInput input)
         {
-            input.Focused = Application.isFocused;
-            input.EnterDown = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-            input.EnterHeld = Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter);
-            input.EscapeHeld = Input.GetKey(KeyCode.Escape);
-            input.PageSteps = Input.GetKeyDown(FlightInput.AscendKey) ? 1 : Input.GetKeyDown(FlightInput.DescendKey) ? -1 : 0;
-            bool up = Input.GetKey(FlightInput.AscendKey), down = Input.GetKey(FlightInput.DescendKey);
+            input.Focused = RawInput.Focused;
+            input.EnterDown = RawInput.GetKeyDown(KeyCode.Return) || RawInput.GetKeyDown(KeyCode.KeypadEnter);
+            input.EnterHeld = RawInput.GetKey(KeyCode.Return) || RawInput.GetKey(KeyCode.KeypadEnter);
+            input.EscapeHeld = RawInput.GetKey(KeyCode.Escape);
+            input.PageSteps = RawInput.GetKeyDown(FlightInput.AscendKey) ? 1 : RawInput.GetKeyDown(FlightInput.DescendKey) ? -1 : 0;
+            bool up = RawInput.GetKey(FlightInput.AscendKey), down = RawInput.GetKey(FlightInput.DescendKey);
             input.PageHeld = up || down;
             input.PageDirection = up == down ? 0 : up ? 1 : -1;
-            input.Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            input.OtherClick = Input.GetMouseButton(1);
+            input.Shift = RawInput.GetKey(KeyCode.LeftShift) || RawInput.GetKey(KeyCode.RightShift);
+            input.OtherClick = RawInput.GetMouseButton(1);
             input.Ground = null;
             if (!input.OverUi && DestinationContext(input) && MouseFlyer() != null)
                 input.Ground = MovementGroundAt(input.Pointer);
@@ -102,8 +110,8 @@ namespace KingmakerFlight.Native
             // Changing the option invalidates the plan. An already-consumed physical key or button
             // stays ours through release even if the owner switches back to the legacy scheme.
             needNeutral = true;
-            waitForIntent = false;
-            lastModifier = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            waitForIntent = waitAfterOrder = false;
+            lastModifier = RawInput.GetKey(KeyCode.LeftControl) || RawInput.GetKey(KeyCode.RightControl);
             ctrlClick.Release();
             heldAfterConfirm = editingBlocked = false;
         }
@@ -111,7 +119,7 @@ namespace KingmakerFlight.Native
         private static void ResetDestinationInput()
         {
             needNeutral = true;
-            waitForIntent = false;
+            waitForIntent = waitAfterOrder = false;
             pressedSelection = null;
             editingBlocked = false;
             ctrlClick.Release();
@@ -122,26 +130,43 @@ namespace KingmakerFlight.Native
         private static bool GestureHeld(AimInput input) =>
             input.ModifierHeld || input.ConfirmHeld || input.EnterHeld || input.EscapeHeld || input.PageHeld;
 
-        private static void RecoverDestination(AimInput input)
+        // `dismissed`: the player's own Escape, Shift or other click ended the preview, which then stays away under a still
+        // pointer even once no order is running (Pro review R19). Any other recovery (another unit's turn, a selection
+        // change) keeps an order's wait as it was, so the preview still returns once that order is over (owner item 6).
+        private static void RecoverDestination(AimInput input, bool dismissed = false)
         {
             pageRepeat.Reset();
             needNeutral = GestureHeld(input);
             waitForIntent = true;
+            if (dismissed)
+            {
+                waitAfterOrder = false;
+                waitTurn = CurrentTurn();
+            }
             recoveryPointer = input.Pointer;
             Clear(null);
         }
-        // The room book is a cheap upper bound. A route still needs a full physical sweep.
-        private static AltitudeLimits EndpointLimits(UnitEntityData unit, Vector3 ground)
+        // The one headroom decision (owner item 10). A route still needs a full physical sweep.
+        private static AltitudeLimits EndpointLimits(UnitEntityData unit, Vector3 ground) => HeadroomOf(unit, ground).Limits(Main.Limits);
+
+        // One reading per aim and support point: the label, the drag, the handoff and the commit use the same answer.
+        private static Headroom HeadroomOf(UnitEntityData unit, Vector3 ground)
         {
-            var limits = Main.Limits;
-            if (unit.View == null) return limits;
-            float radius = unit.Corpulence;
-            float body = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
-            var column = FloorProbe.InspectColumn(ground, ground.y + body + limits.Maximum, radius);
-            float highest = limits.Maximum + column.Remaining;
-            return highest >= limits.Minimum && highest < limits.Maximum
-                ? new AltitudeLimits(limits.Minimum, highest) : limits;
+            var state = aim;
+            if (state != null && ReferenceEquals(state.Unit, unit) && state.HeadroomRead && (state.HeadroomAt - ground).sqrMagnitude < .0001f) return state.Headroom;
+            Headroom room = FloorProbe.HeadroomAt(unit, ground);
+            if (state != null && ReferenceEquals(state.Unit, unit))
+            {
+                state.Headroom = room;
+                state.HeadroomAt = ground;
+                state.HeadroomRead = true;
+            }
+            return room;
         }
+
+        // The aim's target height within the headroom over its endpoint: a level click at a height the endpoint cannot
+        // hold becomes a priced descent to the cap instead of a refusal.
+        private static float WithinHeadroom(AimState state, float target) => HeadroomOf(state.Unit, state.Ground).Clamp(target);
 
 
         // Native Tick resolves the press, drag duration, selection rectangle, UI and button-up.
@@ -165,14 +190,22 @@ namespace KingmakerFlight.Native
         private static bool GroundClickPrefix(Vector3 worldPosition, int button, bool simulate, ref bool __result, ref NativeWalk __state)
         {
             __state = null;
+            // Where a click went (the lab): the gate that left it to the game, or Flight's.
+            LastGroundClick = "the game's: not a plain left click, or Flight inactive";
             if (button != 0 || simulate || !Ready || !FlightApi.Active || GamepadMode()) return true;
             var input = Peek();
+            LastGroundClick = "the game's: no destination context, or not a world move";
             if (!DestinationContext(input) || !DestinationPlan.WorldMove(true, input.OverUi, input.Shift, NativeStepSelected())) return true;
+            LastGroundClick = "the game's: pressed for another selection";
             if (pressedSelection != null && pressedFrame <= Time.frameCount && pressedSelection != SelectionKey()) return true;
             var flyer = MouseFlyer();
+            LastGroundClick = "the game's: no flyer to aim for";
             if (flyer == null) return true;
+            LastGroundClick = "the game's: Ctrl editing blocked";
             if (input.ModifierHeld && (editingBlocked || needNeutral)) return true;
+            LastGroundClick = "the game's: another aim";
             if (aim != null && !MatchesDestination(flyer)) return true;
+            LastGroundClick = "native walk or Flight's";
             bool edit = MatchesDestination(flyer) && aim.Destination.NeedsDecision && !aim.CommitRequested;
             bool pilot = FlightApi.PilotEnabled && FlightInput.CurrentCombatMode() == CombatMode.TurnBased;
             if (!GroupSelected && !DestinationMode && !edit && !input.ModifierHeld && !pilot && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId)
@@ -198,6 +231,7 @@ namespace KingmakerFlight.Native
                     return false;
                 }
             }
+            LastGroundClick = "Flight's";
             __result = false; // no duplicate ground confirmation
             if (ctrlClick.Duplicate(input.ModifierHeld, SelectionKey())) return false;
             input.Ground = worldPosition;
@@ -205,6 +239,9 @@ namespace KingmakerFlight.Native
             PrepareMouse(input, true);
             return false;
         }
+
+        /// <summary>Where the latest ground click went (the lab).</summary>
+        internal static string LastGroundClick { get; private set; }
 
         private static void NativeLevel(UnitEntityData unit, Vector3 point)
         {
@@ -247,14 +284,18 @@ namespace KingmakerFlight.Native
             {
                 if (input.CancelPressed && aim?.Destination?.OwnsCancel(aim.CommitRequested) == true)
                     escapePress.Claim(Time.frameCount);
-                RecoverDestination(input);
+                RecoverDestination(input, true);
                 return false;
             }
             if (aim?.CommitRequested == true && !resolved && !pin) return true;
             if (heldAfterConfirm && ctrlClick.Duplicate(ctrl, SelectionKey())) return false;
-            if (waitForIntent && !resolved && !pin && input.PageSteps == 0
+            // Once the confirmed turn-based order is over, a still pointer previews again: otherwise the first click after an
+            // arrival always found no drawn offer and asked for another confirmation (owner item 6).
+            bool orderOver = (waitAfterOrder || !ReferenceEquals(CurrentTurn(), waitTurn)) && FlightInput.CurrentCombatMode() == CombatMode.TurnBased && aim == null
+                && !legs.ContainsKey(flyer.UniqueId) && !vertical.ContainsKey(flyer.UniqueId) && !stagedRuns.ContainsKey(flyer.UniqueId);
+            if (waitForIntent && !resolved && !pin && input.PageSteps == 0 && !orderOver
                 && (recoveryPointer - input.Pointer).sqrMagnitude <= DestinationPlan.RetargetPixels * DestinationPlan.RetargetPixels) return false;
-            waitForIntent = false;
+            waitForIntent = waitAfterOrder = false;
             if (aim?.CommitRequested == true) Clear(null);
             bool world = !input.OverUi && input.Ground.HasValue;
             if (pin && !world) editingBlocked = true;
@@ -289,6 +330,11 @@ namespace KingmakerFlight.Native
             Vector3 foot = flyer.Position - Vector3.up * height;
             bool retarget = follow || (resolved && !plan.Explicit);
             Vector3? point = startHere ? foot : retarget ? input.Ground : aim?.DestinationPoint;
+            // A pointer wobble, a settling camera or the mouse-down hit of the click itself must not replace a drawn
+            // level offer with an unseen one (each replacement needed another confirmation: owner item 6).
+            bool anchored = retarget && !startHere && point.HasValue && aim != null && aim.Anchored
+                && plan.KeepsDrawnPoint(aim.AnchorPointer.x, aim.AnchorPointer.y, input.Pointer.x, input.Pointer.y, (aim.DestinationPoint - point.Value).magnitude);
+            if (anchored) point = aim.DestinationPoint;
             bool changed = point.HasValue && (aim == null || (aim.DestinationPoint - point.Value).sqrMagnitude > .0001f);
             if (aim == null || startHere || changed || plan.NeedsColumnRefresh(aim.VerticalOnly,
                 (aim.SnappedPoint - foot).To2D().magnitude, aim.SnappedPoint.y - foot.y))
@@ -296,14 +342,16 @@ namespace KingmakerFlight.Native
                 if (!point.HasValue) return false;
                 if (changed) plan.ChangePoint();
                 Start(flyer, point.Value, plan, startHere);
+                aim.AnchorPointer = input.Pointer;
+                aim.Anchored = !startHere && !plan.Explicit;
             }
             // Only an unretargeted Page edit follows a moving footprint. A Ctrl
             // pin retains its original hit, even if the old course moves away.
             if (plan.OverFlyer) aim.SnappedPoint = aim.DestinationPoint = foot;
             if (aim.VerticalOnly) aim.Ground = foot;
-            float target = plan.Explicit ? plan.Height : height;
+            float target = WithinHeadroom(aim, plan.Explicit ? plan.Height : height);
             bool changedHeight = target != aim.Target && (plan.Explicit || MovingOwner(aim) == null);
-            if (changedHeight || (input.Pointer - aim.Pointer).sqrMagnitude > 0.01f)
+            if (changedHeight || ((input.Pointer - aim.Pointer).sqrMagnitude > 0.01f && !anchored))
             {
                 aim.Search.Motion(Time.unscaledTime);
                 aim.Pointer = input.Pointer;
@@ -361,18 +409,24 @@ namespace KingmakerFlight.Native
                 {
                     if (GamePaused()) return;
                 }
-                else
+                bool samePath = state.VerticalOnly;
+                if (!state.VerticalOnly)
                 {
                     if (AwaitVerification(state)) return;
+                    SettleEndedOwner(state);
+                    samePath = SameApprovedPath(state);
+                    // An order from rest flies the route that was drawn once the fresh search confirms it, as the
+                    // original mouse path does: pathfinder variance alone never changes its price (owner item 6).
+                    if (samePath && !Continuing(state) && state.ShownRoute != null && state.ShownRoute.Count >= 2)
+                        state.Route = new List<Vector3>(state.ShownRoute);
                     if (state.Route != null) FollowFlyer(state);
                 }
-                state.Target = state.Destination.AtHandoff(from);
+                state.Target = WithinHeadroom(state, state.Destination.AtHandoff(from));
                 state.CommitRequested = false;
                 state.Quote = Quote(from);
                 bool needsTerms = state.Quote.Charged || state.Quote.Pilot?.CheckDc != null;
                 if (needsTerms && state.Quote.Allowed && (!state.Approval.HasValue ||
-                    ApprovalProblem(state, state.Quote, from) != null ||
-                    (!state.VerticalOnly && !SameApprovedPath(state))))
+                    ApprovalProblem(state, state.Quote, from) != null || !samePath))
                 {
                     state.Approval = null;
                     state.Destination.OfferTerms();
@@ -407,13 +461,28 @@ namespace KingmakerFlight.Native
 
         private static bool Replaceable(UnitEntityData unit)
         {
-            if (vertical.TryGetValue(unit.UniqueId, out var rise) && !rise.Motion.CanRedirect) return false;
+            string why = ReplaceRefusal(unit);
+            if (why != null) LastNotReplaceable = unit.CharacterName + ": " + why;
+            return why == null;
+        }
+
+        /// <summary>Why the latest order could not be replaced (the lab).</summary>
+        internal static string LastNotReplaceable { get; private set; }
+
+        private static string ReplaceRefusal(UnitEntityData unit)
+        {
+            if (vertical.TryGetValue(unit.UniqueId, out var rise) && !rise.Motion.CanRedirect) return "a height change that cannot be redirected";
             var move = unit.Commands.Move;
             if (!legs.TryGetValue(unit.UniqueId, out var previous))
-                return move == null || move.IsFinished || (move.CreatedByPlayer && !unit.Commands.HasAiCommand());
-            return previous.Cancelled == null && previous.FlightSerial == FlightApi.FlightSerialOf(unit)
-                && ReferenceEquals(previous.Turn, CurrentTurn()) && previous.Mode == FlightInput.CurrentCombatMode()
-                && FlightPilot.PlayerDirected(unit) && (move == null || ReferenceEquals(move, previous.Move));
+                return move == null || move.IsFinished || (move.CreatedByPlayer && !unit.Commands.HasAiCommand()) ? null
+                    : "another move (" + move.GetType().Name + (move.CreatedByPlayer ? ", the player's" : "") + (unit.Commands.HasAiCommand() ? ", an AI command" : "") + ")";
+            if (previous.Cancelled != null) return "the order was cancelled: " + previous.Cancelled;
+            if (previous.FlightSerial != FlightApi.FlightSerialOf(unit)) return "another flight";
+            if (!ReferenceEquals(previous.Turn, CurrentTurn())) return "another turn";
+            if (previous.Mode != FlightInput.CurrentCombatMode()) return "another combat mode";
+            if (!FlightPilot.PlayerDirected(unit)) return "not directed by the player";
+            if (move != null && !ReferenceEquals(move, previous.Move)) return "the move under way is not the order's (" + move.GetType().Name + ")";
+            return null;
         }
 
         internal static float InterruptionDue(UnitEntityData unit)

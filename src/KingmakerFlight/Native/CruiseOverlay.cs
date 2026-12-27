@@ -19,7 +19,11 @@ namespace KingmakerFlight.Native
     {
         internal static void BeforeSimulation()
         {
-            foreach (Rig rig in rigs.Values) rig.Upper?.Restore();
+            foreach (Rig rig in rigs.Values)
+            {
+                rig.Upper?.Restore();
+                rig.Steady.Restore();
+            }
         }
 
         private static bool Acting(UnitEntityView view)

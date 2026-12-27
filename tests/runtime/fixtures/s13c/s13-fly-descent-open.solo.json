@@ -10451,35 +10451,11 @@
      "aimPauseClaimed": true,
      "paused": true,
      "heightAtPause": 4.0,
-     "probe": {
-      "active": true,
-      "target": 4.0,
-      "routeMetres": 2.99999976,
-      "sequence": "MoveOnly",
-      "costMetres": 0.0,
-      "allowed": false,
-      "label": "4.0 m · refused: the Fly spell has ended: the character is drifting down to the ground",
-      "capturing": true,
-      "ground": [
-       -11.4848013,
-       0.8065524,
-       1.76271081
-      ],
-      "routeState": "request=1 waiting=False problem=none pending=none callbacks=1 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
-     },
-     "label": "4.0 m · refused: the Fly spell has ended: the character is drifting down to the ground",
-     "capturedAtClick": true,
      "commit": {
+      "aimActive": false,
       "committed": 0,
-      "refused": 1,
-      "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the Fly spell has ended: the character is drifting down to the ground.",
-      "capturedAtClick": true,
-      "confirmFrame": 3451,
-      "pointerHeldOnClickFrames": true,
-      "ordersBefore": 0,
-      "moveOrders": 0
+      "message": "Flight Tester: the Fly spell has ended: the character is drifting down to the ground."
      },
-     "moveOrders": 0,
      "wingsAction": {
       "slotFound": "after placing again and reselecting",
       "slotsBefore": [],
@@ -10511,8 +10487,6 @@
      "heightWhilePaused": 4.0,
      "aimPauseUndo": "restored to the captured value",
      "committed": 0,
-     "ordersRefused": 1,
-     "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the Fly spell has ended: the character is drifting down to the ground.",
      "legsAfter": 0,
      "moved": 0.0,
      "rolled": 0,
@@ -10539,7 +10513,8 @@
       "spentSeconds": 0.0,
       "mode": "OutOfCombat",
       "text": "land ok"
-     }
+     },
+     "movesRefused": 1
     },
     "aimSpellOnly": {
      "cast": "Success",
@@ -10557,47 +10532,22 @@
      "aimPauseClaimed": true,
      "paused": true,
      "heightAtPause": 4.0,
-     "probe": {
-      "active": true,
-      "target": 4.0,
-      "routeMetres": 2.99999976,
-      "sequence": "MoveOnly",
-      "costMetres": 0.0,
-      "allowed": false,
-      "label": "4.0 m · refused: the Fly spell has ended: the character is drifting down to the ground",
-      "capturing": true,
-      "ground": [
-       -11.4848013,
-       0.8065524,
-       1.76271081
-      ],
-      "routeState": "request=1 waiting=False problem=none pending=none callbacks=2 discarded=0 | ABPath end node is the destination's (listed last: the destination's), last point 0.000 m from the destination node"
-     },
-     "label": "4.0 m · refused: the Fly spell has ended: the character is drifting down to the ground",
-     "capturedAtClick": true,
      "commit": {
+      "aimActive": false,
       "committed": 0,
-      "refused": 1,
-      "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the Fly spell has ended: the character is drifting down to the ground.",
-      "capturedAtClick": true,
-      "confirmFrame": 3746,
-      "pointerHeldOnClickFrames": true,
-      "ordersBefore": 0,
-      "moveOrders": 0
+      "message": "Flight Tester: the Fly spell has ended: the character is drifting down to the ground."
      },
-     "moveOrders": 0,
      "heightWhilePaused": 4.0,
      "aimPauseUndo": "restored to the captured value",
      "committed": 0,
-     "ordersRefused": 1,
-     "lastOrder": "Flight Tester|MoveOnly|Flight Tester: cannot fly there: the Fly spell has ended: the character is drifting down to the ground.",
      "legsAfter": 0,
      "moved": 0.0,
      "rolled": 0,
      "settlementsAdded": 0,
      "landed": true,
      "last": "Flight Tester|Expired|from 4.00|landed|game seconds 1.328|clock 1.329|frames 33|expected 1.312",
-     "walkAfter": 1.99446368
+     "walkAfter": 1.99446368,
+     "movesRefused": 1
     },
     "toolbarPress": {
      "wingsSlot": {

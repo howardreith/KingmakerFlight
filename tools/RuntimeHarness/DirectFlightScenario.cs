@@ -253,7 +253,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return clip.Record(0.5f);
             committed = product.AimOrdersCommitted;
             yield return NativeThreshold(input, a, walker, far, false, data);
-            yield return clip.Record(0.7f);
+            // Sprint 16 continuation (R9): the outbound leg is given game time to clear the flyer's own 0.5 m column before
+            // the return click (a fixed real-time wait left 0.5 game-s under the recorder's frame cost, so the return
+            // landed in the column and was refused as "where the character is").
+            yield return clip.Record(4f, 3, () => (a.Position - home).To2D().magnitude >= 1.5f);
             data["outbound"] = (a.Position - home).To2D().magnitude;
             data["legAtReversal"] = product.AimLegCount;
             data["below"]["orders"] = product.AimOrdersCommitted - committed;
@@ -263,7 +266,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(2);
             if (!input.MouseWasCaptured)
                 Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, home, 0, false, false);
-            yield return clip.Record(2.5f);
+            yield return clip.Record(8f, 3, () => product.AimLegCount == 0 && !product.AimCommitPending && ReachedStep(a, .5f)
+                && (a.Position - home).To2D().magnitude < .4f);
+            yield return Frames(4);
             data["arrivedBeforeVertical"] = ReachedStep(a, .5f) && product.AimLegCount == 0;
             data["returnMiss"] = (a.Position - home).To2D().magnitude;
             data["orders"] = product.AimOrdersCommitted - committed;
@@ -402,6 +407,16 @@ namespace KingmakerFlight.RuntimeHarness
             row["marks"] = product.AimOrderMarkersShown - marks;
             var live = product.AimOrderMarkerLive;
             if (live?.Length == 17) row["lines"] = new JArray(live);
+            // Since Sprint 16 (C1) the confirmation is the game's own four-part indicator at the aerial endpoint.
+            var clover = (float[])product.Optional("OrderCloverLive");
+            if (clover != null)
+            {
+                row["clover"] = new JArray(clover);
+                // The floor under the indicator itself (the game's formation helper places the move's target, which on a
+                // slope is not at the clicked point's height).
+                var over = new Vector3(clover[2], clover[3] + 1f, clover[4]);
+                row["cloverGround"] = Physics.Raycast(over, Vector3.down, out RaycastHit under, 4f, NativeProbe.GroundMask) ? under.point.y : far.y;
+            }
             row["orders"] = product.AimOrdersCommitted - orders;
             row["searches"] = product.AimRouteRequests - requests;
             for (float end = Time.realtimeSinceStartup + 2f; Time.realtimeSinceStartup < end && (unit.Position - home).To2D().magnitude < 1.7f;)
