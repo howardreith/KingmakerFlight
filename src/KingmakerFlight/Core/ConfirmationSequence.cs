@@ -49,23 +49,22 @@ namespace KingmakerFlight.Core
     /// <summary>What a decided confirmation does in the game: each effect happens at most once per press.</summary>
     public interface IOrderEffects
     {
-        void Cancel(string problem);
+        void Cancel(AimQuote quote, string problem);
 
-        void Refuse(string problem);
+        void Refuse(AimQuote quote, string problem);
 
         /// <summary>The order's one Fly check; false when it failed or could not be made (nothing is then carried out).</summary>
-        bool Roll();
+        bool Roll(AimQuote quote);
 
         /// <summary>The order given: its movement is then charged as it is flown.</summary>
-        void Dispatch();
+        void Dispatch(AimQuote quote);
     }
 
     /// <summary>
-    /// The confirmation's sequence after the press, shared by the mouse and the pad (Codex rounds 2 to 9, R2-F7): the wait for
+    /// The confirmation's sequence after the press, shared by the mouse and the pad (Codex rounds 2 to 10, R2-F7): the wait for
     /// the route under the window (asked once, resumed after a pause, expired after <see cref="ConfirmationWindow.Seconds"/>
     /// unless its answer came in time), then one decision on the answer, which cancels, refuses or rolls and dispatches. Both
-    /// adapters call these two steps with their game side; the tests call them with a controlled clock, a route agent whose
-    /// callback is scheduled, and counted effects.
+    /// devices reach these two steps through <see cref="AimConfirmation{TRoute,TPoint}"/>, which the game and the tests drive.
     /// </summary>
     public static class ConfirmationSequence
     {
@@ -97,21 +96,21 @@ namespace KingmakerFlight.Core
         /// can no longer act refuses; otherwise the order's check is rolled (when it has one) and, unless it fails, the order is
         /// dispatched.
         /// </summary>
-        public static PressOutcome Decide(bool answerAllowed, string problem, bool canAct, bool rolls, IOrderEffects effects)
+        public static PressOutcome Decide(AimQuote answer, string problem, bool canAct, IOrderEffects effects)
         {
-            PressOutcome outcome = PressFlow.Decide(false, answerAllowed, problem);
+            PressOutcome outcome = PressFlow.Decide(false, answer.Allowed, problem);
             if (outcome == PressOutcome.Cancelled)
             {
-                effects.Cancel(problem);
+                effects.Cancel(answer, problem);
                 return outcome;
             }
             if (outcome != PressOutcome.Commit || !canAct)
             {
-                effects.Refuse(problem);
+                effects.Refuse(answer, problem);
                 return outcome == PressOutcome.Commit ? PressOutcome.Refused : outcome;
             }
-            if (rolls && !effects.Roll()) return PressOutcome.Refused;
-            effects.Dispatch();
+            if (answer.Pilot?.CheckDc != null && !effects.Roll(answer)) return PressOutcome.Refused;
+            effects.Dispatch(answer);
             return PressOutcome.Commit;
         }
     }

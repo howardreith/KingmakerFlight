@@ -191,17 +191,6 @@ namespace KingmakerFlight.Native
             if (ended && (state.Unit.Position - state.ShownFrom).To2D().magnitude <= .1f) state.ApprovedOwner = null;
         }
 
-        private static string ApprovalProblem(AimState state, AimQuote quote, float? height)
-        {
-            var approval = state.Approval.Value;
-            if (state.Destination == null) return approval.Refusal(quote, height, state.HeightInstructed);
-            bool advancing = Continuing(state);
-            if (!advancing && (state.ApprovedOwner != null ||
-                (state.VerticalOnly && (state.Unit.Position - state.ShownFrom).To2D().magnitude > .05f)))
-                return AimApproval.OrderChanged;
-            return approval.RedirectRefusal(quote, height, state.HeightInstructed, advancing, !state.Destination.Explicit);
-        }
-
         private static bool SameApprovedPath(AimState state)
         {
             if (!Continuing(state))
