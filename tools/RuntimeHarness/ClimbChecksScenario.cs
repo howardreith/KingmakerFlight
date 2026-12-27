@@ -1,0 +1,387 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UI.SettingsUI;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 18 (A), `s18-climb-checks-open`: the same Fly checks for a climb by key as for an aimed climb, in both combat
+    /// modes. Two Wings flyers, the pilot on, destination controls off, the harness's die fixed for Flight's own checks only
+    /// (other d20s are the game's). Cells:
+    /// <list type="bullet">
+    /// <item>exploration: a climb key climbs at once (no check, unchanged);</item>
+    /// <item>realtime offer: during real-time combat, with A flying an old level course, the first Page Up shows the DC 20
+    /// climb, its chance, what a failure does and how to confirm, and changes nothing (no roll, the same height, the course
+    /// still moving);</item>
+    /// <item>realtime success: a second press within 5 s rolls once (a 20) and makes one timed climb;</item>
+    /// <item>two selected: one press offers both flyers their own climb, the next confirms each once;</item>
+    /// <item>realtime failure: with a 1 the climb is not made, one combat log line, and a further press is refused without a
+    /// roll; B (second flyer) still climbs;</item>
+    /// <item>lock to turn-based: A's real-time failure still refuses the key and the aimed climb on A's next turn-based turn,
+    /// a descent (another maneuver) is allowed, and once that turn ends the first retry rolls and climbs;</item>
+    /// <item>lock to real time: a turn-based failure refuses the key and the aimed climb right after switching to real time,
+    /// survives 8 s of pause with no round counted, and the first retry after the round completes rolls and climbs.</item>
+    /// </list>
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator ClimbChecks(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "climb-checks", ["record"] = record });
+            SettingsEntityBool turnBased = SettingsRoot.Instance.EnableTurnBasedMode;
+            bool turnBasedBefore = turnBased.CurrentValue;
+            bool initialDestinations = product.DestinationControls;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("climbChecks", () =>
+            {
+                Game.Instance.IsPaused = false;
+                AimInjector.Destination = null;
+                LandIfHeld(a, b);
+                product.SetPilot(false);
+                product.SetDestinationControls(initialDestinations);
+                turnBased.CurrentValue = turnBasedBefore;
+            }));
+            if (turnBasedBefore) turnBased.CurrentValue = false;
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            ForcedDice.Only = ForcedDice.FlightChecksOnly;
+            ForcedDice.Always = 20;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
+            ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
+            ActivatableAbility wingsB = GrantWingsAbility(b, DiagnoseWings[0][2], "B");
+            if (wingsB != null && !wingsB.IsOn) wingsB.IsOn = true;
+            var armour = new JObject();
+            record["unarmoured"] = armour;
+            var armourB = new JObject();
+            record["unarmouredB"] = armourB;
+            Unarmour(a, armour);
+            Unarmour(b, armourB);
+            yield return Seconds(1f);
+            record["pilotSwitch"] = product.SetPilot(true);
+            product.SetDestinationControls(false);
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            Focus(a);
+            yield return Seconds(.5f);
+
+            // 0 · Exploration: a climb key with the pilot on climbs at once (no offer, no roll).
+            var explore = new JObject();
+            record["exploration"] = explore;
+            Outcome(a, "ascend", explore, "takeoff");
+            yield return Seconds(1.5f);
+            int[] e0 = product.PilotCheckCounts;
+            float? eh0 = product.OwnedAltitude(a);
+            CommandOutcome eClimb = Outcome(a, "ascend", explore, "climb");
+            yield return Seconds(1.5f);
+            explore["rolled"] = product.PilotCheckCounts[0] - e0[0];
+            explore["before"] = eh0;
+            explore["after"] = product.OwnedAltitude(a);
+            Check("climb checks exploration: out of combat a climb key with the pilot on climbs at once, with no offer and no roll",
+                eh0.HasValue && eClimb != null && eClimb.Accepted && (int)explore["rolled"] == 0 && (product.OwnedAltitude(a) ?? 0f) > eh0.Value + .9f, explore);
+            Select(b);
+            Game.Instance.UI.SelectionManager.UnselectUnit(a);
+            Outcome(b, "ascend", explore, "takeoffB");
+            yield return Seconds(1.5f);
+            Outcome(b, "ascend", explore, "climbB");
+            yield return Seconds(1.5f);
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+
+            Vector3 home = GroundOf(a);
+            Vector3 forward = AwayFromCamera(a);
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + forward * 12f);
+            const string setupName = "climb checks setup: two airborne Wings flyers, the pilot on, destination controls off, Flight's die fixed, real-time combat against an acting enemy";
+            if (enemy == null || !(bool)record["diceInstalled"] || !product.OwnedAltitude(a).HasValue || !product.OwnedAltitude(b).HasValue)
+            {
+                Check(setupName, false, record);
+                yield break;
+            }
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            RaiseHitPoints(b);
+            StartCombat(enemy, a);
+            yield return SecondsRealtime(2f);
+            Game.Instance.IsPaused = false;
+            yield return Seconds(1f);
+            record["modifierA"] = armour["flyModifierTotal"];
+            record["modifierB"] = armourB["flyModifierTotal"];
+            int? modA = (int?)armour["flyModifierTotal"], modB = (int?)armourB["flyModifierTotal"];
+            bool ready = Game.Instance.Player.IsInCombat && !TurnBasedReady() && modA.HasValue && modA.Value >= 0 && modA.Value <= 8 && modB.HasValue && modB.Value >= 0 && modB.Value <= 8;
+            Check(setupName + ", Fly modifiers 0 to +8", ready, record);
+            if (!ready) yield break;
+
+            // 1 · Real time: an old level course, then Page Up while it flies.
+            var offer = new JObject();
+            record["offer"] = offer;
+            yield return DestinationAim(a, home - forward * 9f, 0f, offer, "course");
+            yield return DestinationCommit(home - forward * 9f, offer, "courseCommit");
+            yield return Seconds(.4f);
+            Vector3 movingFrom = GroundOf(a);
+            int legsBefore = product.AimLegCount;
+            int[] c0 = product.PilotCheckCounts;
+            float h0 = product.OwnedAltitude(a) ?? -1f;
+            CommandOutcome first = Outcome(a, "ascend", offer, "firstPress");
+            yield return Seconds(.4f);
+            offer["legsBefore"] = legsBefore;
+            offer["legsAfter"] = product.AimLegCount;
+            offer["movedAfterPress"] = (GroundOf(a) - movingFrom).To2D().magnitude;
+            offer["rolled"] = product.PilotCheckCounts[0] - c0[0];
+            offer["heightAfter"] = product.OwnedAltitude(a);
+            offer["message"] = first?.Refusal ?? first?.Text;
+            string firstText = first?.Refusal ?? "";
+            Check("climb checks realtime offer: the first climb key in real-time combat shows the DC 20 climb, its chance, what a failure does and how to confirm, and changes nothing (no roll, the same height, the old course still flying)",
+                first != null && !first.Accepted && firstText.Contains("DC 20") && firstText.Contains("% to succeed") && firstText.Contains("Press again") && firstText.Contains("blocked")
+                && (int)offer["rolled"] == 0 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - h0) < .005f && legsBefore == 1 && product.AimLegCount == 1 && (float)offer["movedAfterPress"] > .3f, offer);
+
+            // 2 · The second press within 5 s: one roll (a 20) and one timed climb.
+            var success = new JObject();
+            record["success"] = success;
+            float s0 = product.OwnedAltitude(a) ?? -1f;
+            ForcedDice.Queue(20);
+            bool handled = product.KeyCommand("ascend");
+            yield return null;
+            float early = product.OwnedAltitude(a) ?? -1f;
+            yield return Seconds(2.5f);
+            int[] c1 = product.PilotCheckCounts;
+            success["keyHandled"] = handled;
+            success["rolled"] = c1[0] - c0[0];
+            success["confirmations"] = c1[2] - c0[2];
+            success["heightNextFrame"] = early;
+            success["heightAfter"] = product.OwnedAltitude(a);
+            success["from"] = s0;
+            success["lastCheck"] = product.PilotLastCheck;
+            success["message"] = product.PlayerMessage;
+            Check("climb checks realtime success: a second press within 5 s rolls once (a 20) and makes one climb on game time (not at once)",
+                c1[0] - c0[0] == 1 && c1[2] - c0[2] == 1 && early < s0 + .5f && (product.OwnedAltitude(a) ?? 0f) > s0 + .9f && (product.PilotLastCheck ?? "").Contains("d20 20 "), success);
+
+            // 3 · Two selected flyers: one press offers each its own climb, the next confirms each once (a single kept offer
+            // let the second flyer's overwrite the first's).
+            var both = new JObject();
+            record["twoSelected"] = both;
+            yield return HoldAt(a, 1.6f, both);
+            Select(b);
+            Game.Instance.UI.SelectionManager.UnselectUnit(a);
+            yield return HoldAt(b, 1.6f, both);
+            Select(a);
+            Game.Instance.UI.SelectionManager.SelectUnit(b.View, false, true, false);
+            yield return Frames(3);
+            both["selected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Count;
+            int[] t0 = product.PilotCheckCounts;
+            float ta = product.OwnedAltitude(a) ?? -1f, tb = product.OwnedAltitude(b) ?? -1f;
+            product.KeyCommand("ascend");
+            yield return Seconds(.3f);
+            int[] t1 = product.PilotCheckCounts;
+            both["firstMessage"] = product.PlayerMessage;
+            both["heightAfterFirstA"] = product.OwnedAltitude(a);
+            both["heightAfterFirstB"] = product.OwnedAltitude(b);
+            ForcedDice.Queue(20, 20);
+            product.KeyCommand("ascend");
+            yield return Seconds(2.5f);
+            int[] t2 = product.PilotCheckCounts;
+            both["fromA"] = ta;
+            both["fromB"] = tb;
+            both["firstRolled"] = t1[0] - t0[0];
+            both["secondRolled"] = t2[0] - t1[0];
+            both["secondConfirmations"] = t2[2] - t1[2];
+            both["heightA"] = product.OwnedAltitude(a);
+            both["heightB"] = product.OwnedAltitude(b);
+            both["message"] = product.PlayerMessage;
+            Check("climb checks two selected: with both flyers selected the first press offers each its own climb and changes nothing; the second confirms each flyer's own offer once (two rolls) and both climb",
+                (int)both["selected"] == 2 && t1[0] == t0[0] && Math.Abs((float)both["heightAfterFirstA"] - ta) < .005f && Math.Abs((float)both["heightAfterFirstB"] - tb) < .005f
+                && t2[0] - t1[0] == 2 && t2[2] - t1[2] == 2 && (product.OwnedAltitude(a) ?? 0f) > ta + .9f && (product.OwnedAltitude(b) ?? 0f) > tb + .9f, both);
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+
+            // 4 · A failure: a 1, no climb, one log line, a further press refused without a roll; B still climbs.
+            var failure = new JObject();
+            record["failure"] = failure;
+            yield return HoldAt(a, 1.6f, failure);
+            int logBefore = CombatLines().Length;
+            float f0 = product.OwnedAltitude(a) ?? -1f;
+            Outcome(a, "ascend", failure, "offer");
+            yield return Seconds(.2f);
+            int[] c2 = product.PilotCheckCounts;
+            ForcedDice.Queue(1);
+            product.KeyCommand("ascend");
+            yield return Seconds(1f);
+            int[] c3 = product.PilotCheckCounts;
+            string[] newLines = CombatLines().Skip(logBefore).ToArray();
+            CommandOutcome again = Outcome(a, "ascend", failure, "again");
+            yield return Seconds(.2f);
+            int[] c4 = product.PilotCheckCounts;
+            failure["rolled"] = c3[0] - c2[0];
+            failure["failed"] = c3[1] - c2[1];
+            failure["heightAfter"] = product.OwnedAltitude(a);
+            failure["from"] = f0;
+            failure["logLines"] = new JArray(newLines.Cast<object>().ToArray());
+            failure["againRolled"] = c4[0] - c3[0];
+            failure["againRefusal"] = again?.Refusal;
+            failure["message"] = product.PlayerMessage;
+            Check("climb checks realtime failure: with a 1 the climb is not made, one combat log line says so, and a further climb key is refused without a roll",
+                c3[0] - c2[0] == 1 && c3[1] - c2[1] == 1 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - f0) < .005f
+                && newLines.Count(l => l.Contains("vertical climb")) == 1 && again != null && !again.Accepted && (again.Refusal ?? "").Contains("a failed steep climb cannot be tried again") && c4[0] == c3[0], failure);
+
+            var control = new JObject();
+            record["secondFlyer"] = control;
+            Select(b);
+            Game.Instance.UI.SelectionManager.UnselectUnit(a);
+            yield return HoldAt(b, 1.6f, control);
+            yield return Frames(3);
+            float b0 = product.OwnedAltitude(b) ?? -1f;
+            int[] d0 = product.PilotCheckCounts;
+            CommandOutcome bOffer = Outcome(b, "ascend", control, "offer");
+            ForcedDice.Queue(20);
+            product.KeyCommand("ascend");
+            yield return Seconds(2.5f);
+            control["rolled"] = product.PilotCheckCounts[0] - d0[0];
+            control["from"] = b0;
+            control["heightAfter"] = product.OwnedAltitude(b);
+            Check("climb checks second flyer: while A is locked out, B's climb key is offered and confirmed with one roll, and B climbs",
+                bOffer != null && !bOffer.Accepted && (int)control["rolled"] == 1 && (product.OwnedAltitude(b) ?? 0f) > b0 + .9f, control);
+
+            // 5 · The real-time failure carried into turn-based combat.
+            var toTurn = new JObject();
+            record["lockToTurnBased"] = toTurn;
+            turnBased.CurrentValue = true;
+            var wait = new JArray();
+            toTurn["wait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            yield return FlyerTurn(a, null, t => turn = t);
+            toTurn["ownTurn"] = turn?.Unit == a;
+            if (turn?.Unit != a) { Check("climb checks lock to turn-based: A's turn-based turn after its real-time failure", false, toTurn); yield break; }
+            Select(a);
+            yield return Seconds(.5f);
+            SetRemainingMetres(a, turn, 9f);
+            long flightA = product.FlightSerialOf(a);
+            int[] l0 = product.PilotCheckCounts;
+            CommandOutcome lockedKey = Outcome(a, "ascend", toTurn, "key");
+            var aimed = new JObject();
+            toTurn["aimed"] = aimed;
+            yield return DestinationAim(a, GroundOf(a), 1f, aimed, "preview");
+            yield return DestinationCommit(GroundOf(a), aimed);
+            int[] l1 = product.PilotCheckCounts;
+            CommandOutcome other = Outcome(a, "descend", toTurn, "descent");
+            yield return Seconds(1.5f);
+            toTurn["rolled"] = l1[0] - l0[0];
+            toTurn["descended"] = other?.Accepted;
+            toTurn["flight"] = flightA;
+            yield return EndTurn(turn);
+            TurnController next = null;
+            yield return FlyerTurn(a, turn, t => next = t);
+            toTurn["nextTurn"] = next?.Unit == a && !ReferenceEquals(next, turn);
+            bool retried = false;
+            if (next?.Unit == a)
+            {
+                Select(a);
+                yield return Seconds(.5f);
+                SetRemainingMetres(a, next, 9f);
+                float r0 = product.OwnedAltitude(a) ?? -1f;
+                int[] l2 = product.PilotCheckCounts;
+                CommandOutcome retryOffer = Outcome(a, "ascend", toTurn, "retryOffer");
+                ForcedDice.Queue(20);
+                product.KeyCommand("ascend");
+                yield return Seconds(2f);
+                toTurn["retryRolled"] = product.PilotCheckCounts[0] - l2[0];
+                toTurn["retryFrom"] = r0;
+                toTurn["retryHeight"] = product.OwnedAltitude(a);
+                toTurn["retryFlight"] = product.FlightSerialOf(a);
+                retried = retryOffer != null && !retryOffer.Accepted && product.PilotCheckCounts[0] - l2[0] == 1 && (product.OwnedAltitude(a) ?? 0f) > r0 + .9f && product.FlightSerialOf(a) == flightA;
+            }
+            string aimedLabel = (string)aimed["preview"]?["label"] ?? "";
+            Check("climb checks lock to turn-based: after A failed a climb in real time, on its next turn-based turn the climb key and the aimed climb are refused with no roll, a descent is allowed, and after that turn ends the first retry (same flight) rolls once and climbs",
+                lockedKey != null && !lockedKey.Accepted && (lockedKey.Refusal ?? "").Contains("a failed steep climb") && aimedLabel.Contains("a failed steep climb")
+                && (int?)aimed["commit"]?["committed"] == 0 && l1[0] == l0[0] && other != null && other.Accepted && retried, toTurn);
+
+            // 6 · A turn-based failure carried into real time: refused at once, through 8 s of pause, until the round completes.
+            var toReal = new JObject();
+            record["lockToRealTime"] = toReal;
+            if (next?.Unit == a)
+            {
+                yield return HoldAt(a, 1.6f, toReal, next);
+                SetRemainingMetres(a, next, 9f);
+                int[] m0 = product.PilotCheckCounts;
+                Outcome(a, "ascend", toReal, "offer");
+                ForcedDice.Queue(1);
+                product.KeyCommand("ascend");
+                yield return Seconds(.5f);
+                int[] m1 = product.PilotCheckCounts;
+                toReal["failRolled"] = m1[0] - m0[0];
+                toReal["failFailed"] = m1[1] - m0[1];
+                turnBased.CurrentValue = false;
+                for (float w = 0f; w < 10f && TurnBasedReady(); w += .1f) yield return SecondsRealtime(.1f);
+                Game.Instance.IsPaused = false;
+                yield return Frames(3);
+                toReal["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+                CommandOutcome rtKey = Outcome(a, "ascend", toReal, "key");
+                var rtAimed = new JObject();
+                toReal["aimed"] = rtAimed;
+                yield return DestinationAim(a, GroundOf(a), 1f, rtAimed, "preview");
+                yield return DestinationCommit(GroundOf(a), rtAimed);
+                int roundsBefore = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
+                Game.Instance.IsPaused = true;
+                yield return SecondsRealtime(8f);
+                int roundsPaused = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - roundsBefore;
+                Game.Instance.IsPaused = false;
+                CommandOutcome afterPause = Outcome(a, "ascend", toReal, "afterPause");
+                int[] m2 = product.PilotCheckCounts;
+                toReal["roundsWhilePaused"] = roundsPaused;
+                toReal["rolledWhileLocked"] = m2[0] - m1[0];
+                double gameStart = Game.Instance.TimeController.GameTime.TotalSeconds;
+                for (float w = 0f; w < 30f && ((int?)product.Optional("PilotRealTimeRounds") ?? 0) == roundsBefore; w += .1f)
+                {
+                    Game.Instance.IsPaused = false;
+                    yield return SecondsRealtime(.1f);
+                }
+                toReal["roundCompleted"] = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) > roundsBefore;
+                toReal["gameSecondsToRound"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameStart;
+                yield return Frames(3);
+                float q0 = product.OwnedAltitude(a) ?? -1f;
+                int[] m3 = product.PilotCheckCounts;
+                CommandOutcome retry = Outcome(a, "ascend", toReal, "retryOffer");
+                ForcedDice.Queue(20);
+                product.KeyCommand("ascend");
+                yield return Seconds(2.5f);
+                toReal["retryRolled"] = product.PilotCheckCounts[0] - m3[0];
+                toReal["retryFrom"] = q0;
+                toReal["retryHeight"] = product.OwnedAltitude(a);
+                toReal["retryFlight"] = product.FlightSerialOf(a);
+                string rtLabel = (string)rtAimed["preview"]?["label"] ?? "";
+                Check("climb checks lock to real time: after A failed a climb on its turn-based turn, in real time the climb key and the aimed climb are refused with no roll, 8 s of pause count no round and keep the lock, and after A's round completes the first retry (same flight) rolls once and climbs",
+                    m1[0] - m0[0] == 1 && m1[1] - m0[1] == 1 && (bool)toReal["realTime"] && rtKey != null && !rtKey.Accepted && (rtKey.Refusal ?? "").Contains("a failed steep climb")
+                    && rtLabel.Contains("a failed steep climb") && (int?)rtAimed["commit"]?["committed"] == 0 && roundsPaused == 0 && afterPause != null && !afterPause.Accepted
+                    && (afterPause.Refusal ?? "").Contains("a failed steep climb") && m2[0] == m1[0] && (bool)toReal["roundCompleted"]
+                    && retry != null && !retry.Accepted && (int)toReal["retryRolled"] == 1 && (product.OwnedAltitude(a) ?? 0f) > q0 + .9f && product.FlightSerialOf(a) == flightA, toReal);
+            }
+            else Check("climb checks lock to real time: A's turn-based turn to fail on", false, toReal);
+            record["combatLog"] = new JArray(CombatLines().Cast<object>().ToArray());
+            record["forced"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
+        }
+
+        private string[] CombatLines() => (string[])product.Optional("CombatLogRecent") ?? new string[0];
+
+        // Brings the flyer to a height by key (descents need no check), so a later climb has room.
+        private IEnumerator HoldAt(UnitEntityData unit, float height, JObject into, TurnController turn = null)
+        {
+            for (int i = 0; i < 6 && (product.OwnedAltitude(unit) ?? 0f) > height + .05f; i++)
+            {
+                if (turn != null) SetRemainingMetres(unit, turn, 9f);
+                Outcome(unit, "descend");
+                yield return Seconds(1.2f);
+            }
+            into["heldAt"] = product.OwnedAltitude(unit);
+        }
+    }
+}
