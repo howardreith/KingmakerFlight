@@ -4029,7 +4029,8 @@ function Get-FlightCommittedField([string] $Committed, [string] $Name) {
 }
 
 # Codex R2 (R1-F11): the hold in the product's ordered handoff events ("seq|frame|unit|timeMoved|remaining|what") for one unit.
-# The hold starts at the first event that shows the review holding the move or a pending confirmation (or, with -AnyStart, at
+# The hold starts at the first event that shows the review holding the move (the first click's own route search is pending
+# without a hold, and the outbound goes on meanwhile; with -AnyStart, at
 # the first event), and ends at the first later event matching $Decision. Still: no tick in between moved the flyer more
 # than 1 mm from where the hold began, and the turn's movement and balance never changed. ResumedBy: the command of the first
 # tick after the decision that moved the flyer more than 5 mm. Null when no hold or decision is traced.
@@ -4046,7 +4047,7 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
     }
     $start = -1
     for ($i = 0; $i -lt $rows.Count; $i++) {
-        if ($AnyStart -or $rows[$i][5] -match '^held ' -or $rows[$i][5] -match ' review=1' -or $rows[$i][5] -match ' pending=1') { $start = $i; break }
+        if ($AnyStart -or $rows[$i][5] -match '^held ' -or $rows[$i][5] -match ' review=1') { $start = $i; break }
     }
     if ($start -lt 0) { return $null }
     $end = -1
@@ -4054,6 +4055,8 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
     if ($end -lt 0) { return $null }
     $origin = $null
     for ($i = $(if ($AnyStart) { $end } else { $start }); $i -ge 0 -and $null -eq $origin; $i--) { $origin = At $rows[$i][5] }
+    # After a commit with nothing traced before it: where the first tick after it began.
+    for ($i = $end + 1; $AnyStart -and $i -lt $rows.Count -and $null -eq $origin; $i++) { if ($rows[$i][5] -match '^tick-begin ') { $origin = At $rows[$i][5] } }
     if ($null -eq $origin) { return $null }
     $still = $true
     for ($i = $start; $i -le $end; $i++) {
@@ -4066,7 +4069,7 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
         $here = At $rows[$i][5]
         if ($rows[$i][5] -match '^tick-end cmd=(\S+)' -and $null -ne $here -and [math]::Sqrt([math]::Pow($here[0] - $origin[0], 2) + [math]::Pow($here[1] - $origin[1], 2)) -gt .005) { $resumedBy = $Matches[1] }
     }
-    return [pscustomobject]@{ Still = $still; ResumedBy = $resumedBy; Start = $start; End = $end }
+    return [pscustomobject]@{ Still = $still; ResumedBy = $resumedBy; Start = $start; End = $end; Decision = $rows[$end][5] }
 }
 
 function Get-DirectMovementProblems([string] $Scenario, $Record) {
@@ -4447,7 +4450,19 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     # (no other command ever runs), and an in-time one moves under the new order.
                     $frames = Get-SpellArray $r 'handoffFrames'
                     if ($null -eq $frames -or $frames.Count -lt 3) { throw "native outbound $name handoff frames missing" }
-                    $pendingRows = @($frames | Where-Object { $_[8] -eq $true })
+                    # Codex R2 (R1-F11): the hold runs from the first frame the review holds the outbound (column 9; records
+                    # before it: the first confirming-click frame still pending) to the last frame held or pending after it. The
+                    # first click's own route search is pending without a hold, and the outbound goes on meanwhile.
+                    $holdStart = -1
+                    for ($k = 0; $k -lt $frames.Count -and $holdStart -lt 0; $k++) {
+                        if (($frames[$k].Count -ge 10 -and $frames[$k][9] -eq $true) -or ($frames[$k].Count -lt 10 -and $frames[$k][1] -cne 'review' -and $frames[$k][8] -eq $true)) { $holdStart = $k }
+                    }
+                    $pendingRows = @()
+                    if ($holdStart -ge 0) {
+                        $holdEnd = $holdStart
+                        for ($k = $holdStart; $k -lt $frames.Count; $k++) { if ($frames[$k][8] -eq $true -or ($frames[$k].Count -ge 10 -and $frames[$k][9] -eq $true)) { $holdEnd = $k } }
+                        $pendingRows = @($frames[$holdStart..$holdEnd])
+                    }
                     if ($pendingRows.Count -lt 2) { throw "native outbound $name never pending" }
                     # Codex R2 (R1-F11): the product's own events, in order, from before the first click. From the first event that
                     # shows the review's hold or the pending confirmation to the decision (expiry or cancellation for a late or
@@ -4455,16 +4470,17 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     # balance stay as they were; the first tick that moves it after the decision is the outbound's (expired) or the
                     # committed order's (in time).
                     $outboundId = [string](Get-RawProperty $r 'outboundCommand')
-                    $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ([string](Get-RawProperty $r 'committed')) 'move' }
                     $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^(expired|cancelled)' } else { '^commit ' })
                     if ($null -eq $hold) { throw "native outbound $name hold or decision not traced" }
+                    # The in-time click's order is the one its own commit event names (that event ends the hold).
+                    $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ($hold.Decision -replace '^commit ', '') 'move' }
                     if (-not $hold.Still) { throw "native outbound $name moved or was charged during its hold (events)" }
                     if (-not $outboundId -or -not $committedMove -or $hold.ResumedBy -cne $committedMove) { throw "native outbound $name resumed under another command (events)" }
                     for ($k = 1; $k -lt $pendingRows.Count; $k++) {
                         if ([math]::Abs([double]$pendingRows[$k][2] - [double]$pendingRows[0][2]) -gt .001 -or
                             [math]::Abs([double]$pendingRows[$k][4] - [double]$pendingRows[0][4]) -gt .001) { throw "native outbound $name moved or was charged while held" }
                     }
-                    $lastPending = [array]::IndexOf($frames, $pendingRows[-1])
+                    $lastPending = $holdEnd
                     $resumed = $null
                     for ($k = $lastPending + 1; $k -lt $frames.Count; $k++) {
                         if ([math]::Abs([double]$frames[$k][2] - [double]$pendingRows[-1][2]) -gt .005) { $resumed = $frames[$k]; break }
@@ -4523,13 +4539,19 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             # speed); the recorded allowance must be that value.
             # Codex R2 (R1-F9): the approval is the committed order's own record (its unit, its approved speed, the move it
             # launched), not a live reading; the move must be the one the flyer's first ticks after the commit run.
-            $committed = [string](Get-RawProperty $back 'committed')
+            # The commit event the product wrote at the approval, in order (the record's own reading can be a frame early).
+            # The last commit is the accepted return (a first click can commit an order of its own before the review).
+            $backEvents = Get-SpellArray $back 'handoffEvents'
+            if ($null -eq $backEvents) { $backEvents = @() }
+            $lastCommit = -1
+            for ($k = 0; $k -lt $backEvents.Count; $k++) { if (([string]$backEvents[$k]) -match '\|commit ') { $lastCommit = $k } }
+            $approval = if ($lastCommit -lt 0) { $null } else { Get-FlightHandoffHold @($backEvents[$lastCommit..($backEvents.Count - 1)]) ([string](Get-RawProperty $back 'unitId')) '^commit ' -AnyStart }
+            $committed = if ($null -eq $approval) { $null } else { $approval.Decision -replace '^commit ', '' }
             $approvedSpeed = 0.0
             if (-not $committed -or -not [double]::TryParse((Get-FlightCommittedField $committed 'speed'), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $approvedSpeed) -or
                 [double]::IsNaN($approvedSpeed) -or [double]::IsInfinity($approvedSpeed) -or $approvedSpeed -le 0) { throw 'combat reversal approved speed missing' }
             if ((Get-FlightCommittedField $committed 'unit') -cne [string](Get-RawProperty $back 'unitId')) { throw 'combat reversal approval is another unit''s' }
-            $moveAfter = Get-FlightHandoffHold (Get-SpellArray $back 'handoffEvents') ([string](Get-RawProperty $back 'unitId')) '^commit ' -AnyStart
-            if ($null -eq $moveAfter -or $moveAfter.ResumedBy -cne (Get-FlightCommittedField $committed 'move')) { throw 'combat reversal moved under another order than the approved one' }
+            if ($approval.ResumedBy -cne (Get-FlightCommittedField $committed 'move')) { throw 'combat reversal moved under another order than the approved one' }
             $speed = Read-FlightNumber $back 'speed'
             $observedSpeed = Read-FlightNumber $back 'observedSpeed'
             if ([math]::Abs($speed - $approvedSpeed) -gt .001 -or [math]::Abs((Read-FlightNumber $back 'orderSpeed') - $approvedSpeed) -gt .001 -or

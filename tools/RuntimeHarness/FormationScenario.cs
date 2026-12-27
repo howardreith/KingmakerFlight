@@ -248,7 +248,9 @@ namespace KingmakerFlight.RuntimeHarness
             selection.SelectUnit(spell.View, false, true, false);
             selection.SelectUnit(walker.View, false, true, false);
             yield return Seconds(.5f);
-            var point = Node(home - side * 6f);
+            // Codex R2: the side the side cells and replace one keep clear of the area's dialogue trigger (s18-r2a: from the
+            // other side, with destination controls on, the group crossed it and the cutscene interrupted all three).
+            var point = Node(home + side * 6f);
             var expected = ExpectedFormation(group, point);
             int orders = product.AimOrdersCommitted;
             FormationProbe.Events.Clear();
@@ -293,7 +295,10 @@ namespace KingmakerFlight.RuntimeHarness
                 && wingsMoved < .3f && misses[0] > 1f && misses[1] < .5f && misses[2] < .5f && (int)cell["ordersBeforeStop"] >= 1
                 && product.AimOrdersCommitted - ordersAtStop == 0 && product.AimLegCount == 0 && Math.Abs(wings.FlyHeight - h) < .02f
                 && (int?)cell["formationMarkers"] == 0 && !(bool)cell["markerShown"] && (string)cell["selectedAfter"] == walker.CharacterName;
-            Check("formation stop one: [destinations " + (destinations ? "on" : "off") + "] Stop on the Wings flyer alone, travelling on the group's order, leaves it where it stopped (no stale order returns for 3 s after the others arrive), the others reach their own slots, and no marker or clover is left", ok, cell);
+            bool cutscene = FormationProbe.Events.Any(e => e.Contains("cutscene lock True"));
+            cell["cutsceneDuring"] = cutscene;
+            CheckWhen(!cutscene, "no cutscene lock of the area during the trial (the game's KressleDialogue interrupts every member)",
+                "formation stop one: [destinations " + (destinations ? "on" : "off") + "] Stop on the Wings flyer alone, travelling on the group's order, leaves it where it stopped (no stale order returns for 3 s after the others arrive), the others reach their own slots, and no marker or clover is left", () => ok, cell);
         }
 
         // Sprint 18 (Codex R1-F8): a level formation order, then a genuine replacement for the Fly recipient alone while the
@@ -357,7 +362,10 @@ namespace KingmakerFlight.RuntimeHarness
                 && ((string)cell["selectedForReplacement"] ?? "") == spell.CharacterName && misses[0] < .5f && spellMiss < .5f && misses[2] < .5f
                 && (float)cell["replacementFromSlot"] >= 3f && (float)cell["spellSlotMiss"] > 2f
                 && product.AimLegCount == 0 && (int)cell["ordersForReplacement"] == 1 && !(bool)cell["markerShown"] && (int?)cell["formationMarkers"] == 0;
-            Check("formation replace one: [destinations " + (destinations ? "on" : "off") + "] a new destination for the Fly recipient alone, travelling on the group's order, takes it there by one order; the Wings flyer and the walker keep their own slots, nothing of the group's returns to it, and no marker or clover is left", ok, cell);
+            bool cutscene = FormationProbe.Events.Any(e => e.Contains("cutscene lock True"));
+            cell["cutsceneDuring"] = cutscene;
+            CheckWhen(!cutscene, "no cutscene lock of the area during the trial (the game's KressleDialogue interrupts every member)",
+                "formation replace one: [destinations " + (destinations ? "on" : "off") + "] a new destination for the Fly recipient alone, travelling on the group's order, takes it there by one order; the Wings flyer and the walker keep their own slots, nothing of the group's returns to it, and no marker or clover is left", () => ok, cell);
         }
 
         // Codex R2 (R1-F8): until the affected member travels on the group's order (moving, its move running, at least 0.5 m

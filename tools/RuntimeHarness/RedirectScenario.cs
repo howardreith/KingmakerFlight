@@ -304,7 +304,8 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("handoffTrace", () => handoffApi.GetProperty("HandoffTrace").SetValue(null, false, null)));
             row["unitId"] = a.UniqueId;
             row["outboundCommand"] = old == null ? null : old.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(old);
-            HandoffSampler.Pending = () => product.AimCommitPending || ((bool?)product.Optional("AimHoldingForReview") ?? false);
+            HandoffSampler.Pending = () => product.AimCommitPending;
+            HandoffSampler.Holding = () => (bool?)product.Optional("AimHoldingForReview") ?? false;
             HandoffSampler.Begin(a, turn, old, home, far, turn.GetRemainingTime(), turn.TimeMoved, product.FlightSpeedOf(a));
             HandoffSampler.Phase = "review";
             scenarioCleanups.Add(new KeyValuePair<string, Action>("handoffSampler", () => HandoffSampler.Stop()));

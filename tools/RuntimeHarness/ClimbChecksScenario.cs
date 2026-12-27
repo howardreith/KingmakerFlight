@@ -272,6 +272,12 @@ namespace KingmakerFlight.RuntimeHarness
             var pad = new JObject();
             record["controller"] = pad;
             pad["hook"] = VirtualPad.Install(harmony);
+            // The game's controller mode for this cell only (s18-r2a: in mouse mode the flight mode button opens nothing).
+            var modeBefore = Game.Instance.ControllerMode;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("climbControllerMode", () => Game.Instance.ControllerMode = modeBefore));
+            Game.Instance.ControllerMode = Kingmaker.Game.ControllerModeType.Gamepad;
+            yield return Frames(5);
+            pad["controllerMode"] = Game.Instance.ControllerMode.ToString();
             yield return HoldAt(a, 1.6f, pad);
             float cFrom = product.OwnedAltitude(a) ?? -1f;
             if (!product.GamepadModeOpen) yield return VirtualPad.Hold(PadOpen, .8f);
@@ -291,6 +297,8 @@ namespace KingmakerFlight.RuntimeHarness
             pad["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
             if (product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
             yield return Frames(3);
+            Game.Instance.ControllerMode = modeBefore;
+            yield return Frames(5);
             string padLines = string.Join(" | ", ((JArray)pad["lines"]).Select(t => (string)t).ToArray());
             CheckWhen((bool)pad["open"] && pad["hook"].Type == JTokenType.Null, "gamepad flight mode opened in real-time combat",
                 "climb checks controller: in real-time combat the controller's flight mode shows the planned climb's Fly check (DC 20) and its Confirm rolls it once and climbs",

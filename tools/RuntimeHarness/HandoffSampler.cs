@@ -14,16 +14,18 @@ namespace KingmakerFlight.RuntimeHarness
     /// the outbound; Codex R2) to the first movement after the decision and on. Each row: [frame, phase, metres along the
     /// outbound heading from where the sampling began (+ outward), distance from home, metres charged since the sampling
     /// began, turn movement seconds since the sampling began,
-    /// the moving command ("outbound", "new#id" or "none"), the agent moving, the product's review hold or confirmation
-    /// pending]. The phase is the scenario's: "review" from the first click, "held" from the confirming click until its
-    /// delayed answer has been delivered, then "decided"; the last column is the product's own state, so an expiry is seen
-    /// in the frame it happens.
+    /// the moving command ("outbound", "new#id" or "none"), the agent moving, the product's confirmation pending, the
+    /// product's review holding the moving order]. The phase is the scenario's: "review" from the first click, "held" from
+    /// the confirming click until its delayed answer has been delivered, then "decided"; the last two columns are the
+    /// product's own state, so an expiry is seen in the frame it happens. The first click's own route search is pending
+    /// without a hold (the outbound goes on meanwhile); the hold begins with the review.
     /// </summary>
     internal sealed class HandoffSampler : MonoBehaviour
     {
         public static JArray Rows;
         public static string Phase = "held";
         public static Func<bool> Pending;
+        public static Func<bool> Holding;
         private static UnitEntityData unit;
         private static TurnController turn;
         private static UnitCommand outbound;
@@ -71,7 +73,7 @@ namespace KingmakerFlight.RuntimeHarness
                     Math.Round((unit.Position - home).To2D().magnitude, 4), Math.Round((balance - turn.GetRemainingTime()) * speed, 4),
                     Math.Round(turn.TimeMoved - moved, 4),
                     move == null ? "none" : ReferenceEquals(move, outbound) ? "outbound" : "new#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(move),
-                    unit.View?.AgentASP?.IsReallyMoving == true, Pending != null && Pending()));
+                    unit.View?.AgentASP?.IsReallyMoving == true, Pending != null && Pending(), Holding != null && Holding()));
             }
             catch (Exception) { }
         }
