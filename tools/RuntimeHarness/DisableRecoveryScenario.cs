@@ -3,6 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.View;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.SettingsUI;
 using Kingmaker.Utility;
@@ -16,8 +23,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// Unity Mod Manager (the product's own switch) lands every flyer and ends what Flight was doing; enabled again, Flight is
     /// active and a takeoff works. Under open sky with a Wings flyer and destination controls on: disabled while hovering
     /// idle, disabled during a flight order, and disabled during a real-time order while Flight paces the character's speed
-    /// (the game's speed is given back). The maneuver lockout and the teleport height pin, which the same step names, have no
-    /// cell here.
+    /// (the game's speed is given back), and disabled while a teleport arrival height is pinned (the pin is left behind by none).
+    /// The maneuver lockout, which the same step names, has no cell here.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -194,6 +201,78 @@ namespace KingmakerFlight.RuntimeHarness
                     && (bool)paced["activeAfter"], paced);
             if (enemy != null) yield return EndCombatHere(enemy);
             turnBased.CurrentValue = turnBasedBefore;
+
+            // 4 · S17-3, the teleport pin: a Dimension Door arrival height pinned while the flyer aims it. Disabling Flight lands the
+            // flyer and leaves no pin; enabled again (and airborne again), an unpinned cast arrives at the flyer's height then, not
+            // at the pinned one (the stale pin of 53cecb5).
+            var pinned = new JObject();
+            record["teleportPin"] = pinned;
+            yield return Seconds(1f);
+            if (!product.OwnedAltitude(a).HasValue)
+            {
+                Outcome(a, "ascend", pinned, "takeoff");
+                yield return Seconds(1.5f);
+            }
+            pinned["climb"] = product.TrySetAltitude(a, 1.5f);
+            yield return Seconds(2.5f);
+            var door = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintAbility>()
+                .Where(x => x.GetComponent<AbilityCustomDimensionDoor>() != null)
+                .OrderBy(x => x.name == "DimensionDoorCasterOnly" ? 0 : x.name == "DimensionDoor" ? 1 : 2).FirstOrDefault();
+            var doorFact = door == null ? null : a.Descriptor.AddFact(door) as Ability;
+            var counter = new CastCounter { Caster = a };
+            EventBus.Subscribe(counter);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("teleport pin", () =>
+            {
+                EventBus.Unsubscribe(counter);
+                product.ClearRawInput();
+                try { Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { }
+            }));
+            // A walkable floor point 3 m from the flyer on its own floor, nothing between at chest height.
+            Vector3 from = GroundOf(a);
+            Vector3? pinPoint = null;
+            for (int k = 0; k < 16 && !pinPoint.HasValue; k++)
+            {
+                Vector3 probe = from + Quaternion.Euler(0f, k * 22.5f, 0f) * Vector3.forward * 3f;
+                if (!Physics.Raycast(probe + Vector3.up * 8f, Vector3.down, out RaycastHit hit, 16f, NativeProbe.GroundMask)) continue;
+                var node = ObstacleAnalyzer.GetNearestNode(hit.point);
+                if (node.node == null || !node.node.Walkable || (node.clampedPosition - hit.point).magnitude > .2f || Mathf.Abs(hit.point.y - from.y) > .3f) continue;
+                if (Physics.Linecast(from + Vector3.up * 1f, hit.point + Vector3.up * 1f, NativeProbe.GroundMask)) continue;
+                pinPoint = hit.point;
+            }
+            pinned["found"] = pinPoint.HasValue && doorFact != null && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < .02f;
+            float pin = -1f;
+            if ((bool)pinned["found"])
+            {
+                Focus(a);
+                yield return Frames(4);
+                bool injecting = AimInjector.Running;
+                AimInjector.Running = false;
+                yield return Frames(2);
+                Game.Instance.SelectedAbilityHandler.SetAbility(doorFact.Data);
+                yield return RawTeleportPin(pinPoint.Value, 240f, pinned);
+                pin = PinHeight((string)pinned["pinnedState"]) ?? -1f;
+                pinned["pin"] = pin;
+                if (pin > 2f)
+                {
+                    yield return DisableAndWatch(pinned);
+                    product.ClearRawInput();
+                    try { Game.Instance.SelectedAbilityHandler.DropAbility(); Game.Instance.ClickEventsController.ClearPointerMode(); } catch (Exception) { }
+                    yield return Frames(4);
+                    pinned["stateAfterEnable"] = product.TeleportAimState;
+                    pinned["heightBeforeCast"] = product.OwnedAltitude(a);
+                    var cast = new JObject();
+                    pinned["cast"] = cast;
+                    if (product.OwnedAltitude(a).HasValue) yield return PlaytestBlink(a, doorFact.Data, pinPoint.Value, counter, cast);
+                }
+                AimInjector.Running = injecting;
+            }
+            bool pinShown = (bool)pinned["found"] && pin > 2f;
+            CheckWhen(pinShown, "a Dimension Door arrival height pinned above the flyer while it aims",
+                "disable teleport pin: disabling Flight while a teleport arrival height is pinned lands the flyer and leaves no pin; enabled again, an unpinned cast arrives at the flyer's height then",
+                () => !(bool)pinned["activeWhenDisabled"] && (float)pinned["landedAfter"] >= 0f && (bool)pinned["activeAfter"]
+                    && pinned["heightBeforeCast"].Type != JTokenType.Null && (int?)pinned["cast"]?["casts"] == 1
+                    && Math.Abs(((float?)pinned["cast"]["owned"] ?? -9f) - (float)pinned["heightBeforeCast"]) < .05f
+                    && Math.Abs(((float?)pinned["cast"]["owned"] ?? -9f) - pin) > .3f, pinned);
         }
     }
 }

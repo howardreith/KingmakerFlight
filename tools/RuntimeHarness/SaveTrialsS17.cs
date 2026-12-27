@@ -96,7 +96,9 @@ namespace KingmakerFlight.RuntimeHarness
                 && ((string)row["message"] ?? "").Contains("before saving"), row);
         }
 
-        // Refused while climbing, travelling, descending and landing; accepted once it hovers at rest (the save itself).
+        // Refused while climbing, travelling, descending and landing; accepted once it hovers at rest (the save itself). The
+        // vertical moves are the player's height commands, which climb and descend at the flight's speed (an API altitude is set
+        // at once out of combat, so nothing is in motion to refuse: s17-s2b).
         private IEnumerator S17Motion()
         {
             var site = new JObject();
@@ -105,24 +107,25 @@ namespace KingmakerFlight.RuntimeHarness
             yield return S17Takeoff(AisleHome);
             var probes = new JArray();
             trial["probes"] = probes;
-            trial["climb"] = product.TrySetAltitude(flyer, 2.5f);
-            yield return S17Probe("climbing", () => flyer.FlyHeight > .6f && flyer.FlyHeight < 2.3f, probes);
-            yield return WaitFor("climb to 2.5", 12, () => ReachedStep(flyer, 2.5f) && !flyer.View.MovementAgent.IsReallyMoving);
+            var climb = Outcome(flyer, "ascend", trial, "climb");
+            yield return S17Probe("climbing", () => flyer.FlyHeight > .55f && flyer.FlyHeight < 1.45f, probes);
+            yield return WaitFor("climb to 1.5", 12, () => ReachedStep(flyer, 1.5f) && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(6);
             var go = new UnitMoveTo(AisleWalk, .3f);
             flyer.Commands.Run(go);
             yield return S17Probe("travelling", () => flyer.View.MovementAgent.IsReallyMoving, probes);
             yield return WaitFor("travel finished", 12, () => go.IsFinished && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(6);
-            trial["descent"] = product.TrySetAltitude(flyer, 1.5f);
-            yield return S17Probe("descending", () => flyer.FlyHeight < 2.4f && flyer.FlyHeight > 1.6f, probes);
-            yield return WaitFor("descent to 1.5", 12, () => ReachedStep(flyer, 1.5f) && !flyer.View.MovementAgent.IsReallyMoving);
+            var descent = Outcome(flyer, "descend", trial, "descent");
+            yield return S17Probe("descending", () => flyer.FlyHeight < 1.45f && flyer.FlyHeight > .55f, probes);
+            yield return WaitFor("descent to 0.5", 12, () => ReachedStep(flyer, .5f) && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(6);
             var landing = Outcome(flyer, "land", trial, "land");
-            yield return S17Probe("landing", () => flyer.FlyHeight < 1.4f && flyer.FlyHeight > .1f && product.OwnedAltitude(flyer).HasValue, probes);
+            yield return S17Probe("landing", () => flyer.FlyHeight < .45f && flyer.FlyHeight > .05f, probes);
             yield return WaitFor("landed", 15, () => !product.OwnedAltitude(flyer).HasValue && !flyer.View.MovementAgent.IsReallyMoving);
             yield return Frames(8);
-            RequireSave("landed between", landing != null && landing.Accepted && (bool)Snapshot(flyer, 0)["ok"]);
+            RequireSave("landed between", climb != null && climb.Accepted && descent != null && descent.Accepted && landing != null && landing.Accepted
+                && (bool)Snapshot(flyer, 0)["ok"]);
             var again = Outcome(flyer, "ascend", trial, "takeoffAgain");
             yield return WaitFor("takeoff again", 12, () => product.AimLegCount == 0 && ReachedStep(flyer, .5f) && !flyer.View.MovementAgent.IsReallyMoving);
             RequireSave("four refusals, then airborne at rest", again != null && again.Accepted && probes.Count == 4 && SaveBoundary.Probes == 4);
