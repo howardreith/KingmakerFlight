@@ -3518,14 +3518,17 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 $spell = $source -eq 'spell'
                 $row = [pscustomobject]@{ spell = $spell; pilot = $pilot; bytes = 500; charges = @() }
                 $fees = 3.048 * [int]$pilot
+                # Pro F2 (2026-12-28): the commit event names the order's own terms: the return's cost with the pilot's turn fees
+                # and its one check (DC 20) when the pilot is on.
+                $commitTerms = 'cost=' + (4.05 + $fees).ToString('0.0000', [Globalization.CultureInfo]::InvariantCulture) + '|dc=' + $(if ($pilot) { '20' } else { 'none' }) + '|frame=40|unit=u1|serial=2|speed=3.0480|move=UnitMoveTo#55'
                 Add-Member -InputObject $row -NotePropertyName reverse -NotePropertyValue ([pscustomobject]@{
                     destination=$spell; pilot=$pilot; outboundAllowed=$true; shown=$true; oldActive=$true; revised=$true; sameTurn=$true; landed=$true
                     outbound=2; shortOfOld=3.95; first=(4+$fees); approved=(4.05+$fees); charged=(4+$fees); returnFees=$fees; returnWalk=4
                     request=[pscustomobject]@{delay=1;advance=.05}; confirm=[pscustomobject]@{delay=1;advance=0}
                     drift=0;heldTime=0;heldDebit=0;earlyRolls=0;rolls=[int]$pilot;forwardDc=-1;dc=(21*[int]$pilot-1);beforeConfirm=1;orders=2;miss=.05;bytes=345
                     speed=3.048;orderSpeed=3.048;stopAllowance=.1524;approvedTerms='3.048|wings|4|21';observedSpeed=3.02
-                    unitId='u1';committed='cost=4.0500|dc=none|frame=40|unit=u1|serial=2|speed=3.0480|move=UnitMoveTo#55'
-                    handoffEvents=@('1|39|u1|1.00000|4.00000|tick-end cmd=UnitMoveTo#11 at=0.0000,0.0000 review=0 pending=0','2|40|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=40|unit=u1|serial=2|speed=3.0480|move=UnitMoveTo#55',
+                    unitId='u1';committed=$commitTerms
+                    handoffEvents=@('1|39|u1|1.00000|4.00000|tick-end cmd=UnitMoveTo#11 at=0.0000,0.0000 review=0 pending=0',('2|40|u1|1.00000|4.00000|commit ' + $commitTerms),
                         '3|41|u1|1.00000|4.00000|tick-begin cmd=UnitMoveTo#55 at=0.0000,0.0000 review=0 pending=0','4|41|u1|1.03000|3.97000|tick-end cmd=UnitMoveTo#55 at=-0.1000,0.0000 review=0 pending=0')
                 })
                 if (!$spell -and !$pilot) {
@@ -3622,6 +3625,30 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                 $fit.reverse.charged = 4.20 + $fees
                 $fitProblems = @(Get-DirectMovementProblems $scenario $fit)
                 Assert-That ($fitProblems.Count -eq 0) "a 4.20 m return on a 4.05 m quote within the derived 0.1524 m allowance failed $fitProblems"
+                # Pro F2 (2026-12-28): the price and the check are the committed order's own (its commit event), allowed by the last
+                # offer; a lawful cheaper revalidation passes, the preview cannot stand in for the commitment.
+                $cheaper = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                $cheaper.reverse.handoffEvents[1] = $cheaper.reverse.handoffEvents[1].Replace($commitTerms.Split('|')[0], 'cost=' + (4.02 + $fees).ToString('0.0000', [Globalization.CultureInfo]::InvariantCulture))
+                $cheaperProblems = @(Get-DirectMovementProblems $scenario $cheaper)
+                Assert-That ($cheaperProblems.Count -eq 0) "a commitment 0.03 m below its offer failed $cheaperProblems"
+                $costPart = $commitTerms.Split('|')[0]
+                $dcPart = $commitTerms.Split('|')[1]
+                $f2 = @({ $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($costPart, 'cost=' + (4.55 + $fees).ToString('0.0000', [Globalization.CultureInfo]::InvariantCulture)) },
+                    { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($costPart, 'cost=' + (3.55 + $fees).ToString('0.0000', [Globalization.CultureInfo]::InvariantCulture)) },
+                    { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($costPart + '|', '') },
+                    { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($costPart, 'cost=NaN') },
+                    { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace('|' + $dcPart, '') },
+                    { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($dcPart, 'dc=hard') },
+                    { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($dcPart, $(if ($pilot) { 'dc=21' } else { 'dc=20' })) },
+                    # The pilot-off 4.20 m control (and each variant's) with a 4.00 m commitment while the preview reads 4.05 m.
+                    { $f2r.reverse.returnWalk=4.20; $f2r.reverse.charged=4.20+$fees; $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($costPart, 'cost=' + (4.00 + $fees).ToString('0.0000', [Globalization.CultureInfo]::InvariantCulture)) })
+                # The original fixture's contradiction: a pilot return committed at 4.050 m and no check, its preview 7.098 m and DC 20.
+                if ($pilot) { $f2 += { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($costPart, 'cost=4.0500').Replace($dcPart, 'dc=none') }, { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($dcPart, 'dc=none') } }
+                foreach ($change in $f2) {
+                    $f2r = $row | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+                    & $change
+                    Assert-That (@(Get-DirectMovementProblems $scenario $f2r).Count -gt 0) "F2 accepted $change"
+                }
                 foreach ($change in @({ $q4.reverse.returnWalk=4.45; $q4.reverse.charged=4.45+$fees; $q4.reverse.stopAllowance=.41 },
                     { $q4.reverse.stopAllowance=.41 }, { $q4.reverse.speed=$null }, { $q4.reverse.orderSpeed=$null }, { $q4.reverse.speed=0 },
                     { $q4.reverse.speed='NaN' }, { $q4.reverse.orderSpeed=6.096 }, { $q4.reverse.stopAllowance=.1 },
@@ -3680,7 +3707,17 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                         { $bad.late.handoffEvents[1]=$bad.late.handoffEvents[1].Replace('cmd=UnitMoveTo#11','cmd=UnitMoveTo#12') },
                         { $bad.inTime.handoffEvents[4]=$bad.inTime.handoffEvents[4].Replace('moving=0','moving=1') },
                         { $bad.inTime.handoffEvents[6]=$bad.inTime.handoffEvents[6].Replace('at=-0.1000,0.0000','at=0.1000,0.0000') },
-                        { $bad.late.handoffEvents[6]=$bad.late.handoffEvents[6].Replace('at=0.1000,0.0000','at=-0.1000,0.0000') })) {
+                        { $bad.late.handoffEvents[6]=$bad.late.handoffEvents[6].Replace('at=0.1000,0.0000','at=-0.1000,0.0000') },
+                        # Pro F2 (2026-12-28): the in-time climbing return is judged against its commit event: a 4.00 m commitment with a
+                        # 4.05 m preview and a 4.05 m debit, a check committed with the pilot off, a missing or invalid cost; an expired click
+                        # never commits a return.
+                        { $bad.inTime.handoffEvents[5]=$bad.inTime.handoffEvents[5].Replace('cost=4.0500','cost=4.0000') },
+                        { $bad.inTime.handoffEvents[5]=$bad.inTime.handoffEvents[5].Replace('dc=none','dc=20') },
+                        { $bad.inTime.handoffEvents[5]=$bad.inTime.handoffEvents[5].Replace('|dc=none','') },
+                        { $bad.inTime.handoffEvents[5]=$bad.inTime.handoffEvents[5].Replace('cost=4.0500|','') },
+                        { $bad.inTime.handoffEvents[5]=$bad.inTime.handoffEvents[5].Replace('cost=4.0500','cost=-1.0000') },
+                        { $bad.late.handoffEvents[4]='4|13|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=13|unit=u1|serial=1|speed=3.0480|move=UnitMoveTo#55' },
+                        { $bad.untaken.handoffEvents[4]='4|13|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=13|unit=u1|serial=1|speed=3.0480|move=UnitMoveTo#55' })) {
                         $bad = $row | ConvertTo-Json -Depth 8 | ConvertFrom-Json
                         & $change
                         Assert-That (@(Get-DirectMovementProblems $scenario $bad).Count -gt 0) "accepted $change"

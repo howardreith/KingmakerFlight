@@ -4028,6 +4028,19 @@ function Get-FlightCommittedField([string] $Committed, [string] $Name) {
     return $null
 }
 
+# Pro F2 (2026-12-28): the committed order's own price and check, from its commit record: a finite, non-negative cost and a
+# whole DC or the explicit "none" (-1). Null when either is missing or invalid.
+function Read-FlightCommittedTerms([string] $Committed) {
+    $cost = 0.0
+    $text = Get-FlightCommittedField $Committed 'cost'
+    $dcText = Get-FlightCommittedField $Committed 'dc'
+    if (-not $text -or -not [double]::TryParse($text, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $cost) -or
+        [double]::IsNaN($cost) -or [double]::IsInfinity($cost) -or $cost -lt 0) { return $null }
+    $dc = -1
+    if ($dcText -cne 'none' -and (-not $dcText -or $dcText -notmatch '^\d{1,3}$' -or -not [int]::TryParse($dcText, [ref] $dc))) { return $null }
+    [pscustomobject]@{ Cost = $cost; Dc = $dc }
+}
+
 # Codex R2/R3 (R1-F11): the hold in the product's ordered handoff events ("seq|frame|unit|timeMoved|remaining|what") for one
 # unit. The hold starts at the first event that shows the review holding the move (the first click's own route search is
 # pending without a hold, and the outbound goes on meanwhile) and ends at the first later event matching $Decision. Its
@@ -4629,6 +4642,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     # outbound before its commit.
                     $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^expired$' } else { '^commit ' })
                     if ($null -eq $hold) { throw "native outbound $name hold or decision not traced" }
+                    # Pro F2 (2026-12-28): an expired click never commits a return.
+                    $trace = Get-SpellArray $r 'handoffEvents'
+                    if ($expired -and $null -ne $trace -and @($trace -match '\|commit ').Count -ne 0) { throw "expired $name committed a return (events)" }
                     if (!$expired -and -not $hold.Retired) { throw "native outbound $name did not retire the outbound before its commit (events)" }
                     # Codex R4 (R1-F11): the last outbound tick, every tick held in the hold and the retirement name the very outbound
                     # command recorded at the click; an in-time retirement stopped its agent.
@@ -4657,6 +4673,14 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $walk = Read-FlightNumber $r 'returnWalk'
                     $paid = Read-FlightNumber $r 'charged'
                     $price = Read-FlightNumber $r 'approved'
+                    # Pro F2 (2026-12-28): the in-time return's price and check are its commit event's, allowed by the last offer (the
+                    # preview, to its 4-decimal rounding; a cheaper revalidation is lawful) and with no check, the pilot being off.
+                    if (!$expired) {
+                        $terms = Read-FlightCommittedTerms ($hold.Decision -replace '^commit ', '')
+                        if ($null -eq $terms) { throw "in-time $name committed terms missing or invalid" }
+                        if ($terms.Cost -gt $price + .0001 -or $terms.Dc -ne -1) { throw "in-time $name committed terms the last offer did not allow" }
+                        $commitment = $terms.Cost
+                    }
                     if ($r.owner -cne 'NativeWalk' -or (Read-FlightNumber $r 'outboundLegs') -ne 0 -or
                         (Read-FlightNumber $r 'outbound') -lt 1 -or (Read-FlightNumber $r 'shortOfOld') -lt 1 -or
                         (Read-FlightNumber $r 'beforeConfirm') -ne 0 -or (Read-FlightNumber $r 'earlyRolls') -ne 0 -or
@@ -4682,9 +4706,10 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                             (Read-FlightNumber $r 'resumed') -lt .05 -or [math]::Abs((Read-FlightNumber $r 'height')-.5) -gt .001 -or
                             [math]::Abs($paid-$walk) -gt .01) { throw "expired $name changed course or retried" }
                     } elseif ([math]::Abs((Read-FlightNumber $r 'height')-1.5) -gt .001 -or [math]::Abs($walk+2-$price) -gt .2 -or
-                        # A climbing return (0.5 m to 1.5 m, its 2 m climb charged): paid never above its quote. Q4 (b)'s stopping
-                        # allowance is the owner's decision for a level order's arrival only (Codex round 3, R3-F2).
-                        $paid -gt $price+.001 -or $paid -lt $price-.01) { throw 'unverified in-time default redirect' }
+                        # A climbing return (0.5 m to 1.5 m, its 2 m climb charged): paid never above what it committed (the geometry above
+                        # stays against the displayed quote). Q4 (b)'s stopping allowance is the owner's decision for a level order's
+                        # arrival only (Codex round 3, R3-F2).
+                        $paid -gt $commitment+.001 -or $paid -lt $commitment-.01) { throw 'unverified in-time default redirect' }
                 }
             }
             $back = Get-RawProperty $Record 'reverse'
@@ -4716,6 +4741,15 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 [double]::IsNaN($approvedSpeed) -or [double]::IsInfinity($approvedSpeed) -or $approvedSpeed -le 0) { throw 'combat reversal approved speed missing' }
             if ((Get-FlightCommittedField $committed 'unit') -cne [string](Get-RawProperty $back 'unitId')) { throw 'combat reversal approval is another unit''s' }
             if ($approval.ResumedBy -cne (Get-FlightCommittedField $committed 'move')) { throw 'combat reversal moved under another order than the approved one' }
+            # Pro F2 (2026-12-28): the price and the check are the committed order's: allowed by the last offer (its price to the
+            # commit's 4-decimal rounding, a cheaper revalidation being lawful; its DC or a lower one), the rolls those of the
+            # committed check, and the spend judged against the commitment below.
+            $terms = Read-FlightCommittedTerms $committed
+            if ($null -eq $terms) { throw 'combat reversal committed terms missing or invalid' }
+            $offerDc = Read-FlightNumber $back 'dc'
+            if ($terms.Cost -gt $offer + .0001 -or ($terms.Dc -ge 0 -and ($offerDc -lt 0 -or $terms.Dc -gt $offerDc))) { throw 'combat reversal committed terms the last offer did not allow' }
+            if ((Read-FlightNumber $back 'rolls') -ne [int]($terms.Dc -ge 0)) { throw 'combat reversal rolls are not its committed check''s' }
+            $commitment = $terms.Cost
             $speed = Read-FlightNumber $back 'speed'
             $observedSpeed = Read-FlightNumber $back 'observedSpeed'
             if ([math]::Abs($speed - $approvedSpeed) -gt .001 -or [math]::Abs((Read-FlightNumber $back 'orderSpeed') - $approvedSpeed) -gt .001 -or
@@ -4732,8 +4766,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 ($pilot -and (Read-FlightNumber $back 'forwardDc') -ge (Read-FlightNumber $back 'dc')) -or
                 (Read-FlightNumber $back 'dc') -ne (21 * [int]$pilot - 1) -or
                 [math]::Abs($fees - 3.048 * [int]$pilot) -gt .001 -or $walk -lt 1 -or
-                # Q4 (b): the paid-not-above-quote term widened by the recorded ProgressCharge.StoppingAllowance only.
-                [math]::Abs($paid - $walk - $fees) -gt .01 -or $paid -gt $offer + $allowance + .001 -or $offer - $paid -ge .2 -or
+                # Q4 (b): the paid-not-above-commitment term widened by the recorded ProgressCharge.StoppingAllowance only.
+                [math]::Abs($paid - $walk - $fees) -gt .01 -or $paid -gt $commitment + $allowance + .001 -or $commitment - $paid -ge .2 -or
                 (Read-FlightNumber $back 'beforeConfirm') -ne 1 -or (Read-FlightNumber $back 'orders') -ne 2 -or
                 (Read-FlightNumber $back 'miss') -ge .5 -or (Read-FlightNumber $back 'bytes') -le 0) { throw 'unverified combat reversal' }
             $landing = if ($spell) { 2 } else { 4 }
