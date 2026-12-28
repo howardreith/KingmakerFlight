@@ -12,8 +12,9 @@ readings only.
 Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file). Block `s18-freeze1` is the frozen
 two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex rounds 2 and 3 the product changed
 again: the latest, the round-4 candidate (DLL `09bf0971…`), is in "Codex review round 4", with the round-5 to round-7 runs
-on the same product in "Codex review round 5", "round 6" and "round 7"; earlier candidates in "Codex review round 3" and "round 2". Nothing here is a
-release qualification.
+on the same product in "Codex review round 5", "round 6" and "round 7"; earlier candidates in "Codex review round 3" and "round 2". After Pro's
+review of 2026-12-28 the product changed once more: the corrected candidate (DLL `7972a9b8…`) is in "Pro's review of 2026-12-28".
+Nothing here is a release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
 
@@ -71,6 +72,74 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
+
+## Pro's review of 2026-12-28 · F1 and F2 · the corrected candidate
+
+Pro's review of the reviewed source `6681d9f` (review archive `1431860`, kept unchanged) asked for two corrections, applied
+as owner amendment 1 to this enrollment. Product source now `b88e8ade`: one change, F1's descent path below. Product DLL
+sha256 `7972a9b818f99061ef2d8b73f1ccbe2816d6a11aa32ed5e25b6dc176ec69416f` in every run of block `s18-p2a`. Earlier claims stay
+with the binaries that ran them: the frozen block and the cold reloads with `ad31f098…`, rounds 4-7 and the F1 reproduction
+(`s18-p1a`, `s18-p1b`) with `09bf0971…`.
+
+**F2 · a reversal's price and check are its commit event's.** The level reversal read its price and DC from the preview row,
+and the in-time climbing return its price; both now read the matching commit event's cost and DC (a finite, non-negative cost;
+a whole DC or the explicit `none`). The committed terms must be allowed by the last confirmed offer (the price to the commit's
+4-decimal rounding, a cheaper revalidation lawful; the offer's DC or a lower one); the rolls must be the committed check's; the
+spend is judged against the commitment (the level allowance still only on level arrival; the climb's geometry still against the
+displayed quote); an expired click must carry no commit event.
+- Reproduced first (`056536c4`): the unchanged verifier accepted the first new rejection, a commitment above its offer.
+- The pilot-on success fixture is now consistent (commit cost 4.050 m + 3.048 m fees, DC 20, one roll); its old contradiction
+  (4.050 m, no check) is a rejection. Also rejected: the event's cost alone raised or lowered, deleted or `NaN`; its DC removed,
+  invalid, harder than the offer or `none` against a roll; the pilot-off 4.20 m control with a 4.00 m commitment while the
+  preview reads 4.05 m; the in-time climbing row with a 4.00 m commitment, a 4.05 m preview and a 4.05 m debit; a check
+  committed with the pilot off; an expired late or untaken click carrying a commit. A 0.03 m cheaper commitment passes; the
+  untouched controls pass.
+- Replay before new gameplay: the 17 retained turn records that carry commit events (`20261227T214056Z` to `20261228T032613Z`;
+  earlier records have no commit event and are not re-judged) give the same verdicts before and after. The 8 that pass reach
+  every new check and pass them; the other 9 stop at the same earlier predicates as before (8 at "native outbound inTime held
+  or retired another command (events)", one at "native outbound late missing shown") and do not reach them. Read directly,
+  every record's last commit event equals its preview's price to 4 decimals and its DC (20 on the four pilot records, `none`
+  elsewhere): no genuine disagreement.
+
+**F1 · which walk a later return replaces.** New scenario `s18-walk-owner-open` (pilot and destination controls off, a Wings
+flyer on its own turn, the native samples' delayed route answers), its own verifier and fixtures.
+- A second plain click, reproduced on `09bf0971…` in four runs (`s18-p1a` `20261228T210623Z` FA, `211234Z` CotW; `s18-p1b`
+  `212529Z` FA, `212754Z` CotW): click B, through the game's pointer on the ground handler 0.70-0.93 m into walk A, went to
+  the game, which kept A (the same command, unfinished, its target unchanged, nothing queued, no AI command); Flight tracked
+  A before and after. The in-time return then held A and replaced it (`retire native=1 … stopped=1 moving=0`, one commit
+  equal to its offer, one settlement) and the late one resumed A with no order and no Flight debit. Plain B does not replace A
+  on this build, so this path has no product change; the verifier requires that a click the game keeps transfers nothing,
+  and (fixture) that one it takes transfers ownership to B.
+- The automatic descent: **blocked after two attempts**. `s18-p1a`: the fight at Vordakai's arch never began (not in combat
+  for 45 s; the opponent 12 m away beyond the arch). `s18-p1b`, the opponent 6 m behind the start: the flyer's turn came at
+  2.5 m, but by the walk's click the game's turn was scrolling on to another unit; Flight saw no flyer to aim for and no walk
+  started. Native coverage of this path stays unobserved and on the practice sheet. The source gap is fixed (`b88e8ade`):
+  retiring a course drops the tracked walk only when the course replaces it, so Flight's own descent or landing for a low
+  passage (and the walk to an exit) keeps it; regression `NativeWalkOwnershipTests`. The scenario no longer runs the arch
+  (both samples listed not shown).
+- Not exercised in this pass (Pro's bounded follow-ups): no mode switch after a five-foot step and no forced stopping tick
+  ran, so neither conditional risk was compared.
+
+**Runs** on the corrected product (`s18-p2a` at `395d6f9a`, product `b88e8ade`, 17 runs including one launch failure retried
+under the launch rule; each summary records the Flight lab lock released and the neutral reservation released after a clean
+restoration with the owner profile unchanged, as do the four `s18-p1` runs):
+
+| Scenario | FA | CotW | Reading |
+|---|---|---|---|
+| `s18-walk-owner-open` | `20261228T214818Z` | `215003Z` | The walk-owner verifier reports nothing: the game kept A on both; in time A retired and stopped, commit 5.8507 / 5.4582 m, charged 5.8508 / 5.4582 m, one settlement; late A resumed, no order, charged its walk. Run status failed only by the two descent cells, not shown (blocked). |
+| `s15-turn-wings-timeout-open` | `215205Z` | `215517Z` | Pass (in time, late, untaken, level reversal, Q4, three prices). Reversal commit 2.5626 / 2.2150 m, charged 2.6231 / 2.1920 m. |
+| `s15-turn-wings-pilot-open` | `215859Z` | `220058Z` | Pass. Commit 5.5304 / 5.3889 m with DC 20, one roll; charged 5.5792 / 5.3998 m. |
+| `s15-turn-spell-open` | `220338Z` | `220534Z` | Pass (FA `220318Z` never reached the harness: launch failure, retried). Commit 3.1765 / 3.5897 m, charged 3.1362 / 3.7389 m. |
+| `s15-turn-spell-pilot-open` | `220748Z` | `220941Z` | Pass. Commit 6.4600 / 6.5974 m with DC 20, one roll; charged 6.4834 / 6.5901 m. |
+| `s16-passage-turn-off` | `221154Z` | `221438Z` | Pass on both (the native passage holds, a held landing and the second click after a Stop). |
+| `s16-passage-turn` | `221740Z` | `222220Z` | CotW pass. FA: every check passes except "passage sill", not shown: the flyer's own turn did not come for the sill trial (`ownTurn` false at 1.18 m, the indoor limit; no movement read at the turn). |
+| `s15-pad-open` | `222535Z` | `222854Z` | Harness pass on both; the verifier stops at its first failing predicate "bad combat pad pending" (the paused trial, setup), as before; not reached: that turn's pause readings, its controller edit's origin and price, its paid landing. |
+
+**Owner receipts**: private ZIP `KingmakerFlight-0.1.5-s18-candidate-b88e8ad.zip`, sha256
+`b3e6c2def3b947d539a2cf6793277486710957cd16880ba60708cc4aa0b311ff`, reopened: `KingmakerFlight/Info.json` (307 bytes, the
+branch's blob `792050f7…`, Version 0.1.5) and `KingmakerFlight/KingmakerFlight.dll` (736 256 bytes, sha256 `7972a9b8…416f`,
+equal to every `s18-p2a` run's). The earlier S18 packages are kept. Practice sheet `SPRINT_18_PRACTICE_2026-12-28.md`, sha256
+`5449d0fe9cebbb35da8b687754404262b627660e6dd66ffa2f9248283e675001` (the round-4 sheet is kept).
 
 ## Codex review round 7 · harness and verifier only
 
@@ -496,7 +565,12 @@ and reported nothing.
   and harness except one ("stationary member"; once "wrong change of course"; it passed once, `s18-r4a` CotW `025940Z`); the
   harness's own take check passes.
 - R2-F1's held native walk through a passage on the flyer's turn (shown in code; the only lab cell that reaches it, the
-  turn-based arch, never gets the flyer's turn).
+  turn-based arch, never gets the flyer's turn), and with it Pro F1's return after the passage's descent (fixed in
+  `b88e8ade` with a regression; the native arch blocked after two attempts, `s18-p1a`, `s18-p1b`).
+- The passage sill on the flyer's turn with the pilot on, not shown on FA in `s18-p2a` (the flyer's own turn did not come
+  for it); CotW passes.
+- Pro's bounded follow-ups, not exercised: a direct and an aimed order after a five-foot step and a switch to real time; a
+  forced stopping tick in the same direction as the normal one.
 - From Sprint 16-17, still blocked: the fallen wing hit and knock-out in combat (`s17-lifecycle`), the orders lockout
   (`s16-orders-open`).
 - The Sprint 7 `s07-checks-open` harness (fails identically on the base and the candidate; predates the later aim and
