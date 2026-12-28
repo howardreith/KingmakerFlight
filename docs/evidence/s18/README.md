@@ -10,7 +10,9 @@ readings only.
 **Frozen candidate `9dd4f75`** (product DLL sha256 `ad31f098dde298a6bea3525a1a3004a82801d681c903752e660d14eb6e8c8796`, MVID
 `475a0e58-8b3c-4b12-a96e-614084c7e4ae`; harness sha256 `f9ad76f2925be59186ba544c66e30cc923ec34579d14c8102aca486b8241e249`).
 Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file). Block `s18-freeze1` is the frozen
-two-stack block below; the A-D sections give the targeted blocks that led to it. Nothing here is a release qualification.
+two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex round 2 the product changed
+once more: the round-2 candidate (DLL `8663600d…`) and its targeted runs are in "Codex review round 2". Nothing here is a
+release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
 
@@ -22,12 +24,12 @@ clean, no owner file written).
 |---|---|---|---|
 | `s18-climb-checks-open` (A) | `20261227T182005Z` fail | `190427Z` fail | Every check passes except "lock to real time aimed" (the real-time Ctrl aim never became active: not shown, as on every earlier run). Passing: exploration, real-time offer, stale offer, real-time success, two selected, panel, real-time failure with delivery to the combat log, second flyer, lock to turn-based, lock to real time, panel after lock. |
 | `s18-formation-open` (C) | `182232Z` fail | `190716Z` fail | Side cells (off-side, on-side), stop one and replace one pass on both. The four original cells fail on the game's `KressleDialogue` cutscene lock (see C). |
-| `s15-pad-open` (B) | `182545Z` fail | `191043Z` fail | Every harness check passes on both, including reverse, column, stop and cancel while moving. Verifier: FA "bad moving stick timing 1": the column trial's 0.25 s observation landed at 0.748 s (frames 1601 to 1607 took 0.75 s; a long frame, the clause not evaluable on this record); CotW passes every moving-stick clause and fails "bad combat pad pending" (the paused paid trial, see B). |
+| `s15-pad-open` (B) | `182545Z` fail | `191043Z` fail | Every harness check passes on both, including reverse, column, stop and cancel while moving. Verifier, in its own order (opposite edits, recording, routing and moving Land first, then the moving-stick trials, then the two controller turns): FA passes up to trial 1 (the column) and stops at "bad moving stick timing 1": its 0.25 s observation landed at 0.748 s (frames 1601 to 1607 took 0.75 s); not reached: the rest of trial 1, the stop trial and both controller turns. CotW passes everything up to controller turn 2 and stops at its pending flag ("bad combat pad pending": the paused paid trial, see B); not reached: that trial's pause readings, its edit's origin and price and its paid landing. |
 | `s09-pad-edges-open` (moving landing, refused Land) | `182920Z` pass | `191447Z` pass | `pad moving land` (ascent, descent) and `pad short land` (the refused Land keeps its height and budget) pass on both. |
 | `s09-pad-supersede-open` | `183118Z` pass | `191704Z` pass | |
 | `s16-passage-turn` (low passage) | `183334Z` pass | `191918Z` pass | FA attempt `183312Z` never reached the harness (launch failure) and was retried. |
 | `s16-passage-turn-off` | `183639Z` pass | `192228Z` pass | |
-| `s15-turn-wings-open` (D) | `183928Z` fail | `192540Z` fail | Only the harness's `pending` sample fails: the outbound was 0.369 m from its end at the press, the sample's precondition (as on every run since `s18-c2`). Offline, both records pass the whole movement verifier (in time, late, untaken, level reversal, Q4). |
+| `s15-turn-wings-open` (D) | `183928Z` fail | `192540Z` fail | The harness's `pending` sample is not shown (a check with a precondition, R40: listed, neither pass nor fail, and the run does not pass): its precondition is a press on a frame drawing the searching cue within 0.4 s of an allowed offer with the outbound still the flyer's running move; on both records the outbound was no longer running at the press (`oldActiveAtPress` false, owner "no leg of Flight's (no native walk)"; the cue part held on FA, not on CotW). Every other check passes. The movement verifier ran on both records (it runs whatever the harness checks say) and reported nothing (in time, late, untaken, level reversal, Q4). |
 | `s15-turn-wings-pilot-open` | `184327Z` pass | `193001Z` pass | |
 | `s15-turn-spell-open` | `184536Z` pass | `193232Z` pass | |
 | `s15-turn-spell-pilot-open` | `184742Z` pass | `193454Z` pass | |
@@ -37,6 +39,26 @@ clean, no owner file written).
 | `s17-lifecycle` | `185704Z` fail | `194542Z` fail | "fallen wing hit" and "unconscious in combat" fail, as on every Sprint 17 run (blocked there after two attempts: the downed flyer is not up again within the cell's window). Every other lifecycle check passes. |
 | `s07-checks-open` | `190013Z` fail | `194913Z` fail | The aimed orders never become active, the key-failure check reads the height while the climb is still settling (3.997 m), and the turn-end cases follow. Identical on the base (`c2334b1`, product DLL `fc1f1aa0…` from `main`; run `20261227T200141Z` FA): the same 13 checks pass and the same 5 fail. The Sprint 7 harness last ran on 2026-12-15 and predates the later aim and settlement rules; not a Sprint 18 change. Carried forward. |
 | `s16-orders-open` | `190207Z` fail | `195128Z` fail | "orders lockout" fails, as on every Sprint 16-17 run (blocked there); every other orders check passes. |
+
+**Moving landing, glide and refused Land in the frozen block** (Codex R2, R1-F13; metres of turn movement, read from the
+records' own settlement lines). A moving Land pressed during a climbing or descending pad order: the order's glide is
+settled on its own (walked, plus its charge for the height earned), then the landing at its shown price; the turn's spend
+equals walk + glide charge + landing.
+
+| Trial | Stack · run | Land pressed at | Glide: walked / charged (earned height) | Landing: quote / charged | Spent = sum | Budget left |
+|---|---|---|---|---|---|---|
+| `pad moving land: ascent` (0.5 to 2.5 m) | FA `182920Z` | 1.283 m | 2.4307 / 1.5827 (0.7829) | 1.2829 / 1.2829 | 5.2963 = 5.2963 | 6.7037 of 12 |
+| `pad moving land: descent` (2.5 to 0.5 m) | FA `182920Z` | 1.759 m | 2.2611 / 0.7407 (0.7407) | 1.7593 / 1.7593 | 4.7611 = 4.7611 | 7.2389 of 12 |
+| `pad moving land: ascent` | CotW `191447Z` | 1.282 m | 2.4065 / 1.5742 (0.7821) | 1.2821 / 1.2821 | 5.2628 = 5.2628 | 6.7372 of 12 |
+| `pad moving land: descent` | CotW `191447Z` | 1.750 m | 2.2493 / 0.7502 (0.7502) | 1.7498 / 1.7498 | 4.7493 = 4.7493 | 7.2507 of 12 |
+
+Refused Land, `pad short land` (FA `182920Z`, CotW `191447Z`): "Landing: refused: not enough movement left: 1.6 ft of
+altitude needs 1.6 ft of movement, 0.3 ft left"; height kept at 0.5 m and the balance at 0.1000 m on both. A Land refused
+while moving, `pad moving refusal` (`s09-pad-supersede-open`, FA `183118Z`, CotW `191704Z`): refused at 5.207 / 5.229 m
+("not enough movement left"), no landing (`lands` 0); the order kept its legal glide to its shown 6.0 m and point; spent
+4.8462 / 5.0200 against quotes of 4.8462 / 5.0200, its single settlement walked 2.8902 / 3.0832 plus 1.9559 / 1.9368 for
+the height, reconciled. `pad waiting: land` (both stacks): the landing pressed while the order waits for its route retires
+the wait, lands once, no order, move or marker, 5.0 m spent of 8.
 
 **Cold load** (block `s18-freeze1-saves`, `9dd4f75`, the same DLL and harness; the Sprint 17 writer and reader pairs:
 the writer saves at rest, its reader is a fresh process that loads that slot cold with the writer's run ID):
@@ -48,6 +70,70 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
+
+## Codex review round 2 · the round-2 candidate
+
+Round 2 on `3aa7e1b` verified R1-F2, F3, F4, F7, F10 and F15 and found a regression in R1-F10's repair (R2-F1). The product
+changed once more (`4436f15d`); every round-2 run below uses that product.
+
+**Round-2 candidate**: product source as `4436f15d` (unchanged since through `5d9b5216`), DLL sha256
+`8663600dcdd421000f0b3bb505f091c94d20abc87130c82782b525d49c60e8d6` (MVID `3cfdb82e-70fb-4960-8d7e-2d7496e4abcb`) in every
+round-2 run. The frozen block above (`9dd4f75`, DLL `ad31f098…`) is the previous product; it is not rerun in full (the
+reviewer asked for targeted evidence, not the whole matrix again). The changes since it:
+
+- R2-F1: the handoff stop of a running native walk (R1-F10) applies only to a genuine replacement. A descent or landing that
+  adapts the same move (a low passage's hold, the walk to an area exit: `keepingWalk`) leaves the walk going.
+- R1-F1: a Flight order that replaces the flyer's course (a new order, a formation slot, a height change) lapses a climb
+  offer made before it, even after that order has finished; a held panel press acts only if no command, replacing order or
+  mode change came between press and release (`PanelView.Situation`; tests in `PanelViewTests`).
+- R1-F9, R1-F11 (diagnostics, off unless the lab turns them on): the committed order's record carries its unit, serial,
+  approved speed and launched move; an ordered handoff event trace records each movement tick with its command, position,
+  review hold and pending confirmation, the ticks the review held back, the aim's notes, expiry, cancellation, commit and
+  retirement. Formation markers and slot clovers are counted.
+
+**Verifier and harness** (`9cb275b1`, `9ccfc2ac`, `5d9b5216`):
+
+- Q4 (b) takes the approved speed from the commit event that ends the hold (the record's own reading can be a frame early),
+  checks its unit, and requires the first moving tick after it to run the move it launched; the allowance is derived from
+  that speed. The observed speed stays an independent check within 5% (the frozen records differ by up to 4.5%: 2.975 to
+  3.064 m/s at 3.048, 5.824 to 6.089 at 6.096).
+- The handoff hold runs from the first review-held frame or event to the decision: no tick moves the flyer or changes the
+  turn's movement or balance; the first moving tick after an expiry runs the outbound, after an in-time click the committed
+  move. The first click's own route search is pending without a hold (the outbound goes on, as `request.advance > 0`
+  requires).
+- Moving pad: the press observed inside the product's own read of it; the timing observation strictly 0.20-0.30 s; the
+  order owner and the selected character by identity; the column mark along the flyer's measured step vector; the press
+  held until the confirmation is decided.
+- Formation: each one-member control from a member shown travelling on the group's order, with destination controls off
+  and on, a material replacement (3 m or more from its group slot, reached by one order), markers and clovers counted, the
+  selection asserted; a cutscene lock during a trial is a failed setup; FormationTake also runs here.
+- Climb: both flyers' offers displayed; the turn-based aimed click's own refusal with no move and no change of balance or
+  height; the flight serial read before the first switch; the game clock from the switch into real time to A's clear
+  bounded by a round; a controller cell through gamepad flight mode.
+
+**Runs** (all on DLL `8663600d…`; every run released its reservation with the owner profile unchanged and restoration
+clean, 22 runs):
+
+| Block · commit | Scenario | FA | CotW | Reading |
+|---|---|---|---|---|
+| `s18-r2a` · `9cb275b1` | `s18-climb-checks-open` | `20261227T213523Z` | `213800Z` | Every check passes on both, including the new ones (both offers shown; aimed click refused "cannot fly there: a failed steep climb", no move, balance change 0; flight serial unchanged from before the switch; switch to clear 4.75 / 4.73 s of game time). Not shown: the controller cell (gamepad flight mode did not open: the game was in mouse controller mode) and the real-time aimed attempt. |
+| `s18-r2b` · `9ccfc2ac` | `s18-climb-checks-open` | `230755Z` | `231042Z` | As r2a. The controller cell, now in the game's gamepad controller mode, still not shown: the flight-mode button opened nothing in real-time combat. **Blocked after two attempts**; on the practice sheet. |
+| `s18-r2a` · `9cb275b1` | `s15-turn-wings-open` | `214056Z` | `214503Z` | Harness: every check passes except the pending sample, not shown (outbound no longer running at the press). Recorded verifier: "inTime moved or was charged during its hold (events)": the hold was taken to start at the first click's route search, during which the outbound legitimately moves (corrected in `9ccfc2ac`). Replayed with the corrected verifier: both records pass the whole movement verifier (in time, late, untaken, level reversal, Q4 from the commit event). |
+| `s18-r2b` · `9ccfc2ac` | `s15-turn-wings-open` | `232209Z` | `232619Z` | First failing predicate "native outbound late missing shown": the late sample's return preview had not started its route search when the harness clicked (eight frames after the aim began; six or seven elsewhere); not reached: untaken, the level reversal. In time passes with the events. Attempt 1 of 2. |
+| `s18-r2c` · `5d9b5216` | `s15-turn-wings-open` | `20261227T235835Z` | `20261228T000248Z` | Attempt 2: every check passes except the pending sample (not shown, as on every run); the movement verifier reports nothing on both: in time, late, untaken, level reversal and Q4, with the hold judged on the product's events and the approval on its commit event. |
+| `s18-r2b` · `9ccfc2ac` | `s15-turn-wings-pilot-open`, `s15-turn-spell-open`, `s15-turn-spell-pilot-open` | `233051Z`, `233549Z`, `234033Z` | `233307Z`, `233802Z`, `234243Z` | Pass on both stacks, with Q4 bound to the commit event and its launched move. |
+| `s18-r2a` · `9cb275b1` | `s15-pad-open` | `214937Z` | `215324Z` | Every harness check passes; the verifier passes everything up to controller turn 2, including every moving-stick clause under the R2 rules (press at its poll, timing inside 0.20-0.30 s, owner and selection identities, column vectors), and stops at the paused trial ("bad combat pad pending": not paused by the game), as before. |
+| `s18-r2a` · `9cb275b1` | `s18-formation-open` | `215732Z` | `220129Z` | Pass on both: side cells, stop one (destinations off: the Wings flyer stops where it is, the others reach their slots), replace one off and on (one order, the Fly recipient at its new point, the others in their slots, no marker or clover), FormationTake. Fail: the four original cells (cutscene); stop one with destinations on: the game's `KressleDialogue` locked controls and interrupted all three during the trial (setup). |
+| `s18-r2b` · `9ccfc2ac` | `s18-formation-open` | `231347Z` | `231744Z` | Stop one off, side cells and FormationTake pass. Stop one on and replace one off and on fail: both trials were sent to the same point (harness, `9ccfc2ac`), so the affected member never travelled. Stop one with destinations on is **blocked after two attempts**; the replace-one readings of r2a stand; the corrected harness (`5d9b5216`) has not run. |
+| `s18-r2a` · `9cb275b1` | `s16-indoor` | `220549Z` | `220816Z` | Every check passes except "indoor arch turn", not shown as in Sprint 17 (the click was not on the flyer's own turn). It is the only lab cell that reaches R2-F1's path (a ground-click native walk held for a passage on the flyer's turn, destination controls off); it recorded no handoff stop (`nativeWalksStoppedDuring` 0) but never reached the hold. R2-F1's repair is therefore shown in code and unobserved natively; on the practice sheet. |
+
+**Owner receipts (R1-F14)**: private candidate ZIP `KingmakerFlight-0.1.5-s18-candidate-9ccfc2a.zip`, sha256
+`0c721d6ad7fb812daa425f62937bf02ec1d983f73afde98717fc69b6078e3245`, reopened after writing: two entries,
+`KingmakerFlight/Info.json` (307 bytes, sha256 `6ab44cc428484db71b44fa820124bc82a82e7426f0515f87cdfcf458f61370c8`, the same
+Git blob as `Info.json` at `9ccfc2ac` and `5d9b5216`; Id KingmakerFlight, Version 0.1.5, entry `KingmakerFlight.Main.Load`)
+and `KingmakerFlight/KingmakerFlight.dll` (734 208 bytes, sha256 `8663600d…e8d6`, equal to every round-2 run's DLL). It
+replaces the `9dd4f75` package (sha256 `ba448322…4255`, DLL `ad31f098…`). The private ten-minute practice sheet for this
+package, `SPRINT_18_PRACTICE_2026-12-27.md`, sha256 `4d6a921469385a86f8f85ae14d9c1a6a675b668e672db9feeb79c5e8247c6bec`.
 
 ## A · the same Fly checks for direct and aimed climbs
 
@@ -194,26 +280,26 @@ Round 1 on `969231f` required fifteen corrections. Each is addressed on this bra
 ## Verifier changes reproduced on retained records (R1-F12)
 
 Each changed clause was first run on the retained records that motivated it; historical verdicts are not re-judged and
-stay as recorded. "Skipped" lists the independent checks a record never reached because the verifier stops at its first
-failure.
+stay as recorded. The verifier runs on every record whatever the harness checks say, in a fixed order, and stops at its
+first failing predicate: "original reading" is that recorded predicate, "replay" a reading made later with the changed
+rules, and "not reached" the independent checks after the first failure.
 
 | Clause (change) | Records | Original reading | Corrected rule on the same record |
 |---|---|---|---|
-| Moving stick: first green 0.20-0.30 s and 0.5 m along at that instant (now: first green after the 0.15 s dwell for route trials, a separate 0.20-0.30 s timing observation with 0.5 m along, and the press, each on the same running command) | Retained `s15-pad-open` 20261225T193720Z, 211928Z, 230329Z, 20261226T004816Z | Never reached: the harness check `moving pad: reverse` failed first (no route requested). | Not evaluable (no first green). New measurements: `20261227T145859Z` .. `180640Z`. |
-| Moving stick, column trial: the same dwell | `20261227T154651Z` FA, `155013Z` CotW | `bad moving stick trial 1`: first green 0.000 s (the column's D-pad edit searches no route) | Passes (the dwell applies to route trials). |
-| Column mark within 0.05 m of the flyer (now: within the recorded step of the frame's movement tick + 0.01 m) | same | `vertical mark left behind`: 0.1524 m = 3.81 m/s x 0.04 s | Passes on replay with the step from the run's own walk trace (`columnStep` postdates these runs: a replay assumption, labelled). |
-| Paid landing ends later in game time (now: in a later frame; the landing path still shows the descent) | same; game clock checked on every retained controller turn back to 20261224T020736Z (14 records) | `missing paid moving Y`: press and end at the same game time in every record (the turn-based clock stands still during the turn) | Passes. Skipped after it on these records: the paused trial (fails: `bad combat pad pending`, the game did not hold the pause; open). |
-| Paused paid trial (now: the game's own pause observed at the shown frame and the press) | `20261227T172952Z` CotW, `180640Z` FA | Requested pause only; drift 0.21-0.23 m, debit 0.41-0.46 m, not pending | Fails as a setup: `pausedAtShown` and `pausedAtPress` false. Skipped after it: the vertical reversals and opposite edits of `s15-pad-open`. |
+| Moving stick: first green 0.20-0.30 s and 0.5 m along at that instant (now: first green after the 0.15 s dwell for route trials, a separate 0.20-0.30 s timing observation with 0.5 m along, and the press, each on the same running command) | Retained `s15-pad-open` 20261225T193720Z, 211928Z, 230329Z, 20261226T004816Z | First failing predicate `missing moving controller trials` (the harness stopped at its reverse trial, no route requested, and recorded no trials); not reached: every moving-stick clause and both controller turns. | Not evaluable (no trials). New measurements: `20261227T145859Z` .. `180640Z`. |
+| Moving stick, column trial: the same dwell | `20261227T154651Z` FA, `155013Z` CotW | First failing predicate `bad moving stick trial 1`: first green 0.000 s (the column's D-pad edit searches no route); not reached: the column mark, the stop trial, both controller turns. | Passes on replay (the dwell applies to route trials). |
+| Column mark within 0.05 m of the flyer (then: within the recorded step + 0.01 m; now, Codex R2: behind the flyer along its own measured step vector in that tick, by at most that step + 0.01 m, within 0.01 m of its line) | same | Replay with the dwell repaired: `vertical mark left behind`, 0.1524 m = 3.81 m/s x 0.04 s | Passed on replay under the step-length rule (an assumed step; these runs predate the field); the vector rule needs the new vectors: not evaluable on these records. |
+| Paid landing ends later in game time (now: in a later frame; the landing path still shows the descent) | same; game clock checked on every retained controller turn back to 20261224T020736Z (14 records) | Replay with the two rows above repaired: `missing paid moving Y` at controller turn 1 (press and end at the same game time: the turn-based clock stands still during the turn; the same in all 14 retained turns) | Passes on replay; it then stops at controller turn 2's pending flag (the paused trial, below). |
+| Paused paid trial (now: the game's own pause observed at the shown frame and the press) | `20261227T172952Z` CotW, `180640Z` FA | First failing predicate `bad combat pad pending` at controller turn 2 (requested pause only; drift 0.21-0.23 m, debit 0.41-0.46 m, not pending), after the opposite edits, routing, moving Land, every moving-stick clause and controller turn 1 passed (they run first) | Fails as a setup on replay: `pausedAtShown` and `pausedAtPress` false. Not reached: that trial's edit origin and price and its paid landing. |
 | Q4 (b): positive allowance from the product (now: the allowance derived from the approved order's speed, equal to the charge's speed reading, the later flight speed and the observed speed) | 40 retained s15-turn records with a speed, 20261226T073044Z .. 20261227T032613Z | Recorded allowance = product's figure | Every recorded allowance equals max(0.10, 0.05 x speed); every charge within it (largest +0.181 m on the spell). These records have no approved terms or observed speed (new fields): not evaluable under the full rule. |
-| Climbing return, in time: abs(walk + 2 - quote) <= 0.2 m (unchanged) | `20261227T150141Z` (before R1-F10) | 0.472 m: fails; skipped after it: late, untaken, level reversal (late: held 0/0/0, no order or settlement, answer 0.020 s after the deadline; untaken: 0.117 m drift read after expiry, no order; level reversal 2.648 m charged on a 2.691 m quote, Q4 allowance 0.152 m) | Still fails on that record (the bound is unchanged). After R1-F10: `20261227T173859Z` 0.020 m, `174243Z` -0.032 m, both records replay clean through the whole movement verifier. |
-| Expired holds: drift, heldTime, heldDebit <= 0.001 (now: frame-by-frame, no motion or charge while the product's confirmation is pending, then the original command; the in-time click keeps the old clause) | `20261227T173859Z`, `174243Z` | untaken drift 0.119 / 0.107 m, heldTime 0.039 / 0.035 s | The sampled frames show zero motion and charge for every pending frame, the first movement on the original outbound command; passes. |
+| Climbing return, in time: abs(walk + 2 - quote) <= 0.2 m (unchanged) | `20261227T150141Z` (before R1-F10) | First failing predicate `unverified in-time default redirect` (0.472 m); not reached (readings present, not judged): late, untaken, level reversal (late: held 0/0/0, no order or settlement, answer 0.020 s after the deadline; untaken: 0.117 m drift read after expiry, no order; level reversal 2.648 m charged on a 2.691 m quote, Q4 allowance 0.152 m) | Still fails on that record (the bound is unchanged). After R1-F10: `20261227T173859Z` 0.020 m, `174243Z` -0.032 m, both records replay clean through the whole movement verifier. |
+| Expired holds: drift, heldTime, heldDebit <= 0.001 (now: frame-by-frame, no motion or charge while the product's confirmation is pending, then the original command; the in-time click keeps the old clause) | `20261227T173859Z`, `174243Z` | First failing predicate `unverified native outbound untaken` (drift 0.119 / 0.107 m, heldTime 0.039 / 0.035 s) | Passes on replay of the sampled frames (zero motion and charge on every pending frame, then the original outbound). Codex R2 tightened it again: at least two held rows, and the product's own ordered events from before the first click (review hold through expiry: no tick moves the flyer or changes the turn's movement or balance; the first moving tick after it is the outbound's); these records have no events: not evaluable under it. |
 
-Skipped in the frozen block's failing records: `s15-pad-open` FA `182545Z` stops at the column's timing observation (not
-reached: the column's later clauses, the stop trial, the paid pad, the paused trial, the vertical reversals and the
-opposite edits; the c6 record `180640Z` on the same product reaches and passes all but the paused trial); CotW `191043Z`
-stops at the paused trial (not reached: the vertical reversals and opposite edits). The s18 cells, `s15-turn-wings-open`,
-`s17-lifecycle`, `s07-checks-open` and `s16-orders-open` evaluate every harness check (none stops at the first failure);
-the turn-wings records were also replayed through the whole movement verifier offline (clean).
+In the frozen block's failing records: `s15-pad-open` FA `182545Z` and CotW `191043Z` as in the frozen table (their first
+failing predicate and what was not reached); the c6 record `180640Z` on the same product passes everything up to the
+paused trial. The s18 cells, `s15-turn-wings-open`, `s17-lifecycle`, `s07-checks-open` and `s16-orders-open` evaluate
+every harness check (none stops at the first failure); on the two `s15-turn-wings-open` records the movement verifier ran
+and reported nothing.
 
 ## Carried forward, unresolved
 
@@ -226,6 +312,12 @@ the turn-wings records were also replayed through the whole movement verifier of
 - The real-time aimed climb under the cross-mode lock (not shown natively; unit-tested).
 - The paused paid controller edit in turn-based combat (the game does not hold the lab's pause there).
 - The original formation cells past the dialogue trigger (the game's cutscene lock; not Flight).
+- The original controller confirmation of a climb in real-time combat (gamepad flight mode did not open there in the lab;
+  blocked after two attempts).
+- Stop on one member of a mixed formation with destination controls on (blocked after two attempts: the dialogue cutscene,
+  then a harness fault; destinations off passes).
+- R2-F1's held native walk through a passage on the flyer's turn (shown in code; the only lab cell that reaches it, the
+  turn-based arch, never gets the flyer's turn).
 - From Sprint 16-17, still blocked: the fallen wing hit and knock-out in combat (`s17-lifecycle`), the orders lockout
   (`s16-orders-open`).
 - The Sprint 7 `s07-checks-open` harness (fails identically on the base and the candidate; predates the later aim and
