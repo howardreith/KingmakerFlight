@@ -4021,6 +4021,164 @@ function Get-WalkerStopProblems($Record) {
     } catch { "Walker stop: $($_.Exception.Message)" }
 }
 
+# Pro F1 (2026-12-28), s18-walk-owner-open: the walk Flight holds as the player's when a delayed return replaces it, with the
+# pilot and destination controls off. A second plain click B during walk A: if the game made B the running move (a player's,
+# not forced, nothing queued, on the same turn), Flight tracks B; if the game kept A, the click transfers nothing and Flight
+# still tracks A. The arch's descent: one descent and no landing, the same walk going on lower after it, and Flight still
+# tracking that walk. Either way the return replaces exactly the tracked walk and is judged as the native samples are (the
+# hold, the retirement, the first move's direction, the commit's terms, one settlement or, expired, the walk resumed with no
+# order, roll or debit). A descent sample whose fight never reached the flyer's turn is the harness's "not shown".
+function Get-WalkOwnerProblems($Record) {
+    # Its own reader, as Assert-FormationTake's (the movement verifier's is local to it); Assert-NativeOutboundHold uses it too.
+    function Read-FlightNumber($Row, [string] $Key) {
+        $value = Get-RawProperty $Row $Key
+        if (($value -isnot [int] -and $value -isnot [long] -and $value -isnot [single] -and $value -isnot [double] -and $value -isnot [decimal]) -or
+            [double]::IsNaN($value) -or [double]::IsInfinity($value)) { throw "missing or invalid $Key" }
+        return [double]$value
+    }
+    if ($null -eq $Record) { return @('Walk owner: missing record') }
+    $problems = @()
+    foreach ($path in 'second', 'descent') {
+        $part = Get-RawProperty $Record $path
+        foreach ($name in 'inTime', 'late') {
+            try {
+                $r = Get-RawProperty $part $name
+                if ($path -eq 'descent' -and $null -eq $r) {
+                    $setup = Get-RawProperty $part ($name + 'Setup')
+                    if ($null -ne $setup -and (Get-RawProperty $setup 'ready') -eq $false) { continue }
+                }
+                if ($null -eq $r) { throw 'sample missing' }
+                $expired = $name -ne 'inTime'
+                foreach ($flag in 'shown', 'oldActive', 'revised', 'sameTurn') {
+                    $value = Get-RawProperty $r $flag
+                    if ($value -isnot [bool] -or -not $value) { throw "missing $flag" }
+                }
+                if ($path -eq 'second') {
+                    $b = Get-RawProperty $r 'secondClick'
+                    $first = [string](Get-RawProperty $b 'first')
+                    $second = [string](Get-RawProperty $b 'second')
+                    $distinct = Get-RawProperty $b 'distinct'
+                    if ($null -eq $b -or -not $first -or $first -ceq 'none' -or $distinct -isnot [bool] -or (Get-RawProperty $b 'firstPlayer') -ne $true -or
+                        (Read-FlightNumber $b 'queue') -ne 0 -or (Get-RawProperty $b 'aiCommand') -ne $false -or (Get-RawProperty $b 'sameTurn') -ne $true -or
+                        [string](Get-RawProperty $b 'trackedBefore') -cne ($first + ' current')) { throw 'second click not given over the tracked walk A' }
+                    if ($distinct) {
+                        if ((Get-RawProperty $b 'secondPlayer') -ne $true -or (Get-RawProperty $b 'secondForced') -ne $false -or (Get-RawProperty $b 'firstFinished') -ne $true -or
+                            [string](Get-RawProperty $b 'trackedLater') -cne ($second + ' current')) { throw 'the game made B current but Flight does not track it' }
+                        $walkId = $second
+                    } else {
+                        if ($second -cne $first -or (Get-RawProperty $b 'firstFinished') -ne $false -or [string](Get-RawProperty $b 'trackedAfter') -cne ($first + ' current') -or
+                            [string](Get-RawProperty $b 'trackedLater') -cne ($first + ' current')) { throw 'the game kept A but the click changed what Flight tracks' }
+                        $walkId = $first
+                    }
+                    $heightBefore = Read-FlightNumber $r 'heightAtStart'
+                } else {
+                    $h = Get-RawProperty $r 'descentHold'
+                    $walkId = [string](Get-RawProperty $h 'walk')
+                    $high = Read-FlightNumber $h 'heightAtHold'
+                    $heightBefore = Read-FlightNumber $h 'heightAfter'
+                    if ($null -eq $h -or -not $walkId -or $walkId -ceq 'none' -or (Read-FlightNumber $h 'descents') -ne 1 -or (Read-FlightNumber $h 'landings') -ne 0 -or
+                        (Get-RawProperty $h 'sameWalk') -ne $true -or (Get-RawProperty $h 'sameTurn') -ne $true -or (Read-FlightNumber $h 'resumedBy') -lt .15 -or
+                        $heightBefore -lt .499 -or $heightBefore -gt $high - .1) { throw 'the walk was not held for a descent and going on lower' }
+                    if ([string](Get-RawProperty $h 'trackedAfter') -cne ($walkId + ' current')) { throw 'Flight no longer tracks the walk its descent adapted' }
+                }
+                if ([string](Get-RawProperty $r 'outboundCommand') -cne $walkId) { throw 'the return replaced another walk than the tracked one' }
+                $commitment = Assert-NativeOutboundHold $r $name $expired
+                $walk = Read-FlightNumber $r 'returnWalk'
+                $paid = Read-FlightNumber $r 'charged'
+                if ((Read-FlightNumber $r 'outboundLegs') -ne 0 -or (Read-FlightNumber $r 'beforeConfirm') -ne 0 -or (Read-FlightNumber $r 'earlyRolls') -ne 0 -or
+                    (Read-FlightNumber $r 'rolls') -ne 0 -or (Read-FlightNumber $r 'returnFees') -ne 0 -or
+                    (Read-FlightNumber $r.request 'delay') -lt 1 -or (Read-FlightNumber $r.request 'advance') -le .001 -or
+                    (Read-FlightNumber $r.confirm 'delay') -lt 1 -or (Read-FlightNumber $r.confirm 'advance') -gt .001 -or
+                    (!$expired -and ((Read-FlightNumber $r 'drift') -gt .001 -or [math]::Abs((Read-FlightNumber $r 'heldTime')) -gt .001 -or
+                    [math]::Abs((Read-FlightNumber $r 'heldDebit')) -gt .001)) -or (Read-FlightNumber $r 'miss') -ge .5 -or
+                    (Read-FlightNumber $r 'orders') -ne [int](!$expired) -or (Read-FlightNumber $r 'settlements') -ne [int](!$expired)) { throw 'unverified return' }
+                if ($expired) {
+                    if ((Read-FlightNumber $r 'answer') -le (Read-FlightNumber $r 'deadline') -or (Read-FlightNumber $r 'requests') -ne 1 -or
+                        (Read-FlightNumber $r 'refusals') -ne 1 -or (Read-FlightNumber $r 'resumed') -lt .05 -or (Get-RawProperty $r 'resumeCommand') -ne $true -or
+                        [math]::Abs((Read-FlightNumber $r 'height') - $heightBefore) -gt .001 -or [math]::Abs($paid - $walk) -gt .01) { throw 'the expired return changed course or charged Flight' }
+                } elseif ([math]::Abs((Read-FlightNumber $r 'height') - (Read-FlightNumber $r 'target')) -gt .001 -or
+                    $paid -gt $commitment + .001 -or $paid -lt $commitment - .01) { throw 'the in-time return was not charged what it committed' }
+            } catch { $problems += "Walk owner $path ${name}: $($_.Exception.Message)" }
+        }
+    }
+    $problems
+}
+
+# Pro F1 (2026-12-28): one native-outbound return sample's hold, decision and commitment (the s15 Wings turn's in time, late
+# and untaken samples, and s18-walk-owner's): the sampled frames and the product's own events from before the hold, the
+# retirement of the very outbound, the first move's direction, an expiry that never commits, and the in-time commit's terms
+# allowed by the last offer. Returns the in-time commitment's cost (null for an expired click); throws on the first failure.
+function Assert-NativeOutboundHold($r, [string] $name, [bool] $expired) {
+    # Sprint 18 (R1-F11): the sampled frames from before the hold. While the product's confirmation is pending
+    # the flyer neither moves nor is charged; a late or untaken click then resumes the very outbound command
+    # (no other command ever runs), and an in-time one moves under the new order.
+    $frames = Get-SpellArray $r 'handoffFrames'
+    if ($null -eq $frames -or $frames.Count -lt 3) { throw "native outbound $name handoff frames missing" }
+    # Codex R2 (R1-F11): the hold runs from the first frame the review holds the outbound (column 9; records
+    # before it: the first confirming-click frame still pending) to the last frame held or pending after it. The
+    # first click's own route search is pending without a hold, and the outbound goes on meanwhile.
+    $holdStart = -1
+    for ($k = 0; $k -lt $frames.Count -and $holdStart -lt 0; $k++) {
+        if (($frames[$k].Count -ge 10 -and $frames[$k][9] -eq $true) -or ($frames[$k].Count -lt 10 -and $frames[$k][1] -cne 'review' -and $frames[$k][8] -eq $true)) { $holdStart = $k }
+    }
+    $pendingRows = @()
+    if ($holdStart -ge 0) {
+        $holdEnd = $holdStart
+        for ($k = $holdStart; $k -lt $frames.Count; $k++) { if ($frames[$k][8] -eq $true -or ($frames[$k].Count -ge 10 -and $frames[$k][9] -eq $true)) { $holdEnd = $k } }
+        $pendingRows = @($frames[$holdStart..$holdEnd])
+    }
+    if ($pendingRows.Count -lt 2) { throw "native outbound $name never pending" }
+    # Codex R2 (R1-F11): the product's own events, in order, from before the first click. From the first event that
+    # shows the review's hold or the pending confirmation to the decision (expiry or cancellation for a late or
+    # untaken click, the commit for an in-time one) no movement tick moves the flyer and the turn's movement and
+    # balance stay as they were; the first tick that moves it after the decision is the outbound's (expired) or the
+    # committed order's (in time).
+    $outboundId = [string](Get-RawProperty $r 'outboundCommand')
+    # Codex R3: an expiry is the product's own expiry event, not any cancellation; an in-time click retires the running
+    # outbound before its commit.
+    $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^expired$' } else { '^commit ' })
+    if ($null -eq $hold) { throw "native outbound $name hold or decision not traced" }
+    # Pro F2 (2026-12-28): an expired click never commits a return.
+    $trace = Get-SpellArray $r 'handoffEvents'
+    if ($expired -and $null -ne $trace -and @($trace -match '\|commit ').Count -ne 0) { throw "expired $name committed a return (events)" }
+    if (!$expired -and -not $hold.Retired) { throw "native outbound $name did not retire the outbound before its commit (events)" }
+    # Codex R4 (R1-F11): the last outbound tick, every tick held in the hold and the retirement name the very outbound
+    # command recorded at the click; an in-time retirement stopped its agent.
+    if (-not $outboundId -or $hold.BaselineCommand -cne $outboundId -or @($hold.HeldCommands | Where-Object { $_ -cne $outboundId }).Count -ne 0 -or
+        (!$expired -and ($hold.RetiredCommand -cne $outboundId -or -not $hold.RetireStopped))) { throw "native outbound $name held or retired another command (events)" }
+    # Codex R5: after an in-time commit the first move goes back toward home, after an expiry onward along the outbound.
+    if ($null -eq $hold.ResumeAlong -or ($expired -and $hold.ResumeAlong -le 0) -or (!$expired -and $hold.ResumeAlong -ge 0)) { throw "native outbound $name first move after the decision went the wrong way (events)" }
+    # The in-time click's order is the one its own commit event names (that event ends the hold).
+    $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ($hold.Decision -replace '^commit ', '') 'move' }
+    if (-not $hold.Still) { throw "native outbound $name moved or was charged during its hold (events)" }
+    if (-not $outboundId -or -not $committedMove -or $hold.ResumedBy -cne $committedMove) { throw "native outbound $name resumed under another command (events)" }
+    for ($k = 1; $k -lt $pendingRows.Count; $k++) {
+        if ([math]::Abs([double]$pendingRows[$k][2] - [double]$pendingRows[0][2]) -gt .001 -or
+            [math]::Abs([double]$pendingRows[$k][4] - [double]$pendingRows[0][4]) -gt .001) { throw "native outbound $name moved or was charged while held" }
+    }
+    $lastPending = $holdEnd
+    $resumed = $null
+    for ($k = $lastPending + 1; $k -lt $frames.Count; $k++) {
+        if ([math]::Abs([double]$frames[$k][2] - [double]$pendingRows[-1][2]) -gt .005) { $resumed = $frames[$k]; break }
+    }
+    if ($null -eq $resumed) { throw "native outbound $name never moved after its hold" }
+    if ($expired -and ([string]$resumed[6] -cne 'outbound' -or @($frames | Where-Object { ([string]$_[6]).StartsWith('new#') }).Count -ne 0)) {
+        throw "expired $name resumed another command"
+    }
+    if (!$expired -and -not ([string]$resumed[6]).StartsWith('new#')) { throw "in-time $name moved under the old command after its hold" }
+    $price = Read-FlightNumber $r 'approved'
+    $commitment = $null
+    # Pro F2 (2026-12-28): the in-time return's price and check are its commit event's, allowed by the last offer (the
+    # preview, to its 4-decimal rounding; a cheaper revalidation is lawful) and with no check, the pilot being off.
+    if (!$expired) {
+        $terms = Read-FlightCommittedTerms ($hold.Decision -replace '^commit ', '')
+        if ($null -eq $terms) { throw "in-time $name committed terms missing or invalid" }
+        if ($terms.Cost -gt $price + .0001 -or $terms.Dc -ne -1) { throw "in-time $name committed terms the last offer did not allow" }
+        $commitment = $terms.Cost
+    }
+    return $commitment
+}
+
 # Codex R2 (R1-F9): one field of the product's committed-order record ("cost=..|dc=..|frame=..|unit=..|serial=..|speed=..|move=..").
 function Get-FlightCommittedField([string] $Committed, [string] $Name) {
     if (-not $Committed) { return $null }
@@ -4613,74 +4771,10 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                         $value = Get-RawProperty $r $flag
                         if ($value -isnot [bool] -or $value -ne $flags[$flag]) { throw "native outbound $name missing $flag" }
                     }
-                    # Sprint 18 (R1-F11): the sampled frames from before the hold. While the product's confirmation is pending
-                    # the flyer neither moves nor is charged; a late or untaken click then resumes the very outbound command
-                    # (no other command ever runs), and an in-time one moves under the new order.
-                    $frames = Get-SpellArray $r 'handoffFrames'
-                    if ($null -eq $frames -or $frames.Count -lt 3) { throw "native outbound $name handoff frames missing" }
-                    # Codex R2 (R1-F11): the hold runs from the first frame the review holds the outbound (column 9; records
-                    # before it: the first confirming-click frame still pending) to the last frame held or pending after it. The
-                    # first click's own route search is pending without a hold, and the outbound goes on meanwhile.
-                    $holdStart = -1
-                    for ($k = 0; $k -lt $frames.Count -and $holdStart -lt 0; $k++) {
-                        if (($frames[$k].Count -ge 10 -and $frames[$k][9] -eq $true) -or ($frames[$k].Count -lt 10 -and $frames[$k][1] -cne 'review' -and $frames[$k][8] -eq $true)) { $holdStart = $k }
-                    }
-                    $pendingRows = @()
-                    if ($holdStart -ge 0) {
-                        $holdEnd = $holdStart
-                        for ($k = $holdStart; $k -lt $frames.Count; $k++) { if ($frames[$k][8] -eq $true -or ($frames[$k].Count -ge 10 -and $frames[$k][9] -eq $true)) { $holdEnd = $k } }
-                        $pendingRows = @($frames[$holdStart..$holdEnd])
-                    }
-                    if ($pendingRows.Count -lt 2) { throw "native outbound $name never pending" }
-                    # Codex R2 (R1-F11): the product's own events, in order, from before the first click. From the first event that
-                    # shows the review's hold or the pending confirmation to the decision (expiry or cancellation for a late or
-                    # untaken click, the commit for an in-time one) no movement tick moves the flyer and the turn's movement and
-                    # balance stay as they were; the first tick that moves it after the decision is the outbound's (expired) or the
-                    # committed order's (in time).
-                    $outboundId = [string](Get-RawProperty $r 'outboundCommand')
-                    # Codex R3: an expiry is the product's own expiry event, not any cancellation; an in-time click retires the running
-                    # outbound before its commit.
-                    $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^expired$' } else { '^commit ' })
-                    if ($null -eq $hold) { throw "native outbound $name hold or decision not traced" }
-                    # Pro F2 (2026-12-28): an expired click never commits a return.
-                    $trace = Get-SpellArray $r 'handoffEvents'
-                    if ($expired -and $null -ne $trace -and @($trace -match '\|commit ').Count -ne 0) { throw "expired $name committed a return (events)" }
-                    if (!$expired -and -not $hold.Retired) { throw "native outbound $name did not retire the outbound before its commit (events)" }
-                    # Codex R4 (R1-F11): the last outbound tick, every tick held in the hold and the retirement name the very outbound
-                    # command recorded at the click; an in-time retirement stopped its agent.
-                    if (-not $outboundId -or $hold.BaselineCommand -cne $outboundId -or @($hold.HeldCommands | Where-Object { $_ -cne $outboundId }).Count -ne 0 -or
-                        (!$expired -and ($hold.RetiredCommand -cne $outboundId -or -not $hold.RetireStopped))) { throw "native outbound $name held or retired another command (events)" }
-                    # Codex R5: after an in-time commit the first move goes back toward home, after an expiry onward along the outbound.
-                    if ($null -eq $hold.ResumeAlong -or ($expired -and $hold.ResumeAlong -le 0) -or (!$expired -and $hold.ResumeAlong -ge 0)) { throw "native outbound $name first move after the decision went the wrong way (events)" }
-                    # The in-time click's order is the one its own commit event names (that event ends the hold).
-                    $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ($hold.Decision -replace '^commit ', '') 'move' }
-                    if (-not $hold.Still) { throw "native outbound $name moved or was charged during its hold (events)" }
-                    if (-not $outboundId -or -not $committedMove -or $hold.ResumedBy -cne $committedMove) { throw "native outbound $name resumed under another command (events)" }
-                    for ($k = 1; $k -lt $pendingRows.Count; $k++) {
-                        if ([math]::Abs([double]$pendingRows[$k][2] - [double]$pendingRows[0][2]) -gt .001 -or
-                            [math]::Abs([double]$pendingRows[$k][4] - [double]$pendingRows[0][4]) -gt .001) { throw "native outbound $name moved or was charged while held" }
-                    }
-                    $lastPending = $holdEnd
-                    $resumed = $null
-                    for ($k = $lastPending + 1; $k -lt $frames.Count; $k++) {
-                        if ([math]::Abs([double]$frames[$k][2] - [double]$pendingRows[-1][2]) -gt .005) { $resumed = $frames[$k]; break }
-                    }
-                    if ($null -eq $resumed) { throw "native outbound $name never moved after its hold" }
-                    if ($expired -and ([string]$resumed[6] -cne 'outbound' -or @($frames | Where-Object { ([string]$_[6]).StartsWith('new#') }).Count -ne 0)) {
-                        throw "expired $name resumed another command"
-                    }
-                    if (!$expired -and -not ([string]$resumed[6]).StartsWith('new#')) { throw "in-time $name moved under the old command after its hold" }
+                    $commitment = Assert-NativeOutboundHold $r $name $expired
                     $walk = Read-FlightNumber $r 'returnWalk'
                     $paid = Read-FlightNumber $r 'charged'
                     $price = Read-FlightNumber $r 'approved'
-                    # Pro F2 (2026-12-28): the in-time return's price and check are its commit event's, allowed by the last offer (the
-                    # preview, to its 4-decimal rounding; a cheaper revalidation is lawful) and with no check, the pilot being off.
-                    if (!$expired) {
-                        $terms = Read-FlightCommittedTerms ($hold.Decision -replace '^commit ', '')
-                        if ($null -eq $terms) { throw "in-time $name committed terms missing or invalid" }
-                        if ($terms.Cost -gt $price + .0001 -or $terms.Dc -ne -1) { throw "in-time $name committed terms the last offer did not allow" }
-                        $commitment = $terms.Cost
-                    }
                     if ($r.owner -cne 'NativeWalk' -or (Read-FlightNumber $r 'outboundLegs') -ne 0 -or
                         (Read-FlightNumber $r 'outbound') -lt 1 -or (Read-FlightNumber $r 'shortOfOld') -lt 1 -or
                         (Read-FlightNumber $r 'beforeConfirm') -ne 0 -or (Read-FlightNumber $r 'earlyRolls') -ne 0 -or
@@ -7779,6 +7873,9 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
             }
             }
+        elseif ($Scenario -ceq 's18-walk-owner-open') {
+            $problems += @(Get-WalkOwnerProblems (Get-StageRecord $Result 'walk-owner'))
+        }
         elseif ($Scenario -ceq 's18-formation-open') {
             try { Assert-FormationTake (Get-StageRecord $Result 'formation') }
             catch { $problems += "Formation take: $($_.Exception.Message)" }

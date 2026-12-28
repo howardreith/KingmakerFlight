@@ -3507,6 +3507,78 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
         }
     }
 
+    Test-Case 'Pro F1: a return replaces exactly the walk Flight tracks, after a second plain click and after the arch''s descent' {
+        param($lab)
+        function New-WalkOwnerSample([bool] $accept, [double] $before, [double] $target) {
+            [pscustomobject]@{
+                shown=$true;oldActive=$true;revised=$true;sameTurn=$true;heightAtStart=$before
+                request=[pscustomobject]@{delay=1;advance=.05};confirm=[pscustomobject]@{delay=1;advance=0}
+                first=4;approved=4.05;target=$target;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0;outboundLegs=0
+                orders=[int]$accept;settlements=[int]$accept;miss=.05;returnFees=0;returnWalk=2;charged=$(if ($accept) { 4.05 } else { 2 })
+                deadline=1.5;answer=(1.51*[int](!$accept));resumed=.7;requests=1;refusals=1;resumeCommand=$true;height=$(if ($accept) { $target } else { $before })
+                unitId='u1';outboundCommand='UnitMoveTo#11'
+                handoffEvents=@('0|9|u1|0.97000|4.03000|tick-end cmd=UnitMoveTo#11 at=-0.1000,0.0000 review=0 pending=1','1|10|u1|1.00000|4.00000|tick-end cmd=UnitMoveTo#11 at=0.0000,0.0000 review=0 pending=0','2|11|u1|1.00000|4.00000|held cmd=UnitMoveTo#11 at=0.0000,0.0000 review=1 pending=0','3|12|u1|1.00000|4.00000|held cmd=UnitMoveTo#11 at=0.0000,0.0000 review=1 pending=1',
+                    $(if ($accept) { '4|13|u1|1.00000|4.00000|retire native=1 kept=0 cmd=UnitMoveTo#11 stopped=1 moving=0' } else { '4|13|u1|1.00000|4.00000|aim drawn neutral' }),
+                    $(if ($accept) { '5|13|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=13|unit=u1|serial=1|speed=3.0480|move=UnitMoveTo#55' } else { '5|13|u1|1.00000|4.00000|expired' }),
+                    ('5|14|u1|1.03000|3.97000|tick-end cmd=' + $(if ($accept) { 'UnitMoveTo#55 at=-0.1000,0.0000' } else { 'UnitMoveTo#11 at=0.1000,0.0000' }) + ' review=0 pending=0'))
+                handoffFrames=@(@(0,'review',-.1,4.1,-.1,-.03,'outbound',$true,$true,$false),@(1,'review',0,4,0,0,'outbound',$false,$false,$true),@(2,'held',0,4,0,0,'outbound',$false,$true,$true),@(3,'held',0,4,0,0,'outbound',$false,$true,$false),
+                    @(4,'decided',0,4,0,0,$(if ($accept) { 'new#1' } else { 'outbound' }),$true,$false,$false),@(5,'decided',$(if ($accept) { -.1 } else { .1 }),3.9,.1,.03,$(if ($accept) { 'new#1' } else { 'outbound' }),$true,$false,$false))
+            }
+        }
+        $record = [pscustomobject]@{ second = [pscustomobject]@{}; descent = [pscustomobject]@{} }
+        foreach ($name in 'inTime','late') {
+            $s = New-WalkOwnerSample ($name -eq 'inTime') .5 1.5
+            # s18-p1a: the game kept A on the second click; Flight still tracks A.
+            Add-Member -InputObject $s -NotePropertyName secondClick -NotePropertyValue ([pscustomobject]@{ first='UnitMoveTo#11'; firstPlayer=$true; trackedBefore='UnitMoveTo#11 current'
+                second='UnitMoveTo#11'; distinct=$false; secondPlayer=$true; secondForced=$false; firstFinished=$false; queue=0; aiCommand=$false; sameTurn=$true
+                trackedAfter='UnitMoveTo#11 current'; trackedLater='UnitMoveTo#11 current' })
+            Add-Member -InputObject $record.second -NotePropertyName $name -NotePropertyValue $s
+            $d = New-WalkOwnerSample ($name -eq 'inTime') 1.5 1.0
+            $d.heightAtStart = 2.5
+            Add-Member -InputObject $d -NotePropertyName descentHold -NotePropertyValue ([pscustomobject]@{ walk='UnitMoveTo#11'; descents=1; landings=0; heightAtHold=2.5
+                heightAfter=1.5; sameWalk=$true; sameTurn=$true; resumedBy=.2; trackedAfter='UnitMoveTo#11 current' })
+            Add-Member -InputObject $record.descent -NotePropertyName $name -NotePropertyValue $d
+        }
+        $problems = @(Get-WalkOwnerProblems $record)
+        Assert-That ($problems.Count -eq 0) "valid walk owner record failed $problems"
+        # The game making B current: Flight tracks B and the return replaces B.
+        $taken = $record | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+        foreach ($s in $taken.second.inTime, $taken.second.late) {
+            $s.secondClick.second = 'UnitMoveTo#12'; $s.secondClick.distinct = $true; $s.secondClick.firstFinished = $true; $s.secondClick.trackedAfter = 'UnitMoveTo#12 current'
+            $s.secondClick.trackedLater = 'UnitMoveTo#12 current'; $s.outboundCommand = 'UnitMoveTo#12'
+            for ($k = 0; $k -lt $s.handoffEvents.Count; $k++) { $s.handoffEvents[$k] = $s.handoffEvents[$k].Replace('UnitMoveTo#11', 'UnitMoveTo#12') }
+        }
+        $takenProblems = @(Get-WalkOwnerProblems $taken)
+        Assert-That ($takenProblems.Count -eq 0) "a second click the game made current, tracked and replaced, failed $takenProblems"
+        # A descent sample whose fight never reached the flyer's turn is not shown; a missing one with its setup ready is not.
+        $notShown = $record | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+        $notShown.descent.PSObject.Properties.Remove('late')
+        Add-Member -InputObject $notShown.descent -NotePropertyName lateSetup -NotePropertyValue ([pscustomobject]@{ ready=$false })
+        Assert-That (@(Get-WalkOwnerProblems $notShown).Count -eq 0) 'a descent sample not reached was judged'
+        $notShown.descent.lateSetup.ready = $true
+        Assert-That (@(Get-WalkOwnerProblems $notShown).Count -gt 0) 'a missing descent sample with its setup ready passed'
+        foreach ($change in @(
+            # The unfixed product's state after the descent: the walk no longer tracked.
+            { $bad.descent.inTime.descentHold.trackedAfter='none' }, { $bad.descent.late.descentHold.trackedAfter='UnitMoveTo#11 not current' },
+            { $bad.descent.inTime.descentHold.descents=0 }, { $bad.descent.inTime.descentHold.landings=1 }, { $bad.descent.late.descentHold.heightAfter=2.45 },
+            { $bad.descent.inTime.descentHold.sameWalk=$false }, { $bad.descent.inTime.descentHold.resumedBy=.05 }, { $bad.descent.inTime.outboundCommand='UnitMoveTo#99' },
+            # A click the game ignored must not change ownership; one it took must transfer it.
+            { $bad.second.inTime.secondClick.trackedAfter='none' }, { $bad.second.late.secondClick.trackedLater='none' },
+            { $bad.second.inTime.secondClick.distinct=$true; $bad.second.inTime.secondClick.second='UnitMoveTo#12'; $bad.second.inTime.secondClick.firstFinished=$true },
+            { $bad.second.inTime.secondClick.queue=1 }, { $bad.second.inTime.secondClick.trackedBefore='none' }, { $bad.second.late.outboundCommand='UnitMoveTo#12' },
+            { $bad.second.inTime.PSObject.Properties.Remove('secondClick') }, { $bad.second.PSObject.Properties.Remove('late') },
+            # The returns themselves.
+            { $bad.second.inTime.handoffEvents[5]=$bad.second.inTime.handoffEvents[5].Replace('cost=4.0500','cost=4.0000') },
+            { $bad.descent.late.handoffEvents[4]='4|13|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=13|unit=u1|serial=1|speed=3.0480|move=UnitMoveTo#55' },
+            { $bad.descent.late.charged=2.3 }, { $bad.descent.late.height=1.0 }, { $bad.second.inTime.settlements=2 }, { $bad.descent.inTime.heldDebit=.03 },
+            { $bad.second.inTime.handoffEvents[4]=$bad.second.inTime.handoffEvents[4].Replace('stopped=1','stopped=0') },
+            { $bad.descent.inTime.handoffEvents[6]=$bad.descent.inTime.handoffEvents[6].Replace('at=-0.1000,0.0000','at=0.1000,0.0000') })) {
+            $bad = $record | ConvertTo-Json -Depth 10 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-WalkOwnerProblems $bad).Count -gt 0) "accepted $change"
+        }
+    }
+
     Test-Case 'Sprint 15 compares a complete turn with the requested source prices and roll counts' {
         param($lab)
         function New-TurnHeight($index,$h) {
