@@ -120,22 +120,24 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 row["flyerId"] = a.UniqueId;
                 row["oldCommand"] = oldId;
-                // First green as it happens and, independently, the controlled observation at the end of the first frame at or
-                // after 0.22 s since release (inside 0.20-0.30 s unless a frame is long: then it is out of the window and fails).
+                // First green as it happens and, independently, the controlled observation: the end of the latest frame that falls
+                // inside 0.20-0.30 s since release (s18-r6a: from 0.25 s a 40 ms frame put it at 0.303 s; s18-r7a: from 0.22 s it
+                // came 0.42 m along). No frame end inside the window leaves it not taken, and the trial fails.
                 JObject green = null, timing = null;
-                while (Time.unscaledTime - still < 1.5f && (green == null || timing == null))
+                bool windowPassed = false;
+                while (Time.unscaledTime - still < 1.5f && (green == null || !windowPassed))
                 {
                     if (green == null && product.AimPreviewDrawn && product.AimAllowed)
                     {
                         green = Observe("first green");
                         green["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
                     }
-                    // From 0.22 s, so the end of that frame lands inside 0.20-0.30 s at the lab's frame rate (s18-r6a CotW: from 0.25 s
-                    // a 40 ms frame put it at 0.303 s); the window itself is unchanged.
-                    if (timing == null && Time.unscaledTime - still >= .22f)
+                    if (!windowPassed && Time.unscaledTime - still >= .15f)
                     {
                         yield return new WaitForEndOfFrame();
-                        timing = Observe("timing");
+                        float end = Time.unscaledTime - still;
+                        if (end >= .20f && end <= .30f) timing = Observe("timing");
+                        if (end > .30f) windowPassed = true;
                         if (green == null && product.AimPreviewDrawn && product.AimAllowed)
                         {
                             green = Observe("first green");
