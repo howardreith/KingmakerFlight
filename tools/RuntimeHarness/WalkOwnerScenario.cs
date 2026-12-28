@@ -57,7 +57,16 @@ namespace KingmakerFlight.RuntimeHarness
             record["pilotSwitch"] = product.SetPilot(false);
             product.SetDestinationControls(false);
             yield return WithSourceWatch(WalkOwnerSecond(a, b, record), a, b);
-            yield return WalkOwnerDescent(a, b, record);
+            // Blocked after two attempts (s18-p1a: the arch's fight never began; s18-p1b: the turn had left the flyer by the
+            // walk's click): not run again; both samples listed as not shown. Its rule is covered by NativeWalkOwnershipTests.
+            var blocked = new JObject { ["blocked"] = "s18-p1a 20261228T210623Z, 211234Z; s18-p1b 20261228T212529Z, 212754Z" };
+            record["descent"] = blocked;
+            foreach (string sample in new[] { "inTime", "late" })
+            {
+                blocked[sample + "Setup"] = new JObject { ["ready"] = false };
+                CheckWhen(false, "a fight at Vordakai's arch reaching the flyer's own turn at 2.5 m by the walk's click (blocked after two attempts)",
+                    "direct reversal: descent " + sample, () => false, blocked);
+            }
             evidence.WriteJson("walk-owner", record);
         }
 
@@ -116,7 +125,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return EndCombatHere(enemy);
         }
 
-        // Part 2: the automatic descent at Vordakai's arch, each sample in a fight of its own begun at 2.5 m.
+        // Part 2: the automatic descent at Vordakai's arch, each sample in a fight of its own begun at 2.5 m (s18-p1a, s18-p1b; not
+        // called while blocked).
         private IEnumerator WalkOwnerDescent(UnitEntityData a, UnitEntityData b, JObject record)
         {
             var samples = new JObject();
