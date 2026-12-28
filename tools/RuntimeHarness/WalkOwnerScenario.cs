@@ -32,9 +32,11 @@ namespace KingmakerFlight.RuntimeHarness
             try
             {
                 var aimType = product.Assembly.GetType("KingmakerFlight.Native.FlightAim");
-                object walk = aimType.GetField("nativeWalk", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+                // A field before Pro F1's fix, a property over Core.WalkOwnership after it.
+                const BindingFlags anyStatic = BindingFlags.Static | BindingFlags.NonPublic, anyInstance = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+                object walk = aimType.GetField("nativeWalk", anyStatic)?.GetValue(null) ?? aimType.GetProperty("nativeWalk", anyStatic)?.GetValue(null, null);
                 if (walk == null) return "none";
-                object move = walk.GetType().GetField("Move", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(walk);
+                object move = walk.GetType().GetField("Move", anyInstance)?.GetValue(walk) ?? walk.GetType().GetProperty("Move", anyInstance)?.GetValue(walk, null);
                 bool current = (bool)walk.GetType().GetProperty("Current", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(walk, null);
                 return CommandId(move) + (current ? " current" : " not current");
             }
