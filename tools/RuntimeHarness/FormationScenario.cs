@@ -207,7 +207,8 @@ namespace KingmakerFlight.RuntimeHarness
                 string selectedNow = (string)cell["selectedAfterSwap"] ?? "";
                 bool selectionAsMade = swap ? selectedNow == walker.CharacterName : selectedNow.Split('+').Length == 3;
                 cell["selectionAsMade"] = selectionAsMade;
-                bool ok = setup && frozen && selectionAsMade && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
+                cell["formationMarkers"] = (int?)product.Optional("FormationMarkersShown");
+                bool ok = setup && frozen && selectionAsMade && (int?)cell["formationMarkers"] == 0 && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
                     && (int)cell["orders"] == 4 && product.AimLegCount == 0 && misses.All(m => m < .5f)
                     && ReachedStep(wings, 2.65f) && ReachedStep(spell, 2.65f) && walker.FlyHeight == 0f
@@ -255,10 +256,13 @@ namespace KingmakerFlight.RuntimeHarness
             int orders = product.AimOrdersCommitted;
             FormationProbe.Events.Clear();
             Vector3 wingsFrom = wings.Position;
+            cell["partyBefore"] = PartyState(wings, spell, walker);
             handler.OnClick(null, point, 0, false, false);
-            yield return UntilTravelling(wings, wingsFrom, cell);
+            yield return UntilTravelling(wings, wingsFrom, cell, expected[0]);
             Select(wings);
+            yield return null;
             cell["selectedForStop"] = FormationProbe.Selected();
+            AtIntervention(wings, cell);
             selection.Stop();
             Vector3 stoppedAt = wings.Position;
             int ordersAtStop = product.AimOrdersCommitted;
@@ -291,7 +295,10 @@ namespace KingmakerFlight.RuntimeHarness
             float[] stopLive = (float[])product.Optional("AimOrderMarkerLive");
             cell["markerShown"] = stopLive != null && stopLive.Length >= 3 && stopLive[0] + stopLive[1] + stopLive[2] > 0f;
             cell["selectedAfter"] = FormationProbe.Selected();
+            cell["partyAfter"] = PartyState(wings, spell, walker);
             bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (string)cell["selectedForStop"] == wings.CharacterName
+                && (bool)cell["sameCommandAtIntervention"] && (int)cell["interruptsBeforeIntervention"] == 0 && (float)cell["affectedTargetMiss"] >= 0f && (float)cell["affectedTargetMiss"] < .5f
+                && PartyKept((JObject)cell["partyBefore"], (JObject)cell["partyAfter"], true)
                 && wingsMoved < .3f && misses[0] > 1f && misses[1] < .5f && misses[2] < .5f && (int)cell["ordersBeforeStop"] >= 1
                 && product.AimOrdersCommitted - ordersAtStop == 0 && product.AimLegCount == 0 && Math.Abs(wings.FlyHeight - h) < .02f
                 && (int?)cell["formationMarkers"] == 0 && !(bool)cell["markerShown"] && (string)cell["selectedAfter"] == walker.CharacterName;
@@ -324,11 +331,13 @@ namespace KingmakerFlight.RuntimeHarness
             FormationProbe.Events.Clear();
             int orders = product.AimOrdersCommitted;
             Vector3 spellFrom = spell.Position;
+            cell["partyBefore"] = PartyState(wings, spell, walker);
             handler.OnClick(null, point, 0, false, false);
-            yield return UntilTravelling(spell, spellFrom, cell);
+            yield return UntilTravelling(spell, spellFrom, cell, expected[1]);
             Select(spell);
             yield return Frames(2);
             cell["selectedForReplacement"] = FormationProbe.Selected();
+            AtIntervention(spell, cell);
             var other = Node(home + dir * 4f + side * 2f);
             int ordersAtReplace = product.AimOrdersCommitted;
             handler.OnClick(null, other, 0, false, false);
@@ -360,7 +369,10 @@ namespace KingmakerFlight.RuntimeHarness
             cell["probe"] = new JArray(FormationProbe.Events.Cast<object>().ToArray());
             cell["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
+            cell["partyAfter"] = PartyState(wings, spell, walker);
             bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (int)cell["ordersForGroup"] >= 1
+                && (bool)cell["sameCommandAtIntervention"] && (int)cell["interruptsBeforeIntervention"] == 0 && (float)cell["affectedTargetMiss"] >= 0f && (float)cell["affectedTargetMiss"] < .5f
+                && PartyKept((JObject)cell["partyBefore"], (JObject)cell["partyAfter"], false)
                 && ((string)cell["selectedForReplacement"] ?? "") == spell.CharacterName && misses[0] < .5f && spellMiss < .5f && misses[2] < .5f
                 && (float)cell["replacementFromSlot"] >= 3f && (float)cell["spellSlotMiss"] > 2f
                 && product.AimLegCount == 0 && (int)cell["ordersForReplacement"] == 1 && !(bool)cell["markerShown"] && (int?)cell["formationMarkers"] == 0;
@@ -372,7 +384,34 @@ namespace KingmakerFlight.RuntimeHarness
 
         // Codex R2 (R1-F8): until the affected member travels on the group's order (moving, its move running, at least 0.5 m
         // from where it started) or 3 s of game time pass; what was seen is recorded.
-        private IEnumerator UntilTravelling(UnitEntityData member, Vector3 from, JObject cell)
+        // Codex R3 (R1-F8): the party as a one-member trial begins (sources, heights, the walker grounded), read again at its end.
+        private JObject PartyState(UnitEntityData wings, UnitEntityData spell, UnitEntityData walker) => new JObject
+        {
+            ["wingsSource"] = product.SourcedFlightOf(wings), ["spellSource"] = product.SourcedFlightOf(spell),
+            ["wingsHeight"] = product.OwnedAltitude(wings), ["spellHeight"] = product.OwnedAltitude(spell),
+            ["walkerHeight"] = walker.FlyHeight, ["walkerOwned"] = product.OwnedAltitude(walker).HasValue,
+        };
+
+        private static bool PartyKept(JObject before, JObject after, bool wingsStopped) =>
+            before != null && after != null && (string)before["wingsSource"] != null && (string)before["spellSource"] != null
+            && (string)after["wingsSource"] == (string)before["wingsSource"] && (string)after["spellSource"] == (string)before["spellSource"]
+            && before["wingsHeight"].Type != JTokenType.Null && after["wingsHeight"].Type != JTokenType.Null && before["spellHeight"].Type != JTokenType.Null && after["spellHeight"].Type != JTokenType.Null
+            && Math.Abs((float)after["wingsHeight"] - (float)before["wingsHeight"]) < .02f && Math.Abs((float)after["spellHeight"] - (float)before["spellHeight"]) < .02f
+            && (float)after["walkerHeight"] == 0f && !(bool)after["walkerOwned"];
+
+        // Codex R3 (R1-F8): at the intervention, after the selection change: the same command the group's order issued still runs
+        // unfinished, and no interruption touched the member since the order.
+        private void AtIntervention(UnitEntityData member, JObject cell)
+        {
+            var move = member.Commands.Move;
+            string id = move == null ? null : move.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(move);
+            cell["commandAtIntervention"] = id;
+            cell["sameCommandAtIntervention"] = id != null && id == (string)cell["affectedCommand"] && !move.IsFinished;
+            cell["interruptsBeforeIntervention"] = FormationProbe.Events.Count(e => e.Contains(member.CharacterName + " Interrupt"));
+            cell["selectedAtIntervention"] = FormationProbe.Selected();
+        }
+
+        private IEnumerator UntilTravelling(UnitEntityData member, Vector3 from, JObject cell, Vector3 slot)
         {
             double at = Game.Instance.TimeController.GameTime.TotalSeconds;
             while (Game.Instance.TimeController.GameTime.TotalSeconds - at < 3.0)
@@ -385,6 +424,8 @@ namespace KingmakerFlight.RuntimeHarness
             cell["affectedMoving"] = member.View?.AgentASP?.IsReallyMoving == true && running != null && !running.IsFinished;
             cell["affectedTravelled"] = (member.Position - from).To2D().magnitude;
             cell["affectedCommand"] = running == null ? null : running.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(running);
+            // The command goes to the member's own slot of the group's order.
+            cell["affectedTargetMiss"] = running == null ? -1f : (running.Target - slot).To2D().magnitude;
             cell["legsAtIntervention"] = product.AimLegCount;
         }
 

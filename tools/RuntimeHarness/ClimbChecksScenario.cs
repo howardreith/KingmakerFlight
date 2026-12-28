@@ -420,17 +420,29 @@ namespace KingmakerFlight.RuntimeHarness
                 SetRemainingMetres(a, next, 9f);
                 int[] m0 = ManeuverCounts();
                 Outcome(a, "ascend", toReal, "offer");
+                // Codex R3 (R1-F5): the failure itself moves nothing and charges nothing.
+                float failBalance = next.GetRemainingTime(), failHeight = product.OwnedAltitude(a) ?? -1f;
+                var failMove = a.Commands.Move;
                 ForcedDice.Queue(1);
                 product.KeyCommand("ascend");
                 yield return Seconds(.5f);
                 int[] m1 = ManeuverCounts();
                 toReal["failRolled"] = m1[0] - m0[0];
                 toReal["failFailed"] = m1[1] - m0[1];
+                toReal["failBalanceChange"] = next.GetRemainingTime() - failBalance;
+                toReal["failHeightChange"] = (product.OwnedAltitude(a) ?? -1f) - failHeight;
+                toReal["failMoveStarted"] = a.Commands.Move != null && !ReferenceEquals(a.Commands.Move, failMove) && !a.Commands.Move.IsFinished;
                 turnBased.CurrentValue = false;
                 for (float w = 0f; w < 10f && TurnBasedReady(); w += .1f) yield return SecondsRealtime(.1f);
                 Game.Instance.IsPaused = false;
+                // Codex R3 (R1-F5): A alone selected again after the switch.
+                Select(a);
+                Game.Instance.UI.SelectionManager.UnselectUnit(b);
                 yield return Frames(3);
+                toReal["selectedAtKey"] = string.Join("+", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.UniqueId).ToArray());
                 toReal["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
+                // A's own real-time round as the switch leaves it (its clock stood still in turn-based combat).
+                toReal["aRoundAtSwitch"] = product.PilotRoundOf(a);
                 // Codex R2 (R1-F5): the game clock from the switch into real time to A's own clear (a round is 6 s of it).
                 double gameAtSwitch = Game.Instance.TimeController.GameTime.TotalSeconds;
                 toReal["flightAtSwitch"] = product.FlightSerialOf(a);
@@ -441,11 +453,28 @@ namespace KingmakerFlight.RuntimeHarness
                 // The aimed climb in real time with destination controls on for this attempt only (keys stay direct orders).
                 product.SetDestinationControls(true);
                 yield return DestinationAim(a, GroundOf(a), 1f, rtAimed, "preview");
+                float rtAimHeight = product.OwnedAltitude(a) ?? -1f;
+                var rtAimMove = a.Commands.Move;
                 yield return DestinationCommit(GroundOf(a), rtAimed);
+                yield return Frames(5);
+                rtAimed["clickRefusal"] = (string)rtAimed["commit"]?["lastOrder"];
+                rtAimed["moveStarted"] = a.Commands.Move != null && !ReferenceEquals(a.Commands.Move, rtAimMove) && !a.Commands.Move.IsFinished;
+                rtAimed["heightChange"] = (product.OwnedAltitude(a) ?? -1f) - rtAimHeight;
                 product.SetDestinationControls(false);
                 int roundsBefore = (int?)product.Optional("PilotRealTimeRounds") ?? 0;
+                // Codex R3 (R1-F5): a genuine pause: the game paused throughout, and A's round and the game clock standing still.
+                toReal["aRoundBeforePause"] = product.PilotRoundOf(a);
                 Game.Instance.IsPaused = true;
-                yield return SecondsRealtime(8f);
+                int pauseSamples = 0, pausedSamples = 0;
+                for (float w = 0f; w < 8f; w += .5f)
+                {
+                    yield return SecondsRealtime(.5f);
+                    pauseSamples++;
+                    if (Game.Instance.IsPaused) pausedSamples++;
+                }
+                toReal["pauseSamples"] = pauseSamples;
+                toReal["pausedSamples"] = pausedSamples;
+                toReal["aRoundAfterPause"] = product.PilotRoundOf(a);
                 int roundsPaused = ((int?)product.Optional("PilotRealTimeRounds") ?? 0) - roundsBefore;
                 Game.Instance.IsPaused = false;
                 CommandOutcome afterPause = Outcome(a, "ascend", toReal, "afterPause");
@@ -464,8 +493,11 @@ namespace KingmakerFlight.RuntimeHarness
                 int[] d0 = ManeuverCounts();
                 CommandOutcome bOffer = Outcome(b, "ascend", control, "offer");
                 ForcedDice.Queue(20);
+                // Codex R3 (R1-F5): A still locked as B confirms.
+                control["aAtConfirm"] = product.PilotRoundOf(a);
                 product.KeyCommand("ascend");
                 yield return Seconds(2.5f);
+                control["aAfterClimb"] = product.PilotRoundOf(a);
                 control["rolled"] = ManeuverCounts()[0] - d0[0];
                 control["from"] = b0;
                 control["heightAfter"] = product.OwnedAltitude(b);
@@ -475,6 +507,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Select(a);
                 Game.Instance.UI.SelectionManager.UnselectUnit(b);
                 yield return Frames(3);
+                toReal["aRoundBeforeClear"] = product.PilotRoundOf(a);
 
                 // Until A's own lockout is cleared by a completed round (PilotRealTimeRounds also counts B's rounds).
                 double gameStart = Game.Instance.TimeController.GameTime.TotalSeconds;
@@ -489,6 +522,27 @@ namespace KingmakerFlight.RuntimeHarness
                 toReal["clearsAtRetry"] = new JArray(((string[])product.Optional("PilotLockoutClears") ?? new string[0]).Cast<object>().ToArray());
                 toReal["gameSecondsToRound"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameStart;
                 toReal["gameSecondsSwitchToClear"] = Game.Instance.TimeController.GameTime.TotalSeconds - gameAtSwitch;
+                // Codex R3 (R1-F5): A's clear at A's own round boundary: the game time the product logged for it, six seconds after
+                // the start of the round A carried (read after B's climb, and no earlier than at the switch).
+                string aClear = ((string[])product.Optional("PilotLockoutClears") ?? new string[0]).LastOrDefault(l => l.Contains(" " + a.UniqueId + ":"));
+                var clearMatch = aClear == null ? null : System.Text.RegularExpressions.Regex.Match(aClear, @"game ([0-9.]+)\)$");
+                double clearGame = clearMatch != null && clearMatch.Success ? double.Parse(clearMatch.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : -1;
+                double RoundStart(string reading)
+                {
+                    string[] parts = (reading ?? "").Split('|');
+                    return parts.Length >= 2 && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double start) ? start : -1;
+                }
+                double startAtSwitch = RoundStart((string)toReal["aRoundAtSwitch"]), startBeforeClear = RoundStart((string)toReal["aRoundBeforeClear"]);
+                toReal["clearGame"] = clearGame;
+                toReal["roundStartAtSwitch"] = startAtSwitch;
+                toReal["roundStartBeforeClear"] = startBeforeClear;
+                bool LockedOut(string reading) => ((reading ?? "").Split('|').LastOrDefault() ?? "").Contains("steep climb");
+                string RoundElapsed(string reading) => (reading ?? "").Split('|')[0];
+                toReal["clockQualifies"] = clearGame > 0 && startBeforeClear > 0 && (startAtSwitch < 0 || startBeforeClear >= startAtSwitch - .001)
+                    && Math.Abs(clearGame - (startBeforeClear + 6.0)) <= .3;
+                toReal["pauseGenuine"] = (int)toReal["pausedSamples"] == (int)toReal["pauseSamples"] && (int)toReal["pauseSamples"] >= 15
+                    && RoundElapsed((string)toReal["aRoundBeforePause"]) == RoundElapsed((string)toReal["aRoundAfterPause"]);
+                toReal["lockedAtBConfirm"] = LockedOut((string)control["aAtConfirm"]);
                 yield return Frames(3);
                 float q0 = product.OwnedAltitude(a) ?? -1f;
                 int[] m3 = ManeuverCounts();
@@ -503,7 +557,8 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("climb checks lock to real time: after A failed a climb on its turn-based turn, in real time the climb key is refused with no roll, 8 s of pause count no round and keep the lock, and after A's round completes the first retry (same flight) rolls once and climbs",
                     m1[0] - m0[0] == 1 && m1[1] - m0[1] == 1 && (bool)toReal["realTime"] && rtKey != null && rtKey.Mode == "RealTime" && !rtKey.Accepted && (rtKey.Refusal ?? "").Contains("a failed steep climb")
                     && roundsPaused == 0 && afterPause != null && !afterPause.Accepted && (long)toReal["flightAtSwitch"] == flightA
-                    && (double)toReal["gameSecondsSwitchToClear"] > 0 && (double)toReal["gameSecondsSwitchToClear"] <= 6.5
+                    && Math.Abs((float)toReal["failBalanceChange"]) < 1e-4f && Math.Abs((float)toReal["failHeightChange"]) < .001f && !(bool)toReal["failMoveStarted"]
+                    && (string)toReal["selectedAtKey"] == a.UniqueId && (bool)toReal["clockQualifies"] && (bool)toReal["pauseGenuine"] && (bool)toReal["lockedAtBConfirm"]
                     && (afterPause.Refusal ?? "").Contains("a failed steep climb") && m2[0] == m1[0] && (bool)toReal["roundCompleted"]
                     && retry != null && !retry.Accepted && (int)toReal["retryRolled"] == 1 && (product.OwnedAltitude(a) ?? 0f) > q0 + .9f && product.FlightSerialOf(a) == flightA, toReal);
             }
@@ -512,8 +567,10 @@ namespace KingmakerFlight.RuntimeHarness
             // cell's Ctrl pin was lost in Sprint 17): not shown unless the aim was shown.
             JObject aimedRt = (JObject)toReal["aimed"];
             bool aimedShown = aimedRt?["preview"]?["active"]?.Type == JTokenType.Boolean && (bool)aimedRt["preview"]["active"];
-            CheckWhen(aimedShown, "the real-time aimed climb shown", "climb checks lock to real time aimed: during the same lock the aimed climb in real time is refused (its label names the failed steep climb) and nothing is committed",
-                () => ((string)aimedRt["preview"]["label"] ?? "").Contains("a failed steep climb") && (int?)aimedRt["commit"]?["committed"] == 0, toReal);
+            CheckWhen(aimedShown, "the real-time aimed climb shown", "climb checks lock to real time aimed: during the same lock the aimed climb in real time is refused (its label names the failed steep climb), the click itself is refused, no move starts and nothing is committed",
+                () => ((string)aimedRt["preview"]["label"] ?? "").Contains("a failed steep climb") && (int?)aimedRt["commit"]?["committed"] == 0
+                    && ((string)aimedRt["clickRefusal"] ?? "").Contains("cannot fly there: a failed steep climb") && aimedRt["moveStarted"]?.Type == JTokenType.Boolean
+                    && !(bool)aimedRt["moveStarted"] && Math.Abs((float?)aimedRt["heightChange"] ?? 1f) < .001f, toReal);
             // 7 · Codex R1-F2: a fresh real-time lock (A fails at the start of a round), a climb planned on the panel while locked
             // (shown refused), a confirmation in the very frame the lock is seen cleared (not rolled: never shown allowed), then a
             // confirmation after an allowed frame (one roll, one climb).

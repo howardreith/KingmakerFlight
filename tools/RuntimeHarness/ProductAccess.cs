@@ -276,6 +276,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string FlyModifierText(UnitEntityData unit) => (string)Call("FlyModifierText", unit);
 
+        /// <summary>The unit's real-time round and lockout, "elapsed|start|now|locked" (Sprint 18, Codex R3), or null before that build.</summary>
+        public string PilotRoundOf(UnitEntityData unit) => api.GetMethod("PilotRoundOf") == null ? null : (string)Call("PilotRoundOf", unit);
+
         public string FlyReadingsNote(UnitEntityData unit) => (string)Call("FlyReadingsNote", unit);
 
         public float? NormalMoveMetres(UnitEntityData unit) => (float?)Call("NormalMoveMetres", unit);

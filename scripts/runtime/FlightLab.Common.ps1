@@ -4028,12 +4028,15 @@ function Get-FlightCommittedField([string] $Committed, [string] $Name) {
     return $null
 }
 
-# Codex R2 (R1-F11): the hold in the product's ordered handoff events ("seq|frame|unit|timeMoved|remaining|what") for one unit.
-# The hold starts at the first event that shows the review holding the move (the first click's own route search is pending
-# without a hold, and the outbound goes on meanwhile; with -AnyStart, at
-# the first event), and ends at the first later event matching $Decision. Still: no tick in between moved the flyer more
-# than 1 mm from where the hold began, and the turn's movement and balance never changed. ResumedBy: the command of the first
-# tick after the decision that moved the flyer more than 5 mm. Null when no hold or decision is traced.
+# Codex R2/R3 (R1-F11): the hold in the product's ordered handoff events ("seq|frame|unit|timeMoved|remaining|what") for one
+# unit. The hold starts at the first event that shows the review holding the move (the first click's own route search is
+# pending without a hold, and the outbound goes on meanwhile) and ends at the first later event matching $Decision. Its
+# baseline is the last movement tick that ended before the hold (the last outbound tick): Still means that no event from
+# the hold's start to the decision shows the flyer more than 1 mm from that tick's end or the turn's movement and balance
+# changed from it, so motion or a debit at the review's entry counts. Retired: a retirement of a running native walk
+# ("retire native=1") between the hold's start and the decision. ResumedBy: the command of the first tick after the decision
+# that moved the flyer more than 5 mm. Null when no hold, baseline or decision is traced. With -AnyStart (an approval's
+# commit event): the hold starts at the first event, and the origin is where the first tick after the decision began.
 function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [switch] $AnyStart) {
     if ($null -eq $Events -or -not $UnitId) { return $null }
     $rows = @()
@@ -4045,6 +4048,7 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
         if ($what -match ' at=(-?[0-9.]+),(-?[0-9.]+)') { return @([double]$Matches[1], [double]$Matches[2]) }
         return $null
     }
+    function Off($here, $origin) { return [math]::Sqrt([math]::Pow($here[0] - $origin[0], 2) + [math]::Pow($here[1] - $origin[1], 2)) }
     $start = -1
     for ($i = 0; $i -lt $rows.Count; $i++) {
         if ($AnyStart -or $rows[$i][5] -match '^held ' -or $rows[$i][5] -match ' review=1') { $start = $i; break }
@@ -4054,22 +4058,86 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
     for ($i = $start; $i -lt $rows.Count; $i++) { if ($rows[$i][5] -match $Decision) { $end = $i; break } }
     if ($end -lt 0) { return $null }
     $origin = $null
-    for ($i = $(if ($AnyStart) { $end } else { $start }); $i -ge 0 -and $null -eq $origin; $i--) { $origin = At $rows[$i][5] }
-    # After a commit with nothing traced before it: where the first tick after it began.
-    for ($i = $end + 1; $AnyStart -and $i -lt $rows.Count -and $null -eq $origin; $i++) { if ($rows[$i][5] -match '^tick-begin ') { $origin = At $rows[$i][5] } }
+    $baseline = $null
+    if ($AnyStart) {
+        for ($i = $end + 1; $i -lt $rows.Count -and $null -eq $origin; $i++) { if ($rows[$i][5] -match '^tick-begin ') { $origin = At $rows[$i][5] } }
+    } else {
+        for ($i = $start - 1; $i -ge 0 -and $null -eq $baseline; $i--) { if ($rows[$i][5] -match '^tick-end ') { $baseline = $rows[$i] } }
+        if ($null -ne $baseline) { $origin = At $baseline[5] }
+    }
     if ($null -eq $origin) { return $null }
     $still = $true
+    $retired = $false
     for ($i = $start; $i -le $end; $i++) {
-        if ($rows[$i][3] -cne $rows[$start][3] -or $rows[$i][4] -cne $rows[$start][4]) { $still = $false }
+        if ($null -ne $baseline -and ($rows[$i][3] -cne $baseline[3] -or $rows[$i][4] -cne $baseline[4])) { $still = $false }
         $here = At $rows[$i][5]
-        if ($null -ne $here -and [math]::Sqrt([math]::Pow($here[0] - $origin[0], 2) + [math]::Pow($here[1] - $origin[1], 2)) -gt .001) { $still = $false }
+        if ($null -ne $here -and (Off $here $origin) -gt .001) { $still = $false }
+        if ($rows[$i][5] -match '^retire native=1') { $retired = $true }
     }
     $resumedBy = $null
     for ($i = $end + 1; $i -lt $rows.Count -and $null -eq $resumedBy; $i++) {
         $here = At $rows[$i][5]
-        if ($rows[$i][5] -match '^tick-end cmd=(\S+)' -and $null -ne $here -and [math]::Sqrt([math]::Pow($here[0] - $origin[0], 2) + [math]::Pow($here[1] - $origin[1], 2)) -gt .005) { $resumedBy = $Matches[1] }
+        if ($rows[$i][5] -match '^tick-end cmd=(\S+)' -and $null -ne $here -and (Off $here $origin) -gt .005) { $resumedBy = $Matches[1] }
     }
-    return [pscustomobject]@{ Still = $still; ResumedBy = $resumedBy; Start = $start; End = $end; Decision = $rows[$end][5] }
+    return [pscustomobject]@{ Still = $still; Retired = $retired; ResumedBy = $resumedBy; Start = $start; End = $end; Decision = $rows[$end][5] }
+}
+
+# Codex R3 (R1-F8): the moving selection through individual Stop and landing (FormationTake), for s15- and s18-formation-open.
+function Assert-FormationTake($Record) {
+    $take = Get-RawProperty $Record 'take'
+    $trail = Get-SpellArray $take 'trail'
+    $phases = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
+    if ($take.movingAtPress -isnot [bool] -or !$take.movingAtPress -or $take.pendingAfterDrag -isnot [bool] -or $take.pendingAfterDrag -or
+        (Read-FlightNumber $take 'pressOrders') -ne 0 -or (Read-FlightNumber $take 'heldOrders') -ne 0) { throw 'selection started stationary or issued movement' }
+    if ($take.box -isnot [bool] -or !$take.box -or (Read-FlightNumber $take 'dragOrders') -ne 0 -or
+        (Read-FlightNumber $take 'bytes') -le 0 -or $null -eq $trail -or $trail.Count -ne $phases.Count) { throw 'missing party take' }
+    $actors = @($Record.wings,$Record.recipient,$Record.caster)
+    $previous = -1
+    $previousClip = -1
+    $orderStart = Read-FlightNumber $trail[0] 'orders'
+    $wingsHeights = @()
+    $spellHeights = @()
+    for ($k=0; $k -lt $phases.Count; $k++) {
+        $stage = $trail[$k]
+        $frame = Read-FlightNumber $stage 'frame'
+        $film = Read-FlightNumber $stage 'clip'
+        $add = @(0,0,2,4,6,8,8,9,9,9)[$k]
+        if ($stage.stage -cne $phases[$k] -or $frame -le $previous -or $film -le $previousClip -or
+            $film -gt (Read-FlightNumber $take 'frames') -or (Read-FlightNumber $stage 'orders') -ne ($orderStart + $add)) {
+            throw "wrong party sequence at $k"
+        }
+        $previous = $frame
+        $previousClip = $film
+        $selected = Get-SpellArray $stage 'selected'
+        $members = Get-SpellArray $stage 'positions'
+        if (!$selected -or $selected -cnotcontains $actors[0] -or $null -eq $members -or $members.Count -ne 3) { throw 'missing member' }
+        if ($k -ge 1 -and $k -le 5) {
+            if ($selected -cnotcontains $actors[1] -or $selected -cnotcontains $actors[2]) { throw 'box selection changed' }
+        } elseif ($selected.Count -ne 1) { throw 'wrong individual selection' }
+        for ($u=0; $u -lt 3; $u++) {
+            $member = $members[$u]
+            $height = Read-FlightNumber $member 'height'
+            if ($member.id -cne $actors[$u]) { throw 'swapped actors' }
+            if ($u -eq 2 -or ($u -eq 0 -and $k -eq 9)) {
+                if ($height -ne 0 -or $null -ne $member.owner) { throw 'not grounded' }
+            } elseif ($height -lt .5 -or [math]::Abs((Read-FlightNumber $member 'owner') - $height) -ge .001) { throw 'height ownership' }
+            if ($k -eq 2 -or ($k -eq 1 -and $u -eq 0)) {
+                $earlier = $trail[$k-1].positions[$u]
+                $dx = (Read-FlightNumber $member 'x') - (Read-FlightNumber $earlier 'x')
+                $dz = (Read-FlightNumber $member 'z') - (Read-FlightNumber $earlier 'z')
+                if ($dx*$dx + $dz*$dz -le .04) { throw 'stationary member' }
+            }
+        }
+        $wingsHeights += $members[0].height
+        $spellHeights += $members[1].height
+        if ($k -lt 4 -and ([math]::Abs($wingsHeights[$k]-1.37) -ge .01 -or [math]::Abs($spellHeights[$k]-3.5) -ge .01)) { throw 'lost level height' }
+        if ($k -ge 2 -and $k -le 5 -and (Read-FlightNumber $stage 'legs') -ne 2) { throw 'early arrival or lost leg' }
+    }
+    if ($wingsHeights[4] -le 1.37 -or $wingsHeights[4] -ge 2.65 -or $spellHeights[4] -ge 3.5 -or $spellHeights[4] -le 2.65 -or
+        [math]::Abs($wingsHeights[5]-$wingsHeights[6]) -ge .01 -or
+        $wingsHeights[7] -le $wingsHeights[6] -or $wingsHeights[7] -ge 5.65 -or
+        [math]::Abs($wingsHeights[7]-$wingsHeights[8]) -ge .001 -or
+        [math]::Abs($spellHeights[5]-$spellHeights[9]) -ge .01) { throw 'wrong change of course, Stop or landing' }
 }
 
 function Get-DirectMovementProblems([string] $Scenario, $Record) {
@@ -4222,6 +4290,13 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                         -not $flyerId -or [string](Get-RawProperty $obs 'selectedId') -cne $flyerId) { throw "bad moving stick observation $i" }
                 }
                 if ((Read-FlightNumber $r 'pressReadFrame') -le 0 -or (Read-FlightNumber $r.press 'frame') -ne (Read-FlightNumber $r 'pressReadFrame')) { throw "moving stick press not observed at its poll $i" }
+                # Codex R3 (R1-F6): the press as Flight's own pad poll consumed it, in that frame or the next: one consumption, the
+                # flyer alone selected, the very command and order owner running at first green, its leg still running, approved.
+                $consumed = ([string](Get-RawProperty $r 'padConfirm')) -split '\|'
+                $readFrame = Read-FlightNumber $r 'pressReadFrame'
+                if ($consumed.Count -ne 10 -or (Read-FlightNumber $r 'padConfirms') -ne 1 -or [int]$consumed[0] -lt $readFrame -or [int]$consumed[0] -gt $readFrame + 1 -or
+                    $consumed[1] -cne $flyerId -or $consumed[2] -cne $flyerId -or [double]$consumed[3] -ne $oldCommand -or [double]$consumed[4] -ne $ownerId -or
+                    $consumed[5] -cne '1' -or $consumed[9] -cne '1') { throw "moving stick press not consumed by Flight on the running order $i" }
                 if ($observed -lt .2 -or $observed -gt .3 -or [math]::Abs((Read-FlightNumber $r.timing 'seconds') - $observed) -gt .001 -or
                     (Read-FlightNumber $r.timing 'advance') -le .5) { throw "bad moving stick timing $i" }
                 if ($r.action -cne @('reverse','column','stop')[$i] -or (!$column -and $seconds -lt .15) -or $seconds -lt 0 -or $seconds -gt .3 -or
@@ -4247,6 +4322,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                         if ($along -lt -.01 -or $along -gt $length + .01 -or $lateral -gt .01) { throw 'vertical mark left behind' }
                     }
                 } elseif ((Read-FlightNumber $r.reply 'delay') -lt 1 -or (Read-FlightNumber $r.reply 'advance') -le 0 -or
+                    $r.reply.decidedHeld -isnot [bool] -or !$r.reply.decidedHeld -or
+                    ($i -eq 2 -and ((Read-FlightNumber $r 'restFromStop') -lt 0 -or (Read-FlightNumber $r 'restFromStop') -gt .3 -or (Read-FlightNumber $r 'oldEndMiss') -lt 1)) -or
                     [math]::Abs((Read-FlightNumber $r 'markDrift')) -gt .001 -or
                     ($i -eq 0 -and [math]::Abs((Read-FlightNumber $r 'miss')) -ge .5) -or
                     ($i -eq 2 -and (Read-FlightNumber $r 'miss') -lt 1)) { throw 'missing delayed pad handoff or stale arrival' }
@@ -4470,8 +4547,11 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     # balance stay as they were; the first tick that moves it after the decision is the outbound's (expired) or the
                     # committed order's (in time).
                     $outboundId = [string](Get-RawProperty $r 'outboundCommand')
-                    $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^(expired|cancelled)' } else { '^commit ' })
+                    # Codex R3: an expiry is the product's own expiry event, not any cancellation; an in-time click retires the running
+                    # outbound before its commit.
+                    $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^expired$' } else { '^commit ' })
                     if ($null -eq $hold) { throw "native outbound $name hold or decision not traced" }
+                    if (!$expired -and -not $hold.Retired) { throw "native outbound $name did not retire the outbound before its commit (events)" }
                     # The in-time click's order is the one its own commit event names (that event ends the hold).
                     $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ($hold.Decision -replace '^commit ', '') 'move' }
                     if (-not $hold.Still) { throw "native outbound $name moved or was charged during its hold (events)" }
@@ -4749,60 +4829,7 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     if ([math]::Abs((Read-FlightNumber $cell $key) - 2.65) -ge .01) { throw "$option wrong $key height" }
                 }
             }
-            $take = Get-RawProperty $Record 'take'
-            $trail = Get-SpellArray $take 'trail'
-            $phases = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'
-            if ($take.movingAtPress -isnot [bool] -or !$take.movingAtPress -or $take.pendingAfterDrag -isnot [bool] -or $take.pendingAfterDrag -or
-                (Read-FlightNumber $take 'pressOrders') -ne 0 -or (Read-FlightNumber $take 'heldOrders') -ne 0) { throw 'selection started stationary or issued movement' }
-            if ($take.box -isnot [bool] -or !$take.box -or (Read-FlightNumber $take 'dragOrders') -ne 0 -or
-                (Read-FlightNumber $take 'bytes') -le 0 -or $null -eq $trail -or $trail.Count -ne $phases.Count) { throw 'missing party take' }
-            $actors = @($Record.wings,$Record.recipient,$Record.caster)
-            $previous = -1
-            $previousClip = -1
-            $orderStart = Read-FlightNumber $trail[0] 'orders'
-            $wingsHeights = @()
-            $spellHeights = @()
-            for ($k=0; $k -lt $phases.Count; $k++) {
-                $stage = $trail[$k]
-                $frame = Read-FlightNumber $stage 'frame'
-                $film = Read-FlightNumber $stage 'clip'
-                $add = @(0,0,2,4,6,8,8,9,9,9)[$k]
-                if ($stage.stage -cne $phases[$k] -or $frame -le $previous -or $film -le $previousClip -or
-                    $film -gt (Read-FlightNumber $take 'frames') -or (Read-FlightNumber $stage 'orders') -ne ($orderStart + $add)) {
-                    throw "wrong party sequence at $k"
-                }
-                $previous = $frame
-                $previousClip = $film
-                $selected = Get-SpellArray $stage 'selected'
-                $members = Get-SpellArray $stage 'positions'
-                if (!$selected -or $selected -cnotcontains $actors[0] -or $null -eq $members -or $members.Count -ne 3) { throw 'missing member' }
-                if ($k -ge 1 -and $k -le 5) {
-                    if ($selected -cnotcontains $actors[1] -or $selected -cnotcontains $actors[2]) { throw 'box selection changed' }
-                } elseif ($selected.Count -ne 1) { throw 'wrong individual selection' }
-                for ($u=0; $u -lt 3; $u++) {
-                    $member = $members[$u]
-                    $height = Read-FlightNumber $member 'height'
-                    if ($member.id -cne $actors[$u]) { throw 'swapped actors' }
-                    if ($u -eq 2 -or ($u -eq 0 -and $k -eq 9)) {
-                        if ($height -ne 0 -or $null -ne $member.owner) { throw 'not grounded' }
-                    } elseif ($height -lt .5 -or [math]::Abs((Read-FlightNumber $member 'owner') - $height) -ge .001) { throw 'height ownership' }
-                    if ($k -eq 2 -or ($k -eq 1 -and $u -eq 0)) {
-                        $earlier = $trail[$k-1].positions[$u]
-                        $dx = (Read-FlightNumber $member 'x') - (Read-FlightNumber $earlier 'x')
-                        $dz = (Read-FlightNumber $member 'z') - (Read-FlightNumber $earlier 'z')
-                        if ($dx*$dx + $dz*$dz -le .04) { throw 'stationary member' }
-                    }
-                }
-                $wingsHeights += $members[0].height
-                $spellHeights += $members[1].height
-                if ($k -lt 4 -and ([math]::Abs($wingsHeights[$k]-1.37) -ge .01 -or [math]::Abs($spellHeights[$k]-3.5) -ge .01)) { throw 'lost level height' }
-                if ($k -ge 2 -and $k -le 5 -and (Read-FlightNumber $stage 'legs') -ne 2) { throw 'early arrival or lost leg' }
-            }
-            if ($wingsHeights[4] -le 1.37 -or $wingsHeights[4] -ge 2.65 -or $spellHeights[4] -ge 3.5 -or $spellHeights[4] -le 2.65 -or
-                [math]::Abs($wingsHeights[5]-$wingsHeights[6]) -ge .01 -or
-                $wingsHeights[7] -le $wingsHeights[6] -or $wingsHeights[7] -ge 5.65 -or
-                [math]::Abs($wingsHeights[7]-$wingsHeights[8]) -ge .001 -or
-                [math]::Abs($spellHeights[5]-$spellHeights[9]) -ge .01) { throw 'wrong change of course, Stop or landing' }
+            Assert-FormationTake $Record
             return
         }
         if ($Scenario -cne 's15-direct-open') { throw 'unknown scenario' }
@@ -7626,6 +7653,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-SharedCastProblems $Scenario (Get-StageRecord $Result 'mass-cast') $provider)
             }
             }
+        elseif ($Scenario -ceq 's18-formation-open') {
+            try { Assert-FormationTake (Get-StageRecord $Result 'formation') }
+            catch { $problems += "Formation take: $($_.Exception.Message)" }
+        }
         elseif ($Scenario -ceq 's17-walker-stop-open') {
             $problems += @(Get-WalkerStopProblems (Get-StageRecord $Result 'walker stop'))
         }

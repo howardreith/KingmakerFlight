@@ -171,6 +171,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ReadOrderOrigin(a, row);
                 VirtualPad.OnFirstRead = () => row["press"] = Observe("press");
                 VirtualPad.FirstReadFrame = -1;
+                int padConfirms = (int?)product.Optional("PadConfirms") ?? 0;
+                Vector3? stopAt = null;
                 if (action == "column") yield return VirtualPad.Press(PadOk);
                 else
                 {
@@ -182,7 +184,7 @@ namespace KingmakerFlight.RuntimeHarness
                     try
                     {
                         yield return DelayedAnswer(a, () => VirtualPad.BeginHold(PadOk), reply,
-                            action == "stop" ? (Action)(() => a.Commands.InterruptAll()) : null);
+                            action == "stop" ? (Action)(() => { a.Commands.InterruptAll(); stopAt = GroundOf(a); }) : null);
                         // Codex R2 (R1-F6): the press stays held until the confirmation has been decided, not only answered.
                         float decided = Time.realtimeSinceStartup + 2f;
                         while (product.AimCommitPending && Time.realtimeSinceStartup < decided) yield return null;
@@ -192,12 +194,21 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 VirtualPad.OnFirstRead = null;
                 row["pressReadFrame"] = VirtualPad.FirstReadFrame;
+                // Codex R3 (R1-F6): the Confirm as Flight's own pad poll consumed it (frame, flyer, selection, running command,
+                // order owner, whether its leg still ran, the aim's target and price, approved).
+                row["padConfirm"] = (string)product.Optional("LastPadConfirm");
+                row["padConfirms"] = ((int?)product.Optional("PadConfirms") ?? 0) - padConfirms;
                 limit = Time.realtimeSinceStartup + 6f;
                 while (Time.realtimeSinceStartup < limit && (product.AimLegCount != 0 || product.AimCommitPending))
                     yield return clip.Record(.12f);
                 yield return Frames(6);
                 row["height"] = a.FlyHeight;
                 row["miss"] = PadDistance(a, floor);
+                // Codex R3 (R1-F6): where a Stop left the flyer, how far it went on after it, and how far it ended from the old order's
+                // own point (a delayed reply that the old order outlived would end there).
+                row["stopAt"] = stopAt.HasValue ? new JArray(stopAt.Value.x, stopAt.Value.z) : null;
+                row["restFromStop"] = stopAt.HasValue ? (GroundOf(a) - stopAt.Value).To2D().magnitude : -1f;
+                row["oldEndMiss"] = PadDistance(a, oldMark);
                 row["orders"] = product.AimOrdersCommitted - orders;
                 row["finished"] = product.AimLegCount == 0 && !product.AimCommitPending;
                 row["trace"] = new JArray(product.AimTrace);
