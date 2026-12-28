@@ -77,12 +77,16 @@ restoration clean on all eight.
 Round 7 on `b1f6246` verified R1-F8 and R6-F1. The product is unchanged (DLL `09bf0971…`; the round-4 candidate and its
 private ZIP stand). `01bc63b3`, `0b38cb66` and `03fe488a` change the harness, the verifier, the fixtures and this page:
 
-- Moving pad (R1-F6): the movement actually debited is measured on every frame of each trial and of the cancel, from before
-  the old order's launch to the end: Flight's own debit total (`FlightSpentSeconds`) and every increase of the flyer's
-  move-action cooldown, where the game itself charges movement; a frame counts only when every reading succeeded, failed
-  reads are counted apart. The verdict requires no debit of either kind and no failed read, beside no combat, no turn and no
-  settlement. Rejecting fixtures: a positive Flight debit and a positive game debit, each with a zero consumed price and clean
-  turn samples, a failed read, a missing reading, and the same for the cancel.
+- Moving pad (R1-F6): the movement actually debited across each trial and the cancel, from before the old order's launch to
+  the end, by two sources read differently. Flight's own debit is one start-to-finish difference of its total
+  (`FlightSpentSeconds`, read when the trial starts and when it stops). The game's is the sum of the positive changes of the
+  flyer's move-action cooldown, where the game itself charges movement, between consecutive sampled frames. A frame counts
+  only when every reading on it succeeded; failed reads are counted apart. The verdict requires no debit of either kind and no
+  failed read, beside no combat, no turn and no settlement. Rejecting fixtures: on the redirect trials, a positive Flight
+  debit and a positive game debit (each with a zero consumed price and clean turn samples), a failed read and a missing
+  game-debit reading; on the cancel, a positive Flight debit, a positive game debit, a missing charge record, a settlement
+  and turn frames. (Corrected on 2026-12-28 per R8-F1: this paragraph said both sources were measured on every frame and
+  that the cancel had the same fixtures as the trials.)
 - Moving pad timing: the controlled observation is the end of the latest frame inside the unchanged 0.20-0.30 s window
   (attempt 1 below took it at 0.221 s, before 0.5 m along).
 - Every row that stops at the paused trial now names its first failing predicate, "bad combat pad pending" (controller turn
