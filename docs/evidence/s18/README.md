@@ -11,8 +11,8 @@ readings only.
 `475a0e58-8b3c-4b12-a96e-614084c7e4ae`; harness sha256 `f9ad76f2925be59186ba544c66e30cc923ec34579d14c8102aca486b8241e249`).
 Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file). Block `s18-freeze1` is the frozen
 two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex rounds 2 and 3 the product changed
-again: the round-3 candidate (DLL `08c7f041…`) and its runs are in "Codex review round 3", the round-2 candidate in
-"Codex review round 2". Nothing here is a
+again: the latest, the round-4 candidate (DLL `09bf0971…`), and its runs are in "Codex review round 4"; earlier
+candidates in "Codex review round 3" and "round 2". Nothing here is a
 release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
@@ -71,6 +71,41 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
+
+## Codex review round 4 · the round-4 candidate
+
+Round 4 on `e075b8f` kept R1-F5, F6, F8, F11 and F12 open. The product changed in lab readings only (`77b3fddc`): the
+retirement event names the retired walk with its stop outcome, and the individual order clover and the flight panel's
+candidate can be read. Product DLL sha256 `09bf0971c773ac377126f66f29e96d6c150a17e0d010256c7a5373cdbb112f71` in every
+round-4 run; product source unchanged from `77b3fddc` through the branch head.
+
+**Verifier and harness** (`139f1626`, `bd93d809`): the last outbound tick, every tick held and the retirement name the outbound
+recorded at the click, and an in-time retirement stopped its agent (R1-F11); the target Flight approved at its consuming poll
+equals the displayed target and the height flown to, the trial stays in exploration, and its final position matches the
+product's last movement tick (R1-F6); each formation member's move is recorded as it is issued, its target the member's
+slot, the affected member's issued move followed to the intervention, no unaffected member reissued, exactly two group
+orders, one replacement move, the order clover gone (R1-F8); each aimed click raises the refusal count by one, issues no game
+move, and leaves the flyer still (within 1 cm, no other command) for half a second, and A's clear is no more than 0.05 s
+before the round's end (R1-F5). Rejecting fixtures for each false positive the review demonstrated.
+
+**Runs** (DLL `09bf0971…`; every run restored with the owner profile unchanged, 12 runs: 8 in `s18-r4a` at `aed07425`, 4 in
+`s18-r4b` at `bd93d809`):
+
+| Block | Scenario | FA | CotW | Reading |
+|---|---|---|---|---|
+| `s18-r4a` | `s18-climb-checks-open` | `20261228T024303Z` | `024529Z` | Every check passes on both stacks except the controller cell (not shown: the controller's input is not available in this cell, `GamepadAvailable` false, no panel candidate). Both aimed clicks: refusal count +1, no game move, still for 0.5 s (drift 0). A's clear 6.016 / 6.027 s after the start of its carried round. |
+| `s18-r4a` | `s15-pad-open` | `024823Z` | `025200Z` | First failing predicate "moving stick final position not reconciled with its ticks 0" on both: the harness's filter for the tick trace did not match the event layout and recorded no ticks (corrected in `bd93d809`). Attempt 1. |
+| `s18-r4b` | `s15-pad-open` | `031840Z` | `032216Z` | Every moving-stick clause passes on both, including the target Flight consumed equal to the one displayed and flown, exploration throughout, and the final position matching the last movement tick; stops at the paused trial (setup), as before. Attempt 2. |
+| `s18-r4a` | `s18-formation-open` | `025559Z` | `025940Z` | Stop one and replace one, destinations off and on, pass on both with per-member issuance (one move each, to its own slot; the affected member's issued move the one at the intervention; one replacement move; clover gone). FA: the take's own verifier fails ("stationary member"), as on every retained take. CotW: the take's verifier passes; `formation off-side` fails: the Fly recipient's move finished "Interrupt" 0.93 m short of its slot (sent to exactly its slot; no Stop, cutscene lock or interruption from any recorded caller), the first such miss in every off-side run. |
+| `s18-r4b` | `s18-formation-open` | - | `033017Z` | Off-side passes (the miss did not repeat); every one-member control passes; the take's own verifier fails ("stationary member"). |
+| `s18-r4a` | `s15-turn-wings-open` | `030347Z` | `030745Z` | CotW: passes the whole movement verifier with the outbound named at the baseline, the held ticks and the retirement ("cmd=..., stopped=1"). FA: first failing predicate "native outbound late missing shown" (the late sample's preview had not started its search at the click, as in `s18-r2b`). |
+| `s18-r4b` | `s15-turn-wings-open` | `032613Z` | - | Passes the whole movement verifier. Attempt 2 on FA. |
+
+**Owner receipts**: private ZIP `KingmakerFlight-0.1.5-s18-candidate-77b3fdd.zip`, sha256
+`1cd426cf72793e8f4e81bd75816e0b71e1fd66a10553eae4dc8fd1f94f5a762d`, reopened: `KingmakerFlight/Info.json` (the branch's blob,
+Version 0.1.5) and `KingmakerFlight/KingmakerFlight.dll` (736 256 bytes, sha256 `09bf0971…2f71`, equal to every round-4
+run's). It replaces the earlier S18 packages. Practice sheet `SPRINT_18_PRACTICE_2026-12-27.md`, sha256
+`1ddff15ee34b361031c5ee34ddf3da174bfd696f30bf7c2be66376ace39be146`.
 
 ## Codex review round 3 · the round-3 candidate
 
@@ -359,8 +394,10 @@ and reported nothing.
 - Saving during the grounded passage walk.
 - The paused paid controller edit in turn-based combat (the game does not hold the lab's pause there).
 - The original formation cells past the dialogue trigger (the game's cutscene lock; not Flight).
-- The original controller confirmation of a climb in real-time combat (gamepad flight mode did not open there in the lab;
-  blocked after two attempts).
+- The original controller confirmation of a climb in real-time combat (blocked: in this cell the controller's input is
+  not available to Flight, `GamepadAvailable` false).
+- One formation off-side miss on CotW (`s18-r4a`): the Fly recipient's move ended "Interrupt" 0.93 m short with no recorded
+  cause; not repeated in `s18-r4b`.
 - FormationTake's own verifier (from `s15-formation-open`): it rejects every retained take back to 2026-12-25 on this game
   and harness ("stationary member"; once "wrong change of course"); the harness's own take check passes.
 - R2-F1's held native walk through a passage on the flyer's turn (shown in code; the only lab cell that reaches it, the
