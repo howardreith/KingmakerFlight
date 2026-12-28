@@ -11,8 +11,8 @@ readings only.
 `475a0e58-8b3c-4b12-a96e-614084c7e4ae`; harness sha256 `f9ad76f2925be59186ba544c66e30cc923ec34579d14c8102aca486b8241e249`).
 Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file). Block `s18-freeze1` is the frozen
 two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex rounds 2 and 3 the product changed
-again: the latest, the round-4 candidate (DLL `09bf0971…`), is in "Codex review round 4", with the round-5 and round-6 runs
-on the same product in "Codex review round 5" and "round 6"; earlier candidates in "Codex review round 3" and "round 2". Nothing here is a
+again: the latest, the round-4 candidate (DLL `09bf0971…`), is in "Codex review round 4", with the round-5 to round-7 runs
+on the same product in "Codex review round 5", "round 6" and "round 7"; earlier candidates in "Codex review round 3" and "round 2". Nothing here is a
 release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
@@ -71,6 +71,31 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
+
+## Codex review round 7 · harness and verifier only
+
+Round 7 on `b1f6246` verified R1-F8 and R6-F1. The product is unchanged (DLL `09bf0971…`; the round-4 candidate and its
+private ZIP stand). `01bc63b3`, `0b38cb66` and `03fe488a` change the harness, the verifier, the fixtures and this page:
+
+- Moving pad (R1-F6): the movement actually debited is measured on every frame of each trial and of the cancel, from before
+  the old order's launch to the end: Flight's own debit total (`FlightSpentSeconds`) and every increase of the flyer's
+  move-action cooldown, where the game itself charges movement; a frame counts only when every reading succeeded, failed
+  reads are counted apart. The verdict requires no debit of either kind and no failed read, beside no combat, no turn and no
+  settlement. Rejecting fixtures: a positive Flight debit and a positive game debit, each with a zero consumed price and clean
+  turn samples, a failed read, a missing reading, and the same for the cancel.
+- Moving pad timing: the controlled observation is the end of the latest frame inside the unchanged 0.20-0.30 s window
+  (attempt 1 below took it at 0.221 s, before 0.5 m along).
+- Every row that stops at the paused trial now names its first failing predicate, "bad combat pad pending" (controller turn
+  2's pending flag: the game not holding the requested pause), and what it left unevaluated: that turn's pause readings,
+  its controller edit's origin and price, and its paid landing.
+
+**Runs** (`s18-r7a` at `0b38cb66`, `s18-r7b` at `03fe488a`, DLL `09bf0971…`, 3 runs; each summary records the Flight lab
+lock released and the neutral reservation released after a clean restoration with the owner profile unchanged):
+
+| Block | Scenario | FA | CotW | Reading |
+|---|---|---|---|---|
+| `s18-r7a` | `s15-pad-open` | `20261228T054837Z` | `055217Z` | FA: every moving-stick clause passes and every trial and the cancel show no debit of either kind (71-123 frames each, no failed read, no combat, no turn, no settlement); first failing predicate "bad combat pad pending" (the paused trial, setup); not reached: that turn's pause readings, its edit's origin and price, its paid landing. CotW: the same zero debit on every trial and the cancel, but first failing predicate "bad moving stick timing 2": the stop trial's observation at 0.221 s was 0.42 m along (more than 0.5 m required); not reached: the rest of the stop trial, the cancel's accounting and both controller turns. Attempt 1. |
+| `s18-r7b` | `s15-pad-open` | - | `20261228T060230Z` | Every moving-stick clause passes (timing observations at 0.260-0.275 s, 0.65-0.89 m along) and every trial and the cancel show no debit of either kind (74-132 frames each, no failed read, no combat, no turn, no settlement); first failing predicate "bad combat pad pending" (the paused trial, setup); not reached: that turn's pause readings, its edit's origin and price, its paid landing. Attempt 2. |
 
 ## Codex review round 6 · harness and verifier only
 
