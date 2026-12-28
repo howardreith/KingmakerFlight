@@ -220,7 +220,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 finalAt = a.View?.AgentASP != null ? a.View.AgentASP.transform.position : a.Position;
                 row["finalAt"] = new JArray(finalAt.x, finalAt.z);
                 row["tickTrace"] = new JArray(((string[])product.Optional("HandoffEventLog") ?? new string[0])
-                    .Where(e => e.Contains("|" + a.UniqueId + "|tick-end ")).Reverse().Take(40).Reverse().Cast<object>().ToArray());
+                    .Where(e => e.Contains("|" + a.UniqueId + "|") && e.Contains("|tick-end ")).Reverse().Take(40).Reverse().Cast<object>().ToArray());
                 padTrace?.SetValue(null, false, null);
                 row["orders"] = product.AimOrdersCommitted - orders;
                 row["finished"] = product.AimLegCount == 0 && !product.AimCommitPending;
