@@ -612,6 +612,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s18-walk-owner")
+            {
+                yield return WalkOwner(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s18-climb-checks")
             {
                 yield return WithSourceWatch(ClimbChecks(flyer, ally), flyer, ally);

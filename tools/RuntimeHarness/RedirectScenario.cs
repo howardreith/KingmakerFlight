@@ -7,6 +7,7 @@ using System.Reflection;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
@@ -106,8 +107,12 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private IEnumerator ReverseTurn(UnitEntityData a, TurnController turn, DestinationSample input,
-            bool spell, bool pilot, JObject record, string sample = null)
+            bool spell, bool pilot, JObject record, string sample = null, string prelude = null)
         {
+            // Pro F1 (2026-12-28), `s18-walk-owner-open`: "second" gives a second plain ground click B while the game's walk A is
+            // under way, before the return; "descent" starts already airborne at 2.5 m south of Vordakai's arch, its walk north
+            // held for Flight's descent before the arch, and asks the return once that same walk goes on after it.
+            bool second = prelude == "second", descent = prelude == "descent";
             // The four cells cross the destination switch with the pilot.
             product.SetDestinationControls(spell);
             var row = new JObject { ["destination"] = product.DestinationControls, ["pilot"] = product.PilotEnabled,
@@ -120,14 +125,17 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             Focus(a);
             yield return Seconds(.4f);
-            if (spell) row["launch"] = product.ClickFlyCommand(a);
+            if (descent) row["launch"] = "airborne before the fight";
+            else if (spell) row["launch"] = product.ClickFlyCommand(a);
             else Outcome(a, "ascend", row, "takeoff");
             yield return Seconds(1f);
-            bool ready = ReachedStep(a, .5f) && product.FlyingOnSpell(a) == spell;
+            bool ready = descent ? (product.OwnedAltitude(a) ?? 0f) >= 2.3f && !product.FlyingOnSpell(a) : ReachedStep(a, .5f) && product.FlyingOnSpell(a) == spell;
+            row["prelude"] = prelude;
+            row["heightAtStart"] = product.OwnedAltitude(a);
             Check("reverse setup: airborne on the requested source", ready, row);
             if (!ready) yield break;
             var home = GroundOf(a);
-            var far = Node(home + AwayFromCamera(a) * 8f);
+            var far = descent ? Node(North + (North - South).normalized * 2.5f) : Node(home + AwayFromCamera(a) * 8f);
             int orders = product.AimOrdersCommitted;
             var handler = Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>();
             input.X += 60;
@@ -188,8 +196,85 @@ namespace KingmakerFlight.RuntimeHarness
                 lastMove = now;
                 moveTrace.Add(new JObject { ["frame"] = Time.frameCount, ["moved"] = Math.Round((GroundOf(a) - home).To2D().magnitude, 3), ["move"] = now });
             }
-            while (Time.realtimeSinceStartup < limit && (GroundOf(a) - home).To2D().magnitude < 1.45f)
-                yield return clip.Record(.08f, 3, () => { TraceMove(); return false; });
+            if (second)
+            {
+                // Pro F1: the second plain click, through the game's pointer as the first, once A is under way. The engine's own
+                // decision is recorded (A and the move after the click, by identity, and whom Flight tracks as the player's walk).
+                while (Time.realtimeSinceStartup < limit && (GroundOf(a) - home).To2D().magnitude < .7f)
+                    yield return clip.Record(.08f, 3, () => { TraceMove(); return false; });
+                var b = new JObject();
+                row["secondClick"] = b;
+                var firstMove = a.Commands.Move;
+                b["first"] = CommandId(firstMove);
+                b["firstPlayer"] = firstMove != null && firstMove.CreatedByPlayer && !firstMove.IsFinished;
+                b["trackedBefore"] = TrackedWalk();
+                b["moved"] = (GroundOf(a) - home).To2D().magnitude;
+                b["prediction"] = PredictionState(a);
+                Vector3 side = Vector3.Cross(Vector3.up, far - home).normalized;
+                Vector3 far2 = Node(far + side * 2.5f);
+                b["target"] = new JArray(Math.Round(far2.x, 3), Math.Round(far2.y, 3), Math.Round(far2.z, 3));
+                Vector3 secondScreen = Game.GetCamera().WorldToScreenPoint(far2);
+                if (secondScreen.z > 0f && Game.GetCamera().pixelRect.Contains(secondScreen)) yield return PlayerClickAt(secondScreen, .1f, b);
+                else
+                {
+                    b["offScreen"] = true;
+                    handler.OnClick(null, far2, 0, false, false);
+                }
+                yield return null;
+                var secondMove = a.Commands.Move;
+                b["groundClick"] = (string)product.Optional("LastGroundClick");
+                b["second"] = CommandId(secondMove);
+                b["distinct"] = secondMove != null && firstMove != null && !ReferenceEquals(secondMove, firstMove);
+                b["secondPlayer"] = secondMove != null && secondMove.CreatedByPlayer && !secondMove.IsFinished;
+                b["secondForced"] = (secondMove as UnitMoveTo)?.ForcedPath != null;
+                b["secondToTarget"] = secondMove is UnitMoveTo moveTo ? (JToken)Math.Round((moveTo.Target - far2).To2D().magnitude, 3) : null;
+                b["firstFinished"] = firstMove != null && firstMove.IsFinished;
+                b["firstResult"] = firstMove == null ? null : (JToken)firstMove.Result.ToString();
+                b["queue"] = a.Commands.Queue.Count;
+                b["aiCommand"] = a.Commands.HasAiCommand();
+                b["sameTurn"] = ReferenceEquals(CurrentTurn, turn) && turn.Unit == a;
+                b["trackedAfter"] = TrackedWalk();
+                if ((bool)b["distinct"]) far = far2;
+                limit = Time.realtimeSinceStartup + 4f;
+                yield return Frames(2);
+                b["trackedLater"] = TrackedWalk();
+            }
+            if (descent)
+            {
+                // Pro F1: the walk held while Flight descends for the arch, then going on low; the return is asked once that same
+                // walk has moved on from where the descent held it.
+                var hold = new JObject();
+                row["descentHold"] = hold;
+                int descents = (int?)product.Optional("NativePassageDescents") ?? 0, landings = (int?)product.Optional("NativePassageLandings") ?? 0;
+                var walkMove = a.Commands.Move;
+                hold["walk"] = CommandId(walkMove);
+                hold["trackedAtClick"] = TrackedWalk();
+                limit = Time.realtimeSinceStartup + 6f;
+                while (Time.realtimeSinceStartup < limit && ((int?)product.Optional("NativePassageDescents") ?? 0) == descents
+                    && ((int?)product.Optional("NativePassageLandings") ?? 0) == landings)
+                    yield return clip.Record(.04f, 3, () => { TraceMove(); return false; });
+                hold["descents"] = ((int?)product.Optional("NativePassageDescents") ?? 0) - descents;
+                hold["landings"] = ((int?)product.Optional("NativePassageLandings") ?? 0) - landings;
+                hold["decision"] = (string)product.Optional("LastNativePassage");
+                hold["heldNow"] = (string)product.Optional("HeldPassagesNow");
+                hold["heightAtHold"] = product.OwnedAltitude(a);
+                hold["trackedAtHold"] = TrackedWalk();
+                Vector3 anchor = GroundOf(a);
+                hold["movedAtHold"] = (anchor - home).To2D().magnitude;
+                limit = Time.realtimeSinceStartup + 6f;
+                while (Time.realtimeSinceStartup < limit && (int)hold["descents"] == 1 && (GroundOf(a) - anchor).To2D().magnitude < .15f)
+                    yield return clip.Record(.04f, 3, () => { TraceMove(); return false; });
+                hold["heightAfter"] = product.OwnedAltitude(a);
+                hold["sameWalk"] = walkMove != null && ReferenceEquals(walkMove, a.Commands.Move) && !walkMove.IsFinished;
+                hold["resumedBy"] = (GroundOf(a) - anchor).To2D().magnitude;
+                hold["trackedAfter"] = TrackedWalk();
+                hold["sameTurn"] = ReferenceEquals(CurrentTurn, turn) && turn.Unit == a;
+            }
+            else
+            {
+                while (Time.realtimeSinceStartup < limit && (GroundOf(a) - home).To2D().magnitude < 1.45f)
+                    yield return clip.Record(.08f, 3, () => { TraceMove(); return false; });
+            }
             var old = a.Commands.Move;
             row["outboundLegs"] = product.AimLegCount;
             // s17-h10 (20261225T150741Z, 151114Z): the game starts a UnitMoveTo only on arrival, so IsRunning never held while the
@@ -209,7 +294,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 // The final edit is this height change: the target it must replace is the one Flight holds just before it.
                 targetBeforeEdit = product.AimTarget ?? -1f;
-                input.Y += 65f * Screen.height / 1080f;
+                // Pro F1: after the arch's descent the return goes back half a metre lower (under the arch a higher one is not open).
+                input.Y += (descent ? ((product.OwnedAltitude(a) ?? 0f) >= 1.05f ? -33f : 33f) : 65f) * Screen.height / 1080f;
                 stillAt = Time.realtimeSinceStartup;
                 stillFrame = Time.frameCount;
             }
@@ -504,7 +590,7 @@ namespace KingmakerFlight.RuntimeHarness
                     "direct reversal: pending: a return clicked while the preview is finding its route again is held for the search and carried out, not lost",
                     () => pendingOk, row);
             }
-            else Check("direct reversal: " + (sample ?? "Flight outbound"), ok, row);
+            else Check("direct reversal: " + (prelude != null ? prelude + " " : "") + (sample ?? "Flight outbound"), ok, row);
             product.SetDestinationControls(false);
             if (ok) Outcome(a, "land", row, "landing");
             // r2b (20261226T073044Z): a landing accepted at 1.5 m was not yet grounded 1 s later, and the samples after it

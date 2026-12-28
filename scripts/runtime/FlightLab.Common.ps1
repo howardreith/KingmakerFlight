@@ -6528,6 +6528,14 @@ $script:RequiredChecks = @{
         'fixture is inside the isolated profile' = 1
         'pad passage setup:' = 1; 'pad passage:' = 1
     }
+    # Pro F1 (2026-12-28): the walk Flight holds as the player's when a return replaces it (a second plain click, the arch's
+    # descent). The descent cells may be not shown (their setup is a fight at the arch); the second click's setup is required.
+    's18-walk-owner-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'walk owner setup:' = 1
+    }
     's18-climb-checks-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
