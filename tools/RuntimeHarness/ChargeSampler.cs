@@ -1,32 +1,41 @@
 using System;
 using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// Sprint 18 (Codex R6, R1-F6): every frame of a whole exploration trial, from before its order is launched until it is
-    /// stopped: how many frames were in combat, how many had a turn under way (the only state in which movement is charged),
-    /// and the settlements Flight recorded meanwhile, so a zero charge is observed for the whole trial, not inferred from two
-    /// samples.
+    /// Sprint 18 (Codex R6/R7, R1-F6): every frame of a whole exploration trial, from before its order is launched until it is
+    /// stopped: the movement actually debited (Flight's own debit total, and every increase of the flyer's own move-action
+    /// cooldown, where the game itself charges movement), how many frames were in combat or had a turn under way, and the
+    /// settlements Flight recorded meanwhile. A frame counts only when every reading succeeded; failed reads are counted apart.
     /// </summary>
     internal sealed class ChargeSampler : MonoBehaviour
     {
-        private static int frames, combatFrames, turnFrames, settlementsBefore;
+        private static int frames, combatFrames, turnFrames, readErrors, settlementsBefore;
+        private static float flightSpentBefore, gameDebit, lastMoveAction;
         private static string settlementBefore;
+        private static UnitEntityData unit;
         private static Func<int> settlements;
         private static Func<string> lastSettlement;
+        private static Func<float> flightSpent;
         private static GameObject host;
 
-        public static void Begin(Func<int> settlementCount, Func<string> settlementLine)
+        public static void Begin(UnitEntityData flyer, Func<int> settlementCount, Func<string> settlementLine, Func<float> flightSpentSeconds)
         {
             Stop();
+            unit = flyer;
             settlements = settlementCount;
             lastSettlement = settlementLine;
-            frames = combatFrames = turnFrames = 0;
+            flightSpent = flightSpentSeconds;
+            frames = combatFrames = turnFrames = readErrors = 0;
+            gameDebit = 0f;
             settlementsBefore = settlements();
             settlementBefore = lastSettlement();
+            flightSpentBefore = flightSpent();
+            lastMoveAction = flyer.CombatState.Cooldown.MoveAction;
             host = new GameObject("FlightHarnessChargeSampler");
             host.AddComponent<ChargeSampler>();
         }
@@ -39,7 +48,8 @@ namespace KingmakerFlight.RuntimeHarness
             string line = lastSettlement();
             return new JObject
             {
-                ["frames"] = frames, ["combatFrames"] = combatFrames, ["turnFrames"] = turnFrames,
+                ["frames"] = frames, ["readErrors"] = readErrors, ["combatFrames"] = combatFrames, ["turnFrames"] = turnFrames,
+                ["flightDebitSeconds"] = flightSpent() - flightSpentBefore, ["gameDebitSeconds"] = gameDebit,
                 ["settlements"] = settlements() - settlementsBefore, ["lastSettlement"] = line == settlementBefore ? null : line,
             };
         }
@@ -48,11 +58,16 @@ namespace KingmakerFlight.RuntimeHarness
         {
             try
             {
+                bool combat = Game.Instance.Player.IsInCombat;
+                bool turn = Game.Instance.TurnBasedCombatController?.CurrentTurn != null;
+                float moveAction = unit.CombatState.Cooldown.MoveAction;
+                if (moveAction > lastMoveAction) gameDebit += moveAction - lastMoveAction;
+                lastMoveAction = moveAction;
                 frames++;
-                if (Game.Instance.Player.IsInCombat) combatFrames++;
-                if (Game.Instance.TurnBasedCombatController?.CurrentTurn != null) turnFrames++;
+                if (combat) combatFrames++;
+                if (turn) turnFrames++;
             }
-            catch (Exception) { }
+            catch (Exception) { readErrors++; }
         }
     }
 }

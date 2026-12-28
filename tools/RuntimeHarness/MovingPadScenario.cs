@@ -59,7 +59,7 @@ namespace KingmakerFlight.RuntimeHarness
                 var padTrace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("HandoffTrace");
                 padTrace?.SetValue(null, true, null);
                 // Codex R6 (R1-F6): every frame of the trial, from before the old order is launched, for the charge.
-                ChargeSampler.Begin(() => product.Settlements, () => (string)product.Optional("LastSettlement"));
+                ChargeSampler.Begin(a, () => product.Settlements, () => (string)product.Optional("LastSettlement"), () => (float?)product.Optional("FlightSpentSeconds") ?? 0f);
                 Focus(a);
                 yield return Seconds(.4f);
                 var start = GroundOf(a);
@@ -249,7 +249,7 @@ namespace KingmakerFlight.RuntimeHarness
             int cancelConfirms = (int?)product.Optional("PadConfirms") ?? 0;
             var cancelTrace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("HandoffTrace");
             cancelTrace?.SetValue(null, true, null);
-            ChargeSampler.Begin(() => product.Settlements, () => (string)product.Optional("LastSettlement"));
+            ChargeSampler.Begin(a, () => product.Settlements, () => (string)product.Optional("LastSettlement"), () => (float?)product.Optional("FlightSpentSeconds") ?? 0f);
             Focus(a);
             yield return Seconds(.4f);
             Vector3 from = GroundOf(a);

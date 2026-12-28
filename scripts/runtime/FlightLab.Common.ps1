@@ -4346,8 +4346,10 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 # Codex R6 (R1-F6): the whole trial, every frame from before the old order's launch to its end: never in combat, no turn
                 # under way (the only state in which movement is charged) and no settlement.
                 $charge = Get-RawProperty $r 'charge'
-                if ($null -eq $charge -or (Read-FlightNumber $charge 'frames') -lt 30 -or (Read-FlightNumber $charge 'combatFrames') -ne 0 -or
-                    (Read-FlightNumber $charge 'turnFrames') -ne 0 -or (Read-FlightNumber $charge 'settlements') -ne 0) { throw "moving stick trial charged or left exploration $i" }
+                # Codex R7: the movement actually debited (Flight's own and the game's), not only the state it could be debited in.
+                if ($null -eq $charge -or (Read-FlightNumber $charge 'frames') -lt 30 -or (Read-FlightNumber $charge 'readErrors') -ne 0 -or
+                    (Read-FlightNumber $charge 'combatFrames') -ne 0 -or (Read-FlightNumber $charge 'turnFrames') -ne 0 -or (Read-FlightNumber $charge 'settlements') -ne 0 -or
+                    [math]::Abs((Read-FlightNumber $charge 'flightDebitSeconds')) -gt 1e-6 -or (Read-FlightNumber $charge 'gameDebitSeconds') -gt 1e-6) { throw "moving stick trial charged or left exploration $i" }
                 $finalAt = Get-SpellArray $r 'finalAt'
                 $ticks = Get-SpellArray $r 'tickTrace'
                 if ($null -eq $ticks) { $ticks = @() }
@@ -4391,8 +4393,9 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             $cancel = Get-RawProperty $Record.on 'cancel'
             if ($null -eq $cancel) { throw 'moving pad cancel missing' }
             $cancelCharge = Get-RawProperty $cancel 'charge'
-            if ($null -eq $cancelCharge -or (Read-FlightNumber $cancelCharge 'frames') -lt 30 -or (Read-FlightNumber $cancelCharge 'combatFrames') -ne 0 -or
-                (Read-FlightNumber $cancelCharge 'turnFrames') -ne 0 -or (Read-FlightNumber $cancelCharge 'settlements') -ne 0) { throw 'moving pad cancel charged or left exploration' }
+            if ($null -eq $cancelCharge -or (Read-FlightNumber $cancelCharge 'frames') -lt 30 -or (Read-FlightNumber $cancelCharge 'readErrors') -ne 0 -or
+                (Read-FlightNumber $cancelCharge 'combatFrames') -ne 0 -or (Read-FlightNumber $cancelCharge 'turnFrames') -ne 0 -or (Read-FlightNumber $cancelCharge 'settlements') -ne 0 -or
+                [math]::Abs((Read-FlightNumber $cancelCharge 'flightDebitSeconds')) -gt 1e-6 -or (Read-FlightNumber $cancelCharge 'gameDebitSeconds') -gt 1e-6) { throw 'moving pad cancel charged or left exploration' }
             if ($true) {
                 if ((Read-FlightNumber $cancel 'padConfirms') -ne 1 -or (Read-FlightNumber $cancel 'orders') -ne 1 -or (Read-FlightNumber $cancel 'oldMiss') -ge .5 -or
                     $cancel.inCombatAtEnd -isnot [bool] -or $cancel.inCombatAtEnd) { throw 'moving pad cancel acted or left exploration' }
