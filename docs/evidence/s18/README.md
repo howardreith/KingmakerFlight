@@ -11,8 +11,8 @@ readings only.
 `475a0e58-8b3c-4b12-a96e-614084c7e4ae`; harness sha256 `f9ad76f2925be59186ba544c66e30cc923ec34579d14c8102aca486b8241e249`).
 Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file). Block `s18-freeze1` is the frozen
 two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex rounds 2 and 3 the product changed
-again: the latest, the round-4 candidate (DLL `09bf0971…`), is in "Codex review round 4", with the round-5 runs on the
-same product in "Codex review round 5"; earlier candidates in "Codex review round 3" and "round 2". Nothing here is a
+again: the latest, the round-4 candidate (DLL `09bf0971…`), is in "Codex review round 4", with the round-5 and round-6 runs
+on the same product in "Codex review round 5" and "round 6"; earlier candidates in "Codex review round 3" and "round 2". Nothing here is a
 release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
@@ -71,6 +71,35 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
+
+## Codex review round 6 · harness and verifier only
+
+Round 6 on `3d15566` verified R1-F5 and R1-F11 and found that the shared dispatch check failed the original
+`s15-formation-open` cells, which never install the probe (R6-F1). The product is unchanged (DLL `09bf0971…`; the round-4
+candidate and its private ZIP stand). `5397137a`, `c88c24bb` and `45648a24` change the harness, the verifier, the fixtures
+and this page:
+
+- R6-F1: the per-member dispatch checks run only where the probe runs (`s18-formation-open`); `s15-formation-open` keeps its
+  own conditions.
+- Formation (R1-F8): each main cell reconciles every member's dispatches through the whole cell: exactly one move before the
+  pause, to its slot of the outbound order; none while paused (the queued orders wait); exactly one from the resume on, to
+  its slot of the order in force; every dispatch row (target, selection, caller) is kept in the record, in the main cells and
+  in the one-member controls, which also keep each member's original row in its issuance.
+- Moving pad (R1-F6): every frame of each trial and of the cancel, from before the old order is launched to the end, is
+  observed: frames in combat, frames with a turn under way (the only state in which movement is charged) and settlements
+  recorded; the verdict requires none of each over at least 30 frames, beside the zero consumed price and the tick rows; the
+  cancel record is required.
+- Moving pad timing: the controlled observation is now taken from 0.22 s so its frame end lands in the unchanged 0.20-0.30 s
+  window (attempt 1 below landed at 0.303 s).
+
+**Runs** (`s18-r6a` at `c88c24bb`, `s18-r6b` at `45648a24`, DLL `09bf0971…`, 5 runs, all restored with the owner profile
+unchanged):
+
+| Block | Scenario | FA | CotW | Reading |
+|---|---|---|---|---|
+| `s18-r6a` | `s15-pad-open` | `20261228T045803Z` | `050142Z` | FA: every moving-stick clause, the whole-trial charge (131 / 84 / 76 frames: no combat, no turn, no settlement) and the cancel (109 frames, the same) pass; stops at the paused trial (setup). CotW: first failing predicate "bad moving stick timing 0": the timing observation landed at 0.3029 s (window 0.20-0.30 s; first green 0.199 s, 0.67 m along); not reached: the rest of trial 0, trials 1 and 2, the cancel's accounting and both controller turns. Attempt 1. |
+| `s18-r6b` | `s15-pad-open` | - | `051916Z` | Every moving-stick clause, the whole-trial charge and the cancel pass; stops at the paused trial (setup). Attempt 2. |
+| `s18-r6a` | `s18-formation-open` | `050543Z` | `050930Z` | Side cells pass on both with every member's dispatches reconciled: one outbound move, none while paused, one after the resume, each to its slot (misses ≤ 0.001 m), clover gone; every one-member control passes with its full dispatch rows kept. The four original cells fail on the cutscene. The take's own verifier fails ("stationary member"); not reached behind it: the take's remaining phase-sequence, selection, member, height-ownership and leg checks and its closing change-of-course, Stop and landing heights. |
 
 ## Codex review round 5 · harness and verifier only
 
