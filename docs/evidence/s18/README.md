@@ -10,8 +10,9 @@ readings only.
 **Frozen candidate `9dd4f75`** (product DLL sha256 `ad31f098dde298a6bea3525a1a3004a82801d681c903752e660d14eb6e8c8796`, MVID
 `475a0e58-8b3c-4b12-a96e-614084c7e4ae`; harness sha256 `f9ad76f2925be59186ba544c66e30cc923ec34579d14c8102aca486b8241e249`).
 Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file). Block `s18-freeze1` is the frozen
-two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex round 2 the product changed
-once more: the round-2 candidate (DLL `8663600d…`) and its targeted runs are in "Codex review round 2". Nothing here is a
+two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex rounds 2 and 3 the product changed
+again: the round-3 candidate (DLL `08c7f041…`) and its runs are in "Codex review round 3", the round-2 candidate in
+"Codex review round 2". Nothing here is a
 release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
@@ -70,6 +71,52 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
+
+## Codex review round 3 · the round-3 candidate
+
+Round 3 on `43e1a62` verified R1-F1, R1-F9, R1-F13, R1-F14 and R2-F1. The product changed once more, in readings kept for
+the lab only (`e0325ac2`): a flyer's real-time round and lockout ("elapsed|start|now|locked"), the game time of each
+lockout clear, and the last controller Confirm Flight's own pad poll consumed (frame, flyer, selection, running command,
+order owner, whether its leg still ran, the aim's target and price, approved). Product DLL sha256
+`08c7f041adf9c4d8e9f885b16c3619d0dd90259be98ab7f5ac83473f16e86ab1` in every round-3 run; product source unchanged from
+`e0325ac2` through the branch head.
+
+**Verifier and harness** (`7fb1b54b`, `576de1cf`):
+
+- Handoff hold (R1-F11): its baseline is the last movement tick that ended before the review began; from the review's first
+  held tick to the decision no event shows the flyer more than 1 mm from that tick's end or a change of the turn's
+  movement or balance, so motion or a debit at the review's entry fails; a late or untaken click must end in the product's
+  own expiry event (a cancellation is not an expiry); an in-time click must retire the running outbound before its commit.
+- Moving pad (R1-F6): each trial binds the press to the Confirm Flight's own pad poll consumed, in the read frame or the
+  next: exactly one, the flyer alone selected, the command and order owner running at first green, its leg still
+  running, approved; the press held until the confirmation was decided; the delayed Stop leaves the flyer within 0.3 m of
+  where the Stop found it and at least 1 m from the old order's own point.
+- Formation (R1-F8): at each one-member intervention, after the selection change, the very command the group's order
+  issued (its target the member's own slot, within 0.5 m) still runs unfinished and no interruption touched the member
+  since; both flyers keep their sources and heights, the walker stays grounded; the main cells also count markers and
+  clovers; FormationTake's own verifier (`Assert-FormationTake`, from `s15-formation-open`) now judges this scenario's take.
+- Climb (R1-F5): the failure moves and charges nothing; A alone selected after the switch; a genuine pause (paused in all
+  16 samples over 8 s, A's round clock unchanged across it); A still locked when B confirms; A's clear at A's own round
+  boundary: within 0.3 s of six game seconds after the start of the round A carried (its last locked reading); the
+  real-time aimed click needs its own refusal, no move and no height change.
+
+**Runs** (DLL `08c7f041…`; every run released its reservation with the owner profile unchanged and restoration clean, 10
+runs: 8 in `s18-r3a`, 2 in `s18-r3b`):
+
+| Block · commit | Scenario | FA | CotW | Reading |
+|---|---|---|---|---|
+| `s18-r3a` · `a9b82611` | `s18-climb-checks-open` | `20261228T012103Z` | `012346Z` | Fail "lock to real time" on both, from the harness: B was still selected beside A at the key (the game's change out of turn-based combat re-selected it a few frames on), and the clock was read from A's round after it had already rolled over. On the same records: failure 0 balance and height change, no move; pause genuine (16/16); A locked at B's confirm; A's clear 6.031 / 6.030 s after the start of its carried round. Attempt 1. |
+| `s18-r3b` · `576de1cf` | `s18-climb-checks-open` | `020422Z` | `020656Z` | Every check passes on both stacks except the controller cell (not shown; blocked). **The real-time aimed climb under the lock is shown and passes on both**: with A alone selected the Ctrl aim became active, its label names the round, the click is refused "cannot fly there: a failed steep climb cannot be tried again until this flyer completes a round of combat time", no move, no height change, nothing committed (in every earlier run both flyers were selected and the aim never started). Lock to real time: A's clear 6.038 / 6.021 s after the start of its carried round. Attempt 2. |
+| `s18-r3a` · `a9b82611` | `s15-pad-open` | `012649Z` | `013032Z` | Every moving-stick clause passes on both, including the Confirm as Flight consumed it, the decided hold and the delayed Stop's reconciliation; stops at the paused trial (setup), as before. |
+| `s18-r3a` · `a9b82611` | `s18-formation-open` | `013443Z` | `013845Z` | Stop one and replace one, destination controls off and on, pass on both stacks with the intervention bound to the group's command, the party's sources and heights kept and no marker or clover left (stop one with destinations on: shown here for the first time, in a materially different setup after its two blocked attempts). The four original cells fail on the cutscene. The harness's take check passes; the shared FormationTake verifier fails ("stationary member" on FA: the walker moved 0.19 m between two snapshots against more than 0.2 m required; "wrong change of course, Stop or landing" on CotW: the Fly recipient had not yet descended when the diagonal was sampled). The same verifier rejects every retained take back to 2026-12-25, including the earlier product's `s15-formation-open` runs (where it was never reached, the cutscene cells failing first) and `s18-r2a`/`r2b`: it has never passed on this game and harness. Bounds unchanged; carried forward. |
+| `s18-r3a` · `a9b82611` | `s15-turn-wings-open` | `014301Z` | `014714Z` | Pass the whole movement verifier on both under the round-3 hold rules (pending sample not shown, as on every run). The ten round-2 turn records also replay clean under them. |
+
+**Owner receipts**: private candidate ZIP `KingmakerFlight-0.1.5-s18-candidate-e0325ac.zip`, sha256
+`fb9fb5b5c3e76f2fd6da751588d9997c4b15bdf53abf855700034afe1dba7675`, reopened after writing: `KingmakerFlight/Info.json`
+(307 bytes, sha256 `6ab44cc4…70c8`, the same Git blob as the branch's `Info.json`; Version 0.1.5) and
+`KingmakerFlight/KingmakerFlight.dll` (735 744 bytes, sha256 `08c7f041…6ab1`, equal to every round-3 run's DLL). It
+replaces the `9ccfc2a` package (`0c721d6a…3245`, DLL `8663600d…`). The private practice sheet for it,
+`SPRINT_18_PRACTICE_2026-12-27.md`, sha256 `de44dc5ffb8867a49fc4480a752a8cf607e25a009d9f18ee9a43ad1bbdc75ca5`.
 
 ## Codex review round 2 · the round-2 candidate
 
@@ -178,8 +225,9 @@ real-time combat against an acting enemy, the flyers' party AI held by skipping 
 | `s18-c6` · `09ccc4e` | `180413Z` FA | Every check passes, including stale offer and panel after lock (planned while locked; the confirm in the frame the lock clears is not rolled; the next confirm rolls once and climbs). |
 | `s18-freeze1` · `9dd4f75` | `182005Z` FA, `190427Z` CotW | As c6 on both stacks. |
 
-The real-time aimed attempt under the lock is not shown on any run (the Ctrl aim never became active in real time in this
-cell); its refusal is unit-tested. A mode round trip inside the 5 s window is not reachable natively (the switch outlasts
+The real-time aimed attempt under the lock was not shown on any run up to `s18-r3a` (both flyers stayed selected after the
+switch, and the Ctrl aim never started); with A alone selected it is shown and passes on both stacks in `s18-r3b` (see
+"Codex review round 3"). A mode round trip inside the 5 s window is not reachable natively (the switch outlasts
 it) and is unit-tested through the mode epoch.
 
 ## B · redirect with the controller while the old order moves
@@ -309,13 +357,12 @@ and reported nothing.
 - True controller doorway traversal.
 - Real-time cancellation after disable.
 - Saving during the grounded passage walk.
-- The real-time aimed climb under the cross-mode lock (not shown natively; unit-tested).
 - The paused paid controller edit in turn-based combat (the game does not hold the lab's pause there).
 - The original formation cells past the dialogue trigger (the game's cutscene lock; not Flight).
 - The original controller confirmation of a climb in real-time combat (gamepad flight mode did not open there in the lab;
   blocked after two attempts).
-- Stop on one member of a mixed formation with destination controls on (blocked after two attempts: the dialogue cutscene,
-  then a harness fault; destinations off passes).
+- FormationTake's own verifier (from `s15-formation-open`): it rejects every retained take back to 2026-12-25 on this game
+  and harness ("stationary member"; once "wrong change of course"); the harness's own take check passes.
 - R2-F1's held native walk through a passage on the flyer's turn (shown in code; the only lab cell that reaches it, the
   turn-based arch, never gets the flyer's turn).
 - From Sprint 16-17, still blocked: the fallen wing hit and knock-out in combat (`s17-lifecycle`), the orders lockout
