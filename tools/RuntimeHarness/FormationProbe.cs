@@ -110,7 +110,9 @@ namespace KingmakerFlight.RuntimeHarness
                 if (unit == null || cmd == null) return;
                 string target = cmd is UnitMoveTo move ? move.Target.x.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + ","
                     + move.Target.z.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "-";
-                Runs.Add(Time.frameCount + "|" + unit.UniqueId + "|" + cmd.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cmd) + "|" + target);
+                // Codex R5 (R1-F8): with the selection and the caller of each dispatch.
+                Runs.Add(Time.frameCount + "|" + unit.UniqueId + "|" + cmd.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cmd) + "|" + target
+                    + "|" + Selected() + "|" + Caller());
                 if (Runs.Count > 400) Runs.RemoveAt(0);
             }
             catch (Exception) { }

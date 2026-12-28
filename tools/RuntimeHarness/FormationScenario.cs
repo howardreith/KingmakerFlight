@@ -79,6 +79,7 @@ namespace KingmakerFlight.RuntimeHarness
                 bool swap = !name.EndsWith("-held", StringComparison.Ordinal);
                 bool sideways = name.EndsWith("-side", StringComparison.Ordinal);
                 FormationProbe.Events.Clear();
+                FormationProbe.Runs.Clear();
                 var cell = new JObject();
                 record[name] = cell;
                 product.SetDestinationControls(enabled);
@@ -168,6 +169,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && (int)cell["queuedA"] == 1 && (int)cell["heldA"] == 1 && (int)cell["queuedB"] == 2
                     && beforeOrders == product.AimOrdersCommitted && searches == product.AimRouteRequests;
                 Game.Instance.IsPaused = false;
+                int runsAtResume = FormationProbe.Runs.Count;
                 yield return clip.Record(.22f);
                 // Pro review R22 probe: where each member was actually sent (the walker's move, a flyer's move under its leg).
                 cell["sentTo"] = new JArray(group.Select(u => u.Commands.Move == null ? null : new JArray(u.Commands.Move.Target.x, u.Commands.Move.Target.z)).Cast<object>().ToArray());
@@ -208,7 +210,28 @@ namespace KingmakerFlight.RuntimeHarness
                 bool selectionAsMade = swap ? selectedNow == walker.CharacterName : selectedNow.Split('+').Length == 3;
                 cell["selectionAsMade"] = selectionAsMade;
                 cell["formationMarkers"] = (int?)product.Optional("FormationMarkersShown");
-                bool ok = setup && frozen && selectionAsMade && (int?)cell["formationMarkers"] == 0 && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
+                // Codex R5 (R1-F8): from the resume on, each member's dispatched moves: exactly one, to its slot of the order in force
+                // (the paused queue, the resume and the selection change included); the individual order clover gone.
+                var afterResume = FormationProbe.Runs.Skip(runsAtResume).Select(r => r.Split('|')).Where(r => r.Length >= 4 && r[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal)).ToList();
+                var dispatches = new JObject();
+                bool dispatchOk = true;
+                for (int i = 0; i < group.Length; i++)
+                {
+                    var mine = afterResume.Where(r => r[1] == group[i].UniqueId).ToList();
+                    float miss = -1f;
+                    if (mine.Count == 1 && mine[0][3] != "-")
+                    {
+                        string[] xz = mine[0][3].Split(',');
+                        miss = new Vector2(float.Parse(xz[0], System.Globalization.CultureInfo.InvariantCulture) - expected[i].x,
+                            float.Parse(xz[1], System.Globalization.CultureInfo.InvariantCulture) - expected[i].z).magnitude;
+                    }
+                    dispatches[group[i].UniqueId] = new JObject { ["moves"] = mine.Count, ["slotMiss"] = miss };
+                    dispatchOk &= mine.Count == 1 && miss >= 0f && miss < .5f;
+                }
+                cell["dispatchesAfterResume"] = dispatches;
+                cell["runs"] = new JArray(FormationProbe.Runs.Cast<object>().ToArray());
+                cell["orderClover"] = (bool?)product.Optional("OrderCloverShown") ?? true;
+                bool ok = setup && frozen && selectionAsMade && dispatchOk && !(bool)cell["orderClover"] && (int?)cell["formationMarkers"] == 0 && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
                     && (int)cell["orders"] == 4 && product.AimLegCount == 0 && misses.All(m => m < .5f)
                     && ReachedStep(wings, 2.65f) && ReachedStep(spell, 2.65f) && walker.FlyHeight == 0f
@@ -378,7 +401,7 @@ namespace KingmakerFlight.RuntimeHarness
             // The replacement's own move for the Fly recipient is the one run after the intervention; the group's issuance is judged on
             // the runs up to it, the unaffected members' on all of them.
             var allRuns = FormationProbe.Runs.ToList();
-            var replacementMoves = allRuns.Skip(runsBeforeReplacement.Count).Where(r => r.Split('|')[1] == spell.UniqueId && r.Contains("UnitMoveTo#")).ToList();
+            var replacementMoves = allRuns.Skip(runsBeforeReplacement.Count).Where(r => r.Split('|')[1] == spell.UniqueId && r.Split('|')[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal)).ToList();
             cell["replacementMoves"] = new JArray(replacementMoves.Cast<object>().ToArray());
             FormationProbe.Runs.Clear();
             FormationProbe.Runs.AddRange(allRuns.Where(r => r.Split('|')[1] != spell.UniqueId || runsBeforeReplacement.Contains(r)));
@@ -416,7 +439,7 @@ namespace KingmakerFlight.RuntimeHarness
             for (int i = 0; i < group.Length; i++)
             {
                 string id = group[i].UniqueId;
-                var moves = FormationProbe.Runs.Select(r => r.Split('|')).Where(r => r.Length == 4 && r[1] == id && r[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal)).ToList();
+                var moves = FormationProbe.Runs.Select(r => r.Split('|')).Where(r => r.Length >= 4 && r[1] == id && r[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal)).ToList();
                 var first = moves.FirstOrDefault();
                 float slotMiss = -1f;
                 if (first != null && first[3] != "-")
@@ -429,7 +452,8 @@ namespace KingmakerFlight.RuntimeHarness
                 record[id] = new JObject { ["issued"] = first?[2], ["frame"] = first == null ? -1 : int.Parse(first[0]), ["slotMiss"] = slotMiss, ["moves"] = moves.Count };
                 ok &= first != null && slotMiss >= 0f && slotMiss < .5f;
                 if (isAffected) ok &= first != null && first[2] == (string)cell["affectedCommand"] && first[2] == (string)cell["commandAtIntervention"];
-                else ok &= moves.Count == 1;
+                // Codex R5: every member, the affected one included, runs exactly one move of the group's order.
+                ok &= moves.Count == 1;
             }
             record["orderClover"] = (bool?)product.Optional("OrderCloverShown") ?? true;
             ok &= !(bool)record["orderClover"];

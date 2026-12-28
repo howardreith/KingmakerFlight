@@ -241,6 +241,9 @@ namespace KingmakerFlight.RuntimeHarness
             var cancel = new JObject();
             cell["cancel"] = cancel;
             int ordersBefore = product.AimOrdersCommitted;
+            int cancelConfirms = (int?)product.Optional("PadConfirms") ?? 0;
+            var cancelTrace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("HandoffTrace");
+            cancelTrace?.SetValue(null, true, null);
             Focus(a);
             yield return Seconds(.4f);
             Vector3 from = GroundOf(a);
@@ -271,6 +274,12 @@ namespace KingmakerFlight.RuntimeHarness
             cancel["orders"] = product.AimOrdersCommitted - ordersBefore;
             cancel["oldMiss"] = PadDistance(a, cancelMark);
             cancel["finished"] = product.AimLegCount == 0 && !product.AimCommitPending;
+            // Codex R5 (R1-F6): no Confirm consumed, exploration throughout, and the traced ticks with no turn reading.
+            cancel["padConfirms"] = ((int?)product.Optional("PadConfirms") ?? 0) - cancelConfirms;
+            cancel["inCombatAtEnd"] = Game.Instance.Player.IsInCombat;
+            cancel["tickTrace"] = new JArray(((string[])product.Optional("HandoffEventLog") ?? new string[0])
+                .Where(e => e.Contains("|" + a.UniqueId + "|") && e.Contains("|tick-end ")).Reverse().Take(40).Reverse().Cast<object>().ToArray());
+            cancelTrace?.SetValue(null, false, null);
             cancel["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
             Check("moving pad: cancel: B dismisses a new offer shown while the old order moves; the old order arrives at its own point and nothing else is committed",
                 (bool)cancel["shown"] && !(bool)cancel["previewAfter"] && (bool)cancel["oldActive"] && (int)cancel["orders"] == 1

@@ -4079,17 +4079,33 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
         if ($rows[$i][5] -match '^retire native=1') {
             $retired = $true
             if ($rows[$i][5] -match ' cmd=(\S+)') { $retiredCommand = $Matches[1] }
-            $retireStopped = $rows[$i][5] -match ' stopped=1'
+            # Codex R5: 'stopped' is the stop request; the observed outcome is the agent no longer moving after it.
+            $retireStopped = $rows[$i][5] -match ' stopped=1' -and $rows[$i][5] -match ' moving=0'
         }
     }
     $baselineCommand = if ($null -ne $baseline -and $baseline[5] -match '^tick-end cmd=(\S+)') { $Matches[1] } else { $null }
     $resumedBy = $null
+    $resumedAt = $null
     for ($i = $end + 1; $i -lt $rows.Count -and $null -eq $resumedBy; $i++) {
         $here = At $rows[$i][5]
-        if ($rows[$i][5] -match '^tick-end cmd=(\S+)' -and $null -ne $here -and (Off $here $origin) -gt .005) { $resumedBy = $Matches[1] }
+        if ($rows[$i][5] -match '^tick-end cmd=(\S+)' -and $null -ne $here -and (Off $here $origin) -gt .005) { $resumedBy = $Matches[1]; $resumedAt = $here }
+    }
+    # Codex R5: the outbound's own heading, from its last two tick ends before the hold, and the sign of the first move after
+    # the decision along it (+ onward, - back), so an outward carry-over is told from progress home.
+    $resumeAlong = $null
+    if ($null -ne $baseline -and $null -ne $resumedAt) {
+        $earlier = $null
+        $baselineIndex = [array]::IndexOf($rows, $baseline)
+        for ($i = $baselineIndex - 1; $i -ge 0 -and $null -eq $earlier; $i--) {
+            if ($rows[$i][5] -match '^tick-end ') { $p = At $rows[$i][5]; if ($null -ne $p -and (Off $p $origin) -gt .005) { $earlier = $p } }
+        }
+        if ($null -ne $earlier) {
+            $hx = $origin[0] - $earlier[0]; $hz = $origin[1] - $earlier[1]; $hl = [math]::Sqrt($hx * $hx + $hz * $hz)
+            $resumeAlong = (($resumedAt[0] - $origin[0]) * $hx + ($resumedAt[1] - $origin[1]) * $hz) / $hl
+        }
     }
     return [pscustomobject]@{ Still = $still; Retired = $retired; RetiredCommand = $retiredCommand; RetireStopped = $retireStopped; BaselineCommand = $baselineCommand
-        HeldCommands = $heldCommands; ResumedBy = $resumedBy; Start = $start; End = $end; Decision = $rows[$end][5] }
+        HeldCommands = $heldCommands; ResumedBy = $resumedBy; ResumeAlong = $resumeAlong; Start = $start; End = $end; Decision = $rows[$end][5] }
 }
 
 # Codex R3 (R1-F8): the moving selection through individual Stop and landing (FormationTake), for s15- and s18-formation-open.
@@ -4319,6 +4335,14 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 if (-not [double]::TryParse($consumed[6], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $consumedTarget) -or
                     [math]::Abs($consumedTarget - (Read-FlightNumber $r 'target')) -gt .001 -or [math]::Abs($consumedTarget - (Read-FlightNumber $r 'height')) -gt .001) { throw "moving stick consumed another target $i" }
                 if ($r.inCombatAtPress -isnot [bool] -or $r.inCombatAtPress -or $r.inCombatAtEnd -isnot [bool] -or $r.inCombatAtEnd) { throw "moving stick trial left exploration $i" }
+                # Codex R5 (R1-F6): the spend itself: the price Flight consumed is zero (exploration), and no traced movement tick of the
+                # trial carries a turn's movement or balance (no debit at any tick, Stop included).
+                $consumedCost = -1.0
+                if (-not [double]::TryParse($consumed[7], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $consumedCost) -or $consumedCost -ne 0) { throw "moving stick consumed a price in exploration $i" }
+                foreach ($tick in @(Get-SpellArray $r 'tickTrace' | ForEach-Object { $_ })) {
+                    $fields = ([string]$tick) -split '\|', 6
+                    if ($fields.Count -ne 6 -or $fields[3] -cne '-' -or $fields[4] -cne '-') { throw "moving stick tick carried a turn reading $i" }
+                }
                 $finalAt = Get-SpellArray $r 'finalAt'
                 $ticks = Get-SpellArray $r 'tickTrace'
                 if ($null -eq $ticks) { $ticks = @() }
@@ -4355,6 +4379,19 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     [math]::Abs((Read-FlightNumber $r 'markDrift')) -gt .001 -or
                     ($i -eq 0 -and [math]::Abs((Read-FlightNumber $r 'miss')) -ge .5) -or
                     ($i -eq 2 -and (Read-FlightNumber $r 'miss') -lt 1)) { throw 'missing delayed pad handoff or stale arrival' }
+            }
+            # Codex R5 (R1-F6): the cancel trial's own accounting: no Confirm consumed, nothing ordered, the old order at its own point,
+            # exploration throughout and no turn reading on any traced tick.
+            $cancel = Get-RawProperty $Record.on 'cancel'
+            if ($null -ne $cancel) {
+                if ((Read-FlightNumber $cancel 'padConfirms') -ne 0 -or (Read-FlightNumber $cancel 'orders') -ne 0 -or (Read-FlightNumber $cancel 'oldMiss') -ge .5 -or
+                    $cancel.inCombatAtEnd -isnot [bool] -or $cancel.inCombatAtEnd) { throw 'moving pad cancel acted or left exploration' }
+                $cancelTicks = Get-SpellArray $cancel 'tickTrace'
+                if ($null -eq $cancelTicks -or $cancelTicks.Count -eq 0) { throw 'moving pad cancel ticks missing' }
+                foreach ($tick in $cancelTicks) {
+                    $fields = ([string]$tick) -split '\|', 6
+                    if ($fields.Count -ne 6 -or $fields[3] -cne '-' -or $fields[4] -cne '-') { throw 'moving pad cancel tick carried a turn reading' }
+                }
             }
             $paidPad = Get-SpellArray $Record 'combat'
             if ($null -eq $paidPad -or $paidPad.Count -ne 2) { throw 'missing controller turns' }
@@ -4584,6 +4621,8 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     # command recorded at the click; an in-time retirement stopped its agent.
                     if (-not $outboundId -or $hold.BaselineCommand -cne $outboundId -or @($hold.HeldCommands | Where-Object { $_ -cne $outboundId }).Count -ne 0 -or
                         (!$expired -and ($hold.RetiredCommand -cne $outboundId -or -not $hold.RetireStopped))) { throw "native outbound $name held or retired another command (events)" }
+                    # Codex R5: after an in-time commit the first move goes back toward home, after an expiry onward along the outbound.
+                    if ($null -eq $hold.ResumeAlong -or ($expired -and $hold.ResumeAlong -le 0) -or (!$expired -and $hold.ResumeAlong -ge 0)) { throw "native outbound $name first move after the decision went the wrong way (events)" }
                     # The in-time click's order is the one its own commit event names (that event ends the hold).
                     $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ($hold.Decision -replace '^commit ', '') 'move' }
                     if (-not $hold.Still) { throw "native outbound $name moved or was charged during its hold (events)" }

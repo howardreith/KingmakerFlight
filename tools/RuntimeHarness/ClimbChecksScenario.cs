@@ -53,6 +53,8 @@ namespace KingmakerFlight.RuntimeHarness
             }));
             if (turnBasedBefore) turnBased.CurrentValue = false;
             record["diceInstalled"] = ForcedDice.Install(harmony);
+            // Codex R5 (R1-F5): every move order the game dispatches, by executor, so an aimed click's fallback is seen.
+            EnsureMoveOrderCounter();
             ForcedDice.Only = ForcedDice.FlightChecksOnly;
             ForcedDice.Always = 20;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("fixed dice", () => ForcedDice.Uninstall(harmony)));
@@ -375,9 +377,11 @@ namespace KingmakerFlight.RuntimeHarness
             // Codex R2 (R1-F5): the click itself is refused (its own message), starts no move and charges nothing.
             float aimedBalance = turn.GetRemainingTime(), aimedHeight = product.OwnedAltitude(a) ?? -1f;
             var aimedMove = a.Commands.Move;
+            StillSampler.Begin(a);
             yield return DestinationCommit(GroundOf(a), aimed);
             yield return Frames(5);
             yield return WatchStill(a, aimedMove, aimed);
+            aimed["still"] = StillSampler.Stop();
             aimed["balanceChange"] = turn.GetRemainingTime() - aimedBalance;
             aimed["heightChange"] = (product.OwnedAltitude(a) ?? -1f) - aimedHeight;
             aimed["moveStarted"] = a.Commands.Move != null && !ReferenceEquals(a.Commands.Move, aimedMove) && !a.Commands.Move.IsFinished;
@@ -415,6 +419,7 @@ namespace KingmakerFlight.RuntimeHarness
                 lockedKey != null && lockedKey.Mode == "TurnBased" && !lockedKey.Accepted && (lockedKey.Refusal ?? "").Contains("a failed steep climb") && aimedLabel.Contains("a failed steep climb")
                 && (int?)aimed["commit"]?["committed"] == 0 && ((string)aimed["clickRefusal"] ?? "").Contains("cannot fly there: a failed steep climb")
                 && ((string)aimed["clickRefusal"] ?? "").Contains("this turn") && (int?)aimed["commit"]?["refused"] == 1 && (int?)aimed["commit"]?["moveOrders"] == 0 && (bool)aimed["stillAfter"]
+                && (int?)aimed["still"]?["moveOrders"] == 0 && ((float?)aimed["still"]?["drift"] ?? 1f) < .01f && ((int?)aimed["still"]?["frames"] ?? 0) > 10
                 && !(bool)aimed["moveStarted"] && Math.Abs((float)aimed["balanceChange"]) < 1e-4f && Math.Abs((float)aimed["heightChange"]) < .001f
                 && (long)toTurn["flightOnTurn"] == flightA && l1[0] == l0[0] && other != null && other.Accepted && retried, toTurn);
 
@@ -468,9 +473,11 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return DestinationAim(a, GroundOf(a), 1f, rtAimed, "preview");
                 float rtAimHeight = product.OwnedAltitude(a) ?? -1f;
                 var rtAimMove = a.Commands.Move;
+                StillSampler.Begin(a);
                 yield return DestinationCommit(GroundOf(a), rtAimed);
                 yield return Frames(5);
                 yield return WatchStill(a, rtAimMove, rtAimed);
+                rtAimed["still"] = StillSampler.Stop();
                 rtAimed["clickRefusal"] = (string)rtAimed["commit"]?["lastOrder"];
                 rtAimed["moveStarted"] = a.Commands.Move != null && !ReferenceEquals(a.Commands.Move, rtAimMove) && !a.Commands.Move.IsFinished;
                 rtAimed["heightChange"] = (product.OwnedAltitude(a) ?? -1f) - rtAimHeight;
@@ -559,7 +566,7 @@ namespace KingmakerFlight.RuntimeHarness
                 bool LockedOut(string reading) => ((reading ?? "").Split('|').LastOrDefault() ?? "").Contains("steep climb");
                 string RoundElapsed(string reading) => (reading ?? "").Split('|')[0];
                 toReal["clockQualifies"] = clearGame > 0 && startBeforeClear > 0 && (startAtSwitch < 0 || startBeforeClear >= startAtSwitch - .001)
-                    && clearGame >= startBeforeClear + 6.0 - .05 && clearGame <= startBeforeClear + 6.0 + .3;
+                    && clearGame >= startBeforeClear + 6.0 - .001 && clearGame <= startBeforeClear + 6.0 + .3;
                 toReal["pauseGenuine"] = (int)toReal["pausedSamples"] == (int)toReal["pauseSamples"] && (int)toReal["pauseSamples"] >= 15
                     && RoundElapsed((string)toReal["aRoundBeforePause"]) == RoundElapsed((string)toReal["aRoundAfterPause"]);
                 toReal["lockedAtBConfirm"] = LockedOut((string)control["aAtConfirm"]);
@@ -592,6 +599,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && ((string)aimedRt["clickRefusal"] ?? "").Contains("cannot fly there: a failed steep climb") && aimedRt["moveStarted"]?.Type == JTokenType.Boolean
                     && ((string)aimedRt["clickRefusal"] ?? "").Contains("round of combat time") && (int?)aimedRt["commit"]?["refused"] == 1 && (int?)aimedRt["commit"]?["moveOrders"] == 0
                     && aimedRt["stillAfter"]?.Type == JTokenType.Boolean && (bool)aimedRt["stillAfter"]
+                    && (int?)aimedRt["still"]?["moveOrders"] == 0 && ((float?)aimedRt["still"]?["drift"] ?? 1f) < .01f && ((int?)aimedRt["still"]?["frames"] ?? 0) > 10
                     && !(bool)aimedRt["moveStarted"] && Math.Abs((float?)aimedRt["heightChange"] ?? 1f) < .001f, toReal);
             // 7 · Codex R1-F2: a fresh real-time lock (A fails at the start of a round), a climb planned on the panel while locked
             // (shown refused), a confirmation in the very frame the lock is seen cleared (not rolled: never shown allowed), then a
