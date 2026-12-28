@@ -121,7 +121,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["flyerId"] = a.UniqueId;
                 row["oldCommand"] = oldId;
                 // First green as it happens and, independently, the controlled observation at the end of the first frame at or
-                // after 0.25 s since release (inside 0.20-0.30 s unless a frame is long: then it is out of the window and fails).
+                // after 0.22 s since release (inside 0.20-0.30 s unless a frame is long: then it is out of the window and fails).
                 JObject green = null, timing = null;
                 while (Time.unscaledTime - still < 1.5f && (green == null || timing == null))
                 {
@@ -130,7 +130,9 @@ namespace KingmakerFlight.RuntimeHarness
                         green = Observe("first green");
                         green["oldActive"] = old != null && !old.IsFinished && ReferenceEquals(old, a.Commands.Move);
                     }
-                    if (timing == null && Time.unscaledTime - still >= .25f)
+                    // From 0.22 s, so the end of that frame lands inside 0.20-0.30 s at the lab's frame rate (s18-r6a CotW: from 0.25 s
+                    // a 40 ms frame put it at 0.303 s); the window itself is unchanged.
+                    if (timing == null && Time.unscaledTime - still >= .22f)
                     {
                         yield return new WaitForEndOfFrame();
                         timing = Observe("timing");
