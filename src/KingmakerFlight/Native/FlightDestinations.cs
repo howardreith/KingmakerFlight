@@ -509,7 +509,9 @@ namespace KingmakerFlight.Native
                 && ReferenceEquals(nativeWalk.Move, unit.Commands.Move);
             // Codex R4 (R1-F11): the walk this replaces, by identity, for the retirement's own event below.
             string nativeId = ReferenceEquals(nativeWalk?.Unit, unit) ? CommandId(nativeWalk.Move) : "none";
-            if (ReferenceEquals(nativeWalk?.Unit, unit)) nativeWalk = null;
+            // Pro F1 (2026-12-28): the same walk stays the player's tracked walk while it is adapted (the descent's return then
+            // has a walk to hold and stop); a replacement drops it.
+            if (ReferenceEquals(nativeWalk?.Unit, unit) && !NativeWalkOwnership.KeepsOnRetire(keepingWalk > 0)) nativeWalk = null;
             NoteReplacement(unit);
             slots.Remove(unit.UniqueId);
             EndSlotMarker(unit.UniqueId);
