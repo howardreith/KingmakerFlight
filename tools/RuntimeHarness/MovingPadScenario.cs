@@ -58,6 +58,8 @@ namespace KingmakerFlight.RuntimeHarness
                 // Codex R4 (R1-F6): the product's ordered movement ticks for this trial (off unless the lab turns it on).
                 var padTrace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("HandoffTrace");
                 padTrace?.SetValue(null, true, null);
+                // Codex R6 (R1-F6): every frame of the trial, from before the old order is launched, for the charge.
+                ChargeSampler.Begin(() => product.Settlements, () => (string)product.Optional("LastSettlement"));
                 Focus(a);
                 yield return Seconds(.4f);
                 var start = GroundOf(a);
@@ -222,6 +224,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["tickTrace"] = new JArray(((string[])product.Optional("HandoffEventLog") ?? new string[0])
                     .Where(e => e.Contains("|" + a.UniqueId + "|") && e.Contains("|tick-end ")).Reverse().Take(40).Reverse().Cast<object>().ToArray());
                 padTrace?.SetValue(null, false, null);
+                row["charge"] = ChargeSampler.Stop();
                 row["orders"] = product.AimOrdersCommitted - orders;
                 row["finished"] = product.AimLegCount == 0 && !product.AimCommitPending;
                 row["trace"] = new JArray(product.AimTrace);
@@ -244,6 +247,7 @@ namespace KingmakerFlight.RuntimeHarness
             int cancelConfirms = (int?)product.Optional("PadConfirms") ?? 0;
             var cancelTrace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("HandoffTrace");
             cancelTrace?.SetValue(null, true, null);
+            ChargeSampler.Begin(() => product.Settlements, () => (string)product.Optional("LastSettlement"));
             Focus(a);
             yield return Seconds(.4f);
             Vector3 from = GroundOf(a);
@@ -280,6 +284,7 @@ namespace KingmakerFlight.RuntimeHarness
             cancel["tickTrace"] = new JArray(((string[])product.Optional("HandoffEventLog") ?? new string[0])
                 .Where(e => e.Contains("|" + a.UniqueId + "|") && e.Contains("|tick-end ")).Reverse().Take(40).Reverse().Cast<object>().ToArray());
             cancelTrace?.SetValue(null, false, null);
+            cancel["charge"] = ChargeSampler.Stop();
             cancel["trace"] = new JArray((product.AimTrace ?? new string[0]).Reverse().Take(10).Reverse().Cast<object>().ToArray());
             Check("moving pad: cancel: B dismisses a new offer shown while the old order moves; the old order arrives at its own point and nothing else is committed",
                 (bool)cancel["shown"] && !(bool)cancel["previewAfter"] && (bool)cancel["oldActive"] && (int)cancel["orders"] == 1

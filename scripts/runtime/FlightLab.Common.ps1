@@ -4343,6 +4343,11 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $fields = ([string]$tick) -split '\|', 6
                     if ($fields.Count -ne 6 -or $fields[3] -cne '-' -or $fields[4] -cne '-') { throw "moving stick tick carried a turn reading $i" }
                 }
+                # Codex R6 (R1-F6): the whole trial, every frame from before the old order's launch to its end: never in combat, no turn
+                # under way (the only state in which movement is charged) and no settlement.
+                $charge = Get-RawProperty $r 'charge'
+                if ($null -eq $charge -or (Read-FlightNumber $charge 'frames') -lt 30 -or (Read-FlightNumber $charge 'combatFrames') -ne 0 -or
+                    (Read-FlightNumber $charge 'turnFrames') -ne 0 -or (Read-FlightNumber $charge 'settlements') -ne 0) { throw "moving stick trial charged or left exploration $i" }
                 $finalAt = Get-SpellArray $r 'finalAt'
                 $ticks = Get-SpellArray $r 'tickTrace'
                 if ($null -eq $ticks) { $ticks = @() }
@@ -4384,7 +4389,11 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             # before it launches that order), none for the cancelled offer; the old order at its own point,
             # exploration throughout and no turn reading on any traced tick.
             $cancel = Get-RawProperty $Record.on 'cancel'
-            if ($null -ne $cancel) {
+            if ($null -eq $cancel) { throw 'moving pad cancel missing' }
+            $cancelCharge = Get-RawProperty $cancel 'charge'
+            if ($null -eq $cancelCharge -or (Read-FlightNumber $cancelCharge 'frames') -lt 30 -or (Read-FlightNumber $cancelCharge 'combatFrames') -ne 0 -or
+                (Read-FlightNumber $cancelCharge 'turnFrames') -ne 0 -or (Read-FlightNumber $cancelCharge 'settlements') -ne 0) { throw 'moving pad cancel charged or left exploration' }
+            if ($true) {
                 if ((Read-FlightNumber $cancel 'padConfirms') -ne 1 -or (Read-FlightNumber $cancel 'orders') -ne 1 -or (Read-FlightNumber $cancel 'oldMiss') -ge .5 -or
                     $cancel.inCombatAtEnd -isnot [bool] -or $cancel.inCombatAtEnd) { throw 'moving pad cancel acted or left exploration' }
                 $cancelTicks = Get-SpellArray $cancel 'tickTrace'

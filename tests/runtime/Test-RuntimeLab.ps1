@@ -3270,6 +3270,7 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         }
     Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
     Add-Member -InputObject $record.on -NotePropertyName cancel -NotePropertyValue ([pscustomobject]@{ padConfirms=1; orders=1; oldMiss=.2; inCombatAtEnd=$false
+        charge=[pscustomobject]@{frames=140;combatFrames=0;turnFrames=0;settlements=0;lastSettlement=$null}
         tickTrace=@('1|120|f1|-|-|tick-end cmd=UnitMoveTo#70 at=2.0000,1.0000 review=0 pending=0') })
     Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
         [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=@(.17,0,.17)[$_]
@@ -3278,6 +3279,7 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
             press=[pscustomobject]@{seconds=.27;frame=90;shown=$true;moving=$true;oldMiss=4.2;advance=.85;command=77;ownerId=5;selected=1;selectedId='f1'}
             flyerId='f1';pressReadFrame=90;columnStepVector=@(0,-.1524);columnOffsetVector=@(0,-.1524)
             padConfirm=('90|f1|f1|77|5|1|' + @('2.470','3.470','2.470')[$_] + '|0.000|1|1');padConfirms=1;restFromStop=@(-1,-1,.05)[$_];oldEndMiss=@(4,4,3)[$_]
+            charge=[pscustomobject]@{frames=150;combatFrames=0;turnFrames=0;settlements=0;lastSettlement=$null}
             inCombatAtPress=$false;inCombatAtEnd=$false;finalAt=@(1.5,2.5);tickTrace=@('1|95|f1|-|-|tick-end cmd=UnitMoveTo#80 at=1.4800,2.4900 review=0 pending=0','2|96|f1|-|-|tick-end cmd=UnitMoveTo#80 at=1.5000,2.5000 review=0 pending=0')
             sweep=0;requests=@(1,0,1)[$_];advance=.75;oldMiss=4;owner='PendingLeg';movement=2;orders=@(2,2,1)[$_]
             target=@(2.47,3.47,2.47)[$_];height=@(2.47,3.47,2.47)[$_];column=@(0,.1524,0)[$_];columnStep=.1524;markDrift=0;miss=@(.1,.75,4)[$_]
@@ -3309,7 +3311,10 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         { $bad.on.redirects[1].padConfirm='90|f1|f1|77|5|1|2.470|4.000|1|1' }, { $bad.on.redirects[0].inCombatAtEnd=$true }, { $bad.on.redirects[2].finalAt=@(1.6,2.5) },
         { $bad.on.redirects[0].tickTrace=@() }, { $bad.on.redirects[2].padConfirm='90|f1|f1|77|5|1|2.570|0.000|1|1' },
         { $bad.on.redirects[0].padConfirm='90|f1|f1|77|5|1|2.470|4.000|1|1' }, { $bad.on.redirects[2].tickTrace[0]='1|95|f1|1.00000|4.00000|tick-end cmd=UnitMoveTo#80 at=1.4800,2.4900 review=0 pending=0' },
-        { $bad.on.cancel.padConfirms=2 }, { $bad.on.cancel.orders=2 }, { $bad.on.cancel.inCombatAtEnd=$true }, { $bad.on.cancel.tickTrace=@() },
+        { $bad.on.cancel.padConfirms=2 }, { $bad.on.cancel.orders=2 },
+        { $bad.on.redirects[0].charge=$null }, { $bad.on.redirects[1].charge.settlements=1 }, { $bad.on.redirects[2].charge.turnFrames=3 },
+        { $bad.on.redirects[0].charge.combatFrames=1 }, { $bad.on.redirects[2].charge.frames=5 }, { $bad.on.PSObject.Properties.Remove('cancel') },
+        { $bad.on.cancel.charge=$null }, { $bad.on.cancel.charge.settlements=1 }, { $bad.on.cancel.charge.turnFrames=2 }, { $bad.on.cancel.inCombatAtEnd=$true }, { $bad.on.cancel.tickTrace=@() },
         { $bad.on.cancel.tickTrace=@('1|95|f1|0.50000|5.00000|tick-end cmd=UnitMoveTo#80 at=1.4800,2.4900 review=0 pending=0') },
         { $bad.on.redirects[2].padConfirm='90|f1|f1|77|6|1|2.470|4.000|1|1' }, { $bad.on.redirects[0].padConfirm='90|f1|f1|77|5|0|2.470|4.000|1|1' },
         { $bad.on.redirects[0].padConfirm='90|f1|f1+f2|77|5|1|2.470|4.000|1|1' }, { $bad.on.redirects[2].padConfirm='88|f1|f1|77|5|1|2.470|4.000|1|1' },

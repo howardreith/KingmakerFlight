@@ -95,6 +95,7 @@ namespace KingmakerFlight.RuntimeHarness
                 input.Ground = outbound;
                 yield return Seconds(.5f);
                 var starts = group.Select(u => u.Position).ToArray();
+                var outboundSlots = ExpectedFormation(group, outbound);
                 int orders = product.AimOrdersCommitted;
                 int selected = selection.SelectedUnits.Count;
                 bool setup = ReachedStep(wings, 1.37f) && ReachedStep(spell, 3.50f);
@@ -123,6 +124,7 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["edited"] = product.AimTarget;
                 var expected = ExpectedFormation(group, target);
                 Game.Instance.IsPaused = true;
+                int runsAtPause = FormationProbe.Runs.Count;
                 yield return null;
                 var beforePause = group.Select(u => u.Position).ToArray();
                 var moving = group.Select(u => u.Commands.Move).ToArray();
@@ -210,26 +212,35 @@ namespace KingmakerFlight.RuntimeHarness
                 bool selectionAsMade = swap ? selectedNow == walker.CharacterName : selectedNow.Split('+').Length == 3;
                 cell["selectionAsMade"] = selectionAsMade;
                 cell["formationMarkers"] = (int?)product.Optional("FormationMarkersShown");
-                // Codex R5 (R1-F8): from the resume on, each member's dispatched moves: exactly one, to its slot of the order in force
-                // (the paused queue, the resume and the selection change included); the individual order clover gone.
-                var afterResume = FormationProbe.Runs.Skip(runsAtResume).Select(r => r.Split('|')).Where(r => r.Length >= 4 && r[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal)).ToList();
-                var dispatches = new JObject();
+                // Codex R5/R6 (R1-F8): each member's dispatched moves through the whole cell, where the probe runs (the diagnostic
+                // scenario): exactly one before the pause, to its slot of the outbound order; none while paused (the queued orders
+                // wait); exactly one from the resume on, to its slot of the order in force. The full rows (target, selection, caller)
+                // are kept. The individual order clover gone.
                 bool dispatchOk = true;
-                for (int i = 0; i < group.Length; i++)
+                var dispatches = new JObject();
+                if (diagnose)
                 {
-                    var mine = afterResume.Where(r => r[1] == group[i].UniqueId).ToList();
-                    float miss = -1f;
-                    if (mine.Count == 1 && mine[0][3] != "-")
+                    var rows = FormationProbe.Runs.Select(r => r.Split('|')).ToList();
+                    for (int i = 0; i < group.Length; i++)
                     {
-                        string[] xz = mine[0][3].Split(',');
-                        miss = new Vector2(float.Parse(xz[0], System.Globalization.CultureInfo.InvariantCulture) - expected[i].x,
-                            float.Parse(xz[1], System.Globalization.CultureInfo.InvariantCulture) - expected[i].z).magnitude;
+                        string id = group[i].UniqueId;
+                        bool Mine(string[] r) => r.Length >= 4 && r[1] == id && r[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal);
+                        float Miss(string[] r, Vector3 slot)
+                        {
+                            if (r[3] == "-") return -1f;
+                            string[] xz = r[3].Split(',');
+                            return new Vector2(float.Parse(xz[0], System.Globalization.CultureInfo.InvariantCulture) - slot.x, float.Parse(xz[1], System.Globalization.CultureInfo.InvariantCulture) - slot.z).magnitude;
+                        }
+                        var before = rows.Take(runsAtPause).Where(Mine).ToList();
+                        var paused = rows.Skip(runsAtPause).Take(runsAtResume - runsAtPause).Where(Mine).ToList();
+                        var after = rows.Skip(runsAtResume).Where(Mine).ToList();
+                        float outboundMiss = before.Count == 1 ? Miss(before[0], outboundSlots[i]) : -1f, redirectMiss = after.Count == 1 ? Miss(after[0], expected[i]) : -1f;
+                        dispatches[id] = new JObject { ["outbound"] = before.Count, ["outboundSlotMiss"] = outboundMiss, ["whilePaused"] = paused.Count, ["afterResume"] = after.Count, ["slotMiss"] = redirectMiss };
+                        dispatchOk &= before.Count == 1 && outboundMiss >= 0f && outboundMiss < .5f && paused.Count == 0 && after.Count == 1 && redirectMiss >= 0f && redirectMiss < .5f;
                     }
-                    dispatches[group[i].UniqueId] = new JObject { ["moves"] = mine.Count, ["slotMiss"] = miss };
-                    dispatchOk &= mine.Count == 1 && miss >= 0f && miss < .5f;
+                    cell["runs"] = new JArray(FormationProbe.Runs.Cast<object>().ToArray());
                 }
-                cell["dispatchesAfterResume"] = dispatches;
-                cell["runs"] = new JArray(FormationProbe.Runs.Cast<object>().ToArray());
+                cell["dispatches"] = dispatches;
                 cell["orderClover"] = (bool?)product.Optional("OrderCloverShown") ?? true;
                 bool ok = setup && frozen && selectionAsMade && dispatchOk && !(bool)cell["orderClover"] && (int?)cell["formationMarkers"] == 0 && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
@@ -320,6 +331,8 @@ namespace KingmakerFlight.RuntimeHarness
             cell["markerShown"] = stopLive != null && stopLive.Length >= 3 && stopLive[0] + stopLive[1] + stopLive[2] > 0f;
             cell["selectedAfter"] = FormationProbe.Selected();
             cell["partyAfter"] = PartyState(wings, spell, walker);
+            // Codex R6 (R1-F8): every dispatch of the trial in full (target, selection, caller), kept before any later trial clears them.
+            cell["runs"] = new JArray(FormationProbe.Runs.Cast<object>().ToArray());
             cell["issuance"] = Issuance(group, expected, wings, cell);
             bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (string)cell["selectedForStop"] == wings.CharacterName
                 && (bool)cell["issuance"]["ok"] && (int)cell["ordersBeforeStop"] == 2
@@ -401,6 +414,8 @@ namespace KingmakerFlight.RuntimeHarness
             // The replacement's own move for the Fly recipient is the one run after the intervention; the group's issuance is judged on
             // the runs up to it, the unaffected members' on all of them.
             var allRuns = FormationProbe.Runs.ToList();
+            // Codex R6 (R1-F8): every dispatch of the trial in full, the group's and the replacement's.
+            cell["runs"] = new JArray(allRuns.Cast<object>().ToArray());
             var replacementMoves = allRuns.Skip(runsBeforeReplacement.Count).Where(r => r.Split('|')[1] == spell.UniqueId && r.Split('|')[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal)).ToList();
             cell["replacementMoves"] = new JArray(replacementMoves.Cast<object>().ToArray());
             FormationProbe.Runs.Clear();
@@ -449,7 +464,8 @@ namespace KingmakerFlight.RuntimeHarness
                         float.Parse(xz[1], System.Globalization.CultureInfo.InvariantCulture) - slots[i].z).magnitude;
                 }
                 bool isAffected = group[i] == affected;
-                record[id] = new JObject { ["issued"] = first?[2], ["frame"] = first == null ? -1 : int.Parse(first[0]), ["slotMiss"] = slotMiss, ["moves"] = moves.Count };
+                record[id] = new JObject { ["issued"] = first?[2], ["frame"] = first == null ? -1 : int.Parse(first[0]), ["slotMiss"] = slotMiss, ["moves"] = moves.Count,
+                    ["row"] = first == null ? null : string.Join("|", first) };
                 ok &= first != null && slotMiss >= 0f && slotMiss < .5f;
                 if (isAffected) ok &= first != null && first[2] == (string)cell["affectedCommand"] && first[2] == (string)cell["commandAtIntervention"];
                 // Codex R5: every member, the affected one included, runs exactly one move of the group's order.
