@@ -4380,11 +4380,12 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     ($i -eq 0 -and [math]::Abs((Read-FlightNumber $r 'miss')) -ge .5) -or
                     ($i -eq 2 -and (Read-FlightNumber $r 'miss') -lt 1)) { throw 'missing delayed pad handoff or stale arrival' }
             }
-            # Codex R5 (R1-F6): the cancel trial's own accounting: no Confirm consumed, nothing ordered, the old order at its own point,
+            # Codex R5 (R1-F6): the cancel trial's own accounting: one Confirm and one order, the old order's own (the trial counts from
+            # before it launches that order), none for the cancelled offer; the old order at its own point,
             # exploration throughout and no turn reading on any traced tick.
             $cancel = Get-RawProperty $Record.on 'cancel'
             if ($null -ne $cancel) {
-                if ((Read-FlightNumber $cancel 'padConfirms') -ne 0 -or (Read-FlightNumber $cancel 'orders') -ne 0 -or (Read-FlightNumber $cancel 'oldMiss') -ge .5 -or
+                if ((Read-FlightNumber $cancel 'padConfirms') -ne 1 -or (Read-FlightNumber $cancel 'orders') -ne 1 -or (Read-FlightNumber $cancel 'oldMiss') -ge .5 -or
                     $cancel.inCombatAtEnd -isnot [bool] -or $cancel.inCombatAtEnd) { throw 'moving pad cancel acted or left exploration' }
                 $cancelTicks = Get-SpellArray $cancel 'tickTrace'
                 if ($null -eq $cancelTicks -or $cancelTicks.Count -eq 0) { throw 'moving pad cancel ticks missing' }

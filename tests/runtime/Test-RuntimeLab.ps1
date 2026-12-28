@@ -3269,7 +3269,7 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
             })
         }
     Add-Member -InputObject $record.on -NotePropertyName delayInstalled -NotePropertyValue $true
-    Add-Member -InputObject $record.on -NotePropertyName cancel -NotePropertyValue ([pscustomobject]@{ padConfirms=0; orders=0; oldMiss=.2; inCombatAtEnd=$false
+    Add-Member -InputObject $record.on -NotePropertyName cancel -NotePropertyValue ([pscustomobject]@{ padConfirms=1; orders=1; oldMiss=.2; inCombatAtEnd=$false
         tickTrace=@('1|120|f1|-|-|tick-end cmd=UnitMoveTo#70 at=2.0000,1.0000 review=0 pending=0') })
     Add-Member -InputObject $record.on -NotePropertyName redirects -NotePropertyValue @(0..2 | ForEach-Object {
         [pscustomobject]@{action=@('reverse','column','stop')[$_];oldActive=$true;displayed=$true;finished=$true;seconds=@(.17,0,.17)[$_]
@@ -3309,7 +3309,7 @@ Test-Case 'Sprint 15 checks panel and destination controller motion, layer relea
         { $bad.on.redirects[1].padConfirm='90|f1|f1|77|5|1|2.470|4.000|1|1' }, { $bad.on.redirects[0].inCombatAtEnd=$true }, { $bad.on.redirects[2].finalAt=@(1.6,2.5) },
         { $bad.on.redirects[0].tickTrace=@() }, { $bad.on.redirects[2].padConfirm='90|f1|f1|77|5|1|2.570|0.000|1|1' },
         { $bad.on.redirects[0].padConfirm='90|f1|f1|77|5|1|2.470|4.000|1|1' }, { $bad.on.redirects[2].tickTrace[0]='1|95|f1|1.00000|4.00000|tick-end cmd=UnitMoveTo#80 at=1.4800,2.4900 review=0 pending=0' },
-        { $bad.on.cancel.padConfirms=1 }, { $bad.on.cancel.orders=1 }, { $bad.on.cancel.inCombatAtEnd=$true }, { $bad.on.cancel.tickTrace=@() },
+        { $bad.on.cancel.padConfirms=2 }, { $bad.on.cancel.orders=2 }, { $bad.on.cancel.inCombatAtEnd=$true }, { $bad.on.cancel.tickTrace=@() },
         { $bad.on.cancel.tickTrace=@('1|95|f1|0.50000|5.00000|tick-end cmd=UnitMoveTo#80 at=1.4800,2.4900 review=0 pending=0') },
         { $bad.on.redirects[2].padConfirm='90|f1|f1|77|6|1|2.470|4.000|1|1' }, { $bad.on.redirects[0].padConfirm='90|f1|f1|77|5|0|2.470|4.000|1|1' },
         { $bad.on.redirects[0].padConfirm='90|f1|f1+f2|77|5|1|2.470|4.000|1|1' }, { $bad.on.redirects[2].padConfirm='88|f1|f1|77|5|1|2.470|4.000|1|1' },
