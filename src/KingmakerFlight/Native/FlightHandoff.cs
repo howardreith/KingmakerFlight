@@ -12,31 +12,42 @@ namespace KingmakerFlight.Native
 {
     internal static partial class FlightAim
     {
-        // There is at most one acting turn. A player-created command alone
-        // is insufficient provenance (prediction uses a temporary list too).
+        // The game's walk a ground click started, for the walk ownership (Core.WalkOwnership, Pro F1): its identity at the
+        // click and the game's state read for it.
         private sealed class NativeWalk
         {
             internal readonly UnitEntityData Unit;
             internal readonly UnitCommands Commands;
-            private readonly object turn;
-            private readonly long flight;
-            internal UnitMoveTo Move;
+            private readonly WalkIdentity identity;
 
             internal NativeWalk(UnitEntityData unit, object acting)
             {
                 Unit = unit;
                 Commands = unit.Commands;
-                turn = acting;
-                flight = FlightApi.FlightSerialOf(unit);
+                identity = new WalkIdentity(acting, FlightApi.FlightSerialOf(unit), unit.Commands);
             }
 
-            internal bool Current => Unit != null && !Unit.Destroyed && ReferenceEquals(turn, CurrentTurn())
-                && flight == FlightApi.FlightSerialOf(Unit) && ReferenceEquals(Commands, Unit.Commands)
-                && Move != null && Move.CreatedByPlayer && !Move.IsFinished && Move.ForcedPath == null
-                && ReferenceEquals(Move, Commands.Move) && !Commands.HasAiCommand();
+            internal UnitMoveTo Move
+            {
+                get => (UnitMoveTo)identity.Move;
+                set => identity.Move = value;
+            }
+
+            internal bool Current => identity.Current(Read());
+
+            private WalkReading Read()
+            {
+                bool present = Unit != null && !Unit.Destroyed;
+                UnitCommands commands = present ? Unit.Commands : null;
+                UnitMoveTo move = commands?.Move;
+                return new WalkReading(present, CurrentTurn(), present ? FlightApi.FlightSerialOf(Unit) : -1, commands, move,
+                    move != null && move.CreatedByPlayer, move == null || move.IsFinished, move?.ForcedPath != null, commands != null && commands.HasAiCommand());
+            }
         }
 
-        private static NativeWalk nativeWalk;
+        private static readonly WalkOwnership<NativeWalk> walks = new WalkOwnership<NativeWalk>(w => w.Unit, w => w.Commands, w => w.Move);
+
+        private static NativeWalk nativeWalk => walks.Tracked;
 
         private static void GroundClickPostfix(NativeWalk __state)
         {
@@ -48,7 +59,7 @@ namespace KingmakerFlight.Native
         {
             if (__state == null) return;
             __state.Move = __state.Commands.Move;
-            nativeWalk = __state.Current ? __state : null;
+            walks.AfterClick(__state, __state.Current);
             // The game's own turn-based move keeps its path and price, but its floor pointer gives way to the indicator at
             // the aerial endpoint (owner item 1; Pro review R19): the game hides its pointer for a move that shows no marker.
             float? height = nativeWalk == null ? null : FlightApi.OwnedAltitude(nativeWalk.Unit);

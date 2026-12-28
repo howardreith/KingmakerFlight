@@ -511,7 +511,7 @@ namespace KingmakerFlight.Native
             string nativeId = ReferenceEquals(nativeWalk?.Unit, unit) ? CommandId(nativeWalk.Move) : "none";
             // Pro F1 (2026-12-28): the same walk stays the player's tracked walk while it is adapted (the descent's return then
             // has a walk to hold and stop); a replacement drops it.
-            if (ReferenceEquals(nativeWalk?.Unit, unit) && !NativeWalkOwnership.KeepsOnRetire(keepingWalk > 0)) nativeWalk = null;
+            walks.Retire(unit, keepingWalk > 0);
             NoteReplacement(unit);
             slots.Remove(unit.UniqueId);
             EndSlotMarker(unit.UniqueId);

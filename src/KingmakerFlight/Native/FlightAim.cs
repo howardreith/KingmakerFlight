@@ -515,8 +515,7 @@ namespace KingmakerFlight.Native
         {
             if (issuing > 0 || commands == null) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
-            if (ReferenceEquals(nativeWalk?.Commands, commands) && !ReferenceEquals(nativeWalk.Move, command))
-                nativeWalk = null;
+            walks.Command(commands, command);
             WingsActionBar.Supersede(commands);
             if (slots.Count != 0)
                 foreach (var pair in slots.ToArray())
@@ -948,7 +947,7 @@ namespace KingmakerFlight.Native
         internal static void Poll(bool pageHandled)
         {
             AdvanceRuleClock();
-            if (nativeWalk != null && !nativeWalk.Current) nativeWalk = null;
+            walks.Refresh(w => w.Current);
             issued.RemoveAll(m => m == null || m.IsFinished);
             RefreshOwnCommands();
             // Y acts on the last displayed altitude. Sample before the glide can
@@ -3534,7 +3533,7 @@ namespace KingmakerFlight.Native
         internal static void EndFor(string unitId, string why)
         {
             if (unitId == null) return;
-            if (nativeWalk?.Unit.UniqueId == unitId) nativeWalk = null;
+            walks.Clear(w => w.Unit.UniqueId == unitId);
             slots.Remove(unitId);
             EndSlotMarker(unitId);
             if (vertical.TryGetValue(unitId, out var v) && !v.Motion.Writing && !v.Motion.TouchingDown) StopVertical(unitId, true);
@@ -3940,7 +3939,7 @@ namespace KingmakerFlight.Native
             PointTeleports.Reset();
             FlightCombatLog.Reset();
             exitWaits.Clear();
-            nativeWalk = null;
+            walks.Clear();
             ownCommands.Clear();
             approaches.Clear();
             slots.Clear();
