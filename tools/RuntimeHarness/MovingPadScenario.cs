@@ -55,6 +55,9 @@ namespace KingmakerFlight.RuntimeHarness
                 int orders = product.AimOrdersCommitted;
                 var row = new JObject { ["action"] = action };
                 trials.Add(row);
+                // Codex R4 (R1-F6): the product's ordered movement ticks for this trial (off unless the lab turns it on).
+                var padTrace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("HandoffTrace");
+                padTrace?.SetValue(null, true, null);
                 Focus(a);
                 yield return Seconds(.4f);
                 var start = GroundOf(a);
@@ -109,6 +112,7 @@ namespace KingmakerFlight.RuntimeHarness
                         ["advance"] = (GroundOf(a) - at).To2D().magnitude, ["oldMiss"] = PadDistance(a, oldMark), ["moving"] = a.View?.AgentASP?.IsReallyMoving == true,
                         ["command"] = m == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m), ["owner"] = (string)product.Optional("MovingOwnerWhy"),
                         ["ownerId"] = DrawnOwnerId(), ["selected"] = selected.Count, ["selectedId"] = selected.Count == 1 ? selected[0].UniqueId : null,
+                        ["inCombat"] = Game.Instance.Player.IsInCombat,
                         ["requests"] = product.AimPreviewRequests - previews,
                     };
                 }
@@ -209,6 +213,15 @@ namespace KingmakerFlight.RuntimeHarness
                 row["stopAt"] = stopAt.HasValue ? new JArray(stopAt.Value.x, stopAt.Value.z) : null;
                 row["restFromStop"] = stopAt.HasValue ? (GroundOf(a) - stopAt.Value).To2D().magnitude : -1f;
                 row["oldEndMiss"] = PadDistance(a, oldMark);
+                // Codex R4 (R1-F6): exploration throughout (no turn, nothing charged), where the flyer ended, and its last movement
+                // ticks as the product traced them.
+                row["inCombatAtPress"] = row["press"]?["inCombat"] ?? JValue.CreateNull();
+                row["inCombatAtEnd"] = Game.Instance.Player.IsInCombat;
+                Vector3 finalAt = a.View?.AgentASP != null ? a.View.AgentASP.transform.position : a.Position;
+                row["finalAt"] = new JArray(finalAt.x, finalAt.z);
+                row["tickTrace"] = new JArray(((string[])product.Optional("HandoffEventLog") ?? new string[0])
+                    .Where(e => e.Contains("|" + a.UniqueId + "|tick-end ")).Reverse().Take(40).Reverse().Cast<object>().ToArray());
+                padTrace?.SetValue(null, false, null);
                 row["orders"] = product.AimOrdersCommitted - orders;
                 row["finished"] = product.AimLegCount == 0 && !product.AimCommitPending;
                 row["trace"] = new JArray(product.AimTrace);

@@ -21,6 +21,12 @@ namespace KingmakerFlight.RuntimeHarness
     internal static class FormationProbe
     {
         public static readonly List<string> Events = new List<string>();
+
+        /// <summary>
+        /// Codex R4 (R1-F8): every command run for a watched member: "frame|unit id|Type#hash|target x,z" (a move's target), so
+        /// each member's issued order is identified as it is issued, not inferred from a later sample.
+        /// </summary>
+        public static readonly List<string> Runs = new List<string>();
         public static UnitEntityData[] Watched = new UnitEntityData[0];
         private static readonly List<MethodInfo> patched = new List<MethodInfo>();
 
@@ -33,6 +39,12 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 harmony.Patch(m, prefix, null);
                 patched.Add(m);
+            }
+            MethodInfo run = typeof(UnitCommands).GetMethod("Run", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(UnitCommand) }, null);
+            if (run != null)
+            {
+                harmony.Patch(run, new HarmonyMethod(typeof(FormationProbe).GetMethod(nameof(Ran), BindingFlags.Static | BindingFlags.NonPublic)), null);
+                patched.Add(run);
             }
             MethodInfo lockMethod = typeof(Game).GetMethod("SetCutsceneLock", BindingFlags.Instance | BindingFlags.Public);
             if (lockMethod != null)
@@ -86,6 +98,20 @@ namespace KingmakerFlight.RuntimeHarness
                     + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(move) + (move.IsFinished ? "(done)" : "")) + " selected=" + Selected()
                     + " " + Scene() + " from " + Caller());
                 if (Events.Count > 200) Events.RemoveAt(0);
+            }
+            catch (Exception) { }
+        }
+
+        private static void Ran(UnitCommands __instance, UnitCommand cmd)
+        {
+            try
+            {
+                UnitEntityData unit = Watched.FirstOrDefault(u => u != null && ReferenceEquals(u.Commands, __instance));
+                if (unit == null || cmd == null) return;
+                string target = cmd is UnitMoveTo move ? move.Target.x.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + ","
+                    + move.Target.z.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) : "-";
+                Runs.Add(Time.frameCount + "|" + unit.UniqueId + "|" + cmd.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cmd) + "|" + target);
+                if (Runs.Count > 400) Runs.RemoveAt(0);
             }
             catch (Exception) { }
         }

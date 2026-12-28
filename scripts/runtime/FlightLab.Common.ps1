@@ -4068,18 +4068,28 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
     if ($null -eq $origin) { return $null }
     $still = $true
     $retired = $false
+    $retiredCommand = $null
+    $retireStopped = $false
+    $heldCommands = @()
     for ($i = $start; $i -le $end; $i++) {
         if ($null -ne $baseline -and ($rows[$i][3] -cne $baseline[3] -or $rows[$i][4] -cne $baseline[4])) { $still = $false }
         $here = At $rows[$i][5]
         if ($null -ne $here -and (Off $here $origin) -gt .001) { $still = $false }
-        if ($rows[$i][5] -match '^retire native=1') { $retired = $true }
+        if ($rows[$i][5] -match '^(held|tick-begin|tick-end) cmd=(\S+)') { $heldCommands += $Matches[2] }
+        if ($rows[$i][5] -match '^retire native=1') {
+            $retired = $true
+            if ($rows[$i][5] -match ' cmd=(\S+)') { $retiredCommand = $Matches[1] }
+            $retireStopped = $rows[$i][5] -match ' stopped=1'
+        }
     }
+    $baselineCommand = if ($null -ne $baseline -and $baseline[5] -match '^tick-end cmd=(\S+)') { $Matches[1] } else { $null }
     $resumedBy = $null
     for ($i = $end + 1; $i -lt $rows.Count -and $null -eq $resumedBy; $i++) {
         $here = At $rows[$i][5]
         if ($rows[$i][5] -match '^tick-end cmd=(\S+)' -and $null -ne $here -and (Off $here $origin) -gt .005) { $resumedBy = $Matches[1] }
     }
-    return [pscustomobject]@{ Still = $still; Retired = $retired; ResumedBy = $resumedBy; Start = $start; End = $end; Decision = $rows[$end][5] }
+    return [pscustomobject]@{ Still = $still; Retired = $retired; RetiredCommand = $retiredCommand; RetireStopped = $retireStopped; BaselineCommand = $baselineCommand
+        HeldCommands = $heldCommands; ResumedBy = $resumedBy; Start = $start; End = $end; Decision = $rows[$end][5] }
 }
 
 # Codex R3 (R1-F8): the moving selection through individual Stop and landing (FormationTake), for s15- and s18-formation-open.
@@ -4303,6 +4313,18 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                 if ($consumed.Count -ne 10 -or (Read-FlightNumber $r 'padConfirms') -ne 1 -or [int]$consumed[0] -lt $readFrame -or [int]$consumed[0] -gt $readFrame + 1 -or
                     $consumed[1] -cne $flyerId -or $consumed[2] -cne $flyerId -or [double]$consumed[3] -ne $oldCommand -or [double]$consumed[4] -ne $ownerId -or
                     $consumed[5] -cne '1' -or $consumed[9] -cne '1') { throw "moving stick press not consumed by Flight on the running order $i" }
+                # Codex R4 (R1-F6): the target Flight approved at that poll is the one displayed and the one flown to; the trial stayed in
+                # exploration (no turn, nothing charged), and the flyer's last movement tick ended where the trial says it ended.
+                $consumedTarget = 0.0
+                if (-not [double]::TryParse($consumed[6], [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref] $consumedTarget) -or
+                    [math]::Abs($consumedTarget - (Read-FlightNumber $r 'target')) -gt .001 -or [math]::Abs($consumedTarget - (Read-FlightNumber $r 'height')) -gt .001) { throw "moving stick consumed another target $i" }
+                if ($r.inCombatAtPress -isnot [bool] -or $r.inCombatAtPress -or $r.inCombatAtEnd -isnot [bool] -or $r.inCombatAtEnd) { throw "moving stick trial left exploration $i" }
+                $finalAt = Get-SpellArray $r 'finalAt'
+                $ticks = Get-SpellArray $r 'tickTrace'
+                if ($null -eq $ticks) { $ticks = @() }
+                $lastTick = $ticks | Where-Object { ([string]$_) -match '\|tick-end cmd=\S+ at=(-?[0-9.]+),(-?[0-9.]+)' } | Select-Object -Last 1
+                if ($null -eq $finalAt -or $finalAt.Count -ne 2 -or $null -eq $lastTick -or ([string]$lastTick) -notmatch ' at=(-?[0-9.]+),(-?[0-9.]+)' -or
+                    [math]::Sqrt([math]::Pow([double]$Matches[1] - [double]$finalAt[0], 2) + [math]::Pow([double]$Matches[2] - [double]$finalAt[1], 2)) -gt .05) { throw "moving stick final position not reconciled with its ticks $i" }
                 if ($observed -lt .2 -or $observed -gt .3 -or [math]::Abs((Read-FlightNumber $r.timing 'seconds') - $observed) -gt .001 -or
                     (Read-FlightNumber $r.timing 'advance') -le .5) { throw "bad moving stick timing $i" }
                 if ($r.action -cne @('reverse','column','stop')[$i] -or (!$column -and $seconds -lt .15) -or $seconds -lt 0 -or $seconds -gt .3 -or
@@ -4558,6 +4580,10 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
                     $hold = Get-FlightHandoffHold (Get-SpellArray $r 'handoffEvents') ([string](Get-RawProperty $r 'unitId')) $(if ($expired) { '^expired$' } else { '^commit ' })
                     if ($null -eq $hold) { throw "native outbound $name hold or decision not traced" }
                     if (!$expired -and -not $hold.Retired) { throw "native outbound $name did not retire the outbound before its commit (events)" }
+                    # Codex R4 (R1-F11): the last outbound tick, every tick held in the hold and the retirement name the very outbound
+                    # command recorded at the click; an in-time retirement stopped its agent.
+                    if (-not $outboundId -or $hold.BaselineCommand -cne $outboundId -or @($hold.HeldCommands | Where-Object { $_ -cne $outboundId }).Count -ne 0 -or
+                        (!$expired -and ($hold.RetiredCommand -cne $outboundId -or -not $hold.RetireStopped))) { throw "native outbound $name held or retired another command (events)" }
                     # The in-time click's order is the one its own commit event names (that event ends the hold).
                     $committedMove = if ($expired) { $outboundId } else { Get-FlightCommittedField ($hold.Decision -replace '^commit ', '') 'move' }
                     if (-not $hold.Still) { throw "native outbound $name moved or was charged during its hold (events)" }

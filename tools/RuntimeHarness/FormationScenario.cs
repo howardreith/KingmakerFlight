@@ -257,6 +257,7 @@ namespace KingmakerFlight.RuntimeHarness
             FormationProbe.Events.Clear();
             Vector3 wingsFrom = wings.Position;
             cell["partyBefore"] = PartyState(wings, spell, walker);
+            FormationProbe.Runs.Clear();
             handler.OnClick(null, point, 0, false, false);
             yield return UntilTravelling(wings, wingsFrom, cell, expected[0]);
             Select(wings);
@@ -296,7 +297,9 @@ namespace KingmakerFlight.RuntimeHarness
             cell["markerShown"] = stopLive != null && stopLive.Length >= 3 && stopLive[0] + stopLive[1] + stopLive[2] > 0f;
             cell["selectedAfter"] = FormationProbe.Selected();
             cell["partyAfter"] = PartyState(wings, spell, walker);
+            cell["issuance"] = Issuance(group, expected, wings, cell);
             bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (string)cell["selectedForStop"] == wings.CharacterName
+                && (bool)cell["issuance"]["ok"] && (int)cell["ordersBeforeStop"] == 2
                 && (bool)cell["sameCommandAtIntervention"] && (int)cell["interruptsBeforeIntervention"] == 0 && (float)cell["affectedTargetMiss"] >= 0f && (float)cell["affectedTargetMiss"] < .5f
                 && PartyKept((JObject)cell["partyBefore"], (JObject)cell["partyAfter"], true)
                 && wingsMoved < .3f && misses[0] > 1f && misses[1] < .5f && misses[2] < .5f && (int)cell["ordersBeforeStop"] >= 1
@@ -332,12 +335,14 @@ namespace KingmakerFlight.RuntimeHarness
             int orders = product.AimOrdersCommitted;
             Vector3 spellFrom = spell.Position;
             cell["partyBefore"] = PartyState(wings, spell, walker);
+            FormationProbe.Runs.Clear();
             handler.OnClick(null, point, 0, false, false);
             yield return UntilTravelling(spell, spellFrom, cell, expected[1]);
             Select(spell);
             yield return Frames(2);
             cell["selectedForReplacement"] = FormationProbe.Selected();
             AtIntervention(spell, cell);
+            var runsBeforeReplacement = FormationProbe.Runs.ToList();
             var other = Node(home + dir * 4f + side * 2f);
             int ordersAtReplace = product.AimOrdersCommitted;
             handler.OnClick(null, other, 0, false, false);
@@ -370,7 +375,16 @@ namespace KingmakerFlight.RuntimeHarness
             cell["commandEvents"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             cell["legEnds"] = new JArray(((string[])product.Optional("LegEnds") ?? new string[0]).Cast<object>().ToArray());
             cell["partyAfter"] = PartyState(wings, spell, walker);
-            bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (int)cell["ordersForGroup"] >= 1
+            // The replacement's own move for the Fly recipient is the one run after the intervention; the group's issuance is judged on
+            // the runs up to it, the unaffected members' on all of them.
+            var allRuns = FormationProbe.Runs.ToList();
+            var replacementMoves = allRuns.Skip(runsBeforeReplacement.Count).Where(r => r.Split('|')[1] == spell.UniqueId && r.Contains("UnitMoveTo#")).ToList();
+            cell["replacementMoves"] = new JArray(replacementMoves.Cast<object>().ToArray());
+            FormationProbe.Runs.Clear();
+            FormationProbe.Runs.AddRange(allRuns.Where(r => r.Split('|')[1] != spell.UniqueId || runsBeforeReplacement.Contains(r)));
+            cell["issuance"] = Issuance(group, expected, spell, cell);
+            bool ok = (bool)cell["affectedMoving"] && (float)cell["affectedTravelled"] >= .5f && (int)cell["ordersForGroup"] == 2
+                && (bool)cell["issuance"]["ok"] && replacementMoves.Count == 1
                 && (bool)cell["sameCommandAtIntervention"] && (int)cell["interruptsBeforeIntervention"] == 0 && (float)cell["affectedTargetMiss"] >= 0f && (float)cell["affectedTargetMiss"] < .5f
                 && PartyKept((JObject)cell["partyBefore"], (JObject)cell["partyAfter"], false)
                 && ((string)cell["selectedForReplacement"] ?? "") == spell.CharacterName && misses[0] < .5f && spellMiss < .5f && misses[2] < .5f
@@ -391,6 +405,37 @@ namespace KingmakerFlight.RuntimeHarness
             ["wingsHeight"] = product.OwnedAltitude(wings), ["spellHeight"] = product.OwnedAltitude(spell),
             ["walkerHeight"] = walker.FlyHeight, ["walkerOwned"] = product.OwnedAltitude(walker).HasValue,
         };
+
+        // Codex R4 (R1-F8): each member's moves run from the group's click to the end of the trial, from the probe: the first is
+        // its issued order (its target the member's own slot); an unaffected member runs no other; the affected member's issued
+        // order is the very command found travelling and at the intervention; the individual order clover is gone at the end.
+        private JObject Issuance(UnitEntityData[] group, Vector3[] slots, UnitEntityData affected, JObject cell)
+        {
+            var record = new JObject();
+            bool ok = true;
+            for (int i = 0; i < group.Length; i++)
+            {
+                string id = group[i].UniqueId;
+                var moves = FormationProbe.Runs.Select(r => r.Split('|')).Where(r => r.Length == 4 && r[1] == id && r[2].StartsWith("UnitMoveTo#", StringComparison.Ordinal)).ToList();
+                var first = moves.FirstOrDefault();
+                float slotMiss = -1f;
+                if (first != null && first[3] != "-")
+                {
+                    string[] xz = first[3].Split(',');
+                    slotMiss = new Vector2(float.Parse(xz[0], System.Globalization.CultureInfo.InvariantCulture) - slots[i].x,
+                        float.Parse(xz[1], System.Globalization.CultureInfo.InvariantCulture) - slots[i].z).magnitude;
+                }
+                bool isAffected = group[i] == affected;
+                record[id] = new JObject { ["issued"] = first?[2], ["frame"] = first == null ? -1 : int.Parse(first[0]), ["slotMiss"] = slotMiss, ["moves"] = moves.Count };
+                ok &= first != null && slotMiss >= 0f && slotMiss < .5f;
+                if (isAffected) ok &= first != null && first[2] == (string)cell["affectedCommand"] && first[2] == (string)cell["commandAtIntervention"];
+                else ok &= moves.Count == 1;
+            }
+            record["orderClover"] = (bool?)product.Optional("OrderCloverShown") ?? true;
+            ok &= !(bool)record["orderClover"];
+            record["ok"] = ok;
+            return record;
+        }
 
         private static bool PartyKept(JObject before, JObject after, bool wingsStopped) =>
             before != null && after != null && (string)before["wingsSource"] != null && (string)before["spellSource"] != null
