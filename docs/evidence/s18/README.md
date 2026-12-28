@@ -13,7 +13,8 @@ Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file
 two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex rounds 2 and 3 the product changed
 again: the latest, the round-4 candidate (DLL `09bf0971…`), is in "Codex review round 4", with the round-5 to round-7 runs
 on the same product in "Codex review round 5", "round 6" and "round 7"; earlier candidates in "Codex review round 3" and "round 2". After Pro's
-review of 2026-12-28 the product changed once more: the corrected candidate (DLL `7972a9b8…`) is in "Pro's review of 2026-12-28".
+review of 2026-12-28 the product changed twice more: the corrected candidate (DLL `7972a9b8…`) is in "Pro's review of 2026-12-28",
+and the current one, the round-9 candidate (DLL `65371d46…`), in "Codex review round 9".
 Nothing here is a release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
@@ -72,6 +73,69 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
+
+## Codex review round 9 · the round-9 candidate
+
+Round 9 on `caf98d3` verified R8-F1 and asked for three corrections under owner amendment 1; none suggested that a player was
+overcharged in the recorded runs. Product source now `a308a7be`; product DLL sha256
+`65371d463ecad831a9450d930d5e52798d17d11af64a8a0194664032bfd7ec43` in every run of block `s18-p3a`. The `b88e8ade` runs
+(`s18-p2a`, DLL `7972a9b8…`) stay credited to that build.
+
+- R9-F1: a reversal commits exactly its offer's DC. The reversal's check is fixed by its maneuver (DC 20 with the pilot, none
+  without), so "or a lower one" was wrong. A commit at DC 19 is now rejected beside DC 21; the untouched controls and the
+  cheaper same-DC commitment pass.
+- R9-F2: the second-click return gets the Wings turn's climbing geometry and setup. It must climb from 0.5 m to 1.5 m, be at
+  least 1 m along the outbound and 1 m short of the old endpoint, and in time have G = walk + 2 m − quote within 0.2 m.
+  Rejected: the walk alone set to 2.52 m against the 4.05 m control (G 0.47 m), a different target, a short outbound or
+  remaining distance, another starting height. Retained second-click samples, in time, the geometry apart from the debit:
+
+  | Run | Stack | G = walk + 2 − quote | Debit − commitment | Verdict |
+  |---|---|---|---|---|
+  | `20261228T210623Z` (`s18-p1a`) | FA | +0.0417 m | +0.0001 m | walk-owner verifier: nothing |
+  | `211234Z` (`s18-p1a`) | CotW | +0.0326 m | 0.0000 m | nothing |
+  | `212529Z` (`s18-p1b`) | FA | +0.0351 m | 0.0000 m | the second click passes; the blocked descent reports "missing shown" |
+  | `212754Z` (`s18-p1b`) | CotW | +0.0315 m | 0.0000 m | as FA |
+  | `214818Z` (`s18-p2a`) | FA | +0.0114 m | +0.0001 m | nothing |
+  | `215003Z` (`s18-p2a`) | CotW | +0.0397 m | 0.0000 m | nothing |
+  | `231216Z` (`s18-p3a`) | FA | +0.0162 m | 0.0000 m | nothing |
+  | `231401Z` (`s18-p3a`) | CotW | −0.0322 m | 0.0000 m | nothing |
+
+  The 25 retained turn records (the 17 above and `s18-p2a`'s 8) give the same verdicts as before.
+- R9-F3: the ownership's transitions are production code that runs without the game: `Core.WalkOwnership` and
+  `WalkIdentity` (`a308a7be`). The native adapter only reads the game's state into them. `NativeWalkOwnershipTests` drives
+  them with controlled identities for the unit, turn, command list and moves:
+  - a click's current walk is tracked, and a click with no current walk tracks nothing;
+  - the passage's descent keeps the same walk through its resumption, and the return then drops it;
+  - another unit's retirement leaves it, and a retirement that replaces it drops it;
+  - it is dropped by the game's Stop (the move finished), landing (the flight's serial gone), another turn or flight,
+    another running move, a forced path, an AI command, a move not the player's, the unit gone, a newer command on its list,
+    its unit's flight order ending, and a reset;
+  - its own move run again keeps it.
+
+  With the former unconditional drop restored in `Retire`, exactly one test fails, the descent sequence (888 of 889). The
+  arch stays blocked after its two attempts; no further attempt was made.
+
+**Runs** (`s18-p3a` at `cdc40a36`, product `a308a7be`, 16 runs; each summary records the Flight lab lock released and the
+neutral reservation released after a clean restoration with the owner profile unchanged):
+
+| Scenario | FA | CotW | Reading |
+|---|---|---|---|
+| `s18-walk-owner-open` | `20261228T231216Z` | `231401Z` | The walk-owner verifier reports nothing: the game kept A; in time A retired and stopped, commit 5.5204 / 5.8034 m, charged the same; late A resumed with no order. Status failed only by the two descent cells, not shown (blocked). |
+| `s15-turn-wings-timeout-open` | `231608Z` | `231938Z` | Pass. Reversal commit 2.7434 / 2.6217 m, charged 2.7046 / 2.5954 m. |
+| `s15-turn-wings-pilot-open` | `232328Z` | `232536Z` | Pass. Commit 5.7573 / 5.7882 m with DC 20, one roll; charged 5.7410 / 5.7518 m. |
+| `s15-turn-spell-open` | `232806Z` | `233009Z` | Pass. Commit 4.0211 / 4.0424 m, charged 4.1883 / 3.9978 m. |
+| `s15-turn-spell-pilot-open` | `233232Z` | `233436Z` | Pass. Commit 7.0577 / 6.8541 m with DC 20, one roll; charged 7.0141 / 6.8072 m. |
+| `s16-passage-turn-off` | `233700Z` | `233950Z` | Pass on both. |
+| `s16-passage-turn` | `234308Z` | `234606Z` | Pass on both, the turn-based sill included. |
+| `s15-pad-open` | `234918Z` | `235253Z` | Harness pass on both. The verifier stops at its first failing predicate, "bad combat pad pending" (the paused trial, setup), as before. Not reached: that turn's pause readings, its controller edit's origin and price, its paid landing. |
+
+**Owner receipts**: private ZIP `KingmakerFlight-0.1.5-s18-candidate-a308a7be.zip`, sha256
+`12fc52accbac0ef914b328ed63c788a82205b92f38d7ef76bf2e79402bc850a8`, reopened:
+- `KingmakerFlight/Info.json`: 307 bytes, the branch's blob `792050f7…`, Version 0.1.5;
+- `KingmakerFlight/KingmakerFlight.dll`: 739 328 bytes, sha256 `65371d46…ec43`, equal to every `s18-p3a` run's.
+
+The earlier S18 packages, `b88e8ad`'s included, are kept. Practice sheet `SPRINT_18_PRACTICE_2026-12-28-a308a7be.md`,
+sha256 `0569c33cfd0dfb57ae9d8b7ba54e882a914550db476b3609cab825ce34360d80`; the earlier sheets are kept.
 
 ## Pro's review of 2026-12-28 · F1 and F2 · the corrected candidate
 
@@ -568,9 +632,8 @@ and reported nothing.
   harness's own take check passes.
 - R2-F1's held native walk through a passage on the flyer's turn (shown in code; the only lab cell that reaches it, the
   turn-based arch, never gets the flyer's turn), and with it Pro F1's return after the passage's descent (fixed in
-  `b88e8ade` with a regression; the native arch blocked after two attempts, `s18-p1a`, `s18-p1b`).
-- The passage sill on the flyer's turn with the pilot on, not shown on FA in `s18-p2a` (the flyer's own turn did not come
-  for it); CotW passes.
+  `b88e8ade`, organised as Core.WalkOwnership in `a308a7be`, with an offline regression; the native arch blocked after
+  two attempts, `s18-p1a`, `s18-p1b`).
 - Pro's bounded follow-ups, not exercised: a direct and an aimed order after a five-foot step and a switch to real time; a
   forced stopping tick in the same direction as the normal one.
 - From Sprint 16-17, still blocked: the fallen wing hit and knock-out in combat (`s17-lifecycle`), the orders lockout
