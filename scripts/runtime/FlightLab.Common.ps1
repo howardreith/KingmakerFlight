@@ -4084,6 +4084,12 @@ function Get-FlightHandoffHold($Events, [string] $UnitId, [string] $Decision, [s
 
 # Codex R3 (R1-F8): the moving selection through individual Stop and landing (FormationTake), for s15- and s18-formation-open.
 function Assert-FormationTake($Record) {
+    function Read-FlightNumber($Row, [string] $Key) {
+        $value = Get-RawProperty $Row $Key
+        if (($value -isnot [int] -and $value -isnot [long] -and $value -isnot [single] -and $value -isnot [double] -and $value -isnot [decimal]) -or
+            [double]::IsNaN($value) -or [double]::IsInfinity($value)) { throw "missing or invalid $Key" }
+        return [double]$value
+    }
     $take = Get-RawProperty $Record 'take'
     $trail = Get-SpellArray $take 'trail'
     $phases = 'moving','selected','level','reverse','diagonal','redirect','single','stop','hover','land'

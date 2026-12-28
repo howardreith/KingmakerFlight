@@ -435,10 +435,16 @@ namespace KingmakerFlight.RuntimeHarness
                 turnBased.CurrentValue = false;
                 for (float w = 0f; w < 10f && TurnBasedReady(); w += .1f) yield return SecondsRealtime(.1f);
                 Game.Instance.IsPaused = false;
-                // Codex R3 (R1-F5): A alone selected again after the switch.
-                Select(a);
-                Game.Instance.UI.SelectionManager.UnselectUnit(b);
-                yield return Frames(3);
+                // Codex R3 (R1-F5): A alone selected again after the switch (s18-r3a: the game's change out of turn-based combat
+                // left both selected a few frames on), re-selected until it holds, for up to a second.
+                for (float w = 0f; w < 1f; w += Time.unscaledDeltaTime)
+                {
+                    Select(a);
+                    Game.Instance.UI.SelectionManager.UnselectUnit(b);
+                    yield return Frames(3);
+                    var held = Game.Instance.UI.SelectionManager.SelectedUnits;
+                    if (held.Count == 1 && held[0] == a) break;
+                }
                 toReal["selectedAtKey"] = string.Join("+", Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.UniqueId).ToArray());
                 toReal["realTime"] = Game.Instance.Player.IsInCombat && !TurnBasedReady();
                 // A's own real-time round as the switch leaves it (its clock stood still in turn-based combat).
@@ -532,7 +538,13 @@ namespace KingmakerFlight.RuntimeHarness
                     string[] parts = (reading ?? "").Split('|');
                     return parts.Length >= 2 && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double start) ? start : -1;
                 }
-                double startAtSwitch = RoundStart((string)toReal["aRoundAtSwitch"]), startBeforeClear = RoundStart((string)toReal["aRoundBeforeClear"]);
+                // The round A carried: the start in its last reading that still showed the lock (s18-r3a: the reading after B's climb
+                // was already the next round's).
+                bool StillLocked(string reading) => ((reading ?? "").Split('|').LastOrDefault() ?? "").Contains("steep climb");
+                string lastLocked = new[] { (string)toReal["aRoundBeforeClear"], (string)control["aAfterClimb"], (string)control["aAtConfirm"], (string)toReal["aRoundAfterPause"], (string)toReal["aRoundAtSwitch"] }
+                    .FirstOrDefault(StillLocked);
+                double startAtSwitch = RoundStart((string)toReal["aRoundAtSwitch"]), startBeforeClear = RoundStart(lastLocked);
+                toReal["lastLockedRound"] = lastLocked;
                 toReal["clearGame"] = clearGame;
                 toReal["roundStartAtSwitch"] = startAtSwitch;
                 toReal["roundStartBeforeClear"] = startBeforeClear;
