@@ -400,6 +400,14 @@ namespace KingmakerFlight.Native
             set => FlightAim.TraceWalkTicks = value;
         }
 
+        /// <summary>A unit's real-time round and lockout now, "elapsed|start|now|locked" (Codex R3, R1-F5; the lab).</summary>
+        public static string PilotRoundOf(UnitEntityData unit) => FlightPilot.RoundOf(unit);
+
+        /// <summary>The latest Confirm Flight's own pad poll consumed, and how many (Codex R3, R1-F6; the lab).</summary>
+        public static string LastPadConfirm => FlightAim.LastPadConfirm;
+
+        public static int PadConfirms => FlightAim.PadConfirms;
+
         /// <summary>The handoff's ordered events (Codex R2, R1-F11; diagnostics and the lab).</summary>
         public static string[] HandoffEventLog => FlightAim.HandoffEvents.ToArray();
 

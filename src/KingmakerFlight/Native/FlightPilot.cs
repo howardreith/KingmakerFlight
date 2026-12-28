@@ -486,12 +486,27 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static readonly List<string> LockoutClears = new List<string>();
 
+        /// <summary>
+        /// The unit's real-time round now (Codex R3, R1-F5; the lab): game seconds into it, the game time it started, and the
+        /// failed maneuvers its lockout holds, "elapsed|start|now|locked"; null when it has no real-time round running.
+        /// </summary>
+        internal static string RoundOf(UnitEntityData unit)
+        {
+            if (unit == null) return null;
+            var plain = System.Globalization.CultureInfo.InvariantCulture;
+            double now = Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0;
+            string locked = string.Join(",", Lockout.Active(unit.UniqueId).ToArray());
+            if (!rounds.TryGetValue(unit.UniqueId, out RealTimeRound round)) return "-|-|" + now.ToString("0.000", plain) + "|" + locked;
+            return (now - round.Clock.Start).ToString("0.000", plain) + "|" + round.Clock.Start.ToString("0.000", plain) + "|" + now.ToString("0.000", plain) + "|" + locked;
+        }
+
         private static void CompleteRound(string unitId, string cause)
         {
             ICollection<string> held = Lockout.Active(unitId);
             if (held.Count != 0)
             {
-                LockoutClears.Add(Time.frameCount + " " + unitId + ": " + string.Join(",", held.ToArray()) + " (" + cause + ", " + FlightInput.CurrentCombatMode() + ")");
+                LockoutClears.Add(Time.frameCount + " " + unitId + ": " + string.Join(",", held.ToArray()) + " (" + cause + ", " + FlightInput.CurrentCombatMode()
+                    + ", game " + (Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + ")");
                 if (LockoutClears.Count > 12) LockoutClears.RemoveAt(0);
             }
             Lockout.RoundCompleted(unitId);

@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Kingmaker;
 using Kingmaker.Assets.Console.GamepadInput;
 using Kingmaker.Blueprints.Console;
@@ -217,9 +219,39 @@ namespace KingmakerFlight.Native
             aim.Pad = true;
             aim.Target = plan.Explicit ? plan.Height : height;
             input.ConfirmPressed = pad.Confirm && nudge == 0f;
+            if (input.ConfirmPressed) NotePadConfirm(flyer, padPress);
             input.Press = padPress;
             input.PressAim = pressAim;
             return true;
+        }
+
+        /// <summary>Confirm presses Flight's own pad poll consumed (the lab).</summary>
+        internal static int PadConfirms { get; private set; }
+
+        /// <summary>
+        /// The latest Confirm Flight's pad poll consumed (Codex R3, R1-F6; the lab): "frame|flyer|selected|command#hash|owner#hash
+        /// |ownerRunning|target|cost|allowed|approved", read where Flight takes the press, not where any reader saw it first.
+        /// </summary>
+        internal static string LastPadConfirm { get; private set; }
+
+        private static void NotePadConfirm(UnitEntityData flyer, PressSnapshot? press)
+        {
+            PadConfirms++;
+            try
+            {
+                var plain = System.Globalization.CultureInfo.InvariantCulture;
+                var move = flyer.Commands.Move;
+                object owner = aim == null ? null : MovingOwner(aim);
+                bool ownerRunning = owner is PendingLeg leg ? leg.Move != null && !leg.Move.IsFinished && leg.Cancelled == null
+                    : owner != null && move != null && !move.IsFinished;
+                var selected = Game.Instance.UI.SelectionManager.SelectedUnits;
+                LastPadConfirm = Time.frameCount + "|" + flyer.UniqueId + "|" + string.Join("+", selected.Select(u => u.UniqueId).ToArray())
+                    + "|" + (move == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(move))
+                    + "|" + (owner == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(owner)) + "|" + (ownerRunning ? 1 : 0)
+                    + "|" + (aim == null ? "-" : aim.Target.ToString("0.000", plain)) + "|" + (aim?.Quote.CostMetres.ToString("0.000", plain) ?? "-")
+                    + "|" + (aim != null && aim.QuoteShown && aim.Quote.Allowed ? 1 : 0) + "|" + (press?.Approved == true ? 1 : 0);
+            }
+            catch (Exception) { }
         }
 
         private static void DrawPadCursor()
