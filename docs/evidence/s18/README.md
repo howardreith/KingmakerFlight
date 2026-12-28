@@ -96,7 +96,8 @@ displayed quote); an expired click must carry no commit event.
   untouched controls pass.
 - Replay before new gameplay: the 17 retained turn records that carry commit events (`20261227T214056Z` to `20261228T032613Z`;
   earlier records have no commit event and are not re-judged) give the same verdicts before and after. The 8 that pass reach
-  every new check and pass them; the other 9 stop at the same earlier predicates as before (8 at "native outbound inTime held
+  every new check that applies to them and pass it (the level reversal's on all 8; the in-time climbing return's and the
+  expired clicks' on the two pilot-off Wings records, `20261228T030745Z` and `032613Z`); the other 9 stop at the same earlier predicates as before (8 at "native outbound inTime held
   or retired another command (events)", one at "native outbound late missing shown") and do not reach them. Read directly,
   every record's last commit event equals its preview's price to 4 decimals and its DC (20 on the four pilot records, `none`
   elsewhere): no genuine disagreement.
