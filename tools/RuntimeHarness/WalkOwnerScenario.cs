@@ -144,7 +144,11 @@ namespace KingmakerFlight.RuntimeHarness
                 setup["climb"] = product.TrySetAltitude(a, 2.5f);
                 yield return Seconds(2.5f);
                 setup["height"] = product.OwnedAltitude(a);
-                UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, North + (North - South).normalized * 7f);
+                // s18-p1a (20261228T210623Z, 211234Z): spawned 7 m past North, 12 m from the flyer beyond the arch, the fight never
+                // began (not in combat for 45 s). Now 6 m behind the start, clear of the walk north (s16-indoor's arch fight began
+                // with its enemy 7 m from the flyer).
+                UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, South + (South - North).normalized * 6f);
+                setup["enemyDistance"] = enemy == null ? (JToken)null : Math.Round((enemy.Position - a.Position).To2D().magnitude, 3);
                 TurnController turn = null;
                 if (enemy != null && launch?.Accepted == true)
                 {
