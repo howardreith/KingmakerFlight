@@ -11,8 +11,8 @@ readings only.
 `475a0e58-8b3c-4b12-a96e-614084c7e4ae`; harness sha256 `f9ad76f2925be59186ba544c66e30cc923ec34579d14c8102aca486b8241e249`).
 Its product source is identical to `09ccc4e` (`9dd4f75` changes one harness file). Block `s18-freeze1` is the frozen
 two-stack block below; the A-D sections give the targeted blocks that led to it. After Codex rounds 2 and 3 the product changed
-again: the latest, the round-4 candidate (DLL `09bf0971…`), and its runs are in "Codex review round 4"; earlier
-candidates in "Codex review round 3" and "round 2". Nothing here is a
+again: the latest, the round-4 candidate (DLL `09bf0971…`), is in "Codex review round 4", with the round-5 runs on the
+same product in "Codex review round 5"; earlier candidates in "Codex review round 3" and "round 2". Nothing here is a
 release qualification.
 
 ## Frozen block `s18-freeze1` · `9dd4f75`
@@ -72,6 +72,36 @@ the writer saves at rest, its reader is a fresh process that loads that slot col
 FA fight writer attempt `201106Z` never reached the harness (launch failure) and was retried. Owner profile unchanged and
 restoration clean on all eight.
 
+## Codex review round 5 · harness and verifier only
+
+Round 5 on `63df18d` kept R1-F5, F6, F8, F11 and F12 open. The product is unchanged (DLL `09bf0971…`, the round-4
+candidate and its private ZIP stand); `65632744` and the following commits change the harness, the verifier and the
+fixtures only:
+
+- Climb (R1-F5): the game's move-order counter is installed in this scenario; from just before each aimed click to half a
+  second after it a frame sampler records the flyer's greatest drift and every move order dispatched for it, and the verdict
+  requires none and under 1 cm; A's clear may not be earlier than six seconds after its carried round began (timestamp
+  precision 1 ms).
+- Moving pad (R1-F6): the price Flight consumed must be zero and no traced movement tick may carry a turn's movement or
+  balance (exploration: nothing charged at any tick, Stop included); the cancel trial records its own Confirm count, orders,
+  exploration and ticks (one Confirm and one order, the old order's own; nothing for the cancelled offer; no turn reading).
+- Formation (R1-F8): each dispatch carries the selection and the caller; the main paused cells keep their dispatches and
+  require, from the resume on, exactly one move per member to its slot of the order in force and the order clover gone; in
+  the one-member controls every member, the affected one included, runs exactly one move of the group's order.
+- Handoff (R1-F11): `stopped=1` is the stop request; the observed outcome `moving=0` is required; the first move after the
+  decision is judged along the outbound's own heading: back after an in-time commit, onward after an expiry.
+
+**Runs** (`s18-r5a` at `65632744`, DLL `09bf0971…`, 6 runs, all restored with the owner profile unchanged):
+
+| Scenario | FA | CotW | Reading |
+|---|---|---|---|
+| `s18-climb-checks-open` | `20261228T040409Z` | `040643Z` | Every check passes on both stacks except the controller cell (not shown: input not available). Both aimed clicks: sampled 28-29 frames from before the click, drift 0, no move order dispatched. A's clear 6.033 / 6.030 s after its carried round began. |
+| `s15-pad-open` | `040938Z` | `041314Z` | Every harness check passes. Recorded verifier: first failing predicate "moving pad cancel acted or left exploration": the verifier expected no Confirm and no order in the cancel trial, but the trial counts from before it launches the old order (one Confirm, one order, the old order's own); the expectation was corrected to that (`a5323d47`) and both records replay through every moving-stick clause and the cancel's accounting to the paused trial (setup, as before). Not reached in the original verdict: both controller turns. |
+| `s18-formation-open` | `041707Z` | `042100Z` | Side cells pass with one dispatch per member after the resume, each to its slot (miss ≤ 0.001 m), clover gone; every one-member control passes with exact per-member counts. The four original cells fail on the cutscene. The take's own verifier fails ("stationary member") on both. |
+
+The round-4 turn-Wings records (`030745Z`, `032613Z`) replay clean under the round-5 handoff rules (retirement `moving=0`,
+first move home after the commit); the round-3 records fail them, their product's retirement event not yet naming the walk.
+
 ## Codex review round 4 · the round-4 candidate
 
 Round 4 on `e075b8f` kept R1-F5, F6, F8, F11 and F12 open. The product changed in lab readings only (`77b3fddc`): the
@@ -86,7 +116,9 @@ product's last movement tick (R1-F6); each formation member's move is recorded a
 slot, the affected member's issued move followed to the intervention, no unaffected member reissued, exactly two group
 orders, one replacement move, the order clover gone (R1-F8); each aimed click raises the refusal count by one, issues no game
 move, and leaves the flyer still (within 1 cm, no other command) for half a second, and A's clear is no more than 0.05 s
-before the round's end (R1-F5). Rejecting fixtures for each false positive the review demonstrated.
+before the round's end (R1-F5). Rejecting offline fixtures cover the verifier's clauses (handoff identities, the consumed
+target, exploration and the tick reconciliation); the climb and formation conditions are harness checks judged in the run,
+with no offline fixture.
 
 **Runs** (DLL `09bf0971…`; every run restored with the owner profile unchanged, 12 runs: 8 in `s18-r4a` at `aed07425`, 4 in
 `s18-r4b` at `bd93d809`):
@@ -94,11 +126,11 @@ before the round's end (R1-F5). Rejecting fixtures for each false positive the r
 | Block | Scenario | FA | CotW | Reading |
 |---|---|---|---|---|
 | `s18-r4a` | `s18-climb-checks-open` | `20261228T024303Z` | `024529Z` | Every check passes on both stacks except the controller cell (not shown: the controller's input is not available in this cell, `GamepadAvailable` false, no panel candidate). Both aimed clicks: refusal count +1, no game move, still for 0.5 s (drift 0). A's clear 6.016 / 6.027 s after the start of its carried round. |
-| `s18-r4a` | `s15-pad-open` | `024823Z` | `025200Z` | First failing predicate "moving stick final position not reconciled with its ticks 0" on both: the harness's filter for the tick trace did not match the event layout and recorded no ticks (corrected in `bd93d809`). Attempt 1. |
+| `s18-r4a` | `s15-pad-open` | `024823Z` | `025200Z` | First failing predicate "moving stick final position not reconciled with its ticks 0" on both: the harness's filter for the tick trace did not match the event layout and recorded no ticks (corrected in `bd93d809`). Before it, trial 0's observation clauses passed (the Confirm as Flight consumed it, the consumed target, exploration). Not reached: the rest of trial 0 (timing, the trial's own checks, the delayed handoff and Stop reconciliation), trials 1 and 2 (column, stop), both controller turns. Attempt 1. |
 | `s18-r4b` | `s15-pad-open` | `031840Z` | `032216Z` | Every moving-stick clause passes on both, including the target Flight consumed equal to the one displayed and flown, exploration throughout, and the final position matching the last movement tick; stops at the paused trial (setup), as before. Attempt 2. |
 | `s18-r4a` | `s18-formation-open` | `025559Z` | `025940Z` | Stop one and replace one, destinations off and on, pass on both with per-member issuance (one move each, to its own slot; the affected member's issued move the one at the intervention; one replacement move; clover gone). FA: the take's own verifier fails ("stationary member"), as on every retained take. CotW: the take's verifier passes; `formation off-side` fails: the Fly recipient's move finished "Interrupt" 0.93 m short of its slot (sent to exactly its slot; no Stop, cutscene lock or interruption from any recorded caller), the first such miss in every off-side run. |
 | `s18-r4b` | `s18-formation-open` | - | `033017Z` | Off-side passes (the miss did not repeat); every one-member control passes; the take's own verifier fails ("stationary member"). |
-| `s18-r4a` | `s15-turn-wings-open` | `030347Z` | `030745Z` | CotW: passes the whole movement verifier with the outbound named at the baseline, the held ticks and the retirement ("cmd=..., stopped=1"). FA: first failing predicate "native outbound late missing shown" (the late sample's preview had not started its search at the click, as in `s18-r2b`). |
+| `s18-r4a` | `s15-turn-wings-open` | `030347Z` | `030745Z` | CotW: passes the whole movement verifier with the outbound named at the baseline, the held ticks and the retirement ("cmd=..., stopped=1"). FA: first failing predicate "native outbound late missing shown" (the late sample's preview had not started its search at the click, as in `s18-r2b`); in time passed before it; not reached: the rest of late, untaken, the level reversal with Q4 (b), the three turn prices and the balance between orders, the moving climb's deferred launch, handoff and redirect accounting, and the timed keys. |
 | `s18-r4b` | `s15-turn-wings-open` | `032613Z` | - | Passes the whole movement verifier. Attempt 2 on FA. |
 
 **Owner receipts**: private ZIP `KingmakerFlight-0.1.5-s18-candidate-77b3fdd.zip`, sha256
@@ -399,7 +431,8 @@ and reported nothing.
 - One formation off-side miss on CotW (`s18-r4a`): the Fly recipient's move ended "Interrupt" 0.93 m short with no recorded
   cause; not repeated in `s18-r4b`.
 - FormationTake's own verifier (from `s15-formation-open`): it rejects every retained take back to 2026-12-25 on this game
-  and harness ("stationary member"; once "wrong change of course"); the harness's own take check passes.
+  and harness except one ("stationary member"; once "wrong change of course"; it passed once, `s18-r4a` CotW `025940Z`); the
+  harness's own take check passes.
 - R2-F1's held native walk through a passage on the flyer's turn (shown in code; the only lab cell that reaches it, the
   turn-based arch, never gets the flyer's turn).
 - From Sprint 16-17, still blocked: the fallen wing hit and knock-out in combat (`s17-lifecycle`), the orders lockout
