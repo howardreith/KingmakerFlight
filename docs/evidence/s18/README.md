@@ -84,13 +84,14 @@ with the binaries that ran them: the frozen block and the cold reloads with `ad3
 **F2 · a reversal's price and check are its commit event's.** The level reversal read its price and DC from the preview row,
 and the in-time climbing return its price; both now read the matching commit event's cost and DC (a finite, non-negative cost;
 a whole DC or the explicit `none`). The committed terms must be allowed by the last confirmed offer (the price to the commit's
-4-decimal rounding, a cheaper revalidation lawful; the offer's DC or a lower one); the rolls must be the committed check's; the
+4-decimal rounding, a cheaper revalidation lawful; exactly the offer's DC, since the reversal's check is fixed by its maneuver:
+DC 20 with the pilot, none without; Codex R9-F1 rejected "or a lower one"); the rolls must be the committed check's; the
 spend is judged against the commitment (the level allowance still only on level arrival; the climb's geometry still against the
 displayed quote); an expired click must carry no commit event.
 - Reproduced first (`056536c4`): the unchanged verifier accepted the first new rejection, a commitment above its offer.
 - The pilot-on success fixture is now consistent (commit cost 4.050 m + 3.048 m fees, DC 20, one roll); its old contradiction
   (4.050 m, no check) is a rejection. Also rejected: the event's cost alone raised or lowered, deleted or `NaN`; its DC removed,
-  invalid, harder than the offer or `none` against a roll; the pilot-off 4.20 m control with a 4.00 m commitment while the
+  invalid, harder or lower than the offer (DC 21, DC 19) or `none` against a roll; the pilot-off 4.20 m control with a 4.00 m commitment while the
   preview reads 4.05 m; the in-time climbing row with a 4.00 m commitment, a 4.05 m preview and a 4.05 m debit; a check
   committed with the pilot off; an expired late or untaken click carrying a commit. A 0.03 m cheaper commitment passes; the
   untouched controls pass.

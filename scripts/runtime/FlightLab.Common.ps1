@@ -4071,6 +4071,13 @@ function Get-WalkOwnerProblems($Record) {
                         $walkId = $first
                     }
                     $heightBefore = Read-FlightNumber $r 'heightAtStart'
+                    # Codex R9-F2: the climbing return's own geometry, as the Wings turn's native samples (0.5 m to 1.5 m, at least
+                    # 1 m along the outbound and 1 m short of the old endpoint; in time, the walk plus the climb's 2 m extra within
+                    # 0.2 m of the displayed quote).
+                    if ((Read-FlightNumber $r 'outbound') -lt 1 -or (Read-FlightNumber $r 'shortOfOld') -lt 1 -or [math]::Abs($heightBefore - .5) -gt .001 -or
+                        [math]::Abs((Read-FlightNumber $r 'target') - 1.5) -gt .001 -or (Read-FlightNumber $r 'first') -le 2 -or
+                        (Read-FlightNumber $r 'approved') -le (Read-FlightNumber $r 'first') + .001) { throw 'not the climbing return from 0.5 m to 1.5 m' }
+                    if (!$expired -and [math]::Abs((Read-FlightNumber $r 'returnWalk') + 2 - (Read-FlightNumber $r 'approved')) -gt .2) { throw 'the climbing return''s walk and climb do not make its quote' }
                 } else {
                     $h = Get-RawProperty $r 'descentHold'
                     $walkId = [string](Get-RawProperty $h 'walk')
@@ -4836,12 +4843,13 @@ function Get-DirectMovementProblems([string] $Scenario, $Record) {
             if ((Get-FlightCommittedField $committed 'unit') -cne [string](Get-RawProperty $back 'unitId')) { throw 'combat reversal approval is another unit''s' }
             if ($approval.ResumedBy -cne (Get-FlightCommittedField $committed 'move')) { throw 'combat reversal moved under another order than the approved one' }
             # Pro F2 (2026-12-28): the price and the check are the committed order's: allowed by the last offer (its price to the
-            # commit's 4-decimal rounding, a cheaper revalidation being lawful; its DC or a lower one), the rolls those of the
-            # committed check, and the spend judged against the commitment below.
+            # commit's 4-decimal rounding, a cheaper revalidation being lawful; exactly its DC, Codex R9-F1: the reversal's check
+            # is fixed by its maneuver, DC 20 with the pilot and none without, checked below), the rolls those of the committed
+            # check, and the spend judged against the commitment below.
             $terms = Read-FlightCommittedTerms $committed
             if ($null -eq $terms) { throw 'combat reversal committed terms missing or invalid' }
             $offerDc = Read-FlightNumber $back 'dc'
-            if ($terms.Cost -gt $offer + .0001 -or ($terms.Dc -ge 0 -and ($offerDc -lt 0 -or $terms.Dc -gt $offerDc))) { throw 'combat reversal committed terms the last offer did not allow' }
+            if ($terms.Cost -gt $offer + .0001 -or $terms.Dc -ne [int]$offerDc) { throw 'combat reversal committed terms the last offer did not allow' }
             if ((Read-FlightNumber $back 'rolls') -ne [int]($terms.Dc -ge 0)) { throw 'combat reversal rolls are not its committed check''s' }
             $commitment = $terms.Cost
             $speed = Read-FlightNumber $back 'speed'

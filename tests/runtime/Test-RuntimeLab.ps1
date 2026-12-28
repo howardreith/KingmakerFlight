@@ -3513,7 +3513,7 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             [pscustomobject]@{
                 shown=$true;oldActive=$true;revised=$true;sameTurn=$true;heightAtStart=$before
                 request=[pscustomobject]@{delay=1;advance=.05};confirm=[pscustomobject]@{delay=1;advance=0}
-                first=4;approved=4.05;target=$target;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0;outboundLegs=0
+                first=4;approved=4.05;target=$target;earlyRolls=0;rolls=0;beforeConfirm=0;drift=0;heldDebit=0;heldTime=0;outboundLegs=0;outbound=2;shortOfOld=5.95
                 orders=[int]$accept;settlements=[int]$accept;miss=.05;returnFees=0;returnWalk=2;charged=$(if ($accept) { 4.05 } else { 2 })
                 deadline=1.5;answer=(1.51*[int](!$accept));resumed=.7;requests=1;refusals=1;resumeCommand=$true;height=$(if ($accept) { $target } else { $before })
                 unitId='u1';outboundCommand='UnitMoveTo#11'
@@ -3569,6 +3569,10 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
             { $bad.second.inTime.PSObject.Properties.Remove('secondClick') }, { $bad.second.PSObject.Properties.Remove('late') },
             # The returns themselves.
             { $bad.second.inTime.handoffEvents[5]=$bad.second.inTime.handoffEvents[5].Replace('cost=4.0500','cost=4.0000') },
+            # Codex R9-F2: the climbing return's geometry (the walk alone changed: 2.52 m + 2 m against a 4.05 m quote), its height
+            # change and its distances.
+            { $bad.second.inTime.returnWalk=2.52 }, { $bad.second.inTime.target=1.0; $bad.second.inTime.height=1.0 }, { $bad.second.late.outbound=.5 },
+            { $bad.second.inTime.shortOfOld=.4 }, { $bad.second.late.heightAtStart=1.0; $bad.second.late.height=1.0 },
             { $bad.descent.late.handoffEvents[4]='4|13|u1|1.00000|4.00000|commit cost=4.0500|dc=none|frame=13|unit=u1|serial=1|speed=3.0480|move=UnitMoveTo#55' },
             { $bad.descent.late.charged=2.3 }, { $bad.descent.late.height=1.0 }, { $bad.second.inTime.settlements=2 }, { $bad.descent.inTime.heldDebit=.03 },
             { $bad.second.inTime.handoffEvents[4]=$bad.second.inTime.handoffEvents[4].Replace('stopped=1','stopped=0') },
@@ -3712,6 +3716,8 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
                     { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace('|' + $dcPart, '') },
                     { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($dcPart, 'dc=hard') },
                     { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($dcPart, $(if ($pilot) { 'dc=21' } else { 'dc=20' })) },
+                    # Codex R9-F1: a lower DC than the offer's is not the reversal's check either.
+                    { $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($dcPart, 'dc=19') },
                     # The pilot-off 4.20 m control (and each variant's) with a 4.00 m commitment while the preview reads 4.05 m.
                     { $f2r.reverse.returnWalk=4.20; $f2r.reverse.charged=4.20+$fees; $f2r.reverse.handoffEvents[1]=$f2r.reverse.handoffEvents[1].Replace($costPart, 'cost=' + (4.00 + $fees).ToString('0.0000', [Globalization.CultureInfo]::InvariantCulture)) })
                 # The original fixture's contradiction: a pilot return committed at 4.050 m and no check, its preview 7.098 m and DC 20.
