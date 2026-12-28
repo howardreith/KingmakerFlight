@@ -4275,6 +4275,9 @@ namespace KingmakerFlight.Native
 
         private static OrderClover orderClover;
 
+        /// <summary>Whether the individual order's clover is shown now (Codex R4, R1-F8; the lab).</summary>
+        internal static bool OrderCloverShown => orderClover?.Shown == true;
+
         private static bool OrderMarkerShown => confirmationMarker != null && (confirmationMarker.Shown || orderClover?.Shown == true);
 
         // Per frame: the confirmation stays only while its order is being carried out in the situation it was given in

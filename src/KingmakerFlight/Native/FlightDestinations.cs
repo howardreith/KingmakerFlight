@@ -507,6 +507,8 @@ namespace KingmakerFlight.Native
             // keepingWalk) leaves it going (Codex R2-F1).
             bool nativeRunning = keepingWalk == 0 && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Move != null && !nativeWalk.Move.IsFinished
                 && ReferenceEquals(nativeWalk.Move, unit.Commands.Move);
+            // Codex R4 (R1-F11): the walk this replaces, by identity, for the retirement's own event below.
+            string nativeId = ReferenceEquals(nativeWalk?.Unit, unit) ? CommandId(nativeWalk.Move) : "none";
             if (ReferenceEquals(nativeWalk?.Unit, unit)) nativeWalk = null;
             NoteReplacement(unit);
             slots.Remove(unit.UniqueId);
@@ -514,13 +516,16 @@ namespace KingmakerFlight.Native
             StopVertical(unit.UniqueId, false);
             if (!legs.TryGetValue(unit.UniqueId, out var old))
             {
-                NoteHandoff(unit, "retire native=" + (nativeRunning ? 1 : 0) + " kept=" + (keepingWalk > 0 ? 1 : 0));
+                bool stopped = false;
                 if (nativeRunning && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
                 {
                     NativeWalksStoppedAtHandoff++;
-                    try { unit.View?.AgentASP?.Stop(); }
+                    try { unit.View?.AgentASP?.Stop(); stopped = unit.View?.AgentASP != null; }
                     catch (Exception) { }
                 }
+                // After the stop: which walk was retired, whether its agent was stopped, and whether the agent still moves.
+                NoteHandoff(unit, "retire native=" + (nativeRunning ? 1 : 0) + " kept=" + (keepingWalk > 0 ? 1 : 0) + " cmd=" + nativeId
+                    + " stopped=" + (stopped ? 1 : 0) + " moving=" + (unit.View?.AgentASP?.IsReallyMoving == true ? 1 : 0));
                 return;
             }
             legs.Remove(unit.UniqueId);

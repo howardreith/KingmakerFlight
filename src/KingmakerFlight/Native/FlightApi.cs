@@ -1057,6 +1057,12 @@ namespace KingmakerFlight.Native
         /// <summary>Whether the game is in its gamepad mode with its gamepad input present.</summary>
         public static bool GamepadAvailable => GamepadFlightInput.Available;
 
+        /// <summary>The character the flight panel and the controller's flight mode would be for now, by id (Codex R4; the lab).</summary>
+        public static string PanelCandidate => FlightPanel.Candidate?.UniqueId;
+
+        /// <summary>Whether the individual order's clover is shown now (Codex R4; the lab).</summary>
+        public static bool OrderCloverShown => FlightAim.OrderCloverShown;
+
         /// <summary>Gamepad presses handled, oldest first ("source: button -> action").</summary>
         public static string[] GamepadHandled => GamepadFlightInput.Handled.ToArray();
 
