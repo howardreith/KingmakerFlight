@@ -1104,15 +1104,27 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static void ReportApproachRefused(UnitEntityData executor, UnitEntityData target, int commandId, string what, string refusal)
         {
-            LastAttackRefusal = executor.CharacterName + " -> " + target.CharacterName + ": " + refusal;
-            lock (refusalLog)
+            // Codex R2 (R1-F1): kept apart from the attack refusals (vertical reach), whose log, last entry and counter the reach
+            // consumers read.
+            lock (approachRefusalLog)
             {
-                refusalLog.AddLast(executor.UniqueId + "|" + target.UniqueId + "|" + commandId + "|1|" + refusal);
-                while (refusalLog.Count > 100) refusalLog.RemoveFirst();
+                approachRefusalLog.AddLast(executor.UniqueId + "|" + target.UniqueId + "|" + commandId + "|1|" + refusal);
+                while (approachRefusalLog.Count > 100) approachRefusalLog.RemoveFirst();
             }
 
             RecordLine("approach refused " + executor.UniqueId + " -> " + target.UniqueId + " (" + refusal + ")");
             FlightInput.ShowMessage(executor.CharacterName + ": " + what + " was not used: " + refusal + ".");
+        }
+
+        private static readonly LinkedList<string> approachRefusalLog = new LinkedList<string>();
+
+        /// <summary>Every approach refused for the move action since load (most recent 100): "attackerId|targetId|commandId|1|reason".</summary>
+        public static string[] ApproachRefusalLog
+        {
+            get
+            {
+                lock (approachRefusalLog) return approachRefusalLog.ToArray();
+            }
         }
 
         /// <summary>Player approaches refused because the move action could not afford them, since load (the lab).</summary>

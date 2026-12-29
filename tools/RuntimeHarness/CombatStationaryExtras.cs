@@ -35,12 +35,16 @@ namespace KingmakerFlight.RuntimeHarness
             yield return CombatPlace(a, enemy, range + 3f, right, manual, "manual");
             if (fact != null)
             {
-                combatSelectedAbility.Record(Game.Instance.SelectedAbilityHandler.Ability, fact.Data);
+                var priorSelected = Game.Instance.SelectedAbilityHandler.Ability;
+                combatSelectedAbility.Record(priorSelected, fact.Data);
                 Game.Instance.SelectedAbilityHandler.SetAbility(fact.Data);
                 manual["selected"] = Game.Instance.SelectedAbilityHandler.Ability?.Blueprint?.name;
                 yield return CombatCell(a, enemy, counter, swings, manual);
+                // Codex R2 (R1-F13): the targeting put back as it was found (a prior selection restored), read back.
                 if (Game.Instance.SelectedAbilityHandler.Ability != null) Game.Instance.SelectedAbilityHandler.DropAbility();
-                combatSelectedAbility.Settled();
+                if (priorSelected != null) Game.Instance.SelectedAbilityHandler.SetAbility(priorSelected);
+                manual["selectionRestored"] = Game.Instance.SelectedAbilityHandler.Ability == priorSelected;
+                if ((bool)manual["selectionRestored"]) combatSelectedAbility.Settled();
             }
 
             // 6 · An obstructed target: seen by the pointer, out of the actor's sight, within range.
@@ -91,7 +95,13 @@ namespace KingmakerFlight.RuntimeHarness
                     crossbow.HoldingSlot?.RemoveItem();
                     a.Inventory.Remove(crossbow);
                 }
-                if (combatAutoUse.ShouldUndo(a.AutoUseAbility)) a.AutoUseAbility = autoUse;
+                // Codex R2 (R1-F13): the nested change undone and the tracker brought back to the scenario's own value.
+                if (combatAutoUse.ShouldUndo(a.AutoUseAbility))
+                {
+                    a.AutoUseAbility = autoUse;
+                    combatAutoUse.Record(a.AutoUseAbility, autoUse);
+                }
+                ranged["autoUseRestored"] = a.AutoUseAbility == autoUse;
             }
             catch (Exception e) { ranged["unequipError"] = e.GetType().Name; }
             ranged["restoredWeapon"] = a.Body.PrimaryHand?.MaybeWeapon?.Blueprint?.name;

@@ -8,7 +8,7 @@ namespace KingmakerFlight.Tests
         public static void TheMovedTargetIsNamedAndTheReorderOffered()
         {
             string m = ApproachOutcome.Message("Flight Tester", "Acid Splash", false, true, true, true);
-            Assert.True(m == "Flight Tester: Acid Splash was not used: the target was out of range when the approach ended (the game aims where it stood at the click). Click the target again to act from here.", m);
+            Assert.True(m == "Flight Tester: Acid Splash was not used: the target was out of range when the approach ended. Click the target again to act from here.", m);
         }
 
         public static void SightAndActionsAreToldApart()

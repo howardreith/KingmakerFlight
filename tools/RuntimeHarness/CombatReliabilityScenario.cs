@@ -397,8 +397,9 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 p = a.Position + dir * (radius + beyond);
                 if (!Physics.Raycast(new Vector3(p.x, a.Position.y + 3f, p.z), Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) { tries.Add(new JArray(k * 30, "no ground")); continue; }
                 p = floor.point;
-                // r2-4: 0.1 m found no line around the flyer on this ground; 0.25 m, the height recorded.
-                bool level = Math.Abs(p.y - GroundOf(a).y) < .25f, sky = true, zoneFree = true;
+                // Codex R2-F2: the original 0.1 m ground step; a placement that finds none is not shown (r2-4 and r2-6's relaxed
+                // readings are retained in the records).
+                bool level = Math.Abs(p.y - GroundOf(a).y) < .1f, sky = true, zoneFree = true;
                 for (float f = .1f; f <= 1f && sky; f += .15f) sky = !Physics.Raycast(Vector3.Lerp(GroundOf(a), p, f) + Vector3.up * .3f, Vector3.up, 6f, NativeProbe.GroundMask);
                 for (float f = 0f; f <= 1.1f && zoneFree; f += .05f) zoneFree = !InsideActiveZone(GroundOf(a) + (p - GroundOf(a)) * f, CombatRules.LineBuffer);
                 if (!level || !sky || !zoneFree) { tries.Add(new JArray(k * 30, level, sky, zoneFree)); continue; }
@@ -881,10 +882,9 @@ namespace KingmakerFlight.RuntimeHarness
                         "combat flyer boundary pursuit: an approach the move action affords near its end runs and casts once, legally at the cast",
                         () => I(pursuit, "intendedCasts") == 1 && Legal(actor, pursuit) && B(pursuit, "sameTurnAfter"), pursuit);
                     JObject stopNext = stop?["next"] as JObject;
-                    CheckWhen(stop != null && B(stop, "placed") && Order(actor, stop) && F(stop, "travelNeeded", 0f) > F(stop, "moveActionLeft", 9f)
-                        && F(stop, "travelNeeded", 9f) <= F(stop, "moveActionLeft", 0f) + .05f,
-                        "the opponent placed so the approach needs 0.03 m more than the move action has left (inside the up-front tolerance)",
-                        "combat flyer boundary stop: an approach that would pass the move action's end stops there, nothing cast, the standard action kept, the reason given; another opponent in range on the same turn then gets one cast",
+                    CheckWhen(stop != null && B(stop, "placed") && Order(actor, stop) && F(stop, "travelNeeded", 0f) > F(stop, "moveActionLeft", 9f) + .01f,
+                        "the opponent placed so the approach needs 0.03 m more than the move action has left",
+                        "combat flyer boundary stop: an approach needing 0.03 m more than the move action has left is refused before any travel past the remainder, nothing cast, the standard action kept, the reason given; another opponent in range on the same turn then gets one cast",
                         // r2-4 (20261229T081453Z): the flyer's path ran about 10% longer than the straight line, so the remainder check
                         // ("not enough movement left") stopped it 0.24 m before the move action's end; either reason protects the
                         // standard action, and both name movement.

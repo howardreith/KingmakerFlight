@@ -444,7 +444,7 @@ namespace KingmakerFlight.Native
                 // standard action and, in turn-based combat, the move action's travel left).
                 UnitEntityData target = w.Command.TargetUnit;
                 bool inRange = target != null && new Vector2(target.Position.x - w.Unit.Position.x, target.Position.z - w.Unit.Position.z).magnitude
-                    <= w.Command.ApproachRadius + ApproachBudget.Tolerance;
+                    <= w.Command.ApproachRadius + .05f;
                 bool inSight = target == null || w.Unit.HasLOS(target);
                 bool movementLeft = !TurnBased.Controllers.CombatController.IsInTurnBasedCombat()
                     || Math.Max(0f, 3f - w.Unit.CombatState.Cooldown.MoveAction) * w.Unit.CurrentSpeedMps > .1f;
@@ -2620,7 +2620,9 @@ namespace KingmakerFlight.Native
                 // shown once per display time (Core RepeatNotice), the stop applies every time.
                 string text = unit.CharacterName + ": " + why + ".";
                 lastFloorStops.TryGetValue(unit.UniqueId, out KeyValuePair<string, float> last);
-                if (RepeatNotice.Show(last.Key, last.Value, text, Time.realtimeSinceStartup, FloorStopNoticeSeconds))
+                // Codex R2-F3: only while that same notice is still the one showing; after another message replaced it, a new
+                // order meeting the same stop is told again.
+                if (FlightInput.CurrentMessage != text || RepeatNotice.Show(last.Key, last.Value, text, Time.realtimeSinceStartup, FloorStopNoticeSeconds))
                 {
                     FlightInput.ShowMessage(text);
                     lastFloorStops[unit.UniqueId] = new KeyValuePair<string, float>(text, Time.realtimeSinceStartup);

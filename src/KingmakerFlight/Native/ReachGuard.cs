@@ -242,7 +242,7 @@ namespace KingmakerFlight.Native
         /// <summary>Player approaches refused because the move action could not afford them (see <see cref="ApproachBudget"/>).</summary>
         public static int SpentApproachesRefused { get; private set; }
 
-        /// <summary>Of those, the approaches stopped on the way as the move action ran out (Codex R1-F2).</summary>
+        /// <summary>Of those, the approaches stopped on the way (the path longer than the straight line; Codex R1-F2).</summary>
         public static int SpentApproachesStopped { get; private set; }
 
         // Sprint 19 (A2): on the acting airborne flyer's own turn, a player's attack or ability that acts with the standard action
@@ -267,12 +267,10 @@ namespace KingmakerFlight.Native
             if (!ReferenceEquals(executor.Commands.Standard, cmd)) return false;
             float travel = new Vector2(target.Position.x - executor.Position.x, target.Position.z - executor.Position.z).magnitude - cmd.ApproachRadius;
             float moveLeft = executor.IsMoveActionRestricted() ? 0f : Math.Max(0f, 3f - executor.CombatState.Cooldown.MoveAction) * executor.CurrentSpeedMps;
-            // Codex R1-F2: the next tick's travel (two frames of game time at the unit's speed, for a frame that runs long).
-            float nextStep = executor.CurrentSpeedMps * Time.deltaTime * 2f;
-            string refusal = ApproachBudget.Refusal(travel, moveLeft, nextStep, executor.HasStandardAction(), true);
+            string refusal = ApproachBudget.Refusal(travel, moveLeft, executor.HasStandardAction(), true);
             if (refusal == null) return false;
             SpentApproachesRefused++;
-            if (refusal.StartsWith("the move action ran out", StringComparison.Ordinal)) SpentApproachesStopped++;
+            if (cmd.Executor.View?.AgentASP?.IsReallyMoving == true) SpentApproachesStopped++;
             string what = cmd is UnitUseAbility use ? use.Spell?.Blueprint?.Name ?? "the ability" : "the attack";
             FlightApi.ReportApproachRefused(executor, target, RuntimeHelpers.GetHashCode(cmd), what, refusal);
             cmd.Interrupt();

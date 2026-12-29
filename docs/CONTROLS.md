@@ -334,16 +334,20 @@ out of the scene), the mod retries every frame until it completes.
 5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).
 
 An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used. When
-that happens Flight says so ("Acid Splash was not used: the approach ended out of reach or sight of the target"); the game
-itself says nothing. The game aims its approach where the target stood when you clicked: if the target moves away
-meanwhile, the approach still ends there, for a walking character too (lab cell `s19-combat-open`, the walker with Flight
-disabled). Click the target again to approach it where it now is; that second click casts once.
+that happens Flight says why: the target was out of range or out of sight when the approach ended, or no action was left
+(for example "Acid Splash was not used: the target was out of range when the approach ended."); the game itself says
+nothing. It adds "Click the target again" only when the character still has the action and the movement for it. In
+turn-based combat the game aims its approach where the target stood when you clicked, so a target that moves away
+meanwhile is not followed, for a walking character too (lab cell `s19-combat-open`); a second click with the action and
+movement left approaches it where it now is. In real time the lab's approaches followed a target that moved 1 m away
+and cast.
 
 In turn-based combat, once a flying character's move action is spent the game would let an approach use the standard action's
-movement and then leave nothing to cast or attack with. Flight refuses such an order before the character moves and says
-what it needs ("Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft
-left before the standard action)"). The standard action is kept: a target already in range can still be attacked or
-cast at on that turn. A walking character is left to the game, which spends the action on the approach.
+movement and then leave nothing to cast or attack with. Flight refuses such an order before the character moves, or stops it
+on the way if its path proves longer than the straight line, and says what it needs ("Acid Splash was not used: not enough
+movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)"). The standard action
+is kept: a target already in range can still be attacked or cast at on that turn. An approach the move action can afford
+runs as before. A walking character is left to the game, which spends the action on the approach.
 
 A takeoff or height change you ordered keeps going when, in real-time combat, the party AI gives the character an attack
 of its own; your own commands and the game's Stop still end it. A takeoff stopped before the lowest hover lands the
