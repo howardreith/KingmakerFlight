@@ -123,11 +123,12 @@ namespace KingmakerFlight.Tests
 
         public static void PairedCellsNeedMatchedGeometry()
         {
-            Assert.True(CombatRules.MatchedGeometry(30, 30, 13.144f, 13.144f, true, true), "same bearing and distance, both in sight");
-            Assert.True(!CombatRules.MatchedGeometry(60, 30, 13.144f, 13.144f, true, true), "a changed bearing");
-            Assert.True(!CombatRules.MatchedGeometry(30, 30, 12.144f, 13.144f, true, true), "a changed distance");
-            Assert.True(!CombatRules.MatchedGeometry(30, 30, 13.144f, 13.144f, false, true), "an obstructed route");
-            Assert.True(!CombatRules.MatchedGeometry(null, 30, 13.144f, 13.144f, true, true), "not placed");
+            Assert.True(CombatRules.MatchedGeometry(30, 30, 13.144f, 13.144f, true, true, .9f, .9f), "same bearing and distance, both in sight");
+            Assert.True(CombatRules.MatchedGeometry(60, 30, 13.144f, 13.144f, false, false, .2f, .3f), "another bearing, both lines level, the same (stale) placement sight");
+            Assert.True(!CombatRules.MatchedGeometry(60, 30, 13.144f, 13.144f, true, true, .8f, .3f), "a changed bearing over a slope");
+            Assert.True(!CombatRules.MatchedGeometry(30, 30, 12.144f, 13.144f, true, true, .2f, .2f), "a changed distance");
+            Assert.True(!CombatRules.MatchedGeometry(30, 30, 13.144f, 13.144f, false, true, .2f, .2f), "an obstructed route against a clear one");
+            Assert.True(!CombatRules.MatchedGeometry(null, 30, 13.144f, 13.144f, true, true, .2f, .2f), "not placed");
         }
 
         public static void TheMovingVerdictNeedsARealShiftAndARealReorder()
@@ -163,6 +164,14 @@ namespace KingmakerFlight.Tests
             Assert.True(CombatRules.HeightRefusalTold(null, null), "next-1: the game's prediction issued no command");
             Assert.True(CombatRules.HeightRefusalTold("UnitAttack|-|e1", "A: attack refused, target is beyond vertical reach (height difference 5 m counts as 2.5 m; reach 2.3 m)."), "issued and refused with the reason");
             Assert.True(!CombatRules.HeightRefusalTold("UnitAttack|-|e1", null), "issued and silently dropped");
+        }
+
+        public static void ADirectOrderAfterAStepIsChargedOrExplained()
+        {
+            Assert.True(CombatRules.DirectOrderExplained(.5f, 1.5f, 4.6f, 3.6f, false), "climbed 1 m and charged");
+            Assert.True(CombatRules.DirectOrderExplained(.5f, .5f, 4.6f, 4.6f, true), "refused with a reason");
+            Assert.True(!CombatRules.DirectOrderExplained(.5f, .5f, 4.6f, 4.6f, false), "silently dropped");
+            Assert.True(!CombatRules.DirectOrderExplained(.5f, 1.5f, 4.6f, 4.6f, true), "climbed free of charge");
         }
 
         public static void PauseAndGroundedComparisons()

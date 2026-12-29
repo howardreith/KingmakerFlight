@@ -93,11 +93,16 @@ namespace KingmakerFlight.RuntimeHarness
             && actedAfterResume && castsWhilePaused == 0;
 
         /// <summary>
-        /// Codex R1-F4: two actors' cells are comparable only on the same geometry: the opponent placed on the bearing the first
-        /// actor's placement chose, at the same distance, in sight for both.
+        /// Codex R1-F4: two actors' cells are comparable only on equivalent geometry: the opponent at the same distance, the same
+        /// placement sight for both (an obstructed route never matches a clear one), and either the bearing the first actor's
+        /// placement chose or, where the actor's own position made that bearing leave the walkable ground (r2-2, 20261229T070328Z:
+        /// the flyer had drifted 7 m during the earlier cells), another bearing whose line is as level (ground span 0.5 m or less
+        /// for both).
         /// </summary>
-        public static bool MatchedGeometry(int? bearing, int? firstBearing, float placedFor, float firstPlacedFor, bool sight, bool firstSight) =>
-            bearing.HasValue && firstBearing.HasValue && bearing.Value == firstBearing.Value && Math.Abs(placedFor - firstPlacedFor) < .01f && sight && firstSight;
+        public static bool MatchedGeometry(int? bearing, int? firstBearing, float placedFor, float firstPlacedFor, bool sight, bool firstSight,
+            float lineSpan, float firstLineSpan) =>
+            bearing.HasValue && firstBearing.HasValue && Math.Abs(placedFor - firstPlacedFor) < .01f && sight == firstSight
+            && (bearing.Value == firstBearing.Value || (lineSpan <= .5f && firstLineSpan <= .5f));
 
         /// <summary>
         /// Codex R1-F7: the moving enemy. The target really moved (at least 0.9 m); never more than one cast per order; either the
@@ -121,6 +126,17 @@ namespace KingmakerFlight.RuntimeHarness
             bool nextSight, bool nextStandardBefore, float nextMoved, int nextIntended) =>
             !string.IsNullOrEmpty(refusalTurn) && refusalTurn == nextTurn && firstTargetId != nextTargetId && nextPointer && nextInRange && nextSight
             && nextStandardBefore && nextMoved < .1f && nextIntended == 1;
+
+        /// <summary>
+        /// A direct height order is accounted for: it changed the height (more than 0.05 m) and was charged (the move action's
+        /// travel fell), or it changed nothing and the player was told why (a new message). A change with no charge, or nothing
+        /// with no word, fails.
+        /// </summary>
+        public static bool DirectOrderExplained(float? heightBefore, float? heightAfter, float moveLeftBefore, float moveLeftAfter, bool messageNew)
+        {
+            bool changed = heightBefore.HasValue != heightAfter.HasValue || (heightBefore.HasValue && Math.Abs(heightAfter.Value - heightBefore.Value) > .05f);
+            return changed ? moveLeftAfter < moveLeftBefore - .01f : messageNew;
+        }
 
         /// <summary>A target already in range: one cast of the intended ability at it, no walk or flight first.</summary>
         public static bool InRangeCast(bool ownTurn, bool inRange, int intended, float moved) =>

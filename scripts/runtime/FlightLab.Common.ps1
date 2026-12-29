@@ -6685,7 +6685,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'combat site:' = 1; 'next setup:' = 1; 'next no interruption:' = 1
         'next walker off two moves:' = 1; 'next walker off stop:' = 1; 'next walker off turn after failure:' = 1; 'next walker off death:' = 1; 'next walker off five-foot step:' = 1
-        'next flyer two moves:' = 1; 'next flyer stop:' = 1; 'next flyer turn after failure:' = 1; 'next flyer death:' = 1; 'next flyer five-foot step:' = 1
+        'next flyer two moves:' = 1; 'next flyer stop:' = 1; 'next flyer turn after failure:' = 1; 'next flyer death:' = 1; 'next flyer five-foot step:' = 1; 'next flyer direct after step:' = 1
     }
     # Sprint 19 (A4): height and reach, the enemies' AI with the flyer and then the whole party airborne, and landing.
     's19-height-open' = [ordered]@{

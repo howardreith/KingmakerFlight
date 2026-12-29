@@ -373,10 +373,12 @@ namespace KingmakerFlight.RuntimeHarness
             row["placement"] = tries;
             row["placedFor"] = metres;
             bool fixedBearing = cellKey != null && combatBearings.ContainsKey(cellKey);
+            // The first actor's bearing first; where the actor's own position takes it off the walkable ground, the others in turn
+            // (comparable only when both lines are level: CombatRules.MatchedGeometry).
+            int first = fixedBearing ? combatBearings[cellKey] : 0;
             for (int k = 0; k < 12; k++)
             {
-                int bearing = fixedBearing ? combatBearings[cellKey] : k * 30;
-                if (fixedBearing && k > 0) break;
+                int bearing = (first + k * 30) % 360;
                 Vector3 p = GroundOf(a) + Quaternion.Euler(0f, bearing, 0f) * right * metres;
                 if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) p = floor.point;
                 Vector3 node = ObstacleAnalyzer.GetNearestNode(p).clampedPosition;
@@ -396,7 +398,14 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!seen) continue;
                 row["placed"] = true;
                 row["bearing"] = bearing;
-                row["bearingMatched"] = fixedBearing;
+                row["bearingMatched"] = fixedBearing && bearing == first;
+                float lo = float.MaxValue, hi = float.MinValue;
+                for (float f = 0f; f <= 1f; f += .1f)
+                {
+                    Vector3 q = Vector3.Lerp(GroundOf(a), node, f);
+                    if (Physics.Raycast(q + Vector3.up * 3f, Vector3.down, out RaycastHit g, 6f, NativeProbe.GroundMask)) { lo = Math.Min(lo, g.point.y); hi = Math.Max(hi, g.point.y); }
+                }
+                row["lineSpan"] = hi >= lo ? hi - lo : 99f;
                 row["actorAt"] = new JArray(Math.Round(a.Position.x, 2), Math.Round(a.Position.z, 2));
                 row["targetAt"] = new JArray(Math.Round(node.x, 2), Math.Round(node.z, 2));
                 row["placedSight"] = a.HasLOS(target);
@@ -416,6 +425,12 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator CombatCell(UnitEntityData a, UnitEntityData target, CastCounter counter, AttackCounter swings, JObject row,
             Action midway = null, bool pauseMidway = false)
         {
+            // r2-2 (20261229T070328Z): a cell whose placement failed ran on the opponent's earlier position; it is skipped.
+            if (row["placed"] != null && (bool?)row["placed"] != true)
+            {
+                row["skipped"] = "the opponent was not placed";
+                yield break;
+            }
             TurnController turn = combatRealTime ? null : CurrentTurn;
             row["ownTurn"] = combatRealTime ? Game.Instance.Player.IsInCombat : turn?.Unit == a;
             row["turn"] = turn == null ? null : turn.Unit?.CharacterName + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(turn);
@@ -666,8 +681,9 @@ namespace KingmakerFlight.RuntimeHarness
             float? Expected(string actor) => actor == "flyer" ? .5f : (float?)null;
             bool Order(string actor, JObject c) => c != null && CombatRules.PlayerOrderShown(S(c, "inputKind") == "player's click through the game's pointer", B(c, "flightActive"),
                 actor != "walker off", B(c, "airborne"), actor == "flyer", S(c, "issuedStandard"), S(c, "defaultAbility"), S(c, "targetId"));
-            bool Geometry(string actor, JObject c, JObject first) => actor == "walker off" ? c != null && B(c, "placed") && B(c, "placedSight")
-                : c != null && first != null && CombatRules.MatchedGeometry(N(c, "bearing"), N(first, "bearing"), F(c, "placedFor", 0f), F(first, "placedFor", -1f), B(c, "placedSight"), B(first, "placedSight"));
+            bool Geometry(string actor, JObject c, JObject first) => actor == "walker off" ? c != null && B(c, "placed")
+                : c != null && first != null && CombatRules.MatchedGeometry(N(c, "bearing"), N(first, "bearing"), F(c, "placedFor", 0f), F(first, "placedFor", -1f), B(c, "placedSight"), B(first, "placedSight"),
+                    F(c, "lineSpan", 99f), F(first, "lineSpan", 99f));
             bool Legal(string actor, JObject c) => CombatRules.ExecutionLegal(I(c, "casts"), I(c, "castAttempts"), I(c, "intendedCasts"), (float?)c?["distanceAtAct"],
                 F(c, "approachRadius", 0f), B(c, "sightAtAct"), (float?)c?["minHeight"], (float?)c?["maxHeight"], Expected(actor), c?["actedAfterResume"] == null || B(c, "actedAfterResume"),
                 Math.Max(0, I(c, "castsWhilePaused")));

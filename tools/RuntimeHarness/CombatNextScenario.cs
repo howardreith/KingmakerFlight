@@ -135,6 +135,31 @@ namespace KingmakerFlight.RuntimeHarness
             var step = new JObject();
             cells["five-foot step"] = step;
             if (CurrentTurn?.Unit == a) yield return FiveFootStepThenAttack(a, fight.Second, CurrentTurn, fight.Counter, fight.Swings, step, right, range);
+
+            // 6 · Codex R1-F11: after the five-foot step, a direct order (Page Up through the game window's key messages, the
+            // default controls' height key): the game allows no other movement after the step, so a climb must either be charged
+            // as movement or refused with the reason, never silently dropped. The flyer only (the walker has no height order).
+            if (product.Active && product.OwnedAltitude(a).HasValue && CurrentTurn?.Unit == a)
+            {
+                var direct = new JObject();
+                step["directAfterStep"] = direct;
+                direct["heightBefore"] = product.OwnedAltitude(a);
+                direct["moveActionLeftBefore"] = MoveActionLeft(a);
+                direct["standardBefore"] = a.HasStandardAction();
+                direct["stepModeBefore"] = CurrentTurn.EnabledFiveFootStep;
+                string before = product.PlayerMessage;
+                float h0 = product.OwnedAltitude(a) ?? 0f;
+                var keyStep = new KeyStepResult();
+                yield return KeyStep(NativeKeyboard.PageUp, "PageUp", KeyWait, () => Math.Abs((product.OwnedAltitude(a) ?? h0) - h0) > .05f, direct, keyStep);
+                yield return Seconds(1f);
+                direct["delivered"] = keyStep.EventsPosted > 0;
+                direct["handled"] = keyStep.Handled;
+                direct["heightAfter"] = product.OwnedAltitude(a);
+                direct["moveActionLeftAfter"] = MoveActionLeft(a);
+                direct["standardAfter"] = a.HasStandardAction();
+                direct["message"] = product.PlayerMessage;
+                direct["messageNew"] = !string.IsNullOrEmpty(product.PlayerMessage) && product.PlayerMessage != before;
+            }
         }
 
         // A player's ground order through the game's pointer `metres` along `dir` (test setup: the point, not the click),
@@ -198,6 +223,14 @@ namespace KingmakerFlight.RuntimeHarness
                 CheckWhen(step != null && B(step, "stepTaken") && B(step, "inReach"), "the game's five-foot step taken and the enemy in reach",
                     "next " + actor + " five-foot step: after the game's five-foot step a click on an enemy in range casts once with no approach",
                     () => I(step, "intendedCasts") == 1 && F(step, "moved", 9f) < .3f, step);
+                if (actor == "flyer")
+                {
+                    JObject direct = step?["directAfterStep"] as JObject;
+                    CheckWhen(direct != null && B(direct, "delivered"), "Page Up delivered to the game window after the flyer's five-foot step",
+                        "next flyer direct after step: a direct height order after the five-foot step is either carried out and charged as movement or refused with the reason, never silently dropped",
+                        () => CombatRules.DirectOrderExplained((float?)direct["heightBefore"], (float?)direct["heightAfter"], F(direct, "moveActionLeftBefore", 0f),
+                            F(direct, "moveActionLeftAfter", 0f), B(direct, "messageNew")), direct);
+                }
             }
         }
 
@@ -253,6 +286,7 @@ namespace KingmakerFlight.RuntimeHarness
             var allyWings = GrantWingsAbility(b, DiagnoseWings[0][2], "B");
             if (allyWings != null && !allyWings.IsOn) allyWings.IsOn = true;
             TurnController allyTurn = null;
+            cells["allyBeforeTakeoff"] = new JObject { ["inCombat"] = b.IsInCombat, ["dead"] = b.Descriptor.State.IsDead, ["canAct"] = b.IsAbleToAct(), ["turn"] = CurrentTurn?.Unit?.CharacterName };
             yield return FlyerTurn(b, CurrentTurn, t => allyTurn = t);
             cells["allyTakeoff"] = allyTurn?.Unit == b ? Outcome(b, "ascend")?.Text : "the ally's turn did not come";
             yield return Seconds(2f);
@@ -309,10 +343,15 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator EnemyRound(UnitEntityData a, UnitEntityData b, UnitEntityData[] enemies, AttackRollLog attacks, JArray rows, Action<TurnController> found)
         {
             var pending = new HashSet<UnitEntityData>(enemies.Where(e => e != null && !e.Descriptor.State.IsDead));
-            for (int guard = 0; guard < 12 && pending.Count > 0; guard++)
+            // r2-2 (20261229T072731Z): one enemy acted per round and the ally's turn never came; every turn passed is recorded.
+            var order = new JArray();
+            rows.Add(new JObject { ["turnOrder"] = order, ["enemies"] = new JArray(enemies.Where(e => e != null).Select(e => (object)(e.CharacterName + "#" + e.UniqueId.Substring(0, 8)
+                + (e.IsInCombat ? "" : " (not in combat)") + (e.Descriptor.State.IsDead ? " (dead)" : ""))).ToArray()) });
+            for (int guard = 0; guard < 16 && pending.Count > 0; guard++)
             {
                 TurnController current = CurrentTurn;
                 if (current == null) { yield return Seconds(.5f); continue; }
+                order.Add(current.Unit?.CharacterName + "#" + current.Unit?.UniqueId.Substring(0, 8));
                 if (!pending.Contains(current.Unit))
                 {
                     yield return EndTurn(current);
@@ -365,13 +404,13 @@ namespace KingmakerFlight.RuntimeHarness
                 () => I(high, "attacks") == 0 && F(high, "moved", 9f) < .1f && B(high, "standardAfter")
                     && CombatRules.HeightRefusalTold((string)high["issuedStandard"], (string)high["message"]), high);
             JArray r1 = cells["enemyTurnsFlyerHigh"] as JArray, r2 = cells["enemyTurnsPartyHigh"] as JArray;
-            CheckWhen(r1 != null && r1.Count > 0, "an enemy turn under its own AI with the flyer at 5 m",
+            CheckWhen(r1 != null && r1.Count(t => t["unit"] != null) >= 2, "both enemies' turns (melee and ranged) under their own AI with the flyer at 5 m",
                 "height enemy turns: with the flyer at 5 m every enemy turn under its own AI ends by itself within 25 s",
-                () => r1.All(t => (bool?)t["endedByItself"] == true), new JObject { ["turns"] = r1 });
-            CheckWhen(r2 != null && r2.Count > 0 && Math.Abs(F(cells, "allyHeight", -1f) - 5f) < .05f && Math.Abs(F(cells, "flyerHeightWithAlly", -1f) - 5f) < .05f,
-                "an enemy turn under its own AI with the whole party at 5 m",
+                () => r1.Where(t => t["unit"] != null).All(t => (bool?)t["endedByItself"] == true), new JObject { ["turns"] = r1 });
+            CheckWhen(r2 != null && r2.Count(t => t["unit"] != null) >= 2 && Math.Abs(F(cells, "allyHeight", -1f) - 5f) < .05f && Math.Abs(F(cells, "flyerHeightWithAlly", -1f) - 5f) < .05f,
+                "both enemies' turns (melee and ranged) under their own AI with the whole party at 5 m",
                 "height party airborne: with the whole party at 5 m every enemy turn under its own AI ends by itself within 25 s",
-                () => r2.All(t => (bool?)t["endedByItself"] == true), new JObject { ["turns"] = r2 });
+                () => r2.Where(t => t["unit"] != null).All(t => (bool?)t["endedByItself"] == true), new JObject { ["turns"] = r2 });
             CheckWhen(landed != null && B(cells, "landed") && B(landed, "placed"), "the flyer landed on its own turn",
                 "height landing: after a landing on its own turn the flyer's weapon attacks the melee enemy beside it on the next",
                 () => I(landed, "attacks") >= 1, landed);
