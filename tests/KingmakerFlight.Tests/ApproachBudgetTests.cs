@@ -19,7 +19,7 @@ namespace KingmakerFlight.Tests
             Assert.True(stop == "the move action ran out 0.1 ft short of range (going on would take the standard action)", "the same approach once the remainder is gone: " + stop);
             Assert.True(ApproachBudget.Refusal(.6f, .05f, .07f, true, true) != null, "a bent path: the straight estimate passed, the remainder is gone first");
             Assert.True(ApproachBudget.Refusal(.005f, 0f, .03f, true, true) == null, "reached within the engine's rounding: it acts");
-            Assert.True(ApproachBudget.Refusal(.5f, .4f, .07f, true, true) == null, "the next tick cannot pass the remainder yet");
+            Assert.True(ApproachBudget.Refusal(.42f, .4f, .07f, true, true) == null, "inside the tolerance and the next tick cannot pass the remainder yet");
         }
 
         public static void AnAffordableApproachAndEveryOtherCaseRunAsTheEngineDecides()
