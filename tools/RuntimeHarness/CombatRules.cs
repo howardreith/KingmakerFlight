@@ -1,0 +1,86 @@
+using System;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 19 (A1, A2): the verdicts of the combat reliability cells, without game types, so each can be driven offline.
+    /// Every cell is judged on readings taken on the acting unit's own turn, from a player's click on the target; a walker
+    /// with Flight disabled on the same unit, site and placement is the counterfactual an airborne result is compared with.
+    /// </summary>
+    public static class CombatRules
+    {
+        /// <summary>Horizontal clearance (m) the combat site keeps from every active script zone of the area.</summary>
+        public const float SiteClearance = 20f;
+
+        /// <summary>
+        /// The combat site: an open, level footprint whose centre is at least <see cref="SiteClearance"/> from every active
+        /// script zone (a quest, conversation or cutscene trigger), with no party member inside one.
+        /// </summary>
+        public static bool SiteClear(float zoneClearance, bool footprintQualified, int partyInsideZones) =>
+            footprintQualified && zoneClearance >= SiteClearance && partyInsideZones == 0;
+
+        /// <summary>No game cutscene lock, script zone entry or interruption from outside the cell during it.</summary>
+        public static bool Uninterrupted(int cutsceneLocks, int zoneEntries) => cutsceneLocks == 0 && zoneEntries == 0;
+
+        /// <summary>A target already in range: one cast of the intended ability at it, no walk or flight first.</summary>
+        public static bool InRangeCast(bool ownTurn, bool inRange, int intended, float moved) =>
+            ownTurn && inRange && intended == 1 && moved < .3f;
+
+        /// <summary>
+        /// A target out of range: an approach of more than a metre to legal range (0.25 m tolerance) and one cast of the
+        /// intended ability; a flyer keeps its height (0.02 m), a walker stays on the ground.
+        /// </summary>
+        public static bool ApproachCast(bool ownTurn, bool startedOutOfRange, int intended, float moved, float finalDistance, float radius,
+            float? heightBefore, float? heightAfter) =>
+            ownTurn && startedOutOfRange && intended == 1 && moved > 1f && finalDistance <= radius + .25f && SameHeight(heightBefore, heightAfter);
+
+        /// <summary>Both grounded, or both airborne within 0.02 m.</summary>
+        public static bool SameHeight(float? before, float? after) =>
+            before.HasValue ? after.HasValue && Math.Abs(before.Value - after.Value) < .02f : !after.HasValue;
+
+        /// <summary>
+        /// The moving enemy, judged against the walker with Flight disabled: never more than one cast per player order; either
+        /// the order casts, or the walker's own order did not cast either and the player is told once why (a new message),
+        /// and the immediate re-order does at least as well as the walker's re-order.
+        /// </summary>
+        public static bool MovingMatchesOrExplains(int walkerIntended, int walkerReorderIntended, int intended, bool messageNew, int reorderIntended) =>
+            intended <= 1 && reorderIntended <= 1
+            && (intended == 1 || (walkerIntended == 0 && messageNew && reorderIntended >= walkerReorderIntended));
+
+        /// <summary>
+        /// The moving cell was reached: the enemy was moved after at least 0.3 m of approach, on the acting unit's own turn.
+        /// </summary>
+        public static bool MovingShown(bool ownTurn, float? movedAtShift) => ownTurn && movedAtShift.HasValue && movedAtShift.Value >= .3f;
+
+        /// <summary>
+        /// The spent cell was reached: the turn's move action spent through play (under 0.1 m of it left; any further travel
+        /// would take the standard action, as the game's own two-move rule counts it), the standard action still held, on the
+        /// same turn the click is made in.
+        /// </summary>
+        public static bool SpentShown(bool sameTurn, float moveActionLeft, bool standardBefore) =>
+            sameTurn && moveActionLeft < .1f && standardBefore;
+
+        /// <summary>
+        /// The spent cell: an out-of-range click makes no approach (under 0.1 m), no cast and no resource loss (the standard
+        /// action kept, the turn's remaining time unchanged), tells the player why (a new message), and a target in range on the same turn
+        /// then gets one cast.
+        /// </summary>
+        public static bool SpentRefusal(int intended, float moved, bool standardAfter, float movementBefore, float movementAfter, bool messageNew,
+            int nextIntended) =>
+            intended == 0 && moved < .1f && standardAfter && Math.Abs(movementAfter - movementBefore) < .05f && messageNew && nextIntended == 1;
+
+        /// <summary>
+        /// Real time with pause: the game paused during the approach for two real seconds holds the unit (under 0.05 m moved,
+        /// the pause still on), and the approach then goes on to one cast.
+        /// </summary>
+        public static bool PauseHeld(bool pausedThroughout, float movedWhilePaused, int intended) =>
+            pausedThroughout && movedWhilePaused < .05f && intended == 1;
+
+        /// <summary>
+        /// A grounded unit with Flight active against the same unit with Flight disabled: the same number of intended casts,
+        /// and travel within half a metre.
+        /// </summary>
+        public static bool GroundedMatches(int walkerIntended, float walkerMoved, int intended, float moved) =>
+            intended == walkerIntended && Math.Abs(moved - walkerMoved) < .5f;
+    }
+}

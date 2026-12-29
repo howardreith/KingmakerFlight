@@ -6638,6 +6638,35 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'walk owner setup:' = 1
     }
+    # Sprint 19 (A1, A2): one fight clear of the area's script zones, default controls, the same unit as a walker with Flight
+    # disabled, a walker with Flight active and a flyer (Wings, or the Fly spell in the -spell variant), from a player's click.
+    's19-combat-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'combat setup:' = 1; 'combat no interruption:' = 1
+        'combat walker off in range:' = 1; 'combat walker off approach:' = 1; 'combat walker off spent:' = 1
+        'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1; 'combat walker on spent:' = 1
+        'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1; 'combat flyer spent:' = 1
+    }
+    's19-combat-spell-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'combat setup:' = 1; 'combat no interruption:' = 1
+        'combat walker off in range:' = 1; 'combat walker off approach:' = 1; 'combat walker off spent:' = 1
+        'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1; 'combat walker on spent:' = 1
+        'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1; 'combat flyer spent:' = 1
+    }
+    's19-combat-rt-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'combat setup:' = 1; 'combat no interruption:' = 1
+        'combat walker off in range:' = 1; 'combat walker off approach:' = 1
+        'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1
+        'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1
+    }
     's18-climb-checks-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -7864,7 +7893,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

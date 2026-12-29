@@ -1,0 +1,593 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UI.SettingsUI;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Kingmaker.View.MapObjects.SriptZones;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 19 (A1, A2), `s19-combat-open`, `s19-combat-spell-open` and `s19-combat-rt-open`: one repeatable fight on a site
+    /// kept clear of the area's script zones (the S17 attack cells were stopped by the camp's dialogue trigger), with the
+    /// default controls (pilot and destination controls off). One unit plays three matched actors in turn: a walker with
+    /// Flight disabled, the same walker with Flight active, and the flyer at 0.5 m (Wings, or a wingless Fly recipient in the
+    /// spell variant). Each actor gets the same cells from a player's click through the game's pointer on an enemy, with
+    /// Acid Splash as the default ability: in range, out of range (an approach, paused for two seconds in real time), the enemy
+    /// moved 1 m farther after 0.3 m of approach (with an immediate re-order), and in turn-based combat the turn's move action
+    /// spent through play before an out-of-range click and then an in-range one. Every cell records the chain from the click:
+    /// the default ability, the issued commands and their callers, interruptions and their owners, range and sight, and the
+    /// cast or the reason.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private bool combatRealTime;
+
+        // The script zones entered during the run (any unit), the owner of a scripted interruption.
+        private sealed class ZoneWatch : IScriptZoneHandler
+        {
+            public readonly List<string> Rows = new List<string>();
+
+            public void OnUnitEnteredScriptZone(UnitEntityData unit, ScriptZone zone)
+            {
+                if (Rows.Count < 60) Rows.Add(Time.frameCount + " " + unit?.CharacterName + " entered " + zone?.name);
+            }
+
+            public void OnUnitExitedScriptZone(UnitEntityData unit, ScriptZone zone) { }
+        }
+
+        private readonly ZoneWatch zoneWatch = new ZoneWatch();
+
+        private IEnumerator CombatReliability(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject
+            {
+                ["input"] = "a player's click through the game's pointer on an enemy (the handler click only where the pointer finds no unit, labelled)",
+                ["mode"] = combatRealTime ? "real time with pause" : "turn-based",
+                ["controls"] = "pilot off, destination controls off (the defaults)",
+            };
+            stages.Add(new JObject { ["label"] = "combat19", ["record"] = record });
+            bool initialDestinations = product.DestinationControls, initialPilot = product.PilotEnabled;
+            record["controlsFound"] = new JObject { ["pilot"] = initialPilot, ["destinations"] = initialDestinations };
+            var counter = new CastCounter { Caster = a };
+            var swings = new AttackCounter { Attacker = a };
+            EventBus.Subscribe(counter);
+            EventBus.Subscribe(swings);
+            EventBus.Subscribe(zoneWatch);
+            record["probeInstalled"] = FormationProbe.Install(harmony);
+            FormationProbe.Events.Clear();
+            FormationProbe.Runs.Clear();
+            FormationProbe.Watched = new[] { a, b };
+            SettingsEntityBool turnBased = SettingsRoot.Instance.EnableTurnBasedMode;
+            bool turnBasedFound = turnBased.CurrentValue;
+            var autoEnd = SettingsRoot.Instance.AutoEndTurn;
+            bool autoEndBefore = autoEnd.CurrentValue;
+            autoEnd.CurrentValue = false;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("auto end turn", () => autoEnd.CurrentValue = autoEndBefore));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("combat19", () =>
+            {
+                EventBus.Unsubscribe(counter);
+                EventBus.Unsubscribe(swings);
+                EventBus.Unsubscribe(zoneWatch);
+                FormationProbe.Uninstall(harmony);
+                Game.Instance.IsPaused = false;
+                if (!product.Active) product.SetEnabled(true);
+                LandIfHeld(a, b);
+                product.SetPilot(initialPilot);
+                product.SetDestinationControls(initialDestinations);
+                if (combatRealTime) turnBased.CurrentValue = turnBasedFound;
+                try { a.AutoUseAbility = null; Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { }
+            }));
+            if (combatRealTime && turnBasedFound) turnBased.CurrentValue = false;
+
+            bool siteClear = false;
+            yield return CombatSite(a, b, record, ok => siteClear = ok);
+            if (!siteClear) yield break;
+
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r);
+            if (!sourced) { Check("combat setup: the flight source", false, record); yield break; }
+            var acid = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(AcidSplashGuid);
+            var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
+            if (fact != null) a.AutoUseAbility = fact.Data;
+            product.SetPilot(false);
+            product.SetDestinationControls(false);
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            Focus(a);
+            yield return Seconds(.5f);
+            Vector3 home = GroundOf(a);
+            Vector3 forward = AwayFromCamera(a);
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            if (!combatRealTime) EnableTurnBased();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
+            UnitEntityData second = SpawnEnemy(MeleeEnemyName, home + right * 9f + forward * 3f);
+            if (enemy == null || second == null) { Check("combat setup: native opponents", false, record); yield break; }
+            foreach (var foe in new[] { enemy, second })
+            {
+                foe.IsBrainActive = false;
+                RaiseHitPoints(foe);
+                StartCombat(foe, a);
+            }
+            RaiseHitPoints(a);
+            RaiseHitPoints(b);
+            TurnController turn = null;
+            if (!combatRealTime)
+            {
+                var wait = new JArray();
+                record["combat"] = wait;
+                yield return WaitForTurnBased(45f, wait);
+                for (int round = 0; round < 4 && turn?.Unit != a; round++)
+                    yield return FlyerTurn(a, turn, found => turn = found);
+            }
+            else
+            {
+                yield return SecondsRealtime(2f);
+                record["autoPaused"] = Game.Instance.IsPaused;
+                Game.Instance.IsPaused = false;
+                yield return Seconds(1f);
+            }
+            Select(a);
+            yield return Seconds(.5f);
+            float range = fact == null ? 0f : fact.Data.GetApproachDistance(enemy);
+            record["approachRadius"] = range;
+            var setup = new JObject
+            {
+                ["inCombat"] = Game.Instance.Player.IsInCombat, ["turnBased"] = TurnBasedReady(), ["turnUnit"] = turn?.Unit?.CharacterName,
+                ["initiative"] = turn == null ? (float?)null : a.CombatState.Initiative, ["hostile"] = enemy.IsPlayersEnemy && second.IsPlayersEnemy,
+                ["defaultAbility"] = a.AutoUseAbility?.Blueprint?.name, ["available"] = fact?.Data.IsAvailableForCast,
+                ["movement"] = turn == null ? (float?)null : turn.GetRemainingTime() * a.CurrentSpeedMps, ["standard"] = a.HasStandardAction(),
+                ["secondAlive"] = !second.Descriptor.State.IsDead, ["flightActive"] = product.Active, ["grounded"] = !product.OwnedAltitude(a).HasValue,
+            };
+            record["setup"] = setup;
+            bool ready = fact != null && a.AutoUseAbility?.Blueprint == acid && enemy.IsPlayersEnemy && second.IsPlayersEnemy && Game.Instance.Player.IsInCombat
+                && (combatRealTime ? !TurnBasedReady() : TurnBasedReady() && turn?.Unit == a && turn.GetRemainingTime() * a.CurrentSpeedMps > 8f)
+                && a.HasStandardAction() && product.Active && !product.OwnedAltitude(a).HasValue;
+            Check("combat setup: the unit's own " + (combatRealTime ? "real-time fight" : "turn") + " with Acid Splash as its default ability, two hostile opponents, its movement and standard action, grounded with Flight active",
+                ready, setup);
+            if (!ready) yield break;
+
+            var rows = new JObject();
+            record["actors"] = rows;
+            // The three matched actors in turn: the same unit, site, opponents and placements.
+            foreach (string actor in new[] { "walker off", "walker on", "flyer" })
+            {
+                var cells = new JObject();
+                rows[actor] = cells;
+                if (actor == "walker off")
+                {
+                    activationChange.Record(product.Active, false);
+                    product.SetEnabled(false);
+                    yield return Seconds(1f);
+                }
+                else if (actor == "walker on")
+                {
+                    yield return CombatNext(a, turn, t => turn = t);
+                    product.SetEnabled(activationChange.Before);
+                    if (product.Active == activationChange.Before) activationChange.Settled();
+                    yield return Seconds(1f);
+                }
+                else
+                {
+                    // The takeoff spends movement only: the in-range cell (no travel) follows on the same turn.
+                    yield return CombatNext(a, turn, t => turn = t);
+                    cells["takeoff"] = Outcome(a, "ascend")?.Text;
+                    yield return Seconds(2f);
+                    cells["height"] = product.OwnedAltitude(a);
+                    if (!product.OwnedAltitude(a).HasValue) { Check("combat flyer setup: airborne at 0.5 m", false, cells); break; }
+                }
+                cells["flightActive"] = product.Active;
+                yield return CombatActorCells(a, enemy, second, right, range, counter, swings, cells, t => turn = t, turn);
+                if (!combatRealTime) turn = CurrentTurn?.Unit == a ? CurrentTurn : turn;
+            }
+
+            CombatVerdicts(rows, range);
+            var interruptions = new JObject
+            {
+                ["cutsceneLocks"] = new JArray(rows.Descendants().OfType<JProperty>().Where(p => p.Name == "cutsceneLocks").SelectMany(p => p.Value.Values<string>()).Cast<object>().ToArray()),
+                ["zoneEntries"] = new JArray(zoneWatch.Rows.Cast<object>().ToArray()),
+            };
+            record["interruptions"] = interruptions;
+            Check("combat no interruption: no cutscene lock and no script zone entered during any cell",
+                CombatRules.Uninterrupted(((JArray)interruptions["cutsceneLocks"]).Count, zoneWatch.Rows.Count), interruptions);
+            evidence.WriteJson("combat19", record);
+        }
+
+        // The cells of one actor, each from a fresh turn in turn-based combat (the standard action of the last one spent).
+        private IEnumerator CombatActorCells(UnitEntityData a, UnitEntityData enemy, UnitEntityData second, Vector3 right, float range, CastCounter counter,
+            AttackCounter swings, JObject cells, Action<TurnController> turnFound, TurnController turn)
+        {
+            // 1 · In range: one cast, no travel.
+            var inRange = new JObject();
+            cells["in range"] = inRange;
+            yield return CombatPlace(a, enemy, Math.Max(1.5f, range - 1.5f), right, inRange);
+            yield return CombatCell(a, enemy, counter, swings, inRange);
+
+            // 2 · Three metres beyond range: an approach to legal range, one cast (paused for two seconds midway in real time).
+            yield return CombatNext(a, turn, t => { turn = t; turnFound(t); });
+            var approach = new JObject();
+            cells["approach"] = approach;
+            yield return CombatPlace(a, enemy, range + 3f, right, approach);
+            yield return CombatCell(a, enemy, counter, swings, approach, pauseMidway: combatRealTime);
+
+            // 3 · The enemy 1 m farther after 0.3 m of approach; then an immediate re-order on the same target if nothing was cast.
+            yield return CombatNext(a, turn, t => { turn = t; turnFound(t); });
+            var moving = new JObject();
+            cells["moving"] = moving;
+            yield return CombatPlace(a, enemy, range + 3f, right, moving);
+            yield return CombatCell(a, enemy, counter, swings, moving, () => MoveAway(a, enemy));
+            if ((int?)moving["intendedCasts"] == 0 && a.HasStandardAction() && (combatRealTime || ReferenceEquals(turn, CurrentTurn)))
+            {
+                var reorder = new JObject();
+                moving["reorder"] = reorder;
+                yield return CombatCell(a, enemy, counter, swings, reorder);
+            }
+
+            if (combatRealTime) yield break;
+            // 4 · The turn's move action spent through play, the standard action kept: an out-of-range click, then the second
+            // opponent in range on the same turn.
+            yield return CombatNext(a, turn, t => { turn = t; turnFound(t); });
+            var spent = new JObject();
+            cells["spent"] = spent;
+            if (turn?.Unit != a) yield break;
+            yield return CombatSpend(a, turn, right, spent);
+            yield return CombatPlace(a, enemy, range + 1.5f, right, spent);
+            spent["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
+            yield return CombatCell(a, enemy, counter, swings, spent);
+            if (ReferenceEquals(turn, CurrentTurn) && (int?)spent["intendedCasts"] == 0)
+            {
+                var next = new JObject();
+                spent["next"] = next;
+                yield return CombatPlace(a, second, Math.Max(1.5f, range - 1.5f), -right, next);
+                yield return CombatCell(a, second, counter, swings, next);
+            }
+        }
+
+        // The next turn of the unit (turn-based), or in real time the stand-down: Stop, then the standard action's cooldown out.
+        private IEnumerator CombatNext(UnitEntityData a, TurnController turn, Action<TurnController> found)
+        {
+            if (!combatRealTime)
+            {
+                yield return CellsNextTurn(a, turn, found);
+                yield break;
+            }
+            Game.Instance.UI.SelectionManager.Stop();
+            Game.Instance.IsPaused = false;
+            for (float w = 0f; w < 10f && !a.HasStandardAction(); w += .1f)
+            {
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                yield return SecondsRealtime(.1f);
+            }
+            Select(a);
+            yield return Seconds(.5f);
+            found(null);
+        }
+
+        // The opponent put `metres` from the unit (centre to centre, test setup) on a bearing with open sky along the way, the
+        // navmesh reaching that far and the game's pointer seeing its body; each bearing tried is recorded.
+        private IEnumerator CombatPlace(UnitEntityData a, UnitEntityData target, float metres, Vector3 right, JObject row)
+        {
+            var tries = new JArray();
+            row["placement"] = tries;
+            row["placedFor"] = metres;
+            for (int k = 0; k < 12; k++)
+            {
+                Vector3 p = GroundOf(a) + Quaternion.Euler(0f, k * 30f, 0f) * right * metres;
+                if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) p = floor.point;
+                Vector3 node = ObstacleAnalyzer.GetNearestNode(p).clampedPosition;
+                bool sky = true;
+                for (float f = .1f; f <= 1f && sky; f += .15f)
+                    sky = !Physics.Raycast(Vector3.Lerp(GroundOf(a), node, f) + Vector3.up * .3f, Vector3.up, 6f, NativeProbe.GroundMask);
+                float off = HorizontalDistance(node, GroundOf(a));
+                if (!sky || Math.Abs(off - metres) > .4f) { tries.Add(new JArray(k * 30, Math.Round(off, 2), sky, "rejected")); continue; }
+                target.Position = node;
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((a.Position + node) * .5f);
+                yield return Seconds(.5f);
+                bool seen = UnitUnderPointer(target, out Vector2 _, null);
+                tries.Add(new JArray(k * 30, Math.Round(off, 2), sky, seen ? "seen" : "hidden"));
+                if (seen) { row["placed"] = true; yield break; }
+            }
+            row["placed"] = false;
+        }
+
+        // One player's click on the target and what follows, the chain recorded from the click: turn and balances before, the
+        // default ability, range and sight, the commands issued for the unit with their callers, interruptions with their
+        // owners, any cutscene lock or script zone entry, then the casts, travel, balances, height and Flight's message.
+        // `midway` runs once the unit has travelled 0.3 m; `pauseMidway` pauses the game there for two real seconds.
+        private IEnumerator CombatCell(UnitEntityData a, UnitEntityData target, CastCounter counter, AttackCounter swings, JObject row,
+            Action midway = null, bool pauseMidway = false)
+        {
+            TurnController turn = combatRealTime ? null : CurrentTurn;
+            row["ownTurn"] = combatRealTime ? Game.Instance.Player.IsInCombat : turn?.Unit == a;
+            row["turn"] = turn == null ? null : turn.Unit?.CharacterName + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(turn);
+            counter.Spell = a.AutoUseAbility?.Blueprint;
+            counter.Target = target;
+            int casts = counter.Casts, attacks = swings.Attacks, intended = counter.Intended, attempts = counter.Attempts;
+            row["flightActive"] = product.Active;
+            row["heightBefore"] = product.OwnedAltitude(a);
+            row["defaultAbility"] = a.AutoUseAbility?.Blueprint?.name;
+            row["target"] = target.CharacterName + "#" + target.UniqueId.Substring(0, Math.Min(8, target.UniqueId.Length));
+            row["hostile"] = target.IsPlayersEnemy;
+            row["startDistance"] = a.DistanceTo(target);
+            float? radius = a.AutoUseAbility?.GetApproachDistance(target);
+            row["approachRadius"] = radius;
+            row["inRange"] = radius.HasValue && a.DistanceTo(target) <= radius.Value;
+            row["sight"] = a.HasLOS(target);
+            row["canTarget"] = a.AutoUseAbility?.CanTarget(new TargetWrapper(target));
+            row["standardBefore"] = a.HasStandardAction();
+            float speed = a.CurrentSpeedMps;
+            row["movementBefore"] = turn == null ? (float?)null : turn.GetRemainingTime() * speed;
+            row["moveActionLeft"] = turn == null ? (float?)null : MoveActionLeft(a);
+            row["messageBefore"] = product.PlayerMessage;
+            row["commandsBefore"] = CommandsOf(a);
+            FormationProbe.Runs.Clear();
+            FormationProbe.Events.Clear();
+            int zonesBefore = zoneWatch.Rows.Count;
+            Vector3 start = a.Position;
+            int clickFrame = Time.frameCount;
+            yield return PlayerUnitClick(target, row);
+            if ((bool?)row["targetUnderPointer"] == true) row["inputKind"] = "player's click through the game's pointer";
+            else
+            {
+                row["inputKind"] = "the game's unit click handler (the pointer found no unit)";
+                Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(target.View.gameObject, target.Position, 0, false, false);
+            }
+            row["commandsAfterClick"] = CommandsOf(a);
+            float begun = Time.realtimeSinceStartup;
+            bool midDone = false;
+            while (Time.realtimeSinceStartup < begun + 14f && counter.Casts == casts && swings.Attacks == attacks && (turn == null || ReferenceEquals(turn, CurrentTurn)))
+            {
+                yield return null;
+                float moved = (a.Position - start).To2D().magnitude;
+                if (!midDone && (midway != null || pauseMidway) && moved >= .3f)
+                {
+                    midDone = true;
+                    row["shiftAt"] = moved;
+                    row["shiftFrame"] = Time.frameCount - clickFrame;
+                    row["commandsAtShift"] = CommandsOf(a);
+                    row["targetDistanceAtShift"] = a.DistanceTo(target);
+                    midway?.Invoke();
+                    if (pauseMidway)
+                    {
+                        Game.Instance.IsPaused = true;
+                        Vector3 held = a.Position;
+                        bool throughout = true;
+                        for (float w = 0f; w < 2f; w += .1f)
+                        {
+                            yield return SecondsRealtime(.1f);
+                            throughout &= Game.Instance.IsPaused;
+                        }
+                        row["movedWhilePaused"] = (a.Position - held).To2D().magnitude;
+                        row["pausedThroughout"] = throughout;
+                        Game.Instance.IsPaused = false;
+                    }
+                }
+                if (a.Commands.Empty && Time.realtimeSinceStartup > begun + 3f) break;
+            }
+            yield return Seconds(1.5f);
+            row["casts"] = counter.Casts - casts;
+            row["intendedCasts"] = counter.Intended - intended;
+            row["castAttempts"] = counter.Attempts - attempts;
+            row["lastCast"] = counter.Last;
+            row["attacks"] = swings.Attacks - attacks;
+            row["moved"] = (a.Position - start).To2D().magnitude;
+            row["standardAfter"] = a.HasStandardAction();
+            row["movementAfter"] = turn == null ? (float?)null : turn.GetRemainingTime() * speed;
+            row["moveActionLeftAfter"] = turn == null ? (float?)null : MoveActionLeft(a);
+            row["sameTurnAfter"] = turn == null || ReferenceEquals(turn, CurrentTurn);
+            row["finalDistance"] = a.DistanceTo(target);
+            row["sightAfter"] = a.HasLOS(target);
+            row["heightAfter"] = product.OwnedAltitude(a);
+            row["commandsEnd"] = CommandsOf(a);
+            row["message"] = product.PlayerMessage;
+            row["messageNew"] = !string.IsNullOrEmpty(product.PlayerMessage) && product.PlayerMessage != (string)row["messageBefore"];
+            row["events"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
+            // The issued commands for the unit (frame|type#id|move target|selection|caller), and every interruption with its caller.
+            string uid = a.UniqueId;
+            row["issued"] = new JArray(FormationProbe.Runs.Where(r => r.Contains("|" + uid + "|")).Select(r => (object)r.Replace("|" + uid + "|", "|")).ToArray());
+            row["interruptions"] = new JArray(FormationProbe.Events.Where(e => !e.Contains(" cutscene lock ")).Cast<object>().ToArray());
+            row["cutsceneLocks"] = new JArray(FormationProbe.Events.Where(e => e.Contains(" cutscene lock True")).Cast<object>().ToArray());
+            row["zoneEntries"] = new JArray(zoneWatch.Rows.Skip(zonesBefore).Cast<object>().ToArray());
+        }
+
+        // The move action's own travel left (m): the game counts travel past it as a second move, which takes the standard action.
+        private static float MoveActionLeft(UnitEntityData a) => Math.Max(0f, 3f - a.CombatState.Cooldown.MoveAction) * a.CurrentSpeedMps;
+
+        // The turn's move action spent through play (test setup): a ground order 30 m away through the game's ground click, its
+        // travel left to the game's own single-move limit, watched until the unit stops; repeated on other bearings while more
+        // than 0.1 m of the move action is left and the standard action is held. Where an order moves nothing (Flight refuses
+        // an airborne order beyond the move), the next is placed just inside what is left.
+        private IEnumerator CombatSpend(UnitEntityData a, TurnController turn, Vector3 right, JObject row)
+        {
+            var orders = new JArray();
+            row["spendOrders"] = orders;
+            row["moveActionLeftBeforeSpend"] = MoveActionLeft(a);
+            bool shortNext = false;
+            for (int k = 0; k < 5 && MoveActionLeft(a) > .1f && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
+            {
+                float reach = shortNext ? Math.Max(.2f, MoveActionLeft(a) - .03f) : 30f;
+                Vector3 to = GroundOf(a) - Quaternion.Euler(0f, k * 90f, 0f) * right * reach;
+                if (Physics.Raycast(to + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) to = floor.point;
+                to = ObstacleAnalyzer.GetNearestNode(to).clampedPosition;
+                Vector3 from = a.Position;
+                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, to, 0, false, false);
+                yield return Seconds(.5f);
+                for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
+                    yield return Seconds(.1f);
+                yield return Seconds(.5f);
+                float moved = (a.Position - from).To2D().magnitude;
+                orders.Add(new JArray(k * 90, Math.Round(reach, 2), Math.Round(moved, 2), Math.Round(MoveActionLeft(a), 3), a.HasStandardAction(), product.PlayerMessage));
+                shortNext = moved < .1f;
+            }
+            row["moveActionLeftAfterSpend"] = MoveActionLeft(a);
+            row["standardAfterSpend"] = a.HasStandardAction();
+        }
+
+        private static string CommandsOf(UnitEntityData a)
+        {
+            UnitCommand standard = a.Commands.Standard, move = a.Commands.Move;
+            return "standard=" + (standard == null ? "none" : standard.GetType().Name + (standard.IsFinished ? "(done)" : "")) + " move="
+                + (move == null ? "none" : move.GetType().Name + (move.IsFinished ? "(done)" : ""));
+        }
+
+        // The verdicts: each actor's cells against the rules, the walker with Flight disabled as the counterfactual.
+        private void CombatVerdicts(JObject rows, float range)
+        {
+            JObject Cell(string actor, string cell) => rows[actor]?[cell] as JObject;
+            int I(JObject c, string k) => (int?)c?[k] ?? -1;
+            float F(JObject c, string k, float d) => (float?)c?[k] ?? d;
+            bool B(JObject c, string k) => (bool?)c?[k] == true;
+            JObject walkerMoving = Cell("walker off", "moving");
+            foreach (string actor in new[] { "walker off", "walker on", "flyer" })
+            {
+                if (rows[actor] == null) continue;
+                JObject inRange = Cell(actor, "in range"), approach = Cell(actor, "approach"), moving = Cell(actor, "moving"), spent = Cell(actor, "spent");
+                CheckWhen(inRange != null && B(inRange, "placed"), "the opponent placed in range where the game's pointer sees it",
+                    "combat " + actor + " in range: a click on an opponent in range casts the default ability once with no travel first",
+                    () => CombatRules.InRangeCast(B(inRange, "ownTurn"), B(inRange, "inRange"), I(inRange, "intendedCasts"), F(inRange, "moved", 9f)), inRange);
+                CheckWhen(approach != null && B(approach, "placed"), "the opponent placed 3 m beyond range where the game's pointer sees it",
+                    "combat " + actor + " approach: a click on an opponent 3 m beyond range approaches to legal range " + (actor == "flyer" ? "at its height " : "")
+                    + "and casts once" + (combatRealTime ? ", held through a two-second pause midway" : ""),
+                    () => CombatRules.ApproachCast(B(approach, "ownTurn"), !B(approach, "inRange"), I(approach, "intendedCasts"), F(approach, "moved", 0f),
+                        F(approach, "finalDistance", 99f), F(approach, "approachRadius", 0f), (float?)approach["heightBefore"], (float?)approach["heightAfter"])
+                        && (!combatRealTime || CombatRules.PauseHeld(B(approach, "pausedThroughout"), F(approach, "movedWhilePaused", 9f), I(approach, "intendedCasts"))), approach);
+                if (actor != "walker off")
+                {
+                    int reorder = I(moving?["reorder"] as JObject, "intendedCasts"), walkerReorder = I(walkerMoving?["reorder"] as JObject, "intendedCasts");
+                    CheckWhen(moving != null && CombatRules.MovingShown(B(moving, "ownTurn"), (float?)moving["shiftAt"]) && walkerMoving != null
+                        && CombatRules.MovingShown(B(walkerMoving, "ownTurn"), (float?)walkerMoving["shiftAt"]),
+                        "the opponent moved 1 m farther after 0.3 m of approach, for this actor and the walker with Flight disabled",
+                        "combat " + actor + " moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, the player is told why and the re-order does as well as the walker's",
+                        () => CombatRules.MovingMatchesOrExplains(I(walkerMoving, "intendedCasts"), Math.Max(0, walkerReorder), I(moving, "intendedCasts"),
+                            B(moving, "messageNew"), Math.Max(0, reorder))
+                            || (actor == "walker on" && CombatRules.GroundedMatches(I(walkerMoving, "intendedCasts"), F(walkerMoving, "moved", 0f), I(moving, "intendedCasts"), F(moving, "moved", 0f))
+                                && Math.Max(0, reorder) == Math.Max(0, walkerReorder)), moving);
+                }
+                if (!combatRealTime)
+                {
+                    JObject walkerSpent = Cell("walker off", "spent");
+                    bool shown = spent != null && B(spent, "placed") && CombatRules.SpentShown(B(spent, "sameTurn"), F(spent, "moveActionLeft", 9f), B(spent, "standardBefore"));
+                    if (actor == "walker off")
+                        CheckWhen(shown, "the turn's move action spent through play with the standard action kept",
+                            "combat walker off spent: a walker with no movement left neither moves nor casts on an out-of-range click and keeps its standard action; an opponent in range then gets one cast",
+                            () => I(spent, "intendedCasts") == 0 && F(spent, "moved", 9f) < .1f && B(spent, "standardAfter") && I(spent["next"] as JObject, "intendedCasts") == 1, spent);
+                    else
+                        CheckWhen(shown, "the turn's move action spent through play with the standard action kept",
+                            "combat " + actor + " spent: with no movement left an out-of-range click makes no approach, no cast and no loss and says why; an opponent in range then gets one cast",
+                            () => CombatRules.SpentRefusal(I(spent, "intendedCasts"), F(spent, "moved", 9f), B(spent, "standardAfter"), F(spent, "movementBefore", 9f),
+                                F(spent, "movementAfter", -9f), B(spent, "messageNew"), I(spent["next"] as JObject, "intendedCasts"))
+                                || (actor == "walker on" && walkerSpent != null && CombatRules.GroundedMatches(I(walkerSpent, "intendedCasts"), F(walkerSpent, "moved", 0f),
+                                    I(spent, "intendedCasts"), F(spent, "moved", 9f)) && I(spent["next"] as JObject, "intendedCasts") == 1), spent);
+                }
+            }
+        }
+
+        // The site: the qualified open spot's neighbourhood searched for a spot as open, at least CombatRules.SiteClearance from
+        // every active script zone; the party moved there (test setup) and bystanders near it taken out of play.
+        private IEnumerator CombatSite(UnitEntityData a, UnitEntityData b, JObject record, Action<bool> done)
+        {
+            var site = new JObject();
+            record["site"] = site;
+            var zones = new List<KeyValuePair<string, Bounds>>();
+            var zoneRows = new JArray();
+            foreach (ScriptZone zone in UnityEngine.Object.FindObjectsOfType<ScriptZone>())
+            {
+                bool active;
+                try { active = zone != null && zone.IsActive; } catch (Exception) { active = false; }
+                if (!active) continue;
+                Bounds bounds = new Bounds(zone.transform.position, Vector3.zero);
+                bool any = false;
+                foreach (IScriptZoneShape shape in zone.Shapes)
+                {
+                    Bounds s = shape.GetBounds();
+                    if (!any) { bounds = s; any = true; } else bounds.Encapsulate(s);
+                }
+                zones.Add(new KeyValuePair<string, Bounds>(zone.name, bounds));
+                zoneRows.Add(new JArray(zone.name, Math.Round(bounds.center.x, 1), Math.Round(bounds.center.z, 1), Math.Round(bounds.extents.x, 1), Math.Round(bounds.extents.z, 1)));
+            }
+            site["activeZones"] = zoneRows;
+            float Clearance(Vector3 p) => zones.Count == 0 ? 999f : zones.Min(z =>
+                new Vector2(Mathf.Clamp(p.x, z.Value.min.x, z.Value.max.x) - p.x, Mathf.Clamp(p.z, z.Value.min.z, z.Value.max.z) - p.z).magnitude);
+            Vector3 origin = openSpot ?? a.Position;
+            List<UnitEntityData> living = LivingUnits();
+            List<UnitEntityData> enemies = living.Where(u => u.IsPlayersEnemy).ToList();
+            List<UnitEntityData> others = living.Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList();
+            Vector3 best = origin;
+            float bestScore = float.MaxValue, bestClearance = Clearance(origin);
+            site["originClearance"] = bestClearance;
+            int searched = 0;
+            for (int i = -16; i <= 16; i++)
+                for (int k = -16; k <= 16; k++)
+                {
+                    Vector3 offset = new Vector3(i * 5f, 0f, k * 5f);
+                    if (offset.magnitude > 80f) continue;
+                    Pathfinding.NNInfo near = ObstacleAnalyzer.GetNearestNode(origin + offset);
+                    if (near.node == null || !near.node.Walkable) continue;
+                    Vector3 spot = near.clampedPosition;
+                    float clearance = Clearance(spot);
+                    if (clearance < CombatRules.SiteClearance) continue;
+                    OpenAreaRecord measured = MeasureFootprint(spot, false, enemies, others);
+                    measured.OthersNearby = 0;
+                    if (!OpenAreaChecks.Qualified(measured)) continue;
+                    float score = HorizontalDistance(origin, spot);
+                    if (score < bestScore) { bestScore = score; best = spot; bestClearance = clearance; }
+                    if (++searched % 4 == 0) yield return null;
+                }
+            bool found = bestScore < float.MaxValue || Clearance(origin) >= CombatRules.SiteClearance;
+            site["spot"] = new JArray(Math.Round(best.x, 2), Math.Round(best.y, 2), Math.Round(best.z, 2));
+            site["fromOpenSpot"] = HorizontalDistance(origin, best);
+            site["clearance"] = bestClearance;
+            if (found)
+            {
+                var cleared = new JArray();
+                foreach (UnitEntityData unit in others.Where(u => u.IsInGame && HorizontalDistance(u.Position, best) <= HostileRadius).ToList())
+                {
+                    unit.IsInGame = false;
+                    clearedBystanders.Add(unit);
+                    cleared.Add(unit.CharacterName);
+                }
+                site["bystandersCleared"] = cleared;
+                a.Translocate(best, null);
+                int n = 0;
+                foreach (UnitEntityData member in Game.Instance.Player.Party.Where(u => u != null && u.IsInGame && u != a))
+                {
+                    Vector3 slot = best - Vector3.right * (1.5f + 1.5f * (n % 3)) - Vector3.forward * (2f * (n / 3));
+                    member.Translocate(ObstacleAnalyzer.GetNearestNode(slot).clampedPosition, null);
+                    member.Commands.InterruptAll();
+                    n++;
+                }
+                a.Commands.InterruptAll();
+                Focus(a);
+                yield return Seconds(2f);
+            }
+            OpenAreaRecord again = MeasureFootprint(best, false, LivingUnits().Where(u => u.IsPlayersEnemy).ToList(),
+                LivingUnits().Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList());
+            site["disqualification"] = OpenAreaChecks.Disqualification(again);
+            int inside = 0;
+            foreach (UnitEntityData member in Game.Instance.Player.Party.Where(u => u != null && u.IsInGame))
+                foreach (ScriptZone zone in UnityEngine.Object.FindObjectsOfType<ScriptZone>())
+                    try { if (zone.IsActive && zone.ContainsPosition(member.Position)) inside++; } catch (Exception) { }
+            site["partyInsideZones"] = inside;
+            site["flyerFromSpot"] = HorizontalDistance(a.Position, best);
+            bool clear = found && CombatRules.SiteClear(Clearance(a.Position), OpenAreaChecks.Disqualification(again) == null, inside);
+            Check("combat site: an open, level spot at least " + CombatRules.SiteClearance + " m from every active script zone of the area, no party member inside one",
+                clear, site);
+            done(clear);
+        }
+    }
+}

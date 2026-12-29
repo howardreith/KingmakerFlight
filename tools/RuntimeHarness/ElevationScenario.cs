@@ -618,6 +618,14 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s19-combat" || scenario == "s19-combat-spell" || scenario == "s19-combat-rt")
+            {
+                playtestSpell = PlaytestSpellScenario(scenario);
+                combatRealTime = scenario == "s19-combat-rt";
+                yield return WithSourceWatch(CombatReliability(flyer, ally), flyer, ally, PlaytestSpellBuff);
+                yield break;
+            }
+
             if (scenario == "s18-climb-checks")
             {
                 yield return WithSourceWatch(ClimbChecks(flyer, ally), flyer, ally);
