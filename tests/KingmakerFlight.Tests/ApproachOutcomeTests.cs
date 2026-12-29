@@ -18,6 +18,7 @@ namespace KingmakerFlight.Tests
             Assert.True(!ApproachOutcome.Message("A", "Acid Splash", true, true, false, true).Contains("Click the target again"), "no action: no invitation");
             Assert.True(!ApproachOutcome.Message("A", "Acid Splash", false, true, true, false).Contains("Click the target again"), "out of range with no movement: no invitation");
             Assert.True(ApproachOutcome.Message("A", "the attack", true, true, true, false).Contains("Click the target again"), "in range and sight with the action: it can act without moving");
+            Assert.True(!ApproachOutcome.Message("A", "Acid Splash", true, false, true, true).Contains("Click the target again"), "out of sight: no promise that a click will act");
         }
     }
 }

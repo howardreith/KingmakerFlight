@@ -199,7 +199,12 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     if (combatAutoUse.ShouldUndo(a.AutoUseAbility)) { a.AutoUseAbility = combatAutoUse.Before; restored["autoUse"] = a.AutoUseAbility == combatAutoUse.Before; }
                     combatAutoUse.Settled();
-                    if (combatSelectedAbility.ShouldUndo(Game.Instance.SelectedAbilityHandler.Ability)) { Game.Instance.SelectedAbilityHandler.DropAbility(); restored["selectedAbility"] = Game.Instance.SelectedAbilityHandler.Ability == null; }
+                    if (combatSelectedAbility.ShouldUndo(Game.Instance.SelectedAbilityHandler.Ability))
+                    {
+                        Game.Instance.SelectedAbilityHandler.DropAbility();
+                        if (combatSelectedAbility.Before != null) Game.Instance.SelectedAbilityHandler.SetAbility(combatSelectedAbility.Before);
+                        restored["selectedAbility"] = Game.Instance.SelectedAbilityHandler.Ability == combatSelectedAbility.Before;
+                    }
                     combatSelectedAbility.Settled();
                 }
                 catch (Exception e) { restored["error"] = e.GetType().Name; }
@@ -882,13 +887,17 @@ namespace KingmakerFlight.RuntimeHarness
                         "combat flyer boundary pursuit: an approach the move action affords near its end runs and casts once, legally at the cast",
                         () => I(pursuit, "intendedCasts") == 1 && Legal(actor, pursuit) && B(pursuit, "sameTurnAfter"), pursuit);
                     JObject stopNext = stop?["next"] as JObject;
-                    CheckWhen(stop != null && B(stop, "placed") && Order(actor, stop) && F(stop, "travelNeeded", 0f) > F(stop, "moveActionLeft", 9f) + .01f,
+                    // Codex R3-F1: the narrow excess (more than 0.01 m and at most 0.05 m past the remainder), and for this up-front check no
+                    // travel and a fresh refusal recorded; a longer-path stop on the way is a different control (r2-4).
+                    float excess = F(stop, "travelNeeded", 0f) - F(stop, "moveActionLeft", 9f);
+                    CheckWhen(stop != null && B(stop, "placed") && Order(actor, stop) && excess > .01f && excess <= .05f,
                         "the opponent placed so the approach needs 0.03 m more than the move action has left",
                         "combat flyer boundary stop: an approach needing 0.03 m more than the move action has left is refused before any travel past the remainder, nothing cast, the standard action kept, the reason given; another opponent in range on the same turn then gets one cast",
                         // r2-4 (20261229T081453Z): the flyer's path ran about 10% longer than the straight line, so the remainder check
                         // ("not enough movement left") stopped it 0.24 m before the move action's end; either reason protects the
                         // standard action, and both name movement.
-                        () => I(stop, "intendedCasts") == 0 && B(stop, "standardAfter") && F(stop, "moved", 9f) <= F(stop, "moveActionLeft", 0f) + .05f
+                        () => I(stop, "intendedCasts") == 0 && B(stop, "standardAfter") && F(stop, "moved", 9f) < .05f
+                            && Math.Abs(F(stop, "movementAfter", -9f) - F(stop, "movementBefore", 9f)) < .05f && B(stop, "messageNew")
                             && CombatRules.BoundaryReason(S(stop, "message")) && I(stopNext, "intendedCasts") == 1 && S(stopNext, "turn") == S(stop, "turn"), stop);
                 }
                 if (!combatRealTime && actor != "walker on")
