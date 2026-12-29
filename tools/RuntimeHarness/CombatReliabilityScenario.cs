@@ -324,7 +324,7 @@ namespace KingmakerFlight.RuntimeHarness
             var moving = new JObject();
             cells["moving"] = moving;
             yield return CombatPlace(a, enemy, range + 3f, right, moving, "moving");
-            yield return CombatCell(a, enemy, counter, swings, moving, () => MoveAway(a, enemy));
+            yield return CombatCell(a, enemy, counter, swings, moving, () => CombatMoveAway(a, enemy));
             if ((int?)moving["intendedCasts"] == 0)
             {
                 // Codex R1-F7: the first further legal input at the approach's end, with the resources it had; a re-order that
@@ -367,6 +367,8 @@ namespace KingmakerFlight.RuntimeHarness
                 var boundary = new JObject { ["margin"] = margin };
                 cells[margin < 0f ? "boundary pursuit" : "boundary stop"] = boundary;
                 if (turn?.Unit != a) continue;
+                // r2-6 (20261229T094812Z): the flyer had drifted beside the zones and no exact line was found; home first.
+                yield return CombatGoHome(a, boundary);
                 yield return CombatSpend(a, turn, right, boundary, 1f);
                 yield return PlaceExact(a, enemy, range, MoveActionLeft(a) + margin, right, boundary);
                 yield return CombatCell(a, enemy, counter, swings, boundary);
@@ -442,22 +444,14 @@ namespace KingmakerFlight.RuntimeHarness
         // disabled) and reused by the others, so paired cells share their geometry; reset per scenario.
         private readonly Dictionary<string, int> combatBearings = new Dictionary<string, int>();
 
-        // The opponent put `metres` from the unit (centre to centre, test setup) on a bearing with open sky along the way, the
-        // navmesh reaching that far, clear of script zones and the game's pointer seeing its body; each bearing tried is
-        // recorded. With `cellKey` the first placement of that cell fixes its bearing and later actors try only that one.
-        private IEnumerator CombatPlace(UnitEntityData a, UnitEntityData target, float metres, Vector3 right, JObject row, string cellKey = null)
+        // The actor put back at the fight's home point before a keyed cell (see CombatPlace).
+        private IEnumerator CombatGoHome(UnitEntityData a, JObject row)
         {
-            // r2-3 (20261229T073848Z): the actors drifted several metres over the cells and the site's ground undulates, so paired
-            // cells landed on different bearings and slopes. Before a keyed placement the actor is put back at the fight's home
-            // point (test setup: a scripted placement, which Flight keeps at its height and does not treat as a teleport, as
-            // s16-teleport's control shows), so every actor starts each cell from the same point.
-            // r2-4 (20261229T082531Z): in real time the unit still held a command after the stand-down, so the return never ran;
-            // the game's Stop is given first.
             // r2-5: in real time the party AI re-issues the automatic ability right after the Stop, so the actor's AI is held
             // for the stand-down and the return (test setup) and restored before the cell's click.
             bool brainBefore = a.IsBrainActive;
-            if (cellKey != null && combatHome.HasValue && combatRealTime) a.IsBrainActive = false;
-            if (cellKey != null && combatHome.HasValue && !a.Commands.Empty)
+            if (combatHome.HasValue && combatRealTime) a.IsBrainActive = false;
+            if (combatHome.HasValue && !a.Commands.Empty)
             {
                 Game.Instance.UI.SelectionManager.Stop();
                 for (float w = 0f; w < 2f && !a.Commands.Empty; w += .1f) yield return Seconds(.1f);
@@ -467,14 +461,14 @@ namespace KingmakerFlight.RuntimeHarness
             // refused ("cannot verify the supporting floor here"; the same return in Fly-spell real time and in turn-based
             // combat was followed by ordinary approaches). In real time, where movement costs nothing, the airborne flyer flies
             // home on a player's ground order instead, so no scripted placement precedes its cells.
-            if (cellKey != null && combatHome.HasValue && a.Commands.Empty && combatRealTime && product.OwnedAltitude(a).HasValue)
+            if (combatHome.HasValue && a.Commands.Empty && combatRealTime && product.OwnedAltitude(a).HasValue)
             {
                 Vector3 toHome = combatHome.Value - GroundOf(a);
                 toHome.y = 0f;
                 if (toHome.magnitude > .3f) yield return CombatGroundOrder(a, toHome, toHome.magnitude, row, "homeFlight");
                 row["homeReturn"] = HorizontalDistance(combatHome.Value, GroundOf(a));
             }
-            else if (cellKey != null && combatHome.HasValue && a.Commands.Empty)
+            else if (combatHome.HasValue && a.Commands.Empty)
             {
                 Vector3 delta = combatHome.Value - GroundOf(a);
                 float heightBefore = product.OwnedAltitude(a) ?? 0f;
@@ -487,6 +481,20 @@ namespace KingmakerFlight.RuntimeHarness
                 row["homeHeightKept"] = Math.Abs((product.OwnedAltitude(a) ?? 0f) - heightBefore) < .02f;
             }
             if (combatRealTime) a.IsBrainActive = brainBefore;
+        }
+
+        // The opponent put `metres` from the unit (centre to centre, test setup) on a bearing with open sky along the way, the
+        // navmesh reaching that far, clear of script zones and the game's pointer seeing its body; each bearing tried is
+        // recorded. With `cellKey` the first placement of that cell fixes its bearing and later actors try only that one.
+        private IEnumerator CombatPlace(UnitEntityData a, UnitEntityData target, float metres, Vector3 right, JObject row, string cellKey = null)
+        {
+            // r2-3 (20261229T073848Z): the actors drifted several metres over the cells and the site's ground undulates, so paired
+            // cells landed on different bearings and slopes. Before a keyed placement the actor is put back at the fight's home
+            // point (test setup: a scripted placement, which Flight keeps at its height and does not treat as a teleport, as
+            // s16-teleport's control shows), so every actor starts each cell from the same point.
+            // r2-4 (20261229T082531Z): in real time the unit still held a command after the stand-down, so the return never ran;
+            // the game's Stop is given first.
+            if (cellKey != null) yield return CombatGoHome(a, row);
             var tries = new JArray();
             row["placement"] = tries;
             row["placedFor"] = metres;
@@ -704,6 +712,26 @@ namespace KingmakerFlight.RuntimeHarness
             row["zoneEntries"] = new JArray(zoneWatch.Rows.Skip(zonesBefore).Cast<object>().ToArray());
         }
 
+        // The enemy moved 1 m farther from the unit: straight away, or at up to 45 degrees off where the navmesh clamps the straight
+        // point short (r2-5, 20261229T091445Z: a clamped shift of 0.74 m).
+        private static void CombatMoveAway(UnitEntityData a, UnitEntityData enemy)
+        {
+            Vector3 away = enemy.Position - a.Position;
+            away.y = 0f;
+            away.Normalize();
+            Vector3 from = enemy.Position;
+            foreach (float turn in new[] { 0f, 15f, -15f, 30f, -30f, 45f, -45f })
+            {
+                Vector3 p = ObstacleAnalyzer.GetNearestNode(from + Quaternion.Euler(0f, turn, 0f) * away).clampedPosition;
+                if (HorizontalDistance(p, from) >= .95f && HorizontalDistance(p, a.Position) > HorizontalDistance(from, a.Position) + .5f)
+                {
+                    enemy.Position = p;
+                    return;
+                }
+            }
+            enemy.Position = ObstacleAnalyzer.GetNearestNode(from + away).clampedPosition;
+        }
+
         // The unit's standard command as "Type|ability|target" (null with none): what a click issued.
         private static string StandardOf(UnitEntityData a)
         {
@@ -746,8 +774,11 @@ namespace KingmakerFlight.RuntimeHarness
                 // order leaves 0.075 m (under CombatRules.SpentLeft, above that overshoot).
                 // r2-5 (20261229T085558Z): a 0.2 m order with 0.14 m left moved nothing; near the end an order asks for the remainder
                 // less 4 cm (at least 5 cm), and the bearings turn in 45 degree steps past units in the way.
+                // r2-6 (20261229T094812Z): a Fly-spell order of 5.99 m with 6.071 m left was charged past it; the coarse orders leave
+                // 0.4 m above the target and a fine order takes the rest.
                 float reach = k == 0 ? Math.Min(leftBefore * .5f, Math.Max(.2f, leftBefore - leave - .3f))
-                    : leftBefore < .3f ? Math.Max(.05f, (leftBefore - .04f) / costPerMetre) : Math.Max(.2f, (leftBefore - leave) / costPerMetre);
+                    : leftBefore - leave > .6f ? Math.Max(.2f, (leftBefore - leave - .4f) / costPerMetre)
+                    : Math.Max(.05f, (leftBefore - leave - .04f) / costPerMetre);
                 Vector3 dir = -(Quaternion.Euler(0f, k * 45f, 0f) * right);
                 bool zoneFree = true;
                 for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
@@ -830,8 +861,9 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     JObject reorder = moving?["reorder"] as JObject, walkerReorder = walkerMoving?["reorder"] as JObject;
                     CheckWhen(Geometry(actor, moving, walkerMoving) && Order(actor, moving) && moving != null && CombatRules.MovingShown(B(moving, "ownTurn"), (float?)moving["shiftAt"])
-                        && walkerMoving != null && CombatRules.MovingShown(B(walkerMoving, "ownTurn"), (float?)walkerMoving["shiftAt"]),
-                        "the opponent moved after 0.3 m of approach on the walker's geometry, for this actor and the walker with Flight disabled, each from a player's click",
+                        && walkerMoving != null && CombatRules.MovingShown(B(walkerMoving, "ownTurn"), (float?)walkerMoving["shiftAt"])
+                        && F(moving, "targetShift", 0f) >= .9f && F(walkerMoving, "targetShift", 0f) >= .9f,
+                        "the opponent moved at least 0.9 m after 0.3 m of approach on the walker's geometry, for this actor and the walker with Flight disabled, each from a player's click",
                         "combat " + actor + " moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action"
                             + (actor == "flyer" ? ", the player told the target was out of range" : ""),
                         () => CombatRules.MovingVerdict(F(moving, "targetShift", 0f), I(walkerMoving, "intendedCasts"), N(walkerReorder, "intendedCasts"), F(walkerMoving, "moved", 0f),
