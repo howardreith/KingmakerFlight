@@ -4,103 +4,175 @@ Draft PR #48 on `claude/flight-s19-combat`, from `main` at `9b5cb3c` (release 0.
 defaults unchanged (spell flight, experimental destinations and the maneuverability pilot off); R29 (b), Q4 (b) and the
 save protections unchanged. Native runs: the isolated DESKTOP lab, fixture `FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`
 (sha256 `4735a069…f4d7`), Flight alone (FA) and Call of the Wild 1.14.4c-2.1 (CotW), through the guarded launcher after the
-gate and the no-launch preflight on both stacks. Run folders, logs and saves stay private; this page cites run IDs and
-readings only.
+exact-commit gate and the no-launch preflight on both stacks. Run folders, logs and saves stay private; sanitized per-run
+records (identities, guarded verdict, restoration and release, every check, the cell records) are in [`records/`](records/).
 
-**This checkpoint is A1 and A2** of the mission (the counterfactual and the three casts). A3 (the next order) and A4
-(height matters) follow as a stacked chunk; nothing here claims them.
+Three kinds of reading are kept apart below: the **harness assertion** (a check in the run, pass, fail or not shown when
+its precondition was not met), the **guarded verdict** (the launcher's own outcome for the run: checks, restoration,
+release), and the **observed behaviour** (the recorded readings the check judged). All clicks are a player's clicks through
+the game's pointer (injected input); physical mouse and controller input are not tested here.
 
-## A1 · the counterfactual: one repeatable fight outside triggers
+## What the player gets
 
-New lab cells `s19-combat-open` (turn-based, Wings), `s19-combat-spell-open` (turn-based, a wingless Fly recipient, spell
-flight chosen at the main menu) and `s19-combat-rt-open` (real time with pause, Wings). One unit plays three matched
-actors on the same site, opponents and placements, one after another: a **walker with Flight disabled** (the engine's
-own behaviour), the **same walker with Flight active**, and the **flyer** at 0.5 m. Default controls (pilot and
-destination controls off). Every order is a player's click through the game's pointer on the enemy with Acid Splash as
-the auto-use ability; a cell that had to fall back to the handler click is labelled (none did in the runs below). Each
-cell records, from the click: the turn object, the default ability, target identity and hostility, range and sight,
-standard action and movement before and after, every command issued for the unit with its caller, every interruption with
-its caller, cutscene locks, script zone entries, the casts (the intended spell at the intended target counted apart),
-travel, height and Flight's message. Two opponents keep the fight alive; their AI is off so the cells are repeatable.
+- With Acid Splash on automatic use, a click on an enemy in range casts once; beyond range the character approaches to
+  legal range at its height and casts once, in turn-based and real-time combat (paused or not), on Wings and the Fly spell,
+  on both stacks.
+- An enemy that moves away during the approach is not followed: the game aims where it stood at the click, for a walking
+  character too. Flight now says so, and the next click casts.
+- In turn-based combat, a flyer whose move action is spent no longer throws away its standard action on an approach it
+  cannot finish: the order is refused before it moves, or stopped where the move action ends, with the reason, and a target
+  in range can still be attacked. A walking character keeps the game's own behaviour (it spends the action and casts
+  nothing).
+- High above an enemy the flyer cannot be hit in melee and cannot hit back in melee; enemies under their own AI pick other
+  targets or end their turns, with one or the whole party airborne; after landing, melee works again.
 
-**The site.** The S17 attack cells were stopped by the camp's dialogue cutscene. The base runs found why:
+## Product changes (against `main`)
 
-| Run | Reading |
-|---|---|
-| `20261229T034134Z` | ThornRiverCamp's `KressleDialogueScriptZone` reports bounds 2.4 m across, 14.5 m from the open spot, yet contains 39 of 253 ground samples within 9 m of it. |
-| `20261229T034948Z` | Measured by membership (a 2 m grid over 180 m), the zone reaches within 5.7 m of the open spot. |
-| `20261229T040417Z` | No spot within 160 m of the camp meets the fight's footprint 20 m from the zone (ground missing under 2109 of 2153 candidates). |
-| `20261229T041221Z` | Every other outdoor area loaded; only the camp met the altitude scenarios' level limits. |
-| `20261229T042034Z` | With a fight footprint (`CombatRules.CombatFootprint`: gentle ground, 6 m of open sky, no enemy near), Nettles Crossing qualifies, 25.5 m from the nearest contained point. |
+| Change | Where | Offline tests |
+|---|---|---|
+| A player's own standard-action attack or ability for a Flight-held airborne flyer, on its own turn-based turn, is refused before it moves when it needs more travel than the move action has left (5 cm tolerance), and stopped on the way as soon as the next tick could pass the remainder with the target not reached. Grounded characters, real time and AI orders are unchanged. | `Core/ApproachBudget`, `Native/ReachGuard.RefuseSpentApproach` | `ApproachBudgetTests` |
+| The vertical-reach refusal of an attack runs first (Codex R1-F1). | `Native/ReachGuard.Prefix` | |
+| The approach-ended message names the actual end: out of range (the game aims where the target stood), out of sight, or out of actions, and offers a re-order only when one can act (R1-F8). | `Core/ApproachOutcome`, `Native/FlightAim.TickApproaches` | `ApproachOutcomeTests` |
+| A floor stop notice identical to the one showing for the same character is not repeated within its display time (the party AI re-issued Acid Splash after each stop in real time: 45 identical lines in one cell, run `20261229T085221Z`). The stop itself still applies every time. | `Core/RepeatNotice`, `Native/FlightAim.FloorStop` | `RepeatNoticeTests` |
 
-The site check needs 20 m from every point an active script zone contains, the fight turned away from the nearest, every
-placement and spending line 3 m clear of any zone, and no party member inside one. Every run below then reports **no
-cutscene lock and no zone entry in any cell** (`combat no interruption`).
+Player guidance: [`docs/CONTROLS.md`](../../CONTROLS.md) (combat paragraph).
+
+## A1 · the counterfactual
+
+Lab cells `s19-combat-open` (turn-based, Wings), `s19-combat-spell-open` (turn-based, a wingless Fly recipient),
+`s19-combat-rt-open` and `s19-combat-rt-spell-open` (real time with pause). One unit plays three matched actors on one
+site: the **walker with Flight disabled** (the engine's own behaviour, the control), the **same walker with Flight
+active**, and the **flyer** at 0.5 m. Default controls. Acid Splash on automatic use. Two opponents (AI off) keep the fight
+alive.
+
+**The site.** The S17 attack cells were stopped by the camp's dialogue cutscene. ThornRiverCamp's `KressleDialogueScriptZone`
+reports bounds 2.4 m across and 14.5 m from the open spot, yet its membership reaches within 5.7 m of it (runs
+`20261229T034134Z`, `034948Z`); no fight footprint within 160 m is 20 m clear of it (`040417Z`). The fights run at Nettles
+Crossing, 25.5 m from the nearest contained point of any active zone, measured on a 2 m membership grid; placements and
+spending lines keep 3 m from any zone. Every run reports **no cutscene lock and no zone entry** in any cell. The earlier
+site failures are retained in the run list below.
+
+**Matched geometry (R1-F4).** Every keyed cell starts from the fight's home point (a scripted placement, which Flight keeps
+at its height and does not treat as a teleport; in real time the airborne flyer flies home on a ground order instead, with
+the party AI held for the stand-down) and places the opponent on the bearing the walker's cell chose, at the same distance.
+A pair is compared only when distance and placement sight match and the bearing is the same or both lines are level
+(`CombatRules.MatchedGeometry`). Bearings, coordinates, line spans and end points are in the records.
+
+**What a credited cell is (R1-F5, F6).** A player's click through the pointer (no handler stand-in), by the intended actor
+(Flight's activation, airborne or not), whose dispatched order (captured at `UnitCommands.Run`, the game's click
+predictions excluded) is the default ability at the intended target; one cast attempt, one cast and it the intended one,
+within the approach radius and in sight at the cast's own moment, the height band through the approach, the cast after a
+pause's resume and none during it.
 
 ## A2 · the three casts
 
-Base: the main product (DLL `65371d46…`, the 0.1.6 release) with the S19 harness. Candidate: DLL `4bb9378f…`.
+Candidate DLL `0c37ffce…` (`r2-7`, both stacks; turn-based spending refined in `r2-8`). Base DLL `65371d46…` (0.1.6).
 
-### Stationary (in range; 3 m beyond range)
+| Cell | Walker, Flight disabled | Walker, Flight active | Flyer |
+|---|---|---|---|
+| In range | one cast, no travel | the same | the same, at 0.5 m |
+| 3 m beyond range | approach ~3 m to 10.14 m, one cast | the same | the same, at 0.5 m throughout |
+| Real time, paused midway | held 2 s (0 m), cast after the resume | the same | the same |
+| Manual selection (game's targeting) | approach, one cast | — | the same, at 0.5 m |
+| Ordinary ranged weapon (light crossbow) | one attack, no travel | — | the same, at 0.5 m |
+| Moving (enemy 1 m farther after 0.3 m) | stops at the approach end set at the click, no cast; re-order casts once | the same | the same; told "the target was out of range when the approach ended … Click the target again"; re-order casts once |
+| Spent (move action under 0.1 m left, standard held), enemy 1.5 m beyond range | approaches on the standard action's movement, no cast, standard gone; the in-range target then gets nothing | the same as the walker | **refused before moving**: no travel, standard kept, "not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)"; the in-range target on the same turn gets one cast |
+| Boundary, 0.3 m inside the remainder | approach, one cast | the same | approach, one cast (pursuit preserved) |
+| Boundary, 0.03 m beyond the remainder | runs past it, no cast, standard gone | the same | **stopped before the move action's end** (its path ran about 10% longer than the straight line, so the remainder check stopped it on the way), standard kept, the reason given; the in-range target then gets one cast |
+| Obstructed target | not shown: no point within range on the site where the pointer sees the enemy and the actor has no line of sight | | |
 
-Every actor, both modes, both sources, base and candidate: in range casts once with no travel; from 3 m beyond range
-the approach travels about 3 m to legal range (finishing at 10.144 m, the approach radius) and casts once; the flyer stays
-at 0.5 m. Real time: a two-second pause midway holds the unit (under 0.05 m) and the cast follows.
+## A3 · the next order (`s19-next-open`)
 
-### Moving (the enemy moved 1 m farther after 0.3 m of approach)
+The walker with Flight disabled and the flyer each, one turn per cell, both stacks (`20261229T104242Z` FA, `111933Z` CotW,
+19/19 each): two affordable ground orders (2 m, then 2 m at a right angle) then a click in range casts once at height; a
+Stop 0.3 m into an approach ends it with nothing cast and the same click again approaches and casts once; after an approach
+that failed on a retreating enemy, a sharp turn and a straight continuation each travel as asked; the target's death during
+the approach ends it with the standard action kept and another enemy in range is then cast at once; after the game's
+five-foot step a click in range casts once with no approach; and the flyer's direct height order (Page Up through the game
+window's key messages) after the step is either carried out and charged or refused with the reason.
 
-| Actor (run `20261229T042034Z`, base) | Travel | Cast | Message | Re-order |
-|---|---|---|---|---|
-| Walker, Flight disabled | 3.00 m, to the approach end set at the click | none | none | one cast after 1.00 m |
-| Walker, Flight active | 3.16 m | none | none | one cast after 1.04 m |
-| Flyer | 3.14 m | none | "Acid Splash was not used: the approach ended out of reach or sight of the target." | one cast after 1.06 m |
+## A4 · height (`s19-height-open`)
 
-The engine aims a unit approach where the target stood at the click and does not follow it (the S17 freeze's walker
-control, now with a matched pair and the re-order). Flight's flyer does what the walker does, tells the player why, and
-the immediate re-order casts once. No free recast and no retry. Retired with this control: "attack moving" is not a
-Flight fault.
-
-### Spent (the move action spent through play, the standard action kept)
-
-The game counts travel past the move action (3 s of movement) as a second move, which takes the standard action. The cell
-spends the move action with a player's ground orders sized to what is left (the precondition: under 0.2 m of it left,
-the standard action held, the same turn), then clicks an enemy 1.5 m beyond range, then an enemy in range.
-
-| Actor | Base (`20261229T044955Z`, main product) | Candidate (`20261229T052352Z`, `4bb9378f`) |
-|---|---|---|
-| Walker, Flight disabled (control) | approached 1.63 m on the standard action's movement, no cast, standard action gone; the in-range target then got nothing | same |
-| Walker, Flight active | 1.50 m, no cast, standard gone, next nothing (as the walker) | same (judged against the walker) |
-| Flyer | 1.51 m, no cast, standard gone, next nothing; message blamed reach or sight | **no travel, no cast, standard kept**, movement unchanged; "Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.1 ft left before the standard action)."; **the in-range target then got one cast**. The same on CotW (`055632Z`) and for the Fly recipient (`061650Z` FA, `060151Z` CotW) |
-
-**The change (one, smallest).** `Core/ApproachBudget` and `ReachGuard.RefuseSpentApproach`: on the acting airborne
-flyer's own turn-based turn, a player's own attack or ability that acts with the standard action and needs more travel to
-its approach radius than its move action has left (5 cm tolerance) is refused before it moves, with the travel needed and
-left. Grounded characters, real time and AI orders are left to the engine; the walker's outcome stays the recorded control.
-Offline: `ApproachBudgetTests` (the run's readings, the tolerance, no standard action, an order that does not use it,
-unknown distances) and `CombatRulesTests` (each cell's verdict with the S17 false passes: a cutscene-stopped approach, a
-"spent" flyer that still had budget, a silent flyer, free recasts, the generic message).
+Both stacks (`20261229T103916Z` FA, `111550Z` CotW, 12/12 each). The flyer's own weapon (a flail; automatic use off) hits
+the melee kobold beside it at 0.5 m. At 5 m the game's own turn-based click prediction rejects the attack before any order
+exists: no attack, no travel, the standard action kept (an attack that is issued and then refused by Flight's vertical
+reach guard is told its reason). Both enemies (melee and ranged, their own AI) take their turns with the flyer at 5 m and
+again with the whole party at 5 m (the ally's takeoff and climb on its own turns); every enemy turn ends by itself, the melee
+kobold attacking the grounded ally or doing nothing when no one is reachable. After a landing on its own turn the flyer's
+weapon hits again on the next.
 
 ## Runs
 
-| Block | Commit | Product DLL | Runs (FA unless marked) | Result |
+| Block | Commit | Product DLL | Runs | Result |
 |---|---|---|---|---|
-| base-1 … base-8 | `3d4ce37` … | `65371d46` | `20261229T031318Z` … `041221Z` | site selection (above); no cell reached |
-| base-9 | | `65371d46` | `20261229T042034Z` | first full fight; spent not shown (a 30 m order double-moved) |
-| base-10 | `6e050dd` | `65371d46` | TB `043126Z`, RT `043623Z`, spell `043927Z` | RT passes 16/16; spent not shown (a handler click followed the stale turn-based path) |
-| base-11 | `f35dc99` | `65371d46` | `044955Z` | spent shown on all three actors: the base outcome above |
-| cand-1 | `0b47c09` | `4bb9378f` | TB `050344Z`, spell `050844Z`, RT `051357Z` | flyer refused correctly; precondition 0.10 m left; message expired before read |
-| cand-2 | | `4bb9378f` | TB `052352Z` **18/18**, spell `052851Z`, RT `053409Z` **16/16** | spell: a spending click landed on a unit |
-| cand-3 | `300af9f` | `4bb9378f` | FA: TB `054313Z` **18/18**, spell `054811Z`, RT `055329Z` **16/16**; CotW: TB `055632Z` **18/18**, spell `060151Z` **19/19**, RT `060730Z` **16/16** | FA spell: a 6.06 m spending order with 6.113 m left was charged past it, the precondition not met (not shown) |
-| cand-4 | `104eb0d` | `4bb9378f` | FA: spell `061650Z` **19/19**, TB `062214Z` **18/18** | |
+| base-1 … base-8 | `3d4ce37` … | `65371d46` | `20261229T031318Z` … `041221Z` | site selection (retained above); no cell reached |
+| base-9 … base-11 | … `f35dc99` | `65371d46` | `042034Z`, `043126Z`, `043623Z`, `043927Z`, `044955Z` | first full fights; moving pair; the spent outcome on the base product |
+| cand-1 … cand-4 | `0b47c09` … `104eb0d` | `4bb9378f` | `050344Z` … `062214Z` | the first refusal (round 1's candidate) |
+| r2-1 … r2-6 | `e0866ea` … | `00070179`, `0c37ffce` | `070328Z` … `100111Z` | round-1 corrections, iterations (records of r2-7 onward) |
+| **r2-7** | `fbd3248` | `0c37ffce` | FA `101225Z`…`104242Z`, CotW `104744Z`…`111933Z` | real time, Fly real time, height and next pass on both stacks; turn-based: no failure, spent preconditions not reached (short final spending orders pointed at the actor's own body) and the obstructed target not found |
+| **r2-8** | `dbaaf01` | `0c37ffce` | FA TB `113116Z`, Fly TB `114021Z`; CotW TB `114934Z` (24/25), Fly TB `115832Z` (25/26) | CotW: every check passes except the obstructed target (not found). FA: the same, and the flyer's spent precondition missed (0.109 m left; the Fly flyer's last spending order was charged past its 1.097 m remainder) |
 
-Every run released its reservation and reported no leak; no launch failure. Each scenario passes on each stack with the
-candidate DLL `4bb9378f…` (FA spell and TB on the final harness `104eb0d`; the other four on `300af9f`, whose harness
-differs only in the spending margin).
+**Each flyer spent cell on the candidate DLL `0c37ffce`, shown and passing:** FA TB `20261229T093557Z` (r2-6), FA Fly
+`101225Z` (r2-7), CotW TB `114934Z`, CotW Fly `115832Z` (r2-8); the unshown readings are retained in `records/`. Every
+other cell passes on both stacks in r2-7/r2-8 except the obstructed target.
 
-## Remaining (this checkpoint)
+Every run released its reservation, reported no leak and left the owner profile unchanged; no launch failure in r2-7 or r2-8.
 
-- A2's manual ability selection, an ordinary ranged weapon and an obstructed target are not in these cells (the S16 cells'
-  explicit cast and weapon cases stand on the 0.1.6 record).
-- The spent refusal estimates the approach's travel as the straight horizontal distance less the approach radius; a path
-  bent by obstacles can need more, and the engine then still takes the standard action (as for a walker).
-- A3 and A4: the next chunk.
+## Codex round 1 · dispositions
+
+| Finding | Disposition |
+|---|---|
+| R1-F1 spent guard masks vertical reach | Fixed: the vertical-reach refusal runs first. |
+| R1-F2 estimate admits unaffordable approaches | Fixed: re-measured every tick, stopped before the remainder is passed; native boundary cells above, the 0.100/0.058 m case in the tests. |
+| R1-F3 threshold widened | Fixed: back at 0.1 m; 0.1003 m stays unshown (test); spending improved instead. |
+| R1-F4 geometry | Fixed: home point, the walker's bearing, `MatchedGeometry` with its negatives. |
+| R1-F5 handler stand-in | Fixed: pointer clicks only; the dispatched order's ability and target; actor state in the credit (`PlayerOrderShown`). |
+| R1-F6 endpoint instead of execution | Fixed: `ExecutionLegal` at the cast's own moment, with rejection controls. |
+| R1-F7 moving | Fixed: real shift (≥ 0.9 m, a precondition), real re-orders on the same turn and action, no early stop, the out-of-range reason (`MovingVerdict`). |
+| R1-F8 message | Fixed: `ApproachOutcome`. A native sight-loss case needs an obstacle the site lacks; that branch is offline only. |
+| R1-F9 spent follow-up | Fixed: `SpentFollowUp` (same turn object, another opponent, pointer, in range and sight, action held, no approach). |
+| R1-F10 stationary and real-time spell | Fixed except the obstructed target (searched every run, not found on the site). |
+| R1-F11 A3 | Mostly delivered (above). Not covered: an aimed order (destination controls are experimental and off by default), loss of sight (no obstacle), forced movement, and the forced stopping tick (it belongs to the real-time climb confirmation with the pilot on, a different setup). |
+| R1-F12 A4 | Delivered: reach low and high, enemy AI choices and natural turn completion with one and all airborne, ranged opposition, landing and the next action, both stacks. Not covered: flank, opportunity attack, reach-weapon and touch boundaries, cover. |
+| R1-F13 cleanup | Fixed: pause, automatic use and selected ability restored only while they hold the scenario's value, with the readback recorded; Flight's activation left to the harness teardown's own undo. |
+| R1-F14 records and reproduction | Fixed: `records/` and the reproduction below. |
+
+## Two-mode reproduction (for Howie, about ten minutes)
+
+On a disposable profile with Flight enabled and its defaults (pilot and destination controls off). One character with
+Wings (or the Fly spell, with spell flight enabled) and Acid Splash set to automatic use (right-click its action bar icon).
+A fight against at least two enemies on open ground.
+
+**Turn-based**
+
+1. On her turn click the Wings icon: she takes off to 0.5 m. End the turn.
+2. Click an enemy about 3 m beyond Acid Splash's range: she flies to range at 0.5 m and casts once.
+3. Next turn, click an enemy in range: one cast, no movement.
+4. Next turn, click the floor about 20 ft away (one move action; the move preview shows it): she flies there. Then click an
+   enemy just outside range: nothing moves, the standard action stays, and the message reads "Acid Splash was not used:
+   not enough movement left to reach range and still act (needs … ft, … ft left before the standard action)". Click an
+   enemy that is in range: one cast. (Before this sprint the second click flew about 1.5 m, spent the standard action and
+   cast nothing.)
+5. Optional: Page Up to about 5 m, switch automatic use off and click a melee enemy directly below: no attack is made (the
+   game's cursor refuses it), nothing moves.
+
+**Real time**
+
+1. Turn-based mode off. Airborne at 0.5 m, click an enemy beyond range and press Space while she is on the way. She holds
+   still while paused; press Space again: she reaches range and casts once.
+2. Click an enemy in range: one cast.
+
+Expected in both: no silent click (a click either acts or says why), no cast from beyond range, no change of height on the
+way, and the next click after a refusal works.
+
+## Remaining risk
+
+- **Open observation:** in one Wings real-time run (`20261229T085221Z`), after the harness's scripted 7.7 m return of the
+  airborne flyer, Flight refused its approaches ("cannot verify the supporting floor here") where both walkers went through;
+  the same return in Fly-spell real time and in turn-based combat was followed by ordinary approaches. Not reproduced since
+  the real-time cells fly the flyer home; the floor guard's reading after a scripted relocation is not established.
+- The travel estimate is the straight horizontal distance less the approach radius; the per-tick stop covers a longer path,
+  so the flyer stops early rather than spending the standard action.
+- The approach's sight branch, an obstructed target, loss of sight, forced movement, an aimed order, the forced stopping
+  tick, flank, opportunity attacks, reach weapons, touch delivery and cover are not covered natively in this sprint.
+- All inputs are injected through the game's pointer and key messages; physical mouse and controller input are not tested.

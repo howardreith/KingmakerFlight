@@ -1,0 +1,1505 @@
+{
+ "run": "20261229T085221Z-s19-combat-rt-open",
+ "scenario": "s19-combat-rt-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "d6ffa609e33bed3f6ff308b41425233cf3a49b2d",
+ "dirty": false,
+ "dll_sha256": "000701792f7dc4a8d7dd542989eda0c201f9ab16295bfe7e1fefe6b1b7a2f566",
+ "harness_sha256": "b4dfc51623d7afc2a06a00865dc85bb5b0bce6bf936e749f5c522c1b67a02993",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: combat flyer approach: a click on an opponent 3 m beyond range approaches to legal range at its height and casts once, legally at the cast, held through a two-second pause midway and cast after the resume",
+   "required check missing: combat flyer approach:",
+   "teardown did not leave the unit grounded and released",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [
+   "combat walker on approach: a click on an opponent 3 m beyond range approaches to legal range and casts once, legally at the cast, held through a two-second pause midway and cast after the resume not shown: the opponent 3 m beyond range on the walker's geometry, clicked through the pointer by the intended actor, the click issuing the default ability at it",
+   "combat walker on moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action not shown: the opponent moved after 0.3 m of approach on the walker's geometry, for this actor and the walker with Flight disabled, each from a player's click",
+   "combat flyer moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action, the player told the target was out of range not shown: the opponent moved after 0.3 m of approach on the walker's geometry, for this actor and the walker with Flight disabled, each from a player's click"
+  ],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat site: an open spot of gentle ground at least 20 m from every point an active script zone of the area contains, the fight turned away from the nearest, no party member inside one",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat setup: the unit's own real-time fight with Acid Splash as its default ability, two hostile opponents, its movement and standard action, grounded with Flight active",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker off in range: a click on an opponent in range casts the default ability once with no travel first, legally at the cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker off approach: a click on an opponent 3 m beyond range approaches to legal range and casts once, legally at the cast, held through a two-second pause midway and cast after the resume",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker on in range: a click on an opponent in range casts the default ability once with no travel first, legally at the cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat walker on approach: a click on an opponent 3 m beyond range approaches to legal range and casts once, legally at the cast, held through a two-second pause midway and cast after the resume",
+   "passed": false,
+   "notShown": "the opponent 3 m beyond range on the walker's geometry, clicked through the pointer by the intended actor, the click issuing the default ability at it"
+  },
+  {
+   "name": "combat walker on moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action",
+   "passed": false,
+   "notShown": "the opponent moved after 0.3 m of approach on the walker's geometry, for this actor and the walker with Flight disabled, each from a player's click"
+  },
+  {
+   "name": "combat flyer in range: a click on an opponent in range casts the default ability once with no travel first, legally at the cast",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "combat flyer approach: a click on an opponent 3 m beyond range approaches to legal range at its height and casts once, legally at the cast, held through a two-second pause midway and cast after the resume",
+   "passed": false,
+   "notShown": null
+  },
+  {
+   "name": "combat flyer moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action, the player told the target was out of range",
+   "passed": false,
+   "notShown": "the opponent moved after 0.3 m of approach on the walker's geometry, for this actor and the walker with Flight disabled, each from a player's click"
+  },
+  {
+   "name": "combat no interruption: no cutscene lock and no script zone entered during any cell",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "a player's click through the game's pointer on an enemy (the handler click only where the pointer finds no unit, labelled)",
+  "mode": "real time with pause",
+  "controls": "pilot off, destination controls off (the defaults)",
+  "controlsFound": {
+   "pilot": false,
+   "destinations": false
+  },
+  "probeInstalled": true,
+  "site": {
+   "activeZones": [
+    [
+     "ScriptZone",
+     15.2,
+     -12.4,
+     6.8,
+     6.8,
+     "bounds"
+    ]
+   ],
+   "membership": {
+    "cells": 25445,
+    "contained": 36,
+    "spacing": 2.0,
+    "radius": 180.0
+   },
+   "originClearance": 25.4558449,
+   "away": [
+    -0.707,
+    0.707
+   ],
+   "misses": {
+    "ground missing": 1522,
+    "core span": 1
+   },
+   "nearestMisses": [
+    [
+     -15.7,
+     11.2,
+     10.0,
+     "ground missing",
+     1.7911377,
+     0.670214653,
+     0.5535908,
+     12,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     6.2,
+     11.2,
+     "ground missing",
+     1.29984379,
+     0.459424019,
+     0.5334549,
+     8,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     16.2,
+     11.2,
+     "ground missing",
+     2.39720726,
+     0.6069708,
+     0.7332182,
+     15,
+     60.0,
+     0
+    ],
+    [
+     -10.7,
+     1.2,
+     11.2,
+     "core span",
+     5.124414,
+     0.629488,
+     3.088529,
+     14,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     1.2,
+     14.1,
+     "ground missing",
+     5.63219452,
+     0.567779541,
+     3.53978729,
+     17,
+     60.0,
+     0
+    ],
+    [
+     -15.7,
+     21.2,
+     14.1,
+     "ground missing",
+     2.400154,
+     0.5310497,
+     0.868864059,
+     10,
+     60.0,
+     0
+    ],
+    [
+     -20.7,
+     11.2,
+     15.0,
+     "ground missing",
+     2.487503,
+     0.124279022,
+     0.8460531,
+     25,
+     60.0,
+     0
+    ],
+    [
+     -20.3,
+     5.7,
+     15.5,
+     "ground missing",
+     1.36666775,
+     0.142866135,
+     0.520572662,
+     15,
+     60.0,
+     0
+    ]
+   ],
+   "search": {
+    "radius": 160.0,
+    "step": 5.0,
+    "walkable": 3209,
+    "clearOfZones": 2361,
+    "measured": 1526,
+    "qualified": 3
+   },
+   "originDiskHits": {
+    "ScriptZone#1384812": 0
+   },
+   "spot": [
+    -5.74,
+    10.67,
+    11.19
+   ],
+   "fromOpenSpot": 0.0,
+   "clearance": 25.4558449,
+   "bystandersCleared": [],
+   "disqualification": "neighbour step unmeasured or above 0.5 m",
+   "combatFootprint": true,
+   "footprint": {
+    "groundSpan": 1.34406,
+    "coreSpan": 0.2710476,
+    "neighbourStep": 0.7520628,
+    "unwalkable": 2,
+    "expected": 97,
+    "column": 60.0
+   },
+   "partyInsideZones": 0,
+   "flyerFromSpot": 0.0
+  },
+  "source": "wings",
+  "bearing": [
+   -0.707,
+   0.707
+  ],
+  "autoPaused": true,
+  "approachRadius": 10.144,
+  "setup": {
+   "inCombat": true,
+   "turnBased": false,
+   "turnUnit": null,
+   "initiative": null,
+   "hostile": true,
+   "defaultAbility": "AcidSplash",
+   "available": true,
+   "movement": null,
+   "standard": true,
+   "secondAlive": true,
+   "flightActive": true,
+   "grounded": true,
+   "opponentsInCombat": [
+    "Kobold:True",
+    "Kobold:True"
+   ]
+  },
+  "actors": {
+   "walker off": {
+    "flightActive": false,
+    "in range": {
+     "stoppedForHome": true,
+     "homeReturn": 0.0,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       8.64,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 8.644,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": false,
+     "lineSpan": 0.08848095,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -11.85,
+      17.3
+     ],
+     "placedSight": true,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": false,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 8.643999,
+     "approachRadius": 10.144,
+     "inRange": true,
+     "sight": true,
+     "canTarget": true,
+     "standardBefore": true,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 1856,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "distanceAtAct": 8.643999,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 0.0,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 8.643999,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -5.74,
+      11.19
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "1856|UnitUseAbility#-2125308928|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "1932|UnitUseAbility#-195635456|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "1856|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "1932|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "approach": {
+     "stoppedForHome": false,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": false,
+     "lineSpan": 0.3641243,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -15.03,
+      20.48
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": false,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 2127,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "shiftAt": 0.317021877,
+     "shiftFrame": 21,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.8594885,
+     "targetShift": 0.0,
+     "movedWhilePaused": 0.0,
+     "castsWhilePaused": 0,
+     "pausedThroughout": true,
+     "distanceAtAct": 10.1269636,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 3.87465954,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.1269636,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -6.53,
+      14.98
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "2127|UnitUseAbility#312242176|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2295|UnitUseAbility#1661088512|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "2127|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2295|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "moving": {
+     "stoppedForHome": false,
+     "placement": [
+      [
+       0,
+       13.12,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": false,
+     "lineSpan": 0.562101364,
+     "actorAt": [
+      -6.53,
+      14.98
+     ],
+     "targetAt": [
+      -15.83,
+      24.25
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": false,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.1240454,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 2496,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "shiftAt": 0.328177959,
+     "shiftFrame": 20,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.809721,
+     "targetShift": 0.741745532,
+     "distanceAtAct": 10.0751867,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 3.68596768,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.0751867,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -9.63,
+      16.99
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "2496|UnitUseAbility#1591250688|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2601|UnitUseAbility#-774043136|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "2496|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2601|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    }
+   },
+   "walker on": {
+    "flightActive": true,
+    "in range": {
+     "stoppedForHome": false,
+     "placement": [
+      [
+       0,
+       8.64,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 8.644,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.544166565,
+     "actorAt": [
+      -9.63,
+      16.99
+     ],
+     "targetAt": [
+      -15.74,
+      23.1
+     ],
+     "placedSight": true,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 8.643999,
+     "approachRadius": 10.144,
+     "inRange": true,
+     "sight": true,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 2829,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "distanceAtAct": 8.643999,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 0.0,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 8.643999,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -9.63,
+      16.99
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "2829|UnitUseAbility#-964806656|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2912|UnitUseAbility#-1255220224|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "2829|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "2912|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "approach": {
+     "stoppedForHome": false,
+     "placement": [
+      [
+       0,
+       11.64,
+       true,
+       "rejected"
+      ],
+      [
+       30,
+       7.98,
+       true,
+       "rejected"
+      ],
+      [
+       60,
+       7.75,
+       true,
+       "rejected"
+      ],
+      [
+       90,
+       11.83,
+       true,
+       "rejected"
+      ],
+      [
+       120,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 120,
+     "bearingMatched": false,
+     "lineSpan": 0.956131935,
+     "actorAt": [
+      -9.63,
+      16.99
+     ],
+     "targetAt": [
+      3.07,
+      20.39
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 3112,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "shiftAt": 0.3311083,
+     "shiftFrame": 24,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.8605013,
+     "targetShift": 0.0,
+     "movedWhilePaused": 0.0,
+     "castsWhilePaused": 0,
+     "pausedThroughout": true,
+     "distanceAtAct": 10.1273117,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 3.1011095,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.1273117,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -6.86,
+      18.38
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "3112|UnitUseAbility#2062528000|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3279|UnitUseAbility#-799106816|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "3112|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3279|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    },
+    "moving": {
+     "stoppedForHome": false,
+     "placement": [
+      [
+       0,
+       11.17,
+       true,
+       "rejected"
+      ],
+      [
+       30,
+       6.74,
+       true,
+       "rejected"
+      ],
+      [
+       60,
+       6.78,
+       true,
+       "rejected"
+      ],
+      [
+       90,
+       10.97,
+       true,
+       "rejected"
+      ],
+      [
+       120,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 120,
+     "bearingMatched": false,
+     "lineSpan": 0.879894257,
+     "actorAt": [
+      -6.86,
+      18.38
+     ],
+     "targetAt": [
+      5.84,
+      21.78
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": false,
+     "heightBefore": null,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.1439991,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 3479,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "shiftAt": 0.329104662,
+     "shiftFrame": 24,
+     "commandsAtShift": "standard=UnitUseAbility move=none",
+     "targetDistanceAtShift": 12.840045,
+     "targetShift": 1.0,
+     "distanceAtAct": 10.13038,
+     "sightAtAct": true,
+     "heightAtAct": null,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": null,
+     "maxHeight": null,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 4.27865839,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 10.13038,
+     "sightAfter": true,
+     "heightAfter": null,
+     "actorEnd": [
+      -2.58,
+      18.23
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "3479|UnitUseAbility#840153088|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3593|UnitUseAbility#-1525140736|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "3479|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3593|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 0
+    }
+   },
+   "flyer": {
+    "takeoff": "takeoff pending",
+    "height": 0.5,
+    "flightActive": true,
+    "in range": {
+     "stoppedForHome": true,
+     "homeReturn": 7.721637,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       8.64,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 8.644,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.08848095,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -11.85,
+      17.3
+     ],
+     "placedSight": true,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": true,
+     "heightBefore": 0.5,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 8.643999,
+     "approachRadius": 10.144,
+     "inRange": true,
+     "sight": true,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 3796,
+     "commandsAfterClick": "standard=UnitUseAbility move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "distanceAtAct": 8.643999,
+     "sightAtAct": true,
+     "heightAtAct": 0.5,
+     "actedAfterResume": true,
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": 0.5,
+     "maxHeight": 0.5,
+     "casts": 1,
+     "intendedCasts": 1,
+     "castAttempts": 1,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 1,
+     "moved": 0.0,
+     "standardAfter": false,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 8.643999,
+     "sightAfter": true,
+     "heightAfter": 0.5,
+     "actorEnd": [
+      -5.74,
+      11.19
+     ],
+     "commandsEnd": "standard=UnitUseAbility move=none",
+     "message": null,
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "3796|UnitUseAbility#1938449920|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3902|UnitUseAbility#-572050688|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "3796|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "3902|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 9
+    },
+    "approach": {
+     "stoppedForHome": false,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.3641243,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -15.03,
+      20.48
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": true,
+     "heightBefore": 0.5,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": null,
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 4102,
+     "commandsAfterClick": "standard=none move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "messageSeen": "Flight Tester: cannot verify the supporting floor here.",
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": 0.5,
+     "maxHeight": 0.5,
+     "casts": 0,
+     "intendedCasts": 0,
+     "castAttempts": 0,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 0,
+     "moved": 0.0,
+     "standardAfter": true,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 13.144001,
+     "sightAfter": false,
+     "heightAfter": 0.5,
+     "actorEnd": [
+      -5.74,
+      11.19
+     ],
+     "commandsEnd": "standard=none move=none",
+     "message": "Flight Tester: cannot verify the supporting floor here.",
+     "messageNew": true,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "4102|UnitUseAbility#-497340928|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "4103|UnitUseAbility#-642547712|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4113|UnitUseAbility#-1169881856|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4122|UnitUseAbility#904998400|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4132|UnitUseAbility#-1315088640|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4142|UnitUseAbility#759791616|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4152|UnitUseAbility#-188464640|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4162|UnitUseAbility#1886415616|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4172|UnitUseAbility#-83895296|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4180|UnitUseAbility#1990984960|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4188|UnitUseAbility#-229102080|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4197|UnitUseAbility#1845778176|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4207|UnitUseAbility#-374308864|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4218|UnitUseAbility#-1762638080|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "4102|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "4103|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4113|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4122|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4132|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4142|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4152|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4162|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4172|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4180|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4188|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4197|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4207|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4218|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [
+      "4103 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4104 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4114 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4123 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4133 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4143 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4153 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4163 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4173 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4181 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4189 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4198 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4208 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4219 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 24
+    },
+    "moving": {
+     "stoppedForHome": true,
+     "homeReturn": 0.0,
+     "homeHeightKept": true,
+     "placement": [
+      [
+       0,
+       13.14,
+       true,
+       "seen"
+      ]
+     ],
+     "placedFor": 13.144,
+     "placed": true,
+     "bearing": 0,
+     "bearingMatched": true,
+     "lineSpan": 0.3641243,
+     "actorAt": [
+      -5.74,
+      11.19
+     ],
+     "targetAt": [
+      -15.03,
+      20.48
+     ],
+     "placedSight": false,
+     "ownTurn": true,
+     "turn": null,
+     "flightActive": true,
+     "airborne": true,
+     "heightBefore": 0.5,
+     "defaultAbility": "AcidSplash",
+     "target": "Kobold#90804cbc",
+     "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "hostile": true,
+     "targetAlive": true,
+     "startDistance": 13.144001,
+     "approachRadius": 10.144,
+     "inRange": false,
+     "sight": false,
+     "canTarget": true,
+     "standardBefore": false,
+     "movementBefore": null,
+     "moveActionLeft": null,
+     "messageBefore": "Flight Tester: cannot verify the supporting floor here.",
+     "commandsBefore": "standard=UnitUseAbility move=none",
+     "pointerTries": [
+      "KoboldWarrior03(Clone) (Kobold)",
+      "KoboldWarrior03(Clone) (Kobold)"
+     ],
+     "targetUnderPointer": true,
+     "inputKind": "player's click through the game's pointer",
+     "commandsAtPress": "standard=UnitUseAbility move=none",
+     "commandsAtRelease": "standard=UnitUseAbility move=none",
+     "releaseFrame": 4308,
+     "commandsAfterClick": "standard=none move=none",
+     "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+     "standardsSeen": [
+      "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+     ],
+     "minHeight": 0.5,
+     "maxHeight": 0.5,
+     "casts": 0,
+     "intendedCasts": 0,
+     "castAttempts": 0,
+     "lastCast": "AcidSplash success at Kobold",
+     "attacks": 0,
+     "moved": 0.0,
+     "standardAfter": true,
+     "movementAfter": null,
+     "moveActionLeftAfter": null,
+     "sameTurnAfter": true,
+     "finalDistance": 13.144001,
+     "sightAfter": false,
+     "heightAfter": 0.5,
+     "actorEnd": [
+      -5.74,
+      11.19
+     ],
+     "commandsEnd": "standard=none move=none",
+     "message": "Flight Tester: cannot verify the supporting floor here.",
+     "messageNew": false,
+     "spentApproachesRefused": 0,
+     "spentApproachesStopped": 0,
+     "issued": [
+      "4308|UnitUseAbility#1370674944|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "4309|UnitUseAbility#264292096|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4318|UnitUseAbility#-1955794944|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4328|UnitUseAbility#119085312|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4336|UnitUseAbility#-2101001728|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4346|UnitUseAbility#1591250688|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4357|UnitUseAbility#-628836352|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4366|UnitUseAbility#1446043904|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4376|UnitUseAbility#-774043136|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4386|UnitUseAbility#-919249920|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4394|UnitUseAbility#1836107520|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4404|UnitUseAbility#1545693952|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4413|UnitUseAbility#-674393088|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4422|UnitUseAbility#1400487168|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "orders": [
+      "4308|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+      "4309|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4318|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4328|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4336|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4346|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4357|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4366|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4376|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4386|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4394|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4404|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4413|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+      "4422|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "interruptions": [
+      "4309 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4310 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4319 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4329 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4337 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4347 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4358 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4367 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4377 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4387 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4395 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4405 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4414 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+      "4423 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick"
+     ],
+     "cutsceneLocks": [],
+     "zoneEntries": [],
+     "reorder": {
+      "ownTurn": true,
+      "turn": null,
+      "flightActive": true,
+      "airborne": true,
+      "heightBefore": 0.5,
+      "defaultAbility": "AcidSplash",
+      "target": "Kobold#90804cbc",
+      "targetId": "90804cbc-00bf-4ece-9c0d-681ba369663a",
+      "hostile": true,
+      "targetAlive": true,
+      "startDistance": 13.144001,
+      "approachRadius": 10.144,
+      "inRange": false,
+      "sight": false,
+      "canTarget": true,
+      "standardBefore": true,
+      "movementBefore": null,
+      "moveActionLeft": null,
+      "messageBefore": "Flight Tester: cannot verify the supporting floor here.",
+      "commandsBefore": "standard=none move=none",
+      "pointerTries": [
+       "KoboldWarrior03(Clone) (Kobold)",
+       "KoboldWarrior03(Clone) (Kobold)"
+      ],
+      "targetUnderPointer": true,
+      "inputKind": "player's click through the game's pointer",
+      "commandsAtPress": "standard=none move=none",
+      "commandsAtRelease": "standard=UnitUseAbility move=none",
+      "releaseFrame": 4442,
+      "commandsAfterClick": "standard=none move=none",
+      "issuedStandard": "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a",
+      "standardsSeen": [
+       "UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a"
+      ],
+      "minHeight": 0.5,
+      "maxHeight": 0.5,
+      "casts": 0,
+      "intendedCasts": 0,
+      "castAttempts": 0,
+      "lastCast": "AcidSplash success at Kobold",
+      "attacks": 0,
+      "moved": 0.0,
+      "standardAfter": true,
+      "movementAfter": null,
+      "moveActionLeftAfter": null,
+      "sameTurnAfter": true,
+      "finalDistance": 13.144001,
+      "sightAfter": false,
+      "heightAfter": 0.5,
+      "actorEnd": [
+       -5.74,
+       11.19
+      ],
+      "commandsEnd": "standard=none move=none",
+      "message": "Flight Tester: cannot verify the supporting floor here.",
+      "messageNew": false,
+      "spentApproachesRefused": 0,
+      "spentApproachesStopped": 0,
+      "issued": [
+       "4432|UnitUseAbility#-819599872|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4442|UnitUseAbility#-964806656|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+       "4443|UnitUseAbility#-1110013440|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4453|UnitUseAbility#964866816|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4462|UnitUseAbility#-1255220224|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4472|UnitUseAbility#-1545633792|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4482|UnitUseAbility#568474880|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4492|UnitUseAbility#-1651612160|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4502|UnitUseAbility#278061312|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4511|UnitUseAbility#-1942025728|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4520|UnitUseAbility#-12352256|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4531|UnitUseAbility#2062528000|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4539|UnitUseAbility#1420980224|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4549|UnitUseAbility#-799106816|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4559|UnitUseAbility#1275773440|-|Flight Tester|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+      ],
+      "orders": [
+       "4432|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4442|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < ClickUnitHandler.OnClick < DynamicMethodDefinition.Kingmaker.Controllers.Clicks.PointerController.Tick_Patch2 < GameMode.Tick < Game.Tick < Runner.Update",
+       "4443|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4453|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4462|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4472|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4482|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4492|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4502|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4511|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4520|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4531|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4539|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4549|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick",
+       "4559|UnitUseAbility|AcidSplash|90804cbc-00bf-4ece-9c0d-681ba369663a|DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch2 < AiBrainController.SelectAction < AiBrainController.TickBrain < AiBrainController.ForceTick < AiBrainController.Tick < GameMode.Tick < Game.Tick"
+      ],
+      "interruptions": [
+       "4433 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4443 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4444 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4454 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4463 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4473 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4483 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4493 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4503 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4512 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4521 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4532 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4540 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4550 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick",
+       "4560 Flight Tester InterruptMove move=none selected=Flight Tester lock=False cutscenes=[] mode=Default from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptMove_Patch2 < FlightAim.FloorStop < FloorGuard.AfterTick < DynamicMethodDefinition.Kingmaker.View.UnitMovementAgent.TickMovement_Patch2 < UnitMoveController.Tick < GameMode.Tick < Game.Tick"
+      ],
+      "cutsceneLocks": [],
+      "zoneEntries": [],
+      "interruptionsFromPredictions": 0,
+      "issuedFromPredictions": 0,
+      "eventsCount": 24
+     },
+     "interruptionsFromPredictions": 0,
+     "issuedFromPredictions": 0,
+     "eventsCount": 24
+    }
+   }
+  },
+  "interruptions": {
+   "cutsceneLocks": [],
+   "zoneEntries": []
+  }
+ }
+}
