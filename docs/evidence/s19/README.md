@@ -17,12 +17,13 @@ the game's pointer (injected input); physical mouse and controller input are not
 - With Acid Splash on automatic use, a click on an enemy in range casts once; beyond range the character approaches to
   legal range at its height and casts once, in turn-based and real-time combat (paused or not), on Wings and the Fly spell,
   on both stacks.
-- An enemy that moves away during the approach is not followed: the game aims where it stood at the click, for a walking
-  character too. Flight now says so, and the next click casts.
+- In turn-based combat an enemy that moves away during the approach is not followed: the game aims where it stood at the
+  click, for a walking character too. Flight now says the target was out of range, and the next click casts. In real time
+  the approach followed the moved enemy and cast, for walker and flyer alike.
 - In turn-based combat, a flyer whose move action is spent no longer throws away its standard action on an approach it
   cannot finish: the order is refused before it moves, or stopped where the move action ends, with the reason, and a target
   in range can still be attacked. A walking character keeps the game's own behaviour (it spends the action and casts
-  nothing).
+  nothing). An approach the move action affords runs as before (boundary pursuit: walker and flyer cast).
 - High above an enemy the flyer cannot be hit in melee and cannot hit back in melee; enemies under their own AI pick other
   targets or end their turns, with one or the whole party airborne; after landing, melee works again.
 
@@ -30,10 +31,10 @@ the game's pointer (injected input); physical mouse and controller input are not
 
 | Change | Where | Offline tests |
 |---|---|---|
-| A player's own standard-action attack or ability for a Flight-held airborne flyer, on its own turn-based turn, is refused before it moves when it needs more travel than the move action has left (5 cm tolerance), and stopped on the way as soon as the next tick could pass the remainder with the target not reached. Grounded characters, real time and AI orders are unchanged. | `Core/ApproachBudget`, `Native/ReachGuard.RefuseSpentApproach` | `ApproachBudgetTests` |
+| A player's own standard-action attack or ability for a Flight-held airborne flyer, on its own turn-based turn, is refused before any travel when its straight travel to the approach radius exceeds the move action's remainder (5 mm of float noise), and the same check on every tick stops it on the way if the path proves longer; an affordable approach, final step included, always runs. Approach refusals have their own log, apart from the vertical-reach refusals. Grounded characters, real time and AI orders are unchanged. | `Core/ApproachBudget`, `Native/ReachGuard.RefuseSpentApproach`, `FlightApi.ApproachRefusalLog` | `ApproachBudgetTests` |
 | The vertical-reach refusal of an attack runs first (Codex R1-F1). | `Native/ReachGuard.Prefix` | |
 | The approach-ended message names the actual end: out of range (the game aims where the target stood), out of sight, or out of actions, and offers a re-order only when one can act (R1-F8). | `Core/ApproachOutcome`, `Native/FlightAim.TickApproaches` | `ApproachOutcomeTests` |
-| A floor stop notice identical to the one showing for the same character is not repeated within its display time (the party AI re-issued Acid Splash after each stop in real time: 45 identical lines in one cell, run `20261229T085221Z`). The stop itself still applies every time. | `Core/RepeatNotice`, `Native/FlightAim.FloorStop` | `RepeatNoticeTests` |
+| A floor stop notice identical to the one still showing for the same character is not repeated within its display time (after another message replaced it, a new order meeting the same stop is told again) (the party AI re-issued Acid Splash after each stop in real time: 45 identical lines in one cell, run `20261229T085221Z`). The stop itself still applies every time. | `Core/RepeatNotice`, `Native/FlightAim.FloorStop` | `RepeatNoticeTests` |
 
 Player guidance: [`docs/CONTROLS.md`](../../CONTROLS.md) (combat paragraph).
 
@@ -66,7 +67,8 @@ pause's resume and none during it.
 
 ## A2 · the three casts
 
-Candidate DLL `0c37ffce…` (`r2-7`, both stacks; turn-based spending refined in `r2-8`). Base DLL `65371d46…` (0.1.6).
+Current candidate DLL `7483c544…` (`r3-1`, both stacks); the earlier candidate `0c37ffce…` (`r2-7`..`r2-9`) differed in the
+5 cm tolerance, the shared refusal log and the notice suppression. Base DLL `65371d46…` (0.1.6).
 
 | Cell | Walker, Flight disabled | Walker, Flight active | Flyer |
 |---|---|---|---|
@@ -75,10 +77,11 @@ Candidate DLL `0c37ffce…` (`r2-7`, both stacks; turn-based spending refined in
 | Real time, paused midway | held 2 s (0 m), cast after the resume | the same | the same |
 | Manual selection (game's targeting) | approach, one cast | — | the same, at 0.5 m |
 | Ordinary ranged weapon (light crossbow) | one attack, no travel | — | the same, at 0.5 m |
-| Moving (enemy 1 m farther after 0.3 m) | stops at the approach end set at the click, no cast; re-order casts once | the same | the same; told "the target was out of range when the approach ended … Click the target again"; re-order casts once |
+| Moving, turn-based (enemy 1 m farther after 0.3 m) | stops at the approach end set at the click, no cast; re-order casts once | the same | the same; told "the target was out of range when the approach ended … Click the target again"; re-order casts once |
+| Moving, real time | follows the moved target and casts once | the same | the same, at 0.5 m |
 | Spent (move action under 0.1 m left, standard held), enemy 1.5 m beyond range | approaches on the standard action's movement, no cast, standard gone; the in-range target then gets nothing | the same as the walker | **refused before moving**: no travel, standard kept, "not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)"; the in-range target on the same turn gets one cast |
 | Boundary, 0.3 m inside the remainder | approach, one cast | the same | approach, one cast (pursuit preserved) |
-| Boundary, 0.03 m beyond the remainder | runs past it, no cast, standard gone | the same | **stopped before the move action's end** (its path ran about 10% longer than the straight line, so the remainder check stopped it on the way), standard kept, the reason given; the in-range target then gets one cast |
+| Boundary, 0.03 m beyond the remainder | runs past it, no cast, standard gone | the same | candidate `0c37ffce`: stopped 0.24 m before the move action's end (the path 10% longer than the straight line), standard kept, the reason given, the in-range target then cast at; candidate `7483c544` (no tolerance): refused before any travel (r3-1) |
 | Obstructed target | not shown: no point within range on the site where the pointer sees the enemy and the actor has no line of sight | | |
 
 ## A3 · the next order (`s19-next-open`)
@@ -122,7 +125,10 @@ other cell passes on both stacks in r2-7/r2-8 except the obstructed target.
 
 | **r2-9** | `da20eef` | `0c37ffce` | height FA `122120Z`, CotW `122534Z` (13/13 each); TB FA `123008Z` (24/25) | the engagement comparison; the wider obstructed search (24 bearings, 5 distances) still finds no obstructed point on the site |
 
-Every run released its reservation, reported no leak and left the owner profile unchanged; no launch failure in r2-7, r2-8 or r2-9.
+| **r3-1** | `c57499d` | **`7483c544`** | FA `130833Z`…`133632Z`, CotW `134111Z`…`141115Z` | the current candidate (no tolerance; separate approach refusal log; notice suppression only while showing). No check failed. Real time, Fly real time, height (13/13) and next (19/19) pass on both stacks; CotW TB 24/25 with the boundary stop refused before any travel (needs 1.042 m, 1.012 m left; the walker with Flight disabled ran 1.07 m past its remainder and lost the action); unshown: the obstructed target (every TB run), one spent pair per stack, and the Fly boundary cells (no line level to 0.1 m, R2-F2's restored limit) |
+
+Every run released its reservation, reported no leak and left the owner profile unchanged; no launch failure in r2-7, r2-8,
+r2-9 or r3-1.
 
 ## Codex round 1 · dispositions
 
