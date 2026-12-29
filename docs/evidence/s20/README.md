@@ -20,6 +20,9 @@ tested.
   Where the opening is too low for the flyer's height, Flight holds that walk once while the flyer descends (or lands where
   no hover fits) and the same walk goes on through; it stays the player's walk, so a Ctrl return during it, Stop and other
   units' commands behave as on open ground. Where the opening clears the height, nothing is held.
+- Leaving by an outdoor exit with flyers in the party: the flyers now actually reach the minimum hover while the party
+  converges on the exit. Before, each exit descent was ended within two frames by the rule that stops a height change once
+  something moves the flyer sideways, and re-issued every tick, so the flyers sank only asymptotically.
 - The combat log line for such a hold now names the movement Flight charges for the descent or landing in turn-based combat
   ("Flight Tester descends to 1.25 m to pass the low passage (1.3 ft of movement for the descent)."); the walk is the game's
   own and charged by it. Out of combat the line is as in 0.1.6.
@@ -30,10 +33,13 @@ tested.
 |---|---|
 | `Core/PassageNotice.cs` (new) | The low-passage log line: descent or landing, with the movement charged now or due when the landing settles. |
 | `Native/FlightAim.cs` (`HoldFor`) | Writes `PassageNotice.Line(...)` with the order's receipt (spent and due metres) instead of the fixed sentence. |
+| `Core/VerticalAnchor.cs` (new) | When sideways movement ends a height change: past 5 cm, except for a descent that follows the game's walk to an exit. |
+| `Native/VerticalOrders.cs`, `Native/FlightAim.cs` (`ExitGatherPostfix`) | A descent (or landing) the exit gather starts under the walk to the exit is marked to follow that walk; its anchor moves with the flyer. |
 | `docs/CONTROLS.md` | The low-openings paragraph says the log names the cost in turn-based combat. |
 
 Offline: `PassageNoticeTests` (descent with its charge, a landing due later and charged, free out of combat in the 0.1.6
-wording); gate 913/913.
+wording); `VerticalAnchorTests` (an ordinary height change ends just past 5 cm and at the walk's 7 cm per-tick drift; an exit
+descent follows a 7 cm drift and a 12 m walk).
 
 ## B1 · the walk through the threshold (`s20-passage`)
 
@@ -88,6 +94,22 @@ screen point and, when this exit's overtip is the topmost hit, executes the clic
 input module does. In s20-2 (`20261229T163456Z`) that click started the game's `UnitAreaTransition` walk for all three
 members (two Wings flyers at 1.32 m and 0.96 m and a walker), and the cancelled-exit cell passed.
 
+The exit lay in the fog of war from the 14 m start (s20-5: the overtip's own state read fog, not visible, alpha 0), so its
+icon was hidden, as it would be for a player. The harness now walks the party toward the exit in 2 m group moves until the
+icon shows, stopping at least 8 m away (s20-6: shown after one step, at 12.6 m). Then the click started the transition walks
+for all three members and the area changed once (`changedArea` in s20-6 on both stacks).
+
+**Product defect found and corrected.** In s20-6 the flyers sank only asymptotically while converging (A 1.27 → 0.52 m over
+8 m; 123 and 99 exit descents counted in one exit) and never both reached the minimum hover farther than 6.5 m from the exit.
+The player log shows 163 vertical orders ended "moved … sideways": a height change ends once the flyer is moved 5 cm from where
+it began, and the exit gather lets the game's walk continue during its descent. The descent the gather starts now follows its
+walk (`Core.VerticalAnchor`); other height changes keep the rule.
+
+The precondition of the ordinary and cancelled cells is a move clear of obstacles: on CotW a pine (layer 14, outside the ground
+mask the site search uses) stood on a member's formation line and Flight's low-passage rule landed that flyer (correctly). A
+low-passage hold during those moves leaves the cell not shown, recorded; widening the site search to that layer chose a start
+where the second flyer could not take off (s20-4).
+
 Also found: the scripted re-placement of airborne flyers between cells left Flight unable to verify their floor ("cannot verify
 the supporting floor here") and the climbs back were refused; the flyers now land before being placed again. This reproduces
 Sprint 19's open observation (`20261229T085221Z`) as a harness-relocation effect.
@@ -110,5 +132,6 @@ it is being prepared for the next round.
 | s20-3 | `106d1e2` | `e72f4735` | FA `164522Z` (all pass), `164927Z`; CotW `165120Z`, `165528Z` | FA passage passes; CotW first arch fight lost the turn and cascaded; gather exit cells not shown (overtip not hit) |
 | s20-4 | `a20c977` | `e72f4735` | FA `170509Z`, `170904Z`; CotW `171023Z`, `171434Z` | arch window without control on both stacks; gather site moved by a lane rule, setup failed |
 | s20-5 | `88daeed` | `e72f4735` | FA `172246Z` (passage all pass), `172914Z`; CotW `173107Z`, `173749Z` | FA passage passes; CotW all but the first arch setup (the turn taken by the ally within the held second); gather ordinary passes on both stacks; exit cells not shown: the exit lay in the fog of war, its overtip hidden |
+| s20-6 | `f4273f5` | `e72f4735` | FA `174616Z`, `175006Z`; CotW `175204Z`, `175632Z` | tavern, Stop, other unit and the late return pass on both stacks; the first arch fight and the in-time setup lost the turn on both; the exit clicked on its overtip after one approach step, transitions started, area changed; carried failed on the asymptotic descent (the product defect above) |
 
 Every run released its reservation, reported no leak and left the owner profile unchanged.

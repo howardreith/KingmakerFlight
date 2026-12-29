@@ -10,6 +10,7 @@ using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.MapObjectOvertip;
 using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Kingmaker.View.MapObjects;
@@ -386,6 +387,12 @@ namespace KingmakerFlight.RuntimeHarness
             yield return StartExitAsPlayer(exit, exitPoint, carried);
             float lowWhileFar = -1f;
             bool walkKept = true;
+            // s20-7 (20261229T181052Z): the game ends a member's UnitAreaTransition with Success once it is within its 4 m approach
+            // radius of its own slot, which can lie more than 3 m from the exit point; a walk counts as lost only when it ended
+            // otherwise (each flyer's last transition command and how it ended are recorded).
+            var lastWalk = new Dictionary<UnitEntityData, UnitCommand>();
+            var walkEnds = new JObject();
+            carried["walkEnds"] = walkEnds;
             for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
                 && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default; w += .2f)
             {
@@ -394,8 +401,16 @@ namespace KingmakerFlight.RuntimeHarness
                 float far = party.Max(u => GeometryUtils.MechanicsDistance(u.Position, exit.transform.position));
                 bool aWalks = a.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished), bWalks = b.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished);
                 samples.Add(new JArray(Math.Round(far, 2), product.OwnedAltitude(a), product.OwnedAltitude(b), aWalks, bWalks));
-                if (far > 6.5f && (product.OwnedAltitude(a).HasValue || product.OwnedAltitude(b).HasValue)
-                    && (product.OwnedAltitude(a) ?? 1f) < 1.45f && !aWalks && Math.Max(0f, (a.Position - exitPoint).To2D().magnitude) > 3f) walkKept = false;
+                foreach (var u in new[] { a, b })
+                {
+                    var walking = u.Commands.Raw.FirstOrDefault(c => c is UnitAreaTransition && !c.IsFinished);
+                    if (walking != null) lastWalk[u] = walking;
+                    else if (lastWalk.TryGetValue(u, out UnitCommand ended) && ended.IsFinished && walkEnds[u.UniqueId] == null)
+                    {
+                        walkEnds[u.UniqueId] = ended.Result + " at " + Math.Round(far, 2) + " m (party), " + Math.Round((u.Position - exitPoint).To2D().magnitude, 2) + " m from the exit";
+                        if (ended.Result != UnitCommand.ResultType.Success) walkKept = false;
+                    }
+                }
                 if (far > 6.5f && (product.OwnedAltitude(a) ?? 0f) <= .51f && (product.OwnedAltitude(b) ?? 0f) <= .51f && lowWhileFar < 0f) lowWhileFar = far;
             }
             carried["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;

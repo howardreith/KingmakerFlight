@@ -131,6 +131,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return VisitPoint(site, arch);
             if (!(bool)arch["loaded"]) { Check("passage arch setup: Vordakai's arch loaded", false, arch); yield break; }
             ClearBystanders();
+            // s20-3..s20-7: the fights in about the first two minutes after the arch's area loads lose the flyer's turn before the
+            // click (no unit acting, or the ally), the later ones hold it; s20-5 FA, whose fights each began after 60 s of real time
+            // paused, held every turn. The area is left paused for 90 s of real time before the first (settling) fight.
+            Game.Instance.IsPaused = true;
+            float settled = Time.realtimeSinceStartup;
+            yield return SecondsRealtime(90f);
+            arch["settleSeconds"] = Math.Round(Time.realtimeSinceStartup - settled, 1);
             Vector3 normal = North - South;
             normal.y = 0f;
             normal.Normalize();
