@@ -254,7 +254,15 @@ namespace KingmakerFlight.RuntimeHarness
                             (beforePause[i] - starts[i]).To2D().magnitude, heading);
                         dispatches[id] = new JObject { ["outbound"] = before.Count, ["outboundSlotMiss"] = outboundMiss, ["orderSlotMiss"] = float.IsNaN(orderSlotMiss) ? null : (JToken)orderSlotMiss,
                             ["heading"] = heading, ["outboundWhy"] = outboundWhy, ["whilePaused"] = paused.Count, ["afterResume"] = after.Count, ["slotMiss"] = redirectMiss };
-                        dispatchOk &= outboundWhy == null && paused.Count == 0 && after.Count == 1 && redirectMiss >= 0f && redirectMiss < .5f;
+                        // Codex R1-F9 (S22): a flyer's resumed order is issued segment by segment too (s22-4: three segments for one
+                        // flyer on a side redirect): every dispatch from Flight's own route and the last one at its slot; a walker by
+                        // its one move.
+                        bool afterRoute = after.All(r => r.Length >= 6 && r[5].Contains("FlightAim."));
+                        float lastMiss = after.Count >= 1 ? Miss(after[after.Count - 1], expected[i]) : -1f;
+                        bool resumedOk = isFlyer ? after.Count >= 1 && afterRoute && lastMiss >= 0f && lastMiss < .5f
+                            : after.Count == 1 && redirectMiss >= 0f && redirectMiss < .5f;
+                        ((JObject)dispatches[id])["lastSlotMiss"] = lastMiss;
+                        dispatchOk &= outboundWhy == null && paused.Count == 0 && resumedOk;
                     }
                     cell["runs"] = new JArray(FormationProbe.Runs.Cast<object>().ToArray());
                 }
