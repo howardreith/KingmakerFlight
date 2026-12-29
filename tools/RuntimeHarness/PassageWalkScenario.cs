@@ -96,7 +96,8 @@ namespace KingmakerFlight.RuntimeHarness
             tavern["plane"] = new JObject { ["point"] = Xyz(plane), ["normal"] = Xyz(normal), ["entrySigned"] = Math.Round(Signed(doorSide), 3),
                 ["exitSigned"] = Math.Round(Signed(backSide), 3) };
             Vector3 start = Node(plane - normal * 2.2f);
-            Vector3 target = Node(backSide);
+            // Codex R1-F3: the route to TV2 (the back room), as the mission names it; TV6 is the doorway's back-room side.
+            Vector3 target = Node(Floor("TV2"));
             tavern["start"] = Xyz(start);
             tavern["target"] = Xyz(target);
             StartInjector();
@@ -117,6 +118,57 @@ namespace KingmakerFlight.RuntimeHarness
                 CheckWhen((bool?)walk["clicked"] == true, "the plain click made the flyer's own move", PassageWalkName, () => PassageCrossed(walk, false), walk);
             }
             if (enemy != null) yield return EndCombatHere(enemy);
+
+            // Codex R1-F3: the mandatory landing case. No hover fits a path along the jamb (s20-1): from 2.2 m before the estimated
+            // doorway point, toward TV2, then (if that path clears) toward TV6 as s20-1 did; each attempt recorded. Credited: one
+            // landing completed on the near side (grounded at every reading inside the opening), the same walk across the plane in
+            // order, a grounded end on the clicked point, the fresh order.
+            Vector3 jambStart = Node(doorway - normal * 2.2f);
+            var landing = new JObject();
+            tavern["landing"] = landing;
+            var attempts = new JArray();
+            landing["attempts"] = attempts;
+            foreach (Vector3 goal in new[] { target, Node(backSide) })
+            {
+                var row = new JObject { ["openingMeasured"] = opening["measured"], ["openingHalf"] = opening["half"], ["goal"] = Xyz(goal), ["start"] = Xyz(jambStart) };
+                attempts.Add(row);
+                turn = null;
+                enemy = null;
+                yield return PassageFight(a, jambStart, doorSide + (common - doorSide).normalized * 2f, row, new[] { 1.6f, 1.5f, 1.4f, 1.3f, 1.2f, 1.1f, 1f, .9f }, false,
+                    (t, e) => { turn = t; enemy = e; });
+                Vector3 goalScreen = Game.GetCamera().WorldToScreenPoint(goal);
+                bool cellReady = PassageReady(a, turn, row, .8f) && PointerOnFloor(goalScreen, row);
+                if (cellReady) yield return PassageTraverse(a, turn, goalScreen, goal, Signed, Lateral, row);
+                if (enemy != null) yield return EndCombatHere(enemy);
+                if ((int?)row["landings"] == 1) break;
+            }
+            var landed = (JObject)attempts.Last;
+            CheckWhen((bool?)landed["clicked"] == true && (int?)landed["landings"] == 1, "a path along the jamb on which Flight lands for the doorway (the plain click made the flyer's own move)",
+                "passage walk landing: where no hover fits the doorway, the plain click's own walk is held once for a landing on the near side, goes on grounded across the opening in order to the clicked point, and a fresh order follows",
+                () => PassageLanded(landed), landed);
+        }
+
+        // The landing case: one landing and no descent, every reading inside the opening grounded (the landing completed before the
+        // plane), the ordered crossing, a grounded end within 0.6 m of the clicked point, the same move throughout, the fresh order.
+        private static bool PassageLanded(JObject row)
+        {
+            if (!(row["trace"] is JArray trace) || ((JArray)row["moves"]).Count != 1 || (string)((JArray)row["moves"])[0] != (string)row["walk"]) return false;
+            if ((int)row["landings"] != 1 || (int)row["descents"] != 0 || row["finalHeight"]?.Type != JTokenType.Null) return false;
+            float half = (float)row["openingHalf"];
+            int entry = -1, inside = -1, exit = -1;
+            for (int i = 0; i < trace.Count; i++)
+            {
+                float s = (float)trace[i][1], lat = (float)trace[i][2], h = (float)trace[i][3];
+                if (s <= -.3f && inside < 0) entry = i;
+                if (Math.Abs(s) < .3f && lat <= half && entry >= 0 && exit < 0)
+                {
+                    if (inside < 0) inside = i;
+                    if (h >= 0f) return false;
+                }
+                if (s >= .3f && inside >= 0 && exit < 0) exit = i;
+                if (exit >= 0 && s < .3f - .05f) return false;
+            }
+            return entry >= 0 && inside > entry && exit > inside && (float)row["finalToTarget"] <= .6f && (bool)row["followUpAccepted"];
         }
 
         // B · Vordakai's arch from 2.5 m (South → North): a lower hover fits, so the walk is held for a descent and goes on airborne,
@@ -194,7 +246,9 @@ namespace KingmakerFlight.RuntimeHarness
                 turn = null;
                 enemy = null;
                 yield return PassageFight(a, South, enemyAt, setup, heights, true, (t, e) => { turn = t; enemy = e; });
-                bool sampleReady = PassageReady(a, turn, setup, 2.3f) && (bool)arch["delayInstalled"];
+                // Codex R1-F7: the return's outbound walk is clicked through the game's pointer on empty floor (on screen).
+                bool sampleReady = PassageReady(a, turn, setup, 2.3f) && (bool)arch["delayInstalled"]
+                    && PointerOnFloor(Game.GetCamera().WorldToScreenPoint(target), setup);
                 setup["ready"] = sampleReady;
                 if (!sampleReady) CheckWhen(false, "the flyer at 2.5 m south of the arch on its own turn, held for a second, the pilot off, route answers delayable",
                     "direct reversal: descent " + sample, () => false, setup);
@@ -224,7 +278,8 @@ namespace KingmakerFlight.RuntimeHarness
                     ? "passage walk stop: Stop during the walk going on after the descent ends it there and Flight no longer holds it as the player's; nothing more is carried out and a new order is taken"
                     : "passage walk other unit: another unit's command during the walk leaves it the flyer's, tracked and carried on to the clicked point";
                 if (cellReady) yield return PassageInterrupt(a, b, turn, screen, target, cell, row);
-                CheckWhen(cellReady && (bool?)row["resumed"] == true, "the flyer's own turn and the walk going on after the descent", name,
+                CheckWhen(cellReady && (bool?)row["resumed"] == true && (cell == "stop" || (bool?)row["otherAccepted"] == true),
+                    cell == "stop" ? "the flyer's own turn and the walk going on after the descent" : "the flyer's own turn, the walk going on after the descent, and the other unit's command accepted", name,
                     () => cell == "stop" ? PassageStopped(row) : PassageKept(row), row);
                 if (enemy != null) yield return EndCombatHere(enemy);
             }
@@ -499,6 +554,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 at = GroundOf(a);
                 row["trackedAfter"] = TrackedWalk();
                 row["walkFinished"] = walkMove.IsFinished;
+                row["walkResult"] = walkMove.IsFinished ? walkMove.Result.ToString() : "running";
                 yield return Seconds(1.5f);
                 row["afterStop"] = Math.Round((GroundOf(a) - at).To2D().magnitude, 3);
                 row["moveAfter"] = CommandId(a.Commands.Move);
@@ -517,6 +573,9 @@ namespace KingmakerFlight.RuntimeHarness
                     b.Commands.Run(other);
                     row["otherCommand"] = CommandId(other);
                     yield return Frames(3);
+                    // Codex R1-F6: the other unit's own command accepted (running on its list, or finished in success).
+                    row["otherAccepted"] = b.Commands.Raw.Contains(other) && !other.IsFinished || other.IsFinished && other.Result == Kingmaker.UnitLogic.Commands.Base.UnitCommand.ResultType.Success;
+                    row["otherResult"] = other.IsFinished ? other.Result.ToString() : "running";
                     row["trackedAfterOther"] = TrackedWalk();
                     row["sameWalkAfterOther"] = ReferenceEquals(walkMove, a.Commands.Move) && !walkMove.IsFinished;
                 }

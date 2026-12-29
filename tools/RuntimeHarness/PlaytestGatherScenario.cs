@@ -393,6 +393,11 @@ namespace KingmakerFlight.RuntimeHarness
             var lastWalk = new Dictionary<UnitEntityData, UnitCommand>();
             var walkEnds = new JObject();
             carried["walkEnds"] = walkEnds;
+            // Codex R1-F9: every member (the walker too) followed to its own outcome; each flyer's own low reading while far.
+            var members = new[] { a, b, walker }.Where(u => u != null).ToArray();
+            var lastFar = new Dictionary<UnitEntityData, float>();
+            var lowFar = new Dictionary<UnitEntityData, bool> { [a] = false, [b] = false };
+            int exitLandings = (int?)product.Optional("ExitLandings") ?? 0;
             for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
                 && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default; w += .2f)
             {
@@ -401,9 +406,17 @@ namespace KingmakerFlight.RuntimeHarness
                 float far = party.Max(u => GeometryUtils.MechanicsDistance(u.Position, exit.transform.position));
                 bool aWalks = a.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished), bWalks = b.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished);
                 samples.Add(new JArray(Math.Round(far, 2), product.OwnedAltitude(a), product.OwnedAltitude(b), aWalks, bWalks));
-                foreach (var u in new[] { a, b })
+                foreach (var u in members)
                 {
+                    lastFar[u] = GeometryUtils.MechanicsDistance(u.Position, exit.transform.position);
+                    if (u != walker && far > 6.5f)
+                    {
+                        float? h = product.OwnedAltitude(u);
+                        if (h.HasValue ? h.Value <= .51f : ((int?)product.Optional("ExitLandings") ?? 0) > exitLandings) lowFar[u] = true;
+                    }
                     var walking = u.Commands.Raw.FirstOrDefault(c => c is UnitAreaTransition && !c.IsFinished);
+                    if (walking != null && lastWalk.TryGetValue(u, out UnitCommand previous) && !ReferenceEquals(previous, walking))
+                        walkEnds[u.UniqueId + " replaced"] = "a new transition command replaced the first";
                     if (walking != null) lastWalk[u] = walking;
                     else if (lastWalk.TryGetValue(u, out UnitCommand ended) && ended.IsFinished && walkEnds[u.UniqueId] == null)
                     {
@@ -417,15 +430,31 @@ namespace KingmakerFlight.RuntimeHarness
             carried["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;
             carried["landings"] = ((int?)product.Optional("ExitLandings") ?? 0) - landings;
             carried["lowWhileFar"] = lowWhileFar;
+            // Each member's outcome: its walk ended in Success, or was still walking within the gather's 6 m when the area changed;
+            // a member never seen walking, or replaced, is unobserved (the cell not shown).
+            var outcomes = new JObject();
+            carried["memberOutcomes"] = outcomes;
+            bool observed = true;
+            foreach (var u in members)
+            {
+                string outcome;
+                if (!lastWalk.TryGetValue(u, out UnitCommand last) || walkEnds[u.UniqueId + " replaced"] != null) { outcome = "unobserved"; observed = false; }
+                else if (last.IsFinished) outcome = last.Result == UnitCommand.ResultType.Success ? "success" : "ended " + last.Result;
+                else outcome = lastFar.TryGetValue(u, out float d) && d <= 6f ? "walking within 6 m at the change" : "walking farther than 6 m at the change";
+                outcomes[u.UniqueId] = outcome;
+                if (outcome != "success" && outcome != "walking within 6 m at the change") walkKept = false;
+            }
+            carried["observed"] = observed;
+            carried["lowFar"] = new JArray(lowFar[a], lowFar[b]);
             carried["walkKept"] = walkKept;
             yield return Seconds(3f);
             carried["mode"] = Game.Instance.CurrentMode.ToString();
             carried["changedArea"] = !ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess
                 || Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.GlobalMap;
             // R2-F8: a player-facing reading only from a pointer click; the direct start is a labelled control, recorded.
-            CheckWhen((string)carried["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8)",
+            CheckWhen((string)carried["exitClick"] == "player" && observed, "the exit clicked on its overtip and every member's transition walk observed",
                 "gather carried: the flyers descend while converging on the exit, their walk to it kept, and the area changes once",
-                () => (int)carried["descents"] >= 2 && lowWhileFar > 0f && walkKept && (bool)carried["changedArea"], carried);
+                () => (int)carried["descents"] >= 2 && lowWhileFar > 0f && lowFar[a] && lowFar[b] && walkKept && (bool)carried["changedArea"], carried);
             evidence.WriteJson("gather-open", record);
         }
 

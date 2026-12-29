@@ -254,8 +254,10 @@ namespace KingmakerFlight.Native
                         // without the guard, the descent interrupted that walk (Pro review R27).
                         ControlResult down;
                         keepingWalk++;
-                        // S20 (B3): the descent follows the walk to the exit (s20-6: the sideways rule ended it every tick).
-                        followingWalk++;
+                        // S20 (B3): the descent follows the walk to the exit (s20-6: the sideways rule ended it every tick); Codex
+                        // R1-F2: that unit's own transition walk of this exit, while it lasts.
+                        followedExitWalk = unit.Commands.Raw.FirstOrDefault(c => c is Kingmaker.UnitLogic.Commands.UnitAreaTransition t && !t.IsFinished
+                            && ReferenceEquals(t.GroupCommand, __instance));
                         try
                         {
                             down = OwnExecuteTo(unit, Main.Limits.Minimum, height);
@@ -270,7 +272,7 @@ namespace KingmakerFlight.Native
                         finally
                         {
                             keepingWalk--;
-                            followingWalk--;
+                            followedExitWalk = null;
                         }
                         if (!down.Accepted) continue;
                     }
@@ -3875,11 +3877,14 @@ namespace KingmakerFlight.Native
             finally { keepingWalk--; }
             if (!down.Accepted) return (low.HasValue ? "cannot descend for the low passage: " : "cannot land for the low passage: ") + down.Refusal;
             heldPassages[id] = new HeldPassage { Unit = unit, Landing = !low.HasValue, Deadline = new GameDeadline(GameSeconds(), RuleDeadlines.NativePassageHoldSeconds), Move = unit.Commands.Move };
-            // S20 (B2): the line names what Flight charges for the descent or landing (the walk is the game's own).
-            string notice = PassageNotice.Line(unit.CharacterName, low, down.Receipt.SpentMetres, down.Receipt.DueMetres);
             if (low.HasValue) NativePassageDescents++;
             else NativePassageLandings++;
-            FlightCombatLog.Write(notice);
+            // S20 (B2), Codex R1-F1: one log line once the descent or landing settles, with the movement actually charged and any
+            // stop short (the pending result's receipt is empty); an order already settled is told now from its result.
+            string name = unit.CharacterName;
+            if (!BindSettled(unit, motion => FlightCombatLog.Write(PassageNotice.Line(name, low,
+                    motion.Quote.Charged ? motion.SpentSeconds * motion.Quote.SpeedMetresPerSecond : 0f, motion.Reason, motion.Height))))
+                FlightCombatLog.Write(PassageNotice.Line(name, low, down.Receipt.SpentMetres, "arrived", FlightApi.OwnedAltitude(unit) ?? 0f));
             FlightInput.ShowMessage(unit.CharacterName + ": " + FlightInput.Describe(down) + " (low passage ahead)");
             return null;
         }

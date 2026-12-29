@@ -1,6 +1,6 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write','s17-save-motion-write','s17-save-passage-write','s17-save-teleport-write','s17-save-fight-write')
+$script:SaveWriters = @('s15-mass-pair-write','s15-mass-one-write','s15-hover-write','s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write','s13-learn-write','s13-learn-absent-write','s13-learn-pair-off-write','s13-learn-pair-on-write','s13-air-write','s13-air-absent-write','s13-air-retry-write','s17-save-motion-write','s17-save-passage-write','s17-save-teleport-write','s17-save-fight-write','s20-save-walk-write')
 # Runs with Flight removed from the copy (the harness alone, with the same third-party roster).
 $script:FlightAbsentTrials = @('s12-absent-write','s13-learn-absent','s13-learn-absent-reload','s13-learn-absent-write','s13-air-absent-write')
 $script:SaveReaders = @{
@@ -37,8 +37,39 @@ $script:SaveReaders = @{
     's17-save-passage-read' = 's17-save-passage-write'
     's17-save-teleport-read' = 's17-save-teleport-write'
     's17-save-fight-read' = 's17-save-fight-write'
+    # Sprint 20 · B4: a cold reload of a save made on the grounded part of a passage walk, nobody airborne.
+    's20-save-walk-read' = 's20-save-walk-write'
 }
 $script:SaveTrials = @($script:SaveWriters + @($script:SaveReaders.Keys) | Sort-Object -Unique)
+
+# Sprint 20 · B4: the walking save's own record. The writer landed for the tavern doorway on the jamb path and saved once while
+# that same walk went on with nobody airborne (no Flight record in the archive); the reader found the flyer grounded with
+# nothing resuming, still for two seconds, then took a new move and a takeoff. Read optionally; never throws.
+function Get-S20SaveProblems([string] $Scenario, $Trial) {
+    if (-not $Trial) { return @('missing trial record') }
+    try {
+        function V([string[]] $Path) { Get-OptionalValue $Trial $Path }
+        $problems = @()
+        $writer = $Scenario -cin $script:SaveWriters
+        $want = if ($writer) { 1 } else { 0 }
+        if ((V @('requests')) -ne $want -or (V @('prepared')) -ne $want -or (V @('denied')) -ne 0) { $problems += 'unexpected save operations' }
+        if ($writer) {
+            if ((V @('walk', 'landings')) -ne 1 -or (V @('walk', 'sameMove')) -ne $true -or (V @('walk', 'moving')) -ne $true -or (V @('walk', 'owned')) -ne 0) { $problems += 'not saved on the grounded walk' }
+            if ((V @('before', 'groundedWalking')) -ne $true -or $null -ne (V @('before', 'owned'))) { $problems += 'not walking grounded at the request' }
+            if ($null -ne (V @('airborneDuringSave'))) { $problems += 'airborne before the archive settled' }
+            if ([string](V @('archive', 'file')) -cne 'Manual_2_FLIGHT_S20_WALK.zks') { $problems += "unexpected archive '$(V @('archive', 'file'))'" }
+        }
+        else {
+            if ($null -ne (V @('restored', 'owned')) -or (V @('restored', 'ownedCount')) -ne 0 -or (V @('restored', 'legs')) -ne 0 -or (V @('restored', 'moving')) -ne $false -or
+                @(V @('restored', 'commands')).Where({ $null -ne $_ }).Count -ne 0 -or [string](V @('restored', 'tracked')) -cne 'none' -or [string](V @('restored', 'heldNow'))) { $problems += 'something resumed after the load' }
+            foreach ($key in @('first', 'idle', 'still')) { if ((V @($key, 'ok')) -ne $true) { $problems += "cold snapshot '$key' failed" } }
+            if (-not ([double](V @('newMove', 'moved')) -ge 1.2) -or -not ([double](V @('newMove', 'toTarget')) -lt .6)) { $problems += 'no new move after the load' }
+            if ((V @('takeoff', 'accepted')) -ne $true) { $problems += 'no takeoff after the load' }
+        }
+        $problems
+    }
+    catch { @("S20 save record unreadable: $($_.Exception.Message)") }
+}
 
 # Sprint 17 · S17-2: an S17 save trial's own record. A writer saved once, at rest, at the height it recorded, after its state
 # (four refusals in motion; an unstepped passage height; 2 m over another floor; a won real-time fight that refused a save).
@@ -159,6 +190,7 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
     if ($Scenario -ceq 's17-save-passage-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S17_PASSAGE\.zks\z' }
     if ($Scenario -ceq 's17-save-teleport-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S17_TELEPORT\.zks\z' }
     if ($Scenario -ceq 's17-save-fight-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S17_FIGHT\.zks\z' }
+    if ($Scenario -ceq 's20-save-walk-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S20_WALK\.zks\z' }
     if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
     $path = Join-Path $Root $file
     Assert-WritableDestination $Root $path 'Save artifact'
@@ -192,6 +224,23 @@ function Assert-ColdPosition($Before, $After) {
     }
 }
 
+# Sprint 20 · B4: the reader grounded on the writer's walk: the same unit, area, scene and surface as the snapshot before the
+# request, grounded (no owned height, no carrier height) and within 0.1 m of the walked segment from that snapshot to the one
+# after the archive settled.
+function Assert-WalkPosition($Before, $After, $Loaded) {
+    foreach ($key in 'unit','area','surface','scene') {
+        if (-not $Before.$key -or $Before.$key -cne $Loaded.$key) { throw "Changed identity: $key" }
+    }
+    if (-not $After -or $After.unit -cne $Before.unit -or $After.area -cne $Before.area) { throw 'No settled walk snapshot.' }
+    if ($null -ne $Loaded.owned -or [Math]::Abs([double]$Loaded.carrier) -gt 0.001) { throw 'Not grounded after the load.' }
+    $ax = [double]$Before.x; $az = [double]$Before.z; $bx = [double]$After.x; $bz = [double]$After.z
+    $px = [double]$Loaded.x; $pz = [double]$Loaded.z
+    $dx = $bx - $ax; $dz = $bz - $az; $len = $dx*$dx + $dz*$dz
+    $t = if ($len -gt 0) { [Math]::Max(0.0, [Math]::Min(1.0, (($px - $ax)*$dx + ($pz - $az)*$dz) / $len)) } else { 0.0 }
+    $ex = $ax + $t*$dx - $px; $ez = $az + $t*$dz - $pz
+    if ($ex*$ex + $ez*$ez -gt 0.01) { throw 'Loaded off the saved walk.' }
+}
+
 function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Writer) {
     if (-not $Result -or $Result.runId -cne $Summary.runId -or $Result.scenario -cne $Summary.scenario -or
         $Result.trial.pid -ne $Summary.pid -or $Result.trial.harness -ne $Summary.harness_sha256 -or
@@ -221,7 +270,10 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
             }
         }
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
-        if ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
+        # Sprint 20 · B4: a save made while its subject walked holds a position on the walk between the writer's snapshots
+        # before the request and after the archive settled; every other trial keeps the exact saved position.
+        if ($Summary.scenario -ceq 's20-save-walk-read') { Assert-WalkPosition $Summary.saved $Summary.savedAfter $Result.trial.first }
+        elseif ($Summary.scenario -cnotlike 's13-learn-*') { Assert-ColdPosition $Summary.saved $Result.trial.first }
         if ($Summary.scenario -cin @('s15-mass-pair-read','s15-mass-one-write','s15-mass-one-read')) {
             Assert-ColdPosition $Summary.other $Result.trial.companion
             Assert-SharedTransfer $Summary.saved $Result.trial.first
@@ -413,7 +465,7 @@ function Get-VerifiedTransfer($Lab, $Scenario, $Writer, $Build, [string[]] $Requ
     $verdict = Get-RunVerdict $w.scenario $r $w.exit $w.restoration $producer.build.dll_sha256 @{ TestData = $Lab.TestData; Evidence = $dir; Profile = $profile } -StagedMods @($w.third_party_mods)
     if (-not $verdict.passed) { throw 'Writer evidence does not pass replay.' }
     Assert-SaveResult $Lab $w $r $profile $q.save $q.writer
-    return @{ third = Get-OptionalValue $r.trial @('third'); observation = Get-OptionalValue $r.trial @('before'); other = Get-OptionalValue $r.trial @('other'); unrelated = Get-OptionalValue $r.trial @('unrelatedAtSave'); process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
+    return @{ third = Get-OptionalValue $r.trial @('third'); observation = Get-OptionalValue $r.trial @('before'); after = Get-OptionalValue $r.trial @('after'); other = Get-OptionalValue $r.trial @('other'); unrelated = Get-OptionalValue $r.trial @('unrelatedAtSave'); process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
 }
 
 # Stage D round 4 (Codex R1-F3): what the save left untouched, the writer's record just before its save request against its

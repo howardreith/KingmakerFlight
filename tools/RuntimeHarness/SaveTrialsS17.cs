@@ -30,7 +30,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
-        private bool S17Save => request.Scenario.StartsWith("s17-save-", StringComparison.Ordinal);
+        // Sprint 20 (B4): s20-save-walk-* is a kind of this family (its writer saves on the grounded part of a passage walk).
+        private bool S17Save => request.Scenario.StartsWith("s17-save-", StringComparison.Ordinal) || request.Scenario.StartsWith("s20-save-", StringComparison.Ordinal);
+        private bool WalkingSave => request.Scenario == "s20-save-walk-write";
         private string S17Kind => S17Save ? request.Scenario.Split('-')[2] : null;
         private float? s17Height;
 
@@ -43,6 +45,7 @@ namespace KingmakerFlight.RuntimeHarness
                 case "passage": yield return S17Passage(); break;
                 case "teleport": yield return S17Teleport(); break;
                 case "fight": yield return S17Fight(); break;
+                case "walk": yield return S20WalkWriter(); yield break;
                 default: throw new InvalidOperationException("Unknown S17 save trial.");
             }
             yield return Frames(12);

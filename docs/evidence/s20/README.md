@@ -116,12 +116,30 @@ Sprint 19's open observation (`20261229T085221Z`) as a harness-relocation effect
 
 ## B4 · saving on the grounded part
 
-Not delivered in this checkpoint. Flight's save guard (`FlightPersistence.Preflight`) steps aside when no unit is airborne,
-so a save during the grounded walk is the game's own; with a second member hovering, Flight's capture runs and its rules
-decide. Proving either outcome needs a new writer and fresh reader in the guarded S17 trial and a change to its protections
-(slot pattern, reader pairing, the optional-record rule, and a walking-save snapshot rule: the current rule requires the unit
-still and unchanged across the save). The mission requires that protection change to pass a reviewed checkpoint before use;
-it is being prepared for the next round.
+Flight's save guard (`FlightPersistence.Preflight`) steps aside when no unit is airborne, so a save during the grounded walk
+is the game's own; Flight's static walk and passage state is not serialized. Round 1 did not deliver B4. The trial for it is
+now prepared and, as the mission requires for a change to the save protections, is submitted for review before any run uses
+it:
+
+- **Writer `s20-save-walk-write`** (new producer, slot `FLIGHT_S20_WALK`): a Wings flyer at the tavern's indoor limit flies the
+  s20-1 jamb path toward the back room with destination controls off; it must be landed by Flight for the passage (one
+  landing), walking on in the same move, nobody airborne, the hold still listed; then one manual save. The request's snapshot
+  rule for this producer only: grounded, on its floor, view and entity together, carrier at 0, **moving** (the at-rest rule
+  of every other save is unchanged); no one may take off before the archive settles (custody, recorded); the archive must hold
+  **no** `kmflight.resume` member.
+- **Reader `s20-save-walk-read`** (fresh process, fixed pairing): grounded with nothing resuming (no owned height, no Flight
+  legs, no unfinished command, no hold, no tracked walk, not moving, out of combat), unchanged for two seconds, then a 2 m
+  ground move and a takeoff.
+- **Transfer rule:** the loaded position must lie within 0.1 m of the walked segment between the writer's snapshot before
+  the request and its snapshot after the archive settled, with the same unit, area, scene and surface, grounded; the exact
+  5 cm rule stays for every other pair. The writer's settled snapshot travels with the transfer (`savedAfter`).
+- **Verifier and self-tests:** `Get-S20SaveProblems` (writer: the landing, the same move, moving, nobody owned, no airborne
+  frame, the archive name; reader: nothing resumed, the snapshots, the move and takeoff); negative self-tests for each
+  field, the pairing (another writer, a reused writer) and the position rule (off the segment, past its end, airborne, another
+  area, no settled snapshot).
+
+Not covered by this trial: the hovering second member as a control (with one flyer owned, Flight's own capture rules decide),
+and the next idle save in the same process.
 
 ## Runs
 
