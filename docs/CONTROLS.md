@@ -1,6 +1,6 @@
 # Flight controls (experimental)
 
-Kingmaker Flight 0.1.5 is an experimental prototype. A party character with active Wings can take off, hold a chosen
+Kingmaker Flight 0.1.6 is an experimental prototype. A party character with active Wings can take off, hold a chosen
 height while it moves along its ordinary ground route, change height and land. This also works with the
 rewritten Wings in Call of the Wild (1.14.4c-2.1). Flight recognizes the 13 toggled
 `BuffWings*` buffs and the mutagen's wings (`FLIGHT-SOURCE.md`). Red Draconic Wings is the one played end to end. The
@@ -28,11 +28,11 @@ On a disposable profile, keep a save from before learning the spell. Enable **Sp
 | Escape | Discard the edit or cancel a pending single click. A previous accepted course continues. Use the game's Stop command to interrupt travel. |
 | End or the active source icon | Pay for descent and land in place. The source remains available while active. |
 
-Keep using normal camera zoom, portrait selection and Shift steps. The wheel never edits altitude. Menus, ability targeting and non-movement actions belong to Kingmaker, except that in the Sprint 16 candidate a point teleport aimed for a flying caster takes its arrival height from Ctrl and the mouse (see Teleports below). Return to ordinary play and release an already held Ctrl before starting another edit.
+Keep using normal camera zoom, portrait selection and Shift steps. The wheel never edits altitude. Menus, ability targeting and non-movement actions belong to Kingmaker, except that since 0.1.6 a point teleport aimed for a flying caster takes its arrival height from Ctrl and the mouse (see Teleports below). Return to ordinary play and release an already held Ctrl before starting another edit.
 
 ## Sprint 16 playtest changes
 
-These describe the Sprint 16 candidate, not the 0.1.5 release.
+New in 0.1.6 (Sprints 16 to 18).
 
 - **One click for a shown order.** A level click on a turn-based destination you can see priced flies on that click, even if the pointer wobbles by a few pixels or the camera settles. After an arrival a still pointer previews again, so the next click is priced before you make it. A real change of price, risk or route still asks for one more click. With the original controls (destination controls off) and the pilot on, a turn-based click is Flight's priced order and flies on that one click too; with both off it is the game's own move.
 - **Failed maneuvers explain themselves.** After a failed sharp turn or steep climb the refusal names what still flies (within 45° of your heading, height in place, landing) and says the restriction ends next turn. Nothing is spent on a failed order.
@@ -42,7 +42,7 @@ These describe the Sprint 16 candidate, not the 0.1.5 release.
 - **Clicks, attacks and the party at low openings.** The game's own moves get the same help: a default-controls click, an approach to attack or cast (Acid Splash on an enemy beyond a low doorway, for example), and party members following a formation. Such a move pauses while the flyer descends, or lands where it cannot hover, and then goes on. The descent or landing costs what a height key would, and the combat log names it. A second, lower opening on the same move lowers the flyer again. Unlike a planned course, such a move does not climb back afterwards: the flyer stays at the lower height until you raise it or give a flight order. A scripted or AI move is not adapted and stops at the opening as before.
 - **A click beside a moving flyer.** Clicking next to a flyer that is still travelling makes a short move there, as a walker stops where you click (it no longer reads as "straight up or down").
 - **Usable indoor heights only.** Dragging the height up indoors stops at the highest height that fits this flyer here, labelled quietly, for example "1.18 m · indoor limit" or "· overhead" under a beam or chandelier. Reversing off the limit responds at once. Page Up, the controller and formation members use the same limit, the same one the route check uses.
-- **Teleports.** Dimension Door, its party form and (with Call of the Wild, which adds it) the Teleportation school's Shift keep a flyer at its height above the destination floor, including a floor higher or lower than where it started, within that floor's headroom. While you aim one of them for a flying caster, the arrival height is chosen as a destination's is: hold Ctrl over the floor point to pin it, move the mouse up or down for the height (the same green height guide and the game's indicator show the point), and click to cast there; the cast goes to the pinned floor point, not wherever the pointer has moved. Releasing Ctrl keeps the height and the pin until you move the pointer more than six pixels. The wheel stays the camera's, and there is no controller equivalent in this candidate (the game's controller targeting keeps its buttons). The chosen point stays within the spell's range counted in three dimensions. Escape leaves the targeting and the chosen height. Other ways of moving a character (scripted moves, cutscenes) are the game's own.
+- **Teleports.** Dimension Door, its party form and (with Call of the Wild, which adds it) the Teleportation school's Shift keep a flyer at its height above the destination floor, including a floor higher or lower than where it started, within that floor's headroom. While you aim one of them for a flying caster, the arrival height is chosen as a destination's is: hold Ctrl over the floor point to pin it, move the mouse up or down for the height (the same green height guide and the game's indicator show the point), and click to cast there; the cast goes to the pinned floor point, not wherever the pointer has moved. Releasing Ctrl keeps the height and the pin until you move the pointer more than six pixels. The wheel stays the camera's, and there is no controller equivalent in this release (the game's controller targeting keeps its buttons). The chosen point stays within the spell's range counted in three dimensions. Escape leaves the targeting and the chosen height. Other ways of moving a character (scripted moves, cutscenes) are the game's own.
 - **Real-time combat with pause.** Flyers stay airborne when combat starts in either mode and when you switch modes. In real time, orders take game time and no turn movement: an order pays its turn-based price in time, so 2 m forward and 4 m up takes as long as 8 m of travel, not as long as a 2 m walk. With the pilot on, each flyer's flight is judged once per 6 s round of game time (hover DC 15 or slow flight DC 10), and sharp turns and steep climbs are checked as in turn-based combat: a new order that turns a flyer already moving is judged from its current heading (a reversal given as a new order is a reversal), while a flyer hovering still turns freely. A maneuver you failed, with any control, stays unavailable until the flyer has completed a round of combat time (its next turn-based turn ending, or a 6 s real-time round, which pause does not run); switching modes does not reset it, and a real-time refusal says so. When an idle flyer has a target, the game's party AI may attack with it, as it does with a walker.
 - **Hits to physical wings.** With the pilot on, a flyer held up by Wings that takes damage makes one DC 10 Fly check per damaging hit. A failure drops it 10 ft, or lands it safely when that would go below 0.5 m. Magical Fly is exempt.
 - **Leaving an area.** As soon as the party heads for an exit, flyers descend to 0.5 m on the way (or land where they cannot hover lower); once everyone has gathered, the exit waits for descents still under way, at most six seconds of game time, so a pause never runs it out. Each flyer keeps walking toward the exit while it descends. Pauses never run out a descent or landing for a low opening or a teleport's arrival either.
@@ -265,14 +265,14 @@ In turn-based combat a level order can be charged a little more than its quote o
 
 A green ring means the displayed quote passed its checks. The green height line by itself says nothing about clearance. Click a neutral exploration destination to check the route. If it turns red, read the reason. **Too high for the archway** means the route passes through a lower opening. **Too high for this room** means the body cannot fit at that height. In **unverified** interiors only the first 3 m above the floor are considered for the whole body. **Clearance** can also fail because of a physical obstacle. If Flight cannot verify the floor, return to a known clear patch before trying again.
 
-In the Sprint 16 candidate a level order through a low opening descends before it on its own, passes it low and climbs back toward the requested height where the room allows; an opening too low to hover is crossed by landing on the near side (or in place) and walking through (see [Sprint 16 playtest changes](#sprint-16-playtest-changes)). After landing to walk, the flyer stays on the ground. Use the Wings icon or End for a deliberate landing, and land before saving.
+Since 0.1.6 a level order through a low opening descends before it on its own, passes it low and climbs back toward the requested height where the room allows; an opening too low to hover is crossed by landing on the near side (or in place) and walking through (see [Sprint 16 playtest changes](#sprint-16-playtest-changes)). After landing to walk, the flyer stays on the ground. Use the Wings icon or End for a deliberate landing, and land before saving.
 
 [Measured places and limitations](evidence/s11/AIRSPACE.md) · [Original return-walk misses](evidence/s11/RUNTIME.md) · [Current passage results](evidence/s11/FINAL.md) · [Practice](evidence/s11/PLAYTEST.md)
 
 ## Support boundary of this build
 
 - Controllable party members only. Prior native checks apply to the earlier build. The current branch needs its own gameplay run.
-- **Combat: turn-based and, in the Sprint 16 candidate, real time with pause.** A character flying when combat starts
+- **Combat: turn-based and, since 0.1.6, real time with pause.** A character flying when combat starts
   stays airborne in either mode, and switching modes keeps it airborne. In real time, flight orders and height changes
   take game time and no turn movement, paying their turn-based price in elapsed time; the maneuverability pilot judges
   each order's maneuvers and each flyer once per 6 s round. (0.1.5 and earlier land every flyer in real-time combat.)
@@ -318,7 +318,7 @@ Pressing End lands the selected characters. Disabling the mod in Unity Mod Manag
 first; an area transition does the same. If a landing cannot finish immediately (for example while a character is
 out of the scene), the mod retries every frame until it completes.
 
-### When something looks stuck (Sprint 16 candidate)
+### When something looks stuck
 
 1. Use the game's Stop on the character. It ends a flight order, a planned course (its flight, its landing and its walk)
    and a native move Flight was holding for a low passage. A landing below the minimum hover still touches down; nothing
