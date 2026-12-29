@@ -396,6 +396,9 @@ namespace KingmakerFlight.RuntimeHarness
             // Codex R1-F9: every member (the walker too) followed to its own outcome; each flyer's own low reading while far.
             var members = new[] { a, b, walker }.Where(u => u != null).ToArray();
             var lastFar = new Dictionary<UnitEntityData, float>();
+            // s20-9: the transition itself interrupts every member's walk, so each member's state is taken at the last sample
+            // before the area changed (walking, or how its walk had ended by then).
+            var lastState = new Dictionary<UnitEntityData, string>();
             var lowFar = new Dictionary<UnitEntityData, bool> { [a] = false, [b] = false };
             int exitLandings = (int?)product.Optional("ExitLandings") ?? 0;
             for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
@@ -418,6 +421,8 @@ namespace KingmakerFlight.RuntimeHarness
                     if (walking != null && lastWalk.TryGetValue(u, out UnitCommand previous) && !ReferenceEquals(previous, walking))
                         walkEnds[u.UniqueId + " replaced"] = "a new transition command replaced the first";
                     if (walking != null) lastWalk[u] = walking;
+                    lastState[u] = walking != null ? "walking" : lastWalk.TryGetValue(u, out UnitCommand seen) && seen.IsFinished
+                        ? (seen.Result == UnitCommand.ResultType.Success ? "success" : "ended " + seen.Result) : "unobserved";
                     else if (lastWalk.TryGetValue(u, out UnitCommand ended) && ended.IsFinished && walkEnds[u.UniqueId] == null)
                     {
                         walkEnds[u.UniqueId] = ended.Result + " at " + Math.Round(far, 2) + " m (party), " + Math.Round((u.Position - exitPoint).To2D().magnitude, 2) + " m from the exit";
@@ -438,8 +443,9 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (var u in members)
             {
                 string outcome;
-                if (!lastWalk.TryGetValue(u, out UnitCommand last) || walkEnds[u.UniqueId + " replaced"] != null) { outcome = "unobserved"; observed = false; }
-                else if (last.IsFinished) outcome = last.Result == UnitCommand.ResultType.Success ? "success" : "ended " + last.Result;
+                string state = lastState.TryGetValue(u, out string st) ? st : "unobserved";
+                if (state == "unobserved" || walkEnds[u.UniqueId + " replaced"] != null) { outcome = "unobserved"; observed = false; }
+                else if (state != "walking") outcome = state;
                 else outcome = lastFar.TryGetValue(u, out float d) && d <= 6f ? "walking within 6 m at the change" : "walking farther than 6 m at the change";
                 outcomes[u.UniqueId] = outcome;
                 if (outcome != "success" && outcome != "walking within 6 m at the change") walkKept = false;

@@ -7,6 +7,16 @@ off); R29 (b), Q4 (b) and the save protections unchanged in this checkpoint. Nat
 1.14.4c-2.1 (CotW), through the guarded launcher after the exact-commit gate and the no-launch preflight on both stacks. Run
 folders, logs and saves stay private; sanitized per-run records are in [`records/`](records/).
 
+**Version.** The mission text says to keep 0.1.5; the owner released 0.1.6 (#47, main `9b5cb3c`) after the packet was written,
+and the owner's launch instruction for this program says to "preserve the existing project safeguards, version and
+experimental defaults". The existing version is 0.1.6; it is kept, and nothing here changes it (Codex R1-F14).
+
+**Provenance per block.** Each block: the run worktree detached at the commit, the exact-commit `scripts/Test.ps1` gate
+(s20-1/2: 910/7/115, s20-3..6: 913/7/115, s20-7/8: 915/7/115, all passed), the protected no-launch preflight
+(`Test-NativePreflight.ps1 -WhatIf`) passing on Flight alone and with Call of the Wild, then the harness build and the guarded
+runs. Call of the Wild is the pinned 1.14.4c-2.1 (its assembly and settings hashes are checked by the launcher's roster rule
+and recorded in each CotW run's summary).
+
 Readings are kept apart as in Sprint 19: the **harness assertion** (pass, fail, or not shown when its precondition was not
 met), the **guarded verdict** (the launcher's outcome, which is *failed* for any run with a check not shown), and the
 **observed behaviour** (the recorded readings). Plain clicks go through the game's pointer (hover, press, release; injected
@@ -31,10 +41,10 @@ tested.
 
 | File | Change |
 |---|---|
-| `Core/PassageNotice.cs` (new) | The low-passage log line: descent or landing, with the movement charged now or due when the landing settles. |
-| `Native/FlightAim.cs` (`HoldFor`) | Writes `PassageNotice.Line(...)` with the order's receipt (spent and due metres) instead of the fixed sentence. |
-| `Core/VerticalAnchor.cs` (new) | When sideways movement ends a height change: past 5 cm, except for a descent that follows the game's walk to an exit. |
-| `Native/VerticalOrders.cs`, `Native/FlightAim.cs` (`ExitGatherPostfix`) | A descent (or landing) the exit gather starts under the walk to the exit is marked to follow that walk; its anchor moves with the flyer. |
+| `Core/PassageNotice.cs` (new) | The low-passage log line: descent or landing, any stop short and where, and the movement charged. |
+| `Native/FlightAim.cs` (`HoldFor`), `Native/VerticalOrders.cs` (`BindSettled`) | The line is written once Flight's descent or landing for the hold settles, from the order's own outcome and charge (Codex R1-F1: the pending result's receipt was empty, so round 1's line never named a cost natively). |
+| `Core/VerticalAnchor.cs` (new) | When sideways movement ends a height change: past 5 cm, except for a descent following the game's walk to an exit, which may move by a walk's step per tick (twice the speed over the tick plus 10 cm). |
+| `Native/VerticalOrders.cs`, `Native/FlightAim.cs` (`ExitGatherPostfix`) | A descent (or landing) the exit gather starts records that unit's own transition walk of that exit (Codex R1-F2); it follows only while that command is unfinished on the unit, by walk steps only; once the walk is over, the 5 cm rule applies from where the flyer stands. |
 | `docs/CONTROLS.md` | The low-openings paragraph says the log names the cost in turn-based combat. |
 
 Offline: `PassageNoticeTests` (descent with its charge, a landing due later and charged, free out of combat in the 0.1.6
