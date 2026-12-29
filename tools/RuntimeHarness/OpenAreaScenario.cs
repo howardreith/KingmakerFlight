@@ -42,6 +42,19 @@ namespace KingmakerFlight.RuntimeHarness
             new[] { "StagLordOldCamp_Enter", "871d6748f3404dd47bb16667a4915f4a" },
         };
 
+        /// <summary>
+        /// The candidates in the order a scenario tries them. Sprint 19's fights try the other outdoor areas first and the
+        /// camp last: runs 20261229T034134Z to 040417Z found the camp's dialogue zone within 5.7 m of its only qualified spot
+        /// and no combat site 20 m clear of it within 160 m (ground missing under 2109 of 2153 candidates). The tutorial
+        /// encounter, which arrives paused, stays out of their order.
+        /// </summary>
+        private static IEnumerable<string[]> OpenAreaOrder(string scenario)
+        {
+            if (scenario == null || !scenario.StartsWith("s19-", StringComparison.Ordinal)) return OpenAreaCandidates;
+            return OpenAreaCandidates.Where(c => c[0] != "ThornRiverCamp_Enter" && c[0] != "SE_TutorialEncounter_Enter")
+                .Concat(OpenAreaCandidates.Where(c => c[0] == "ThornRiverCamp_Enter"));
+        }
+
         private const float FootprintRadius = 11f;
         private const float FootprintSpacing = 2f;
         private const float ColumnRadius = 3f;
@@ -71,7 +84,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var tried = new JArray();
             JObject chosen = null;
-            foreach (string[] candidate in OpenAreaCandidates)
+            foreach (string[] candidate in OpenAreaOrder(request.Scenario))
             {
                 var entry = new JObject { ["enterPoint"] = candidate[0], ["guid"] = candidate[1] };
                 tried.Add(entry);
