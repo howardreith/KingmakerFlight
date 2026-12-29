@@ -281,6 +281,15 @@ namespace KingmakerFlight.RuntimeHarness
             for (; ended < 20f && Game.Instance.Player.IsInCombat; ended += .25f) yield return SecondsRealtime(.25f);
             row["previousCombatWait"] = ended;
             row["previousCombatOver"] = !Game.Instance.Player.IsInCombat;
+            // s20-4 (both stacks): after the arch's area loaded the flyer was not directly controllable for a while (its selection
+            // empty at its turn, takeoffs refused "only controllable party members can fly"), then was again; each fight begins
+            // once it is controllable in the game's default mode (the wait recorded).
+            float control = 0f;
+            for (; control < 60f && !(a.IsDirectlyControllable && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default); control += .25f)
+                yield return SecondsRealtime(.25f);
+            row["controlWait"] = control;
+            row["controllable"] = a.IsDirectlyControllable;
+            row["mode"] = Game.Instance.CurrentMode.ToString();
             yield return WorldStart(a, start, "s20-passage");
             Unarmour(a, row);
             Outcome(a, "ascend", row, "takeoff");

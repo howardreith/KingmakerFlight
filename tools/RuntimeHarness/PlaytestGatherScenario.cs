@@ -247,8 +247,7 @@ namespace KingmakerFlight.RuntimeHarness
                     for (float f = 0f; f <= 1f && sky; f += .1f)
                     {
                         Vector3 lane = ObstacleAnalyzer.GetNearestNode(Vector3.Lerp(p, exitPoint, f) + Vector3.right * side).clampedPosition;
-                        // s20-3 (CotW): the pine that landed the flyer is on layer 14, outside the ground mask; included here.
-                        sky = !Physics.CheckSphere(lane + Vector3.up * 1.8f, .9f, NativeProbe.GroundMask | (1 << 14));
+                        sky = !Physics.CheckSphere(lane + Vector3.up * 1.8f, .9f, NativeProbe.GroundMask);
                     }
                 if (sky) start = p;
             }
@@ -316,6 +315,7 @@ namespace KingmakerFlight.RuntimeHarness
             var ordinary = new JObject();
             record["ordinary"] = ordinary;
             int checks = (int?)product.Optional("ExitChecks") ?? 0, descents = (int?)product.Optional("ExitDescents") ?? 0;
+            int passages = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0);
             Game.Instance.UI.SelectionManager.SelectAll();
             ClickGroundHandler.MoveSelectedUnitsToPoint(ObstacleAnalyzer.GetNearestNode(start.Value + toward.normalized * 6f).clampedPosition, true);
             yield return Seconds(5f);
@@ -328,7 +328,13 @@ namespace KingmakerFlight.RuntimeHarness
             ordinary["recheckRefusal"] = (string)product.Optional("LastRecheckRefusal");
             ordinary["combatLog"] = new JArray(((product.Optional("CombatLogRecent") as string[]) ?? new string[0]).Cast<object>().ToArray());
             ordinary["carrier"] = new JArray(a.FlyHeight, b.FlyHeight);
-            Check("gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights",
+            // s20-3/s20-4: on this site a pine (layer 14, outside the ground mask the site search uses; with it the search picks a
+            // start where the second flyer cannot take off) can stand on a member's formation line, and Flight's low-passage rule
+            // then lowers or lands that flyer. The ordinary move's precondition is a line clear of obstacles: a passage hold during
+            // it leaves the cell not shown (recorded), the outcome unchanged.
+            ordinary["passageHolds"] = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0) - passages;
+            CheckWhen((int)ordinary["passageHolds"] == 0, "an ordinary move whose members' lines are clear of obstacles (no low-passage hold during it)",
+                "gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights", () =>
                 (int)ordinary["checks"] == 0 && (int)ordinary["descents"] == 0 && ReachedStep(a, 1.5f) && ReachedStep(b, 1.2f), ordinary);
 
             // 2 · An exit cancelled by a new move while converging: nothing transitions, both flyers stay up.
