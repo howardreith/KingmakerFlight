@@ -242,9 +242,13 @@ namespace KingmakerFlight.Native
         /// <summary>Player approaches refused because the move action could not afford them (see <see cref="ApproachBudget"/>).</summary>
         public static int SpentApproachesRefused { get; private set; }
 
+        /// <summary>Of those, the approaches stopped on the way as the move action ran out (Codex R1-F2).</summary>
+        public static int SpentApproachesStopped { get; private set; }
+
         // Sprint 19 (A2): on the acting airborne flyer's own turn, a player's attack or ability that acts with the standard action
-        // and needs more travel to its approach radius than the move action has left is refused before it moves (the engine
-        // would spend the standard action on the approach and then have nothing to act with). The travel is the horizontal
+        // and needs more travel to its approach radius than the move action has left is refused before it moves, or stopped on
+        // the way as the move action runs out (the engine would spend the standard action on the approach and then have
+        // nothing to act with). The travel is the horizontal
         // distance to the target less the command's approach radius, as the engine's own approach measured it (run
         // 20261229T044955Z: 11.644 m to a 10.144 m radius, 1.51 m travelled). Real time, AI orders and grounded characters
         // are left to the engine.
@@ -263,9 +267,12 @@ namespace KingmakerFlight.Native
             if (!ReferenceEquals(executor.Commands.Standard, cmd)) return false;
             float travel = new Vector2(target.Position.x - executor.Position.x, target.Position.z - executor.Position.z).magnitude - cmd.ApproachRadius;
             float moveLeft = executor.IsMoveActionRestricted() ? 0f : Math.Max(0f, 3f - executor.CombatState.Cooldown.MoveAction) * executor.CurrentSpeedMps;
-            string refusal = ApproachBudget.Refusal(travel, moveLeft, executor.HasStandardAction(), true);
+            // Codex R1-F2: the next tick's travel (two frames of game time at the unit's speed, for a frame that runs long).
+            float nextStep = executor.CurrentSpeedMps * Time.deltaTime * 2f;
+            string refusal = ApproachBudget.Refusal(travel, moveLeft, nextStep, executor.HasStandardAction(), true);
             if (refusal == null) return false;
             SpentApproachesRefused++;
+            if (refusal.StartsWith("the move action ran out", StringComparison.Ordinal)) SpentApproachesStopped++;
             string what = cmd is UnitUseAbility use ? use.Spell?.Blueprint?.Name ?? "the ability" : "the attack";
             FlightApi.ReportApproachRefused(executor, target, RuntimeHelpers.GetHashCode(cmd), what, refusal);
             cmd.Interrupt();
@@ -276,32 +283,37 @@ namespace KingmakerFlight.Native
         {
             try { FreshApproachPath(__instance); }
             catch (Exception) { }
+            // Codex R1-F1: an attack the height alone keeps out of reach is refused for that reason first, whatever the
+            // movement left; only an attack in vertical reach (and an ability) is then measured against the move action.
+            try
+            {
+                if (RefuseVerticalReach(__instance)) return false;
+            }
+            catch (Exception) { }
             try
             {
                 if (RefuseSpentApproach(__instance)) return false;
             }
             catch (Exception) { }
-            try
-            {
-                if (!(__instance is UnitAttack attack) || attack.IsStarted || attack.IsFinished) return true;
-                UnitEntityData executor = attack.Executor;
-                UnitEntityData target = attack.TargetUnit;
-                if (executor == null || target == null || !attack.ShouldUnitApproach) return true;
-                string refusal = FlightApi.AttackReachRefusal(executor, target, attack.ApproachPoint.y - executor.Position.y, attack.ApproachRadius);
-                if (refusal == null) return true;
-                Refusals++;
-                if (executor.IsInCombat) executor.CombatState.AIData.UnreachableUnits.Add(target);
-                // A player's own order (a party member under direct control, not an AI decision) is answered on the
-                // player's display; AI refusals only reach the diagnostics.
-                bool playerIssued = executor.IsDirectlyControllable && attack.AiAction == null;
-                FlightApi.ReportAttackRefused(executor, target, RuntimeHelpers.GetHashCode(attack), playerIssued, refusal);
-                attack.Interrupt();
-                return false;
-            }
-            catch (Exception)
-            {
-                return true;
-            }
+            return true;
+        }
+
+        private static bool RefuseVerticalReach(UnitCommand cmd)
+        {
+            if (!(cmd is UnitAttack attack) || attack.IsStarted || attack.IsFinished) return false;
+            UnitEntityData executor = attack.Executor;
+            UnitEntityData target = attack.TargetUnit;
+            if (executor == null || target == null || !attack.ShouldUnitApproach) return false;
+            string refusal = FlightApi.AttackReachRefusal(executor, target, attack.ApproachPoint.y - executor.Position.y, attack.ApproachRadius);
+            if (refusal == null) return false;
+            Refusals++;
+            if (executor.IsInCombat) executor.CombatState.AIData.UnreachableUnits.Add(target);
+            // A player's own order (a party member under direct control, not an AI decision) is answered on the
+            // player's display; AI refusals only reach the diagnostics.
+            bool playerIssued = executor.IsDirectlyControllable && attack.AiAction == null;
+            FlightApi.ReportAttackRefused(executor, target, RuntimeHelpers.GetHashCode(attack), playerIssued, refusal);
+            attack.Interrupt();
+            return true;
         }
     }
 }

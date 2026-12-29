@@ -19,20 +19,31 @@ namespace KingmakerFlight.Core
 
         private const float MetresPerFoot = .3048f;
 
+        /// <summary>Travel (m) left to the approach radius at which the target counts as reached (the engine's own rounding).</summary>
+        public const float Reached = .01f;
+
         /// <summary>
-        /// Null when the approach may run as the engine decides; otherwise why it is refused. <paramref name="travelNeeded"/>
-        /// is the horizontal travel to the command's approach radius, <paramref name="moveActionLeft"/> the move action's own
-        /// travel left (the travel past it would take the standard action), <paramref name="standardHeld"/> whether the
-        /// character still has its standard action and <paramref name="needsStandard"/> whether the order acts with it.
+        /// Null when the approach may run as the engine decides; otherwise why it is refused or stopped.
+        /// <paramref name="travelNeeded"/> is the horizontal travel to the command's approach radius, <paramref name="moveActionLeft"/>
+        /// the move action's own travel left (the travel past it would take the standard action), <paramref name="nextStepTravel"/>
+        /// the travel the approach's next tick can make, <paramref name="standardHeld"/> whether the character still has its
+        /// standard action and <paramref name="needsStandard"/> whether the order acts with it. Before it moves an approach is
+        /// refused when it needs more than the remainder (with <see cref="Tolerance"/>); while it moves it is stopped as soon as
+        /// the next tick could pass the remainder with the target not yet reached, so an estimate defeated by rounding or a bent
+        /// path still keeps the standard action (Codex R1-F2: 0.100 m needed with 0.058 m left passed the tolerance).
         /// </summary>
-        public static string Refusal(float travelNeeded, float moveActionLeft, bool standardHeld, bool needsStandard)
+        public static string Refusal(float travelNeeded, float moveActionLeft, float nextStepTravel, bool standardHeld, bool needsStandard)
         {
             if (!needsStandard || !standardHeld) return null;
             if (float.IsNaN(travelNeeded) || float.IsInfinity(travelNeeded) || float.IsNaN(moveActionLeft) || float.IsInfinity(moveActionLeft)) return null;
             float left = Math.Max(0f, moveActionLeft);
-            if (!(travelNeeded > left + Tolerance)) return null;
-            return "not enough movement left to reach range and still act (needs " + Feet(travelNeeded) + " ft, " + Feet(left)
-                + " ft left before the standard action)";
+            if (travelNeeded > left + Tolerance)
+                return "not enough movement left to reach range and still act (needs " + Feet(travelNeeded) + " ft, " + Feet(left)
+                    + " ft left before the standard action)";
+            float step = float.IsNaN(nextStepTravel) || nextStepTravel < 0f ? 0f : nextStepTravel;
+            if (travelNeeded > Reached && left <= step)
+                return "the move action ran out " + Feet(travelNeeded) + " ft short of range (going on would take the standard action)";
+            return null;
         }
 
         private static string Feet(float metres) => (metres / MetresPerFoot).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);

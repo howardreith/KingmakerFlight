@@ -1118,6 +1118,9 @@ namespace KingmakerFlight.Native
         /// <summary>Player approaches refused because the move action could not afford them, since load (the lab).</summary>
         public static int SpentApproachesRefused => ReachGuard.SpentApproachesRefused;
 
+        /// <summary>Of those, approaches stopped on the way as the move action ran out (the lab).</summary>
+        public static int SpentApproachesStopped => ReachGuard.SpentApproachesStopped;
+
         /// <summary>The setter hook's report of a carrier write (any unit, any writer); see FlightController.ObserveCarrierWrite.</summary>
         internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
         {

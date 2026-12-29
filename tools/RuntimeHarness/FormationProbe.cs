@@ -27,6 +27,12 @@ namespace KingmakerFlight.RuntimeHarness
         /// each member's issued order is identified as it is issued, not inferred from a later sample.
         /// </summary>
         public static readonly List<string> Runs = new List<string>();
+        /// <summary>
+        /// Sprint 19 (Codex R1-F5): every real dispatch of an ability or attack for a watched unit, "frame|unit id|Type|ability|target
+        /// id|caller", leaving out the game's click predictions (dispatched through PointerController.SimulateClick on a
+        /// temporary list), so the command a player's click issued is known even when it ends in the same frame.
+        /// </summary>
+        public static readonly List<string> Orders = new List<string>();
         public static UnitEntityData[] Watched = new UnitEntityData[0];
         private static readonly List<MethodInfo> patched = new List<MethodInfo>();
 
@@ -114,6 +120,16 @@ namespace KingmakerFlight.RuntimeHarness
                 Runs.Add(Time.frameCount + "|" + unit.UniqueId + "|" + cmd.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cmd) + "|" + target
                     + "|" + Selected() + "|" + Caller());
                 if (Runs.Count > 400) Runs.RemoveAt(0);
+                if (cmd is UnitUseAbility || cmd is UnitAttack)
+                {
+                    string caller = Caller();
+                    if (!caller.Contains("SimulateClick"))
+                    {
+                        string ability = cmd is UnitUseAbility use ? use.Spell?.Blueprint?.name : null;
+                        Orders.Add(Time.frameCount + "|" + unit.UniqueId + "|" + cmd.GetType().Name + "|" + (ability ?? "-") + "|" + (cmd.TargetUnit?.UniqueId ?? "-") + "|" + caller);
+                        if (Orders.Count > 200) Orders.RemoveAt(0);
+                    }
+                }
             }
             catch (Exception) { }
         }

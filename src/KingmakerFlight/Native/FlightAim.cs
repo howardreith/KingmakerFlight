@@ -440,7 +440,15 @@ namespace KingmakerFlight.Native
                 approaches.RemoveAt(i);
                 if (w.Command.Result == UnitCommand.ResultType.Interrupt) continue; // the player's own Stop or a newer order
                 ApproachesEndedUnused++;
-                FlightInput.ShowMessage(w.Unit.CharacterName + ": " + w.What + " was not used: the approach ended out of reach or sight of the target.");
+                // Codex R1-F8: the reason is read from the approach's end (range to the command's approach radius, sight, the
+                // standard action and, in turn-based combat, the move action's travel left).
+                UnitEntityData target = w.Command.TargetUnit;
+                bool inRange = target != null && new Vector2(target.Position.x - w.Unit.Position.x, target.Position.z - w.Unit.Position.z).magnitude
+                    <= w.Command.ApproachRadius + ApproachBudget.Tolerance;
+                bool inSight = target == null || w.Unit.HasLOS(target);
+                bool movementLeft = !TurnBased.Controllers.CombatController.IsInTurnBasedCombat()
+                    || Math.Max(0f, 3f - w.Unit.CombatState.Cooldown.MoveAction) * w.Unit.CurrentSpeedMps > .1f;
+                FlightInput.ShowMessage(ApproachOutcome.Message(w.Unit.CharacterName, w.What, inRange, inSight, w.Unit.HasStandardAction(), movementLeft));
             }
         }
 

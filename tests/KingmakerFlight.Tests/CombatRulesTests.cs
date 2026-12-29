@@ -71,7 +71,9 @@ namespace KingmakerFlight.Tests
             Assert.True(!CombatRules.SpentShown(true, 5.35f, true), "s17-r2a's walk left 5.35 m");
             Assert.True(!CombatRules.SpentShown(true, 0f, false), "the standard action gone too (a double move)");
             Assert.True(!CombatRules.SpentShown(false, 0f, true), "a stale turn object");
-            Assert.True(CombatRules.SpentShown(true, .1003f, true), "cand-1: the Wings flyer's 0.10 m that orders under 0.2 m do not move");
+            Assert.True(!CombatRules.SpentShown(true, .1003f, true), "cand-1's Wings flyer, 0.1003 m left: not shown (R1-F3)");
+            Assert.True(!CombatRules.SpentShown(true, .1f, true), "exactly at the boundary: not shown");
+            Assert.True(CombatRules.SpentShown(true, .098f, true), "cand-4's Wings flyer, 0.098 m left");
             Assert.True(!CombatRules.SpentShown(true, .25f, true), "a quarter metre left");
             Assert.True(CombatRules.SpentRefusal(0, 0f, true, 9.14f, 9.14f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "no move, no cast, nothing lost, a reason, then the in-range cast");
             Assert.True(!CombatRules.SpentRefusal(0, 2.3f, true, 9.14f, 6.84f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "the S16 flyer moved 2.3 m");
@@ -92,6 +94,75 @@ namespace KingmakerFlight.Tests
             Assert.True(!CombatRules.OrderCarried(2f, 1.2f), "stopped short");
             Assert.True(!CombatRules.OrderCarried(2f, 11.87f), "the stale turn-based path (base-10's 6.07 m order walked 11.87 m)");
             Assert.True(!CombatRules.OrderCarried(0f, 0f), "nothing asked");
+        }
+
+        public static void ACreditedOrderIsThePlayersClickOfTheIntendedAbilityAtTheIntendedTarget()
+        {
+            Assert.True(CombatRules.PlayerOrderShown(true, true, true, true, true, "UnitUseAbility|AcidSplash|e1", "AcidSplash", "e1"), "the flyer's pointer click issued Acid Splash at e1");
+            Assert.True(!CombatRules.PlayerOrderShown(false, true, true, true, true, "UnitUseAbility|AcidSplash|e1", "AcidSplash", "e1"), "a missed pointer (the old handler stand-in)");
+            Assert.True(!CombatRules.PlayerOrderShown(true, true, false, false, false, "UnitUseAbility|AcidSplash|e1", "AcidSplash", "e1"), "Flight active where the walker control needs it disabled");
+            Assert.True(!CombatRules.PlayerOrderShown(true, true, true, false, true, "UnitUseAbility|AcidSplash|e1", "AcidSplash", "e1"), "grounded where the flyer was expected");
+            Assert.True(!CombatRules.PlayerOrderShown(true, true, true, true, true, "UnitUseAbility|RayOfFrost|e1", "AcidSplash", "e1"), "the wrong ability");
+            Assert.True(!CombatRules.PlayerOrderShown(true, true, true, true, true, "UnitUseAbility|AcidSplash|e2", "AcidSplash", "e1"), "the wrong target");
+            Assert.True(!CombatRules.PlayerOrderShown(true, true, true, true, true, null, "AcidSplash", "e1"), "no command issued (a prediction only)");
+        }
+
+        public static void ExecutionLegalityIsReadAtTheCastNotTheEndpoint()
+        {
+            Assert.True(CombatRules.ExecutionLegal(1, 1, 1, 10.1f, 10.144f, true, .5f, .5f, .5f, true, 0), "one cast at 10.1 m in sight, at 0.5 m throughout");
+            Assert.True(!CombatRules.ExecutionLegal(1, 2, 1, 10.1f, 10.144f, true, .5f, .5f, .5f, true, 0), "an extra attempt");
+            Assert.True(!CombatRules.ExecutionLegal(2, 2, 1, 10.1f, 10.144f, true, .5f, .5f, .5f, true, 0), "a second, wrong-target cast");
+            Assert.True(!CombatRules.ExecutionLegal(1, 1, 1, 10.6f, 10.144f, true, .5f, .5f, .5f, true, 0), "cast from beyond range though the endpoint was legal");
+            Assert.True(!CombatRules.ExecutionLegal(1, 1, 1, 10.1f, 10.144f, false, .5f, .5f, .5f, true, 0), "cast without sight");
+            Assert.True(!CombatRules.ExecutionLegal(1, 1, 1, 10.1f, 10.144f, true, .3f, .5f, .5f, true, 0), "dipped to 0.3 m on the way");
+            Assert.True(!CombatRules.ExecutionLegal(1, 1, 1, 10.1f, 10.144f, true, .5f, .5f, .5f, false, 0), "cast before the resume");
+            Assert.True(!CombatRules.ExecutionLegal(1, 1, 1, 10.1f, 10.144f, true, .5f, .5f, .5f, true, 1), "cast during the pause");
+            Assert.True(CombatRules.ExecutionLegal(1, 1, 1, 10.1f, 10.144f, true, null, null, null, true, 0), "a walker: never airborne");
+            Assert.True(!CombatRules.ExecutionLegal(1, 1, 1, 10.1f, 10.144f, true, .5f, .5f, null, true, 0), "a walker that was airborne");
+        }
+
+        public static void PairedCellsNeedMatchedGeometry()
+        {
+            Assert.True(CombatRules.MatchedGeometry(30, 30, 13.144f, 13.144f, true, true), "same bearing and distance, both in sight");
+            Assert.True(!CombatRules.MatchedGeometry(60, 30, 13.144f, 13.144f, true, true), "a changed bearing");
+            Assert.True(!CombatRules.MatchedGeometry(30, 30, 12.144f, 13.144f, true, true), "a changed distance");
+            Assert.True(!CombatRules.MatchedGeometry(30, 30, 13.144f, 13.144f, false, true), "an obstructed route");
+            Assert.True(!CombatRules.MatchedGeometry(null, 30, 13.144f, 13.144f, true, true), "not placed");
+        }
+
+        public static void TheMovingVerdictNeedsARealShiftAndARealReorder()
+        {
+            const string Out = "A: Acid Splash was not used: the target was out of range when the approach ended (the game aims where it stood at the click).";
+            Assert.True(CombatRules.MovingVerdict(1f, 0, 1, 3f, 0, 1, 3.1f, true, true, true, Out), "base-9's pair, with the new message");
+            Assert.True(CombatRules.MovingVerdict(1f, 0, 1, 3f, 1, null, 4f, true, true, true, null), "the flyer pursued and cast");
+            Assert.True(!CombatRules.MovingVerdict(0f, 0, 1, 3f, 0, 1, 3.1f, true, true, true, Out), "the target never moved");
+            Assert.True(!CombatRules.MovingVerdict(1f, 0, null, 3f, 0, 1, 3.1f, true, true, true, Out), "the walker's re-order missing");
+            Assert.True(!CombatRules.MovingVerdict(1f, 0, 1, 3f, 0, null, 3.1f, true, true, true, Out), "this actor's re-order missing");
+            Assert.True(!CombatRules.MovingVerdict(1f, 0, 1, 3f, 0, 1, 3.1f, true, true, true, "A: attack refused, target is beyond vertical reach"), "an unrelated message");
+            Assert.True(!CombatRules.MovingVerdict(1f, 0, 1, 3f, 0, 1, 1.9f, true, true, true, Out), "an early extra Flight stop");
+            Assert.True(!CombatRules.MovingVerdict(1f, 0, 1, 3f, 0, 1, 3.1f, false, true, true, Out), "the re-order cast only on a new turn");
+            Assert.True(!CombatRules.MovingVerdict(1f, 0, 1, 3f, 0, 1, 3.1f, true, false, true, Out), "the re-order with no standard action left before it");
+            Assert.True(!CombatRules.MovingVerdict(1f, 1, 0, 3f, 0, 1, 3.1f, true, true, true, Out), "the walker cast, this actor did not");
+            Assert.True(CombatRules.MovingVerdict(1f, 0, 1, 3f, 0, 1, 3.16f, true, true, false, null), "the grounded walker with Flight active: no message expected");
+        }
+
+        public static void TheSpentFollowUpKeepsItsTurnAndTarget()
+        {
+            Assert.True(CombatRules.SpentFollowUp("T#1", "T#1", "e1", "e2", true, true, true, true, 0f, 1), "the same turn, another target in range, one cast");
+            Assert.True(!CombatRules.SpentFollowUp("T#1", "T#2", "e1", "e2", true, true, true, true, 0f, 1), "a turn change between them");
+            Assert.True(!CombatRules.SpentFollowUp("T#1", "T#1", "e1", "e1", true, true, true, true, 0f, 1), "the same target");
+            Assert.True(!CombatRules.SpentFollowUp("T#1", "T#1", "e1", "e2", false, true, true, true, 0f, 1), "no pointer click");
+            Assert.True(!CombatRules.SpentFollowUp("T#1", "T#1", "e1", "e2", true, false, true, true, 0f, 1), "the second target out of range");
+            Assert.True(!CombatRules.SpentFollowUp("T#1", "T#1", "e1", "e2", true, true, true, false, 0f, 1), "a refreshed action (none held before)");
+            Assert.True(!CombatRules.SpentFollowUp("T#1", "T#1", "e1", "e2", true, true, true, true, 1.2f, 1), "an intervening approach");
+            Assert.True(!CombatRules.SpentFollowUp(null, null, "e1", "e2", true, true, true, true, 0f, 1), "an expired fight (no turn)");
+        }
+
+        public static void AHeightRefusalIsEitherNeverIssuedOrToldWhy()
+        {
+            Assert.True(CombatRules.HeightRefusalTold(null, null), "next-1: the game's prediction issued no command");
+            Assert.True(CombatRules.HeightRefusalTold("UnitAttack|-|e1", "A: attack refused, target is beyond vertical reach (height difference 5 m counts as 2.5 m; reach 2.3 m)."), "issued and refused with the reason");
+            Assert.True(!CombatRules.HeightRefusalTold("UnitAttack|-|e1", null), "issued and silently dropped");
         }
 
         public static void PauseAndGroundedComparisons()

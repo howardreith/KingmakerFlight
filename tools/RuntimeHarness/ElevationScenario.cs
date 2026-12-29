@@ -630,10 +630,10 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s19-combat" || scenario == "s19-combat-spell" || scenario == "s19-combat-rt")
+            if (scenario == "s19-combat" || scenario == "s19-combat-spell" || scenario == "s19-combat-rt" || scenario == "s19-combat-rt-spell")
             {
                 playtestSpell = PlaytestSpellScenario(scenario);
-                combatRealTime = scenario == "s19-combat-rt";
+                combatRealTime = scenario.StartsWith("s19-combat-rt", StringComparison.Ordinal);
                 yield return WithSourceWatch(CombatReliability(flyer, ally), flyer, ally, PlaytestSpellBuff);
                 yield break;
             }

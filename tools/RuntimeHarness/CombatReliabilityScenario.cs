@@ -81,6 +81,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["controls"] = "pilot off, destination controls off (the defaults)",
             };
             stages.Add(new JObject { ["label"] = "combat19", ["record"] = record });
+            combatBearings.Clear();
             CombatFight fight = null;
             yield return CombatOpening(a, b, record, "combat", false, f => fight = f);
             if (fight == null) yield break;
@@ -122,6 +123,12 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 cells["flightActive"] = product.Active;
                 yield return CombatActorCells(a, enemy, second, right, range, counter, swings, cells, t => turn = t, turn);
+                // Codex R1-F10: manual selection, an obstructed target and an ordinary ranged weapon, turn-based, walker and flyer.
+                if (!combatRealTime && actor != "walker on")
+                {
+                    turn = CurrentTurn?.Unit == a ? CurrentTurn : turn;
+                    yield return CombatStationaryExtras(a, enemy, right, range, counter, swings, cells, t => turn = t, turn, fight.Fact);
+                }
                 if (!combatRealTime) turn = CurrentTurn?.Unit == a ? CurrentTurn : turn;
             }
 
@@ -152,7 +159,7 @@ namespace KingmakerFlight.RuntimeHarness
         // The Sprint 19 fight's opening (shared by s19-combat, s19-next and s19-height): probes and counters, the site, the flight
         // source, Acid Splash as the auto-use ability, default controls, two opponents (a third with `third`), combat in the
         // scenario's mode and the unit's own first turn; reported as "<label> setup".
-        private IEnumerator CombatOpening(UnitEntityData a, UnitEntityData b, JObject record, string label, bool third, Action<CombatFight> done)
+        private IEnumerator CombatOpening(UnitEntityData a, UnitEntityData b, JObject record, string label, bool third, Action<CombatFight> done, bool rangedThird = false)
         {
             bool initialDestinations = product.DestinationControls, initialPilot = product.PilotEnabled;
             record["controlsFound"] = new JObject { ["pilot"] = initialPilot, ["destinations"] = initialDestinations };
@@ -177,13 +184,25 @@ namespace KingmakerFlight.RuntimeHarness
                 EventBus.Unsubscribe(swings);
                 EventBus.Unsubscribe(zoneWatch);
                 FormationProbe.Uninstall(harmony);
-                Game.Instance.IsPaused = false;
-                if (!product.Active) product.SetEnabled(true);
+                // Codex R1-F13: only what this scenario changed, and only while it still holds the scenario's value: the pause it
+                // set, the auto-use ability and selected ability it set, the controls and the turn-based setting it switched.
+                // Flight's activation is the harness teardown's (activationChange, undone with readback there).
+                var restored = new JObject();
+                if (combatPause.ShouldUndo(Game.Instance.IsPaused)) { Game.Instance.IsPaused = combatPause.Before; restored["pause"] = Game.Instance.IsPaused == combatPause.Before; }
+                combatPause.Settled();
                 LandIfHeld(a, b);
-                product.SetPilot(initialPilot);
-                product.SetDestinationControls(initialDestinations);
-                if (combatRealTime) turnBased.CurrentValue = turnBasedFound;
-                try { a.AutoUseAbility = null; Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { }
+                if (product.PilotEnabled != initialPilot) restored["pilot"] = product.SetPilot(initialPilot);
+                if (product.DestinationControls != initialDestinations) { product.SetDestinationControls(initialDestinations); restored["destinations"] = product.DestinationControls == initialDestinations; }
+                if (combatRealTime && turnBasedFound && !turnBased.CurrentValue) { turnBased.CurrentValue = true; restored["turnBased"] = turnBased.CurrentValue; }
+                try
+                {
+                    if (combatAutoUse.ShouldUndo(a.AutoUseAbility)) { a.AutoUseAbility = combatAutoUse.Before; restored["autoUse"] = a.AutoUseAbility == combatAutoUse.Before; }
+                    combatAutoUse.Settled();
+                    if (combatSelectedAbility.ShouldUndo(Game.Instance.SelectedAbilityHandler.Ability)) { Game.Instance.SelectedAbilityHandler.DropAbility(); restored["selectedAbility"] = Game.Instance.SelectedAbilityHandler.Ability == null; }
+                    combatSelectedAbility.Settled();
+                }
+                catch (Exception e) { restored["error"] = e.GetType().Name; }
+                evidence.Event("combat19-cleanup", restored);
             }));
             if (combatRealTime && turnBasedFound) turnBased.CurrentValue = false;
 
@@ -196,7 +215,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (!sourced) { Check(label + " setup: the flight source", false, record); yield break; }
             var acid = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(AcidSplashGuid);
             var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
-            if (fact != null) a.AutoUseAbility = fact.Data;
+            if (fact != null) { combatAutoUse.Record(a.AutoUseAbility, fact.Data); a.AutoUseAbility = fact.Data; }
             product.SetPilot(false);
             product.SetDestinationControls(false);
             Select(a);
@@ -214,8 +233,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (!combatRealTime) EnableTurnBased();
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
             UnitEntityData second = SpawnEnemy(MeleeEnemyName, home + right * 9f + forward * 3f);
-            UnitEntityData extra = third ? SpawnEnemy(MeleeEnemyName, home + right * 9f - forward * 3f) : null;
-            if (enemy == null || second == null || (third && extra == null)) { Check(label + " setup: native opponents", false, record); yield break; }
+            // s19 next-1 (20261229T064726Z): an opponent spawned after the fight began never got a turn, so the height cells' ranged
+            // kobold is the third opponent, in the fight from its start.
+            UnitEntityData extra = third || rangedThird ? SpawnEnemy(rangedThird ? RangedEnemyName : MeleeEnemyName, home + right * 9f - forward * 3f) : null;
+            if (enemy == null || second == null || ((third || rangedThird) && extra == null)) { Check(label + " setup: native opponents", false, record); yield break; }
             foreach (var foe in new[] { enemy, second, extra }.Where(u => u != null))
             {
                 foe.IsBrainActive = false;
@@ -256,7 +277,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool ready = fact != null && a.AutoUseAbility?.Blueprint == acid && enemy.IsPlayersEnemy && second.IsPlayersEnemy && Game.Instance.Player.IsInCombat
                 && (combatRealTime ? !TurnBasedReady() : TurnBasedReady() && turn?.Unit == a && turn.GetRemainingTime() * a.CurrentSpeedMps > 8f)
                 && a.HasStandardAction() && product.Active && !product.OwnedAltitude(a).HasValue;
-            Check(label + " setup: the unit's own " + (combatRealTime ? "real-time fight" : "turn") + " with Acid Splash as its default ability, " + (third ? "three" : "two")
+            Check(label + " setup: the unit's own " + (combatRealTime ? "real-time fight" : "turn") + " with Acid Splash as its default ability, " + (third || rangedThird ? "three" : "two")
                 + " hostile opponents, its movement and standard action, grounded with Flight active", ready, setup);
             if (!ready) yield break;
             done(new CombatFight { Enemy = enemy, Second = second, Third = extra, Right = right, Forward = forward, Range = range, Counter = counter, Swings = swings, Turn = turn, Fact = fact });
@@ -270,27 +291,33 @@ namespace KingmakerFlight.RuntimeHarness
             // 1 · In range: one cast, no travel.
             var inRange = new JObject();
             cells["in range"] = inRange;
-            yield return CombatPlace(a, enemy, Math.Max(1.5f, range - 1.5f), right, inRange);
+            yield return CombatPlace(a, enemy, Math.Max(1.5f, range - 1.5f), right, inRange, "in range");
             yield return CombatCell(a, enemy, counter, swings, inRange);
 
             // 2 · Three metres beyond range: an approach to legal range, one cast (paused for two seconds midway in real time).
             yield return CombatNext(a, turn, t => { turn = t; turnFound(t); });
             var approach = new JObject();
             cells["approach"] = approach;
-            yield return CombatPlace(a, enemy, range + 3f, right, approach);
+            yield return CombatPlace(a, enemy, range + 3f, right, approach, "approach");
             yield return CombatCell(a, enemy, counter, swings, approach, pauseMidway: combatRealTime);
 
             // 3 · The enemy 1 m farther after 0.3 m of approach; then an immediate re-order on the same target if nothing was cast.
             yield return CombatNext(a, turn, t => { turn = t; turnFound(t); });
             var moving = new JObject();
             cells["moving"] = moving;
-            yield return CombatPlace(a, enemy, range + 3f, right, moving);
+            yield return CombatPlace(a, enemy, range + 3f, right, moving, "moving");
             yield return CombatCell(a, enemy, counter, swings, moving, () => MoveAway(a, enemy));
-            if ((int?)moving["intendedCasts"] == 0 && a.HasStandardAction() && (combatRealTime || ReferenceEquals(turn, CurrentTurn)))
+            if ((int?)moving["intendedCasts"] == 0)
             {
-                var reorder = new JObject();
-                moving["reorder"] = reorder;
-                yield return CombatCell(a, enemy, counter, swings, reorder);
+                // Codex R1-F7: the first further legal input at the approach's end, with the resources it had; a re-order that
+                // cannot be given is recorded as such (not as a zero).
+                if (a.HasStandardAction() && (combatRealTime || ReferenceEquals(turn, CurrentTurn)))
+                {
+                    var reorder = new JObject();
+                    moving["reorder"] = reorder;
+                    yield return CombatCell(a, enemy, counter, swings, reorder);
+                }
+                else moving["reorderNotGiven"] = a.HasStandardAction() ? "the turn changed" : "no standard action left";
             }
 
             if (combatRealTime) yield break;
@@ -301,14 +328,14 @@ namespace KingmakerFlight.RuntimeHarness
             cells["spent"] = spent;
             if (turn?.Unit != a) yield break;
             yield return CombatSpend(a, turn, right, spent);
-            yield return CombatPlace(a, enemy, range + 1.5f, right, spent);
+            yield return CombatPlace(a, enemy, range + 1.5f, right, spent, "spent");
             spent["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
             yield return CombatCell(a, enemy, counter, swings, spent);
             if (ReferenceEquals(turn, CurrentTurn) && (int?)spent["intendedCasts"] == 0)
             {
                 var next = new JObject();
                 spent["next"] = next;
-                yield return CombatPlace(a, second, Math.Max(1.5f, range - 1.5f), -right, next);
+                yield return CombatPlace(a, second, Math.Max(1.5f, range - 1.5f), -right, next, "spent next");
                 yield return CombatCell(a, second, counter, swings, next);
             }
         }
@@ -333,16 +360,24 @@ namespace KingmakerFlight.RuntimeHarness
             found(null);
         }
 
+        // Codex R1-F4: the bearing each cell's opponent was placed on, chosen by the first actor (the walker with Flight
+        // disabled) and reused by the others, so paired cells share their geometry; reset per scenario.
+        private readonly Dictionary<string, int> combatBearings = new Dictionary<string, int>();
+
         // The opponent put `metres` from the unit (centre to centre, test setup) on a bearing with open sky along the way, the
-        // navmesh reaching that far and the game's pointer seeing its body; each bearing tried is recorded.
-        private IEnumerator CombatPlace(UnitEntityData a, UnitEntityData target, float metres, Vector3 right, JObject row)
+        // navmesh reaching that far, clear of script zones and the game's pointer seeing its body; each bearing tried is
+        // recorded. With `cellKey` the first placement of that cell fixes its bearing and later actors try only that one.
+        private IEnumerator CombatPlace(UnitEntityData a, UnitEntityData target, float metres, Vector3 right, JObject row, string cellKey = null)
         {
             var tries = new JArray();
             row["placement"] = tries;
             row["placedFor"] = metres;
+            bool fixedBearing = cellKey != null && combatBearings.ContainsKey(cellKey);
             for (int k = 0; k < 12; k++)
             {
-                Vector3 p = GroundOf(a) + Quaternion.Euler(0f, k * 30f, 0f) * right * metres;
+                int bearing = fixedBearing ? combatBearings[cellKey] : k * 30;
+                if (fixedBearing && k > 0) break;
+                Vector3 p = GroundOf(a) + Quaternion.Euler(0f, bearing, 0f) * right * metres;
                 if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) p = floor.point;
                 Vector3 node = ObstacleAnalyzer.GetNearestNode(p).clampedPosition;
                 bool sky = true;
@@ -352,21 +387,32 @@ namespace KingmakerFlight.RuntimeHarness
                 bool zoneFree = true;
                 for (float f = 0f; f <= 1.2f && zoneFree; f += .05f)
                     zoneFree = !InsideActiveZone(GroundOf(a) + (node - GroundOf(a)) * f, CombatRules.LineBuffer);
-                if (!sky || !zoneFree || Math.Abs(off - metres) > .4f) { tries.Add(new JArray(k * 30, Math.Round(off, 2), sky, zoneFree ? "rejected" : "crosses a script zone")); continue; }
+                if (!sky || !zoneFree || Math.Abs(off - metres) > .4f) { tries.Add(new JArray(bearing, Math.Round(off, 2), sky, zoneFree ? "rejected" : "crosses a script zone")); continue; }
                 target.Position = node;
                 Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((a.Position + node) * .5f);
                 yield return Seconds(.5f);
                 bool seen = UnitUnderPointer(target, out Vector2 _, null);
-                tries.Add(new JArray(k * 30, Math.Round(off, 2), sky, seen ? "seen" : "hidden"));
-                if (seen) { row["placed"] = true; yield break; }
+                tries.Add(new JArray(bearing, Math.Round(off, 2), sky, seen ? "seen" : "hidden"));
+                if (!seen) continue;
+                row["placed"] = true;
+                row["bearing"] = bearing;
+                row["bearingMatched"] = fixedBearing;
+                row["actorAt"] = new JArray(Math.Round(a.Position.x, 2), Math.Round(a.Position.z, 2));
+                row["targetAt"] = new JArray(Math.Round(node.x, 2), Math.Round(node.z, 2));
+                row["placedSight"] = a.HasLOS(target);
+                if (cellKey != null && !fixedBearing) combatBearings[cellKey] = bearing;
+                yield break;
             }
             row["placed"] = false;
         }
 
         // One player's click on the target and what follows, the chain recorded from the click: turn and balances before, the
-        // default ability, range and sight, the commands issued for the unit with their callers, interruptions with their
-        // owners, any cutscene lock or script zone entry, then the casts, travel, balances, height and Flight's message.
-        // `midway` runs once the unit has travelled 0.3 m; `pauseMidway` pauses the game there for two real seconds.
+        // default ability, range and sight, the press and release through the game's pointer with the unit's commands at each,
+        // the command the click issued (type, ability, target), every standard command seen during the cell, the commands issued
+        // with their callers, interruptions with their owners, any cutscene lock or script zone entry, the height band through
+        // the approach, and at the cast its distance and sight; then the casts, travel, balances, height and Flight's message.
+        // `midway` runs once the unit has travelled 0.3 m (the target's displacement recorded); `pauseMidway` pauses the game
+        // there for two real seconds. Codex R1-F5: a pointer that finds no unit clicks nothing (no handler stand-in).
         private IEnumerator CombatCell(UnitEntityData a, UnitEntityData target, CastCounter counter, AttackCounter swings, JObject row,
             Action midway = null, bool pauseMidway = false)
         {
@@ -377,10 +423,13 @@ namespace KingmakerFlight.RuntimeHarness
             counter.Target = target;
             int casts = counter.Casts, attacks = swings.Attacks, intended = counter.Intended, attempts = counter.Attempts;
             row["flightActive"] = product.Active;
+            row["airborne"] = product.OwnedAltitude(a).HasValue;
             row["heightBefore"] = product.OwnedAltitude(a);
             row["defaultAbility"] = a.AutoUseAbility?.Blueprint?.name;
             row["target"] = target.CharacterName + "#" + target.UniqueId.Substring(0, Math.Min(8, target.UniqueId.Length));
+            row["targetId"] = target.UniqueId;
             row["hostile"] = target.IsPlayersEnemy;
+            row["targetAlive"] = !target.Descriptor.State.IsDead;
             row["startDistance"] = a.DistanceTo(target);
             float? radius = a.AutoUseAbility?.GetApproachDistance(target);
             row["approachRadius"] = radius;
@@ -395,22 +444,47 @@ namespace KingmakerFlight.RuntimeHarness
             row["commandsBefore"] = CommandsOf(a);
             FormationProbe.Runs.Clear();
             FormationProbe.Events.Clear();
+            FormationProbe.Orders.Clear();
             int zonesBefore = zoneWatch.Rows.Count;
             Vector3 start = a.Position;
             int clickFrame = Time.frameCount;
-            yield return PlayerUnitClick(target, row);
-            if ((bool?)row["targetUnderPointer"] == true) row["inputKind"] = "player's click through the game's pointer";
-            else
+            var tries = new JArray();
+            row["pointerTries"] = tries;
+            if (!UnitUnderPointer(target, out Vector2 at, tries))
             {
-                row["inputKind"] = "the game's unit click handler (the pointer found no unit)";
-                Game.Instance.ClickEventsController.GetHandler<ClickUnitHandler>().OnClick(target.View.gameObject, target.Position, 0, false, false);
+                Focus(target);
+                yield return Seconds(.4f);
             }
+            bool under = UnitUnderPointer(target, out at, tries);
+            row["targetUnderPointer"] = under;
+            if (!under)
+            {
+                row["inputKind"] = "none: the game's pointer found no unit there (not clicked)";
+                yield break;
+            }
+            row["inputKind"] = "player's click through the game's pointer";
+            yield return PlayerClickAt(at, .4f, row, phase =>
+            {
+                row["commandsAt" + (phase == "press" ? "Press" : "Release")] = CommandsOf(a);
+                if (phase == "release") row["releaseFrame"] = Time.frameCount;
+            });
             row["commandsAfterClick"] = CommandsOf(a);
+            // The order the click dispatched (the first real ability or attack dispatch for the unit since the press), as
+            // "Type|ability|target id"; null when the click dispatched none.
+            string firstOrder = FormationProbe.Orders.FirstOrDefault(o => o.Split('|').Length > 4 && o.Split('|')[1] == a.UniqueId);
+            row["issuedStandard"] = firstOrder == null ? null : string.Join("|", firstOrder.Split('|').Skip(2).Take(3).ToArray());
+            var standardsSeen = new HashSet<string>();
             float begun = Time.realtimeSinceStartup;
             bool midDone = false;
+            float? resumedAt = null;
+            float minHeight = float.MaxValue, maxHeight = float.MinValue;
             while (Time.realtimeSinceStartup < begun + 14f && counter.Casts == casts && swings.Attacks == attacks && (turn == null || ReferenceEquals(turn, CurrentTurn)))
             {
                 yield return null;
+                float? h = product.OwnedAltitude(a);
+                if (h.HasValue) { minHeight = Math.Min(minHeight, h.Value); maxHeight = Math.Max(maxHeight, h.Value); }
+                string std = StandardOf(a);
+                if (std != null) standardsSeen.Add(std);
                 float moved = (a.Position - start).To2D().magnitude;
                 if (!midDone && (midway != null || pauseMidway) && moved >= .3f)
                 {
@@ -419,11 +493,15 @@ namespace KingmakerFlight.RuntimeHarness
                     row["shiftFrame"] = Time.frameCount - clickFrame;
                     row["commandsAtShift"] = CommandsOf(a);
                     row["targetDistanceAtShift"] = a.DistanceTo(target);
+                    Vector3 targetBefore = target.Position;
                     midway?.Invoke();
+                    row["targetShift"] = HorizontalDistance(targetBefore, target.Position);
                     if (pauseMidway)
                     {
+                        combatPause.Record(Game.Instance.IsPaused, true);
                         Game.Instance.IsPaused = true;
                         Vector3 held = a.Position;
+                        int castsBefore = counter.Casts;
                         bool throughout = true;
                         for (float w = 0f; w < 2f; w += .1f)
                         {
@@ -431,8 +509,11 @@ namespace KingmakerFlight.RuntimeHarness
                             throughout &= Game.Instance.IsPaused;
                         }
                         row["movedWhilePaused"] = (a.Position - held).To2D().magnitude;
+                        row["castsWhilePaused"] = counter.Casts - castsBefore;
                         row["pausedThroughout"] = throughout;
                         Game.Instance.IsPaused = false;
+                        combatPause.Settled();
+                        resumedAt = Time.realtimeSinceStartup;
                     }
                 }
                 // cand-1 (20261229T050344Z): Flight's message shows for a few seconds; the first new one is caught as it appears.
@@ -440,12 +521,26 @@ namespace KingmakerFlight.RuntimeHarness
                 if (row["messageSeen"] == null && !string.IsNullOrEmpty(shown) && shown != (string)row["messageBefore"]) row["messageSeen"] = shown;
                 if (a.Commands.Empty && Time.realtimeSinceStartup > begun + 3f) break;
             }
+            // Codex R1-F6: the cast's own moment, read in the frame the loop saw it.
+            if (counter.Casts != casts || swings.Attacks != attacks)
+            {
+                float actedAt = Time.realtimeSinceStartup;
+                row["distanceAtAct"] = a.DistanceTo(target);
+                row["sightAtAct"] = a.HasLOS(target);
+                row["heightAtAct"] = product.OwnedAltitude(a);
+                row["actedAfterResume"] = !pauseMidway || (resumedAt.HasValue && actedAt >= resumedAt.Value);
+            }
             for (float w = 0f; w < 1.5f; w += .1f)
             {
                 yield return Seconds(.1f);
                 string late = product.PlayerMessage;
                 if (row["messageSeen"] == null && !string.IsNullOrEmpty(late) && late != (string)row["messageBefore"]) row["messageSeen"] = late;
+                string std = StandardOf(a);
+                if (std != null) standardsSeen.Add(std);
             }
+            row["standardsSeen"] = new JArray(standardsSeen.Cast<object>().ToArray());
+            row["minHeight"] = minHeight == float.MaxValue ? (float?)null : minHeight;
+            row["maxHeight"] = maxHeight == float.MinValue ? (float?)null : maxHeight;
             row["casts"] = counter.Casts - casts;
             row["intendedCasts"] = counter.Intended - intended;
             row["castAttempts"] = counter.Attempts - attempts;
@@ -459,18 +554,36 @@ namespace KingmakerFlight.RuntimeHarness
             row["finalDistance"] = a.DistanceTo(target);
             row["sightAfter"] = a.HasLOS(target);
             row["heightAfter"] = product.OwnedAltitude(a);
+            row["actorEnd"] = new JArray(Math.Round(a.Position.x, 2), Math.Round(a.Position.z, 2));
             row["commandsEnd"] = CommandsOf(a);
             row["message"] = (string)row["messageSeen"] ?? product.PlayerMessage;
             row["messageNew"] = row["messageSeen"] != null;
             row["events"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             row["spentApproachesRefused"] = product.Optional("SpentApproachesRefused") is int refused ? (int?)refused : null;
+            row["spentApproachesStopped"] = product.Optional("SpentApproachesStopped") is int stopped ? (int?)stopped : null;
             // The issued commands for the unit (frame|type#id|move target|selection|caller), and every interruption with its caller.
             string uid = a.UniqueId;
             row["issued"] = new JArray(FormationProbe.Runs.Where(r => r.Contains("|" + uid + "|")).Select(r => (object)r.Replace("|" + uid + "|", "|")).ToArray());
+            row["orders"] = new JArray(FormationProbe.Orders.Where(r => r.Contains("|" + uid + "|")).Select(r => (object)r.Replace("|" + uid + "|", "|")).ToArray());
             row["interruptions"] = new JArray(FormationProbe.Events.Where(e => !e.Contains(" cutscene lock ")).Cast<object>().ToArray());
             row["cutsceneLocks"] = new JArray(FormationProbe.Events.Where(e => e.Contains(" cutscene lock True")).Cast<object>().ToArray());
             row["zoneEntries"] = new JArray(zoneWatch.Rows.Skip(zonesBefore).Cast<object>().ToArray());
         }
+
+        // The unit's standard command as "Type|ability|target" (null with none): what a click issued.
+        private static string StandardOf(UnitEntityData a)
+        {
+            UnitCommand standard = a.Commands.Standard;
+            if (standard == null || standard.IsFinished) return null;
+            string ability = standard is Kingmaker.UnitLogic.Commands.UnitUseAbility use ? use.Spell?.Blueprint?.name : null;
+            return standard.GetType().Name + "|" + (ability ?? "-") + "|" + (standard.TargetUnit?.UniqueId ?? "-");
+        }
+
+        // Codex R1-F13: the pause, auto-use ability and selected ability this scenario set, restored at cleanup only while they
+        // still hold the scenario's value.
+        private readonly HarnessChange<bool> combatPause = new HarnessChange<bool>();
+        private readonly HarnessChange<Kingmaker.UnitLogic.Abilities.AbilityData> combatAutoUse = new HarnessChange<Kingmaker.UnitLogic.Abilities.AbilityData>();
+        private readonly HarnessChange<Kingmaker.UnitLogic.Abilities.AbilityData> combatSelectedAbility = new HarnessChange<Kingmaker.UnitLogic.Abilities.AbilityData>();
 
         // The move action's own travel left (m): the game counts travel past it as a second move, which takes the standard action.
         private static float MoveActionLeft(UnitEntityData a) => Math.Max(0f, 3f - a.CombatState.Cooldown.MoveAction) * a.CurrentSpeedMps;
@@ -493,9 +606,9 @@ namespace KingmakerFlight.RuntimeHarness
             for (int k = 0; k < 8 && MoveActionLeft(a) >= CombatRules.SpentLeft && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
                 float leftBefore = MoveActionLeft(a);
-                // cand-3 (20261229T054811Z): a 6.06 m order with 6.113 m left was charged past it (the final tick varies), so a
-                // later order leaves 0.12 m, still under CombatRules.SpentLeft.
-                float reach = k == 0 ? leftBefore * .5f : Math.Max(.2f, (leftBefore - .12f) / costPerMetre);
+                // cand-3 (20261229T054811Z): a 6.06 m order with 6.113 m left was charged past it (the final tick varies); a later
+                // order leaves 0.075 m (under CombatRules.SpentLeft, above that overshoot).
+                float reach = k == 0 ? leftBefore * .5f : Math.Max(.2f, (leftBefore - .075f) / costPerMetre);
                 Vector3 dir = -(Quaternion.Euler(0f, k * 90f, 0f) * right);
                 bool zoneFree = true;
                 for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
@@ -539,57 +652,96 @@ namespace KingmakerFlight.RuntimeHarness
                 + (move == null ? "none" : move.GetType().Name + (move.IsFinished ? "(done)" : ""));
         }
 
-        // The verdicts: each actor's cells against the rules, the walker with Flight disabled as the counterfactual.
+        // The verdicts: each actor's cells against the rules, the walker with Flight disabled as the counterfactual. Codex R1-F4
+        // to F7, F9: a cell is credited only for a player's pointer click of the intended ability at the intended target by the
+        // intended actor, on the geometry the walker's cell had, with the cast legal at its own moment.
         private void CombatVerdicts(JObject rows, float range)
         {
             JObject Cell(string actor, string cell) => rows[actor]?[cell] as JObject;
-            int I(JObject c, string k) => (int?)c?[k] ?? -1;
-            float F(JObject c, string k, float d) => (float?)c?[k] ?? d;
-            bool B(JObject c, string k) => (bool?)c?[k] == true;
+            int I(JToken c, string k) => (int?)c?[k] ?? -1;
+            int? N(JToken c, string k) => (int?)c?[k];
+            float F(JToken c, string k, float d) => (float?)c?[k] ?? d;
+            bool B(JToken c, string k) => (bool?)c?[k] == true;
+            string S(JToken c, string k) => (string)c?[k];
+            float? Expected(string actor) => actor == "flyer" ? .5f : (float?)null;
+            bool Order(string actor, JObject c) => c != null && CombatRules.PlayerOrderShown(S(c, "inputKind") == "player's click through the game's pointer", B(c, "flightActive"),
+                actor != "walker off", B(c, "airborne"), actor == "flyer", S(c, "issuedStandard"), S(c, "defaultAbility"), S(c, "targetId"));
+            bool Geometry(string actor, JObject c, JObject first) => actor == "walker off" ? c != null && B(c, "placed") && B(c, "placedSight")
+                : c != null && first != null && CombatRules.MatchedGeometry(N(c, "bearing"), N(first, "bearing"), F(c, "placedFor", 0f), F(first, "placedFor", -1f), B(c, "placedSight"), B(first, "placedSight"));
+            bool Legal(string actor, JObject c) => CombatRules.ExecutionLegal(I(c, "casts"), I(c, "castAttempts"), I(c, "intendedCasts"), (float?)c?["distanceAtAct"],
+                F(c, "approachRadius", 0f), B(c, "sightAtAct"), (float?)c?["minHeight"], (float?)c?["maxHeight"], Expected(actor), c?["actedAfterResume"] == null || B(c, "actedAfterResume"),
+                Math.Max(0, I(c, "castsWhilePaused")));
             JObject walkerMoving = Cell("walker off", "moving");
             foreach (string actor in new[] { "walker off", "walker on", "flyer" })
             {
                 if (rows[actor] == null) continue;
                 JObject inRange = Cell(actor, "in range"), approach = Cell(actor, "approach"), moving = Cell(actor, "moving"), spent = Cell(actor, "spent");
-                CheckWhen(inRange != null && B(inRange, "placed"), "the opponent placed in range where the game's pointer sees it",
-                    "combat " + actor + " in range: a click on an opponent in range casts the default ability once with no travel first",
-                    () => CombatRules.InRangeCast(B(inRange, "ownTurn"), B(inRange, "inRange"), I(inRange, "intendedCasts"), F(inRange, "moved", 9f)), inRange);
-                CheckWhen(approach != null && B(approach, "placed"), "the opponent placed 3 m beyond range where the game's pointer sees it",
+                CheckWhen(Geometry(actor, inRange, Cell("walker off", "in range")) && Order(actor, inRange), "the opponent in range on the walker's geometry, clicked through the pointer by the intended actor, the click issuing the default ability at it",
+                    "combat " + actor + " in range: a click on an opponent in range casts the default ability once with no travel first, legally at the cast",
+                    () => CombatRules.InRangeCast(B(inRange, "ownTurn"), B(inRange, "inRange"), I(inRange, "intendedCasts"), F(inRange, "moved", 9f)) && Legal(actor, inRange), inRange);
+                CheckWhen(Geometry(actor, approach, Cell("walker off", "approach")) && Order(actor, approach), "the opponent 3 m beyond range on the walker's geometry, clicked through the pointer by the intended actor, the click issuing the default ability at it",
                     "combat " + actor + " approach: a click on an opponent 3 m beyond range approaches to legal range " + (actor == "flyer" ? "at its height " : "")
-                    + "and casts once" + (combatRealTime ? ", held through a two-second pause midway" : ""),
+                    + "and casts once, legally at the cast" + (combatRealTime ? ", held through a two-second pause midway and cast after the resume" : ""),
                     () => CombatRules.ApproachCast(B(approach, "ownTurn"), !B(approach, "inRange"), I(approach, "intendedCasts"), F(approach, "moved", 0f),
                         F(approach, "finalDistance", 99f), F(approach, "approachRadius", 0f), (float?)approach["heightBefore"], (float?)approach["heightAfter"])
+                        && Legal(actor, approach)
                         && (!combatRealTime || CombatRules.PauseHeld(B(approach, "pausedThroughout"), F(approach, "movedWhilePaused", 9f), I(approach, "intendedCasts"))), approach);
                 if (actor != "walker off")
                 {
-                    int reorder = I(moving?["reorder"] as JObject, "intendedCasts"), walkerReorder = I(walkerMoving?["reorder"] as JObject, "intendedCasts");
-                    CheckWhen(moving != null && CombatRules.MovingShown(B(moving, "ownTurn"), (float?)moving["shiftAt"]) && walkerMoving != null
-                        && CombatRules.MovingShown(B(walkerMoving, "ownTurn"), (float?)walkerMoving["shiftAt"]),
-                        "the opponent moved 1 m farther after 0.3 m of approach, for this actor and the walker with Flight disabled",
-                        "combat " + actor + " moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, the player is told why and the re-order does as well as the walker's",
-                        () => CombatRules.MovingMatchesOrExplains(I(walkerMoving, "intendedCasts"), Math.Max(0, walkerReorder), I(moving, "intendedCasts"),
-                            B(moving, "messageNew"), Math.Max(0, reorder))
-                            || (actor == "walker on" && CombatRules.GroundedMatches(I(walkerMoving, "intendedCasts"), F(walkerMoving, "moved", 0f), I(moving, "intendedCasts"), F(moving, "moved", 0f))
-                                && Math.Max(0, reorder) == Math.Max(0, walkerReorder)), moving);
+                    JObject reorder = moving?["reorder"] as JObject, walkerReorder = walkerMoving?["reorder"] as JObject;
+                    CheckWhen(Geometry(actor, moving, walkerMoving) && Order(actor, moving) && moving != null && CombatRules.MovingShown(B(moving, "ownTurn"), (float?)moving["shiftAt"])
+                        && walkerMoving != null && CombatRules.MovingShown(B(walkerMoving, "ownTurn"), (float?)walkerMoving["shiftAt"]),
+                        "the opponent moved after 0.3 m of approach on the walker's geometry, for this actor and the walker with Flight disabled, each from a player's click",
+                        "combat " + actor + " moving: an opponent moving away during the approach is cast at once, or, where the walker with Flight disabled did not cast either, both re-order and this actor's re-order casts once on the same turn and action"
+                            + (actor == "flyer" ? ", the player told the target was out of range" : ""),
+                        () => CombatRules.MovingVerdict(F(moving, "targetShift", 0f), I(walkerMoving, "intendedCasts"), N(walkerReorder, "intendedCasts"), F(walkerMoving, "moved", 0f),
+                            I(moving, "intendedCasts"), N(reorder, "intendedCasts"), F(moving, "moved", 0f), reorder != null && B(reorder, "sameTurnAfter") && S(reorder, "turn") == S(moving, "turn"),
+                            reorder != null && B(reorder, "standardBefore"), actor == "flyer", S(moving, "message"))
+                            && (actor != "walker on" || CombatRules.GroundedMatches(I(walkerMoving, "intendedCasts"), F(walkerMoving, "moved", 0f), I(moving, "intendedCasts"), F(moving, "moved", 0f))), moving);
+                }
+                if (!combatRealTime && actor != "walker on")
+                {
+                    JObject manual = Cell(actor, "manual"), obstructed = Cell(actor, "obstructed"), ranged = Cell(actor, "ranged weapon");
+                    JObject walkerObstructed = Cell("walker off", "obstructed");
+                    CheckWhen(Geometry(actor, manual, Cell("walker off", "manual")) && Order(actor, manual) && S(manual, "selected") == S(manual, "defaultAbility"),
+                        "Acid Splash chosen through the game's ability targeting, the opponent 3 m beyond range on the walker's geometry, clicked through the pointer",
+                        "combat " + actor + " manual: Acid Splash chosen through the game's ability targeting on an opponent 3 m beyond range approaches to legal range and casts once, legally at the cast",
+                        () => CombatRules.ApproachCast(B(manual, "ownTurn"), !B(manual, "inRange"), I(manual, "intendedCasts"), F(manual, "moved", 0f),
+                            F(manual, "finalDistance", 99f), F(manual, "approachRadius", 0f), (float?)manual["heightBefore"], (float?)manual["heightAfter"]) && Legal(actor, manual), manual);
+                    CheckWhen(ranged != null && B(ranged, "placed") && S(ranged, "inputKind") == "player's click through the game's pointer" && S(ranged, "weapon") == S(ranged, "blueprint")
+                        && S(ranged, "issuedStandard") != null && S(ranged, "issuedStandard").StartsWith("UnitAttack|", StringComparison.Ordinal),
+                        "a light crossbow equipped (test setup) and an opponent in its range, clicked through the pointer, the click issuing an attack",
+                        "combat " + actor + " ranged weapon: an ordinary ranged weapon attacks an opponent in its range once with no travel" + (actor == "flyer" ? ", at its height" : ""),
+                        () => I(ranged, "attacks") == 1 && F(ranged, "moved", 9f) < .3f && CombatRules.SameHeight((float?)ranged["heightBefore"], (float?)ranged["heightAfter"]), ranged);
+                    if (actor == "flyer")
+                        CheckWhen(obstructed != null && walkerObstructed != null && B(obstructed, "placed") && B(walkerObstructed, "placed") && !B(obstructed, "placedSight")
+                            && !B(walkerObstructed, "placedSight") && Order(actor, obstructed) && Order("walker off", walkerObstructed),
+                            "an opponent in range the pointer sees but neither the walker nor the flyer has a line of sight to, on the same geometry",
+                            "combat flyer obstructed: on an obstructed opponent in range the flyer casts as often as the walker with Flight disabled, and never without sight at the cast",
+                            () => I(obstructed, "intendedCasts") == I(walkerObstructed, "intendedCasts") && (I(obstructed, "intendedCasts") == 0 || B(obstructed, "sightAtAct")), obstructed);
                 }
                 if (!combatRealTime)
                 {
                     JObject walkerSpent = Cell("walker off", "spent");
-                    bool shown = spent != null && B(spent, "placed") && CombatRules.SpentShown(B(spent, "sameTurn"), F(spent, "moveActionLeft", 9f), B(spent, "standardBefore"));
-                    JObject walkerNext = walkerSpent?["next"] as JObject;
+                    bool shown = spent != null && B(spent, "placed") && Order(actor, spent)
+                        && CombatRules.SpentShown(B(spent, "sameTurn"), F(spent, "moveActionLeft", 9f), B(spent, "standardBefore"));
+                    JObject walkerNext = walkerSpent?["next"] as JObject, next = spent?["next"] as JObject;
                     // The walker with Flight disabled is the engine's own outcome, recorded as the control (base-11: the approach
                     // took the standard action, nothing was cast, and the in-range target then got nothing).
                     if (actor == "walker on")
-                        CheckWhen(shown && walkerSpent != null && CombatRules.SpentShown(B(walkerSpent, "sameTurn"), F(walkerSpent, "moveActionLeft", 9f), B(walkerSpent, "standardBefore")),
-                            "the turn's move action spent through play with the standard action kept, for this actor and the walker with Flight disabled",
+                        CheckWhen(shown && walkerSpent != null && CombatRules.SpentShown(B(walkerSpent, "sameTurn"), F(walkerSpent, "moveActionLeft", 9f), B(walkerSpent, "standardBefore"))
+                            && Geometry(actor, spent, walkerSpent),
+                            "the turn's move action spent through play with the standard action kept, for this actor and the walker with Flight disabled, on the walker's geometry",
                             "combat walker on spent: with no movement left a grounded walker with Flight active does what the walker with Flight disabled does (casts, travel, standard action, the in-range target)",
                             () => CombatRules.SpentGroundedMatches(I(walkerSpent, "intendedCasts"), F(walkerSpent, "moved", 0f), B(walkerSpent, "standardAfter"),
-                                I(walkerNext, "intendedCasts"), I(spent, "intendedCasts"), F(spent, "moved", 9f), B(spent, "standardAfter"), I(spent["next"] as JObject, "intendedCasts")), spent);
+                                I(walkerNext, "intendedCasts"), I(spent, "intendedCasts"), F(spent, "moved", 9f), B(spent, "standardAfter"), I(next, "intendedCasts")), spent);
                     else if (actor == "flyer")
-                        CheckWhen(shown, "the turn's move action spent through play with the standard action kept",
-                            "combat flyer spent: with no movement left an out-of-range click makes no approach, no cast and no loss and says it needs movement; an opponent in range then gets one cast",
+                        CheckWhen(shown && Geometry(actor, spent, walkerSpent), "the turn's move action spent through play with the standard action kept, on the walker's geometry",
+                            "combat flyer spent: with no movement left an out-of-range click makes no approach, no cast and no loss and says it needs movement; another opponent in range on the same turn then gets one cast",
                             () => CombatRules.SpentRefusal(I(spent, "intendedCasts"), F(spent, "moved", 9f), B(spent, "standardAfter"), F(spent, "movementBefore", 9f),
-                                F(spent, "movementAfter", -9f), B(spent, "messageNew"), I(spent["next"] as JObject, "intendedCasts"), (string)spent["message"]), spent);
+                                F(spent, "movementAfter", -9f), B(spent, "messageNew"), I(next, "intendedCasts"), S(spent, "message"))
+                                && CombatRules.SpentFollowUp(S(spent, "turn"), S(next, "turn"), S(spent, "targetId"), S(next, "targetId"), S(next, "inputKind") == "player's click through the game's pointer",
+                                    B(next, "inRange"), B(next, "sight"), B(next, "standardBefore"), F(next, "moved", 9f), I(next, "intendedCasts")), spent);
                 }
             }
         }

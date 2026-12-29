@@ -206,22 +206,16 @@ namespace KingmakerFlight.RuntimeHarness
             var record = new JObject { ["input"] = "players' clicks through the game's pointer; enemies under their own AI", ["controls"] = "pilot off, destination controls off (the defaults)" };
             stages.Add(new JObject { ["label"] = "height19", ["record"] = record });
             CombatFight fight = null;
-            yield return CombatOpening(a, b, record, "height", false, f => fight = f);
+            yield return CombatOpening(a, b, record, "height", false, f => fight = f, true);
             if (fight == null) yield break;
             TurnController turn = fight.Turn;
             Vector3 right = fight.Right;
             UnitEntityData melee = fight.Enemy;
             // The flyer's own weapon: no auto-use ability.
+            combatAutoUse.Record(a.AutoUseAbility, null);
             a.AutoUseAbility = null;
             record["weapon"] = a.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.name;
-            // A ranged kobold joins (its AI on with the melee one's in the AI cells).
-            UnitEntityData ranged = SpawnEnemy(RangedEnemyName, GroundOf(a) + right * 9f - fight.Forward * 3f);
-            if (ranged != null)
-            {
-                ranged.IsBrainActive = false;
-                RaiseHitPoints(ranged);
-                StartCombat(ranged, a);
-            }
+            UnitEntityData ranged = fight.Third;
             record["ranged"] = ranged?.CharacterName;
             var attacks = new AttackRollLog();
             SubscribeForScenario(attacks);
@@ -254,14 +248,21 @@ namespace KingmakerFlight.RuntimeHarness
             cells["enemyTurnsFlyerHigh"] = round1;
             yield return EnemyRound(a, b, new[] { melee, ranged }, attacks, round1, t => turn = t);
 
-            // 4 · The ally airborne too (Wings granted, takeoff and climb as test setup), and another enemy round.
+            // 4 · The ally airborne too: Wings granted (test setup), the takeoff and the climb on the ally's own turns (next-1: a
+            // takeoff on another character's turn is refused, as it should be), then another enemy round.
             var allyWings = GrantWingsAbility(b, DiagnoseWings[0][2], "B");
             if (allyWings != null && !allyWings.IsOn) allyWings.IsOn = true;
-            cells["allyTakeoff"] = Outcome(b, "ascend")?.Text;
+            TurnController allyTurn = null;
+            yield return FlyerTurn(b, CurrentTurn, t => allyTurn = t);
+            cells["allyTakeoff"] = allyTurn?.Unit == b ? Outcome(b, "ascend")?.Text : "the ally's turn did not come";
             yield return Seconds(2f);
-            cells["allyClimb"] = product.TrySetAltitude(b, 5f);
+            if (allyTurn != null) yield return EndTurn(allyTurn);
+            allyTurn = null;
+            yield return FlyerTurn(b, CurrentTurn, t => allyTurn = t);
+            cells["allyClimb"] = allyTurn?.Unit == b ? product.TrySetAltitude(b, 5f) : "the ally's turn did not come";
             for (float w = 0f; w < 8f && Math.Abs((product.OwnedAltitude(b) ?? 0f) - 5f) > .02f; w += .1f) yield return Seconds(.1f);
             cells["allyHeight"] = product.OwnedAltitude(b);
+            cells["flyerHeightWithAlly"] = product.OwnedAltitude(a);
             var round2 = new JArray();
             cells["enemyTurnsPartyHigh"] = round2;
             yield return EnemyRound(a, b, new[] { melee, ranged }, attacks, round2, t => turn = t);
@@ -356,14 +357,19 @@ namespace KingmakerFlight.RuntimeHarness
             JObject low = cells["low"] as JObject, high = cells["high"] as JObject, landed = cells["afterLanding"] as JObject;
             CheckWhen(low != null && B(low, "placed") && Math.Abs(F(low, "heightBefore", -1f) - .5f) < .02f, "the flyer at 0.5 m with the melee enemy placed beside it",
                 "height low: at 0.5 m the flyer's own weapon attacks the melee enemy beside it", () => I(low, "attacks") >= 1, low);
+            // next-1 (20261229T064726Z): at 5 m the game's own turn-based click prediction found the attack impossible and issued
+            // no command, so nothing reached Flight and the game's cursor is the feedback; a command that is issued and then
+            // refused by Flight's vertical reach guard must say why.
             CheckWhen(high != null && B(high, "placed") && Math.Abs(F(high, "heightBefore", -1f) - 5f) < .05f, "the flyer at 5 m with the melee enemy placed below it",
-                "height high: at 5 m the flyer's weapon cannot reach the enemy below: no attack, no travel, the standard action kept, and the player is told why",
-                () => I(high, "attacks") == 0 && F(high, "moved", 9f) < .1f && B(high, "standardAfter") && ((string)high["message"] ?? "").Contains("vertical reach"), high);
+                "height high: at 5 m the flyer's weapon cannot reach the enemy below: no attack, no travel, the standard action kept, and an issued attack is refused with the reason",
+                () => I(high, "attacks") == 0 && F(high, "moved", 9f) < .1f && B(high, "standardAfter")
+                    && CombatRules.HeightRefusalTold((string)high["issuedStandard"], (string)high["message"]), high);
             JArray r1 = cells["enemyTurnsFlyerHigh"] as JArray, r2 = cells["enemyTurnsPartyHigh"] as JArray;
             CheckWhen(r1 != null && r1.Count > 0, "an enemy turn under its own AI with the flyer at 5 m",
                 "height enemy turns: with the flyer at 5 m every enemy turn under its own AI ends by itself within 25 s",
                 () => r1.All(t => (bool?)t["endedByItself"] == true), new JObject { ["turns"] = r1 });
-            CheckWhen(r2 != null && r2.Count > 0 && Math.Abs(F(cells, "allyHeight", -1f) - 5f) < .05f, "an enemy turn under its own AI with the whole party at 5 m",
+            CheckWhen(r2 != null && r2.Count > 0 && Math.Abs(F(cells, "allyHeight", -1f) - 5f) < .05f && Math.Abs(F(cells, "flyerHeightWithAlly", -1f) - 5f) < .05f,
+                "an enemy turn under its own AI with the whole party at 5 m",
                 "height party airborne: with the whole party at 5 m every enemy turn under its own AI ends by itself within 25 s",
                 () => r2.All(t => (bool?)t["endedByItself"] == true), new JObject { ["turns"] = r2 });
             CheckWhen(landed != null && B(cells, "landed") && B(landed, "placed"), "the flyer landed on its own turn",

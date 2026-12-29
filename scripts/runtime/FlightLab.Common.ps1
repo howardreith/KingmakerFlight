@@ -6648,6 +6648,7 @@ $script:RequiredChecks = @{
         'combat walker off in range:' = 1; 'combat walker off approach:' = 1
         'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1; 'combat walker on spent:' = 1
         'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1; 'combat flyer spent:' = 1
+        'combat walker off manual:' = 1; 'combat flyer manual:' = 1; 'combat walker off ranged weapon:' = 1; 'combat flyer ranged weapon:' = 1; 'combat flyer obstructed:' = 1
     }
     's19-combat-spell-open' = [ordered]@{
         'flight source:' = 1
@@ -6657,8 +6658,18 @@ $script:RequiredChecks = @{
         'combat walker off in range:' = 1; 'combat walker off approach:' = 1
         'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1; 'combat walker on spent:' = 1
         'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1; 'combat flyer spent:' = 1
+        'combat walker off manual:' = 1; 'combat flyer manual:' = 1; 'combat walker off ranged weapon:' = 1; 'combat flyer ranged weapon:' = 1; 'combat flyer obstructed:' = 1
     }
     's19-combat-rt-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'combat setup:' = 1; 'combat no interruption:' = 1
+        'combat walker off in range:' = 1; 'combat walker off approach:' = 1
+        'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1
+        'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1
+    }
+    's19-combat-rt-spell-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

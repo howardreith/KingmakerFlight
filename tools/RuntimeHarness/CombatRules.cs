@@ -62,6 +62,66 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         public static bool OrderCarried(float asked, float travelled) => asked > 0f && travelled >= .85f * asked && travelled <= asked + .3f;
 
+        /// <summary>
+        /// An attack out of vertical reach is either never issued (the game's turn-based click prediction rejects it: its cursor
+        /// is the feedback) or, once issued, refused with the reason ("vertical reach").
+        /// </summary>
+        public static bool HeightRefusalTold(string issuedStandard, string message) =>
+            string.IsNullOrEmpty(issuedStandard) || (message != null && message.Contains("vertical reach"));
+
+        /// <summary>
+        /// Codex R1-F5: a credited order is a player's click through the game's pointer (no handler stand-in), by the intended
+        /// actor (Flight's activation and the unit's height as the cell expects), whose issued standard command
+        /// ("Type|ability|targetId") is the intended ability at the intended target, or none where none is expected.
+        /// </summary>
+        public static bool PlayerOrderShown(bool pointerClick, bool flightActive, bool expectedActive, bool airborne, bool expectedAirborne,
+            string issuedStandard, string expectedAbility, string expectedTargetId) =>
+            pointerClick && flightActive == expectedActive && airborne == expectedAirborne
+            && (expectedAbility == null ? true : issuedStandard != null && issuedStandard.EndsWith("|" + expectedAbility + "|" + expectedTargetId, StringComparison.Ordinal));
+
+        /// <summary>
+        /// Codex R1-F6: the cast itself was legal and alone: one cast attempt, one cast and it the intended one, within the
+        /// approach radius (0.25 m) and in sight at its own moment, the height through the approach within 0.02 m of the
+        /// expected (grounded: never airborne), no cast during a pause and the cast after the resume.
+        /// </summary>
+        public static bool ExecutionLegal(int casts, int attempts, int intended, float? distanceAtAct, float radius, bool sightAtAct,
+            float? minHeight, float? maxHeight, float? expectedHeight, bool actedAfterResume, int castsWhilePaused) =>
+            casts == 1 && attempts == 1 && intended == 1 && distanceAtAct.HasValue && distanceAtAct.Value <= radius + .25f && sightAtAct
+            && (expectedHeight.HasValue
+                ? minHeight.HasValue && maxHeight.HasValue && Math.Abs(minHeight.Value - expectedHeight.Value) < .02f && Math.Abs(maxHeight.Value - expectedHeight.Value) < .02f
+                : !minHeight.HasValue && !maxHeight.HasValue)
+            && actedAfterResume && castsWhilePaused == 0;
+
+        /// <summary>
+        /// Codex R1-F4: two actors' cells are comparable only on the same geometry: the opponent placed on the bearing the first
+        /// actor's placement chose, at the same distance, in sight for both.
+        /// </summary>
+        public static bool MatchedGeometry(int? bearing, int? firstBearing, float placedFor, float firstPlacedFor, bool sight, bool firstSight) =>
+            bearing.HasValue && firstBearing.HasValue && bearing.Value == firstBearing.Value && Math.Abs(placedFor - firstPlacedFor) < .01f && sight && firstSight;
+
+        /// <summary>
+        /// Codex R1-F7: the moving enemy. The target really moved (at least 0.9 m); never more than one cast per order; either the
+        /// order cast, or the walker with Flight disabled did not cast either, both re-ordered (a missing re-order is not a zero),
+        /// this actor's re-order cast once on the same turn with the standard action it had (no new action), this actor travelled
+        /// as far as the walker (no early stop, 0.3 m), and, where Flight speaks, its message names the target out of range.
+        /// </summary>
+        public static bool MovingVerdict(float targetShift, int walkerIntended, int? walkerReorder, float walkerMoved, int intended, int? reorder, float moved,
+            bool reorderSameTurn, bool reorderStandardBefore, bool messageRequired, string message) =>
+            targetShift >= .9f && intended <= 1 && (!reorder.HasValue || reorder.Value <= 1)
+            && (intended == 1
+                || (walkerIntended == 0 && walkerReorder.HasValue && reorder.HasValue && reorder.Value == 1 && reorder.Value >= walkerReorder.Value
+                    && reorderSameTurn && reorderStandardBefore && moved >= walkerMoved - .3f
+                    && (!messageRequired || (message != null && message.Contains("out of range")))));
+
+        /// <summary>
+        /// Codex R1-F9: the spent follow-up. The same turn object through the refusal and the second click, the standard action held
+        /// before it, a different opponent, clicked through the pointer, in range and in sight, cast at once with no approach.
+        /// </summary>
+        public static bool SpentFollowUp(string refusalTurn, string nextTurn, string firstTargetId, string nextTargetId, bool nextPointer, bool nextInRange,
+            bool nextSight, bool nextStandardBefore, float nextMoved, int nextIntended) =>
+            !string.IsNullOrEmpty(refusalTurn) && refusalTurn == nextTurn && firstTargetId != nextTargetId && nextPointer && nextInRange && nextSight
+            && nextStandardBefore && nextMoved < .1f && nextIntended == 1;
+
         /// <summary>A target already in range: one cast of the intended ability at it, no walk or flight first.</summary>
         public static bool InRangeCast(bool ownTurn, bool inRange, int intended, float moved) =>
             ownTurn && inRange && intended == 1 && moved < .3f;
@@ -101,11 +161,11 @@ namespace KingmakerFlight.RuntimeHarness
             sameTurn && moveActionLeft < SpentLeft && standardBefore;
 
         /// <summary>
-        /// The move action's travel (m) under which it counts as spent: a flyer's order under 0.2 m does not move it (cand-1,
-        /// 20261229T050344Z: four such orders left the Wings flyer 0.10 m), and the spent cell's target is 1.5 m beyond
-        /// range, an approach no remainder under this affords.
+        /// The move action's travel (m) under which it counts as spent. Codex R1-F3: kept at the boundary first chosen (0.1 m);
+        /// cand-1's Wings flyer left 0.1003 m (orders under 0.2 m did not move it) and stays an unshown reading, and the spending
+        /// setup was improved instead of the threshold.
         /// </summary>
-        public const float SpentLeft = .2f;
+        public const float SpentLeft = .1f;
 
         /// <summary>
         /// The spent cell: an out-of-range click makes no approach (under 0.1 m), no cast and no resource loss (the standard
