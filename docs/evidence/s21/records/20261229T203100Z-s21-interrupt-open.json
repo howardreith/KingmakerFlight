@@ -1,0 +1,262 @@
+{
+ "run": "20261229T203100Z-s21-interrupt-open",
+ "scenario": "s21-interrupt-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "203d023e45f344a16a75e446e1f7ab4525bfacec",
+ "dirty": false,
+ "dll_sha256": "5eaedc7d1a2a57f1e00bd1794c75d96df57cfc5e8242b91665bd99f6415a9855",
+ "harness_sha256": "f07dd0bdfd4ce2730db33614a3cf1fde130f6b6709eddf0b8c0eecbd1b692397",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "required check missing: flight source:"
+  ],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "interrupt setup: a Wings flyer in exploration climbing on the height key in each cell",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "interrupt empty predicate: the inactive brain's interrupt matching no command leaves the height order running to its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "interrupt inactive brain: with the flyer's brain off the game's own empty interrupts leave the height order running to its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "interrupt stop: the game's Stop during the climb ends it where it is",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "interrupt replacement: a new ground order during the climb ends it where it is and the move is made",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "interrupt plain: the game's plain interrupt of all commands ends the climb where it is",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the height key (Flight's order), then each event as the game issues it or the lab reproduces it",
+  "armourRemoved": "ScalemailStandard",
+  "offHandRemoved": "LightShield",
+  "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+  "flyModifierTotal": 2,
+  "pilotSwitch": null,
+  "emptyPredicate": {
+   "takeoff": {
+    "action": "takeoff",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": null,
+    "altitudeAfter": null,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "takeoff pending"
+   },
+   "climb": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   },
+   "climbing": true,
+   "heightAtEvent": 0.647794366,
+   "aiCommands": 0,
+   "commandsAtEvent": [],
+   "verticalEndAtEvent": null,
+   "heightAfter": 1.5,
+   "reached": true,
+   "stoppedShort": false,
+   "moved": 0.0,
+   "verticalEnd": null,
+   "emptyInterrupts": 1,
+   "interrupts": 0,
+   "commandsAfter": []
+  },
+  "inactiveBrain": {
+   "reset": null,
+   "climb": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   },
+   "climbing": true,
+   "heightAtEvent": 0.6493774,
+   "aiCommands": 0,
+   "commandsAtEvent": [],
+   "verticalEndAtEvent": null,
+   "heightAfter": 1.5,
+   "reached": true,
+   "stoppedShort": false,
+   "moved": 0.0,
+   "verticalEnd": null,
+   "emptyInterrupts": 0,
+   "interrupts": 0,
+   "commandsAfter": []
+  },
+  "stop": {
+   "reset": null,
+   "climb": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   },
+   "climbing": true,
+   "heightAtEvent": 0.639166534,
+   "aiCommands": 0,
+   "commandsAtEvent": [],
+   "verticalEndAtEvent": "1206 Flight Tester altitude stopped at 0.639 m (stopped by DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < <>c.<Stop>b__20_0 < List`1.ForEach)",
+   "heightAfter": 0.639166534,
+   "reached": false,
+   "stoppedShort": true,
+   "moved": 0.0,
+   "verticalEnd": "1206 Flight Tester altitude stopped at 0.639 m (stopped by DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < <>c.<Stop>b__20_0 < List`1.ForEach)",
+   "emptyInterrupts": 0,
+   "interrupts": 0,
+   "commandsAfter": []
+  },
+  "replacement": {
+   "reset": null,
+   "climb": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   },
+   "climbing": true,
+   "heightAtEvent": 0.6456218,
+   "aiCommands": 0,
+   "commandsAtEvent": [],
+   "target": [
+    -10.6765,
+    0.8526,
+    -1.3863
+   ],
+   "verticalEndAtEvent": "1206 Flight Tester altitude stopped at 0.639 m (stopped by DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < <>c.<Stop>b__20_0 < List`1.ForEach)",
+   "heightAfter": 0.798739851,
+   "reached": false,
+   "stoppedShort": true,
+   "moved": 2.976392,
+   "verticalEnd": "1264 Flight Tester altitude stopped at 0.799 m (stopped by AimWorld.Dispatch < Effects.Dispatch < ConfirmationSequence.Decide)",
+   "emptyInterrupts": 0,
+   "interrupts": 0,
+   "commandsAfter": []
+  },
+  "scripted": {
+   "reset": null,
+   "climb": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   },
+   "climbing": true,
+   "heightAtEvent": 0.6493774,
+   "aiCommands": 0,
+   "commandsAtEvent": [],
+   "verticalEndAtEvent": "1318 Flight Tester altitude stopped at 0.649 m (stopped by DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < <InterruptClimb>d__748.MoveNext < <Drive>d__10.MoveNext)",
+   "heightAfter": 0.6493774,
+   "reached": false,
+   "stoppedShort": true,
+   "moved": 1.98479533,
+   "verticalEnd": "1318 Flight Tester altitude stopped at 0.649 m (stopped by DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < <InterruptClimb>d__748.MoveNext < <Drive>d__10.MoveNext)",
+   "emptyInterrupts": 0,
+   "interrupts": 0,
+   "commandsAfter": []
+  },
+  "plain": {
+   "reset": null,
+   "climb": {
+    "action": "altitude",
+    "accepted": true,
+    "refusal": null,
+    "altitudeBefore": 0.5,
+    "altitudeAfter": 0.5,
+    "spentSeconds": 0.0,
+    "mode": "OutOfCombat",
+    "text": "altitude pending at 0.5 m"
+   },
+   "climbing": true,
+   "heightAtEvent": 0.6459895,
+   "aiCommands": 0,
+   "commandsAtEvent": [],
+   "verticalEndAtEvent": "1373 Flight Tester altitude stopped at 0.646 m (stopped by DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < <InterruptClimb>d__748.MoveNext < <Drive>d__10.MoveNext)",
+   "heightAfter": 0.6459895,
+   "reached": false,
+   "stoppedShort": true,
+   "moved": 0.0,
+   "verticalEnd": "1373 Flight Tester altitude stopped at 0.646 m (stopped by DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < <InterruptClimb>d__748.MoveNext < <Drive>d__10.MoveNext)",
+   "emptyInterrupts": 0,
+   "interrupts": 0,
+   "commandsAfter": []
+  }
+ }
+}

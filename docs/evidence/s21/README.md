@@ -1,0 +1,82 @@
+# Sprint 21 · prevent invisible lockouts and recover cleanly · evidence
+
+Draft PR #50 on `claude/flight-s21-recovery`, stacked on Sprint 20's draft (#49, `claude/flight-s20-passage` at `08894ec3`).
+Version 0.1.6 and the defaults unchanged (spell flight, experimental destinations and the maneuverability pilot off; the
+owner's launch instruction keeps the existing version). Native runs: the isolated DESKTOP lab, fixture
+`FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks` (sha256 `4735a069…f4d7`), Flight alone (FA) and the pinned Call of the
+Wild 1.14.4c-2.1 (CotW), each block after the exact-commit gate and the protected no-launch preflight on both stacks. Run
+folders, logs and saves stay private; sanitized per-run records are in [`records/`](records/). Readings are kept apart as in
+Sprints 19-20: harness assertion, guarded verdict (failed for any run with a check not shown), observed behaviour. Inputs are
+injected through the game's own handlers and calls; physical input is not tested.
+
+## What the player gets
+
+- A Flight height change in progress is no longer cancelled by an interruption that touched nothing. The game interrupts a
+  character's AI commands on some ticks (an inactive brain's tick, a cutscene starting: `cmd => cmd.AiAction != null`); with no
+  AI command on the character that interrupt matches nothing, yet it ended Flight's climb or descent where it was. Stop, a new
+  order, a cutscene's control lock and the plain interruption still end it.
+
+## Product change (against Sprint 20's head)
+
+| File | Change |
+|---|---|
+| `Core/InterruptRule.cs` (new) | Whether an interruption ends Flight's order: the plain one always; a predicated one when it matched a command of the character or when its predicate would stop a player's unstarted move. |
+| `Native/FlightAim.cs` | The predicated `UnitCommands.InterruptAll(Func<UnitCommand, bool>)` gets its own prefix, which counts the predicate's matches over the character's commands and queue and tests it on a player's unstarted move; an empty AI-only interruption is ignored (counted: `EmptyInterruptsIgnored`). The plain `InterruptAll` and `InterruptMove` keep the old prefix. |
+
+Offline: `InterruptRuleTests` (plain interruptions; Stop and a control lock with nothing to match; the empty AI-only tick, and the
+same with an AI command).
+
+## C3 · an interrupt against an empty predicate (`s21-interrupt-open`)
+
+A Wings flyer in exploration climbs from 0.5 m to 1.5 m on the height key (Flight's own height order, no native walk); during
+each climb one event, once the climb is under way (about 0.65 m):
+
+| Event | S20 product (`202358Z`, FA) | S21 candidate (`203100Z` FA, `203223Z` CotW) |
+|---|---|---|
+| The inactive brain's interrupt `cmd => cmd.AiAction != null`, called as the game calls it, no AI command on the flyer (a scripted reproduction of the game's own call) | **the climb stopped at 0.649 m** ("stopped by … InterruptAll") | the climb reaches 1.5 m; one empty interruption ignored |
+| The flyer's brain switched off during the climb (the natural path) | reaches 1.5 m: in exploration the game issued no such interrupt here (a matched control) | the same |
+| The game's Stop (`SelectionManager.Stop`, a predicated interrupt of unstarted commands) | ends the climb where it is | the same |
+| A replacing ground order (the game's ground handler) | ends the climb, the move made | the same |
+| A scripted (not the player's) move | ends the climb (recorded; the 0.1.6 rule ends a height change on any command but an AI decision's) | the same |
+| The plain `InterruptAll()` | ends the climb | the same |
+
+Not shown: a compelled move and a natural occurrence of the empty interrupt (a cutscene starting during a climb).
+
+## C1 · disabling Flight during a paced real-time order (`s17-disable-open`)
+
+The existing cell, with the identities the mission asks for now recorded (`DisableRecoveryScenario`): in real-time combat a
+Ctrl order 2 m ahead and 4 m up that Flight paces ("3.88 m priced 11.88 m: 0.327 of the speed"), Flight disabled while it is
+paced, the disabled interval sampled every 0.1 s, then Flight enabled again.
+
+| Reading | FA `204102Z` | CotW `204447Z` |
+|---|---|---|
+| The order's move at the disable | `UnitMoveTo#…` (the player's) | the same |
+| How that move ended | Interrupt | Interrupt |
+| Speed override at the disable → after | 0.664 → none | 0.665 → none |
+| Commands seen while disabled | the party AI's `UnitAttack` on the opponent (its natural replacement) | the same |
+| Flight legs while disabled | 0 | 0 |
+| Progress toward the order's point while disabled | under 0.3 m at every sample (the verdict's rule) | the same |
+
+The other cells pass on both stacks: a hovering flyer lands in place and takes off again after re-enabling; a flight order ends
+and lands near where it was with nothing run after; a teleport arrival pin is dropped.
+
+Not shown in C1: the case with no AI replacement (an opponent the party AI does not attack), an active lockout and a pending
+source activation cancelled by the disable, and the subsequent height writes and settlement (no settlement line is written for
+an order ended by the disable: `settlementAfter` is empty).
+
+## Not delivered in this checkpoint
+
+C2 (recovery without an extra action: damaged winged unit, unconscious and death, source loss, dispel, the DC 10 hit check and
+the turn/climb failure families) and C4 (rest, dialogue, area change, view rebuild, party removal, quicksave and slot
+replacement, standalone spell removal) are not exercised; `s07-checks-open`'s outdated expectations are not reconciled.
+
+## Runs
+
+| Block | Commit | Product DLL | Runs | Result |
+|---|---|---|---|---|
+| s21-base | `09151d1` | `04633b83` (S20) | FA `202358Z` | the old result: the empty interrupt stops the climb; the other cells as expected |
+| s21-1 | `203d023` | `5eaedc7d` | FA `203100Z`, CotW `203223Z` | every interrupt check passes on both stacks; the verdict failed on a contract requirement the scenario never checks (removed) |
+| s21-2 | `0c89baf` | `5eaedc7d` | FA `203939Z`, `204102Z`; CotW `204302Z`, `204447Z` | **every run passes, guarded verdicts passed**: the interrupt cells and the four disable cells on both stacks |
+
+Every run released its reservation, reported no leak and left the owner profile unchanged; each block's gate (916-919/7/116)
+and both preflights passed.
