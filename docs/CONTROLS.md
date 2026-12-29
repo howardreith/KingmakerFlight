@@ -333,10 +333,17 @@ out of the scene), the mod retries every frame until it completes.
    (lab cells `s17-save-*`: after a passage ending between steps, a teleport to another floor and a real-time fight).
 5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).
 
-An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used, its
-action spent. When that happens Flight says so ("Acid Splash was not used: the approach ended out of reach or sight of
-the target"); the game itself says nothing. In the lab a walking character with Flight disabled has also ended such an
-approach without casting, in the same direction where the flyer did; why the game ends it there is not yet established.
+An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used. When
+that happens Flight says so ("Acid Splash was not used: the approach ended out of reach or sight of the target"); the game
+itself says nothing. The game aims its approach where the target stood when you clicked: if the target moves away
+meanwhile, the approach still ends there, for a walking character too (lab cell `s19-combat-open`, the walker with Flight
+disabled). Click the target again to approach it where it now is; that second click casts once.
+
+In turn-based combat, once a flying character's move action is spent the game would let an approach use the standard action's
+movement and then leave nothing to cast or attack with. Flight refuses such an order before the character moves and says
+what it needs ("Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft
+left before the standard action)"). The standard action is kept: a target already in range can still be attacked or
+cast at on that turn. A walking character is left to the game, which spends the action on the approach.
 
 A takeoff or height change you ordered keeps going when, in real-time combat, the party AI gives the character an attack
 of its own; your own commands and the game's Stop still end it. A takeoff stopped before the lowest hover lands the

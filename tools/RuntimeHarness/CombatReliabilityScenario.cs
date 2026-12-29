@@ -459,7 +459,7 @@ namespace KingmakerFlight.RuntimeHarness
             // so the first order asks for half the move action, each later one for the remainder at the cost per metre the
             // last order was charged, and spending stops under CombatRules.SpentLeft.
             float costPerMetre = 1f;
-            for (int k = 0; k < 6 && MoveActionLeft(a) >= CombatRules.SpentLeft && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
+            for (int k = 0; k < 8 && MoveActionLeft(a) >= CombatRules.SpentLeft && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
                 float leftBefore = MoveActionLeft(a);
                 float reach = k == 0 ? leftBefore * .5f : Math.Max(.2f, (leftBefore - .05f) / costPerMetre);
@@ -479,8 +479,13 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.4f);
                 Vector3 screen = Game.GetCamera().WorldToScreenPoint(to);
                 var order = new JObject();
-                if (screen.z > 0f && Game.GetCamera().pixelRect.Contains(screen)) yield return PlayerClickAt(screen, .4f, order);
-                else order["offScreen"] = true;
+                // cand-2 (20261229T052851Z): a spending click whose point the pointer saw on a unit issued an ability order; only
+                // a point the game's pointer resolves to the ground is clicked.
+                bool onScreen = screen.z > 0f && Game.GetCamera().pixelRect.Contains(screen);
+                string sees = onScreen ? (string)PointerSees(screen)["handler"] : null;
+                if (!onScreen) order["offScreen"] = true;
+                else if (sees != "ClickGroundHandler") { orders.Add(new JArray(k * 90, "pointer sees " + (sees ?? "nothing") + ": not clicked")); continue; }
+                else yield return PlayerClickAt(screen, .4f, order);
                 yield return Seconds(.5f);
                 for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
                     yield return Seconds(.1f);
