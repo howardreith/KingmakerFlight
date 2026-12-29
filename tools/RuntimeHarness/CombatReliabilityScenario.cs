@@ -774,11 +774,13 @@ namespace KingmakerFlight.RuntimeHarness
                 // order leaves 0.075 m (under CombatRules.SpentLeft, above that overshoot).
                 // r2-5 (20261229T085558Z): a 0.2 m order with 0.14 m left moved nothing; near the end an order asks for the remainder
                 // less 4 cm (at least 5 cm), and the bearings turn in 45 degree steps past units in the way.
-                // r2-6 (20261229T094812Z): a Fly-spell order of 5.99 m with 6.071 m left was charged past it; the coarse orders leave
-                // 0.4 m above the target and a fine order takes the rest.
-                float reach = k == 0 ? Math.Min(leftBefore * .5f, Math.Max(.2f, leftBefore - leave - .3f))
-                    : leftBefore - leave > .6f ? Math.Max(.2f, (leftBefore - leave - .4f) / costPerMetre)
-                    : Math.Max(.05f, (leftBefore - leave - .04f) / costPerMetre);
+                // r2-6 (20261229T094812Z): a Fly-spell order of 5.99 m with 6.071 m left was charged past it, and r2-7 (20261229T101225Z
+                // ..105737Z): orders of 0.26-0.42 m pointed at the actor's own body or the party beside it on screen and were not
+                // clicked or did not move. The coarse orders leave about 1 m above the target and one fine order of about 1 m takes
+                // the rest, leaving 5.5 cm.
+                float reach = k == 0 ? Math.Min(leftBefore * .5f, Math.Max(.2f, leftBefore - leave - 1.3f))
+                    : leftBefore - leave > 1.4f ? Math.Max(.2f, (leftBefore - leave - 1f) / costPerMetre)
+                    : Math.Max(.05f, (leftBefore - Math.Max(leave, .055f)) / costPerMetre);
                 Vector3 dir = -(Quaternion.Euler(0f, k * 45f, 0f) * right);
                 bool zoneFree = true;
                 for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
