@@ -435,7 +435,7 @@ namespace KingmakerFlight.RuntimeHarness
         // The move action's own travel left (m): the game counts travel past it as a second move, which takes the standard action.
         private static float MoveActionLeft(UnitEntityData a) => Math.Max(0f, 3f - a.CombatState.Cooldown.MoveAction) * a.CurrentSpeedMps;
 
-        // The turn's move action spent through play (test setup): a ground order through the game's ground click to the move
+        // The turn's move action spent through play (test setup): a player's ground order through the game's pointer to the move
         // action's travel left, watched until the unit stops; repeated on other bearings while more than 0.1 m of the move
         // action is left and the standard action is held.
         private IEnumerator CombatSpend(UnitEntityData a, TurnController turn, Vector3 right, JObject row)
@@ -456,13 +456,23 @@ namespace KingmakerFlight.RuntimeHarness
                 if (Physics.Raycast(to + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) to = floor.point;
                 to = ObstacleAnalyzer.GetNearestNode(to).clampedPosition;
                 Vector3 from = a.Position;
-                Game.Instance.ClickEventsController.GetHandler<ClickGroundHandler>().OnClick(null, to, 0, false, false);
+                // s19 base-10 (20261229T043126Z): a 6.07 m handler click walked 11.87 m: in turn-based combat the game's ground
+                // click follows the path its display last drew (the earlier hover over the enemy). The order is a player's
+                // hover and click through the game's pointer on the ground point, so the display draws that path first.
+                Kingmaker.TurnBasedMode.PathVisualizer.Instance?.ClearPath();
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((a.Position + to) * .5f);
+                yield return Seconds(.4f);
+                Vector3 screen = Game.GetCamera().WorldToScreenPoint(to);
+                var order = new JObject();
+                if (screen.z > 0f && Game.GetCamera().pixelRect.Contains(screen)) yield return PlayerClickAt(screen, .4f, order);
+                else order["offScreen"] = true;
                 yield return Seconds(.5f);
                 for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
                     yield return Seconds(.1f);
                 yield return Seconds(.5f);
                 float moved = (a.Position - from).To2D().magnitude;
-                orders.Add(new JArray(k * 90, Math.Round(reach, 2), Math.Round(moved, 2), Math.Round(MoveActionLeft(a), 3), a.HasStandardAction(), product.PlayerMessage));
+                orders.Add(new JArray(k * 90, Math.Round(reach, 2), Math.Round(moved, 2), Math.Round(MoveActionLeft(a), 3), a.HasStandardAction(), product.PlayerMessage,
+                    (string)order["hovered"]?["handler"] ?? ((bool?)order["offScreen"] == true ? "off screen" : null)));
             }
             row["moveActionLeftAfterSpend"] = MoveActionLeft(a);
             row["standardAfterSpend"] = a.HasStandardAction();
