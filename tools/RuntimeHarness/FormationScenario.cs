@@ -101,6 +101,7 @@ namespace KingmakerFlight.RuntimeHarness
                 bool setup = ReachedStep(wings, 1.37f) && ReachedStep(spell, 3.50f);
                 var clip = new ClipRecorder(720, .8f);
                 ClipRecorder.CloseHoverTooltips();
+                int outboundFrame = Time.frameCount;
                 handler.OnClick(null, outbound, 0, false, false);
                 // 1.05 s of game time (Pro review R22: the clip's capture slows each frame, so real seconds gave less).
                 double outboundAt = Game.Instance.TimeController.GameTime.TotalSeconds;
@@ -111,6 +112,9 @@ namespace KingmakerFlight.RuntimeHarness
                 cell["outboundSpell"] = spell.FlyHeight;
                 cell["legs"] = product.AimLegCount;
                 cell["selected"] = selected;
+                // S22 (D3): the slot each flyer's order holds once the outbound is under way (FormationRules).
+                var legSlots = group.Select(u => product.LegSlotOf(u)).ToArray();
+                cell["legSlots"] = new JArray(legSlots.Select(v => v.HasValue ? (JToken)new JArray(Math.Round(v.Value.x, 3), Math.Round(v.Value.z, 3)) : null).ToArray());
                 bool level = ReachedStep(wings, 1.37f) && ReachedStep(spell, 3.50f) && product.AimLegCount == 2;
                 var target = sideways ? Node(home + dir * 4f + side * 3f) : Node(home - dir * 3f);
                 input.X += 80;
@@ -235,8 +239,22 @@ namespace KingmakerFlight.RuntimeHarness
                         var paused = rows.Skip(runsAtPause).Take(runsAtResume - runsAtPause).Where(Mine).ToList();
                         var after = rows.Skip(runsAtResume).Where(Mine).ToList();
                         float outboundMiss = before.Count == 1 ? Miss(before[0], outboundSlots[i]) : -1f, redirectMiss = after.Count == 1 ? Miss(after[0], expected[i]) : -1f;
-                        dispatches[id] = new JObject { ["outbound"] = before.Count, ["outboundSlotMiss"] = outboundMiss, ["whilePaused"] = paused.Count, ["afterResume"] = after.Count, ["slotMiss"] = redirectMiss };
-                        dispatchOk &= before.Count == 1 && outboundMiss >= 0f && outboundMiss < .5f && paused.Count == 0 && after.Count == 1 && redirectMiss >= 0f && redirectMiss < .5f;
+                        // S22 (D3): the outbound by FormationRules: a flyer by the slot its order holds and its dispatches being
+                        // Flight's own route (s22-1: a route's first segment 5.19 m from the slot), a walker by its one move.
+                        bool isFlyer = group[i] != walker;
+                        float orderSlotMiss = legSlots[i].HasValue ? (legSlots[i].Value - outboundSlots[i]).To2D().magnitude : float.NaN;
+                        int stale = before.Count(r => int.TryParse(r[0], out int frame) && frame < outboundFrame);
+                        bool flightRoute = before.All(r => r.Length >= 6 && r[5].Contains("FlightAim."));
+                        Vector3 firstStep = beforePause[i] - starts[i];
+                        Vector3 toSlot = outboundSlots[i] - starts[i];
+                        firstStep.y = 0f;
+                        toSlot.y = 0f;
+                        float heading = firstStep.sqrMagnitude > 1e-4f && toSlot.sqrMagnitude > 1e-4f ? Vector3.Angle(firstStep, toSlot) : 0f;
+                        string outboundWhy = FormationRules.OutboundMiss(isFlyer, before.Count, stale, flightRoute, orderSlotMiss, outboundMiss < 0f ? float.NaN : outboundMiss,
+                            (beforePause[i] - starts[i]).To2D().magnitude, heading);
+                        dispatches[id] = new JObject { ["outbound"] = before.Count, ["outboundSlotMiss"] = outboundMiss, ["orderSlotMiss"] = float.IsNaN(orderSlotMiss) ? null : (JToken)orderSlotMiss,
+                            ["heading"] = heading, ["outboundWhy"] = outboundWhy, ["whilePaused"] = paused.Count, ["afterResume"] = after.Count, ["slotMiss"] = redirectMiss };
+                        dispatchOk &= outboundWhy == null && paused.Count == 0 && after.Count == 1 && redirectMiss >= 0f && redirectMiss < .5f;
                     }
                     cell["runs"] = new JArray(FormationProbe.Runs.Cast<object>().ToArray());
                 }

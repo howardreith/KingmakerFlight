@@ -25,6 +25,7 @@
     <Compile Include="..\..\tools\RuntimeHarness\AttackComparison.cs" Link="Linked\AttackComparison.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\QualifyRules.cs" Link="Linked\QualifyRules.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\CombatRules.cs" Link="Linked\CombatRules.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\FormationRules.cs" Link="Linked\FormationRules.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\SpellStateCheck.cs" Link="Linked\SpellStateCheck.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\DoorObservation.cs" Link="Linked\DoorObservation.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\RoomAdmission.cs" Link="Linked\RoomAdmission.cs" />

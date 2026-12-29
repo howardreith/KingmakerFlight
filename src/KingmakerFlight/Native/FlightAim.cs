@@ -2405,6 +2405,10 @@ namespace KingmakerFlight.Native
         // The later legs still to be made, by unit: one flyer's order never blocks another's.
         private static readonly Dictionary<string, PendingLeg> legs = new Dictionary<string, PendingLeg>(StringComparer.Ordinal);
 
+        /// <summary>Sprint 22 (the lab): the formation slot the unit's order holds (its ground point), or null without one.</summary>
+        internal static Vector3? LegSlotOf(UnitEntityData unit) =>
+            unit != null && legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && leg.Slot != null ? leg.Slot.Ground : (Vector3?)null;
+
         /// <summary>Whether the given move command is Flight's own leg command for the unit (its pending order's native move).</summary>
         internal static bool IsOwnLegMove(UnitEntityData unit, UnitMoveTo move) =>
             unit != null && move != null && legs.TryGetValue(unit.UniqueId, out PendingLeg leg) && ReferenceEquals(leg.Move, move);

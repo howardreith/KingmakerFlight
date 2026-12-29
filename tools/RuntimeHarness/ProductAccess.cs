@@ -337,6 +337,13 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Sprint 16: a property an earlier product may not have (the comparison build reports null, never throws).</summary>
         public object Optional(string name) => api.GetProperty(name)?.GetValue(null, null);
 
+        // S22: the formation slot a unit's order holds (null without one, or where this build has no such reading).
+        public UnityEngine.Vector3? LegSlotOf(UnitEntityData unit)
+        {
+            var method = api.GetMethod("LegSlotOf", new[] { typeof(UnitEntityData) });
+            return method == null ? null : (UnityEngine.Vector3?)method.Invoke(null, new object[] { unit });
+        }
+
         // S21: a per-character counter of the product's (null where this build has none).
         public int? CountFor(string name, UnitEntityData unit)
         {
