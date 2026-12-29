@@ -35,6 +35,8 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject { ["input"] = "players' clicks through the game's pointer (ground and units)", ["controls"] = "pilot off, destination controls off (the defaults)" };
             stages.Add(new JObject { ["label"] = "next19", ["record"] = record });
+            combatBearings.Clear();
+            combatHome = null;
             CombatFight fight = null;
             yield return CombatOpening(a, b, record, "next", true, f => fight = f);
             if (fight == null) yield break;
@@ -238,6 +240,8 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject { ["input"] = "players' clicks through the game's pointer; enemies under their own AI", ["controls"] = "pilot off, destination controls off (the defaults)" };
             stages.Add(new JObject { ["label"] = "height19", ["record"] = record });
+            combatBearings.Clear();
+            combatHome = null;
             CombatFight fight = null;
             yield return CombatOpening(a, b, record, "height", false, f => fight = f, true);
             if (fight == null) yield break;

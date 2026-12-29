@@ -6648,7 +6648,7 @@ $script:RequiredChecks = @{
         'combat walker off in range:' = 1; 'combat walker off approach:' = 1
         'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1; 'combat walker on spent:' = 1
         'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1; 'combat flyer spent:' = 1
-        'combat walker off manual:' = 1; 'combat flyer manual:' = 1; 'combat walker off ranged weapon:' = 1; 'combat flyer ranged weapon:' = 1; 'combat flyer obstructed:' = 1
+        'combat walker off manual:' = 1; 'combat flyer manual:' = 1; 'combat walker off ranged weapon:' = 1; 'combat flyer ranged weapon:' = 1; 'combat flyer obstructed:' = 1; 'combat flyer boundary pursuit:' = 1; 'combat flyer boundary stop:' = 1
     }
     's19-combat-spell-open' = [ordered]@{
         'flight source:' = 1
@@ -6658,7 +6658,7 @@ $script:RequiredChecks = @{
         'combat walker off in range:' = 1; 'combat walker off approach:' = 1
         'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1; 'combat walker on spent:' = 1
         'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1; 'combat flyer spent:' = 1
-        'combat walker off manual:' = 1; 'combat flyer manual:' = 1; 'combat walker off ranged weapon:' = 1; 'combat flyer ranged weapon:' = 1; 'combat flyer obstructed:' = 1
+        'combat walker off manual:' = 1; 'combat flyer manual:' = 1; 'combat walker off ranged weapon:' = 1; 'combat flyer ranged weapon:' = 1; 'combat flyer obstructed:' = 1; 'combat flyer boundary pursuit:' = 1; 'combat flyer boundary stop:' = 1
     }
     's19-combat-rt-open' = [ordered]@{
         'flight source:' = 1
