@@ -51,6 +51,16 @@ namespace KingmakerFlight.RuntimeHarness
 
         private readonly ZoneWatch zoneWatch = new ZoneWatch();
 
+        // The area's active script zones at the site's choice (placements keep out of them).
+        private List<ScriptZone> combatZones = new List<ScriptZone>();
+
+        private bool InsideActiveZone(Vector3 p)
+        {
+            foreach (ScriptZone zone in combatZones)
+                try { if (zone != null && zone.IsActive && zone.ContainsPosition(p)) return true; } catch (Exception) { }
+            return false;
+        }
+
         private IEnumerator CombatReliability(UnitEntityData a, UnitEntityData b)
         {
             var record = new JObject
@@ -294,7 +304,10 @@ namespace KingmakerFlight.RuntimeHarness
                 for (float f = .1f; f <= 1f && sky; f += .15f)
                     sky = !Physics.Raycast(Vector3.Lerp(GroundOf(a), node, f) + Vector3.up * .3f, Vector3.up, 6f, NativeProbe.GroundMask);
                 float off = HorizontalDistance(node, GroundOf(a));
-                if (!sky || Math.Abs(off - metres) > .4f) { tries.Add(new JArray(k * 30, Math.Round(off, 2), sky, "rejected")); continue; }
+                bool zoneFree = true;
+                for (float f = 0f; f <= 1.2f && zoneFree; f += .05f)
+                    zoneFree = !InsideActiveZone(GroundOf(a) + (node - GroundOf(a)) * f);
+                if (!sky || !zoneFree || Math.Abs(off - metres) > .4f) { tries.Add(new JArray(k * 30, Math.Round(off, 2), sky, zoneFree ? "rejected" : "crosses a script zone")); continue; }
                 target.Position = node;
                 Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((a.Position + node) * .5f);
                 yield return Seconds(.5f);
@@ -421,7 +434,11 @@ namespace KingmakerFlight.RuntimeHarness
             for (int k = 0; k < 5 && MoveActionLeft(a) > .1f && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
                 float reach = shortNext ? Math.Max(.2f, MoveActionLeft(a) - .03f) : 30f;
-                Vector3 to = GroundOf(a) - Quaternion.Euler(0f, k * 90f, 0f) * right * reach;
+                Vector3 dir = -(Quaternion.Euler(0f, k * 90f, 0f) * right);
+                bool zoneFree = true;
+                for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d);
+                if (!zoneFree) { orders.Add(new JArray(k * 90, "crosses a script zone")); continue; }
+                Vector3 to = GroundOf(a) + dir * reach;
                 if (Physics.Raycast(to + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) to = floor.point;
                 to = ObstacleAnalyzer.GetNearestNode(to).clampedPosition;
                 Vector3 from = a.Position;
@@ -504,12 +521,14 @@ namespace KingmakerFlight.RuntimeHarness
             var site = new JObject();
             record["site"] = site;
             var zones = new List<KeyValuePair<string, Bounds>>();
+            var active = new List<ScriptZone>();
             var zoneRows = new JArray();
             foreach (ScriptZone zone in UnityEngine.Object.FindObjectsOfType<ScriptZone>())
             {
-                bool active;
-                try { active = zone != null && zone.IsActive; } catch (Exception) { active = false; }
-                if (!active) continue;
+                bool on;
+                try { on = zone != null && zone.IsActive; } catch (Exception) { on = false; }
+                if (!on) continue;
+                active.Add(zone);
                 Bounds bounds = new Bounds(zone.transform.position, Vector3.zero);
                 bool any = false;
                 foreach (IScriptZoneShape shape in zone.Shapes)
@@ -517,12 +536,25 @@ namespace KingmakerFlight.RuntimeHarness
                     Bounds s = shape.GetBounds();
                     if (!any) { bounds = s; any = true; } else bounds.Encapsulate(s);
                 }
-                zones.Add(new KeyValuePair<string, Bounds>(zone.name, bounds));
-                zoneRows.Add(new JArray(zone.name, Math.Round(bounds.center.x, 1), Math.Round(bounds.center.z, 1), Math.Round(bounds.extents.x, 1), Math.Round(bounds.extents.z, 1)));
+                // s19 base-1: a polygon zone's bounds read infinite before its shape is built; such a zone is judged by
+                // sampling its membership only.
+                bool finite = !float.IsInfinity(bounds.min.x) && !float.IsInfinity(bounds.min.z) && !float.IsNaN(bounds.min.x) && !float.IsNaN(bounds.min.z)
+                    && !float.IsInfinity(bounds.max.x) && !float.IsInfinity(bounds.max.z);
+                if (finite) zones.Add(new KeyValuePair<string, Bounds>(zone.name, bounds));
+                zoneRows.Add(new JArray(zone.name, Math.Round(bounds.center.x, 1), Math.Round(bounds.center.z, 1), Math.Round(bounds.extents.x, 1), Math.Round(bounds.extents.z, 1), finite ? "bounds" : "sampled"));
             }
             site["activeZones"] = zoneRows;
+            combatZones = active;
             float Clearance(Vector3 p) => zones.Count == 0 ? 999f : zones.Min(z =>
                 new Vector2(Mathf.Clamp(p.x, z.Value.min.x, z.Value.max.x) - p.x, Mathf.Clamp(p.z, z.Value.min.z, z.Value.max.z) - p.z).magnitude);
+            // No point of the fight's disk (16 m, every 2 m) inside any active zone, whatever its shape.
+            bool DiskFree(Vector3 c)
+            {
+                for (float x = -16f; x <= 16f; x += 2f)
+                    for (float z = -16f; z <= 16f; z += 2f)
+                        if (x * x + z * z <= 256f && InsideActiveZone(c + new Vector3(x, 0f, z))) return false;
+                return true;
+            }
             Vector3 origin = openSpot ?? a.Position;
             List<UnitEntityData> living = LivingUnits();
             List<UnitEntityData> enemies = living.Where(u => u.IsPlayersEnemy).ToList();
@@ -530,25 +562,31 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 best = origin;
             float bestScore = float.MaxValue, bestClearance = Clearance(origin);
             site["originClearance"] = bestClearance;
-            int searched = 0;
-            for (int i = -16; i <= 16; i++)
-                for (int k = -16; k <= 16; k++)
+            int walkable = 0, clearOfZones = 0, qualified = 0, measuredCount = 0;
+            for (int i = -32; i <= 32; i++)
+                for (int k = -32; k <= 32; k++)
                 {
                     Vector3 offset = new Vector3(i * 5f, 0f, k * 5f);
-                    if (offset.magnitude > 80f) continue;
+                    if (offset.magnitude > 160f) continue;
                     Pathfinding.NNInfo near = ObstacleAnalyzer.GetNearestNode(origin + offset);
                     if (near.node == null || !near.node.Walkable) continue;
+                    walkable++;
                     Vector3 spot = near.clampedPosition;
                     float clearance = Clearance(spot);
                     if (clearance < CombatRules.SiteClearance) continue;
+                    clearOfZones++;
+                    float score = HorizontalDistance(origin, spot);
+                    if (score >= bestScore) continue;
                     OpenAreaRecord measured = MeasureFootprint(spot, false, enemies, others);
                     measured.OthersNearby = 0;
+                    if (++measuredCount % 4 == 0) yield return null;
                     if (!OpenAreaChecks.Qualified(measured)) continue;
-                    float score = HorizontalDistance(origin, spot);
-                    if (score < bestScore) { bestScore = score; best = spot; bestClearance = clearance; }
-                    if (++searched % 4 == 0) yield return null;
+                    qualified++;
+                    if (!DiskFree(spot)) continue;
+                    bestScore = score; best = spot; bestClearance = clearance;
                 }
-            bool found = bestScore < float.MaxValue || Clearance(origin) >= CombatRules.SiteClearance;
+            site["search"] = new JObject { ["radius"] = 160f, ["step"] = 5f, ["walkable"] = walkable, ["clearOfZoneBounds"] = clearOfZones, ["measured"] = measuredCount, ["qualified"] = qualified };
+            bool found = bestScore < float.MaxValue;
             site["spot"] = new JArray(Math.Round(best.x, 2), Math.Round(best.y, 2), Math.Round(best.z, 2));
             site["fromOpenSpot"] = HorizontalDistance(origin, best);
             site["clearance"] = bestClearance;
