@@ -259,6 +259,11 @@ namespace KingmakerFlight.RuntimeHarness
                     cell["runs"] = new JArray(FormationProbe.Runs.Cast<object>().ToArray());
                 }
                 cell["dispatches"] = dispatches;
+                // S22 (s22-1, s22-2): the Wings flyer sometimes ends a few centimetres short of 2.65 m (2.616 m FA, 2.537 m CotW):
+                // why Flight's last height change ended, and its passage decision, for each cell.
+                cell["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
+                cell["passageDecision"] = (string)product.Optional("PassageDecision");
+                cell["heights"] = new JArray(product.OwnedAltitude(wings), product.OwnedAltitude(spell));
                 cell["orderClover"] = (bool?)product.Optional("OrderCloverShown") ?? true;
                 bool ok = setup && frozen && selectionAsMade && dispatchOk && !(bool)cell["orderClover"] && (int?)cell["formationMarkers"] == 0 && product.DestinationControls == enabled && selected == 3 && level && travel.All(d => d > .4f)
                     && initialHeight.HasValue && Math.Abs(((float?)cell["edited"] ?? 0f) - 2.65f) < .01f
