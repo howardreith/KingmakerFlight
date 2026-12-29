@@ -45,7 +45,7 @@ namespace KingmakerFlight.RuntimeHarness
             Unarmour(a, record);
             Select(a);
             record["pilotSwitch"] = product.SetPilot(false);
-            var events = new[] { "emptyPredicate", "inactiveBrain", "stop", "replacement", "scripted", "plain" };
+            var events = new[] { "emptyPredicate", "inactiveBrain", "stop", "replacement", "scripted", "plain", "realtimeBrain" };
             record["perCharacterCounters"] = product.CountFor("InterruptsSeen", a).HasValue;
             foreach (string name in events)
             {
@@ -53,8 +53,8 @@ namespace KingmakerFlight.RuntimeHarness
                 record[name] = row;
                 yield return InterruptClimb(a, name, row);
             }
-            Check("interrupt setup: a Wings flyer in exploration climbing on the height key in each cell",
-                events.All(n => (bool?)record[n]["climbing"] == true), record);
+            Check("interrupt setup: a Wings flyer in exploration climbing on Flight's height command in each cell",
+                events.Where(n => n != "realtimeBrain").All(n => (bool?)record[n]["climbing"] == true), record);
             // Codex R1-F3: each positive verdict needs fresh evidence of its own event for this flyer (the per-character counters, a
             // vertical end newer than the one before the event); a counter this build lacks is an unshown cell.
             bool counted = (bool)record["perCharacterCounters"];
@@ -70,6 +70,11 @@ namespace KingmakerFlight.RuntimeHarness
                 "the game's own empty interrupt observed during the climb with the flyer's brain off",
                 "interrupt inactive brain: with the flyer's brain off the game's own empty interrupts leave the height order running to its height",
                 () => (bool)E("inactiveBrain")["reached"], E("inactiveBrain"));
+            // Codex R2 (R1-F3): the discriminating setup for the game's own tick, real-time combat (S18 recorded the trigger there).
+            CheckWhen((bool?)E("realtimeBrain")["climbing"] == true && counted && (int?)E("realtimeBrain")["emptyFresh"] > 0 && (bool?)E("realtimeBrain")["inCombat"] == true,
+                "real-time combat, the climb under way, the game's own empty interrupt observed with the flyer's brain off",
+                "interrupt realtime brain: in real-time combat the game's own empty interrupts of a brain-off flyer leave the height order running to its height",
+                () => (bool)E("realtimeBrain")["reached"] && (int)E("realtimeBrain")["interruptsFresh"] == 0 && !(bool)E("realtimeBrain")["freshEnd"], E("realtimeBrain"));
             CheckWhen((bool?)E("stop")["climbing"] == true && counted, "the climb under way",
                 "interrupt stop: the game's Stop during the climb ends it where it is",
                 () => !(bool)E("stop")["reached"] && (bool)E("stop")["stoppedShort"] && (int)E("stop")["interruptsFresh"] >= 1 && (bool)E("stop")["freshEnd"], E("stop"));
@@ -92,6 +97,28 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator InterruptClimb(UnitEntityData a, string name, JObject row)
         {
             if (a.IsBrainActive != priorBrain) a.IsBrainActive = priorBrain;
+            UnitEntityData foe = null;
+            if (name == "realtimeBrain")
+            {
+                var turnBased = Kingmaker.UI.SettingsUI.SettingsRoot.Instance?.EnableTurnBasedMode;
+                bool before = turnBased?.CurrentValue ?? false;
+                if (turnBased != null) turnBased.CurrentValue = false;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("realtime brain cell", () => { if (turnBased != null) turnBased.CurrentValue = before; }));
+                foe = SpawnEnemy(MeleeEnemyName, GroundOf(a) + AwayFromCamera(a) * 9f);
+                if (foe != null)
+                {
+                    RaiseHitPoints(foe);
+                    RaiseHitPoints(a);
+                    yield return Seconds(1f);
+                    StartCombat(foe, a);
+                    yield return SecondsRealtime(2f);
+                    Game.Instance.IsPaused = false;
+                    foe.IsBrainActive = false;
+                    yield return Seconds(1f);
+                }
+                row["inCombat"] = Game.Instance.Player.IsInCombat;
+                row["turnBased"] = TurnBasedReady();
+            }
             a.Commands.InterruptAll();
             if (!product.OwnedAltitude(a).HasValue)
             {
@@ -104,8 +131,6 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return WaitFor("back at 0.5 m", 8, () => ReachedStep(a, .5f));
             }
             yield return Frames(10);
-            int emptyBefore = product.CountFor("EmptyInterruptsFor", a) ?? 0;
-            int interruptsBefore = product.CountFor("InterruptsSeen", a) ?? 0;
             var climb = Outcome(a, "ascend", row, "climb");
             float limit = Time.realtimeSinceStartup + 3f;
             while (Time.realtimeSinceStartup < limit && (product.OwnedAltitude(a) ?? 0f) < .6f) yield return null;
@@ -116,7 +141,14 @@ namespace KingmakerFlight.RuntimeHarness
             row["commandsAtEvent"] = Commands(a);
             row["queuedAtEvent"] = a.Commands.Queue.Count;
             string endBefore = (string)product.Optional("LastVerticalEnd");
-            if (!(bool)row["climbing"]) yield break;
+            // Codex R2 (R1-F3): the event interval begins here, once the climb is under way, for this flyer only.
+            int emptyBefore = product.CountFor("EmptyInterruptsFor", a) ?? 0;
+            int interruptsBefore = product.CountFor("InterruptsSeen", a) ?? 0;
+            if (!(bool)row["climbing"])
+            {
+                if (foe != null) yield return EndCombatHere(foe);
+                yield break;
+            }
             Vector3 from = GroundOf(a);
             switch (name)
             {
@@ -125,6 +157,7 @@ namespace KingmakerFlight.RuntimeHarness
                     a.Commands.InterruptAll(cmd => cmd.AiAction != null);
                     break;
                 case "inactiveBrain":
+                case "realtimeBrain":
                     a.IsBrainActive = false;
                     break;
                 case "stop":
@@ -163,10 +196,12 @@ namespace KingmakerFlight.RuntimeHarness
             row["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
             row["emptyFresh"] = (product.CountFor("EmptyInterruptsFor", a) ?? 0) - emptyBefore;
             row["interruptsFresh"] = (product.CountFor("InterruptsSeen", a) ?? 0) - interruptsBefore;
-            row["freshEnd"] = (string)row["verticalEnd"] != endBefore;
+            // A vertical end newer than the one before the event, and this flyer's.
+            row["freshEnd"] = (string)row["verticalEnd"] != endBefore && ((string)row["verticalEnd"] ?? "").Contains(" " + a.CharacterName + " ");
             row["commandsAfter"] = Commands(a);
             row["queuedAfter"] = a.Commands.Queue.Count;
             if (a.IsBrainActive != priorBrain) a.IsBrainActive = priorBrain;
+            if (foe != null) yield return EndCombatHere(foe);
         }
 
         private static JArray Commands(UnitEntityData u) => new JArray(u.Commands.Raw.Where(c => c != null && !c.IsFinished)

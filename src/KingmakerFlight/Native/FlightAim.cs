@@ -36,6 +36,8 @@ namespace KingmakerFlight.Native
         private static readonly MethodInfo interruptPrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         // Sprint 21 (C3): the predicated InterruptAll(Func<UnitCommand, bool>) has its own prefix, which sees the predicate.
         private static readonly MethodInfo interruptPredicatePrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPredicatePrefix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo interruptPredicatePostfix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPredicatePostfix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static MethodInfo playerStop;
         private static readonly MethodInfo groundClickPostfix = typeof(FlightAim).GetMethod(nameof(GroundClickPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo edgeScrollPostfix = typeof(FlightAim).GetMethod(nameof(EdgeScrollPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
@@ -98,7 +100,21 @@ namespace KingmakerFlight.Native
                 harmony = harmony ?? HarmonyInstance.Create(harmonyId);
                 foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks())
                     harmony.Patch(hook.Key, new HarmonyMethod(hook.Value),
-                        hook.Key == groundClick ? new HarmonyMethod(groundClickPostfix) : null, null);
+                        hook.Key == groundClick ? new HarmonyMethod(groundClickPostfix)
+                        : commandInterrupts.Contains(hook.Key) && Predicated(hook.Key) ? new HarmonyMethod(interruptPredicatePostfix) : null, null);
+                // S21 (C3): the player's Stop marks its own predicated interruption as a Stop.
+                try
+                {
+                    playerStop = typeof(SelectionManagerBase).GetMethod("Stop", any, null, Type.EmptyTypes, null);
+                    if (playerStop != null) harmony.Patch(playerStop, new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(PlayerStopPrefix), BindingFlags.NonPublic | BindingFlags.Static)),
+                        new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(PlayerStopPostfix), BindingFlags.NonPublic | BindingFlags.Static)), null);
+                    Main.Log("Flight aim: the player's Stop " + (playerStop != null ? "observed" : "not observed: SelectionManagerBase.Stop was not found"));
+                }
+                catch (Exception exception)
+                {
+                    Main.Log("Flight aim: the player's Stop could not be observed: " + exception.Message);
+                    playerStop = null;
+                }
                 // Optional, and on its own: a failure here leaves the aim as it was before this hook existed.
                 try
                 {
@@ -177,7 +193,8 @@ namespace KingmakerFlight.Native
 
         // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
         internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (groundClick != null && OwnedPostfix(groundClick)) || (edgeScroll != null && OwnedPostfix(edgeScroll))
-            || (exitCanStart != null && OwnedPostfix(exitCanStart)) || (teleportDeliver != null && Owned(teleportDeliver)) || (teleportClick != null && Owned(teleportClick)));
+            || (exitCanStart != null && OwnedPostfix(exitCanStart)) || (teleportDeliver != null && Owned(teleportDeliver)) || (teleportClick != null && Owned(teleportClick))
+            || commandInterrupts.Any(m => Predicated(m) && OwnedPostfix(m)) || (playerStop != null && (Owned(playerStop) || OwnedPostfix(playerStop))));
 
         private static MethodInfo teleportDeliver, teleportClick;
 
@@ -196,6 +213,14 @@ namespace KingmakerFlight.Native
             {
                 try { harmony.Unpatch(hook.Key, HarmonyPatchType.Prefix, harmony.Id); }
                 catch (Exception exception) { Main.Log("Flight aim: a patch could not be removed: " + exception.Message); }
+                if (!commandInterrupts.Contains(hook.Key) || !Predicated(hook.Key)) continue;
+                try { harmony.Unpatch(hook.Key, HarmonyPatchType.Postfix, harmony.Id); }
+                catch (Exception exception) { Main.Log("Flight aim: the interruption observer could not be removed: " + exception.Message); }
+            }
+            if (playerStop != null)
+            {
+                try { harmony.Unpatch(playerStop, HarmonyPatchType.All, harmony.Id); }
+                catch (Exception exception) { Main.Log("Flight aim: the player's Stop observer could not be removed: " + exception.Message); }
             }
 
             if (exitCanStart != null)
@@ -492,41 +517,56 @@ namespace KingmakerFlight.Native
             return null;
         }
 
-        // A player's move that has not started: what the game's Stop and a cutscene's lock interrupt (a Flight order is one).
-        private static UnitMoveTo unstartedProbe;
-
         // Sprint 21 (C3): a predicated interruption (the game's Stop, an inactive brain's tick, a cutscene's lock, polymorph) ends
         // Flight's order as any interruption does, unless it matched none of the character's commands and its predicate would not
         // stop a player's unstarted move: an inactive brain's tick (cmd => cmd.AiAction != null) with no AI command on the
         // character is not a Stop (Core.InterruptRule).
-        // Codex R1-F1: judged only while Flight is active and has pending work on this very list (any other list goes straight to
-        // the ordinary handling, which filters it as before); the unstarted-move test runs only when nothing matched.
-        private static void CommandInterruptPredicatePrefix(UnitCommands __instance, Func<UnitCommand, bool> pred)
+        // Codex R2 (R1-F1, R2-F1): no predicate of the game's is run by Flight. The prefix records the list's unfinished commands;
+        // after the game's own InterruptAll(pred) the postfix counts those it removed or finished. An interruption that removed one,
+        // or came from the player's Stop (SelectionManagerBase.Stop, marked by its own hook), is handled as every interruption is
+        // (the ordinary handling, with its own filters for unrelated, disabled and prediction lists, for any pending Flight work:
+        // a height order, a leg, a course, a click awaiting its route, a Wings launch). One that removed nothing and was no Stop
+        // (an inactive brain's tick with no AI command, cmd => cmd.AiAction != null) touches no Flight work at all.
+        private static void CommandInterruptPredicatePrefix(UnitCommands __instance, ref List<UnitCommand> __state)
         {
+            __state = null;
             try
             {
-                UnitEntityData unit = FlightApi.Active && __instance != null && pred != null ? FlightWorkOn(__instance) : null;
-                if (unit != null)
+                if (__instance == null) return;
+                __state = new List<UnitCommand>();
+                foreach (UnitCommand c in __instance.Raw) if (c != null && !c.IsFinished) __state.Add(c);
+                foreach (UnitCommand c in __instance.Queue) if (c != null && !c.IsFinished) __state.Add(c);
+            }
+            catch (Exception) { __state = null; }
+        }
+
+        private static void CommandInterruptPredicatePostfix(UnitCommands __instance, List<UnitCommand> __state)
+        {
+            bool handle = true;
+            try
+            {
+                if (__instance != null && __state != null)
                 {
-                    int matched = __instance.Raw.Count(c => c != null && pred(c)) + __instance.Queue.Count(c => c != null && pred(c));
-                    bool stopsPlayers = false;
-                    if (matched == 0)
-                    {
-                        unstartedProbe = unstartedProbe ?? new UnitMoveTo(Vector3.zero, 0.3f) { CreatedByPlayer = true };
-                        stopsPlayers = pred(unstartedProbe);
-                    }
-                    if (!InterruptRule.EndsFlightOrder(true, matched, stopsPlayers))
+                    int removed = __state.Count(c => c.IsFinished || (!__instance.Raw.Contains(c) && !__instance.Queue.Contains(c)));
+                    handle = InterruptRule.EndsFlightOrder(true, removed, playerStops > 0);
+                    if (!handle)
                     {
                         EmptyInterruptsIgnored++;
-                        emptyByUnit[unit.UniqueId] = EmptyInterruptsFor(unit.UniqueId) + 1;
-                        LastEmptyInterrupt = Time.frameCount + " " + unit.UniqueId + " matched 0";
-                        return;
+                        UnitEntityData unit = FlightWorkOn(__instance);
+                        if (unit != null) emptyByUnit[unit.UniqueId] = EmptyInterruptsFor(unit.UniqueId) + 1;
+                        LastEmptyInterrupt = Time.frameCount + " " + (unit?.UniqueId ?? "-") + " removed 0";
                     }
                 }
             }
-            catch (Exception) { }
-            CommandInterruptPrefix(__instance);
+            catch (Exception) { handle = true; }
+            if (handle) CommandInterruptPrefix(__instance);
         }
+
+        // The player's Stop (SelectionManagerBase.Stop) is under way: its predicated interruption is a Stop even when the list holds
+        // nothing unstarted to remove (a Flight order has no command of its own).
+        private static int playerStops;
+        private static void PlayerStopPrefix() => playerStops++;
+        private static void PlayerStopPostfix() => playerStops = Math.Max(0, playerStops - 1);
 
         // An interruption of a unit's commands (the game's Stop and Hold among them).
         private static void CommandInterruptPrefix(UnitCommands __instance)
