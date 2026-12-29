@@ -651,7 +651,9 @@ namespace KingmakerFlight.RuntimeHarness
                 if (away.sqrMagnitude > .01f) combatAway = away.normalized;
             }
             site["away"] = combatAway.HasValue ? new JArray(Math.Round(combatAway.Value.x, 3), Math.Round(combatAway.Value.z, 3)) : null;
-            site["misses"] = JObject.FromObject(misses);
+            var missCounts = new JObject();
+            foreach (KeyValuePair<string, int> m in misses) missCounts[m.Key] = m.Value;
+            site["misses"] = missCounts;
             site["nearestMisses"] = new JArray(nearMisses.OrderBy(m => m.Key).Take(8).Select(m => (object)m.Value).ToArray());
             site["search"] = new JObject { ["radius"] = 160f, ["step"] = 5f, ["walkable"] = walkable, ["clearOfZones"] = clearOfZones, ["measured"] = measuredCount, ["qualified"] = qualified };
             bool found = bestScore < float.MaxValue;
