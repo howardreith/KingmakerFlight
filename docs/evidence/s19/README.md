@@ -9,8 +9,19 @@ records (identities, guarded verdict, restoration and release, every check, the 
 
 Three kinds of reading are kept apart below: the **harness assertion** (a check in the run, pass, fail or not shown when
 its precondition was not met), the **guarded verdict** (the launcher's own outcome for the run: checks, restoration,
-release), and the **observed behaviour** (the recorded readings the check judged). All clicks are a player's clicks through
-the game's pointer (injected input); physical mouse and controller input are not tested here.
+release), and the **observed behaviour** (the recorded readings the check judged). The cells' clicks are a player's clicks
+through the game's pointer (injected input), except the five-foot step of `s19-next-open`, which the harness gives through
+the game's ground-click handler directly (`PlaytestAttackCellsScenario`); physical mouse and controller input are not tested.
+
+**Guarded verdicts, plainly (Codex R1-F14).** Every turn-based run from `r2-7` to `r4-1` has the guarded verdict **failed**:
+the launcher fails a run with any check not shown, and each of them has at least one (the obstructed target on every one).
+"No check failed" below means no harness assertion failed; it does not mean a passing guarded verdict. The real-time,
+height and next runs of `r3-1` and `r4-1` have passing guarded verdicts. The real-time run `20261229T085221Z` failed its
+approach check and its teardown ("did not leave the unit grounded and released"; the next run's restoration and release
+were clean). The walker boundary outcome is not universal: across the earlier candidates six of twenty walker rows placed
+inside a positive margin cast (both in `20261229T104744Z`), and the disabled walker of `134111Z` travelled 1.067 m with
+0.984 m left. The Fly boundary stop of `135020Z` was shown at a 0.093 m ground step, inside the restored 0.1 m limit only
+by that reading. `081453Z` (the per-tick stop on a longer path) is now in `records/`.
 
 ## What the player gets
 
@@ -67,8 +78,9 @@ pause's resume and none during it.
 
 ## A2 · the three casts
 
-Current candidate DLL `7483c544…` (`r3-1`, both stacks); the earlier candidate `0c37ffce…` (`r2-7`..`r2-9`) differed in the
-5 cm tolerance, the shared refusal log and the notice suppression. Base DLL `65371d46…` (0.1.6).
+Current candidate DLL `d891f1af…` (`r4-1`, both stacks); it differs from `7483c544…` (`r3-1`) only in the approach-ended
+message's invitation (offered only when the movement left covers the travel, R1-F8). The earlier candidate `0c37ffce…`
+(`r2-7`..`r2-9`) differed in the 5 cm tolerance, the shared refusal log and the notice suppression. Base DLL `65371d46…` (0.1.6).
 
 | Cell | Walker, Flight disabled | Walker, Flight active | Flyer |
 |---|---|---|---|
@@ -81,7 +93,7 @@ Current candidate DLL `7483c544…` (`r3-1`, both stacks); the earlier candidate
 | Moving, real time | follows the moved target and casts once | the same | the same, at 0.5 m |
 | Spent (move action under 0.1 m left, standard held), enemy 1.5 m beyond range | approaches on the standard action's movement, no cast, standard gone; the in-range target then gets nothing | the same as the walker | **refused before moving**: no travel, standard kept, "not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)"; the in-range target on the same turn gets one cast |
 | Boundary, 0.3 m inside the remainder | approach, one cast | the same | approach, one cast (pursuit preserved) |
-| Boundary, 0.03 m beyond the remainder | runs past it, no cast, standard gone | the same | candidate `0c37ffce`: stopped 0.24 m before the move action's end (the path 10% longer than the straight line), standard kept, the reason given, the in-range target then cast at; candidate `7483c544` (no tolerance): refused before any travel (r3-1) |
+| Boundary, 0.03 m beyond the remainder | runs past it, no cast, standard gone | the same | candidate `0c37ffce`: stopped 0.24 m before the move action's end (the path 10% longer than the straight line), standard kept, the reason given, the in-range target then cast at; candidates `7483c544` and `d891f1af` (no tolerance): refused before any travel, the reason given, the in-range target then cast at (r3-1 CotW; r4-1 FA needs 1.005 m with 0.975 m left, CotW 1.056 m with 1.026 m left, 0.0 m moved, movement unchanged, a fresh message) |
 | Obstructed target | not shown: no point within range on the site where the pointer sees the enemy and the actor has no line of sight | | |
 
 ## A3 · the next order (`s19-next-open`)
@@ -127,8 +139,10 @@ other cell passes on both stacks in r2-7/r2-8 except the obstructed target.
 
 | **r3-1** | `c57499d` | **`7483c544`** | FA `130833Z`…`133632Z`, CotW `134111Z`…`141115Z` | the current candidate (no tolerance; separate approach refusal log; notice suppression only while showing). No check failed. Real time, Fly real time, height (13/13) and next (19/19) pass on both stacks; CotW TB 24/25 with the boundary stop refused before any travel (needs 1.042 m, 1.012 m left; the walker with Flight disabled ran 1.07 m past its remainder and lost the action); unshown: the obstructed target (every TB run), one spent pair per stack, and the Fly boundary cells (no line level to 0.1 m, R2-F2's restored limit) |
 
+| **r4-1** | `0e951f1` | **`d891f1af`** | FA `144117Z`…`151130Z`, CotW `151636Z`…`154827Z` | the current candidate. No check failed. Real time, Fly real time, height (13/13) and next (19/19) pass on both stacks; TB 24/25 on both stacks: the flyer's spent refusal and the boundary stop (R3-F1's narrow excess, no travel, fresh refusal) pass on FA and CotW, the walker controls lose the action; Fly TB (FA 23/26, CotW 22/26): the flyer's spent cell passes on FA, the Fly boundary cells unshown (no line level to 0.1 m) and the spent precondition missed on CotW; the obstructed target unshown on every TB run |
+
 Every run released its reservation, reported no leak and left the owner profile unchanged; no launch failure in r2-7, r2-8,
-r2-9 or r3-1.
+r2-9, r3-1 or r4-1.
 
 ## Codex round 1 · dispositions
 
@@ -148,6 +162,17 @@ r2-9 or r3-1.
 | R1-F12 A4 | Delivered: reach low and high, enemy AI choices and natural turn completion with one and all airborne, ranged opposition, landing and the next action, and the engagement (attack of opportunity) comparison, both stacks. Not covered: flank, reach-weapon and touch boundaries, cover. |
 | R1-F13 cleanup | Fixed: pause, automatic use and selected ability restored only while they hold the scenario's value, with the readback recorded; Flight's activation left to the harness teardown's own undo. |
 | R1-F14 records and reproduction | Fixed: `records/` and the reproduction below. |
+
+## Codex rounds 2–3 · where the review stands
+
+Verified by the reviewer in round 3: R1-F1 (separate approach refusal log), R1-F3, R2-F1 (an affordable step runs), R2-F2
+(the 0.1 m placement limit), R2-F3 (notice suppression only while showing). Corrected after round 3 and run in `r4-1`: R1-F8
+(the invitation to click again only when the movement left covers the travel), R3-F1 (the boundary stop needs the narrow
+excess, no travel and a fresh refusal; passes on both stacks), R1-F13 (an abort restores the captured targeting only while
+it is still the scenario's). Still open as the reviewer framed them: the deeper rigor of R1-F4..F7 and F9 (binding each
+click to the native rule event, the last native aim and the first legal opportunity), R1-F2's sight and passage costs in
+the estimate, R1-F14's record reconciliation as asked, and the native scope of R1-F10..F12 listed under Remaining risk. The
+controller accepts deferring those only through an owner amendment, so this draft is parked for Howie's decision.
 
 ## Two-mode reproduction (for Howie, about ten minutes)
 

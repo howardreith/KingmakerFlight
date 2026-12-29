@@ -41,8 +41,12 @@ namespace KingmakerFlight.RuntimeHarness
                 manual["selected"] = Game.Instance.SelectedAbilityHandler.Ability?.Blueprint?.name;
                 yield return CombatCell(a, enemy, counter, swings, manual);
                 // Codex R2 (R1-F13): the targeting put back as it was found (a prior selection restored), read back.
-                if (Game.Instance.SelectedAbilityHandler.Ability != null) Game.Instance.SelectedAbilityHandler.DropAbility();
-                if (priorSelected != null) Game.Instance.SelectedAbilityHandler.SetAbility(priorSelected);
+                // Codex R3 (R1-F13): only while the selection is still the scenario's own (not replaced meanwhile).
+                if (combatSelectedAbility.ShouldUndo(Game.Instance.SelectedAbilityHandler.Ability))
+                {
+                    Game.Instance.SelectedAbilityHandler.DropAbility();
+                    if (priorSelected != null) Game.Instance.SelectedAbilityHandler.SetAbility(priorSelected);
+                }
                 manual["selectionRestored"] = Game.Instance.SelectedAbilityHandler.Ability == priorSelected;
                 if ((bool)manual["selectionRestored"]) combatSelectedAbility.Settled();
             }

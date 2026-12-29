@@ -443,12 +443,15 @@ namespace KingmakerFlight.Native
                 // Codex R1-F8: the reason is read from the approach's end (range to the command's approach radius, sight, the
                 // standard action and, in turn-based combat, the move action's travel left).
                 UnitEntityData target = w.Command.TargetUnit;
-                bool inRange = target != null && new Vector2(target.Position.x - w.Unit.Position.x, target.Position.z - w.Unit.Position.z).magnitude
-                    <= w.Command.ApproachRadius + .05f;
+                float travel = target == null ? 0f : new Vector2(target.Position.x - w.Unit.Position.x, target.Position.z - w.Unit.Position.z).magnitude
+                    - w.Command.ApproachRadius;
+                bool inRange = target != null && travel <= .05f;
                 bool inSight = target == null || w.Unit.HasLOS(target);
-                bool movementLeft = !TurnBased.Controllers.CombatController.IsInTurnBasedCombat()
-                    || Math.Max(0f, 3f - w.Unit.CombatState.Cooldown.MoveAction) * w.Unit.CurrentSpeedMps > .1f;
-                FlightInput.ShowMessage(ApproachOutcome.Message(w.Unit.CharacterName, w.What, inRange, inSight, w.Unit.HasStandardAction(), movementLeft));
+                // Codex R3 (R1-F8): in turn-based combat a re-order is offered only when the move action's travel left covers the
+                // travel to the approach radius (the same measure the spent guard uses); in real time there is no budget.
+                bool affordable = !TurnBased.Controllers.CombatController.IsInTurnBasedCombat()
+                    || ApproachBudget.Refusal(Math.Max(0f, travel), Math.Max(0f, 3f - w.Unit.CombatState.Cooldown.MoveAction) * w.Unit.CurrentSpeedMps, true, true) == null;
+                FlightInput.ShowMessage(ApproachOutcome.Message(w.Unit.CharacterName, w.What, inRange, inSight, w.Unit.HasStandardAction(), affordable));
             }
         }
 

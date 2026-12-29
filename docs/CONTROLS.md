@@ -336,7 +336,8 @@ out of the scene), the mod retries every frame until it completes.
 An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used. When
 that happens Flight says why: the target was out of range or out of sight when the approach ended, or no action was left
 (for example "Acid Splash was not used: the target was out of range when the approach ended."); the game itself says
-nothing. It adds "Click the target again" only when the character still has the action and the movement for it. In
+nothing. It adds "Click the target again" only when the character still has the action and, for a target out of range, the
+movement left covers the travel to it. In
 turn-based combat the game aims its approach where the target stood when you clicked, so a target that moves away
 meanwhile is not followed, for a walking character too (lab cell `s19-combat-open`); a second click with the action and
 movement left approaches it where it now is. In real time the lab's approaches followed a target that moved 1 m away
