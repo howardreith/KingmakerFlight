@@ -367,6 +367,14 @@ namespace KingmakerFlight.Core
         /// <summary>The arrival radius: a move that ended within this of its point arrived (as Sprint 06).</summary>
         public const float ArrivalRadiusMetres = 0.15f;
 
+        /// <summary>
+        /// Sprint 22 (Codex R1-F6): the approach radius Flight issues its native moves with, and how far from its point a move the
+        /// game ended on its own (nothing else run for the unit) still arrived. The game ends such a move anywhere within it: on
+        /// crowded formation slots at 0.15-0.26 m (s22-3, 20261229T224915Z and 225313Z), where the 0.15 m rule above abandoned the
+        /// rest of a route or of a diagonal climb. The final height correction stays bounded by <see cref="MaxFinalCorrectionMetres"/>.
+        /// </summary>
+        public const float NativeArrivalMetres = 0.3f;
+
         /// <summary>Height writes smaller than this are not made (one millimetre: placement resolution).</summary>
         public const float WriteStepMetres = 0.001f;
 
