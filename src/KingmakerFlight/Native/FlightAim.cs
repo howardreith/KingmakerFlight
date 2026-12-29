@@ -2616,11 +2616,29 @@ namespace KingmakerFlight.Native
             else
             {
                 unit.Commands.InterruptMove();
-                FlightInput.ShowMessage(unit.CharacterName + ": " + why + ".");
+                // Sprint 19: the party AI's re-issued ability meets the same stop every few frames in real time; the notice is
+                // shown once per display time (Core RepeatNotice), the stop applies every time.
+                string text = unit.CharacterName + ": " + why + ".";
+                lastFloorStops.TryGetValue(unit.UniqueId, out KeyValuePair<string, float> last);
+                if (RepeatNotice.Show(last.Key, last.Value, text, Time.realtimeSinceStartup, FloorStopNoticeSeconds))
+                {
+                    FlightInput.ShowMessage(text);
+                    lastFloorStops[unit.UniqueId] = new KeyValuePair<string, float>(text, Time.realtimeSinceStartup);
+                }
+                else FloorStopNoticesRepeated++;
             }
 
             if (orderMarker?.Unit == unit) ClearOrderMarker(why);
         }
+
+        // The last floor stop notice shown for each character and when (real seconds).
+        private static readonly Dictionary<string, KeyValuePair<string, float>> lastFloorStops = new Dictionary<string, KeyValuePair<string, float>>(StringComparer.Ordinal);
+
+        // The display time of a notice (FlightInput's message time).
+        private const float FloorStopNoticeSeconds = 4f;
+
+        /// <summary>Floor stop notices not repeated because the same one was showing for the same character (the lab).</summary>
+        internal static int FloorStopNoticesRepeated { get; private set; }
 
         // An order that is over supervises nothing, so nothing of it may still be running: its own native move, if not
         // finished, is stopped with it. This holds however the order ended (something else asked of the character, the

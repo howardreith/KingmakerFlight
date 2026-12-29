@@ -1121,6 +1121,9 @@ namespace KingmakerFlight.Native
         /// <summary>Of those, approaches stopped on the way as the move action ran out (the lab).</summary>
         public static int SpentApproachesStopped => ReachGuard.SpentApproachesStopped;
 
+        /// <summary>Floor stop notices not repeated because the same one was showing for the same character (the lab).</summary>
+        public static int FloorStopNoticesRepeated => FlightAim.FloorStopNoticesRepeated;
+
         /// <summary>The setter hook's report of a carrier write (any unit, any writer); see FlightController.ObserveCarrierWrite.</summary>
         internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
         {

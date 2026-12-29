@@ -453,13 +453,28 @@ namespace KingmakerFlight.RuntimeHarness
             // s16-teleport's control shows), so every actor starts each cell from the same point.
             // r2-4 (20261229T082531Z): in real time the unit still held a command after the stand-down, so the return never ran;
             // the game's Stop is given first.
+            // r2-5: in real time the party AI re-issues the automatic ability right after the Stop, so the actor's AI is held
+            // for the stand-down and the return (test setup) and restored before the cell's click.
+            bool brainBefore = a.IsBrainActive;
+            if (cellKey != null && combatHome.HasValue && combatRealTime) a.IsBrainActive = false;
             if (cellKey != null && combatHome.HasValue && !a.Commands.Empty)
             {
                 Game.Instance.UI.SelectionManager.Stop();
                 for (float w = 0f; w < 2f && !a.Commands.Empty; w += .1f) yield return Seconds(.1f);
                 row["stoppedForHome"] = a.Commands.Empty;
             }
-            if (cellKey != null && combatHome.HasValue && a.Commands.Empty)
+            // r2-5 (20261229T085221Z): after a 7.7 m scripted return of the airborne flyer in real time, its approaches were
+            // refused ("cannot verify the supporting floor here"; the same return in Fly-spell real time and in turn-based
+            // combat was followed by ordinary approaches). In real time, where movement costs nothing, the airborne flyer flies
+            // home on a player's ground order instead, so no scripted placement precedes its cells.
+            if (cellKey != null && combatHome.HasValue && a.Commands.Empty && combatRealTime && product.OwnedAltitude(a).HasValue)
+            {
+                Vector3 toHome = combatHome.Value - GroundOf(a);
+                toHome.y = 0f;
+                if (toHome.magnitude > .3f) yield return CombatGroundOrder(a, toHome, toHome.magnitude, row, "homeFlight");
+                row["homeReturn"] = HorizontalDistance(combatHome.Value, GroundOf(a));
+            }
+            else if (cellKey != null && combatHome.HasValue && a.Commands.Empty)
             {
                 Vector3 delta = combatHome.Value - GroundOf(a);
                 float heightBefore = product.OwnedAltitude(a) ?? 0f;
@@ -471,6 +486,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["homeReturn"] = delta.To2D().magnitude;
                 row["homeHeightKept"] = Math.Abs((product.OwnedAltitude(a) ?? 0f) - heightBefore) < .02f;
             }
+            if (combatRealTime) a.IsBrainActive = brainBefore;
             var tries = new JArray();
             row["placement"] = tries;
             row["placedFor"] = metres;
@@ -678,6 +694,7 @@ namespace KingmakerFlight.RuntimeHarness
             row["events"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             row["spentApproachesRefused"] = product.Optional("SpentApproachesRefused") is int refused ? (int?)refused : null;
             row["spentApproachesStopped"] = product.Optional("SpentApproachesStopped") is int stopped ? (int?)stopped : null;
+            row["floorStopNoticesRepeated"] = product.Optional("FloorStopNoticesRepeated") is int repeated ? (int?)repeated : null;
             // The issued commands for the unit (frame|type#id|move target|selection|caller), and every interruption with its caller.
             string uid = a.UniqueId;
             row["issued"] = new JArray(FormationProbe.Runs.Where(r => r.Contains("|" + uid + "|")).Select(r => (object)r.Replace("|" + uid + "|", "|")).ToArray());
@@ -722,16 +739,19 @@ namespace KingmakerFlight.RuntimeHarness
             float costPerMetre = 1f;
             // r2-4 (20261229T082852Z): the boundary cells stop near their 1 m target; an ordinary spend goes on under CombatRules.SpentLeft.
             float stopAt = leave < CombatRules.SpentLeft ? CombatRules.SpentLeft : leave + .25f;
-            for (int k = 0; k < 8 && MoveActionLeft(a) >= stopAt && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
+            for (int k = 0; k < 10 && MoveActionLeft(a) >= stopAt && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
                 float leftBefore = MoveActionLeft(a);
                 // cand-3 (20261229T054811Z): a 6.06 m order with 6.113 m left was charged past it (the final tick varies); a later
                 // order leaves 0.075 m (under CombatRules.SpentLeft, above that overshoot).
-                float reach = k == 0 ? Math.Min(leftBefore * .5f, Math.Max(.2f, leftBefore - leave - .3f)) : Math.Max(.2f, (leftBefore - leave) / costPerMetre);
-                Vector3 dir = -(Quaternion.Euler(0f, k * 90f, 0f) * right);
+                // r2-5 (20261229T085558Z): a 0.2 m order with 0.14 m left moved nothing; near the end an order asks for the remainder
+                // less 4 cm (at least 5 cm), and the bearings turn in 45 degree steps past units in the way.
+                float reach = k == 0 ? Math.Min(leftBefore * .5f, Math.Max(.2f, leftBefore - leave - .3f))
+                    : leftBefore < .3f ? Math.Max(.05f, (leftBefore - .04f) / costPerMetre) : Math.Max(.2f, (leftBefore - leave) / costPerMetre);
+                Vector3 dir = -(Quaternion.Euler(0f, k * 45f, 0f) * right);
                 bool zoneFree = true;
                 for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
-                if (!zoneFree) { orders.Add(new JArray(k * 90, "crosses a script zone")); continue; }
+                if (!zoneFree) { orders.Add(new JArray(k * 45, "crosses a script zone")); continue; }
                 Vector3 to = GroundOf(a) + dir * reach;
                 if (Physics.Raycast(to + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) to = floor.point;
                 to = ObstacleAnalyzer.GetNearestNode(to).clampedPosition;
@@ -749,7 +769,7 @@ namespace KingmakerFlight.RuntimeHarness
                 bool onScreen = screen.z > 0f && Game.GetCamera().pixelRect.Contains(screen);
                 string sees = onScreen ? (string)PointerSees(screen)["handler"] : null;
                 if (!onScreen) order["offScreen"] = true;
-                else if (sees != "ClickGroundHandler") { orders.Add(new JArray(k * 90, "pointer sees " + (sees ?? "nothing") + ": not clicked")); continue; }
+                else if (sees != "ClickGroundHandler") { orders.Add(new JArray(k * 45, "pointer sees " + (sees ?? "nothing") + ": not clicked")); continue; }
                 else yield return PlayerClickAt(screen, .4f, order);
                 yield return Seconds(.5f);
                 for (float w = 0f; w < 15f && ReferenceEquals(turn, CurrentTurn) && (a.View?.AgentASP?.IsReallyMoving == true || product.AimLegCount > 0); w += .1f)
@@ -757,7 +777,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.5f);
                 float moved = (a.Position - from).To2D().magnitude;
                 if (moved > .3f) costPerMetre = Math.Max(1f, (leftBefore - MoveActionLeft(a)) / moved);
-                orders.Add(new JArray(k * 90, Math.Round(reach, 2), Math.Round(moved, 2), Math.Round(MoveActionLeft(a), 3), a.HasStandardAction(), product.PlayerMessage,
+                orders.Add(new JArray(k * 45, Math.Round(reach, 2), Math.Round(moved, 2), Math.Round(MoveActionLeft(a), 3), a.HasStandardAction(), product.PlayerMessage,
                     (string)order["hovered"]?["handler"] ?? ((bool?)order["offScreen"] == true ? "off screen" : null)));
             }
             row["moveActionLeftAfterSpend"] = MoveActionLeft(a);
