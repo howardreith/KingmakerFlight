@@ -67,8 +67,9 @@ pause's resume and none during it.
 
 ## A2 · the three casts
 
-Current candidate DLL `7483c544…` (`r3-1`, both stacks); the earlier candidate `0c37ffce…` (`r2-7`..`r2-9`) differed in the
-5 cm tolerance, the shared refusal log and the notice suppression. Base DLL `65371d46…` (0.1.6).
+Current candidate DLL `d891f1af…` (`r4-1`, both stacks); it differs from `7483c544…` (`r3-1`) only in the approach-ended
+message's invitation (offered only when the movement left covers the travel, R1-F8). The earlier candidate `0c37ffce…`
+(`r2-7`..`r2-9`) differed in the 5 cm tolerance, the shared refusal log and the notice suppression. Base DLL `65371d46…` (0.1.6).
 
 | Cell | Walker, Flight disabled | Walker, Flight active | Flyer |
 |---|---|---|---|
@@ -81,7 +82,7 @@ Current candidate DLL `7483c544…` (`r3-1`, both stacks); the earlier candidate
 | Moving, real time | follows the moved target and casts once | the same | the same, at 0.5 m |
 | Spent (move action under 0.1 m left, standard held), enemy 1.5 m beyond range | approaches on the standard action's movement, no cast, standard gone; the in-range target then gets nothing | the same as the walker | **refused before moving**: no travel, standard kept, "not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)"; the in-range target on the same turn gets one cast |
 | Boundary, 0.3 m inside the remainder | approach, one cast | the same | approach, one cast (pursuit preserved) |
-| Boundary, 0.03 m beyond the remainder | runs past it, no cast, standard gone | the same | candidate `0c37ffce`: stopped 0.24 m before the move action's end (the path 10% longer than the straight line), standard kept, the reason given, the in-range target then cast at; candidate `7483c544` (no tolerance): refused before any travel (r3-1) |
+| Boundary, 0.03 m beyond the remainder | runs past it, no cast, standard gone | the same | candidate `0c37ffce`: stopped 0.24 m before the move action's end (the path 10% longer than the straight line), standard kept, the reason given, the in-range target then cast at; candidates `7483c544` and `d891f1af` (no tolerance): refused before any travel, the reason given, the in-range target then cast at (r3-1 CotW; r4-1 FA needs 1.005 m with 0.975 m left, CotW 1.056 m with 1.026 m left, 0.0 m moved, movement unchanged, a fresh message) |
 | Obstructed target | not shown: no point within range on the site where the pointer sees the enemy and the actor has no line of sight | | |
 
 ## A3 · the next order (`s19-next-open`)
@@ -127,8 +128,10 @@ other cell passes on both stacks in r2-7/r2-8 except the obstructed target.
 
 | **r3-1** | `c57499d` | **`7483c544`** | FA `130833Z`…`133632Z`, CotW `134111Z`…`141115Z` | the current candidate (no tolerance; separate approach refusal log; notice suppression only while showing). No check failed. Real time, Fly real time, height (13/13) and next (19/19) pass on both stacks; CotW TB 24/25 with the boundary stop refused before any travel (needs 1.042 m, 1.012 m left; the walker with Flight disabled ran 1.07 m past its remainder and lost the action); unshown: the obstructed target (every TB run), one spent pair per stack, and the Fly boundary cells (no line level to 0.1 m, R2-F2's restored limit) |
 
+| **r4-1** | `0e951f1` | **`d891f1af`** | FA `144117Z`…`151130Z`, CotW `151636Z`…`154827Z` | the current candidate. No check failed. Real time, Fly real time, height (13/13) and next (19/19) pass on both stacks; TB 24/25 on both stacks: the flyer's spent refusal and the boundary stop (R3-F1's narrow excess, no travel, fresh refusal) pass on FA and CotW, the walker controls lose the action; Fly TB (FA 23/26, CotW 22/26): the flyer's spent cell passes on FA, the Fly boundary cells unshown (no line level to 0.1 m) and the spent precondition missed on CotW; the obstructed target unshown on every TB run |
+
 Every run released its reservation, reported no leak and left the owner profile unchanged; no launch failure in r2-7, r2-8,
-r2-9 or r3-1.
+r2-9, r3-1 or r4-1.
 
 ## Codex round 1 · dispositions
 
