@@ -76,6 +76,7 @@ fight (as the tavern fights of `s16-passage-turn`), the flyer's second turn take
 second before the click, and (from s20-4) the flyer required to be directly controllable in the game's default mode before
 each fight. Observed in s20-3 FA (`20261229T164522Z`, every passage check passing):
 
+- (s20-9 CotW `193652Z` passes every passage check, so the arch walk is shown on both stacks.)
 - The walk: one player's move from the click to the end, held once for a descent (2.50 → 1.08 m, no landing), tracked by
   Flight as that walk and current at every walking reading up to the exit side, ordered south / under / north, lower under
   the arch than at the start, ending on the clicked point; a fresh order accepted.
@@ -163,6 +164,9 @@ and the next idle save in the same process.
 | s20-6 | `f4273f5` | `e72f4735` | FA `174616Z`, `175006Z`; CotW `175204Z`, `175632Z` | tavern, Stop, other unit and the late return pass on both stacks; the first arch fight and the in-time setup lost the turn on both; the exit clicked on its overtip after one approach step, transitions started, area changed; carried failed on the asymptotic descent (the product defect above) |
 | s20-7 | `1df4343` | `4c877b6e` | FA `180617Z`, `181052Z`; CotW `181245Z`, `181741Z` | the exit descents follow the walk: two descents, both flyers at the minimum hover more than 12 m out, the area changed once; CotW's carried exit passes (the first time since Sprint 16); FA's failed only the harness's walk test (A's transition ended with Success inside its 4 m approach radius of its slot, now judged by its result); at the arch the settling fight and the next lost the turn, the four later fights passed on both stacks |
 | s20-8 | `75803cc` | `4c877b6e` | FA `182646Z`, `183254Z`; CotW `183449Z`, `184108Z` | **gather: every cell passes on FA** (ordinary, cancelled, carried: two descents, both flyers at 0.5 m 12.2 m out, both walks ended with Success, one area change); CotW: carried and cancelled pass, ordinary not shown (a passage hold); passage: tavern, both returns, Stop and other unit pass on both stacks; the settling fight and the arch walk lost the turn on both, after a 90 s paused settle (so not time since load) |
+| s20-9 | `14cafe4` | `04633b83` | FA `192756Z`, `193457Z`; CotW `193652Z` (**passage: every check passes**, the arch walk on CotW the first time), `194401Z` | the round-1 corrections: the tavern landing case passes on both stacks; FA passage all but the arch setup; the combat log names the settled charge natively (4.7 ft for the 1.42 m descent, 3.6 ft for the landing); carried read every member after the transition interrupted their walks (harness, corrected) |
+| s20-10 | `bd4678a` | `04633b83` | FA `195250Z`, CotW `195441Z` | ordinary and cancelled pass on both stacks; carried: one member per stack read farther than 6 m from a 0.2 s sample (corrected to every frame) |
+| s20-11 | `1b9d401` | `04633b83` | FA `200246Z`, CotW `200441Z` | **carried passes on both stacks** with every member observed (finished in success or walking within 6 m at the change), two descents, each flyer low more than 11.8 m out, one area change; FA ordinary and cancelled pass, CotW cancelled passes and ordinary is not shown (a passage hold); the verdict fails only by the world-map teardown observation |
 
 Every run released its reservation, reported no leak and left the owner profile unchanged.
 
