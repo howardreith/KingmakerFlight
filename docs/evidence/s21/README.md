@@ -21,7 +21,7 @@ injected through the game's own handlers and calls; physical input is not tested
 | File | Change |
 |---|---|
 | `Core/InterruptRule.cs` (new) | Whether an interruption ends Flight's order: the plain one always; a predicated one when it matched a command of the character or when its predicate would stop a player's unstarted move. |
-| `Native/FlightAim.cs` | The predicated `UnitCommands.InterruptAll(Func<UnitCommand, bool>)` gets its own prefix, which counts the predicate's matches over the character's commands and queue and tests it on a player's unstarted move; an empty AI-only interruption is ignored (counted: `EmptyInterruptsIgnored`). The plain `InterruptAll` and `InterruptMove` keep the old prefix. |
+| `Native/FlightAim.cs` | The predicated `UnitCommands.InterruptAll(Func<UnitCommand, bool>)` gets its own prefix. It does nothing special unless Flight is active and has pending work (a height order, a leg or a planned course) on that very list (Codex R1-F1); then it counts the predicate's matches over the character's commands and queue and, only when nothing matched, tests it on a player's unstarted move; an empty AI-only interruption is ignored. Per-character counters of interruptions handled and empty ones ignored (`FlightApi.InterruptsSeen`, `EmptyInterruptsFor`). The plain `InterruptAll` and `InterruptMove` keep the old prefix. |
 
 Offline: `InterruptRuleTests` (plain interruptions; Stop and a control lock with nothing to match; the empty AI-only tick, and the
 same with an AI command).
@@ -40,7 +40,15 @@ each climb one event, once the climb is under way (about 0.65 m):
 | A scripted (not the player's) move | ends the climb (recorded; the 0.1.6 rule ends a height change on any command but an AI decision's) | the same |
 | The plain `InterruptAll()` | ends the climb | the same |
 
-Not shown: a compelled move and a natural occurrence of the empty interrupt (a cutscene starting during a climb).
+From s21-3 each verdict needs fresh evidence of its own event for this flyer (Codex R1-F3): the empty interrupt counted once and
+no interruption handled, the climb reaching 1.5 m with no new vertical end; Stop and the plain interrupt counted once each with a
+new vertical end; the replacement and the scripted move with a new vertical end. The climb is Flight's height command through its
+API as the key handler issues it (not a key press). The brain-off row is shown only where the game's own empty interrupt is
+observed: in exploration it is not (s21-3: none counted), so it stays a control, not shown. The scenario runs under the source
+watch (its check passes). The flyer's brain is restored to its prior value.
+
+Not shown: a compelled move and a natural occurrence of the empty interrupt (a cutscene starting during a climb; S18 recorded
+the inactive-brain trigger in real-time combat).
 
 ## C1 · disabling Flight during a paced real-time order (`s17-disable-open`)
 
@@ -52,6 +60,7 @@ paced, the disabled interval sampled every 0.1 s, then Flight enabled again.
 |---|---|---|
 | The order's move at the disable | `UnitMoveTo#…` (the player's) | the same |
 | How that move ended | Interrupt | Interrupt |
+| Identity check (s21-3: own move ended and never seen again, only AI commands after, no override, no leg) | passes (`211342Z`) | passes (`211725Z`) |
 | Speed override at the disable → after | 0.664 → none | 0.665 → none |
 | Commands seen while disabled | the party AI's `UnitAttack` on the opponent (its natural replacement) | the same |
 | Flight legs while disabled | 0 | 0 |
@@ -77,6 +86,7 @@ replacement, standalone spell removal) are not exercised; `s07-checks-open`'s ou
 | s21-base | `09151d1` | `04633b83` (S20) | FA `202358Z` | the old result: the empty interrupt stops the climb; the other cells as expected |
 | s21-1 | `203d023` | `5eaedc7d` | FA `203100Z`, CotW `203223Z` | every interrupt check passes on both stacks; the verdict failed on a contract requirement the scenario never checks (removed) |
 | s21-2 | `0c89baf` | `5eaedc7d` | FA `203939Z`, `204102Z`; CotW `204302Z`, `204447Z` | **every run passes, guarded verdicts passed**: the interrupt cells and the four disable cells on both stacks |
+| s21-3 | `937434f7` | `52e22568` | FA `211220Z`, `211342Z`; CotW `211542Z`, `211725Z` | the round-1 corrections: every interrupt check passes on both stacks with fresh per-character evidence (the brain-off control not shown, so those verdicts read failed); the disable runs pass with the new identity check, guarded verdicts passed |
 
-Every run released its reservation, reported no leak and left the owner profile unchanged; each block's gate (916-919/7/116)
-and both preflights passed.
+Every run released its reservation, reported no leak and left the owner profile unchanged. Each block's gate result lines, both
+preflight outputs and the pinned provider identity are in [`RECEIPTS.md`](RECEIPTS.md) (Codex R1-F12).
