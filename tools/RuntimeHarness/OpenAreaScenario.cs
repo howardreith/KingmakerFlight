@@ -50,7 +50,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private static IEnumerable<string[]> OpenAreaOrder(string scenario)
         {
-            if (scenario == null || !scenario.StartsWith("s19-", StringComparison.Ordinal)) return OpenAreaCandidates;
+            // Sprint 22 (D3): the formation cells too keep clear of the camp's dialogue zone (s22-base: the camp's legs were
+            // cancelled by its cutscene lock on both stacks); the camp run of s18-formation-open stays as the interruption's control.
+            if (scenario == null || !(scenario.StartsWith("s19-", StringComparison.Ordinal) || scenario.StartsWith("s22-", StringComparison.Ordinal))) return OpenAreaCandidates;
             return OpenAreaCandidates.Where(c => c[0] != "ThornRiverCamp_Enter" && c[0] != "SE_TutorialEncounter_Enter")
                 .Concat(OpenAreaCandidates.Where(c => c[0] == "ThornRiverCamp_Enter"));
         }
@@ -63,7 +65,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private string AreaDisqualification(OpenAreaRecord r)
         {
-            if (request.Scenario == null || !request.Scenario.StartsWith("s19-", StringComparison.Ordinal)) return OpenAreaChecks.Disqualification(r);
+            if (request.Scenario == null || !(request.Scenario.StartsWith("s19-", StringComparison.Ordinal) || request.Scenario.StartsWith("s22-", StringComparison.Ordinal))) return OpenAreaChecks.Disqualification(r);
             if (r == null) return "not measured";
             if (r.Indoor != false) return "indoor";
             if (!r.OrdinaryPlay) return "not in ordinary play after loading";

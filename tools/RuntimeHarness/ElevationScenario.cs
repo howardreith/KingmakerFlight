@@ -128,7 +128,7 @@ namespace KingmakerFlight.RuntimeHarness
             if ((request.Scenario.StartsWith("s13-fly-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
                 || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
                 || request.Scenario.StartsWith("s15-mass-", StringComparison.Ordinal)
-                || request.Scenario == "s15-pose-open" || request.Scenario == "s15-formation-open" || request.Scenario == "s18-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
+                || request.Scenario == "s15-pose-open" || request.Scenario == "s15-formation-open" || request.Scenario == "s18-formation-open" || request.Scenario == "s22-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
                 || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write" || PlaytestSpellScenario(request.Scenario)
                 || request.Scenario == "s16-configs-open")
                 ChooseSpellFlight();
@@ -746,9 +746,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s15-formation" || scenario == "s18-formation")
+            if (scenario == "s15-formation" || scenario == "s18-formation" || scenario == "s22-formation")
             {
-                yield return DirectFormation(flyer, ally, scenario == "s18-formation");
+                yield return DirectFormation(flyer, ally, scenario != "s15-formation");
                 yield break;
             }
 
