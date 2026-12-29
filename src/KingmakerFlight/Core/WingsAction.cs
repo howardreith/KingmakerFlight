@@ -32,6 +32,9 @@ namespace KingmakerFlight.Core
 
         // Prediction temporarily swaps the character's list. Only the original
         // list can cancel this request or claim its one submission.
+        /// <summary>Whether this request still belongs to the list (read only; Sprint 21's interruption observer).</summary>
+        public bool Concerns(object list) => commands != null && ReferenceEquals(commands, list);
+
         public bool Claim(object list)
         {
             if (commands == null || !ReferenceEquals(commands, list)) return false;
