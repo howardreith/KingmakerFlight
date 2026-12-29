@@ -99,3 +99,27 @@ Preflight, Call of the Wild:
 Provider in `20261229T211542Z-s21-interrupt-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
 
 Provider in `20261229T211725Z-s17-disable-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s21-4
+
+Gate (`f0117e6`): RESULT total=920 passed=920 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=116 passed=116 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS f0117e6a53df52db249a97f44d3c0e427d274491 3d027b06f6722541ea70a39a6293026d85b040ae68233ed0f703b7c758f1c106
+    Package PASS product=4bf751be17658834888b0a90d52ed0aa9d86a42aeb68d7f5b931f4956036eb52 harness=96be60bac0872df31bb98eb3c095e375ec77979f51c07feac77da679325d96a2 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261229T214011Z-s18-formation-open unchanged saves since run 20261229T214011Z-s18-formation-open=True
+    Protected continuity PASS. WhatIf s21-interrupt-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS f0117e6a53df52db249a97f44d3c0e427d274491 3d027b06f6722541ea70a39a6293026d85b040ae68233ed0f703b7c758f1c106
+    Package PASS product=4bf751be17658834888b0a90d52ed0aa9d86a42aeb68d7f5b931f4956036eb52 harness=96be60bac0872df31bb98eb3c095e375ec77979f51c07feac77da679325d96a2 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261229T214011Z-s18-formation-open unchanged saves since run 20261229T214011Z-s18-formation-open=True
+    Protected continuity PASS. WhatIf s21-interrupt-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261229T215115Z-s21-interrupt-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`

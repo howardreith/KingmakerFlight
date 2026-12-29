@@ -20,8 +20,8 @@ injected through the game's own handlers and calls; physical input is not tested
 
 | File | Change |
 |---|---|
-| `Core/InterruptRule.cs` (new) | Whether an interruption ends Flight's order: the plain one always; a predicated one when it matched a command of the character or when its predicate would stop a player's unstarted move. |
-| `Native/FlightAim.cs` | The predicated `UnitCommands.InterruptAll(Func<UnitCommand, bool>)` gets its own prefix. It does nothing special unless Flight is active and has pending work (a height order, a leg or a planned course) on that very list (Codex R1-F1); then it counts the predicate's matches over the character's commands and queue and, only when nothing matched, tests it on a player's unstarted move; an empty AI-only interruption is ignored. Per-character counters of interruptions handled and empty ones ignored (`FlightApi.InterruptsSeen`, `EmptyInterruptsFor`). The plain `InterruptAll` and `InterruptMove` keep the old prefix. |
+| `Core/InterruptRule.cs` (new) | Whether an interruption is handled as one: the plain one always; a predicated one when it actually removed a command of the character or ran inside the player's Stop. |
+| `Native/FlightAim.cs` | The predicated `UnitCommands.InterruptAll(Func<UnitCommand, bool>)` gets a recording prefix and a postfix (Codex R2: Flight runs no game predicate and fabricates no command). The prefix records the list's unfinished commands; after the game's own interruption the postfix counts those removed or finished. One that removed a command, or ran inside the player's Stop (`SelectionManagerBase.Stop`, hooked to mark it), goes to the ordinary interruption handling, so every kind of pending Flight work (height order, leg, course, a click awaiting its route, a Wings launch) is treated as before; one that removed nothing and was no Stop touches no Flight work. Per-character counters (`FlightApi.InterruptsSeen`, `EmptyInterruptsFor`). The hooks are removed and checked on unload. The plain `InterruptAll` and `InterruptMove` keep the old prefix. |
 
 Offline: `InterruptRuleTests` (plain interruptions; Stop and a control lock with nothing to match; the empty AI-only tick, and the
 same with an AI command).
@@ -87,6 +87,7 @@ replacement, standalone spell removal) are not exercised; `s07-checks-open`'s ou
 | s21-1 | `203d023` | `5eaedc7d` | FA `203100Z`, CotW `203223Z` | every interrupt check passes on both stacks; the verdict failed on a contract requirement the scenario never checks (removed) |
 | s21-2 | `0c89baf` | `5eaedc7d` | FA `203939Z`, `204102Z`; CotW `204302Z`, `204447Z` | **every run passes, guarded verdicts passed**: the interrupt cells and the four disable cells on both stacks |
 | s21-3 | `937434f7` | `52e22568` | FA `211220Z`, `211342Z`; CotW `211542Z`, `211725Z` | the round-1 corrections: every interrupt check passes on both stacks with fresh per-character evidence (the brain-off control not shown, so those verdicts read failed); the disable runs pass with the new identity check, guarded verdicts passed |
+| s21-4 | `f0117e6` | `4bf751be` | FA `214940Z`, CotW `215115Z` | the round-2 design (postfix, the player's Stop hooked): every interrupt check passes on both stacks with fresh evidence (the empty interrupt ignored, the climb at 1.5 m; Stop and plain handled once each); the exploration brain-off control and the new real-time brain cell are not shown (in real-time combat the height command's climb did not get under way) |
 
 Every run released its reservation, reported no leak and left the owner profile unchanged. Each block's gate result lines, both
 preflight outputs and the pinned provider identity are in [`RECEIPTS.md`](RECEIPTS.md) (Codex R1-F12).
