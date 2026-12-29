@@ -313,6 +313,12 @@ namespace KingmakerFlight.RuntimeHarness
             ordinary["checks"] = ((int?)product.Optional("ExitChecks") ?? 0) - checks;
             ordinary["descents"] = ((int?)product.Optional("ExitDescents") ?? 0) - descents;
             ordinary["heights"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
+            // S20 (s20-1 20261229T161622Z: the second flyer had come down): why, from Flight's own readings.
+            ordinary["message"] = product.PlayerMessage;
+            ordinary["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
+            ordinary["recheckRefusal"] = (string)product.Optional("LastRecheckRefusal");
+            ordinary["combatLog"] = new JArray(((product.Optional("CombatLogRecent") as string[]) ?? new string[0]).Cast<object>().ToArray());
+            ordinary["carrier"] = new JArray(a.FlyHeight, b.FlyHeight);
             Check("gather ordinary: an ordinary move toward the exit starts no exit gather and leaves the flyers at their heights",
                 (int)ordinary["checks"] == 0 && (int)ordinary["descents"] == 0 && ReachedStep(a, 1.5f) && ReachedStep(b, 1.2f), ordinary);
 
@@ -419,6 +425,47 @@ namespace KingmakerFlight.RuntimeHarness
                 if (thisExit || ((string)seen["handler"] ?? "").IndexOf("Transition", StringComparison.OrdinalIgnoreCase) >= 0) { found = screen; sees = seen; break; }
             }
             row["exitPointer"] = sees;
+            // S20 (B3): an exit is clicked on its map overtip (AreaTransitionController.OnClick -> StartAreaTransition); the world
+            // pointer finds only ground at the exit (s16-1..s20-1). The overtip of this exit, raycast through the game's UI event
+            // system at its own screen position; when it is the topmost hit, the click event is executed on it as the input module
+            // executes a click (injected UI event).
+            var overtip = UnityEngine.Object.FindObjectsOfType<AreaTransitionController>().FirstOrDefault(c => c != null && view != null && c.MapObjectView == view);
+            row["overtip"] = overtip != null;
+            if (overtip != null && UnityEngine.EventSystems.EventSystem.current != null)
+            {
+                // Two candidate screen points (the harness has no UI module reference for the canvas): the overtip's own position
+                // as an overlay canvas places it, and the exit projected by the camera; the one the UI raycast confirms is used.
+                var rect = overtip.GetComponent<RectTransform>();
+                Vector3 projected = Game.GetCamera().WorldToScreenPoint(view.transform.position);
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                    { button = UnityEngine.EventSystems.PointerEventData.InputButton.Left };
+                var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+                Vector2 at = rect != null ? (Vector2)rect.position : (Vector2)projected;
+                foreach (Vector2 candidate in new[] { at, (Vector2)projected })
+                {
+                    pointer.position = candidate;
+                    hits.Clear();
+                    UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer, hits);
+                    at = candidate;
+                    if (hits.Count > 0 && hits[0].gameObject != null && hits[0].gameObject.GetComponentInParent<AreaTransitionController>() == overtip) break;
+                }
+                row["overtipScreen"] = new JArray(Math.Round(at.x, 1), Math.Round(at.y, 1));
+                row["overtipHits"] = new JArray(hits.Take(3).Select(h => h.gameObject != null ? h.gameObject.name : "null").Cast<object>().ToArray());
+                GameObject top = hits.Count > 0 ? hits[0].gameObject : null;
+                bool ours = top != null && top.GetComponentInParent<AreaTransitionController>() == overtip;
+                row["overtipOnTop"] = ours;
+                if (ours)
+                {
+                    row["exitClick"] = "player";
+                    row["exitInput"] = "the exit's overtip, topmost under its screen point in the game's UI raycast, clicked through the UI event system (injected UI event)";
+                    pointer.pointerPress = top;
+                    pointer.pointerCurrentRaycast = hits[0];
+                    UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(top, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+                    yield return Seconds(.3f);
+                    row["commandsAfterStart"] = ExitCommands();
+                    yield break;
+                }
+            }
             if (found.HasValue)
             {
                 row["exitClick"] = "player";
@@ -430,7 +477,14 @@ namespace KingmakerFlight.RuntimeHarness
                 row["exitClick"] = "direct command (control): the pointer finds no transition at " + tries.Count + " points";
                 StartExit(exit, point);
             }
+            yield return Seconds(.3f);
+            row["commandsAfterStart"] = ExitCommands();
         }
+
+        // Each party member's unfinished commands (the exit's transition walks), and the flyers' heights.
+        private JArray ExitCommands() => new JArray(Game.Instance.Player.Party.Where(u => u != null).Select(u => u.CharacterName + ": "
+            + string.Join(",", u.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name + (c.IsStarted ? " started" : "")).ToArray())
+            + " h=" + (product.OwnedAltitude(u)?.ToString("0.00") ?? "ground")).Cast<object>().ToArray());
 
         // The exit as the game's overtip starts it: a group command and a transition move for each member.
         private static void StartExit(AreaTransition exit, Vector3 point)

@@ -33,7 +33,8 @@ namespace KingmakerFlight.RuntimeHarness
         private Vector3? descentFar;
         private float descentMinHeight = 2.3f;
 
-        private const string PassageWalkName = "passage walk: a plain turn-based click beyond the low doorway is the game's own walk, held once for Flight's descent or landing before the doorway and carried on by that same walk, its positions ordered entry side, inside the opening, exit side, to the clicked point; a fresh order follows";
+        private const string PassageWalkName = "passage walk: a plain turn-based click beyond the tavern's low doorway is the game's own walk, held once for Flight's descent or landing before the doorway and carried on by that same walk, its positions ordered entry side, inside the measured opening, exit side, to the clicked point; a fresh order follows";
+        private const string ArchWalkName = "passage arch walk: a plain turn-based click beyond Vordakai's arch from 2.5 m is the game's own walk, held once for Flight's descent (no landing) and carried on by that same walk, which Flight still holds as the player's, ordered south of the arch, under it, north of it, lower under it than at the start, to the clicked point; a fresh order follows";
 
         private IEnumerator PassageWalk(UnitEntityData a, UnitEntityData b)
         {
@@ -50,14 +51,31 @@ namespace KingmakerFlight.RuntimeHarness
                 product.SetPilot(false);
                 product.SetDestinationControls(initial);
             }));
-            var site = CeilingPoints.All.Single(p => p.Id == "TV5");
-            yield return VisitPoint(site, record);
-            if (!(bool)record["loaded"]) { Check("passage walk setup: tavern loaded", false, record); yield break; }
+            record["pilotSwitch"] = product.SetPilot(false);
+            product.SetDestinationControls(false);
+            yield return PassageTavern(a, record);
+            yield return PassageArch(a, b, record);
+            evidence.WriteJson("passage-walk", record);
+        }
+
+        private void ClearBystanders()
+        {
             foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
             {
                 clearedBystanders.Add(u);
                 u.IsInGame = false;
             }
+        }
+
+        // A · the tavern's low doorway (TV5 → TV3 → TV6): no hover fits it from the room's indoor height (s20-1 20261229T161412Z:
+        // Flight landed on the near side and the same walk went on through), so its walk is traversal and landing only.
+        private IEnumerator PassageTavern(UnitEntityData a, JObject record)
+        {
+            var tavern = new JObject();
+            record["tavern"] = tavern;
+            yield return VisitPoint(CeilingPoints.All.Single(p => p.Id == "TV5"), tavern);
+            if (!(bool)tavern["loaded"]) { Check("passage walk setup: tavern loaded", false, tavern); yield break; }
+            ClearBystanders();
             Vector3 Floor(string id)
             {
                 var point = CeilingPoints.All.Single(p => p.Id == id);
@@ -65,67 +83,106 @@ namespace KingmakerFlight.RuntimeHarness
                 return Beneath(at, point.Y, out RaycastHit hit) ? hit.point : at;
             }
             Vector3 doorSide = Floor("TV5"), doorway = Floor("TV3"), backSide = Floor("TV6"), common = Floor("TV1");
-            // The crossing plane: through the doorway's floor point, its normal from the entry side to the exit side (validated in
-            // the fixture: the entry point must lie on its negative side and the exit point on its positive side).
             Vector3 normal = backSide - doorSide;
             normal.y = 0f;
             normal.Normalize();
             Vector3 across = Vector3.Cross(Vector3.up, normal);
-            float Signed(Vector3 p) => Vector3.Dot(p - doorway, normal);
-            float Lateral(Vector3 p) => Math.Abs(Vector3.Dot(p - doorway, across));
-            record["plane"] = new JObject { ["doorway"] = Xyz(doorway), ["normal"] = Xyz(normal), ["entrySigned"] = Math.Round(Signed(doorSide), 3),
+            // s20-1: TV3 is an estimate (the walk crossed about 1 m to its side): the opening and the wall are measured.
+            var opening = MeasureOpening(doorway, normal, across);
+            tavern["opening"] = opening;
+            Vector3 plane = doorway + normal * (float)opening["plane"] + across * (float)opening["centre"];
+            float Signed(Vector3 p) => Vector3.Dot(p - plane, normal);
+            float Lateral(Vector3 p) => Math.Abs(Vector3.Dot(p - plane, across));
+            tavern["plane"] = new JObject { ["point"] = Xyz(plane), ["normal"] = Xyz(normal), ["entrySigned"] = Math.Round(Signed(doorSide), 3),
                 ["exitSigned"] = Math.Round(Signed(backSide), 3) };
-            Vector3 start = Node(doorway - normal * 2.2f);
+            Vector3 start = Node(plane - normal * 2.2f);
             Vector3 target = Node(backSide);
-            record["start"] = Xyz(start);
-            record["target"] = Xyz(target);
-            record["pilotSwitch"] = product.SetPilot(false);
-            product.SetDestinationControls(false);
+            tavern["start"] = Xyz(start);
+            tavern["target"] = Xyz(target);
             StartInjector();
-            ObserveRouteCallbacks();
-            record["delayInstalled"] = InstallRouteAnswerDelay();
-
-            // 1 · Traversal.
-            var walk = new JObject();
-            record["walk"] = walk;
+            var walk = new JObject { ["openingMeasured"] = opening["measured"], ["openingHalf"] = opening["half"] };
+            tavern["walk"] = walk;
             TurnController turn = null;
             UnitEntityData enemy = null;
-            yield return PassageFight(a, start, doorSide + (common - doorSide).normalized * 2f, walk, (t, e) => { turn = t; enemy = e; });
-            bool ready = PassageReady(a, turn, walk) && Signed(doorSide) < 0f && Signed(backSide) > 0f;
+            yield return PassageFight(a, start, doorSide + (common - doorSide).normalized * 2f, walk, new[] { 1.6f, 1.5f, 1.4f, 1.3f, 1.2f, 1.1f, 1f, .9f }, false,
+                (t, e) => { turn = t; enemy = e; });
+            bool ready = PassageReady(a, turn, walk, .8f) && Signed(doorSide) < 0f && Signed(backSide) > 0f;
             Vector3 screen = Game.GetCamera().WorldToScreenPoint(target);
-            bool onScreen = screen.z > 0f && Game.GetCamera().pixelRect.Contains(screen);
-            var sees = onScreen ? PointerSees(screen) : null;
-            walk["pointerBefore"] = sees;
-            walk["onScreen"] = onScreen;
-            bool emptyFloor = (string)sees?["handler"] == "ClickGroundHandler";
+            bool emptyFloor = PointerOnFloor(screen, walk);
             Check("passage walk setup: a Wings flyer alone selected at the tavern's indoor height on its own turn, the pilot and destination controls off, the pointer on empty floor beyond the doorway",
                 ready && emptyFloor, walk);
             if (ready && emptyFloor)
             {
                 yield return PassageTraverse(a, turn, screen, target, Signed, Lateral, walk);
-                CheckWhen((bool?)walk["clicked"] == true, "the plain click made the flyer's own move", PassageWalkName, () => PassageCrossed(walk), walk);
+                CheckWhen((bool?)walk["clicked"] == true, "the plain click made the flyer's own move", PassageWalkName, () => PassageCrossed(walk, false), walk);
+            }
+            if (enemy != null) yield return EndCombatHere(enemy);
+        }
+
+        // B · Vordakai's arch from 2.5 m (South → North): a lower hover fits, so the walk is held for a descent and goes on airborne,
+        // still the player's. The materially new setup against s18-p1a/p1b: the surprise window settled before the opponent and
+        // before the fight (as the tavern's fights), the flyer's second turn taken, and the turn required to stay the flyer's for
+        // a second before the click.
+        private IEnumerator PassageArch(UnitEntityData a, UnitEntityData b, JObject record)
+        {
+            var arch = new JObject();
+            record["arch"] = arch;
+            var site = CeilingPoints.All.Single(p => p.Id == "VT2");
+            yield return VisitPoint(site, arch);
+            if (!(bool)arch["loaded"]) { Check("passage arch setup: Vordakai's arch loaded", false, arch); yield break; }
+            ClearBystanders();
+            Vector3 normal = North - South;
+            normal.y = 0f;
+            normal.Normalize();
+            Vector3 under = new Vector3(site.X, site.Y, site.Z);
+            if (Beneath(under, site.Y, out RaycastHit underHit)) under = underHit.point;
+            Vector3 across = Vector3.Cross(Vector3.up, normal);
+            float Signed(Vector3 p) => Vector3.Dot(p - under, normal);
+            float Lateral(Vector3 p) => Math.Abs(Vector3.Dot(p - under, across));
+            Vector3 target = Node(North + normal * 2.5f);
+            Vector3 enemyAt = South - normal * 6f;
+            arch["plane"] = new JObject { ["point"] = Xyz(under), ["normal"] = Xyz(normal), ["southSigned"] = Math.Round(Signed(South), 3), ["targetSigned"] = Math.Round(Signed(target), 3) };
+            StartInjector();
+            ObserveRouteCallbacks();
+            arch["delayInstalled"] = InstallRouteAnswerDelay();
+            var heights = new[] { 2.5f };
+
+            var walk = new JObject { ["openingMeasured"] = true, ["openingHalf"] = 9f };
+            arch["walk"] = walk;
+            TurnController turn = null;
+            UnitEntityData enemy = null;
+            yield return PassageFight(a, South, enemyAt, walk, heights, true, (t, e) => { turn = t; enemy = e; });
+            bool ready = PassageReady(a, turn, walk, 2.3f) && Signed(South) < 0f && Signed(target) > 0f;
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(target);
+            bool emptyFloor = PointerOnFloor(screen, walk);
+            Check("passage arch setup: a Wings flyer alone selected at 2.5 m south of the arch on its own turn (its second, held for a second), the pilot and destination controls off, the pointer on empty floor north of it",
+                ready && emptyFloor, walk);
+            if (ready && emptyFloor)
+            {
+                yield return PassageTraverse(a, turn, screen, target, Signed, Lateral, walk);
+                CheckWhen((bool?)walk["clicked"] == true, "the plain click made the flyer's own move", ArchWalkName, () => PassageCrossed(walk, true), walk);
             }
             if (enemy != null) yield return EndCombatHere(enemy);
 
-            // 2 · The Ctrl return during the walk going on after the descent: in time, then late.
-            descentFar = target;
+            // The Ctrl return during the walk going on after the descent: in time, then late (s18-walk-owner's samples).
+            descentFar = null;
+            descentMinHeight = 2.3f;
             var samples = new JObject();
-            record["descent"] = samples;
+            arch["descent"] = samples;
             foreach (string sample in new[] { "inTime", "late" })
             {
                 var setup = new JObject();
                 samples[sample + "Setup"] = setup;
                 turn = null;
                 enemy = null;
-                yield return PassageFight(a, start, doorSide + (common - doorSide).normalized * 2f, setup, (t, e) => { turn = t; enemy = e; });
-                descentMinHeight = Math.Max(.8f, (product.OwnedAltitude(a) ?? 0f) - .05f);
-                bool sampleReady = PassageReady(a, turn, setup) && (bool)record["delayInstalled"];
+                yield return PassageFight(a, South, enemyAt, setup, heights, true, (t, e) => { turn = t; enemy = e; });
+                bool sampleReady = PassageReady(a, turn, setup, 2.3f) && (bool)arch["delayInstalled"];
                 setup["ready"] = sampleReady;
-                if (!sampleReady) CheckWhen(false, "the flyer at the tavern's indoor height before the doorway on its own turn, the pilot off, route answers delayable",
+                if (!sampleReady) CheckWhen(false, "the flyer at 2.5 m south of the arch on its own turn, held for a second, the pilot off, route answers delayable",
                     "direct reversal: descent " + sample, () => false, setup);
                 else
                 {
-                    var input = new DestinationSample { Ground = start, Y = Screen.height * .35f };
+                    var input = new DestinationSample { Ground = South, Y = Screen.height * .35f };
                     AimInjector.Destination = input;
                     yield return Frames(5);
                     yield return ReverseTurn(a, turn, input, false, false, samples, sample, "descent");
@@ -133,19 +190,18 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 if (enemy != null) yield return EndCombatHere(enemy);
             }
-            descentFar = null;
 
-            // 3 · Stop during the continuing walk, and another unit's command during it.
+            // Stop during the continuing walk, and another unit's command during it.
             foreach (string cell in new[] { "stop", "other" })
             {
                 var row = new JObject();
-                record[cell] = row;
+                arch[cell] = row;
                 turn = null;
                 enemy = null;
-                yield return PassageFight(a, start, doorSide + (common - doorSide).normalized * 2f, row, (t, e) => { turn = t; enemy = e; });
-                bool cellReady = PassageReady(a, turn, row);
+                yield return PassageFight(a, South, enemyAt, row, heights, true, (t, e) => { turn = t; enemy = e; });
+                bool cellReady = PassageReady(a, turn, row, 2.3f);
                 screen = Game.GetCamera().WorldToScreenPoint(target);
-                cellReady &= screen.z > 0f && Game.GetCamera().pixelRect.Contains(screen);
+                cellReady &= PointerOnFloor(screen, row);
                 string name = cell == "stop"
                     ? "passage walk stop: Stop during the walk going on after the descent ends it there and Flight no longer holds it as the player's; nothing more is carried out and a new order is taken"
                     : "passage walk other unit: another unit's command during the walk leaves it the flyer's, tracked and carried on to the clicked point";
@@ -154,14 +210,67 @@ namespace KingmakerFlight.RuntimeHarness
                     () => cell == "stop" ? PassageStopped(row) : PassageKept(row), row);
                 if (enemy != null) yield return EndCombatHere(enemy);
             }
-            evidence.WriteJson("passage-walk", record);
+        }
+
+        private static bool PointerOnFloor(Vector3 screen, JObject row)
+        {
+            bool onScreen = screen.z > 0f && Game.GetCamera().pixelRect.Contains(screen);
+            var sees = onScreen ? PointerSees(screen) : null;
+            row["pointerBefore"] = sees;
+            row["onScreen"] = onScreen;
+            return (string)sees?["handler"] == "ClickGroundHandler";
+        }
+
+        // The doorway measured: horizontal rays at 1 m along the crossing normal, every 10 cm across ±3 m of the estimated point,
+        // from 1.5 m before it and from 1.5 m past it back; the open run nearest the estimate is the opening (its centre and
+        // half-width across), the wall's two faces where the rays beside it stop (the crossing plane midway).
+        private static JObject MeasureOpening(Vector3 doorway, Vector3 normal, Vector3 across)
+        {
+            var row = new JObject();
+            var open = new List<float>();
+            var front = new List<float>();
+            var back = new List<float>();
+            var pattern = new System.Text.StringBuilder();
+            for (int i = -30; i <= 30; i++)
+            {
+                float l = i * .1f;
+                Vector3 o = doorway + across * l + Vector3.up;
+                bool f = Physics.Raycast(o - normal * 1.5f, normal, out RaycastHit fh, 3f, NativeProbe.GroundMask);
+                bool r = Physics.Raycast(o + normal * 1.5f, -normal, out RaycastHit rh, 3f, NativeProbe.GroundMask);
+                if (!f && !r) open.Add(l);
+                if (f) front.Add(fh.distance - 1.5f);
+                if (r) back.Add(1.5f - rh.distance);
+                pattern.Append(!f && !r ? '.' : '#');
+            }
+            row["pattern"] = pattern.ToString();
+            // The contiguous open run nearest 0.
+            float bestLo = 0f, bestHi = -1f, bestGap = 99f;
+            for (int k = 0; k < open.Count; )
+            {
+                int j = k;
+                while (j + 1 < open.Count && open[j + 1] - open[j] < .15f) j++;
+                float lo = open[k], hi = open[j];
+                float gap = lo <= 0f && hi >= 0f ? 0f : Math.Min(Math.Abs(lo), Math.Abs(hi));
+                if (gap < bestGap) { bestGap = gap; bestLo = lo; bestHi = hi; }
+                k = j + 1;
+            }
+            bool measured = bestHi >= bestLo && bestHi - bestLo >= .4f && front.Count > 0 && back.Count > 0;
+            row["measured"] = measured;
+            row["centre"] = measured ? Math.Round((bestLo + bestHi) / 2f, 3) : 0.0;
+            row["half"] = measured ? Math.Round((bestHi - bestLo) / 2f, 3) : 0.0;
+            float frontFace = front.Count > 0 ? front.Min() : 0f, backFace = back.Count > 0 ? back.Max() : 0f;
+            row["frontFace"] = Math.Round(frontFace, 3);
+            row["backFace"] = Math.Round(backFace, 3);
+            row["plane"] = measured ? Math.Round((frontFace + backFace) / 2f, 3) : 0.0;
+            return row;
         }
 
         private static JArray Xyz(Vector3 p) => new JArray(Math.Round(p.x, 3), Math.Round(p.y, 3), Math.Round(p.z, 3));
 
         // A fight of its own on the common-room side: the flyer placed, lifted to the room's indoor height (the highest of a
         // descending series Flight accepts), the opponent 2 m toward the common room, as `s16-passage-turn` begins its fight.
-        private IEnumerator PassageFight(UnitEntityData a, Vector3 start, Vector3 enemyAt, JObject row, Action<TurnController, UnitEntityData> found)
+        private IEnumerator PassageFight(UnitEntityData a, Vector3 start, Vector3 enemyAt, JObject row, float[] heights, bool secondTurn,
+            Action<TurnController, UnitEntityData> found)
         {
             yield return WorldStart(a, start, "s20-passage");
             Unarmour(a, row);
@@ -169,7 +278,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             var climbs = new JArray();
             row["climbs"] = climbs;
-            foreach (float h in new[] { 1.6f, 1.5f, 1.4f, 1.3f, 1.2f, 1.1f, 1f, .9f })
+            foreach (float h in heights)
             {
                 string refusal = product.TrySetAltitude(a, h);
                 climbs.Add(h.ToString("0.0") + ": " + (refusal ?? "ok"));
@@ -195,20 +304,35 @@ namespace KingmakerFlight.RuntimeHarness
             TurnController turn = null;
             for (int round = 0; round < 4 && turn?.Unit != a; round++)
                 yield return FlyerTurn(a, turn, t => turn = t);
+            if (secondTurn && turn?.Unit == a)
+            {
+                TurnController next = null;
+                yield return PlaytestNextFlyerTurn(a, turn, t => next = t);
+                turn = next;
+                row["secondTurn"] = turn?.Unit == a;
+            }
             Select(a);
             Focus(a);
             yield return Seconds(.5f);
+            // The turn held: the flyer's for a full second before anything is clicked (s18-p1b: by the click the turn had moved on).
+            bool held = turn?.Unit == a;
+            for (float w = 0f; w < 1f && held; w += .1f)
+            {
+                yield return Seconds(.1f);
+                held = ReferenceEquals(CurrentTurn, turn) && turn.Unit == a;
+            }
+            row["turnHeld"] = held;
             row["selected"] = new JArray(Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName).Cast<object>().ToArray());
             found(turn, enemy);
         }
 
-        private bool PassageReady(UnitEntityData a, TurnController turn, JObject row)
+        private bool PassageReady(UnitEntityData a, TurnController turn, JObject row, float minHeight)
         {
             float height = product.OwnedAltitude(a) ?? 0f;
             row["heightAtTurn"] = height;
             row["ownTurn"] = turn != null && turn.Unit == a && ReferenceEquals(CurrentTurn, turn);
             var selected = Game.Instance.UI.SelectionManager.SelectedUnits;
-            return TurnBasedReady() && (bool)row["ownTurn"] && height >= .8f && !product.PilotEnabled && !product.DestinationControls
+            return TurnBasedReady() && (bool)row["ownTurn"] && (bool?)row["turnHeld"] == true && height >= minHeight && !product.PilotEnabled && !product.DestinationControls
                 && selected.Count == 1 && selected[0] == a && a.Commands.Empty;
         }
 
@@ -276,21 +400,26 @@ namespace KingmakerFlight.RuntimeHarness
             row["followUpHeight"] = product.OwnedAltitude(a);
         }
 
-        // The ordered crossing: one player's move from the click to the end, held once (a descent or a landing), positions on the
-        // entry side (≥ 0.3 m before the plane), then inside the opening (within 0.3 m of the plane, within 0.8 m of its centre),
-        // then on the exit side (≥ 0.3 m past it), in that order and never back; the height inside the opening no higher than
-        // where it was held and lower than the start; the end within 0.6 m of the clicked point; the fresh order accepted.
-        private static bool PassageCrossed(JObject row)
+        // The ordered crossing: one player's move from the click to the end, held once (the tavern: a descent or a landing; the
+        // arch: a descent, no landing), positions on the entry side (>= 0.3 m before the plane), then inside the opening (within
+        // 0.3 m of the plane and within the measured half-width of its centre), then on the exit side (>= 0.3 m past it), in that
+        // order and never back; the height inside the opening lower than the start; at the arch every walking reading up to the
+        // exit side tracked by Flight as that walk, current; the end within 0.6 m of the clicked point; the fresh order accepted.
+        private static bool PassageCrossed(JObject row, bool arch)
         {
             if (!(row["trace"] is JArray trace) || ((JArray)row["moves"]).Count != 1 || (string)((JArray)row["moves"])[0] != (string)row["walk"]) return false;
-            if ((int)row["descents"] + (int)row["landings"] != 1) return false;
+            if (arch ? (int)row["descents"] != 1 || (int)row["landings"] != 0 : (int)row["descents"] + (int)row["landings"] != 1) return false;
+            if ((bool?)row["openingMeasured"] != true) return false;
+            float half = (float)row["openingHalf"];
+            string tracked = (string)row["walk"] + " current";
             int entry = -1, inside = -1, exit = -1;
             float insideHeight = 9f;
             for (int i = 0; i < trace.Count; i++)
             {
                 float s = (float)trace[i][1], lat = (float)trace[i][2], h = (float)trace[i][3];
+                if (arch && exit < 0 && (string)trace[i][4] != "none" && (string)trace[i][5] != tracked) return false;
                 if (s <= -.3f && inside < 0) entry = i;
-                if (Math.Abs(s) < .3f && lat < .8f && entry >= 0 && exit < 0) { if (inside < 0) inside = i; insideHeight = Math.Min(insideHeight, h < 0f ? 0f : h); }
+                if (Math.Abs(s) < .3f && lat <= half && entry >= 0 && exit < 0) { if (inside < 0) inside = i; insideHeight = Math.Min(insideHeight, h < 0f ? 0f : h); }
                 if (s >= .3f && inside >= 0 && exit < 0) exit = i;
                 if (exit >= 0 && s < .3f - .05f) return false;
             }
