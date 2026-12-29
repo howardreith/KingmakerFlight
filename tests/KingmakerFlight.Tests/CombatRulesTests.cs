@@ -31,6 +31,8 @@ namespace KingmakerFlight.Tests
             Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .4f, 2.2f, .7f, 4f, 0), "a canopy over the core");
             Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .4f, 2.2f, .7f, 30f, 1), "an enemy nearby");
             Assert.True(!CombatRules.CombatFootprint(95, 90, 0, 6, 9, 0, .4f, 2.2f, .7f, 30f, 0), "not fully measured");
+            Assert.True(CombatRules.CombatFootprintMiss(95, 95, 0, 6, 9, 0, .4f, 3.4f, .7f, 4f, 1) == "ground span", "the first limit missed is named");
+            Assert.True(CombatRules.CombatFootprintMiss(95, 95, 0, 6, 9, 0, .4f, 2.2f, .7f, 30f, 0) == null, "none missed");
         }
 
         public static void InRangeAndApproachCastOnceAtTheirHeight()

@@ -28,9 +28,23 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         public static bool CombatFootprint(int expected, int samples, int missingGround, int unwalkable, int coreSamples, int coreUnwalkable,
             float? coreSpan, float? groundSpan, float? neighbourStep, float? columnClearance, int? hostiles) =>
-            expected > 0 && samples >= expected && missingGround == 0 && unwalkable <= .15f * expected && coreSamples > 0 && coreUnwalkable == 0
-            && coreSpan.HasValue && coreSpan.Value <= .6f && groundSpan.HasValue && groundSpan.Value <= 3f && neighbourStep.HasValue && neighbourStep.Value <= 1f
-            && columnClearance.HasValue && columnClearance.Value >= 6f && hostiles == 0;
+            CombatFootprintMiss(expected, samples, missingGround, unwalkable, coreSamples, coreUnwalkable, coreSpan, groundSpan, neighbourStep, columnClearance, hostiles) == null;
+
+        /// <summary>The first limit of <see cref="CombatFootprint"/> a footprint misses, or null when it meets them all.</summary>
+        public static string CombatFootprintMiss(int expected, int samples, int missingGround, int unwalkable, int coreSamples, int coreUnwalkable,
+            float? coreSpan, float? groundSpan, float? neighbourStep, float? columnClearance, int? hostiles)
+        {
+            if (expected <= 0 || samples < expected) return "not fully measured";
+            if (missingGround > 0) return "ground missing";
+            if (unwalkable > .15f * expected) return "unwalkable";
+            if (coreSamples <= 0 || coreUnwalkable > 0) return "core unwalkable";
+            if (!coreSpan.HasValue || coreSpan.Value > .6f) return "core span";
+            if (!groundSpan.HasValue || groundSpan.Value > 3f) return "ground span";
+            if (!neighbourStep.HasValue || neighbourStep.Value > 1f) return "neighbour step";
+            if (!columnClearance.HasValue || columnClearance.Value < 6f) return "overhead";
+            if (hostiles != 0) return "enemies nearby";
+            return null;
+        }
 
         /// <summary>
         /// The combat site: a combat footprint whose centre is at least <see cref="SiteClearance"/> from every point an active

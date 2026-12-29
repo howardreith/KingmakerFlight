@@ -592,8 +592,14 @@ namespace KingmakerFlight.RuntimeHarness
             }
             site["membership"] = new JObject { ["cells"] = sampledCells, ["contained"] = contained.Count, ["spacing"] = 2f, ["radius"] = 180f };
             float Clearance(Vector3 p) => contained.Count == 0 ? 999f : contained.Min(c => (c - new Vector2(p.x, p.z)).magnitude);
-            bool Footprint(OpenAreaRecord r) => r != null && r.Indoor == false && r.OrdinaryPlay && CombatRules.CombatFootprint(r.Expected, r.Samples, r.MissingGround, r.Unwalkable,
-                r.CoreSamples, r.CoreUnwalkable, r.CoreSpan, r.GroundSpan, r.MaxNeighbourStep, r.MinColumnClearance, r.HostilesNearby);
+            string Miss(OpenAreaRecord r) => r == null ? "not measured" : r.Indoor != false ? "indoor" : !r.OrdinaryPlay ? "not in ordinary play"
+                : CombatRules.CombatFootprintMiss(r.Expected, r.Samples, r.MissingGround, r.Unwalkable, r.CoreSamples, r.CoreUnwalkable, r.CoreSpan, r.GroundSpan,
+                    r.MaxNeighbourStep, r.MinColumnClearance, r.HostilesNearby);
+            bool Footprint(OpenAreaRecord r) => Miss(r) == null;
+            // s19 base-5 (20261229T034948Z): none of 2153 zone-clear spots met the footprint; each spot's first missed limit is
+            // counted and the nearest misses kept with their readings.
+            var misses = new Dictionary<string, int>();
+            var nearMisses = new List<KeyValuePair<float, JArray>>();
             // No point of the party's disk (6 m, every 1 m) inside or within the line buffer of any active zone, whatever its shape.
             bool DiskFree(Vector3 c)
             {
@@ -626,7 +632,14 @@ namespace KingmakerFlight.RuntimeHarness
                     OpenAreaRecord measured = MeasureFootprint(spot, false, enemies, others);
                     measured.OthersNearby = 0;
                     if (++measuredCount % 4 == 0) yield return null;
-                    if (!Footprint(measured)) continue;
+                    string miss = Miss(measured);
+                    if (miss != null)
+                    {
+                        misses[miss] = misses.TryGetValue(miss, out int seen) ? seen + 1 : 1;
+                        nearMisses.Add(new KeyValuePair<float, JArray>(score, new JArray(Math.Round(spot.x, 1), Math.Round(spot.z, 1), Math.Round(score, 1), miss,
+                            measured.GroundSpan, measured.CoreSpan, measured.MaxNeighbourStep, measured.Unwalkable, measured.MinColumnClearance, measured.HostilesNearby)));
+                        continue;
+                    }
                     qualified++;
                     if (!DiskFree(spot)) continue;
                     bestScore = score; best = spot; bestClearance = clearance;
@@ -638,6 +651,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if (away.sqrMagnitude > .01f) combatAway = away.normalized;
             }
             site["away"] = combatAway.HasValue ? new JArray(Math.Round(combatAway.Value.x, 3), Math.Round(combatAway.Value.z, 3)) : null;
+            site["misses"] = JObject.FromObject(misses);
+            site["nearestMisses"] = new JArray(nearMisses.OrderBy(m => m.Key).Take(8).Select(m => (object)m.Value).ToArray());
             site["search"] = new JObject { ["radius"] = 160f, ["step"] = 5f, ["walkable"] = walkable, ["clearOfZones"] = clearOfZones, ["measured"] = measuredCount, ["qualified"] = qualified };
             bool found = bestScore < float.MaxValue;
             // Each zone's membership over the origin's party disk, for the record.
