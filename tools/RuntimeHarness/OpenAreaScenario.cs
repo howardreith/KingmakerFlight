@@ -55,6 +55,25 @@ namespace KingmakerFlight.RuntimeHarness
                 .Concat(OpenAreaCandidates.Where(c => c[0] == "ThornRiverCamp_Enter"));
         }
 
+        /// <summary>
+        /// Why an area's best spot does not qualify for this scenario. Sprint 19's fights need gentle ground for a fight
+        /// (<see cref="CombatRules.CombatFootprint"/>) rather than the altitude scenarios' level ground: run 20261229T041221Z
+        /// loaded every outdoor candidate and only the camp met the level limits (Nettles Crossing missed a 0.5 m neighbour
+        /// step, Radish Patch had 5 samples not walkable).
+        /// </summary>
+        private string AreaDisqualification(OpenAreaRecord r)
+        {
+            if (request.Scenario == null || !request.Scenario.StartsWith("s19-", StringComparison.Ordinal)) return OpenAreaChecks.Disqualification(r);
+            if (r == null) return "not measured";
+            if (r.Indoor != false) return "indoor";
+            if (!r.OrdinaryPlay) return "not in ordinary play after loading";
+            string miss = CombatRules.CombatFootprintMiss(r.Expected, r.Samples, r.MissingGround, r.Unwalkable, r.CoreSamples, r.CoreUnwalkable, r.CoreSpan,
+                r.GroundSpan, r.MaxNeighbourStep, r.MinColumnClearance, r.HostilesNearby);
+            if (miss != null) return "combat footprint: " + miss;
+            if (!r.OthersNearby.HasValue || r.OthersNearby.Value > 0) return r.OthersNearby.HasValue ? r.OthersNearby + " other units nearby" : "other units nearby unknown";
+            return null;
+        }
+
         private const float FootprintRadius = 11f;
         private const float FootprintSpacing = 2f;
         private const float ColumnRadius = 3f;
@@ -123,7 +142,7 @@ namespace KingmakerFlight.RuntimeHarness
                 // Bystanders are cleared below, so the spot is first judged without them.
                 int? bystanders = best?.OthersNearby;
                 if (best != null) best.OthersNearby = 0;
-                string reason = OpenAreaChecks.Disqualification(best);
+                string reason = AreaDisqualification(best);
                 if (best != null) best.OthersNearby = bystanders;
                 if (reason == null && surveyAll) reason = bystanders > 0 ? bystanders + " other units nearby (cleared only in the scenario runs)" : null;
                 if (reason == null && !surveyAll)
@@ -143,8 +162,8 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return Seconds(1f);
                     OpenAreaRecord again = MeasureFootprint(bestSpot, enter.Area.IsIndoor, LivingUnits().Where(u => u.IsPlayersEnemy).ToList(),
                         LivingUnits().Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList());
-                    entry["remeasured"] = new JObject { ["othersNearby"] = again.OthersNearby, ["hostilesNearby"] = again.HostilesNearby, ["disqualification"] = OpenAreaChecks.Disqualification(again) };
-                    reason = OpenAreaChecks.Disqualification(again);
+                    entry["remeasured"] = new JObject { ["othersNearby"] = again.OthersNearby, ["hostilesNearby"] = again.HostilesNearby, ["disqualification"] = AreaDisqualification(again) };
+                    reason = AreaDisqualification(again);
                 }
                 entry["qualified"] = reason == null;
                 entry["outcome"] = reason ?? "qualified";
