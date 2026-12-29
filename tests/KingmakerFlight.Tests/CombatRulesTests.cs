@@ -10,8 +10,8 @@ namespace KingmakerFlight.Tests
     {
         public static void TheSiteNeedsClearanceFromEveryActiveScriptZone()
         {
-            Assert.True(CombatRules.SiteClear(24f, true, 0), "24 m from the nearest active zone, footprint qualified");
-            Assert.True(!CombatRules.SiteClear(12f, true, 0), "the S17 site, about 12 m from the dialogue trigger");
+            Assert.True(CombatRules.SiteClear(14.5f, true, 0), "the camp's open spot, 14.5 m from the dialogue zone, footprint qualified");
+            Assert.True(!CombatRules.SiteClear(8f, true, 0), "8 m from a zone: the fight's own travel could reach it");
             Assert.True(!CombatRules.SiteClear(30f, false, 0), "an unqualified footprint");
             Assert.True(!CombatRules.SiteClear(30f, true, 1), "a party member standing in a zone");
             Assert.True(CombatRules.Uninterrupted(0, 0), "no lock, no zone entry");

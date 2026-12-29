@@ -54,10 +54,21 @@ namespace KingmakerFlight.RuntimeHarness
         // The area's active script zones at the site's choice (placements keep out of them).
         private List<ScriptZone> combatZones = new List<ScriptZone>();
 
-        private bool InsideActiveZone(Vector3 p)
+        // The direction from the nearest active zone to the site (the fight's first bearing), when a zone has usable bounds.
+        private Vector3? combatAway;
+
+        private bool InsideActiveZone(Vector3 p, float buffer = 0f)
         {
             foreach (ScriptZone zone in combatZones)
-                try { if (zone != null && zone.IsActive && zone.ContainsPosition(p)) return true; } catch (Exception) { }
+                try
+                {
+                    if (zone == null || !zone.IsActive) continue;
+                    if (zone.ContainsPosition(p)) return true;
+                    if (buffer > 0f)
+                        for (int k = 0; k < 8; k++)
+                            if (zone.ContainsPosition(p + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * buffer)) return true;
+                }
+                catch (Exception) { }
             return false;
         }
 
@@ -124,6 +135,9 @@ namespace KingmakerFlight.RuntimeHarness
             forward.y = 0f;
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            // The fight's first bearing points away from the nearest active zone (s19 base-2).
+            if (combatAway.HasValue) { right = combatAway.Value; forward = Vector3.Cross(right, Vector3.up).normalized; }
+            record["bearing"] = new JArray(Math.Round(right.x, 3), Math.Round(right.z, 3));
             if (!combatRealTime) EnableTurnBased();
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
             UnitEntityData second = SpawnEnemy(MeleeEnemyName, home + right * 9f + forward * 3f);
@@ -306,7 +320,7 @@ namespace KingmakerFlight.RuntimeHarness
                 float off = HorizontalDistance(node, GroundOf(a));
                 bool zoneFree = true;
                 for (float f = 0f; f <= 1.2f && zoneFree; f += .05f)
-                    zoneFree = !InsideActiveZone(GroundOf(a) + (node - GroundOf(a)) * f);
+                    zoneFree = !InsideActiveZone(GroundOf(a) + (node - GroundOf(a)) * f, CombatRules.LineBuffer);
                 if (!sky || !zoneFree || Math.Abs(off - metres) > .4f) { tries.Add(new JArray(k * 30, Math.Round(off, 2), sky, zoneFree ? "rejected" : "crosses a script zone")); continue; }
                 target.Position = node;
                 Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((a.Position + node) * .5f);
@@ -436,7 +450,7 @@ namespace KingmakerFlight.RuntimeHarness
                 float reach = shortNext ? Math.Max(.2f, MoveActionLeft(a) - .03f) : 30f;
                 Vector3 dir = -(Quaternion.Euler(0f, k * 90f, 0f) * right);
                 bool zoneFree = true;
-                for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d);
+                for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
                 if (!zoneFree) { orders.Add(new JArray(k * 90, "crosses a script zone")); continue; }
                 Vector3 to = GroundOf(a) + dir * reach;
                 if (Physics.Raycast(to + Vector3.up * 5f, Vector3.down, out RaycastHit floor, 12f, NativeProbe.GroundMask)) to = floor.point;
@@ -547,12 +561,12 @@ namespace KingmakerFlight.RuntimeHarness
             combatZones = active;
             float Clearance(Vector3 p) => zones.Count == 0 ? 999f : zones.Min(z =>
                 new Vector2(Mathf.Clamp(p.x, z.Value.min.x, z.Value.max.x) - p.x, Mathf.Clamp(p.z, z.Value.min.z, z.Value.max.z) - p.z).magnitude);
-            // No point of the fight's disk (16 m, every 2 m) inside any active zone, whatever its shape.
+            // No point of the party's disk (6 m, every 1 m) inside or within the line buffer of any active zone, whatever its shape.
             bool DiskFree(Vector3 c)
             {
-                for (float x = -16f; x <= 16f; x += 2f)
-                    for (float z = -16f; z <= 16f; z += 2f)
-                        if (x * x + z * z <= 256f && InsideActiveZone(c + new Vector3(x, 0f, z))) return false;
+                for (float x = -6f; x <= 6f; x += 1f)
+                    for (float z = -6f; z <= 6f; z += 1f)
+                        if (x * x + z * z <= 36f && InsideActiveZone(c + new Vector3(x, 0f, z), CombatRules.LineBuffer)) return false;
                 return true;
             }
             Vector3 origin = openSpot ?? a.Position;
@@ -585,6 +599,14 @@ namespace KingmakerFlight.RuntimeHarness
                     if (!DiskFree(spot)) continue;
                     bestScore = score; best = spot; bestClearance = clearance;
                 }
+            if (zones.Count > 0)
+            {
+                Bounds nearest = zones.OrderBy(z => HorizontalDistance(z.Value.center, best)).First().Value;
+                Vector3 away = best - nearest.center;
+                away.y = 0f;
+                if (away.sqrMagnitude > .01f) combatAway = away.normalized;
+            }
+            site["away"] = combatAway.HasValue ? new JArray(Math.Round(combatAway.Value.x, 3), Math.Round(combatAway.Value.z, 3)) : null;
             site["search"] = new JObject { ["radius"] = 160f, ["step"] = 5f, ["walkable"] = walkable, ["clearOfZoneBounds"] = clearOfZones, ["measured"] = measuredCount, ["qualified"] = qualified };
             bool found = bestScore < float.MaxValue;
             site["spot"] = new JArray(Math.Round(best.x, 2), Math.Round(best.y, 2), Math.Round(best.z, 2));
@@ -623,7 +645,7 @@ namespace KingmakerFlight.RuntimeHarness
             site["partyInsideZones"] = inside;
             site["flyerFromSpot"] = HorizontalDistance(a.Position, best);
             bool clear = found && CombatRules.SiteClear(Clearance(a.Position), OpenAreaChecks.Disqualification(again) == null, inside);
-            Check("combat site: an open, level spot at least " + CombatRules.SiteClearance + " m from every active script zone of the area, no party member inside one",
+            Check("combat site: an open, level spot at least " + CombatRules.SiteClearance + " m from every active script zone of the area, the fight turned away from the nearest, no party member inside one",
                 clear, site);
             done(clear);
         }

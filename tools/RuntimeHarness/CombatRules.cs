@@ -9,8 +9,16 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     public static class CombatRules
     {
-        /// <summary>Horizontal clearance (m) the combat site keeps from every active script zone of the area.</summary>
-        public const float SiteClearance = 20f;
+        /// <summary>
+        /// Horizontal clearance (m) the combat site's centre keeps from every active script zone of the area. s19 base-2
+        /// (20261229T032637Z): the camp's open spot is the only qualified footprint within 160 m, 14.5 m from its dialogue zone,
+        /// so the fight is turned away from the nearest zone and every placement and spending line keeps
+        /// <see cref="LineBuffer"/> from any zone.
+        /// </summary>
+        public const float SiteClearance = 10f;
+
+        /// <summary>Horizontal buffer (m) a placement or spending line keeps from every active script zone.</summary>
+        public const float LineBuffer = 3f;
 
         /// <summary>
         /// The combat site: an open, level footprint whose centre is at least <see cref="SiteClearance"/> from every active
