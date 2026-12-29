@@ -404,7 +404,23 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 30f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess
                 && Game.Instance.CurrentMode == Kingmaker.GameModes.GameModeType.Default; w += .2f)
             {
-                yield return Seconds(.2f);
+                // s20-10: each member's distance and walk state every frame (the game tests its 6 m gather every tick; a 0.2 s sample
+                // read a member at 6.3 m just before the change); the other readings every 0.2 s.
+                for (float t0 = Time.time; Time.time - t0 < .2f && ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) && !LoadingProcess.Instance.IsLoadingInProcess; )
+                {
+                    yield return null;
+                    if (!ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess) break;
+                    foreach (var u in members)
+                    {
+                        if (u.View == null) continue;
+                        var now = u.Commands.Raw.FirstOrDefault(c => c is UnitAreaTransition && !c.IsFinished);
+                        if (now == null && !lastWalk.ContainsKey(u)) continue;
+                        if (now != null && !lastWalk.ContainsKey(u)) lastWalk[u] = now;
+                        lastFar[u] = GeometryUtils.MechanicsDistance(u.Position, exit.transform.position);
+                        var known = now ?? lastWalk[u];
+                        lastState[u] = now != null ? "walking" : known.IsFinished ? (known.Result == UnitCommand.ResultType.Success ? "success" : "ended " + known.Result) : "walking";
+                    }
+                }
                 if (!ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area) || LoadingProcess.Instance.IsLoadingInProcess) break;
                 float far = party.Max(u => GeometryUtils.MechanicsDistance(u.Position, exit.transform.position));
                 bool aWalks = a.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished), bWalks = b.Commands.Raw.Any(c => c is UnitAreaTransition && !c.IsFinished);
