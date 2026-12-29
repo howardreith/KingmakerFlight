@@ -3869,7 +3869,8 @@ namespace KingmakerFlight.Native
             finally { keepingWalk--; }
             if (!down.Accepted) return (low.HasValue ? "cannot descend for the low passage: " : "cannot land for the low passage: ") + down.Refusal;
             heldPassages[id] = new HeldPassage { Unit = unit, Landing = !low.HasValue, Deadline = new GameDeadline(GameSeconds(), RuleDeadlines.NativePassageHoldSeconds), Move = unit.Commands.Move };
-            string notice = unit.CharacterName + (low.HasValue ? " descends to " + low.Value.ToString("0.00") + " m to pass the low passage." : " lands to walk through the low passage.");
+            // S20 (B2): the line names what Flight charges for the descent or landing (the walk is the game's own).
+            string notice = PassageNotice.Line(unit.CharacterName, low, down.Receipt.SpentMetres, down.Receipt.DueMetres);
             if (low.HasValue) NativePassageDescents++;
             else NativePassageLandings++;
             FlightCombatLog.Write(notice);

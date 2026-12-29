@@ -33,7 +33,7 @@ namespace KingmakerFlight.RuntimeHarness
         private Vector3? descentFar;
         private float descentMinHeight = 2.3f;
 
-        private const string PassageWalkName = "passage walk: a plain turn-based click beyond the tavern's low doorway is the game's own walk, held once for Flight's descent or landing before the doorway and carried on by that same walk, its positions ordered entry side, inside the measured opening, exit side, to the clicked point; a fresh order follows";
+        private const string PassageWalkName = "passage walk: a plain turn-based click beyond the tavern's doorway is the game's own walk, carried by that same walk with its positions ordered entry side, inside the measured opening, exit side, to the clicked point: held once for Flight's descent or landing where the doorway needs it, else at an unchanged height; a fresh order follows";
         private const string ArchWalkName = "passage arch walk: a plain turn-based click beyond Vordakai's arch from 2.5 m is the game's own walk, held once for Flight's descent (no landing) and carried on by that same walk, which Flight still holds as the player's, ordered south of the arch, under it, north of it, lower under it than at the start, to the clicked point; a fresh order follows";
 
         private IEnumerator PassageWalk(UnitEntityData a, UnitEntityData b)
@@ -100,7 +100,7 @@ namespace KingmakerFlight.RuntimeHarness
             tavern["start"] = Xyz(start);
             tavern["target"] = Xyz(target);
             StartInjector();
-            var walk = new JObject { ["openingMeasured"] = opening["measured"], ["openingHalf"] = opening["half"] };
+            var walk = new JObject { ["openingMeasured"] = opening["measured"], ["openingHalf"] = opening["half"], ["lintel"] = opening["lintel"] };
             tavern["walk"] = walk;
             TurnController turn = null;
             UnitEntityData enemy = null;
@@ -262,6 +262,9 @@ namespace KingmakerFlight.RuntimeHarness
             row["frontFace"] = Math.Round(frontFace, 3);
             row["backFace"] = Math.Round(backFace, 3);
             row["plane"] = measured ? Math.Round((frontFace + backFace) / 2f, 3) : 0.0;
+            // s20-2: the lintel's height above the floor at the opening's centre (an upward ray from 0.2 m), recorded beside the walk.
+            Vector3 centre = doorway + normal * (float)row["plane"] + across * (float)row["centre"] + Vector3.up * .2f;
+            row["lintel"] = measured && Physics.Raycast(centre, Vector3.up, out RaycastHit lintel, 6f, NativeProbe.GroundMask) ? (JToken)Math.Round(.2f + lintel.distance, 3) : null;
             return row;
         }
 
@@ -408,7 +411,8 @@ namespace KingmakerFlight.RuntimeHarness
         private static bool PassageCrossed(JObject row, bool arch)
         {
             if (!(row["trace"] is JArray trace) || ((JArray)row["moves"]).Count != 1 || (string)((JArray)row["moves"])[0] != (string)row["walk"]) return false;
-            if (arch ? (int)row["descents"] != 1 || (int)row["landings"] != 0 : (int)row["descents"] + (int)row["landings"] != 1) return false;
+            int holds = (int)row["descents"] + (int)row["landings"];
+            if (arch ? (int)row["descents"] != 1 || (int)row["landings"] != 0 : holds > 1) return false;
             if ((bool?)row["openingMeasured"] != true) return false;
             float half = (float)row["openingHalf"];
             string tracked = (string)row["walk"] + " current";
@@ -424,7 +428,10 @@ namespace KingmakerFlight.RuntimeHarness
                 if (exit >= 0 && s < .3f - .05f) return false;
             }
             float start = (float)row["startHeight"];
-            return entry >= 0 && inside > entry && exit > inside && insideHeight < start - .05f
+            // A hold lowers the flyer through the opening; with none (s20-2: the doorway's centre clears the indoor limit) the
+            // height through it stays as it was.
+            bool height = holds == 1 ? insideHeight < start - .05f : insideHeight >= start - .02f;
+            return entry >= 0 && inside > entry && exit > inside && height
                 && (float)row["finalToTarget"] <= .6f && (bool)row["followUpAccepted"];
         }
 

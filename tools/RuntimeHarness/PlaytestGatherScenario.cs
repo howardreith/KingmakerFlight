@@ -241,6 +241,14 @@ namespace KingmakerFlight.RuntimeHarness
                 bool sky = true;
                 for (float f = .2f; f < 1f && sky; f += .2f)
                     sky = !Physics.Raycast(Vector3.Lerp(p, exitPoint, f) + Vector3.up * .5f, Vector3.up, 12f, NativeProbe.GroundMask);
+                // S20 (s20-2: the second flyer's ordinary move landed for a pine 0.76 m along it): each member's own lane to the exit
+                // (the start and 1.5 m either side) clear of obstacles from 0.9 m to 2.7 m above the ground.
+                for (float side = -1.5f; side <= 1.5f && sky; side += 1.5f)
+                    for (float f = 0f; f <= 1f && sky; f += .1f)
+                    {
+                        Vector3 lane = ObstacleAnalyzer.GetNearestNode(Vector3.Lerp(p, exitPoint, f) + Vector3.right * side).clampedPosition;
+                        sky = !Physics.CheckSphere(lane + Vector3.up * 1.8f, .9f, NativeProbe.GroundMask);
+                    }
                 if (sky) start = p;
             }
             record["start"] = start.HasValue ? start.Value.ToString("F2") : null;
@@ -325,6 +333,10 @@ namespace KingmakerFlight.RuntimeHarness
             // 2 · An exit cancelled by a new move while converging: nothing transitions, both flyers stay up.
             var cancelled = new JObject();
             record["cancelled"] = cancelled;
+            // S20 (s20-2 20261229T163456Z): landed before being placed again; a scripted position write on an airborne flyer left
+            // Flight unable to verify its floor ("cannot verify the supporting floor here") and the climb back refused.
+            LandIfHeld(a, b);
+            yield return Seconds(1f);
             Place();
             yield return Seconds(1f);
             yield return Raise();
@@ -347,6 +359,10 @@ namespace KingmakerFlight.RuntimeHarness
             // 3 · The exit carried out: both flyers low before everyone is gathered, their walk to the exit kept, one change.
             var carried = new JObject();
             record["carried"] = carried;
+            // S20 (s20-2 20261229T163456Z): landed before being placed again; a scripted position write on an airborne flyer left
+            // Flight unable to verify its floor ("cannot verify the supporting floor here") and the climb back refused.
+            LandIfHeld(a, b);
+            yield return Seconds(1f);
             Place();
             yield return Seconds(1f);
             yield return Raise();
@@ -441,14 +457,24 @@ namespace KingmakerFlight.RuntimeHarness
                     { button = UnityEngine.EventSystems.PointerEventData.InputButton.Left };
                 var hits = new List<UnityEngine.EventSystems.RaycastResult>();
                 Vector2 at = rect != null ? (Vector2)rect.position : (Vector2)projected;
-                foreach (Vector2 candidate in new[] { at, (Vector2)projected })
+                bool topmost = false;
+                int overtipTries = 0;
+                // s20-2: the second exit's overtip was not under the pointer 0.5 s after the camera moved; retried for up to 3 s.
+                for (float w = 0f; w < 3f && !topmost; w += .25f, overtipTries++)
                 {
-                    pointer.position = candidate;
-                    hits.Clear();
-                    UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer, hits);
-                    at = candidate;
-                    if (hits.Count > 0 && hits[0].gameObject != null && hits[0].gameObject.GetComponentInParent<AreaTransitionController>() == overtip) break;
+                    if (w > 0f) yield return SecondsRealtime(.25f);
+                    projected = Game.GetCamera().WorldToScreenPoint(view.transform.position);
+                    foreach (Vector2 candidate in new[] { rect != null ? (Vector2)rect.position : (Vector2)projected, (Vector2)projected })
+                    {
+                        pointer.position = candidate;
+                        hits.Clear();
+                        UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer, hits);
+                        at = candidate;
+                        topmost = hits.Count > 0 && hits[0].gameObject != null && hits[0].gameObject.GetComponentInParent<AreaTransitionController>() == overtip;
+                        if (topmost) break;
+                    }
                 }
+                row["overtipTries"] = overtipTries;
                 row["overtipScreen"] = new JArray(Math.Round(at.x, 1), Math.Round(at.y, 1));
                 row["overtipHits"] = new JArray(hits.Take(3).Select(h => h.gameObject != null ? h.gameObject.name : "null").Cast<object>().ToArray());
                 GameObject top = hits.Count > 0 ? hits[0].gameObject : null;
