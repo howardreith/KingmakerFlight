@@ -421,13 +421,13 @@ namespace KingmakerFlight.RuntimeHarness
                     if (walking != null && lastWalk.TryGetValue(u, out UnitCommand previous) && !ReferenceEquals(previous, walking))
                         walkEnds[u.UniqueId + " replaced"] = "a new transition command replaced the first";
                     if (walking != null) lastWalk[u] = walking;
-                    lastState[u] = walking != null ? "walking" : lastWalk.TryGetValue(u, out UnitCommand seen) && seen.IsFinished
-                        ? (seen.Result == UnitCommand.ResultType.Success ? "success" : "ended " + seen.Result) : "unobserved";
                     else if (lastWalk.TryGetValue(u, out UnitCommand ended) && ended.IsFinished && walkEnds[u.UniqueId] == null)
                     {
                         walkEnds[u.UniqueId] = ended.Result + " at " + Math.Round(far, 2) + " m (party), " + Math.Round((u.Position - exitPoint).To2D().magnitude, 2) + " m from the exit";
                         if (ended.Result != UnitCommand.ResultType.Success) walkKept = false;
                     }
+                    lastState[u] = walking != null ? "walking" : lastWalk.TryGetValue(u, out UnitCommand seen) && seen.IsFinished
+                        ? (seen.Result == UnitCommand.ResultType.Success ? "success" : "ended " + seen.Result) : "unobserved";
                 }
                 if (far > 6.5f && (product.OwnedAltitude(a) ?? 0f) <= .51f && (product.OwnedAltitude(b) ?? 0f) <= .51f && lowWhileFar < 0f) lowWhileFar = far;
             }
