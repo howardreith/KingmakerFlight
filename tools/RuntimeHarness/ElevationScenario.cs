@@ -229,6 +229,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s20-passage")
+            {
+                yield return PassageWalk(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s16-gather")
             {
                 yield return PlaytestGather(flyer, ally);
