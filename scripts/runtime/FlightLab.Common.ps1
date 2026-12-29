@@ -6658,10 +6658,11 @@ $script:RequiredChecks = @{
     # Sprint 21 (C3): an interrupt against an empty predicate during Flight's height order, against Stop, a replacement and the
     # plain interrupt.
     's21-interrupt-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'interrupt setup:' = 1; 'interrupt empty predicate:' = 1; 'interrupt inactive brain:' = 1; 'interrupt stop:' = 1
-        'interrupt replacement:' = 1; 'interrupt plain:' = 1
+        'interrupt replacement:' = 1; 'interrupt plain:' = 1; 'interrupt scripted:' = 1
     }
     's18-walk-owner-open' = [ordered]@{
         'flight source:' = 1

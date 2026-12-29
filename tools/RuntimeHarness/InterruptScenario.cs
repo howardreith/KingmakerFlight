@@ -27,11 +27,17 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private IEnumerator InterruptCells(UnitEntityData a, UnitEntityData b)
         {
-            var record = new JObject { ["input"] = "the height key (Flight's order), then each event as the game issues it or the lab reproduces it" };
+            // Codex R1-F3: the climb is Flight's height command through its API, as the key handler issues it (CommandOutcome),
+            // not a key press; the events are the game's own calls made by the lab, except the brain switched off.
+            var record = new JObject { ["input"] = "Flight's height command through its API as the key handler issues it; each event as the game's own call, made by the lab" };
             stages.Add(new JObject { ["label"] = "interrupt21", ["record"] = record });
+            // Codex R1-F4: the flyer's brain restored to the value it had before the scenario, and only if the scenario changed it.
+            priorBrain = a.IsBrainActive;
+            record["priorBrain"] = priorBrain;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("interrupt cells", () =>
             {
-                a.IsBrainActive = true;
+                if (a.IsBrainActive != priorBrain) a.IsBrainActive = priorBrain;
+                record["brainRestored"] = a.IsBrainActive == priorBrain;
                 LandIfHeld(a, b);
             }));
             if (!openSpot.HasValue) { Check("interrupt setup: an open spot", false, record); yield break; }
@@ -40,6 +46,7 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             record["pilotSwitch"] = product.SetPilot(false);
             var events = new[] { "emptyPredicate", "inactiveBrain", "stop", "replacement", "scripted", "plain" };
+            record["perCharacterCounters"] = product.CountFor("InterruptsSeen", a).HasValue;
             foreach (string name in events)
             {
                 var row = new JObject();
@@ -48,31 +55,43 @@ namespace KingmakerFlight.RuntimeHarness
             }
             Check("interrupt setup: a Wings flyer in exploration climbing on the height key in each cell",
                 events.All(n => (bool?)record[n]["climbing"] == true), record);
-            CheckWhen((bool?)record["emptyPredicate"]["climbing"] == true && (int?)record["emptyPredicate"]["aiCommands"] == 0,
-                "the climb under way and no AI command on the unit",
+            // Codex R1-F3: each positive verdict needs fresh evidence of its own event for this flyer (the per-character counters, a
+            // vertical end newer than the one before the event); a counter this build lacks is an unshown cell.
+            bool counted = (bool)record["perCharacterCounters"];
+            JObject E(string n) => (JObject)record[n];
+            CheckWhen((bool?)E("emptyPredicate")["climbing"] == true && (int?)E("emptyPredicate")["aiCommands"] == 0 && counted,
+                "the climb under way, no AI command on the unit, the per-character counters present",
                 "interrupt empty predicate: the inactive brain's interrupt matching no command leaves the height order running to its height",
-                () => (bool)record["emptyPredicate"]["reached"], record["emptyPredicate"]);
-            CheckWhen((bool?)record["inactiveBrain"]["climbing"] == true, "the climb under way when the flyer's brain is switched off",
+                () => (bool)E("emptyPredicate")["reached"] && (int)E("emptyPredicate")["emptyFresh"] == 1 && (int)E("emptyPredicate")["interruptsFresh"] == 0
+                    && !(bool)E("emptyPredicate")["freshEnd"], E("emptyPredicate"));
+            // The exploration row is a control: the game issued no empty interrupt there (s21-base, s21-1, s21-2), so it is shown
+            // only where one is observed.
+            CheckWhen((bool?)E("inactiveBrain")["climbing"] == true && counted && (int?)E("inactiveBrain")["emptyFresh"] > 0,
+                "the game's own empty interrupt observed during the climb with the flyer's brain off",
                 "interrupt inactive brain: with the flyer's brain off the game's own empty interrupts leave the height order running to its height",
-                () => (bool)record["inactiveBrain"]["reached"], record["inactiveBrain"]);
-            CheckWhen((bool?)record["stop"]["climbing"] == true, "the climb under way",
+                () => (bool)E("inactiveBrain")["reached"], E("inactiveBrain"));
+            CheckWhen((bool?)E("stop")["climbing"] == true && counted, "the climb under way",
                 "interrupt stop: the game's Stop during the climb ends it where it is",
-                () => !(bool)record["stop"]["reached"] && (bool)record["stop"]["stoppedShort"], record["stop"]);
-            CheckWhen((bool?)record["replacement"]["climbing"] == true, "the climb under way",
+                () => !(bool)E("stop")["reached"] && (bool)E("stop")["stoppedShort"] && (int)E("stop")["interruptsFresh"] >= 1 && (bool)E("stop")["freshEnd"], E("stop"));
+            CheckWhen((bool?)E("replacement")["climbing"] == true, "the climb under way",
                 "interrupt replacement: a new ground order during the climb ends it where it is and the move is made",
-                () => !(bool)record["replacement"]["reached"] && (bool)record["replacement"]["stoppedShort"] && (float)record["replacement"]["moved"] > .5f, record["replacement"]);
-            CheckWhen((bool?)record["plain"]["climbing"] == true, "the climb under way",
+                () => !(bool)E("replacement")["reached"] && (bool)E("replacement")["stoppedShort"] && (float)E("replacement")["moved"] > .5f && (bool)E("replacement")["freshEnd"], E("replacement"));
+            CheckWhen((bool?)E("plain")["climbing"] == true && counted, "the climb under way",
                 "interrupt plain: the game's plain interrupt of all commands ends the climb where it is",
-                () => !(bool)record["plain"]["reached"] && (bool)record["plain"]["stoppedShort"], record["plain"]);
-            // The scripted move is recorded only (the rule ends a height change on any command but an AI decision's).
+                () => !(bool)E("plain")["reached"] && (bool)E("plain")["stoppedShort"] && (int)E("plain")["interruptsFresh"] >= 1 && (bool)E("plain")["freshEnd"], E("plain"));
+            CheckWhen((bool?)E("scripted")["climbing"] == true, "the climb under way",
+                "interrupt scripted: a scripted move (not the player's) during the climb ends it where it is (the 0.1.6 rule: any command but an AI decision's)",
+                () => !(bool)E("scripted")["reached"] && (bool)E("scripted")["stoppedShort"] && (bool)E("scripted")["freshEnd"], E("scripted"));
             evidence.WriteJson("interrupt21", record);
         }
 
         // One cell: back to 0.5 m at rest, the height key (a climb to 1.5 m at the flight's speed), the event once the climb is under
         // way, then the outcome.
+        private bool priorBrain = true;
+
         private IEnumerator InterruptClimb(UnitEntityData a, string name, JObject row)
         {
-            a.IsBrainActive = true;
+            if (a.IsBrainActive != priorBrain) a.IsBrainActive = priorBrain;
             a.Commands.InterruptAll();
             if (!product.OwnedAltitude(a).HasValue)
             {
@@ -85,8 +104,8 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return WaitFor("back at 0.5 m", 8, () => ReachedStep(a, .5f));
             }
             yield return Frames(10);
-            int emptyBefore = (int?)product.Optional("EmptyInterruptsIgnored") ?? 0;
-            int interruptsBefore = (int?)product.Optional("CommandInterrupts") ?? 0;
+            int emptyBefore = product.CountFor("EmptyInterruptsFor", a) ?? 0;
+            int interruptsBefore = product.CountFor("InterruptsSeen", a) ?? 0;
             var climb = Outcome(a, "ascend", row, "climb");
             float limit = Time.realtimeSinceStartup + 3f;
             while (Time.realtimeSinceStartup < limit && (product.OwnedAltitude(a) ?? 0f) < .6f) yield return null;
@@ -95,6 +114,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["heightAtEvent"] = start;
             row["aiCommands"] = a.Commands.Raw.Count(c => c != null && !c.IsFinished && c.AiAction != null);
             row["commandsAtEvent"] = Commands(a);
+            row["queuedAtEvent"] = a.Commands.Queue.Count;
+            string endBefore = (string)product.Optional("LastVerticalEnd");
             if (!(bool)row["climbing"]) yield break;
             Vector3 from = GroundOf(a);
             switch (name)
@@ -140,10 +161,12 @@ namespace KingmakerFlight.RuntimeHarness
             row["stoppedShort"] = end < 1.45f && end >= start - .05f;
             row["moved"] = (GroundOf(a) - from).To2D().magnitude;
             row["verticalEnd"] = (string)product.Optional("LastVerticalEnd");
-            row["emptyInterrupts"] = ((int?)product.Optional("EmptyInterruptsIgnored") ?? 0) - emptyBefore;
-            row["interrupts"] = ((int?)product.Optional("CommandInterrupts") ?? 0) - interruptsBefore;
+            row["emptyFresh"] = (product.CountFor("EmptyInterruptsFor", a) ?? 0) - emptyBefore;
+            row["interruptsFresh"] = (product.CountFor("InterruptsSeen", a) ?? 0) - interruptsBefore;
+            row["freshEnd"] = (string)row["verticalEnd"] != endBefore;
             row["commandsAfter"] = Commands(a);
-            a.IsBrainActive = true;
+            row["queuedAfter"] = a.Commands.Queue.Count;
+            if (a.IsBrainActive != priorBrain) a.IsBrainActive = priorBrain;
         }
 
         private static JArray Commands(UnitEntityData u) => new JArray(u.Commands.Raw.Where(c => c != null && !c.IsFinished)

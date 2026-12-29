@@ -240,6 +240,18 @@ namespace KingmakerFlight.RuntimeHarness
                 () => Judged(paced, DisableVerdicts.PacedOrder(RecoveryOf(paced), overrideSeen, (float)paced["speedOverrideAfter"],
                     XZOf(paced["orderPoint"]), XZOf(paced["posAtDisable"]), ((JArray)paced["disabledPath"]).Select(XZOf).ToList(),
                     (int)paced["legsWhileDisabled"], ((JArray)paced["commandsSeen"]).Select(c => (string)c))), paced);
+            // Codex R1-F5 (S21): the identities decide: the order's own move ended at the disable and never seen again; anything held
+            // afterwards is an AI decision's; no speed override and no Flight leg left.
+            CheckWhen(pacing, "real-time combat and an order Flight paces (the game's speed overridden)",
+                "disable realtime identity: the paced order's own move ends at the disable and is not seen again, anything after is the AI's, and no speed override or Flight leg is left",
+                () =>
+                {
+                    string move = ((string)paced["moveAtDisable"] ?? "").Split(' ')[0];
+                    var seen = ((JArray)paced["commandIdsSeen"] ?? new JArray()).Select(x => (string)x).ToList();
+                    return move.StartsWith("UnitMoveTo#", StringComparison.Ordinal) && ((string)paced["moveAtDisable"]).EndsWith(" player", StringComparison.Ordinal)
+                        && (string)paced["moveAtDisableEnded"] != "running" && !seen.Any(x => x.StartsWith(move + " ", StringComparison.Ordinal) || x == move)
+                        && seen.All(x => x.Contains(" ai")) && (float)paced["speedOverrideAfter"] < 0f && (int)paced["legsWhileDisabled"] == 0;
+                }, paced);
             if (enemy != null) yield return EndCombatHere(enemy);
             turnBased.CurrentValue = turnBasedBefore;
 

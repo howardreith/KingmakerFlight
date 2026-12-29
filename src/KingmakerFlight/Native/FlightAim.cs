@@ -476,6 +476,22 @@ namespace KingmakerFlight.Native
         public static int EmptyInterruptsIgnored { get; private set; }
         public static string LastEmptyInterrupt { get; private set; }
 
+        /// <summary>Interruptions Flight handled as interruptions, per character (the lab: fresh evidence of an event).</summary>
+        private static readonly Dictionary<string, int> interruptsByUnit = new Dictionary<string, int>(StringComparer.Ordinal);
+        public static int InterruptsSeen(string unitId) => unitId != null && interruptsByUnit.TryGetValue(unitId, out int n) ? n : 0;
+        private static readonly Dictionary<string, int> emptyByUnit = new Dictionary<string, int>(StringComparer.Ordinal);
+        public static int EmptyInterruptsFor(string unitId) => unitId != null && emptyByUnit.TryGetValue(unitId, out int n) ? n : 0;
+
+        // Codex R1-F1 (S21): the character whose pending Flight work (a height order, a leg, a planned course) is on this command
+        // list, or null: only then is a predicated interruption judged at all.
+        private static UnitEntityData FlightWorkOn(UnitCommands commands)
+        {
+            foreach (var order in vertical.Values) if (IsOwnList(order.Unit, commands)) return order.Unit;
+            foreach (var leg in legs.Values) if (IsOwnList(leg.Unit, commands)) return leg.Unit;
+            foreach (var run in stagedRuns.Values) if (IsOwnList(run.Unit, commands)) return run.Unit;
+            return null;
+        }
+
         // A player's move that has not started: what the game's Stop and a cutscene's lock interrupt (a Flight order is one).
         private static UnitMoveTo unstartedProbe;
 
@@ -483,18 +499,27 @@ namespace KingmakerFlight.Native
         // Flight's order as any interruption does, unless it matched none of the character's commands and its predicate would not
         // stop a player's unstarted move: an inactive brain's tick (cmd => cmd.AiAction != null) with no AI command on the
         // character is not a Stop (Core.InterruptRule).
+        // Codex R1-F1: judged only while Flight is active and has pending work on this very list (any other list goes straight to
+        // the ordinary handling, which filters it as before); the unstarted-move test runs only when nothing matched.
         private static void CommandInterruptPredicatePrefix(UnitCommands __instance, Func<UnitCommand, bool> pred)
         {
             try
             {
-                if (__instance != null && pred != null)
+                UnitEntityData unit = FlightApi.Active && __instance != null && pred != null ? FlightWorkOn(__instance) : null;
+                if (unit != null)
                 {
                     int matched = __instance.Raw.Count(c => c != null && pred(c)) + __instance.Queue.Count(c => c != null && pred(c));
-                    unstartedProbe = unstartedProbe ?? new UnitMoveTo(Vector3.zero, 0.3f) { CreatedByPlayer = true };
-                    if (!InterruptRule.EndsFlightOrder(true, matched, pred(unstartedProbe)))
+                    bool stopsPlayers = false;
+                    if (matched == 0)
+                    {
+                        unstartedProbe = unstartedProbe ?? new UnitMoveTo(Vector3.zero, 0.3f) { CreatedByPlayer = true };
+                        stopsPlayers = pred(unstartedProbe);
+                    }
+                    if (!InterruptRule.EndsFlightOrder(true, matched, stopsPlayers))
                     {
                         EmptyInterruptsIgnored++;
-                        LastEmptyInterrupt = Time.frameCount + " matched 0";
+                        emptyByUnit[unit.UniqueId] = EmptyInterruptsFor(unit.UniqueId) + 1;
+                        LastEmptyInterrupt = Time.frameCount + " " + unit.UniqueId + " matched 0";
                         return;
                     }
                 }
@@ -506,6 +531,12 @@ namespace KingmakerFlight.Native
         // An interruption of a unit's commands (the game's Stop and Hold among them).
         private static void CommandInterruptPrefix(UnitCommands __instance)
         {
+            try
+            {
+                UnitEntityData unit = __instance == null ? null : FlightWorkOn(__instance);
+                if (unit != null) interruptsByUnit[unit.UniqueId] = InterruptsSeen(unit.UniqueId) + 1;
+            }
+            catch (Exception) { }
             BumpCommandEpoch(__instance);
             NoteCommandEvent(__instance, null, "interrupt");
             try { NoteForeign(__instance, null, "stopped"); }
