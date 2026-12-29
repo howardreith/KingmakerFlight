@@ -152,6 +152,17 @@ r2-9, r3-1 or r4-1.
 | R1-F13 cleanup | Fixed: pause, automatic use and selected ability restored only while they hold the scenario's value, with the readback recorded; Flight's activation left to the harness teardown's own undo. |
 | R1-F14 records and reproduction | Fixed: `records/` and the reproduction below. |
 
+## Codex rounds 2–3 · where the review stands
+
+Verified by the reviewer in round 3: R1-F1 (separate approach refusal log), R1-F3, R2-F1 (an affordable step runs), R2-F2
+(the 0.1 m placement limit), R2-F3 (notice suppression only while showing). Corrected after round 3 and run in `r4-1`: R1-F8
+(the invitation to click again only when the movement left covers the travel), R3-F1 (the boundary stop needs the narrow
+excess, no travel and a fresh refusal; passes on both stacks), R1-F13 (an abort restores the captured targeting only while
+it is still the scenario's). Still open as the reviewer framed them: the deeper rigor of R1-F4..F7 and F9 (binding each
+click to the native rule event, the last native aim and the first legal opportunity), R1-F2's sight and passage costs in
+the estimate, R1-F14's record reconciliation as asked, and the native scope of R1-F10..F12 listed under Remaining risk. The
+controller accepts deferring those only through an owner amendment, so this draft is parked for Howie's decision.
+
 ## Two-mode reproduction (for Howie, about ten minutes)
 
 On a disposable profile with Flight enabled and its defaults (pilot and destination controls off). One character with
