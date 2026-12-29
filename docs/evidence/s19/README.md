@@ -70,7 +70,7 @@ the standard action held, the same turn), then clicks an enemy 1.5 m beyond rang
 |---|---|---|
 | Walker, Flight disabled (control) | approached 1.63 m on the standard action's movement, no cast, standard action gone; the in-range target then got nothing | same |
 | Walker, Flight active | 1.50 m, no cast, standard gone, next nothing (as the walker) | same (judged against the walker) |
-| Flyer | 1.51 m, no cast, standard gone, next nothing; message blamed reach or sight | **no travel, no cast, standard kept**, movement unchanged; "Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.1 ft left before the standard action)."; **the in-range target then got one cast** |
+| Flyer | 1.51 m, no cast, standard gone, next nothing; message blamed reach or sight | **no travel, no cast, standard kept**, movement unchanged; "Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.1 ft left before the standard action)."; **the in-range target then got one cast**. The same on CotW (`055632Z`) and for the Fly recipient (`061650Z` FA, `060151Z` CotW) |
 
 **The change (one, smallest).** `Core/ApproachBudget` and `ReachGuard.RefuseSpentApproach`: on the acting airborne
 flyer's own turn-based turn, a player's own attack or ability that acts with the standard action and needs more travel to
@@ -90,8 +90,12 @@ unknown distances) and `CombatRulesTests` (each cell's verdict with the S17 fals
 | base-11 | `f35dc99` | `65371d46` | `044955Z` | spent shown on all three actors: the base outcome above |
 | cand-1 | `0b47c09` | `4bb9378f` | TB `050344Z`, spell `050844Z`, RT `051357Z` | flyer refused correctly; precondition 0.10 m left; message expired before read |
 | cand-2 | | `4bb9378f` | TB `052352Z` **18/18**, spell `052851Z`, RT `053409Z` **16/16** | spell: a spending click landed on a unit |
+| cand-3 | `300af9f` | `4bb9378f` | FA: TB `054313Z` **18/18**, spell `054811Z`, RT `055329Z` **16/16**; CotW: TB `055632Z` **18/18**, spell `060151Z` **19/19**, RT `060730Z` **16/16** | FA spell: a 6.06 m spending order with 6.113 m left was charged past it, the precondition not met (not shown) |
+| cand-4 | `104eb0d` | `4bb9378f` | FA: spell `061650Z` **19/19**, TB `062214Z` **18/18** | |
 
-Every run released its reservation and reported no leak; no launch failure.
+Every run released its reservation and reported no leak; no launch failure. Each scenario passes on each stack with the
+candidate DLL `4bb9378f…` (FA spell and TB on the final harness `104eb0d`; the other four on `300af9f`, whose harness
+differs only in the spending margin).
 
 ## Remaining (this checkpoint)
 
