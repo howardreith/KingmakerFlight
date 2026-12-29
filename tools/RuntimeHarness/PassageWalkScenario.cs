@@ -275,6 +275,12 @@ namespace KingmakerFlight.RuntimeHarness
         private IEnumerator PassageFight(UnitEntityData a, Vector3 start, Vector3 enemyAt, JObject row, float[] heights, bool secondTurn,
             Action<TurnController, UnitEntityData> found)
         {
+            // s20-3 (CotW 20261229T165120Z): a fight that lost the flyer's turn had not ended when the next setup began, and the
+            // flyer was not controllable there; each fight begins once the previous one is over (the wait recorded).
+            float ended = 0f;
+            for (; ended < 20f && Game.Instance.Player.IsInCombat; ended += .25f) yield return SecondsRealtime(.25f);
+            row["previousCombatWait"] = ended;
+            row["previousCombatOver"] = !Game.Instance.Player.IsInCombat;
             yield return WorldStart(a, start, "s20-passage");
             Unarmour(a, row);
             Outcome(a, "ascend", row, "takeoff");
@@ -325,6 +331,7 @@ namespace KingmakerFlight.RuntimeHarness
                 held = ReferenceEquals(CurrentTurn, turn) && turn.Unit == a;
             }
             row["turnHeld"] = held;
+            if (!held) row["turnTakenBy"] = CurrentTurn?.Unit?.CharacterName ?? "none";
             row["selected"] = new JArray(Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName).Cast<object>().ToArray());
             found(turn, enemy);
         }

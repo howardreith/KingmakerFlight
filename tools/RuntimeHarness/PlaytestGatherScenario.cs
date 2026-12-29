@@ -247,7 +247,8 @@ namespace KingmakerFlight.RuntimeHarness
                     for (float f = 0f; f <= 1f && sky; f += .1f)
                     {
                         Vector3 lane = ObstacleAnalyzer.GetNearestNode(Vector3.Lerp(p, exitPoint, f) + Vector3.right * side).clampedPosition;
-                        sky = !Physics.CheckSphere(lane + Vector3.up * 1.8f, .9f, NativeProbe.GroundMask);
+                        // s20-3 (CotW): the pine that landed the flyer is on layer 14, outside the ground mask; included here.
+                        sky = !Physics.CheckSphere(lane + Vector3.up * 1.8f, .9f, NativeProbe.GroundMask | (1 << 14));
                     }
                 if (sky) start = p;
             }
@@ -475,6 +476,8 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                 }
                 row["overtipTries"] = overtipTries;
+                // s20-3: the overtip was never under its point (s20-2 found it there): its own visibility state, read by reflection.
+                row["overtipState"] = OvertipState(overtip);
                 row["overtipScreen"] = new JArray(Math.Round(at.x, 1), Math.Round(at.y, 1));
                 row["overtipHits"] = new JArray(hits.Take(3).Select(h => h.gameObject != null ? h.gameObject.name : "null").Cast<object>().ToArray());
                 GameObject top = hits.Count > 0 ? hits[0].gameObject : null;
@@ -505,6 +508,38 @@ namespace KingmakerFlight.RuntimeHarness
             }
             yield return Seconds(.3f);
             row["commandsAfterStart"] = ExitCommands();
+        }
+
+        private static JObject OvertipState(AreaTransitionController overtip)
+        {
+            var state = new JObject { ["active"] = overtip.gameObject.activeInHierarchy };
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            try
+            {
+                for (var t = overtip.GetType(); t != null; t = t.BaseType)
+                {
+                    var field = t.GetField("m_IsVisible", any);
+                    if (field != null) state["isVisibleField"] = (bool)field.GetValue(overtip);
+                    var visible = t.GetProperty("IsVisible", any | System.Reflection.BindingFlags.DeclaredOnly);
+                    if (visible != null && state["isVisibleNow"] == null) state["isVisibleNow"] = (bool)visible.GetValue(overtip, null);
+                    var interactable = t.GetProperty("IsInteractable", any | System.Reflection.BindingFlags.DeclaredOnly);
+                    if (interactable != null && state["interactable"] == null) state["interactable"] = (bool)interactable.GetValue(overtip, null);
+                }
+                Component group = overtip.GetComponent("CanvasGroup");
+                if (group != null)
+                {
+                    state["alpha"] = Convert.ToDouble(group.GetType().GetProperty("alpha").GetValue(group, null));
+                    state["blocksRaycasts"] = (bool)group.GetType().GetProperty("blocksRaycasts").GetValue(group, null);
+                }
+                var data = overtip.MapObjectView?.Data;
+                if (data != null)
+                {
+                    state["revealed"] = (bool)data.GetType().GetProperty("IsRevealed", any).GetValue(data, null);
+                    state["fog"] = (bool)data.GetType().GetProperty("IsInFogOfWar", any).GetValue(data, null);
+                }
+            }
+            catch (Exception exception) { state["error"] = exception.GetType().Name + ": " + exception.Message; }
+            return state;
         }
 
         // Each party member's unfinished commands (the exit's transition walks), and the flyers' heights.
