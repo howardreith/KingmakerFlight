@@ -571,8 +571,29 @@ namespace KingmakerFlight.RuntimeHarness
             }
             site["activeZones"] = zoneRows;
             combatZones = active;
-            float Clearance(Vector3 p) => zones.Count == 0 ? 999f : zones.Min(z =>
-                new Vector2(Mathf.Clamp(p.x, z.Value.min.x, z.Value.max.x) - p.x, Mathf.Clamp(p.z, z.Value.min.z, z.Value.max.z) - p.z).magnitude);
+            Vector3 origin = openSpot ?? a.Position;
+            // s19 base-4: a zone's bounds can misstate where it is (the dialogue zone contained ground 9 m from the open spot,
+            // its bounds 14.5 m away), so the clearance is measured from its sampled membership: every 2 m within 180 m of
+            // the open spot, on the navmesh's ground.
+            var contained = new List<Vector2>();
+            int sampledCells = 0;
+            for (float x = -180f; x <= 180f; x += 2f)
+            {
+                for (float z = -180f; z <= 180f; z += 2f)
+                {
+                    if (x * x + z * z > 180f * 180f) continue;
+                    Vector3 p = origin + new Vector3(x, 0f, z);
+                    Pathfinding.NNInfo n = ObstacleAnalyzer.GetNearestNode(p);
+                    if (n.node != null) p.y = n.clampedPosition.y;
+                    sampledCells++;
+                    if (InsideActiveZone(p)) contained.Add(new Vector2(p.x, p.z));
+                }
+                yield return null;
+            }
+            site["membership"] = new JObject { ["cells"] = sampledCells, ["contained"] = contained.Count, ["spacing"] = 2f, ["radius"] = 180f };
+            float Clearance(Vector3 p) => contained.Count == 0 ? 999f : contained.Min(c => (c - new Vector2(p.x, p.z)).magnitude);
+            bool Footprint(OpenAreaRecord r) => r != null && r.Indoor == false && r.OrdinaryPlay && CombatRules.CombatFootprint(r.Expected, r.Samples, r.MissingGround, r.Unwalkable,
+                r.CoreSamples, r.CoreUnwalkable, r.CoreSpan, r.GroundSpan, r.MaxNeighbourStep, r.MinColumnClearance, r.HostilesNearby);
             // No point of the party's disk (6 m, every 1 m) inside or within the line buffer of any active zone, whatever its shape.
             bool DiskFree(Vector3 c)
             {
@@ -581,7 +602,6 @@ namespace KingmakerFlight.RuntimeHarness
                         if (x * x + z * z <= 36f && InsideActiveZone(c + new Vector3(x, 0f, z), CombatRules.LineBuffer)) return false;
                 return true;
             }
-            Vector3 origin = openSpot ?? a.Position;
             List<UnitEntityData> living = LivingUnits();
             List<UnitEntityData> enemies = living.Where(u => u.IsPlayersEnemy).ToList();
             List<UnitEntityData> others = living.Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList();
@@ -606,20 +626,19 @@ namespace KingmakerFlight.RuntimeHarness
                     OpenAreaRecord measured = MeasureFootprint(spot, false, enemies, others);
                     measured.OthersNearby = 0;
                     if (++measuredCount % 4 == 0) yield return null;
-                    if (!OpenAreaChecks.Qualified(measured)) continue;
+                    if (!Footprint(measured)) continue;
                     qualified++;
                     if (!DiskFree(spot)) continue;
                     bestScore = score; best = spot; bestClearance = clearance;
                 }
-            if (zones.Count > 0)
+            if (contained.Count > 0)
             {
-                Bounds nearest = zones.OrderBy(z => HorizontalDistance(z.Value.center, best)).First().Value;
-                Vector3 away = best - nearest.center;
-                away.y = 0f;
+                Vector2 nearest = contained.OrderBy(c => (c - new Vector2(best.x, best.z)).sqrMagnitude).First();
+                Vector3 away = new Vector3(best.x - nearest.x, 0f, best.z - nearest.y);
                 if (away.sqrMagnitude > .01f) combatAway = away.normalized;
             }
             site["away"] = combatAway.HasValue ? new JArray(Math.Round(combatAway.Value.x, 3), Math.Round(combatAway.Value.z, 3)) : null;
-            site["search"] = new JObject { ["radius"] = 160f, ["step"] = 5f, ["walkable"] = walkable, ["clearOfZoneBounds"] = clearOfZones, ["measured"] = measuredCount, ["qualified"] = qualified };
+            site["search"] = new JObject { ["radius"] = 160f, ["step"] = 5f, ["walkable"] = walkable, ["clearOfZones"] = clearOfZones, ["measured"] = measuredCount, ["qualified"] = qualified };
             bool found = bestScore < float.MaxValue;
             // Each zone's membership over the origin's party disk, for the record.
             var hits = new JObject();
@@ -661,14 +680,18 @@ namespace KingmakerFlight.RuntimeHarness
             OpenAreaRecord again = MeasureFootprint(best, false, LivingUnits().Where(u => u.IsPlayersEnemy).ToList(),
                 LivingUnits().Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList());
             site["disqualification"] = OpenAreaChecks.Disqualification(again);
+            again.OthersNearby = 0;
+            site["combatFootprint"] = Footprint(again);
+            site["footprint"] = new JObject { ["groundSpan"] = again.GroundSpan, ["coreSpan"] = again.CoreSpan, ["neighbourStep"] = again.MaxNeighbourStep,
+                ["unwalkable"] = again.Unwalkable, ["expected"] = again.Expected, ["column"] = again.MinColumnClearance };
             int inside = 0;
             foreach (UnitEntityData member in Game.Instance.Player.Party.Where(u => u != null && u.IsInGame))
                 foreach (ScriptZone zone in UnityEngine.Object.FindObjectsOfType<ScriptZone>())
                     try { if (zone.IsActive && zone.ContainsPosition(member.Position)) inside++; } catch (Exception) { }
             site["partyInsideZones"] = inside;
             site["flyerFromSpot"] = HorizontalDistance(a.Position, best);
-            bool clear = found && CombatRules.SiteClear(Clearance(a.Position), OpenAreaChecks.Disqualification(again) == null, inside);
-            Check("combat site: an open, level spot at least " + CombatRules.SiteClearance + " m from every active script zone of the area, the fight turned away from the nearest, no party member inside one",
+            bool clear = found && CombatRules.SiteClear(Clearance(a.Position), Footprint(again), inside);
+            Check("combat site: an open spot of gentle ground at least " + CombatRules.SiteClearance + " m from every point an active script zone of the area contains, the fight turned away from the nearest, no party member inside one",
                 clear, site);
             done(clear);
         }

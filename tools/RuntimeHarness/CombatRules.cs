@@ -10,19 +10,31 @@ namespace KingmakerFlight.RuntimeHarness
     public static class CombatRules
     {
         /// <summary>
-        /// Horizontal clearance (m) the combat site's centre keeps from every active script zone of the area. s19 base-2
-        /// (20261229T032637Z): the camp's open spot is the only qualified footprint within 160 m, 14.5 m from its dialogue zone,
-        /// so the fight is turned away from the nearest zone and every placement and spending line keeps
-        /// <see cref="LineBuffer"/> from any zone.
+        /// Horizontal clearance (m) the combat site's centre keeps from every point an active script zone contains. s19 base-4
+        /// (20261229T034134Z): the camp's dialogue zone reports bounds 2.4 m across, 14.5 m from the open spot, yet contains
+        /// ground within 9 m of it; clearance is measured from sampled membership, not bounds.
         /// </summary>
-        public const float SiteClearance = 10f;
+        public const float SiteClearance = 20f;
 
         /// <summary>Horizontal buffer (m) a placement or spending line keeps from every active script zone.</summary>
         public const float LineBuffer = 3f;
 
         /// <summary>
-        /// The combat site: an open, level footprint whose centre is at least <see cref="SiteClearance"/> from every active
-        /// script zone (a quest, conversation or cutscene trigger), with no party member inside one.
+        /// The fight's footprint (11 m radius, samples 2 m apart): ground under every sample, at most 15% not walkable, a
+        /// walkable core within 3 m of the site whose ground spans at most 0.6 m, natural terrain spanning at most 3 m with
+        /// neighbour steps of at most 1 m, 6 m of open sky over the core, and no enemy nearby before the fight is spawned. The
+        /// altitude scenarios' stricter level ground (1.5 m span, 0.3 m core) is met by one spot of the open area only, inside
+        /// the dialogue zone's reach.
+        /// </summary>
+        public static bool CombatFootprint(int expected, int samples, int missingGround, int unwalkable, int coreSamples, int coreUnwalkable,
+            float? coreSpan, float? groundSpan, float? neighbourStep, float? columnClearance, int? hostiles) =>
+            expected > 0 && samples >= expected && missingGround == 0 && unwalkable <= .15f * expected && coreSamples > 0 && coreUnwalkable == 0
+            && coreSpan.HasValue && coreSpan.Value <= .6f && groundSpan.HasValue && groundSpan.Value <= 3f && neighbourStep.HasValue && neighbourStep.Value <= 1f
+            && columnClearance.HasValue && columnClearance.Value >= 6f && hostiles == 0;
+
+        /// <summary>
+        /// The combat site: a combat footprint whose centre is at least <see cref="SiteClearance"/> from every point an active
+        /// script zone (a quest, conversation or cutscene trigger) contains, with no party member inside one.
         /// </summary>
         public static bool SiteClear(float zoneClearance, bool footprintQualified, int partyInsideZones) =>
             footprintQualified && zoneClearance >= SiteClearance && partyInsideZones == 0;

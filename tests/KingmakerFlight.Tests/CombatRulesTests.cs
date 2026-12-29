@@ -10,13 +10,27 @@ namespace KingmakerFlight.Tests
     {
         public static void TheSiteNeedsClearanceFromEveryActiveScriptZone()
         {
-            Assert.True(CombatRules.SiteClear(14.5f, true, 0), "the camp's open spot, 14.5 m from the dialogue zone, footprint qualified");
-            Assert.True(!CombatRules.SiteClear(8f, true, 0), "8 m from a zone: the fight's own travel could reach it");
+            Assert.True(CombatRules.SiteClear(24f, true, 0), "24 m from the nearest contained point, footprint qualified");
+            Assert.True(!CombatRules.SiteClear(8f, true, 0), "the camp's open spot: the dialogue zone contains ground within 9 m (base-4)");
             Assert.True(!CombatRules.SiteClear(30f, false, 0), "an unqualified footprint");
             Assert.True(!CombatRules.SiteClear(30f, true, 1), "a party member standing in a zone");
             Assert.True(CombatRules.Uninterrupted(0, 0), "no lock, no zone entry");
             Assert.True(!CombatRules.Uninterrupted(1, 0), "the cutscene lock of s17-r2b");
             Assert.True(!CombatRules.Uninterrupted(0, 1), "a zone entered during the cell");
+        }
+
+        public static void TheCombatFootprintAllowsNaturalGroundButNotObstacles()
+        {
+            Assert.True(CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .4f, 2.2f, .7f, 30f, 0), "gentle outdoor ground");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 20, 9, 0, .4f, 2.2f, .7f, 30f, 0), "a fifth not walkable");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 1, 6, 9, 0, .4f, 2.2f, .7f, 30f, 0), "ground missing under a sample");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 1, .4f, 2.2f, .7f, 30f, 0), "an unwalkable core");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .9f, 2.2f, .7f, 30f, 0), "a sloped core");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .4f, 3.4f, .7f, 30f, 0), "a hillside");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .4f, 2.2f, 1.3f, 30f, 0), "a ledge");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .4f, 2.2f, .7f, 4f, 0), "a canopy over the core");
+            Assert.True(!CombatRules.CombatFootprint(95, 95, 0, 6, 9, 0, .4f, 2.2f, .7f, 30f, 1), "an enemy nearby");
+            Assert.True(!CombatRules.CombatFootprint(95, 90, 0, 6, 9, 0, .4f, 2.2f, .7f, 30f, 0), "not fully measured");
         }
 
         public static void InRangeAndApproachCastOnceAtTheirHeight()
