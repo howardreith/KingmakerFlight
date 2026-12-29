@@ -618,6 +618,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s21-interrupt")
+            {
+                yield return InterruptCells(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s18-walk-owner")
             {
                 yield return WalkOwner(flyer, ally);
