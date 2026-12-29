@@ -100,8 +100,23 @@ namespace KingmakerFlight.RuntimeHarness
         /// then gets one cast.
         /// </summary>
         public static bool SpentRefusal(int intended, float moved, bool standardAfter, float movementBefore, float movementAfter, bool messageNew,
-            int nextIntended) =>
-            intended == 0 && moved < .1f && standardAfter && Math.Abs(movementAfter - movementBefore) < .05f && messageNew && nextIntended == 1;
+            int nextIntended, string message) =>
+            intended == 0 && moved < .1f && standardAfter && Math.Abs(movementAfter - movementBefore) < .05f && messageNew && SpecificSpentReason(message)
+            && nextIntended == 1;
+
+        /// <summary>
+        /// The spent refusal names its reason: movement, not the generic end of an approach out of reach or sight (the message
+        /// the flyer had before Sprint 19 for the same click).
+        /// </summary>
+        public static bool SpecificSpentReason(string message) => message != null && message.Contains("not enough movement left");
+
+        /// <summary>
+        /// The grounded walker with Flight active against the walker with Flight disabled on the spent turn: the same casts,
+        /// travel within half a metre, the same standard action afterwards and the same result for the in-range target.
+        /// </summary>
+        public static bool SpentGroundedMatches(int walkerIntended, float walkerMoved, bool walkerStandardAfter, int walkerNext, int intended, float moved,
+            bool standardAfter, int next) =>
+            GroundedMatches(walkerIntended, walkerMoved, intended, moved) && walkerStandardAfter == standardAfter && walkerNext == next;
 
         /// <summary>
         /// Real time with pause: the game paused during the approach for two real seconds holds the unit (under 0.05 m moved,

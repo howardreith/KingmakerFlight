@@ -1098,6 +1098,26 @@ namespace KingmakerFlight.Native
             if (playerIssued) FlightInput.ShowMessage(executor.CharacterName + ": attack refused, " + refusal + ".");
         }
 
+        /// <summary>
+        /// Sprint 19 (A2): a player's attack or ability refused before its approach because the move action could not afford
+        /// it (ReachGuard); logged with the attack refusals and told to the player once.
+        /// </summary>
+        internal static void ReportApproachRefused(UnitEntityData executor, UnitEntityData target, int commandId, string what, string refusal)
+        {
+            LastAttackRefusal = executor.CharacterName + " -> " + target.CharacterName + ": " + refusal;
+            lock (refusalLog)
+            {
+                refusalLog.AddLast(executor.UniqueId + "|" + target.UniqueId + "|" + commandId + "|1|" + refusal);
+                while (refusalLog.Count > 100) refusalLog.RemoveFirst();
+            }
+
+            RecordLine("approach refused " + executor.UniqueId + " -> " + target.UniqueId + " (" + refusal + ")");
+            FlightInput.ShowMessage(executor.CharacterName + ": " + what + " was not used: " + refusal + ".");
+        }
+
+        /// <summary>Player approaches refused because the move action could not afford them, since load (the lab).</summary>
+        public static int SpentApproachesRefused => ReachGuard.SpentApproachesRefused;
+
         /// <summary>The setter hook's report of a carrier write (any unit, any writer); see FlightController.ObserveCarrierWrite.</summary>
         internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
         {

@@ -71,13 +71,16 @@ namespace KingmakerFlight.Tests
             Assert.True(!CombatRules.SpentShown(true, 5.35f, true), "s17-r2a's walk left 5.35 m");
             Assert.True(!CombatRules.SpentShown(true, 0f, false), "the standard action gone too (a double move)");
             Assert.True(!CombatRules.SpentShown(false, 0f, true), "a stale turn object");
-            Assert.True(CombatRules.SpentRefusal(0, 0f, true, 9.14f, 9.14f, true, 1), "no move, no cast, nothing lost, a reason, then the in-range cast");
-            Assert.True(!CombatRules.SpentRefusal(0, 2.3f, true, 9.14f, 6.84f, true, 1), "the S16 flyer moved 2.3 m");
-            Assert.True(!CombatRules.SpentRefusal(0, 0f, false, 9.14f, 9.14f, true, 1), "the standard action lost");
-            Assert.True(!CombatRules.SpentRefusal(0, 0f, true, 9.14f, 0f, true, 1), "the remaining time taken without travel");
-            Assert.True(!CombatRules.SpentRefusal(0, 0f, true, .01f, .01f, false, 1), "silent");
-            Assert.True(!CombatRules.SpentRefusal(1, 0f, true, .01f, .01f, true, 1), "an illegal cast out of range");
-            Assert.True(!CombatRules.SpentRefusal(0, 0f, true, .01f, .01f, true, 0), "the in-range target then got nothing");
+            Assert.True(CombatRules.SpentRefusal(0, 0f, true, 9.14f, 9.14f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "no move, no cast, nothing lost, a reason, then the in-range cast");
+            Assert.True(!CombatRules.SpentRefusal(0, 2.3f, true, 9.14f, 6.84f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "the S16 flyer moved 2.3 m");
+            Assert.True(!CombatRules.SpentRefusal(0, 0f, false, 9.14f, 9.14f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "the standard action lost");
+            Assert.True(!CombatRules.SpentRefusal(0, 0f, true, 9.14f, 0f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "the remaining time taken without travel");
+            Assert.True(!CombatRules.SpentRefusal(0, 0f, true, .01f, .01f, false, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "silent");
+            Assert.True(!CombatRules.SpentRefusal(1, 0f, true, .01f, .01f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "an illegal cast out of range");
+            Assert.True(!CombatRules.SpentRefusal(0, 0f, true, .01f, .01f, true, 0, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "the in-range target then got nothing");
+            Assert.True(!CombatRules.SpentRefusal(0, 0f, true, 9.14f, 9.14f, true, 1, "Flight Tester: Acid Splash was not used: the approach ended out of reach or sight of the target."), "the generic approach message, not the reason");
+            Assert.True(CombatRules.SpentGroundedMatches(0, 1.63f, false, 0, 0, 1.50f, false, 0), "base-11: both walkers spend the standard on the approach, nothing cast");
+            Assert.True(!CombatRules.SpentGroundedMatches(0, 1.63f, false, 0, 0, 0f, true, 1), "Flight changed the grounded walker's outcome");
         }
 
         public static void PauseAndGroundedComparisons()

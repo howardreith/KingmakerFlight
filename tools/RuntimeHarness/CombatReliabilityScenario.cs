@@ -424,6 +424,7 @@ namespace KingmakerFlight.RuntimeHarness
             row["message"] = product.PlayerMessage;
             row["messageNew"] = !string.IsNullOrEmpty(product.PlayerMessage) && product.PlayerMessage != (string)row["messageBefore"];
             row["events"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
+            row["spentApproachesRefused"] = product.Optional("SpentApproachesRefused") is int refused ? (int?)refused : null;
             // The issued commands for the unit (frame|type#id|move target|selection|caller), and every interruption with its caller.
             string uid = a.UniqueId;
             row["issued"] = new JArray(FormationProbe.Runs.Where(r => r.Contains("|" + uid + "|")).Select(r => (object)r.Replace("|" + uid + "|", "|")).ToArray());
@@ -522,17 +523,20 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     JObject walkerSpent = Cell("walker off", "spent");
                     bool shown = spent != null && B(spent, "placed") && CombatRules.SpentShown(B(spent, "sameTurn"), F(spent, "moveActionLeft", 9f), B(spent, "standardBefore"));
-                    if (actor == "walker off")
+                    JObject walkerNext = walkerSpent?["next"] as JObject;
+                    // The walker with Flight disabled is the engine's own outcome, recorded as the control (base-11: the approach
+                    // took the standard action, nothing was cast, and the in-range target then got nothing).
+                    if (actor == "walker on")
+                        CheckWhen(shown && walkerSpent != null && CombatRules.SpentShown(B(walkerSpent, "sameTurn"), F(walkerSpent, "moveActionLeft", 9f), B(walkerSpent, "standardBefore")),
+                            "the turn's move action spent through play with the standard action kept, for this actor and the walker with Flight disabled",
+                            "combat walker on spent: with no movement left a grounded walker with Flight active does what the walker with Flight disabled does (casts, travel, standard action, the in-range target)",
+                            () => CombatRules.SpentGroundedMatches(I(walkerSpent, "intendedCasts"), F(walkerSpent, "moved", 0f), B(walkerSpent, "standardAfter"),
+                                I(walkerNext, "intendedCasts"), I(spent, "intendedCasts"), F(spent, "moved", 9f), B(spent, "standardAfter"), I(spent["next"] as JObject, "intendedCasts")), spent);
+                    else if (actor == "flyer")
                         CheckWhen(shown, "the turn's move action spent through play with the standard action kept",
-                            "combat walker off spent: a walker with no movement left neither moves nor casts on an out-of-range click and keeps its standard action; an opponent in range then gets one cast",
-                            () => I(spent, "intendedCasts") == 0 && F(spent, "moved", 9f) < .1f && B(spent, "standardAfter") && I(spent["next"] as JObject, "intendedCasts") == 1, spent);
-                    else
-                        CheckWhen(shown, "the turn's move action spent through play with the standard action kept",
-                            "combat " + actor + " spent: with no movement left an out-of-range click makes no approach, no cast and no loss and says why; an opponent in range then gets one cast",
+                            "combat flyer spent: with no movement left an out-of-range click makes no approach, no cast and no loss and says it needs movement; an opponent in range then gets one cast",
                             () => CombatRules.SpentRefusal(I(spent, "intendedCasts"), F(spent, "moved", 9f), B(spent, "standardAfter"), F(spent, "movementBefore", 9f),
-                                F(spent, "movementAfter", -9f), B(spent, "messageNew"), I(spent["next"] as JObject, "intendedCasts"))
-                                || (actor == "walker on" && walkerSpent != null && CombatRules.GroundedMatches(I(walkerSpent, "intendedCasts"), F(walkerSpent, "moved", 0f),
-                                    I(spent, "intendedCasts"), F(spent, "moved", 9f)) && I(spent["next"] as JObject, "intendedCasts") == 1), spent);
+                                F(spent, "movementAfter", -9f), B(spent, "messageNew"), I(spent["next"] as JObject, "intendedCasts"), (string)spent["message"]), spent);
                 }
             }
         }

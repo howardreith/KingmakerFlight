@@ -239,9 +239,47 @@ namespace KingmakerFlight.Native
             StalePathsCleared++;
         }
 
+        /// <summary>Player approaches refused because the move action could not afford them (see <see cref="ApproachBudget"/>).</summary>
+        public static int SpentApproachesRefused { get; private set; }
+
+        // Sprint 19 (A2): on the acting airborne flyer's own turn, a player's attack or ability that acts with the standard action
+        // and needs more travel to its approach radius than the move action has left is refused before it moves (the engine
+        // would spend the standard action on the approach and then have nothing to act with). The travel is the horizontal
+        // distance to the target less the command's approach radius, as the engine's own approach measured it (run
+        // 20261229T044955Z: 11.644 m to a 10.144 m radius, 1.51 m travelled). Real time, AI orders and grounded characters
+        // are left to the engine.
+        private static bool RefuseSpentApproach(UnitCommand cmd)
+        {
+            if (!(cmd is UnitUseAbility) && !(cmd is UnitAttack)) return false;
+            if (cmd.IsStarted || cmd.IsFinished || !cmd.ShouldUnitApproach || cmd.AiAction != null) return false;
+            if (cmd.Type != UnitCommand.CommandType.Standard) return false;
+            UnitEntityData executor = cmd.Executor;
+            UnitEntityData target = cmd.TargetUnit;
+            if (executor == null || target == null || !executor.IsDirectlyControllable || !FlightApi.IsHeldAirborne(executor)) return false;
+            if (!TurnBased.Controllers.CombatController.IsInTurnBasedCombat()) return false;
+            if (Kingmaker.Game.Instance.TurnBasedCombatController?.CurrentTurn?.Unit != executor) return false;
+            // The character's own standard order (the engine ticks approaches from its unit controller, never inside a click
+            // prediction's temporary list).
+            if (!ReferenceEquals(executor.Commands.Standard, cmd)) return false;
+            float travel = new Vector2(target.Position.x - executor.Position.x, target.Position.z - executor.Position.z).magnitude - cmd.ApproachRadius;
+            float moveLeft = executor.IsMoveActionRestricted() ? 0f : Math.Max(0f, 3f - executor.CombatState.Cooldown.MoveAction) * executor.CurrentSpeedMps;
+            string refusal = ApproachBudget.Refusal(travel, moveLeft, executor.HasStandardAction(), true);
+            if (refusal == null) return false;
+            SpentApproachesRefused++;
+            string what = cmd is UnitUseAbility use ? use.Spell?.Blueprint?.Name ?? "the ability" : "the attack";
+            FlightApi.ReportApproachRefused(executor, target, RuntimeHelpers.GetHashCode(cmd), what, refusal);
+            cmd.Interrupt();
+            return true;
+        }
+
         private static bool Prefix(UnitCommand __instance)
         {
             try { FreshApproachPath(__instance); }
+            catch (Exception) { }
+            try
+            {
+                if (RefuseSpentApproach(__instance)) return false;
+            }
             catch (Exception) { }
             try
             {
