@@ -268,6 +268,12 @@ namespace KingmakerFlight.RuntimeHarness
             yield return CombatPlace(a, melee, 1.2f, right, low);
             yield return CombatCell(a, melee, fight.Counter, fight.Swings, low);
 
+            // 1b · Codex R1-F12 (engagement): on the next turn at 0.5 m, a ground order 4 m away out of the melee kobold's reach.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var aooLow = new JObject();
+            cells["opportunity low"] = aooLow;
+            yield return OpportunityCell(a, melee, right, attacks, aooLow);
+
             // 2 · Climb to 5 m (test setup through Flight's own altitude command, paid from movement); next turn the same click.
             yield return CellsNextTurn(a, turn, t => turn = t);
             cells["climb"] = product.TrySetAltitude(a, 5f);
@@ -277,6 +283,12 @@ namespace KingmakerFlight.RuntimeHarness
             cells["high"] = high;
             yield return CombatPlace(a, melee, 1.2f, right, high);
             yield return CombatCell(a, melee, fight.Counter, fight.Swings, high);
+
+            // 2b · At 5 m, on the next turn, the same order out of the kobold's (horizontal) reach.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var aooHigh = new JObject();
+            cells["opportunity high"] = aooHigh;
+            yield return OpportunityCell(a, melee, right, attacks, aooHigh);
 
             // 3 · The enemies' own AI for a round with the flyer at 5 m and the ally on the ground.
             melee.IsBrainActive = true;
@@ -317,6 +329,11 @@ namespace KingmakerFlight.RuntimeHarness
             cells["afterLanding"] = landed;
             yield return CombatPlace(a, melee, 1.2f, right, landed);
             yield return CombatCell(a, melee, fight.Counter, fight.Swings, landed);
+            // 6 · The control: the landed character (Flight active, grounded), next turn, the same order out of reach.
+            yield return CellsNextTurn(a, turn, t => turn = t);
+            var aooGround = new JObject();
+            cells["opportunity ground"] = aooGround;
+            yield return OpportunityCell(a, melee, right, attacks, aooGround);
             LandIfHeld(b);
 
             HeightVerdicts(cells, a, b);
@@ -340,6 +357,24 @@ namespace KingmakerFlight.RuntimeHarness
         {
             Kingmaker.PubSubSystem.EventBus.Subscribe(attacks);
             scenarioCleanups.Add(new KeyValuePair<string, Action>("height attacks", () => Kingmaker.PubSubSystem.EventBus.Unsubscribe(attacks)));
+        }
+
+        // The engagement comparison: the melee kobold placed beside the unit (1.2 m), then a player's ground order 4 m straight away
+        // from it; every attack roll the kobold makes on the unit during the move is recorded (the game's attack of opportunity).
+        private IEnumerator OpportunityCell(UnitEntityData a, UnitEntityData melee, Vector3 right, AttackRollLog attacks, JObject row)
+        {
+            row["height"] = product.OwnedAltitude(a);
+            row["ownTurn"] = CurrentTurn?.Unit == a;
+            yield return CombatPlace(a, melee, 1.2f, right, row);
+            if ((bool?)row["placed"] != true) yield break;
+            Vector3 away = a.Position - melee.Position;
+            away.y = 0f;
+            int before = attacks.Rows.Count;
+            yield return CombatGroundOrder(a, away, 4f, row, "leave");
+            yield return Seconds(1f);
+            string prefix = melee.CharacterName + "->" + a.CharacterName;
+            row["attacksOnUnit"] = new JArray(attacks.Rows.Skip(before).Where(r => r.StartsWith(prefix, StringComparison.Ordinal)).Cast<object>().ToArray());
+            row["heightAfter"] = product.OwnedAltitude(a);
         }
 
         // One round of the enemies' turns under their own AI: the party's turns are ended, each enemy turn is watched until the
@@ -415,6 +450,14 @@ namespace KingmakerFlight.RuntimeHarness
                 "both enemies' turns (melee and ranged) under their own AI with the whole party at 5 m",
                 "height party airborne: with the whole party at 5 m every enemy turn under its own AI ends by itself within 25 s",
                 () => r2.Where(t => t["unit"] != null).All(t => (bool?)t["endedByItself"] == true), new JObject { ["turns"] = r2 });
+            JObject aooGround = cells["opportunity ground"] as JObject, aooLow = cells["opportunity low"] as JObject, aooHigh = cells["opportunity high"] as JObject;
+            int Rolls(JObject c) => (c?["attacksOnUnit"] as JArray)?.Count ?? -1;
+            bool Left(JObject c) => c != null && B(c, "placed") && CombatRules.OrderCarried(F(c["leave"], "asked", 0f), F(c["leave"], "travelled", 0f));
+            CheckWhen(Left(aooGround) && Rolls(aooGround) >= 1 && Left(aooLow) && Left(aooHigh) && Math.Abs(F(aooLow, "height", -1f) - .5f) < .02f
+                    && Math.Abs(F(aooHigh, "height", -1f) - 5f) < .05f,
+                "the grounded control leaving the melee kobold's reach drew the game's attack of opportunity, and the flyer left it at 0.5 m and at 5 m",
+                "height opportunity: leaving a melee enemy's reach at 0.5 m draws its attack of opportunity as on the ground, and at 5 m it draws none",
+                () => Rolls(aooLow) >= 1 && Rolls(aooHigh) == 0, new JObject { ["ground"] = aooGround, ["low"] = aooLow, ["high"] = aooHigh });
             CheckWhen(landed != null && B(cells, "landed") && B(landed, "placed"), "the flyer landed on its own turn",
                 "height landing: after a landing on its own turn the flyer's weapon attacks the melee enemy beside it on the next",
                 () => I(landed, "attacks") >= 1, landed);

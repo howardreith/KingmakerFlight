@@ -118,11 +118,12 @@ namespace KingmakerFlight.RuntimeHarness
                 row["targetAt"] = new JArray(Math.Round(p.x, 2), Math.Round(p.z, 2));
                 yield break;
             }
-            foreach (float d in new[] { range - 1.5f, range - 3f, 6f, 4f })
+            // r2-8: none found at 12 bearings and 4 distances on the site; 24 bearings and 5 distances.
+            foreach (float d in new[] { range - .5f, range - 1.5f, range - 3f, 6f, 4f })
             {
-                for (int k = 0; k < 12; k++)
+                for (int k = 0; k < 24; k++)
                 {
-                    Vector3 p = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + Quaternion.Euler(0f, k * 30f, 0f) * right * d).clampedPosition;
+                    Vector3 p = ObstacleAnalyzer.GetNearestNode(GroundOf(a) + Quaternion.Euler(0f, k * 15f, 0f) * right * d).clampedPosition;
                     if (Math.Abs(HorizontalDistance(p, GroundOf(a)) - d) > .4f || InsideActiveZone(p, CombatRules.LineBuffer)) continue;
                     target.Position = p;
                     yield return null;
@@ -130,12 +131,12 @@ namespace KingmakerFlight.RuntimeHarness
                     Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((a.Position + p) * .5f);
                     yield return Seconds(.4f);
                     bool seen = UnitUnderPointer(target, out Vector2 _, null);
-                    tries.Add(new JArray(k * 30, d, seen));
+                    tries.Add(new JArray(k * 15, d, seen));
                     if (!seen) continue;
-                    combatBearings["obstructed"] = k * 30;
+                    combatBearings["obstructed"] = k * 15;
                     combatObstructedDistance = d;
                     row["placed"] = true;
-                    row["bearing"] = k * 30;
+                    row["bearing"] = k * 15;
                     row["placedFor"] = d;
                     row["placedSight"] = false;
                     row["targetAt"] = new JArray(Math.Round(p.x, 2), Math.Round(p.z, 2));
