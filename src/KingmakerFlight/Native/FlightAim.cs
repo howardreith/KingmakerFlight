@@ -34,6 +34,8 @@ namespace KingmakerFlight.Native
         private static readonly MethodInfo tickPrefix = typeof(FlightAim).GetMethod(nameof(PointerTickPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo runPrefix = typeof(FlightAim).GetMethod(nameof(CommandRunPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo interruptPrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+        // Sprint 21 (C3): the predicated InterruptAll(Func<UnitCommand, bool>) has its own prefix, which sees the predicate.
+        private static readonly MethodInfo interruptPredicatePrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPredicatePrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo groundClickPostfix = typeof(FlightAim).GetMethod(nameof(GroundClickPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo edgeScrollPostfix = typeof(FlightAim).GetMethod(nameof(EdgeScrollPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
@@ -60,7 +62,8 @@ namespace KingmakerFlight.Native
             if (groundDrag != null) yield return new KeyValuePair<MethodInfo, MethodInfo>(groundDrag,
                 typeof(FlightAim).GetMethod(nameof(GroundDragPrefix), BindingFlags.NonPublic | BindingFlags.Static));
             foreach (MethodInfo run in commandRuns) yield return new KeyValuePair<MethodInfo, MethodInfo>(run, runPrefix);
-            foreach (MethodInfo interrupt in commandInterrupts) yield return new KeyValuePair<MethodInfo, MethodInfo>(interrupt, interruptPrefix);
+            foreach (MethodInfo interrupt in commandInterrupts)
+                yield return new KeyValuePair<MethodInfo, MethodInfo>(interrupt, Predicated(interrupt) ? interruptPredicatePrefix : interruptPrefix);
         }
 
         public static bool Ready => lifecycle.Ready;
@@ -461,6 +464,43 @@ namespace KingmakerFlight.Native
                     || ApproachBudget.Refusal(Math.Max(0f, travel), Math.Max(0f, 3f - w.Unit.CombatState.Cooldown.MoveAction) * w.Unit.CurrentSpeedMps, true, true) == null;
                 FlightInput.ShowMessage(ApproachOutcome.Message(w.Unit.CharacterName, w.What, inRange, inSight, w.Unit.HasStandardAction(), affordable));
             }
+        }
+
+        private static bool Predicated(MethodInfo interrupt)
+        {
+            ParameterInfo[] parameters = interrupt.GetParameters();
+            return parameters.Length == 1 && parameters[0].ParameterType == typeof(Func<UnitCommand, bool>);
+        }
+
+        /// <summary>Predicated interruptions that matched none of the character's commands and would not stop a player's unstarted move (the lab).</summary>
+        public static int EmptyInterruptsIgnored { get; private set; }
+        public static string LastEmptyInterrupt { get; private set; }
+
+        // A player's move that has not started: what the game's Stop and a cutscene's lock interrupt (a Flight order is one).
+        private static UnitMoveTo unstartedProbe;
+
+        // Sprint 21 (C3): a predicated interruption (the game's Stop, an inactive brain's tick, a cutscene's lock, polymorph) ends
+        // Flight's order as any interruption does, unless it matched none of the character's commands and its predicate would not
+        // stop a player's unstarted move: an inactive brain's tick (cmd => cmd.AiAction != null) with no AI command on the
+        // character is not a Stop (Core.InterruptRule).
+        private static void CommandInterruptPredicatePrefix(UnitCommands __instance, Func<UnitCommand, bool> pred)
+        {
+            try
+            {
+                if (__instance != null && pred != null)
+                {
+                    int matched = __instance.Raw.Count(c => c != null && pred(c)) + __instance.Queue.Count(c => c != null && pred(c));
+                    unstartedProbe = unstartedProbe ?? new UnitMoveTo(Vector3.zero, 0.3f) { CreatedByPlayer = true };
+                    if (!InterruptRule.EndsFlightOrder(true, matched, pred(unstartedProbe)))
+                    {
+                        EmptyInterruptsIgnored++;
+                        LastEmptyInterrupt = Time.frameCount + " matched 0";
+                        return;
+                    }
+                }
+            }
+            catch (Exception) { }
+            CommandInterruptPrefix(__instance);
         }
 
         // An interruption of a unit's commands (the game's Stop and Hold among them).

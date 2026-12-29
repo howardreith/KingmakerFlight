@@ -484,6 +484,9 @@ namespace KingmakerFlight.Native
         public static int NativePassageLandings => FlightAim.NativePassageLandings;
 
         public static string LastNativePassage => FlightAim.LastNativePassage;
+        /// <summary>Sprint 21 (C3): predicated interruptions that matched nothing and would not stop a player's move (the lab).</summary>
+        public static int EmptyInterruptsIgnored => FlightAim.EmptyInterruptsIgnored;
+        public static string LastEmptyInterrupt => FlightAim.LastEmptyInterrupt;
         public static string HeldPassagesNow => FlightAim.HeldPassagesNow;
 
         /// <summary>How the latest height change that did not arrive ended, and what stopped it (the lab).</summary>
