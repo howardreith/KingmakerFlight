@@ -174,6 +174,14 @@ namespace KingmakerFlight.Tests
             Assert.True(!CombatRules.DirectOrderExplained(.5f, 1.5f, 4.6f, 4.6f, true), "climbed free of charge");
         }
 
+        public static void TheBoundaryStopNamesMovement()
+        {
+            Assert.True(CombatRules.BoundaryReason("A: Acid Splash was not used: not enough movement left to reach range and still act (needs 1 ft, 0.8 ft left before the standard action)."), "r2-4's mid-approach stop");
+            Assert.True(CombatRules.BoundaryReason("A: Acid Splash was not used: the move action ran out 0.1 ft short of range (going on would take the standard action)."), "the stop at the end");
+            Assert.True(!CombatRules.BoundaryReason("A: Acid Splash was not used: the target was out of range when the approach ended."), "the generic approach message");
+            Assert.True(!CombatRules.BoundaryReason(null), "silent");
+        }
+
         public static void PauseAndGroundedComparisons()
         {
             Assert.True(CombatRules.PauseHeld(true, .01f, 1), "held through the pause, then one cast");

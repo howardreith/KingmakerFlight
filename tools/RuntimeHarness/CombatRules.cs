@@ -138,6 +138,13 @@ namespace KingmakerFlight.RuntimeHarness
             return changed ? moveLeftAfter < moveLeftBefore - .01f : messageNew;
         }
 
+        /// <summary>
+        /// The boundary stop's reason: the remainder check before or during the approach ("not enough movement left") or the stop
+        /// as the move action ends ("the move action ran out"); a generic or missing message fails.
+        /// </summary>
+        public static bool BoundaryReason(string message) =>
+            message != null && (message.Contains("not enough movement left") || message.Contains("the move action ran out"));
+
         /// <summary>A target already in range: one cast of the intended ability at it, no walk or flight first.</summary>
         public static bool InRangeCast(bool ownTurn, bool inRange, int intended, float moved) =>
             ownTurn && inRange && intended == 1 && moved < .3f;

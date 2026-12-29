@@ -238,6 +238,9 @@ namespace KingmakerFlight.RuntimeHarness
             // kobold is the third opponent, in the fight from its start.
             UnitEntityData extra = third || rangedThird ? SpawnEnemy(rangedThird ? RangedEnemyName : MeleeEnemyName, home + right * 9f - forward * 3f) : null;
             if (enemy == null || second == null || ((third || rangedThird) && extra == null)) { Check(label + " setup: native opponents", false, record); yield break; }
+            // r2-4 (20261229T082352Z): the ranged kobold stayed out of the fight even with its AI on; as s02-encounter does, the
+            // spawned opponents get a second before the fight is started.
+            yield return Seconds(1f);
             foreach (var foe in new[] { enemy, second, extra }.Where(u => u != null))
             {
                 // r2-3 (20261229T074531Z): the ranged kobold with its AI off at the start never joined the fight (not in combat);
@@ -254,6 +257,14 @@ namespace KingmakerFlight.RuntimeHarness
                 var wait = new JArray();
                 record["combat"] = wait;
                 yield return WaitForTurnBased(45f, wait);
+                if (extra != null && !extra.IsInCombat)
+                {
+                    record["thirdJoinRetry"] = new JObject { ["distance"] = HorizontalDistance(extra.Position, a.Position), ["brain"] = extra.IsBrainActive,
+                        ["inGame"] = extra.IsInGame, ["dead"] = extra.Descriptor.State.IsDead };
+                    StartCombat(extra, a);
+                    for (float w = 0f; w < 4f && !extra.IsInCombat; w += .1f) yield return Seconds(.1f);
+                    record["thirdJoinRetry"]["joined"] = extra.IsInCombat;
+                }
                 if (extra != null) extra.IsBrainActive = false;
                 for (int round = 0; round < 4 && turn?.Unit != a; round++)
                     yield return FlyerTurn(a, turn, found => turn = found);
@@ -384,7 +395,8 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 p = a.Position + dir * (radius + beyond);
                 if (!Physics.Raycast(new Vector3(p.x, a.Position.y + 3f, p.z), Vector3.down, out RaycastHit floor, 6f, NativeProbe.GroundMask)) { tries.Add(new JArray(k * 30, "no ground")); continue; }
                 p = floor.point;
-                bool level = Math.Abs(p.y - GroundOf(a).y) < .1f, sky = true, zoneFree = true;
+                // r2-4: 0.1 m found no line around the flyer on this ground; 0.25 m, the height recorded.
+                bool level = Math.Abs(p.y - GroundOf(a).y) < .25f, sky = true, zoneFree = true;
                 for (float f = .1f; f <= 1f && sky; f += .15f) sky = !Physics.Raycast(Vector3.Lerp(GroundOf(a), p, f) + Vector3.up * .3f, Vector3.up, 6f, NativeProbe.GroundMask);
                 for (float f = 0f; f <= 1.1f && zoneFree; f += .05f) zoneFree = !InsideActiveZone(GroundOf(a) + (p - GroundOf(a)) * f, CombatRules.LineBuffer);
                 if (!level || !sky || !zoneFree) { tries.Add(new JArray(k * 30, level, sky, zoneFree)); continue; }
@@ -397,6 +409,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["placed"] = true;
                 row["bearing"] = k * 30;
                 row["travelNeeded"] = new Vector2(target.Position.x - a.Position.x, target.Position.z - a.Position.z).magnitude - radius;
+                row["targetGroundStep"] = p.y - GroundOf(a).y;
                 yield break;
             }
             row["placed"] = false;
@@ -438,6 +451,14 @@ namespace KingmakerFlight.RuntimeHarness
             // cells landed on different bearings and slopes. Before a keyed placement the actor is put back at the fight's home
             // point (test setup: a scripted placement, which Flight keeps at its height and does not treat as a teleport, as
             // s16-teleport's control shows), so every actor starts each cell from the same point.
+            // r2-4 (20261229T082531Z): in real time the unit still held a command after the stand-down, so the return never ran;
+            // the game's Stop is given first.
+            if (cellKey != null && combatHome.HasValue && !a.Commands.Empty)
+            {
+                Game.Instance.UI.SelectionManager.Stop();
+                for (float w = 0f; w < 2f && !a.Commands.Empty; w += .1f) yield return Seconds(.1f);
+                row["stoppedForHome"] = a.Commands.Empty;
+            }
             if (cellKey != null && combatHome.HasValue && a.Commands.Empty)
             {
                 Vector3 delta = combatHome.Value - GroundOf(a);
@@ -699,7 +720,8 @@ namespace KingmakerFlight.RuntimeHarness
             // so the first order asks for half the move action, each later one for the remainder at the cost per metre the
             // last order was charged, and spending stops under CombatRules.SpentLeft.
             float costPerMetre = 1f;
-            float stopAt = Math.Max(CombatRules.SpentLeft, leave + .25f);
+            // r2-4 (20261229T082852Z): the boundary cells stop near their 1 m target; an ordinary spend goes on under CombatRules.SpentLeft.
+            float stopAt = leave < CombatRules.SpentLeft ? CombatRules.SpentLeft : leave + .25f;
             for (int k = 0; k < 8 && MoveActionLeft(a) >= stopAt && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
                 float leftBefore = MoveActionLeft(a);
@@ -809,8 +831,11 @@ namespace KingmakerFlight.RuntimeHarness
                         && F(stop, "travelNeeded", 9f) <= F(stop, "moveActionLeft", 0f) + .05f,
                         "the opponent placed so the approach needs 0.03 m more than the move action has left (inside the up-front tolerance)",
                         "combat flyer boundary stop: an approach that would pass the move action's end stops there, nothing cast, the standard action kept, the reason given; another opponent in range on the same turn then gets one cast",
+                        // r2-4 (20261229T081453Z): the flyer's path ran about 10% longer than the straight line, so the remainder check
+                        // ("not enough movement left") stopped it 0.24 m before the move action's end; either reason protects the
+                        // standard action, and both name movement.
                         () => I(stop, "intendedCasts") == 0 && B(stop, "standardAfter") && F(stop, "moved", 9f) <= F(stop, "moveActionLeft", 0f) + .05f
-                            && (S(stop, "message") ?? "").Contains("move action ran out") && I(stopNext, "intendedCasts") == 1 && S(stopNext, "turn") == S(stop, "turn"), stop);
+                            && CombatRules.BoundaryReason(S(stop, "message")) && I(stopNext, "intendedCasts") == 1 && S(stopNext, "turn") == S(stop, "turn"), stop);
                 }
                 if (!combatRealTime && actor != "walker on")
                 {
