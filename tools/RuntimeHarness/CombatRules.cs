@@ -87,12 +87,19 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool MovingShown(bool ownTurn, float? movedAtShift) => ownTurn && movedAtShift.HasValue && movedAtShift.Value >= .3f;
 
         /// <summary>
-        /// The spent cell was reached: the turn's move action spent through play (under 0.1 m of it left; any further travel
+        /// The spent cell was reached: the turn's move action spent through play (under <see cref="SpentLeft"/> of it left; any further travel
         /// would take the standard action, as the game's own two-move rule counts it), the standard action still held, on the
         /// same turn the click is made in.
         /// </summary>
         public static bool SpentShown(bool sameTurn, float moveActionLeft, bool standardBefore) =>
-            sameTurn && moveActionLeft < .1f && standardBefore;
+            sameTurn && moveActionLeft < SpentLeft && standardBefore;
+
+        /// <summary>
+        /// The move action's travel (m) under which it counts as spent: a flyer's order under 0.2 m does not move it (cand-1,
+        /// 20261229T050344Z: four such orders left the Wings flyer 0.10 m), and the spent cell's target is 1.5 m beyond
+        /// range, an approach no remainder under this affords.
+        /// </summary>
+        public const float SpentLeft = .2f;
 
         /// <summary>
         /// The spent cell: an out-of-range click makes no approach (under 0.1 m), no cast and no resource loss (the standard

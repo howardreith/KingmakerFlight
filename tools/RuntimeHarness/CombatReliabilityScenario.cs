@@ -404,9 +404,17 @@ namespace KingmakerFlight.RuntimeHarness
                         Game.Instance.IsPaused = false;
                     }
                 }
+                // cand-1 (20261229T050344Z): Flight's message shows for a few seconds; the first new one is caught as it appears.
+                string shown = product.PlayerMessage;
+                if (row["messageSeen"] == null && !string.IsNullOrEmpty(shown) && shown != (string)row["messageBefore"]) row["messageSeen"] = shown;
                 if (a.Commands.Empty && Time.realtimeSinceStartup > begun + 3f) break;
             }
-            yield return Seconds(1.5f);
+            for (float w = 0f; w < 1.5f; w += .1f)
+            {
+                yield return Seconds(.1f);
+                string late = product.PlayerMessage;
+                if (row["messageSeen"] == null && !string.IsNullOrEmpty(late) && late != (string)row["messageBefore"]) row["messageSeen"] = late;
+            }
             row["casts"] = counter.Casts - casts;
             row["intendedCasts"] = counter.Intended - intended;
             row["castAttempts"] = counter.Attempts - attempts;
@@ -421,8 +429,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["sightAfter"] = a.HasLOS(target);
             row["heightAfter"] = product.OwnedAltitude(a);
             row["commandsEnd"] = CommandsOf(a);
-            row["message"] = product.PlayerMessage;
-            row["messageNew"] = !string.IsNullOrEmpty(product.PlayerMessage) && product.PlayerMessage != (string)row["messageBefore"];
+            row["message"] = (string)row["messageSeen"] ?? product.PlayerMessage;
+            row["messageNew"] = row["messageSeen"] != null;
             row["events"] = new JArray(((string[])product.Optional("CommandEvents") ?? new string[0]).Cast<object>().ToArray());
             row["spentApproachesRefused"] = product.Optional("SpentApproachesRefused") is int refused ? (int?)refused : null;
             // The issued commands for the unit (frame|type#id|move target|selection|caller), and every interruption with its caller.
@@ -446,9 +454,15 @@ namespace KingmakerFlight.RuntimeHarness
             row["moveActionLeftBeforeSpend"] = MoveActionLeft(a);
             // s19 base-9 (20261229T042034Z): the game's turn-based ground click does not stop at the move action (a 30 m order
             // walked 11.87 m and took the standard action), so each order asks for the move action's travel left less 3 cm.
-            for (int k = 0; k < 5 && MoveActionLeft(a) > .1f && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
+            // cand-1 (20261229T050844Z): a Fly-spell flyer's 12.16 m order took its whole move action and the standard action
+            // (charged more than the distance flown), and orders under 0.2 m do not move a flyer (the Wings flyer kept 0.10 m);
+            // so the first order asks for half the move action, each later one for the remainder at the cost per metre the
+            // last order was charged, and spending stops under CombatRules.SpentLeft.
+            float costPerMetre = 1f;
+            for (int k = 0; k < 6 && MoveActionLeft(a) >= CombatRules.SpentLeft && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
-                float reach = Math.Max(.2f, MoveActionLeft(a) - .03f);
+                float leftBefore = MoveActionLeft(a);
+                float reach = k == 0 ? leftBefore * .5f : Math.Max(.2f, (leftBefore - .05f) / costPerMetre);
                 Vector3 dir = -(Quaternion.Euler(0f, k * 90f, 0f) * right);
                 bool zoneFree = true;
                 for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
@@ -472,6 +486,7 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return Seconds(.1f);
                 yield return Seconds(.5f);
                 float moved = (a.Position - from).To2D().magnitude;
+                if (moved > .3f) costPerMetre = Math.Max(1f, (leftBefore - MoveActionLeft(a)) / moved);
                 orders.Add(new JArray(k * 90, Math.Round(reach, 2), Math.Round(moved, 2), Math.Round(MoveActionLeft(a), 3), a.HasStandardAction(), product.PlayerMessage,
                     (string)order["hovered"]?["handler"] ?? ((bool?)order["offScreen"] == true ? "off screen" : null)));
             }

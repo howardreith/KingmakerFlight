@@ -71,6 +71,8 @@ namespace KingmakerFlight.Tests
             Assert.True(!CombatRules.SpentShown(true, 5.35f, true), "s17-r2a's walk left 5.35 m");
             Assert.True(!CombatRules.SpentShown(true, 0f, false), "the standard action gone too (a double move)");
             Assert.True(!CombatRules.SpentShown(false, 0f, true), "a stale turn object");
+            Assert.True(CombatRules.SpentShown(true, .1003f, true), "cand-1: the Wings flyer's 0.10 m that orders under 0.2 m do not move");
+            Assert.True(!CombatRules.SpentShown(true, .25f, true), "a quarter metre left");
             Assert.True(CombatRules.SpentRefusal(0, 0f, true, 9.14f, 9.14f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "no move, no cast, nothing lost, a reason, then the in-range cast");
             Assert.True(!CombatRules.SpentRefusal(0, 2.3f, true, 9.14f, 6.84f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "the S16 flyer moved 2.3 m");
             Assert.True(!CombatRules.SpentRefusal(0, 0f, false, 9.14f, 9.14f, true, 1, "Flight Tester: Acid Splash was not used: not enough movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)."), "the standard action lost");
