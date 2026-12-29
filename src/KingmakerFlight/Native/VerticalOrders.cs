@@ -26,6 +26,9 @@ namespace KingmakerFlight.Native
             internal int StoppingTicks;
             internal Vector2 StopHeading;
             internal float Followed;
+
+            // Sprint 20 (B3): a descent the exit gather started under the game's walk to the exit follows that walk.
+            internal bool FollowsWalk;
         }
 
         /// <summary>Stopping steps of interrupted walks followed by height changes since load (the lab).</summary>
@@ -42,6 +45,8 @@ namespace KingmakerFlight.Native
         // Set while a descent or landing for a low passage is started under one of the game's own moves (NativePassage):
         // that move is held, never replaced, and goes on once the height is made.
         private static int keepingWalk;
+        // Set while the exit gather starts a descent under the game's walk to the exit, which keeps moving the flyer.
+        private static int followingWalk;
         /// <summary>
         /// The unit's current flight order (a course or a height change), or null: a climb confirmed by key is bound to the
         /// order it was offered over (Sprint 18, A3).
@@ -107,6 +112,7 @@ namespace KingmakerFlight.Native
             vertical[id] = new RiseOrDescent
             {
                 Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount, StoppingTicks = stoppedWalk ? StoppingStep.Ticks : 0, StopHeading = stopHeading,
+                FollowsWalk = keepWalk && followingWalk > 0,
             };
             return new ControlResult(quote.Action, null, quote.From, quote.From, 0f, quote.Mode, pending: true);
         }
@@ -191,7 +197,8 @@ namespace KingmakerFlight.Native
                 if (order.StoppingTicks > 0) order.StoppingTicks--;
                 bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
-                    || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;
+                    || VerticalAnchor.MovedAway(order.FollowsWalk, (unit.Position - order.Anchor).To2D().magnitude);
+                if (order.FollowsWalk) order.Anchor = unit.Position;
                 if (interrupted && order.StopCause == null)
                     order.StopCause = !FlightInput.InOrdinaryPlay() ? "not ordinary play: " + Game.Instance?.CurrentMode
                         : FlightInput.CurrentCombatMode() != motion.Quote.Mode ? "combat mode " + FlightInput.CurrentCombatMode() + ", quoted " + motion.Quote.Mode

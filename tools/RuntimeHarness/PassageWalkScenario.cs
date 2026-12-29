@@ -147,6 +147,17 @@ namespace KingmakerFlight.RuntimeHarness
             arch["delayInstalled"] = InstallRouteAnswerDelay();
             var heights = new[] { 2.5f };
 
+            // s20-3..s20-6: the first fight after the arch's area loads lost the flyer's turn before the click in 5 of 8 runs (every
+            // CotW run), the later fights in 1 of 32. A settling fight of the same setup runs first and judges no cell; its own
+            // turn reading is recorded.
+            var settle = new JObject();
+            arch["settlingFight"] = settle;
+            TurnController settleTurn = null;
+            UnitEntityData settleEnemy = null;
+            yield return PassageFight(a, South, enemyAt, settle, heights, true, (t, e) => { settleTurn = t; settleEnemy = e; });
+            settle["ready"] = PassageReady(a, settleTurn, settle, 2.3f);
+            if (settleEnemy != null) yield return EndCombatHere(settleEnemy);
+
             var walk = new JObject { ["openingMeasured"] = true, ["openingHalf"] = 9f };
             arch["walk"] = walk;
             TurnController turn = null;

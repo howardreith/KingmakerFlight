@@ -353,13 +353,17 @@ namespace KingmakerFlight.RuntimeHarness
             cancelled["exitAsked"] = ((int?)product.Optional("ExitChecks") ?? 0) - openChecks;
             cancelled["during"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["walkingDuring"] = new JArray(party.Select(u => u == null ? "none" : string.Join(",", u.Commands.Raw.Where(c => c != null && !c.IsFinished).Select(c => c.GetType().Name).ToArray())).Cast<object>().ToArray());
+            int cancelPassages = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0);
             Game.Instance.UI.SelectionManager.SelectAll();
             ClickGroundHandler.MoveSelectedUnitsToPoint(ObstacleAnalyzer.GetNearestNode(a.Position - toward.normalized * 4f).clampedPosition, true);
             yield return Seconds(4f);
+            cancelled["passageHolds"] = ((int?)product.Optional("NativePassageDescents") ?? 0) + ((int?)product.Optional("NativePassageLandings") ?? 0) - cancelPassages;
             cancelled["after"] = new JArray(product.OwnedAltitude(a), product.OwnedAltitude(b));
             cancelled["sameArea"] = ReferenceEquals(Game.Instance.CurrentlyLoadedArea, area);
             bool openStillAloft = product.OwnedAltitude(a).HasValue && product.OwnedAltitude(b).HasValue;
-            CheckWhen((string)cancelled["exitClick"] == "player", "the exit clicked through the game's own pointer (R2-F8)",
+            // s20-6 (CotW): as for the ordinary move, a low-passage hold during the cancelling move (the pine) leaves it not shown.
+            CheckWhen((string)cancelled["exitClick"] == "player" && (int)cancelled["passageHolds"] == 0,
+                "the exit clicked through the game's own pointer (R2-F8; s20: on its overtip), the cancelling move clear of obstacles (no low-passage hold)",
                 "gather cancelled: an exit cancelled by a new move while converging transitions nothing and leaves both flyers airborne",
                 () => (int)cancelled["exitAsked"] >= 1 && (bool)cancelled["sameArea"] && openStillAloft, cancelled);
 

@@ -254,6 +254,8 @@ namespace KingmakerFlight.Native
                         // without the guard, the descent interrupted that walk (Pro review R27).
                         ControlResult down;
                         keepingWalk++;
+                        // S20 (B3): the descent follows the walk to the exit (s20-6: the sideways rule ended it every tick).
+                        followingWalk++;
                         try
                         {
                             down = OwnExecuteTo(unit, Main.Limits.Minimum, height);
@@ -265,7 +267,11 @@ namespace KingmakerFlight.Native
                                 if (down.Accepted) ExitLandings++;
                             }
                         }
-                        finally { keepingWalk--; }
+                        finally
+                        {
+                            keepingWalk--;
+                            followingWalk--;
+                        }
                         if (!down.Accepted) continue;
                     }
                     descending++;

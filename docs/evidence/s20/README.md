@@ -107,7 +107,8 @@ it is being prepared for the next round.
 |---|---|---|---|---|
 | s20-1 | `95cc845` | `d891f1af` | FA `161412Z`, `161622Z` | tavern landed on the jamb path; gather old result |
 | s20-2 | `7ebc9c2` | `d891f1af` | FA `163046Z`, `163456Z` | arch walk, Stop, other unit pass (new setup reaches the turn); reversals missed (harness read the hold after the click); overtip click starts the exit |
-| s20-3 | `106d1e2` | candidate | FA `164522Z` (all pass), `164927Z`; CotW `165120Z`, `165528Z` | FA passage passes; CotW first arch fight lost the turn and cascaded; gather exit cells not shown (overtip not hit) |
-| s20-4 | `a20c977` | candidate | FA `170509Z`, `170904Z`; CotW `171023Z`, `171434Z` | arch window without control on both stacks; gather site moved by a lane rule, setup failed |
+| s20-3 | `106d1e2` | `e72f4735` | FA `164522Z` (all pass), `164927Z`; CotW `165120Z`, `165528Z` | FA passage passes; CotW first arch fight lost the turn and cascaded; gather exit cells not shown (overtip not hit) |
+| s20-4 | `a20c977` | `e72f4735` | FA `170509Z`, `170904Z`; CotW `171023Z`, `171434Z` | arch window without control on both stacks; gather site moved by a lane rule, setup failed |
+| s20-5 | `88daeed` | `e72f4735` | FA `172246Z` (passage all pass), `172914Z`; CotW `173107Z`, `173749Z` | FA passage passes; CotW all but the first arch setup (the turn taken by the ally within the held second); gather ordinary passes on both stacks; exit cells not shown: the exit lay in the fog of war, its overtip hidden |
 
 Every run released its reservation, reported no leak and left the owner profile unchanged.
