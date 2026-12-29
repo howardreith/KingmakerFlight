@@ -554,8 +554,20 @@ namespace KingmakerFlight.RuntimeHarness
                 // sampling its membership only.
                 bool finite = !float.IsInfinity(bounds.min.x) && !float.IsInfinity(bounds.min.z) && !float.IsNaN(bounds.min.x) && !float.IsNaN(bounds.min.z)
                     && !float.IsInfinity(bounds.max.x) && !float.IsInfinity(bounds.max.z);
+                // s19 base-3 (20261229T033410Z): such a zone's membership also answered for the party's disk, 14.5 m from the
+                // only bounded zone; one that claims points 300 m off in any direction says nothing about place and is
+                // recorded, not used for placement (the no-interruption check still covers every zone).
+                bool degenerate = false;
+                if (!finite)
+                {
+                    Vector3 c0 = a.Position;
+                    foreach (Vector3 far in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right })
+                        try { degenerate |= zone.ContainsPosition(c0 + far * 300f); } catch (Exception) { degenerate = true; }
+                }
+                if (degenerate) active.Remove(zone);
                 if (finite) zones.Add(new KeyValuePair<string, Bounds>(zone.name, bounds));
-                zoneRows.Add(new JArray(zone.name, Math.Round(bounds.center.x, 1), Math.Round(bounds.center.z, 1), Math.Round(bounds.extents.x, 1), Math.Round(bounds.extents.z, 1), finite ? "bounds" : "sampled"));
+                zoneRows.Add(new JArray(zone.name, Math.Round(bounds.center.x, 1), Math.Round(bounds.center.z, 1), Math.Round(bounds.extents.x, 1), Math.Round(bounds.extents.z, 1),
+                    finite ? "bounds" : degenerate ? "degenerate: claims points 300 m off" : "sampled"));
             }
             site["activeZones"] = zoneRows;
             combatZones = active;
@@ -609,6 +621,17 @@ namespace KingmakerFlight.RuntimeHarness
             site["away"] = combatAway.HasValue ? new JArray(Math.Round(combatAway.Value.x, 3), Math.Round(combatAway.Value.z, 3)) : null;
             site["search"] = new JObject { ["radius"] = 160f, ["step"] = 5f, ["walkable"] = walkable, ["clearOfZoneBounds"] = clearOfZones, ["measured"] = measuredCount, ["qualified"] = qualified };
             bool found = bestScore < float.MaxValue;
+            // Each zone's membership over the origin's party disk, for the record.
+            var hits = new JObject();
+            foreach (ScriptZone zone in active)
+            {
+                int n = 0;
+                for (float x = -9f; x <= 9f; x += 1f)
+                    for (float z = -9f; z <= 9f; z += 1f)
+                        try { if (x * x + z * z <= 81f && zone.ContainsPosition(origin + new Vector3(x, 0f, z))) n++; } catch (Exception) { }
+                hits[zone.name + "#" + zone.GetInstanceID()] = n;
+            }
+            site["originDiskHits"] = hits;
             site["spot"] = new JArray(Math.Round(best.x, 2), Math.Round(best.y, 2), Math.Round(best.z, 2));
             site["fromOpenSpot"] = HorizontalDistance(origin, best);
             site["clearance"] = bestClearance;
