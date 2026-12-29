@@ -389,6 +389,50 @@ namespace KingmakerFlight.Native
         public static float AimAllowedSinceTarget => FlightAim.AllowedSinceTarget;
         public static float AimAllowedSinceTime => FlightAim.AllowedSinceTime;
         public static string MovingOwnerWhy => FlightAim.MovingOwnerWhy();
+
+        /// <summary>The latest exploration-walk ticks with their continuity readings (Sprint 18, B; diagnostics and the lab).</summary>
+        public static string[] WalkTickLog => FlightAim.WalkTicks.ToArray();
+
+        /// <summary>Switches the walk-tick trace on or off (diagnostics; off by default, never set by the product itself).</summary>
+        public static bool WalkTickTrace
+        {
+            get => FlightAim.TraceWalkTicks;
+            set => FlightAim.TraceWalkTicks = value;
+        }
+
+        /// <summary>A unit's real-time round and lockout now, "elapsed|start|now|locked" (Codex R3, R1-F5; the lab).</summary>
+        public static string PilotRoundOf(UnitEntityData unit) => FlightPilot.RoundOf(unit);
+
+        /// <summary>The latest Confirm Flight's own pad poll consumed, and how many (Codex R3, R1-F6; the lab).</summary>
+        public static string LastPadConfirm => FlightAim.LastPadConfirm;
+
+        public static int PadConfirms => FlightAim.PadConfirms;
+
+        /// <summary>The handoff's ordered events (Codex R2, R1-F11; diagnostics and the lab).</summary>
+        public static string[] HandoffEventLog => FlightAim.HandoffEvents.ToArray();
+
+        /// <summary>Switches the handoff event trace on or off and clears it (diagnostics; off by default, never set by the product).</summary>
+        public static bool HandoffTrace
+        {
+            get => FlightAim.TraceHandoff;
+            set
+            {
+                FlightAim.TraceHandoff = value;
+                FlightAim.HandoffEvents.Clear();
+            }
+        }
+
+        /// <summary>Whether a redirect's review holds the aimed flyer's moving order now (the lab).</summary>
+        public static bool AimHoldingForReview => FlightAim.HoldingForReview;
+
+        /// <summary>Stopping steps of interrupted walks that height changes followed (Sprint 18, A; the lab).</summary>
+        public static int StoppingStepsFollowed => FlightAim.StoppingStepsFollowed;
+
+        /// <summary>Native walks whose agent was stopped as a Flight order replaced them in turn-based combat (Sprint 18; the lab).</summary>
+        public static int NativeWalksStoppedAtHandoff => FlightAim.NativeWalksStoppedAtHandoff;
+
+        /// <summary>The latest lockouts a completed round cleared, with the round's cause (Sprint 18, A; the lab).</summary>
+        public static string[] PilotLockoutClears => FlightPilot.LockoutClears.ToArray();
         public static string MouseGates => FlightAim.MouseGates();
         public static int QuoteCount => FlightAim.QuoteCount;
         public static double QuoteMilliseconds => FlightAim.QuoteTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -839,6 +883,9 @@ namespace KingmakerFlight.Native
 
         public static int AimOrderMarkersShown => FlightAim.OrderMarkersShown;
 
+        /// <summary>Formation slot markers, the formation preview's markers and slot clovers shown now (Sprint 18, Codex R2; the lab).</summary>
+        public static int FormationMarkersShown => FlightAim.FormationMarkersShown;
+
         public static string AimLastOrderMarkerEnd => FlightAim.LastOrderMarkerEnd;
 
         /// <summary>Whether any preview or confirmation object exists (none after a disable, an unload or an area unload).</summary>
@@ -1009,6 +1056,12 @@ namespace KingmakerFlight.Native
 
         /// <summary>Whether the game is in its gamepad mode with its gamepad input present.</summary>
         public static bool GamepadAvailable => GamepadFlightInput.Available;
+
+        /// <summary>The character the flight panel and the controller's flight mode would be for now, by id (Codex R4; the lab).</summary>
+        public static string PanelCandidate => FlightPanel.Candidate?.UniqueId;
+
+        /// <summary>Whether the individual order's clover is shown now (Codex R4; the lab).</summary>
+        public static bool OrderCloverShown => FlightAim.OrderCloverShown;
 
         /// <summary>Gamepad presses handled, oldest first ("source: button -> action").</summary>
         public static string[] GamepadHandled => GamepadFlightInput.Handled.ToArray();
@@ -1342,7 +1395,8 @@ namespace KingmakerFlight.Native
                 // After a five-foot step (or in its mode) no movement but a landing (owner review of candidate 2).
                 PilotMovementRefusal = PilotAppliesTo(unit, mode) ? FlightPilot.StepRefusal(unit) : null,
                 // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
-                PilotClimbGate = !preview && FlightPilot.SettledDepth == 0 && PilotAppliesTo(unit, mode) ? GateFor(unit) : null,
+                // Real time too (Sprint 18, A): the checks are the aimed orders' (ManeuverChecksApply), not the turn's budget rules.
+                PilotClimbGate = !preview && FlightPilot.SettledDepth == 0 && ManeuverChecksApply(unit, mode) ? GateFor(unit) : null,
                 // The one headroom decision over the flyer's own support (owner item 10).
                 Headroom = unit == null || !IsHeldAirborne(unit) ? Headroom.Unknown : FloorProbe.HeadroomAt(unit, unit.Position - Vector3.up * (OwnedAltitude(unit) ?? 0f)),
             };
@@ -1360,6 +1414,18 @@ namespace KingmakerFlight.Native
             if (!new TurnBudget().IsActing(unit.UniqueId)) return false;
             ManeuverProfile profile = ProfileOf(unit);
             return profile != null && profile.PilotApplies;
+        }
+
+        /// <summary>
+        /// Whether the pilot's Fly checks (and a failure's lockout) apply to the unit's orders now (Sprint 18, A): on its own
+        /// turn-based turn, as <see cref="PilotAppliesTo"/>, and in real-time combat, as for aimed orders, whichever control
+        /// gives the order. Only the checks: turn budgets, five-foot steps and the game's own moves keep PilotAppliesTo.
+        /// </summary>
+        internal static bool ManeuverChecksApply(UnitEntityData unit, CombatMode mode)
+        {
+            if (!PilotEnabled || unit == null || mode == CombatMode.OutOfCombat) return false;
+            ManeuverProfile profile = ProfileOf(unit);
+            return ManeuverEligibility.ChecksApply(PilotEnabled, profile != null && profile.PilotApplies, mode, mode == CombatMode.TurnBased && new TurnBudget().IsActing(unit.UniqueId));
         }
 
         /// <summary>

@@ -304,6 +304,9 @@ namespace KingmakerFlight.Native
             return marker;
         }
 
+        /// <summary>Formation markers and slot clovers shown now: planned slots, the formation preview, visible clovers (the lab).</summary>
+        internal static int FormationMarkersShown => slotMarkers.Count + formationPreview.Count + slotClovers.Values.Count(c => c != null && c.Shown);
+
         private static void EndSlotMarker(string id)
         {
             if (slotClovers.TryGetValue(id, out OrderClover clover)) clover?.Hide();

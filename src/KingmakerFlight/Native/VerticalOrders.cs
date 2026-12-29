@@ -20,7 +20,16 @@ namespace KingmakerFlight.Native
             internal int Started;
             internal Action<VerticalMotion> KeyReceipt;
             internal string StopCause;
+
+            // The stopping step of a walk this order interrupted (Core StoppingStep): frames left to observe it, the walk's
+            // heading at the interrupt, and the step followed (once).
+            internal int StoppingTicks;
+            internal Vector2 StopHeading;
+            internal float Followed;
         }
+
+        /// <summary>Stopping steps of interrupted walks followed by height changes since load (the lab).</summary>
+        internal static int StoppingStepsFollowed { get; private set; }
 
         /// <summary>How the latest height change that did not arrive ended, and what stopped it (the lab and the log; Sprint 17).</summary>
         internal static string LastVerticalEnd { get; private set; }
@@ -33,6 +42,17 @@ namespace KingmakerFlight.Native
         // Set while a descent or landing for a low passage is started under one of the game's own moves (NativePassage):
         // that move is held, never replaced, and goes on once the height is made.
         private static int keepingWalk;
+        /// <summary>
+        /// The unit's current flight order (a course or a height change), or null: a climb confirmed by key is bound to the
+        /// order it was offered over (Sprint 18, A3).
+        /// </summary>
+        internal static object CurrentOrderOf(UnitEntityData unit)
+        {
+            if (unit == null) return null;
+            if (legs.TryGetValue(unit.UniqueId, out PendingLeg leg)) return leg;
+            return vertical.TryGetValue(unit.UniqueId, out RiseOrDescent order) ? order : null;
+        }
+
         internal static bool Landing(UnitEntityData unit) => unit != null && vertical.TryGetValue(unit.UniqueId, out var v)
             && !v.Motion.Finished && v.Motion.Landing;
 
@@ -72,6 +92,10 @@ namespace KingmakerFlight.Native
             bool keepWalk = keepingWalk > 0;
             var motion = new VerticalMotion(FlightApi.Controller, body, quote, context.Source, context.Budget, speed,
                 token => FlightApi.TakeoffSpeed(unit, token));
+            // Whatever stops the moving agent here (the retired course's leg or the walk below), its stopping step follows
+            // (s18-c3: the pad's column order retired a moving leg first, so the walk read finished).
+            bool stoppedWalk = !keepWalk && unit.View?.AgentASP?.IsReallyMoving == true;
+            Vector2 stopHeading = stoppedWalk ? unit.View.AgentASP.MoveDirection : Vector2.zero;
             RetireCourse(unit);
             if (!keepWalk && walk != null && !walk.IsFinished && ReferenceEquals(walk, unit.Commands.Move))
             {
@@ -80,8 +104,27 @@ namespace KingmakerFlight.Native
                 finally { issuing--; }
             }
             RememberCommands(unit);
-            vertical[id] = new RiseOrDescent { Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount };
+            vertical[id] = new RiseOrDescent
+            {
+                Unit = unit, Motion = motion, Anchor = unit.Position, Started = Time.frameCount, StoppingTicks = stoppedWalk ? StoppingStep.Ticks : 0, StopHeading = stopHeading,
+            };
             return new ControlResult(quote.Action, null, quote.From, quote.From, 0f, quote.Mode, pending: true);
+        }
+
+        /// <summary>
+        /// One movement tick of the game's agent for <paramref name="unit"/> (FloorGuard's tick hooks): if a height change of
+        /// the unit interrupted a moving walk and still awaits that walk's stopping step, a step made in this tick that
+        /// StoppingStep accepts moves the order's anchor by exactly that step, once (Codex R1-F4).
+        /// </summary>
+        internal static void StoppingTick(UnitEntityData unit, Vector3 before, Vector3 after, float deltaSeconds)
+        {
+            if (unit == null || !vertical.TryGetValue(unit.UniqueId, out var order) || order.StoppingTicks <= 0 || order.Motion.Finished) return;
+            Vector3 step = after - before;
+            if (!StoppingStep.Follows(step.x, step.z, order.StopHeading.x, order.StopHeading.y, unit.CurrentSpeedMps, deltaSeconds)) return;
+            order.Anchor += new Vector3(step.x, 0f, step.z);
+            order.Followed = new Vector2(step.x, step.z).magnitude;
+            order.StoppingTicks = 0;
+            StoppingStepsFollowed++;
         }
 
         private static void FinishVertical(string id, RiseOrDescent order)
@@ -144,6 +187,8 @@ namespace KingmakerFlight.Native
                     StopVertical(pair.Key, true);
                     continue;
                 }
+                // The window in which the interrupted walk's stopping step may be observed (in the movement tick: StoppingTick).
+                if (order.StoppingTicks > 0) order.StoppingTicks--;
                 bool interrupted = !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != motion.Quote.Mode
                     || !FlightPilot.PlayerDirected(unit) || !unit.Descriptor.State.CanMove
                     || (unit.Position - order.Anchor).To2D().magnitude > 0.05f;

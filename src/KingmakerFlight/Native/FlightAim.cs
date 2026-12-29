@@ -347,9 +347,41 @@ namespace KingmakerFlight.Native
             catch (Exception) { }
         }
 
+        // Sprint 18 (R1-F1): each command list's epoch, counting every run or interruption that is not Flight's own issuing.
+        // Keyed by the list itself, so the game's click prediction (a temporary list) never counts. A key offer or a shown
+        // panel risk is bound to it: a genuine new command, native walk or Stop given since lapses the offer.
+        private sealed class EpochBox
+        {
+            public long Value;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UnitCommands, EpochBox> commandEpochs =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<UnitCommands, EpochBox>();
+
+        internal static long CommandEpochOf(UnitEntityData unit) =>
+            unit?.Commands != null && commandEpochs.TryGetValue(unit.Commands, out EpochBox box) ? box.Value : 0;
+
+        private static void BumpCommandEpoch(UnitCommands commands)
+        {
+            if (commands == null || issuing > 0) return;
+            try { commandEpochs.GetOrCreateValue(commands).Value++; }
+            catch (Exception) { }
+        }
+
+        // Codex R2 (R1-F1): a Flight order that replaces the unit's course (a new order, a formation slot, a height change)
+        // counts too, though Flight issues its commands itself: an offer made before it lapses even once that order has
+        // finished. Flight's own continuation of a running order never comes here.
+        private static void NoteReplacement(UnitEntityData unit)
+        {
+            if (unit?.Commands == null) return;
+            try { commandEpochs.GetOrCreateValue(unit.Commands).Value++; }
+            catch (Exception) { }
+        }
+
         // A command run or queued for a unit. Never throws; the game's call always goes ahead.
         private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
+            BumpCommandEpoch(__instance);
             NoteCommandEvent(__instance, cmd, "run");
             try { WatchApproach(__instance, cmd); }
             catch (Exception) { }
@@ -415,6 +447,7 @@ namespace KingmakerFlight.Native
         // An interruption of a unit's commands (the game's Stop and Hold among them).
         private static void CommandInterruptPrefix(UnitCommands __instance)
         {
+            BumpCommandEpoch(__instance);
             NoteCommandEvent(__instance, null, "interrupt");
             try { NoteForeign(__instance, null, "stopped"); }
             catch (Exception) { }
@@ -482,8 +515,7 @@ namespace KingmakerFlight.Native
         {
             if (issuing > 0 || commands == null) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
-            if (ReferenceEquals(nativeWalk?.Commands, commands) && !ReferenceEquals(nativeWalk.Move, command))
-                nativeWalk = null;
+            walks.Command(commands, command);
             WingsActionBar.Supersede(commands);
             if (slots.Count != 0)
                 foreach (var pair in slots.ToArray())
@@ -915,7 +947,7 @@ namespace KingmakerFlight.Native
         internal static void Poll(bool pageHandled)
         {
             AdvanceRuleClock();
-            if (nativeWalk != null && !nativeWalk.Current) nativeWalk = null;
+            walks.Refresh(w => w.Current);
             issued.RemoveAll(m => m == null || m.IsFinished);
             RefreshOwnCommands();
             // Y acts on the last displayed altitude. Sample before the glide can
@@ -1118,6 +1150,7 @@ namespace KingmakerFlight.Native
 
             public void CancelBy(string why)
             {
+                NoteHandoff(state.Unit, "cancelled: " + why);
                 LastOrder = state.Unit.CharacterName + "|" + state.Quote.Sequence + "|flight order cancelled: " + why + ".";
                 FlightAim.Clear("flight order cancelled: " + why);
             }
@@ -1160,6 +1193,7 @@ namespace KingmakerFlight.Native
 
         private static void TimeOut(AimState state)
         {
+            NoteHandoff(state.Unit, "expired");
             state.C.TimeOut(Time.unscaledTime);
             state.Pending = null;
             state.Quote = Quote(FlightApi.OwnedAltitude(state.Unit) ?? state.StartHeight);
@@ -1987,9 +2021,10 @@ namespace KingmakerFlight.Native
         {
             // Turn-based: the flyer's own turn. Real time (Pro review R11/R12): every order; one that replaces a moving order is
             // judged from that order's heading where the flyer is (R24), an idle hovering flyer's from none.
-            if (!FlightApi.PilotEnabled || !(mode == CombatMode.TurnBased && ownTurn || mode == CombatMode.RealTime)) return null;
+            // Sprint 18, A: the one eligibility rule the direct climbs use too.
+            if (!FlightApi.PilotEnabled) return null;
             ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
-            if (profile == null || !profile.PilotApplies) return null;
+            if (!ManeuverEligibility.ChecksApply(FlightApi.PilotEnabled, profile != null && profile.PilotApplies, mode, ownTurn)) return null;
             TurnTravel travel = mode == CombatMode.TurnBased ? FlightTravel.Current(state.Unit) : null;
             bool heading = travel != null && travel.HasHeading;
             float? inX = heading ? travel.HeadingX : (float?)null, inZ = heading ? travel.HeadingZ : (float?)null;
@@ -2358,8 +2393,14 @@ namespace KingmakerFlight.Native
             OrdersCommitted++;
             // The lab (Codex round 4, R2-F7): the committed order's own terms, read here and not from the preview (which the
             // commit clears), with the frame.
+            // Codex R2 (R1-F9): with the unit, the commit's serial, the speed the order was approved at (the quote's turn speed,
+            // which its charge uses) and the move it launched, so the lab binds Q4 to this order and no live reading.
             LastCommitted = "cost=" + quote.CostMetres.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
-                + "|dc=" + (quote.Pilot?.CheckDc?.ToString() ?? "none") + "|frame=" + Time.frameCount;
+                + "|dc=" + (quote.Pilot?.CheckDc?.ToString() ?? "none") + "|frame=" + Time.frameCount
+                + "|unit=" + unit.UniqueId + "|serial=" + OrdersCommitted
+                + "|speed=" + quotedSpeed.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
+                + "|move=" + CommandId(legs.TryGetValue(unit.UniqueId, out PendingLeg launched) ? launched.Move : unit.Commands.Move);
+            NoteHandoff(unit, "commit " + LastCommitted);
             if (quote.Passage != null)
             {
                 FlightCombatLog.Write(quote.Passage);
@@ -3492,7 +3533,7 @@ namespace KingmakerFlight.Native
         internal static void EndFor(string unitId, string why)
         {
             if (unitId == null) return;
-            if (nativeWalk?.Unit.UniqueId == unitId) nativeWalk = null;
+            walks.Clear(w => w.Unit.UniqueId == unitId);
             slots.Remove(unitId);
             EndSlotMarker(unitId);
             if (vertical.TryGetValue(unitId, out var v) && !v.Motion.Writing && !v.Motion.TouchingDown) StopVertical(unitId, true);
@@ -3898,7 +3939,7 @@ namespace KingmakerFlight.Native
             PointTeleports.Reset();
             FlightCombatLog.Reset();
             exitWaits.Clear();
-            nativeWalk = null;
+            walks.Clear();
             ownCommands.Clear();
             approaches.Clear();
             slots.Clear();
@@ -4233,6 +4274,9 @@ namespace KingmakerFlight.Native
 
         private static OrderClover orderClover;
 
+        /// <summary>Whether the individual order's clover is shown now (Codex R4, R1-F8; the lab).</summary>
+        internal static bool OrderCloverShown => orderClover?.Shown == true;
+
         private static bool OrderMarkerShown => confirmationMarker != null && (confirmationMarker.Shown || orderClover?.Shown == true);
 
         // Per frame: the confirmation stays only while its order is being carried out in the situation it was given in
@@ -4312,6 +4356,7 @@ namespace KingmakerFlight.Native
                 + " route#" + (state?.RouteRequest ?? 0) + " " + what;
             trace.Enqueue(line);
             while (trace.Count > 200) trace.Dequeue();
+            NoteHandoff(state?.Unit, "aim " + what);
         }
 
         /// <summary>Whether any of the preview's or the confirmation's objects exist (none after a reset).</summary>

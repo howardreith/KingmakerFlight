@@ -655,6 +655,11 @@ namespace KingmakerFlight.RuntimeHarness
                 // S17 (s17-e 20261224T134156Z, 135326Z): this click threw a NullReferenceException inside the patched
                 // handler. The exception and the last gate Flight's prefix reached are recorded and the cell goes on.
                 // R47: the order is clicked as a player clicks it, through the game's own pointer (hovered, pressed, released).
+                // Codex R2 (R2-F1): whether a Flight height change that adapts this order's own native walk for the passage
+                // stopped that walk (the handoff counter across the row) and the order's retire and commit events, in order.
+                int stoppedBefore = (int?)product.Optional("NativeWalksStoppedAtHandoff") ?? -1;
+                var handoffTrace = product.Assembly.GetType("KingmakerFlight.Native.FlightApi").GetProperty("HandoffTrace");
+                handoffTrace?.SetValue(null, true, null);
                 var orderClick = new JObject();
                 turnRow["playerClick"] = orderClick;
                 Vector3 southScreen = camera.WorldToScreenPoint(South);
@@ -732,6 +737,10 @@ namespace KingmakerFlight.RuntimeHarness
                 PlaytestPassageDiagnostics(turnRow);
                 turnRow["rest"] = (a.Position - South).To2D().magnitude;
                 turnRow["final"] = product.OwnedAltitude(a);
+                turnRow["nativeWalksStoppedDuring"] = stoppedBefore < 0 ? (int?)null : ((int?)product.Optional("NativeWalksStoppedAtHandoff") ?? 0) - stoppedBefore;
+                turnRow["handoffEvents"] = new JArray(((string[])product.Optional("HandoffEventLog") ?? new string[0])
+                    .Where(e => e.Contains("|retire ") || e.Contains("|commit ") || e.Contains("|cancelled")).Cast<object>().ToArray());
+                handoffTrace?.SetValue(null, false, null);
             }
             turnRow["samples"] = turnHeights;
             var underTurn = turnHeights.Where(h => (float)h[2] > -52f && (float)h[2] < -50f).Select(h => (float)h[1]).ToList();

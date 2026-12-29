@@ -12,31 +12,42 @@ namespace KingmakerFlight.Native
 {
     internal static partial class FlightAim
     {
-        // There is at most one acting turn. A player-created command alone
-        // is insufficient provenance (prediction uses a temporary list too).
+        // The game's walk a ground click started, for the walk ownership (Core.WalkOwnership, Pro F1): its identity at the
+        // click and the game's state read for it.
         private sealed class NativeWalk
         {
             internal readonly UnitEntityData Unit;
             internal readonly UnitCommands Commands;
-            private readonly object turn;
-            private readonly long flight;
-            internal UnitMoveTo Move;
+            private readonly WalkIdentity identity;
 
             internal NativeWalk(UnitEntityData unit, object acting)
             {
                 Unit = unit;
                 Commands = unit.Commands;
-                turn = acting;
-                flight = FlightApi.FlightSerialOf(unit);
+                identity = new WalkIdentity(acting, FlightApi.FlightSerialOf(unit), unit.Commands);
             }
 
-            internal bool Current => Unit != null && !Unit.Destroyed && ReferenceEquals(turn, CurrentTurn())
-                && flight == FlightApi.FlightSerialOf(Unit) && ReferenceEquals(Commands, Unit.Commands)
-                && Move != null && Move.CreatedByPlayer && !Move.IsFinished && Move.ForcedPath == null
-                && ReferenceEquals(Move, Commands.Move) && !Commands.HasAiCommand();
+            internal UnitMoveTo Move
+            {
+                get => (UnitMoveTo)identity.Move;
+                set => identity.Move = value;
+            }
+
+            internal bool Current => identity.Current(Read());
+
+            private WalkReading Read()
+            {
+                bool present = Unit != null && !Unit.Destroyed;
+                UnitCommands commands = present ? Unit.Commands : null;
+                UnitMoveTo move = commands?.Move;
+                return new WalkReading(present, CurrentTurn(), present ? FlightApi.FlightSerialOf(Unit) : -1, commands, move,
+                    move != null && move.CreatedByPlayer, move == null || move.IsFinished, move?.ForcedPath != null, commands != null && commands.HasAiCommand());
+            }
         }
 
-        private static NativeWalk nativeWalk;
+        private static readonly WalkOwnership<NativeWalk> walks = new WalkOwnership<NativeWalk>(w => w.Unit, w => w.Commands, w => w.Move);
+
+        private static NativeWalk nativeWalk => walks.Tracked;
 
         private static void GroundClickPostfix(NativeWalk __state)
         {
@@ -48,7 +59,7 @@ namespace KingmakerFlight.Native
         {
             if (__state == null) return;
             __state.Move = __state.Commands.Move;
-            nativeWalk = __state.Current ? __state : null;
+            walks.AfterClick(__state, __state.Current);
             // The game's own turn-based move keeps its path and price, but its floor pointer gives way to the indicator at
             // the aerial endpoint (owner item 1; Pro review R19): the game hides its pointer for a move that shows no marker.
             float? height = nativeWalk == null ? null : FlightApi.OwnedAltitude(nativeWalk.Unit);
@@ -145,16 +156,83 @@ namespace KingmakerFlight.Native
         // Exploration has no TimeMoved. Measure only steps made inside the
         // actual agent tick on this command. A teleport between ticks, an
         // oversized step or a command replacement breaks this continuity.
-        internal static void WalkTick(UnitEntityData unit, bool before)
+        // Sprint 18 (B): the tick is judged on the agent's own position. The game's movement controller copies the agent's
+        // position into the unit's only after TickMovement returns, so the unit's position read around the tick is the
+        // previous tick's: the whole step then appeared between ticks and was judged against the next frame's delta, and a
+        // shorter next frame broke a genuine walk (s18-c1 trace).
+        internal static void WalkTick(UnitEntityData unit, bool before, Vector3? agentAt = null)
         {
             if (!legs.TryGetValue(unit.UniqueId, out var leg) || leg.Exploration == null
                 || !ReferenceEquals(leg.Unit, unit) || leg.Move == null) return;
-            var at = unit.Position;
-            if (before)
-                leg.Exploration.Begin(at.x, at.z, ReferenceEquals(unit.Commands.Move, leg.Move)
-                    && !leg.Move.IsFinished && leg.Cancelled == null, StepAllowanceMetres(leg, true));
-            else leg.Exploration.End(at.x, at.z, StepAllowanceMetres(leg));
+            var data = unit.Position;
+            var at = agentAt ?? data;
+            bool owns = before && ReferenceEquals(unit.Commands.Move, leg.Move) && !leg.Move.IsFinished && leg.Cancelled == null;
+            float allowance = before ? StepAllowanceMetres(leg, true) : StepAllowanceMetres(leg);
+            float gap = leg.Exploration.Distance(at.x, at.z);
+            if (before) leg.Exploration.Begin(at.x, at.z, owns, allowance);
+            else leg.Exploration.End(at.x, at.z, allowance);
+            NoteWalkTick(unit, before, owns, gap, allowance, leg.Exploration.Broken, agentAt.HasValue ? (agentAt.Value - data).To2D().magnitude : -1f);
         }
+
+        // Sprint 18 (B), diagnostics for the lab: the latest ticks of exploration walks, in order, with the frame, the game's
+        // and Unity's deltas, the move seen since the last followed point and the allowance it was judged against.
+        internal static readonly List<string> WalkTicks = new List<string>();
+
+        /// <summary>Whether walk ticks are traced (off unless the lab switches it on: no string per tick in ordinary play; R1-F15).</summary>
+        internal static bool TraceWalkTicks;
+
+        private static void NoteWalkTick(UnitEntityData unit, bool before, bool owns, float gap, float allowance, bool broken, float agentOff)
+        {
+            if (!TraceWalkTicks) return;
+            try
+            {
+                var plain = System.Globalization.CultureInfo.InvariantCulture;
+                WalkTicks.Add(Time.frameCount + " " + unit.CharacterName + (before ? " begin" : " end") + (before && !owns ? "(not owned)" : "")
+                    + " gap=" + gap.ToString("0.0000", plain) + " allow=" + allowance.ToString("0.0000", plain)
+                    + " gameDt=" + (Game.Instance?.TimeController?.DeltaTime ?? 0f).ToString("0.00000", plain) + " unityDt=" + Time.deltaTime.ToString("0.00000", plain)
+                    + " speed=" + unit.CurrentSpeedMps.ToString("0.000", plain) + " agentOff=" + agentOff.ToString("0.0000", plain) + (broken ? " BROKEN" : ""));
+                if (WalkTicks.Count > 48) WalkTicks.RemoveAt(0);
+            }
+            catch (Exception) { }
+        }
+
+        // Codex R2 (R1-F11), diagnostics for the lab: the handoff's events in the order they happen, each with a sequence
+        // number, the frame, the unit, the turn's movement seconds and remaining time, and what happened: a movement tick of
+        // the agent (begin and end, its command and position, whether the review held it or a confirmation was pending), a
+        // tick the review held back, the aim's own notes, an expiry, a cancellation, the commit and the retired course. Off
+        // unless the lab switches it on (no string per tick in ordinary play).
+        internal static readonly List<string> HandoffEvents = new List<string>();
+
+        internal static bool TraceHandoff;
+
+        private static int handoffSequence;
+
+        internal static void NoteHandoff(UnitEntityData unit, string what)
+        {
+            if (!TraceHandoff) return;
+            try
+            {
+                var plain = System.Globalization.CultureInfo.InvariantCulture;
+                var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                HandoffEvents.Add(++handoffSequence + "|" + Time.frameCount + "|" + (unit?.UniqueId ?? "-") + "|"
+                    + (turn == null ? "-" : turn.TimeMoved.ToString("0.00000", plain)) + "|" + (turn == null ? "-" : turn.GetRemainingTime().ToString("0.00000", plain))
+                    + "|" + what);
+                if (HandoffEvents.Count > 400) HandoffEvents.RemoveAt(0);
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>A movement tick's event (the lab): its command, the agent's position, and the review's and the confirmation's state.</summary>
+        internal static void NoteHandoffTick(UnitEntityData unit, string kind, Vector3 at)
+        {
+            if (!TraceHandoff || unit == null) return;
+            var plain = System.Globalization.CultureInfo.InvariantCulture;
+            NoteHandoff(unit, kind + " cmd=" + CommandId(unit.Commands.Move) + " at=" + at.x.ToString("0.0000", plain) + "," + at.z.ToString("0.0000", plain)
+                + " review=" + (ReviewingWalk(unit) ? 1 : 0) + " pending=" + (CommitPending ? 1 : 0));
+        }
+
+        /// <summary>Whether a redirect's review holds the aimed flyer's moving order now (the lab; Codex R2, R1-F11).</summary>
+        internal static bool HoldingForReview => aim?.Unit != null && ReviewingWalk(aim.Unit);
 
         private static float MovementSample(object owner) =>
             (owner as PendingLeg)?.Exploration?.Metres

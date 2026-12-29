@@ -470,6 +470,9 @@ namespace KingmakerFlight.Native
             return why == null;
         }
 
+        /// <summary>Running native walks whose agent was stopped as a Flight order replaced them in turn-based combat (the lab).</summary>
+        internal static int NativeWalksStoppedAtHandoff { get; private set; }
+
         /// <summary>Why the latest order could not be replaced (the lab).</summary>
         internal static string LastNotReplaceable { get; private set; }
 
@@ -497,11 +500,36 @@ namespace KingmakerFlight.Native
 
         private static void RetireCourse(UnitEntityData unit)
         {
-            if (ReferenceEquals(nativeWalk?.Unit, unit)) nativeWalk = null;
+            // Sprint 18 (R1-F10): a running native walk this order replaces is stopped like the old leg below (R34): in
+            // turn-based combat the walk's agent otherwise carried its velocity into the new move, stepping 0.112 m outward
+            // on its first tick and charging the turn back with no progress (s18-c2 handoff frames, 20261227T150141Z). Only a
+            // replacement: a descent or landing that adapts the same move (a low passage's hold, the walk to an exit, under
+            // keepingWalk) leaves it going (Codex R2-F1).
+            bool nativeRunning = keepingWalk == 0 && ReferenceEquals(nativeWalk?.Unit, unit) && nativeWalk.Move != null && !nativeWalk.Move.IsFinished
+                && ReferenceEquals(nativeWalk.Move, unit.Commands.Move);
+            // Codex R4 (R1-F11): the walk this replaces, by identity, for the retirement's own event below.
+            string nativeId = ReferenceEquals(nativeWalk?.Unit, unit) ? CommandId(nativeWalk.Move) : "none";
+            // Pro F1 (2026-12-28): the same walk stays the player's tracked walk while it is adapted (the descent's return then
+            // has a walk to hold and stop); a replacement drops it.
+            walks.Retire(unit, keepingWalk > 0);
+            NoteReplacement(unit);
             slots.Remove(unit.UniqueId);
             EndSlotMarker(unit.UniqueId);
             StopVertical(unit.UniqueId, false);
-            if (!legs.TryGetValue(unit.UniqueId, out var old)) return;
+            if (!legs.TryGetValue(unit.UniqueId, out var old))
+            {
+                bool stopped = false;
+                if (nativeRunning && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+                {
+                    NativeWalksStoppedAtHandoff++;
+                    try { unit.View?.AgentASP?.Stop(); stopped = unit.View?.AgentASP != null; }
+                    catch (Exception) { }
+                }
+                // After the stop: which walk was retired, whether its agent was stopped, and whether the agent still moves.
+                NoteHandoff(unit, "retire native=" + (nativeRunning ? 1 : 0) + " kept=" + (keepingWalk > 0 ? 1 : 0) + " cmd=" + nativeId
+                    + " stopped=" + (stopped ? 1 : 0) + " moving=" + (unit.View?.AgentASP?.IsReallyMoving == true ? 1 : 0));
+                return;
+            }
             legs.Remove(unit.UniqueId);
             bool running = old.Move != null && !old.Move.IsFinished;
             issuing++;

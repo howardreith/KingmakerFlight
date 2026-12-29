@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Reflection;
 using Harmony12;
 using Kingmaker.RuleSystem.Rules;
@@ -19,6 +21,23 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>A value every roll returns once the queue is empty (null: the game's own roll).</summary>
         public static int? Always;
+
+        /// <summary>When set, only the d20s it accepts are fixed (the queue and <see cref="Always"/>); the others are the game's.</summary>
+        public static Func<RuleRollD20, bool> Only;
+
+        /// <summary>
+        /// Flight's own checks (Sprint 18): a d20 rolled from the product's pilot (its order, climb, round and wing-hit checks),
+        /// so an enemy's or the party's attack rolls in a live fight neither use up a queued value nor get a fixed one.
+        /// </summary>
+        public static bool FlightChecksOnly(RuleRollD20 roll)
+        {
+            foreach (StackFrame frame in new StackTrace(false).GetFrames() ?? new StackFrame[0])
+            {
+                if (frame.GetMethod()?.DeclaringType?.FullName == "KingmakerFlight.Native.FlightPilot") return true;
+            }
+
+            return false;
+        }
 
         public static int Forced { get; private set; }
 
@@ -51,6 +70,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             queue.Clear();
             Always = null;
+            Only = null;
         }
 
         public static int Pending => queue.Count;
@@ -69,6 +89,12 @@ namespace KingmakerFlight.RuntimeHarness
         private static void Postfix(RuleRollDice __instance)
         {
             if (!(__instance is RuleRollD20)) return;
+            if (Only != null && !Only((RuleRollD20)__instance))
+            {
+                Natural++;
+                return;
+            }
+
             int? value = queue.Count > 0 ? queue.Dequeue() : Always;
             if (!value.HasValue)
             {

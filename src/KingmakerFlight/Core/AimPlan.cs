@@ -362,6 +362,9 @@ namespace KingmakerFlight.Core
         public FlyModifier Modifier;
 
         public ICollection<string> FailedThisTurn;
+
+        /// <summary>The combat mode the order is made in (a real-time refusal names the round, not the turn).</summary>
+        public CombatMode Mode;
     }
 
     /// <summary>
@@ -518,7 +521,7 @@ namespace KingmakerFlight.Core
             {
                 string[] shownKeys = CheckKeys;
                 string added = now.Pilot.Reasons.Select(r => r.Key).FirstOrDefault(k => shownKeys == null || !shownKeys.Contains(k));
-                if (added != null) return "a failure would now also block " + added + "s for the rest of this turn, which was not shown: check it again";
+                if (added != null) return "a failure would now also block " + added + "s " + ManeuverEligibility.BlockedFor(now.Mode) + ", which was not shown: check it again";
             }
 
             if (matchDisplayedQuote)
@@ -980,7 +983,7 @@ namespace KingmakerFlight.Core
             {
                 foreach (ManeuverReason reason in pilot.Reasons)
                 {
-                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn" + FailedAlternatives(reason.Key);
+                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again " + ManeuverEligibility.RetryAfter(check.Mode) + FailedAlternatives(reason.Key, check.Mode);
                 }
             }
 
@@ -993,17 +996,21 @@ namespace KingmakerFlight.Core
         /// What remains open after a failed maneuver (owner item 6): the restriction is the turn's, so the player is told which
         /// orders still fly and when it ends. A turn is measured from the heading the flyer arrived with.
         /// </summary>
-        public static string FailedAlternatives(string key)
+        public static string FailedAlternatives(string key) => FailedAlternatives(key, CombatMode.TurnBased);
+
+        /// <summary>The same in <paramref name="mode"/>: in real time the maneuver opens again when the flyer's round completes (Sprint 18).</summary>
+        public static string FailedAlternatives(string key, CombatMode mode)
         {
+            string when = mode == CombatMode.RealTime ? "when this flyer's round of combat time completes" : "next turn";
             switch (key)
             {
                 case "sharp turn":
                 case "reversal":
-                    return ". Fly on within 45° of your heading, change height in place or land; turning is open again next turn";
+                    return ". Fly on within 45° of your heading, change height in place or land; turning is open again " + when;
                 case "steep climb":
-                    return ". Climb no steeper than the distance flown, fly level or descend; steep climbs are open again next turn";
+                    return ". Climb no steeper than the distance flown, fly level or descend; steep climbs are open again " + when;
                 default:
-                    return "; it is open again next turn";
+                    return "; it is open again " + when;
             }
         }
 
@@ -1054,7 +1061,8 @@ namespace KingmakerFlight.Core
             }
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
-            if (quote.Mode == CombatMode.RealTime) return height + " · real time: takes game time, no turn movement";
+            // Real time (Sprint 18, R1-F3): no turn movement, but the pilot's check and its consequence are shown as in turn-based combat.
+            if (quote.Mode == CombatMode.RealTime) return height + " · real time: takes game time, no turn movement" + PilotRisk(quote, " · ");
             if (!quote.Charged) return height + " · no movement cost";
             // Subtract in metres before formatting. Only horizontal travel
             // has a native final step whose length can differ from the quote.
@@ -1065,11 +1073,16 @@ namespace KingmakerFlight.Core
                 : height + " · costs " + FlightPanelText.Feet(quote.CostMetres) + " of " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             if (quote.Pilot == null) return cost;
             // The pilot's breakdown, and its check (the order's one roll) when it needs one.
-            return cost + (destination ? "\n(" : " (") + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
-                ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
-                    + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out"
-                        + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked for the rest of this turn" : " · chance unavailable")
-                : "");
+            return cost + (destination ? "\n(" : " (") + quote.Pilot.Breakdown() + ")" + PilotRisk(quote, " · ");
+        }
+
+        // The order's one Fly check, its chance and what a failure blocks, in the quote's combat mode ("" when none is needed).
+        private static string PilotRisk(AimQuote quote, string separator)
+        {
+            if (quote.Pilot == null || !quote.Pilot.CheckDc.HasValue) return "";
+            return separator + "Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
+                + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out"
+                    + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked " + ManeuverEligibility.BlockedFor(quote.Mode) : " · chance unavailable");
         }
     }
 }

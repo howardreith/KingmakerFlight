@@ -322,10 +322,12 @@ namespace KingmakerFlight.Native
                 cost.text = FlightPanelText.Cost(quote);
                 // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it (its own row).
                 climbNote = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
-                // Every frame a climb from the air is on show, allowed or refused, under the pilot.
-                if (owned.HasValue && plan.Target.HasValue && plan.Target.Value > owned.Value && FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode()))
-                    FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value, quote.Allowed && climbNote != null);
-                NoteShownPlan(owned, plan.Target, quote.Allowed);
+                // Every frame a climb from the air is on show, allowed or refused, under the pilot. Allowed means the quote and
+                // the climb's check both allow it (R1-F2): a locked-out climb shown on earlier frames never counts as seen allowed.
+                bool offerAllowed = quote.Allowed && (!owned.HasValue || !plan.Target.HasValue || FlightPilot.ClimbOfferAllowed(unit, owned.Value, plan.Target.Value));
+                if (owned.HasValue && plan.Target.HasValue && plan.Target.Value > owned.Value && FlightApi.ManeuverChecksApply(unit, FlightInput.CurrentCombatMode()))
+                    FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value, offerAllowed);
+                NoteShownPlan(owned, plan.Target, offerAllowed);
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
             }
             else
@@ -410,7 +412,7 @@ namespace KingmakerFlight.Native
             if (!plan.Pending) return null;
             // Under the pilot only the plan on screen as allowed on an earlier frame is carried out: climbs, descents and
             // takeoffs alike, with or without a Fly check (owner review of candidate 3). Nothing changes; the plan stays shown.
-            if (FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+            if (FlightApi.ManeuverChecksApply(unit, FlightInput.CurrentCombatMode())
                 && !(shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, FlightApi.OwnedAltitude(unit)) && SameHeight(shownPlanTarget, plan.Target)
                     && shownPlanAllowedSince < Time.frameCount))
             {
@@ -469,7 +471,8 @@ namespace KingmakerFlight.Native
         private static PanelView View(string button) =>
             new PanelView(unit?.UniqueId, shownAltitude, plan?.Target,
                 button == "land" ? landCost?.text : button == "confirm" ? order?.text + " | " + cost?.text + " | " + (climbNote ?? "") : null,
-                button == "land" || button == "confirm" ? FlightApi.OrderTerms(unit) : null);
+                button == "land" || button == "confirm" ? FlightApi.OrderTerms(unit) : null,
+                button == "land" || button == "confirm" ? FlightPilot.SituationOf(unit) : null);
 
         /// <summary>A mouse press began on <paramref name="button"/>: records what the panel showed for it.</summary>
         internal static void PointerDown(string button)
