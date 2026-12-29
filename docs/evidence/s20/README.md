@@ -133,5 +133,20 @@ it is being prepared for the next round.
 | s20-4 | `a20c977` | `e72f4735` | FA `170509Z`, `170904Z`; CotW `171023Z`, `171434Z` | arch window without control on both stacks; gather site moved by a lane rule, setup failed |
 | s20-5 | `88daeed` | `e72f4735` | FA `172246Z` (passage all pass), `172914Z`; CotW `173107Z`, `173749Z` | FA passage passes; CotW all but the first arch setup (the turn taken by the ally within the held second); gather ordinary passes on both stacks; exit cells not shown: the exit lay in the fog of war, its overtip hidden |
 | s20-6 | `f4273f5` | `e72f4735` | FA `174616Z`, `175006Z`; CotW `175204Z`, `175632Z` | tavern, Stop, other unit and the late return pass on both stacks; the first arch fight and the in-time setup lost the turn on both; the exit clicked on its overtip after one approach step, transitions started, area changed; carried failed on the asymptotic descent (the product defect above) |
+| s20-7 | `1df4343` | `4c877b6e` | FA `180617Z`, `181052Z`; CotW `181245Z`, `181741Z` | the exit descents follow the walk: two descents, both flyers at the minimum hover more than 12 m out, the area changed once; CotW's carried exit passes (the first time since Sprint 16); FA's failed only the harness's walk test (A's transition ended with Success inside its 4 m approach radius of its slot, now judged by its result); at the arch the settling fight and the next lost the turn, the four later fights passed on both stacks |
+| s20-8 | `75803cc` | `4c877b6e` | FA `182646Z`, `183254Z`; CotW `183449Z`, `184108Z` | **gather: every cell passes on FA** (ordinary, cancelled, carried: two descents, both flyers at 0.5 m 12.2 m out, both walks ended with Success, one area change); CotW: carried and cancelled pass, ordinary not shown (a passage hold); passage: tavern, both returns, Stop and other unit pass on both stacks; the settling fight and the arch walk lost the turn on both, after a 90 s paused settle (so not time since load) |
 
 Every run released its reservation, reported no leak and left the owner profile unchanged.
+
+**Guarded verdicts.** Every s20-passage run's verdict is failed except s20-3 FA and s20-5 FA, which passed (the others have
+the arch setup missed). Every gather run's verdict is failed: until s20-7 by its failed or unshown cells; in s20-7 and s20-8
+by "teardown did not leave the unit grounded and released". That teardown reading fails because the party is on the world
+map after the carried exit and the teardown's observation of the unit throws (a null reference: no unit views there); Flight's
+own events show both flyers released on the area unload at altitude 0 (`released … (AreaUnloading)`). The teardown has no
+reading for a run that ends on the world map; it is a harness limitation, not shown as a product result.
+
+**The arch walk on CotW and the first fights.** The arch walk cell passed on FA in s20-3 and s20-5 and was never reached on
+CotW: the first fight at the arch, and in s20-6..s20-8 the second too, lost the flyer's turn before the click (no unit acting,
+the ally, or the opponent taking it), while the later fights at the arch held it in every run but one. Neither a 90 s paused
+settle nor a settling fight changed that, so the cause is not time since load; it is open. The cells after it (both returns,
+Stop, another unit) pass on both stacks in s20-5..s20-8.

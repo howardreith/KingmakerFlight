@@ -1,0 +1,5836 @@
+{
+ "run": "20261229T164522Z-s20-passage",
+ "scenario": "s20-passage",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "106d1e2a2d091e362df0243a1d34b0c7c3cb2dc3",
+ "dirty": false,
+ "dll_sha256": "e72f47356e45e0c73cde79a4f64218efb05a34e0a4b442b29e62eefc520d2f8c",
+ "harness_sha256": "10c9922c12a4240e56b4557c7ec73b7366c2ab377792332f97cf525bfacdcc91",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage walk setup: a Wings flyer alone selected at the tavern's indoor height on its own turn, the pilot and destination controls off, the pointer on empty floor beyond the doorway",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage walk: a plain turn-based click beyond the tavern's doorway is the game's own walk, carried by that same walk with its positions ordered entry side, inside the measured opening, exit side, to the clicked point: held once for Flight's descent or landing where the doorway needs it, else at an unchanged height; a fresh order follows",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage arch setup: a Wings flyer alone selected at 2.5 m south of the arch on its own turn (its second, held for a second), the pilot and destination controls off, the pointer on empty floor north of it",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage arch walk: a plain turn-based click beyond Vordakai's arch from 2.5 m is the game's own walk, held once for Flight's descent (no landing) and carried on by that same walk, which Flight still holds as the player's, ordered south of the arch, under it, north of it, lower under it than at the start, to the clicked point; a fresh order follows",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "reverse setup: airborne on the requested source",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct reversal: descent inTime",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "reverse setup: airborne on the requested source",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "direct reversal: descent late",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage walk stop: Stop during the walk going on after the descent ends it there and Flight no longer holds it as the player's; nothing more is carried out and a new order is taken",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "passage walk other unit: another unit's command during the walk leaves it the flyer's, tracked and carried on to the clicked point",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the game's pointer for plain clicks (hover, press, release), injected Ctrl motion and delayed route answers for returns",
+  "pilot": false,
+  "destinations": false,
+  "pilotSwitch": null,
+  "tavern": {
+   "id": "TV5",
+   "loaded": true,
+   "enterPoint": "CapitalTavern_Indoor_Enter",
+   "area": "CapitalTavern_Indoor",
+   "states": [
+    {
+     "t": 11.2,
+     "area": "CapitalTavern_Indoor",
+     "mode": "Default",
+     "dialog": null,
+     "paused": false
+    }
+   ],
+   "mode": "Pause",
+   "opening": {
+    "pattern": "#.......................#####################################",
+    "measured": true,
+    "centre": -1.8,
+    "half": 1.1,
+    "frontFace": -0.953,
+    "backFace": 1.481,
+    "plane": 0.264,
+    "lintel": null
+   },
+   "plane": {
+    "point": [
+     -17.7,
+     0.0,
+     -5.764
+    ],
+    "normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "entrySigned": -3.264,
+    "exitSigned": 2.736
+   },
+   "start": [
+    -17.7,
+    0.0,
+    -3.564
+   ],
+   "target": [
+    -19.5,
+    0.0,
+    -8.5
+   ],
+   "walk": {
+    "openingMeasured": true,
+    "openingHalf": 1.1,
+    "lintel": null,
+    "armourRemoved": "ScalemailStandard",
+    "offHandRemoved": "LightShield",
+    "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+    "flyModifierTotal": 2,
+    "takeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": null,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "takeoff pending"
+    },
+    "climbs": [
+     "1.6: higher airspace is unverified indoors. Try a low hover",
+     "1.5: higher airspace is unverified indoors. Try a low hover",
+     "1.4: higher airspace is unverified indoors. Try a low hover",
+     "1.3: higher airspace is unverified indoors. Try a low hover",
+     "1.2: higher airspace is unverified indoors. Try a low hover",
+     "1.1: ok"
+    ],
+    "height": 1.1,
+    "settleBeforeSpawn": {
+     "surpriseAgesBefore": [
+      43245.29
+     ],
+     "surprisePartsBefore": [
+      45
+     ],
+     "inCombatBeforeWait": false,
+     "surpriseWait": 0.0,
+     "surpriseAgesAfter": [
+      43245.29
+     ],
+     "surprisePartsAfter": [
+      45
+     ],
+     "inCombatAfterWait": false
+    },
+    "enemy": true,
+    "combat": [
+     {
+      "t": 0.0,
+      "mode": "Default",
+      "inCombat": false,
+      "paused": false,
+      "turnBasedCombat": false,
+      "waitingForUI": false,
+      "waitingForUICount": 0,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 0,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "False",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "False",
+       "<Initialized>k__BackingField": "False",
+       "<RoundNumber>k__BackingField": "0",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "0",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [],
+      "units": []
+     },
+     {
+      "t": 1.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Elina",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": false,
+        "faction": "Neutrals"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.0999999
+       },
+       {
+        "name": "Elina",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 2.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Elina",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": false,
+        "faction": "Neutrals"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.0999999
+       },
+       {
+        "name": "Elina",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 3.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Elina",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": false,
+        "faction": "Neutrals"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.0999999
+       },
+       {
+        "name": "Elina",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 4.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "0"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Elina",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": false,
+        "faction": "Neutrals"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 1.0999999
+       },
+       {
+        "name": "Elina",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     }
+    ],
+    "turnHeld": true,
+    "selected": [
+     "Flight Tester"
+    ],
+    "heightAtTurn": 1.1,
+    "ownTurn": true,
+    "pointerBefore": {
+     "object": "polySurface2744",
+     "handler": "ClickGroundHandler",
+     "hit": [
+      -19.5000687,
+      -1.6937036e-05,
+      -8.49998951
+     ]
+    },
+    "onScreen": true,
+    "startHeight": 1.1,
+    "remainingBefore": 18.288,
+    "click": {
+     "prediction": {
+      "actingIsFlyer": true,
+      "status": "Preparing",
+      "needNew": false,
+      "highlightedUnit": "Flight Tester",
+      "highlightedObject": null,
+      "overTerrain": false,
+      "running": false,
+      "empty": true,
+      "raw": "",
+      "inGui": false,
+      "mouse": [
+       800.0,
+       449.0
+      ],
+      "guiHits": "",
+      "moving": false,
+      "getUp": false,
+      "path": -1
+     },
+     "prediction_press": {
+      "actingIsFlyer": true,
+      "status": "Preparing",
+      "needNew": false,
+      "highlightedUnit": null,
+      "highlightedObject": null,
+      "overTerrain": true,
+      "running": false,
+      "empty": true,
+      "raw": "",
+      "inGui": false,
+      "mouse": [
+       800.0,
+       449.0
+      ],
+      "guiHits": "",
+      "moving": false,
+      "getUp": false,
+      "path": 2
+     },
+     "prediction_release": {
+      "actingIsFlyer": true,
+      "status": "Acting",
+      "needNew": false,
+      "highlightedUnit": null,
+      "highlightedObject": null,
+      "overTerrain": true,
+      "running": false,
+      "empty": false,
+      "raw": "UnitMoveTo canStart",
+      "inGui": false,
+      "mouse": [
+       800.0,
+       449.0
+      ],
+      "guiHits": "",
+      "moving": true,
+      "getUp": false,
+      "path": 2
+     }
+    },
+    "clicked": true,
+    "walk": "UnitMoveTo#-822183936",
+    "trackedAtClick": "UnitMoveTo#-822183936 current",
+    "trace": [
+     [
+      1102,
+      -1.881,
+      0.116,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1104,
+      -1.658,
+      0.198,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1106,
+      -1.434,
+      0.279,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1108,
+      -1.233,
+      0.353,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1110,
+      -1.013,
+      0.433,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1112,
+      -0.796,
+      0.512,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1114,
+      -0.581,
+      0.591,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1116,
+      -0.368,
+      0.668,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1118,
+      -0.149,
+      0.748,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1120,
+      0.065,
+      0.826,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1122,
+      0.281,
+      0.905,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1124,
+      0.492,
+      0.982,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1126,
+      0.705,
+      1.059,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1128,
+      0.933,
+      1.143,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1130,
+      1.154,
+      1.223,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1132,
+      1.377,
+      1.304,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1134,
+      1.601,
+      1.386,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1136,
+      1.811,
+      1.463,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1138,
+      2.039,
+      1.546,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1140,
+      2.257,
+      1.625,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1142,
+      2.477,
+      1.706,
+      1.1,
+      "UnitMoveTo#-822183936",
+      "UnitMoveTo#-822183936 current"
+     ],
+     [
+      1144,
+      2.736,
+      1.8,
+      1.1,
+      "none",
+      "UnitMoveTo#-822183936 not current"
+     ]
+    ],
+    "moves": [
+     "UnitMoveTo#-822183936"
+    ],
+    "descents": 0,
+    "landings": 0,
+    "decision": null,
+    "final": [
+     -19.5,
+     0.0,
+     -8.5
+    ],
+    "finalToTarget": 0.0,
+    "finalHeight": 1.1,
+    "trackedAfter": "none",
+    "sameTurn": true,
+    "remainingAfter": 13.0802736,
+    "message": null,
+    "followUpTurn": "same",
+    "followUp": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 1.1,
+     "altitudeAfter": 1.1,
+     "spentSeconds": 0.0,
+     "mode": "TurnBased",
+     "text": "altitude pending at 1.1 m"
+    },
+    "followUpAccepted": true,
+    "followUpHeight": 1.18
+   }
+  },
+  "arch": {
+   "id": "VT2",
+   "loaded": true,
+   "enterPoint": "VordakaiTombLevel1_AfterRiverTrap",
+   "area": "VordakaiTombLevel1",
+   "states": [
+    {
+     "t": 12.0,
+     "area": "VordakaiTombLevel1",
+     "mode": "Default",
+     "dialog": null,
+     "paused": false
+    }
+   ],
+   "mode": "Pause",
+   "plane": {
+    "point": [
+     0.2,
+     -7.896,
+     -51.0
+    ],
+    "normal": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "southSigned": -2.75,
+    "targetSigned": 5.0
+   },
+   "delayInstalled": true,
+   "walk": {
+    "openingMeasured": true,
+    "openingHalf": 9.0,
+    "armourRemoved": null,
+    "offHandRemoved": null,
+    "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+    "flyModifierTotal": 2,
+    "takeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": null,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "takeoff pending"
+    },
+    "climbs": [
+     "2.5: ok"
+    ],
+    "height": 2.5,
+    "settleBeforeSpawn": {
+     "surpriseAgesBefore": [
+      43255.73,
+      43255.73
+     ],
+     "surprisePartsBefore": [
+      55,
+      55
+     ],
+     "inCombatBeforeWait": false,
+     "surpriseWait": 0.0,
+     "surpriseAgesAfter": [
+      43255.73,
+      43255.73
+     ],
+     "surprisePartsAfter": [
+      55,
+      55
+     ],
+     "inCombatAfterWait": false
+    },
+    "enemy": true,
+    "combat": [
+     {
+      "t": 0.0,
+      "mode": "Default",
+      "inCombat": false,
+      "paused": false,
+      "turnBasedCombat": false,
+      "waitingForUI": false,
+      "waitingForUICount": 0,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 0,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "False",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "False",
+       "<Initialized>k__BackingField": "False",
+       "<RoundNumber>k__BackingField": "0",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "0",
+       "m_NavmeshUpdateTimer": "500"
+      },
+      "next": null,
+      "order": [],
+      "units": []
+     },
+     {
+      "t": 1.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "500"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 2.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "500"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 3.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "500"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 4.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "500"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     }
+    ],
+    "secondTurn": true,
+    "turnHeld": true,
+    "selected": [
+     "Flight Tester"
+    ],
+    "heightAtTurn": 2.5,
+    "ownTurn": true,
+    "pointerBefore": {
+     "object": "Floor_041",
+     "handler": "ClickGroundHandler",
+     "hit": [
+      -1.250029,
+      -7.96386147,
+      -45.99996
+     ]
+    },
+    "onScreen": true,
+    "startHeight": 2.5,
+    "remainingBefore": 18.288,
+    "click": {
+     "prediction": {
+      "actingIsFlyer": true,
+      "status": "Preparing",
+      "needNew": false,
+      "highlightedUnit": "Flight Tester",
+      "highlightedObject": null,
+      "overTerrain": false,
+      "running": false,
+      "empty": true,
+      "raw": "",
+      "inGui": false,
+      "mouse": [
+       800.0,
+       449.0
+      ],
+      "guiHits": "",
+      "moving": false,
+      "getUp": false,
+      "path": -1
+     },
+     "prediction_press": {
+      "actingIsFlyer": true,
+      "status": "Preparing",
+      "needNew": false,
+      "highlightedUnit": null,
+      "highlightedObject": null,
+      "overTerrain": true,
+      "running": false,
+      "empty": true,
+      "raw": "",
+      "inGui": false,
+      "mouse": [
+       800.0,
+       449.0
+      ],
+      "guiHits": "",
+      "moving": false,
+      "getUp": false,
+      "path": 2
+     },
+     "prediction_release": {
+      "actingIsFlyer": true,
+      "status": "Acting",
+      "needNew": false,
+      "highlightedUnit": null,
+      "highlightedObject": null,
+      "overTerrain": true,
+      "running": false,
+      "empty": false,
+      "raw": "UnitMoveTo canStart",
+      "inGui": false,
+      "mouse": [
+       800.0,
+       449.0
+      ],
+      "guiHits": "",
+      "moving": true,
+      "getUp": false,
+      "path": 2
+     }
+    },
+    "clicked": true,
+    "walk": "UnitMoveTo#1540177408",
+    "trackedAtClick": "UnitMoveTo#1540177408 current",
+    "trace": [
+     [
+      2187,
+      -2.75,
+      1.45,
+      2.403,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2189,
+      -2.75,
+      1.45,
+      2.178,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2191,
+      -2.75,
+      1.45,
+      1.853,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2193,
+      -2.75,
+      1.45,
+      1.52,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2195,
+      -2.75,
+      1.45,
+      1.255,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2197,
+      -2.763,
+      1.463,
+      1.096,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2199,
+      -2.769,
+      1.567,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2201,
+      -2.664,
+      1.656,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2203,
+      -2.483,
+      1.679,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2205,
+      -2.269,
+      1.68,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2207,
+      -2.044,
+      1.675,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2209,
+      -1.818,
+      1.668,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2211,
+      -1.587,
+      1.661,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2213,
+      -1.363,
+      1.654,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2215,
+      -1.126,
+      1.646,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2217,
+      -0.897,
+      1.639,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2219,
+      -0.683,
+      1.632,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2221,
+      -0.451,
+      1.625,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2223,
+      -0.22,
+      1.617,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2225,
+      0.001,
+      1.61,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2227,
+      0.227,
+      1.603,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2229,
+      0.451,
+      1.596,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2231,
+      0.675,
+      1.589,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2233,
+      0.898,
+      1.582,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2235,
+      1.124,
+      1.574,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2237,
+      1.348,
+      1.567,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2239,
+      1.567,
+      1.56,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2241,
+      1.79,
+      1.553,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2243,
+      2.0,
+      1.546,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2245,
+      2.225,
+      1.539,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2247,
+      2.444,
+      1.532,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2249,
+      2.667,
+      1.525,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2251,
+      2.886,
+      1.518,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2253,
+      3.111,
+      1.511,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2255,
+      3.335,
+      1.503,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2257,
+      3.577,
+      1.496,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2259,
+      3.816,
+      1.488,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2261,
+      4.054,
+      1.48,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2263,
+      4.286,
+      1.473,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2265,
+      4.46,
+      1.467,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2267,
+      4.69,
+      1.46,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ],
+     [
+      2269,
+      4.934,
+      1.452,
+      1.08,
+      "UnitMoveTo#1540177408",
+      "UnitMoveTo#1540177408 current"
+     ]
+    ],
+    "moves": [
+     "UnitMoveTo#1540177408"
+    ],
+    "descents": 1,
+    "landings": 0,
+    "decision": "Flight Tester 2.50 m over 7.75 m: Fly 0.00-3.90 m, 2.50->1.08; Fly 3.90-7.75 m, 1.08->1.18 (too high for the archway. Descend before crossing)",
+    "final": [
+     -1.25,
+     -7.964,
+     -46.0
+    ],
+    "finalToTarget": 0.0,
+    "finalHeight": 1.0801549,
+    "trackedAfter": "none",
+    "sameTurn": true,
+    "remainingAfter": 8.549862,
+    "message": "Flight Tester: changing altitude... (low passage ahead)",
+    "followUpTurn": "same",
+    "followUp": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 1.0801549,
+     "altitudeAfter": 1.0801549,
+     "spentSeconds": 0.0,
+     "mode": "TurnBased",
+     "text": "altitude pending at 1.08 m"
+    },
+    "followUpAccepted": true,
+    "followUpHeight": 1.18
+   },
+   "descent": {
+    "inTimeSetup": {
+     "armourRemoved": null,
+     "offHandRemoved": null,
+     "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+     "flyModifierTotal": 2,
+     "takeoff": {
+      "action": "takeoff",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": null,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "takeoff pending"
+     },
+     "climbs": [
+      "2.5: ok"
+     ],
+     "height": 2.5,
+     "settleBeforeSpawn": {
+      "surpriseAgesBefore": [
+       43273.07,
+       43273.07
+      ],
+      "surprisePartsBefore": [
+       13,
+       13
+      ],
+      "inCombatBeforeWait": false,
+      "surpriseWait": 0.0,
+      "surpriseAgesAfter": [
+       43273.07,
+       43273.07
+      ],
+      "surprisePartsAfter": [
+       13,
+       13
+      ],
+      "inCombatAfterWait": false
+     },
+     "enemy": true,
+     "combat": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "False",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "False",
+        "<Initialized>k__BackingField": "False",
+        "<RoundNumber>k__BackingField": "0",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "0",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [],
+       "units": []
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      }
+     ],
+     "secondTurn": true,
+     "turnHeld": true,
+     "selected": [
+      "Flight Tester"
+     ],
+     "heightAtTurn": 2.5,
+     "ownTurn": true,
+     "ready": true
+    },
+    "inTime": {
+     "destination": false,
+     "pilot": false,
+     "input": "resolved ground clicks and delayed native callbacks",
+     "launch": "airborne before the fight",
+     "prelude": "descent",
+     "heightAtStart": 2.5,
+     "outboundCtrl": false,
+     "outboundWait": 7.62939453e-06,
+     "outboundWaitFrames": 0,
+     "forwardDc": -1.0,
+     "outboundAllowed": false,
+     "outboundClick": {
+      "before": "flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier False; aim none",
+      "commands": "empty",
+      "altitude": 2.5,
+      "prediction": {
+       "actingIsFlyer": true,
+       "status": "Preparing",
+       "needNew": false,
+       "highlightedUnit": "Flight Tester",
+       "highlightedObject": null,
+       "overTerrain": false,
+       "running": false,
+       "empty": true,
+       "raw": "",
+       "inGui": false,
+       "mouse": [
+        800.0,
+        449.0
+       ],
+       "guiHits": "",
+       "moving": false,
+       "getUp": false,
+       "path": -1
+      },
+      "prediction_press": {
+       "actingIsFlyer": true,
+       "status": "Preparing",
+       "needNew": false,
+       "highlightedUnit": null,
+       "highlightedObject": null,
+       "overTerrain": true,
+       "running": false,
+       "empty": true,
+       "raw": "",
+       "inGui": false,
+       "mouse": [
+        800.0,
+        449.0
+       ],
+       "guiHits": "",
+       "moving": false,
+       "getUp": false,
+       "path": 2
+      },
+      "prediction_release": {
+       "actingIsFlyer": true,
+       "status": "Acting",
+       "needNew": false,
+       "highlightedUnit": null,
+       "highlightedObject": null,
+       "overTerrain": true,
+       "running": false,
+       "empty": false,
+       "raw": "UnitMoveTo canStart",
+       "inGui": false,
+       "mouse": [
+        800.0,
+        449.0
+       ],
+       "guiHits": "",
+       "moving": true,
+       "getUp": false,
+       "path": 2
+      },
+      "groundClick": "native walk or Flight's",
+      "after": "flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier False; aim none"
+     },
+     "outboundMoves": [
+      {
+       "frame": 3091,
+       "moved": 0.0,
+       "move": "UnitMoveTo#1307341312 player | no aim"
+      },
+      {
+       "frame": 3108,
+       "moved": 0.768,
+       "move": "UnitMoveTo#1307341312 player | owner: NativeWalk"
+      }
+     ],
+     "descentHold": {
+      "walk": "UnitMoveTo#1307341312",
+      "trackedAtClick": "UnitMoveTo#1307341312 current",
+      "descents": 1,
+      "landings": 0,
+      "decision": "Flight Tester 2.50 m over 7.75 m: Fly 0.00-3.90 m, 2.50->1.08; Fly 3.90-7.75 m, 1.08->1.18 (too high for the archway. Descend before crossing)",
+      "heldNow": "Flight Tester descent move UnitMoveTo#1307341312",
+      "heightAtHold": 2.47581434,
+      "trackedAtHold": "UnitMoveTo#1307341312 current",
+      "movedAtHold": 0.0,
+      "heightAfter": 1.09156656,
+      "sameWalk": true,
+      "resumedBy": 0.224069446,
+      "trackedAfter": "UnitMoveTo#1307341312 current",
+      "sameTurn": true
+     },
+     "outboundLegs": 0,
+     "outboundPlayer": true,
+     "outbound": 0.224069446,
+     "targetBeforeEdit": 1.09156656,
+     "targetDelivered": true,
+     "deliveredFrame": 3108,
+     "returnAllowedAfter": {
+      "allowed": true,
+      "inputFrame": 3106,
+      "deliveredFrame": 3108,
+      "requested": 0.624899864,
+      "drawnFrame": 3114,
+      "frames": 8,
+      "seconds": 0.2855072
+     },
+     "origin": [
+      -1.24684322,
+      -6.872295,
+      -52.4305725
+     ],
+     "originRadius": 52.4453964,
+     "offset": 0.1096039,
+     "owner": "NativeWalk",
+     "ownerWhy": "owner: NativeWalk",
+     "heldClicks": 0,
+     "movement": 0.432903737,
+     "column": 1.42903471,
+     "columnStep": 0.10960304,
+     "target": 0.624899864,
+     "shown": true,
+     "first": 1.786098,
+     "firstDc": -1.0,
+     "unitId": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "outboundCommand": "UnitMoveTo#1307341312",
+     "request": {
+      "delay": 1,
+      "advance": 0.106624611
+     },
+     "oldActive": true,
+     "approved": 2.124247,
+     "approvedTerms": "3.048|BuffWingsDraconicRed#1|3|12",
+     "dc": -1.0,
+     "revised": true,
+     "earlyRolls": 0,
+     "beforeConfirm": 0,
+     "confirm": {
+      "delay": 1,
+      "advance": 0.0
+     },
+     "committed": null,
+     "drift": 0.0,
+     "heldTime": 0.0,
+     "heldDebit": 0.0,
+     "shortOfOld": 6.09242344,
+     "returnTrace": [
+      [
+       1.658,
+       0.0,
+       1.092
+      ],
+      [
+       1.552,
+       0.106,
+       1.092
+      ],
+      [
+       1.097,
+       0.689,
+       0.963
+      ],
+      [
+       0.875,
+       0.975,
+       0.899
+      ],
+      [
+       0.646,
+       1.267,
+       0.837
+      ],
+      [
+       0.419,
+       1.553,
+       0.772
+      ],
+      [
+       0.196,
+       1.776,
+       0.708
+      ],
+      [
+       0.0,
+       2.003,
+       0.646
+      ],
+      [
+       0.0,
+       2.124,
+       0.625
+      ]
+     ],
+     "balanceBeforeReturn": 15.2219286,
+     "settlementBeforeReturn": "vertical=altitude quote=1.4198 charged=1.4084 height=1.0916 outcome=stopped",
+     "firstMovesAfterHandoff": [
+      {
+       "frame": 3127,
+       "moved": 0.106,
+       "command": "UnitMoveTo player",
+       "legs": 1,
+       "charged": 0.106
+      },
+      {
+       "frame": 3131,
+       "moved": 0.561,
+       "command": "UnitMoveTo player",
+       "legs": 1,
+       "charged": 0.689
+      },
+      {
+       "frame": 3133,
+       "moved": 0.783,
+       "command": "UnitMoveTo player",
+       "legs": 1,
+       "charged": 0.975
+      },
+      {
+       "frame": 3135,
+       "moved": 1.012,
+       "command": "UnitMoveTo player",
+       "legs": 1,
+       "charged": 1.267
+      },
+      {
+       "frame": 3137,
+       "moved": 1.239,
+       "command": "UnitMoveTo player",
+       "legs": 1,
+       "charged": 1.553
+      },
+      {
+       "frame": 3139,
+       "moved": 1.462,
+       "command": "UnitMoveTo player",
+       "legs": 1,
+       "charged": 1.776
+      }
+     ],
+     "handoffFrames": [
+      [
+       3115,
+       "review",
+       0.1219,
+       1.551,
+       0.1219,
+       0.04,
+       "outbound",
+       true,
+       true,
+       false
+      ],
+      [
+       3116,
+       "review",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       true,
+       false
+      ],
+      [
+       3117,
+       "review",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       3118,
+       "review",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       3119,
+       "review",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       3120,
+       "review",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       3121,
+       "review",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       3122,
+       "review",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       3123,
+       "held",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       true,
+       true
+      ],
+      [
+       3124,
+       "held",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       true,
+       true
+      ],
+      [
+       3125,
+       "decided",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "outbound",
+       true,
+       true,
+       true
+      ],
+      [
+       3126,
+       "decided",
+       0.2285,
+       1.6576,
+       0.2285,
+       0.075,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3127,
+       "decided",
+       0.1226,
+       1.5517,
+       0.3345,
+       0.1097,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3128,
+       "decided",
+       0.0007,
+       1.4297,
+       0.4862,
+       0.1497,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3129,
+       "decided",
+       -0.1048,
+       1.3242,
+       0.6261,
+       0.1844,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3130,
+       "decided",
+       -0.2267,
+       1.2023,
+       0.7777,
+       0.2244,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3131,
+       "decided",
+       -0.3322,
+       1.0969,
+       0.9174,
+       0.2589,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3132,
+       "decided",
+       -0.4541,
+       0.9749,
+       1.0691,
+       0.2989,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3133,
+       "decided",
+       -0.5545,
+       0.8746,
+       1.2038,
+       0.3319,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3134,
+       "decided",
+       -0.6764,
+       0.7526,
+       1.3539,
+       0.3719,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3135,
+       "decided",
+       -0.7835,
+       0.6455,
+       1.4954,
+       0.407,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3136,
+       "decided",
+       -0.9054,
+       0.5236,
+       1.6475,
+       0.447,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3137,
+       "decided",
+       -1.0104,
+       0.4186,
+       1.7817,
+       0.4815,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3138,
+       "decided",
+       -1.1323,
+       0.2967,
+       1.9036,
+       0.5215,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3139,
+       "decided",
+       -1.2332,
+       0.1958,
+       2.0045,
+       0.5545,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3140,
+       "decided",
+       -1.3551,
+       0.0739,
+       2.1265,
+       0.5945,
+       "new#-1271388672",
+       true,
+       false,
+       false
+      ],
+      [
+       3141,
+       "decided",
+       -1.429,
+       0.0,
+       2.2316,
+       0.629,
+       "none",
+       false,
+       false,
+       false
+      ],
+      [
+       3142,
+       "decided",
+       -1.429,
+       0.0,
+       2.3528,
+       0.629,
+       "none",
+       false,
+       false,
+       false
+      ]
+     ],
+     "handoffEvents": [
+      "1|3114|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.46886|5.06905|aim execution route asked",
+      "2|3114|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.46886|5.06905|aim drawn neutral",
+      "3|3115|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.46886|5.06905|tick-begin cmd=UnitMoveTo#1307341312 at=-1.2469,-52.3210 review=0 pending=1",
+      "4|3115|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.50886|5.02905|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.1991 review=0 pending=1",
+      "5|3116|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.50886|5.02905|tick-begin cmd=UnitMoveTo#1307341312 at=-1.2470,-52.1991 review=0 pending=1",
+      "6|3116|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=0 pending=1",
+      "7|3116|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|aim route answered #9: 1.43 m, 2 points",
+      "8|3117|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|aim drawn allowed",
+      "9|3117|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "10|3117|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "11|3118|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "12|3118|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "13|3119|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "14|3119|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "15|3120|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "16|3120|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "17|3121|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "18|3121|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "19|3122|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "20|3122|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "21|3123|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "22|3123|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=0",
+      "23|3123|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|aim execution route asked",
+      "24|3123|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|aim drawn neutral",
+      "25|3124|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=1",
+      "26|3124|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=1",
+      "27|3125|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|held cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=1",
+      "28|3125|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-end cmd=UnitMoveTo#1307341312 at=-1.2470,-52.0924 review=1 pending=1",
+      "29|3125|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|aim route answered #10: 1.66 m, 2 points",
+      "30|3126|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|retire native=1 kept=0 cmd=UnitMoveTo#1307341312 stopped=1 moving=0",
+      "31|3126|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|commit cost=2.1242|dc=none|frame=3126|unit=6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|serial=1|speed=3.0480|move=UnitMoveTo#-1271388672",
+      "32|3127|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.54384|4.99407|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2470,-52.0924 review=0 pending=0",
+      "33|3127|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.57860|4.95932|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2472,-52.1984 review=0 pending=0",
+      "34|3128|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.57860|4.94954|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2472,-52.1984 review=0 pending=0",
+      "35|3128|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.61860|4.90954|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2474,-52.3203 review=0 pending=0",
+      "36|3129|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.61860|4.89827|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2474,-52.3203 review=0 pending=0",
+      "37|3129|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.65321|4.86365|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2476,-52.4258 review=0 pending=0",
+      "38|3130|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.65321|4.85391|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2476,-52.4258 review=0 pending=0",
+      "39|3130|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.69321|4.81391|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2478,-52.5477 review=0 pending=0",
+      "40|3131|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.69321|4.80265|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2478,-52.5477 review=0 pending=0",
+      "41|3131|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.72781|4.76805|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2480,-52.6532 review=0 pending=0",
+      "42|3132|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.72781|4.75831|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2480,-52.6532 review=0 pending=0",
+      "43|3132|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.76781|4.71831|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2482,-52.7751 review=0 pending=0",
+      "44|3133|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.76781|4.70705|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2482,-52.7751 review=0 pending=0",
+      "45|3133|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.80074|4.67412|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2484,-52.8755 review=0 pending=0",
+      "46|3134|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.80074|4.66485|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2484,-52.8755 review=0 pending=0",
+      "47|3134|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.84074|4.62485|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2486,-52.9974 review=0 pending=0",
+      "48|3135|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.84074|4.61358|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2486,-52.9974 review=0 pending=0",
+      "49|3135|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.87588|4.57844|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2488,-53.1045 review=0 pending=0",
+      "50|3136|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.87588|4.56855|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2488,-53.1045 review=0 pending=0",
+      "51|3136|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.91588|4.52855|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2491,-53.2264 review=0 pending=0",
+      "52|3137|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.91588|4.51893|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2491,-53.2264 review=0 pending=0",
+      "53|3137|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.95031|4.48450|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2492,-53.3314 review=0 pending=0",
+      "54|3138|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.95031|4.48450|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2492,-53.3314 review=0 pending=0",
+      "55|3138|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.99031|4.44450|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2495,-53.4533 review=0 pending=0",
+      "56|3139|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.99031|4.44450|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2495,-53.4533 review=0 pending=0",
+      "57|3139|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.02341|4.41140|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2496,-53.5542 review=0 pending=0",
+      "58|3140|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.02341|4.41140|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2496,-53.5542 review=0 pending=0",
+      "59|3140|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.06341|4.37140|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2499,-53.6761 review=0 pending=0",
+      "60|3141|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.06341|4.37140|tick-begin cmd=UnitMoveTo#-1271388672 at=-1.2499,-53.6761 review=0 pending=0",
+      "61|3141|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.09791|4.33690|tick-end cmd=UnitMoveTo#-1271388672 at=-1.2500,-53.7500 review=0 pending=0"
+     ],
+     "nativeWalksStopped": 1,
+     "settlementAfterReturn": "walked=1.6888 route=1.6576 base=2.1242 extra=0.4667 charged=0.4355 arrivalWalk=0.0000 bends=0.0000 p=1.0000 v=1.0000 residual=0.0000 outcome=reconciled",
+     "balanceAfterReturn": 13.0976772,
+     "commandEventsAfterReturn": [
+      "2970 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "2971 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < TurnController.Prepare",
+      "2971 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "3083 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "3084 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "3089 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < ClickGroundHandler.RunCommand < ClickGroundHandler.MoveSelectedUnitsToPoint",
+      "3089 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < ClickGroundHandler.RunCommand",
+      "3126 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch < Effects.Dispatch",
+      "3126 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < AimWorld.Dispatch",
+      "3142 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions"
+     ],
+     "approvedParts": [],
+     "orders": 1,
+     "settlements": 1,
+     "height": 0.6248999,
+     "rolls": 0,
+     "miss": 0.0,
+     "returnWalk": 1.68878245,
+     "returnFees": 0.0,
+     "charged": 2.12425113,
+     "speed": 3.048,
+     "orderSpeed": 3.048,
+     "observedSpeed": 2.9920578,
+     "stopAllowance": 0.1524,
+     "sameTurn": true,
+     "trace": [
+      "f3105 Flight Tester target=1.1 route#0 aim started at 0.33 m from 1.1 m",
+      "f3105 Flight Tester target=1.1 route#0 drawn neutral: finding the route...",
+      "f3106 Flight Tester target=1.1 route#0 aim started at 0.44 m from 1.1 m",
+      "f3106 Flight Tester target=1.1 route#0 drawn neutral: finding the route...",
+      "f3113 Flight Tester target=0.6 route#8 preview route asked",
+      "f3113 Flight Tester target=0.6 route#8 route answered #8: 1.21 m, 2 points",
+      "f3114 Flight Tester target=0.6 route#8 drawn allowed",
+      "f3114 Flight Tester target=0.6 route#9 execution route asked",
+      "f3114 Flight Tester target=0.6 route#9 drawn neutral",
+      "f3116 Flight Tester target=0.6 route#9 route answered #9: 1.43 m, 2 points",
+      "f3117 Flight Tester target=0.6 route#9 drawn allowed",
+      "f3123 Flight Tester target=0.6 route#10 execution route asked",
+      "f3123 Flight Tester target=0.6 route#10 drawn neutral",
+      "f3125 Flight Tester target=0.6 route#10 route answered #10: 1.66 m, 2 points"
+     ],
+     "bytes": 950525,
+     "landing": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 0.624899864,
+      "altitudeAfter": 0.624899864,
+      "spentSeconds": 0.0,
+      "mode": "TurnBased",
+      "text": "land pending at 0.62 m"
+     },
+     "landWait": 1.0,
+     "landed": true
+    },
+    "lateSetup": {
+     "armourRemoved": null,
+     "offHandRemoved": null,
+     "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+     "flyModifierTotal": 2,
+     "takeoff": {
+      "action": "takeoff",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": null,
+      "altitudeAfter": null,
+      "spentSeconds": 0.0,
+      "mode": "OutOfCombat",
+      "text": "takeoff pending"
+     },
+     "climbs": [
+      "2.5: ok"
+     ],
+     "height": 2.5,
+     "settleBeforeSpawn": {
+      "surpriseAgesBefore": [
+       43287.39,
+       43287.39
+      ],
+      "surprisePartsBefore": [
+       27,
+       27
+      ],
+      "inCombatBeforeWait": false,
+      "surpriseWait": 0.0,
+      "surpriseAgesAfter": [
+       43287.39,
+       43287.39
+      ],
+      "surprisePartsAfter": [
+       27,
+       27
+      ],
+      "inCombatAfterWait": false
+     },
+     "enemy": true,
+     "combat": [
+      {
+       "t": 0.0,
+       "mode": "Default",
+       "inCombat": false,
+       "paused": false,
+       "turnBasedCombat": false,
+       "waitingForUI": false,
+       "waitingForUICount": 0,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 0,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "False",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "False",
+        "<Initialized>k__BackingField": "False",
+        "<RoundNumber>k__BackingField": "0",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "0",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [],
+       "units": []
+      },
+      {
+       "t": 1.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      },
+      {
+       "t": 2.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      },
+      {
+       "t": 3.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      },
+      {
+       "t": 4.0,
+       "mode": "Default",
+       "inCombat": true,
+       "paused": false,
+       "turnBasedCombat": true,
+       "waitingForUI": true,
+       "waitingForUICount": 1,
+       "currentTurnUnit": null,
+       "currentTurnStatus": null,
+       "round": 1,
+       "controller": {
+        "m_Enabled": "True",
+        "m_HasEnemyInCombat": "True",
+        "m_HasSurpriseRound": "False",
+        "m_IsUnitsChanged": "False",
+        "TimeScaleWhenIdle": "1",
+        "TimeScaleBetweenTurns": "3",
+        "IsManualPredictionChange": "False",
+        "MaxDelayBetweenIterativeAttacks": "1",
+        "m_NextUnitChosenThisTick": "False",
+        "<HadEnemyAtSomePoint>k__BackingField": "True",
+        "<Initialized>k__BackingField": "True",
+        "<RoundNumber>k__BackingField": "1",
+        "<TimeSinceStart>k__BackingField": "0",
+        "<TimeToNextRound>k__BackingField": "6",
+        "m_NavmeshUpdateTimer": "-1.601196"
+       },
+       "next": null,
+       "order": [
+        {
+         "name": "Baron",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 0.0,
+         "initiative": 0.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        },
+        {
+         "name": "Kobold",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 3.0,
+         "initiative": 3.0,
+         "enemy": true,
+         "visible": true,
+         "party": false,
+         "faction": "Mobs"
+        },
+        {
+         "name": "Flight Tester",
+         "surprising": false,
+         "surprised": false,
+         "acting": false,
+         "offensive": false,
+         "toNextTurn": 6.0,
+         "initiative": 6.0,
+         "enemy": false,
+         "visible": true,
+         "party": true,
+         "faction": "Player"
+        }
+       ],
+       "units": [
+        {
+         "name": "Flight Tester",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 2.50000024
+        },
+        {
+         "name": "Baron",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        },
+        {
+         "name": "Kobold",
+         "commands": [],
+         "moving": false,
+         "canAct": true,
+         "height": 0.0
+        }
+       ]
+      }
+     ],
+     "secondTurn": true,
+     "turnHeld": true,
+     "selected": [
+      "Flight Tester"
+     ],
+     "heightAtTurn": 2.5,
+     "ownTurn": true,
+     "ready": true
+    },
+    "late": {
+     "destination": false,
+     "pilot": false,
+     "input": "resolved ground clicks and delayed native callbacks",
+     "launch": "airborne before the fight",
+     "prelude": "descent",
+     "heightAtStart": 2.5,
+     "outboundCtrl": false,
+     "outboundWait": 0.0,
+     "outboundWaitFrames": 0,
+     "forwardDc": -1.0,
+     "outboundAllowed": false,
+     "outboundClick": {
+      "before": "flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier False; aim none",
+      "commands": "empty",
+      "altitude": 2.5,
+      "prediction": {
+       "actingIsFlyer": true,
+       "status": "Preparing",
+       "needNew": false,
+       "highlightedUnit": "Flight Tester",
+       "highlightedObject": null,
+       "overTerrain": false,
+       "running": false,
+       "empty": true,
+       "raw": "",
+       "inGui": false,
+       "mouse": [
+        800.0,
+        449.0
+       ],
+       "guiHits": "",
+       "moving": false,
+       "getUp": false,
+       "path": -1
+      },
+      "prediction_press": {
+       "actingIsFlyer": true,
+       "status": "Preparing",
+       "needNew": false,
+       "highlightedUnit": null,
+       "highlightedObject": null,
+       "overTerrain": true,
+       "running": false,
+       "empty": true,
+       "raw": "",
+       "inGui": false,
+       "mouse": [
+        800.0,
+        449.0
+       ],
+       "guiHits": "",
+       "moving": false,
+       "getUp": false,
+       "path": 2
+      },
+      "prediction_release": {
+       "actingIsFlyer": true,
+       "status": "Acting",
+       "needNew": false,
+       "highlightedUnit": null,
+       "highlightedObject": null,
+       "overTerrain": true,
+       "running": false,
+       "empty": false,
+       "raw": "UnitMoveTo canStart",
+       "inGui": false,
+       "mouse": [
+        800.0,
+        449.0
+       ],
+       "guiHits": "",
+       "moving": true,
+       "getUp": false,
+       "path": 2
+      },
+      "groundClick": "native walk or Flight's",
+      "after": "flyer Flight Tester; needNeutral False; editingBlocked False; waitForIntent False; heldAfterConfirm False; lastModifier False; aim none"
+     },
+     "outboundMoves": [
+      {
+       "frame": 4053,
+       "moved": 0.0,
+       "move": "UnitMoveTo#969326080 player | no aim"
+      },
+      {
+       "frame": 4074,
+       "moved": 0.65,
+       "move": "UnitMoveTo#969326080 player | owner: NativeWalk"
+      }
+     ],
+     "descentHold": {
+      "walk": "UnitMoveTo#969326080",
+      "trackedAtClick": "UnitMoveTo#969326080 current",
+      "descents": 1,
+      "landings": 0,
+      "decision": "Flight Tester 2.50 m over 7.75 m: Fly 0.00-3.90 m, 2.50->1.08; Fly 3.90-7.75 m, 1.08->1.18 (too high for the archway. Descend before crossing)",
+      "heldNow": "Flight Tester descent move UnitMoveTo#969326080",
+      "heightAtHold": 2.47823858,
+      "trackedAtHold": "UnitMoveTo#969326080 current",
+      "movedAtHold": 0.0,
+      "heightAfter": 1.08015132,
+      "sameWalk": true,
+      "resumedBy": 0.242160112,
+      "trackedAfter": "UnitMoveTo#969326080 current",
+      "sameTurn": true
+     },
+     "outboundLegs": 0,
+     "outboundPlayer": true,
+     "outbound": 0.242160112,
+     "targetBeforeEdit": 1.08015132,
+     "targetDelivered": true,
+     "deliveredFrame": 4074,
+     "returnAllowedAfter": {
+      "allowed": true,
+      "inputFrame": 4072,
+      "deliveredFrame": 4074,
+      "requested": 0.6134846,
+      "drawnFrame": 4080,
+      "frames": 8,
+      "seconds": 0.283935547
+     },
+     "origin": [
+      -1.46627712,
+      -6.88371,
+      -52.5937347
+     ],
+     "originRadius": 52.61417,
+     "offset": 0.10936065,
+     "owner": "NativeWalk",
+     "ownerWhy": "owner: NativeWalk",
+     "heldClicks": 0,
+     "movement": 0.5775834,
+     "column": 1.28331923,
+     "columnStep": 0.109376267,
+     "target": 0.6134846,
+     "shown": true,
+     "first": 1.64298522,
+     "firstDc": -1.0,
+     "unitId": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "outboundCommand": "UnitMoveTo#969326080",
+     "request": {
+      "delay": 1,
+      "advance": 0.1143076
+     },
+     "oldActive": true,
+     "approved": 1.97133791,
+     "approvedTerms": "3.048|BuffWingsDraconicRed#1|4|18",
+     "dc": -1.0,
+     "revised": true,
+     "earlyRolls": 0,
+     "beforeConfirm": 0,
+     "confirm": {
+      "delay": 1,
+      "advance": 0.0
+     },
+     "waiting": true,
+     "deadline": 165.382278,
+     "deadlineReadback": 165.382278,
+     "deadlineBound": true,
+     "committed": "cost=2.1242|dc=none|frame=3126|unit=6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|serial=1|speed=3.0480|move=UnitMoveTo#-1271388672",
+     "drift": 0.0,
+     "heldTime": 0.0,
+     "heldDebit": 0.0,
+     "shortOfOld": 6.26277447,
+     "answer": 165.402512,
+     "complete": true,
+     "pending": false,
+     "requests": 1,
+     "refusals": 1,
+     "resumeCommand": true,
+     "resumed": 0.564428031,
+     "notice": "Flight Tester: the route check timed out. Confirm again to fly.",
+     "returnTrace": [
+      [
+       2.063,
+       0.564,
+       1.08
+      ],
+      [
+       2.283,
+       0.786,
+       1.08
+      ],
+      [
+       2.506,
+       1.01,
+       1.08
+      ],
+      [
+       2.731,
+       1.236,
+       1.08
+      ],
+      [
+       2.953,
+       1.459,
+       1.08
+      ],
+      [
+       3.174,
+       1.681,
+       1.08
+      ],
+      [
+       3.4,
+       1.908,
+       1.08
+      ],
+      [
+       3.627,
+       2.135,
+       1.08
+      ],
+      [
+       3.857,
+       2.365,
+       1.08
+      ],
+      [
+       4.082,
+       2.592,
+       1.08
+      ],
+      [
+       4.304,
+       2.814,
+       1.08
+      ],
+      [
+       4.526,
+       3.036,
+       1.08
+      ],
+      [
+       4.751,
+       3.261,
+       1.08
+      ],
+      [
+       4.977,
+       3.487,
+       1.08
+      ],
+      [
+       5.2,
+       3.71,
+       1.08
+      ],
+      [
+       5.424,
+       3.935,
+       1.08
+      ],
+      [
+       5.651,
+       4.163,
+       1.08
+      ],
+      [
+       5.876,
+       4.387,
+       1.08
+      ],
+      [
+       6.107,
+       4.618,
+       1.08
+      ],
+      [
+       6.336,
+       4.848,
+       1.08
+      ],
+      [
+       6.562,
+       5.074,
+       1.08
+      ],
+      [
+       6.787,
+       5.299,
+       1.08
+      ],
+      [
+       7.011,
+       5.523,
+       1.08
+      ],
+      [
+       7.222,
+       5.735,
+       1.08
+      ],
+      [
+       7.452,
+       5.965,
+       1.08
+      ],
+      [
+       7.675,
+       6.188,
+       1.08
+      ],
+      [
+       7.75,
+       6.31,
+       1.08
+      ]
+     ],
+     "balanceBeforeReturn": 14.7731428,
+     "settlementBeforeReturn": "vertical=altitude quote=1.4198 charged=1.4198 height=1.0802 outcome=arrived",
+     "firstMovesAfterHandoff": [
+      {
+       "frame": 4098,
+       "moved": 0.222,
+       "command": "UnitMoveTo player (the outbound)",
+       "legs": 0,
+       "charged": 0.786
+      },
+      {
+       "frame": 4100,
+       "moved": 0.446,
+       "command": "UnitMoveTo player (the outbound)",
+       "legs": 0,
+       "charged": 1.01
+      },
+      {
+       "frame": 4102,
+       "moved": 0.671,
+       "command": "UnitMoveTo player (the outbound)",
+       "legs": 0,
+       "charged": 1.236
+      },
+      {
+       "frame": 4104,
+       "moved": 0.894,
+       "command": "UnitMoveTo player (the outbound)",
+       "legs": 0,
+       "charged": 1.459
+      },
+      {
+       "frame": 4106,
+       "moved": 1.117,
+       "command": "UnitMoveTo player (the outbound)",
+       "legs": 0,
+       "charged": 1.681
+      },
+      {
+       "frame": 4108,
+       "moved": 1.343,
+       "command": "UnitMoveTo player (the outbound)",
+       "legs": 0,
+       "charged": 1.908
+      }
+     ],
+     "handoffFrames": [
+      [
+       4081,
+       "review",
+       0.1108,
+       1.3921,
+       0.1108,
+       0.0364,
+       "outbound",
+       true,
+       true,
+       false
+      ],
+      [
+       4082,
+       "review",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       true,
+       false
+      ],
+      [
+       4083,
+       "review",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       4084,
+       "review",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       4085,
+       "review",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       4086,
+       "review",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       4087,
+       "review",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       4088,
+       "review",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       false,
+       true
+      ],
+      [
+       4089,
+       "held",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       true,
+       true
+      ],
+      [
+       4090,
+       "held",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       true,
+       true
+      ],
+      [
+       4091,
+       "decided",
+       0.225,
+       1.5047,
+       0.2252,
+       0.0739,
+       "outbound",
+       true,
+       true,
+       true
+      ],
+      [
+       4092,
+       "decided",
+       0.3291,
+       1.6074,
+       0.3293,
+       0.108,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4093,
+       "decided",
+       0.4509,
+       1.7279,
+       0.4512,
+       0.148,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4094,
+       "decided",
+       0.5646,
+       1.8404,
+       0.5649,
+       0.1853,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4095,
+       "decided",
+       0.6865,
+       1.9613,
+       0.6868,
+       0.2253,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4096,
+       "decided",
+       0.7892,
+       2.0632,
+       0.7896,
+       0.2591,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4097,
+       "decided",
+       0.911,
+       2.1842,
+       0.9115,
+       0.2991,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4098,
+       "decided",
+       1.0106,
+       2.2833,
+       1.0112,
+       0.3318,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4099,
+       "decided",
+       1.1325,
+       2.4045,
+       1.1331,
+       0.3718,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4100,
+       "decided",
+       1.2348,
+       2.5063,
+       1.2354,
+       0.4053,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4101,
+       "decided",
+       1.3566,
+       2.6276,
+       1.3574,
+       0.4453,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4102,
+       "decided",
+       1.4601,
+       2.7306,
+       1.4609,
+       0.4793,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4103,
+       "decided",
+       1.5819,
+       2.852,
+       1.5828,
+       0.5193,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4104,
+       "decided",
+       1.683,
+       2.9528,
+       1.6839,
+       0.5525,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4105,
+       "decided",
+       1.8049,
+       3.0743,
+       1.8059,
+       0.5925,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4106,
+       "decided",
+       1.9054,
+       3.1745,
+       1.9064,
+       0.6255,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4107,
+       "decided",
+       2.0272,
+       3.296,
+       2.0283,
+       0.6655,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4108,
+       "decided",
+       2.1317,
+       3.4002,
+       2.1328,
+       0.6998,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4109,
+       "decided",
+       2.2535,
+       3.5218,
+       2.2548,
+       0.7398,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4110,
+       "decided",
+       2.3593,
+       3.6274,
+       2.3606,
+       0.7745,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4111,
+       "decided",
+       2.4812,
+       3.749,
+       2.4825,
+       0.8145,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4112,
+       "decided",
+       2.589,
+       3.8567,
+       2.5904,
+       0.8499,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4113,
+       "decided",
+       2.7108,
+       3.9783,
+       2.7123,
+       0.8899,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4114,
+       "decided",
+       2.8151,
+       4.0825,
+       2.8167,
+       0.9241,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4115,
+       "decided",
+       2.937,
+       4.2042,
+       2.9386,
+       0.9641,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4116,
+       "decided",
+       3.037,
+       4.3041,
+       3.0387,
+       0.9969,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4117,
+       "decided",
+       3.1589,
+       4.4258,
+       3.1606,
+       1.0369,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4118,
+       "decided",
+       3.2595,
+       4.5263,
+       3.2613,
+       1.07,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4119,
+       "decided",
+       3.3814,
+       4.6481,
+       3.3832,
+       1.11,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4120,
+       "decided",
+       3.4847,
+       4.7513,
+       3.4866,
+       1.1439,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4121,
+       "decided",
+       3.6065,
+       4.873,
+       3.6085,
+       1.1839,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4122,
+       "decided",
+       3.7106,
+       4.977,
+       3.7126,
+       1.2181,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4123,
+       "decided",
+       3.8325,
+       5.0988,
+       3.8346,
+       1.2581,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4124,
+       "decided",
+       3.9334,
+       5.1996,
+       3.9356,
+       1.2912,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4125,
+       "decided",
+       4.0553,
+       5.3214,
+       4.0575,
+       1.3312,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4126,
+       "decided",
+       4.1579,
+       5.424,
+       4.1602,
+       1.3649,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4127,
+       "decided",
+       4.2798,
+       5.5458,
+       4.2821,
+       1.4049,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4128,
+       "decided",
+       4.3853,
+       5.6513,
+       4.3877,
+       1.4395,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4129,
+       "decided",
+       4.5072,
+       5.7731,
+       4.5096,
+       1.4795,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4130,
+       "decided",
+       4.61,
+       5.8759,
+       4.6125,
+       1.5133,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4131,
+       "decided",
+       4.7318,
+       5.9977,
+       4.7344,
+       1.5533,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4132,
+       "decided",
+       4.8408,
+       6.1066,
+       4.8434,
+       1.5891,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4133,
+       "decided",
+       4.9627,
+       6.2284,
+       4.9654,
+       1.6291,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4134,
+       "decided",
+       5.07,
+       6.3357,
+       5.0728,
+       1.6643,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4135,
+       "decided",
+       5.1919,
+       6.4576,
+       5.1947,
+       1.7043,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4136,
+       "decided",
+       5.2959,
+       6.5616,
+       5.2988,
+       1.7385,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4137,
+       "decided",
+       5.4178,
+       6.6834,
+       5.4207,
+       1.7785,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4138,
+       "decided",
+       5.5213,
+       6.7869,
+       5.5243,
+       1.8124,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4139,
+       "decided",
+       5.6431,
+       6.9088,
+       5.6462,
+       1.8524,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4140,
+       "decided",
+       5.7455,
+       7.0111,
+       5.7487,
+       1.886,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4141,
+       "decided",
+       5.8511,
+       7.1167,
+       5.8543,
+       1.9207,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4142,
+       "decided",
+       5.9564,
+       7.222,
+       5.9597,
+       1.9553,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4143,
+       "decided",
+       6.0783,
+       7.3439,
+       6.0816,
+       1.9953,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4144,
+       "decided",
+       6.1867,
+       7.4523,
+       6.1901,
+       2.0309,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4145,
+       "decided",
+       6.3086,
+       7.5741,
+       6.312,
+       2.0709,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4146,
+       "decided",
+       6.4098,
+       7.6753,
+       6.4133,
+       2.1041,
+       "outbound",
+       true,
+       false,
+       false
+      ],
+      [
+       4147,
+       "decided",
+       6.4844,
+       7.75,
+       6.5352,
+       2.1441,
+       "none",
+       false,
+       false,
+       false
+      ]
+     ],
+     "handoffEvents": [
+      "62|4080|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.61347|4.92070|aim execution route asked",
+      "63|4080|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.61347|4.92070|aim drawn neutral",
+      "64|4081|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.61347|4.92070|tick-begin cmd=UnitMoveTo#969326080 at=-1.4627,-52.4844 review=0 pending=1",
+      "65|4081|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.64983|4.88434|tick-end cmd=UnitMoveTo#969326080 at=-1.4591,-52.3737 review=0 pending=1",
+      "66|4082|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.64983|4.88434|tick-begin cmd=UnitMoveTo#969326080 at=-1.4591,-52.3737 review=0 pending=1",
+      "67|4082|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=0 pending=1",
+      "68|4082|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|aim route answered #8: 1.28 m, 2 points",
+      "69|4083|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|aim drawn allowed",
+      "70|4083|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "71|4083|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "72|4084|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "73|4084|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "74|4085|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "75|4085|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "76|4086|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "77|4086|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "78|4087|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "79|4087|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "80|4088|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "81|4088|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "82|4089|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "83|4089|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=0",
+      "84|4089|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|aim execution route asked",
+      "85|4089|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|aim drawn neutral",
+      "86|4090|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=1",
+      "87|4090|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=1",
+      "88|4091|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|held cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=1",
+      "89|4091|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-end cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=1 pending=1",
+      "90|4091|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|aim route answered #9: 1.50 m, 2 points",
+      "91|4092|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|expired",
+      "92|4092|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|aim drawn neutral: the character is still working out a move of its own; try again in a moment",
+      "93|4092|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.68734|4.84683|tick-begin cmd=UnitMoveTo#969326080 at=-1.4553,-52.2594 review=0 pending=0",
+      "94|4092|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.72149|4.81268|tick-end cmd=UnitMoveTo#969326080 at=-1.4519,-52.1554 review=0 pending=0",
+      "95|4093|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.72149|4.81268|aim drawn neutral: finding the route...",
+      "96|4093|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.72149|4.81268|tick-begin cmd=UnitMoveTo#969326080 at=-1.4519,-52.1554 review=0 pending=0",
+      "97|4093|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.76149|4.77268|tick-end cmd=UnitMoveTo#969326080 at=-1.4479,-52.0335 review=0 pending=0",
+      "98|4094|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.76149|4.77268|aim preview route asked",
+      "99|4094|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.76149|4.77268|tick-begin cmd=UnitMoveTo#969326080 at=-1.4479,-52.0335 review=0 pending=0",
+      "100|4094|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.79881|4.73536|tick-end cmd=UnitMoveTo#969326080 at=-1.4442,-51.9198 review=0 pending=0",
+      "101|4094|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.79881|4.73536|aim route answered #13: 1.73 m, 2 points",
+      "102|4095|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.79881|4.73536|aim drawn allowed",
+      "103|4095|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.79881|4.73536|tick-begin cmd=UnitMoveTo#969326080 at=-1.4442,-51.9198 review=0 pending=0",
+      "104|4095|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.83881|4.69536|tick-end cmd=UnitMoveTo#969326080 at=-1.4402,-51.7980 review=0 pending=0",
+      "105|4096|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.83881|4.69536|tick-begin cmd=UnitMoveTo#969326080 at=-1.4402,-51.7980 review=0 pending=0",
+      "106|4096|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.87252|4.66165|tick-end cmd=UnitMoveTo#969326080 at=-1.4369,-51.6953 review=0 pending=0",
+      "107|4097|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.87252|4.66165|tick-begin cmd=UnitMoveTo#969326080 at=-1.4369,-51.6953 review=0 pending=0",
+      "108|4097|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.91252|4.62165|tick-end cmd=UnitMoveTo#969326080 at=-1.4329,-51.5734 review=0 pending=0",
+      "109|4098|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.91252|4.62165|tick-begin cmd=UnitMoveTo#969326080 at=-1.4329,-51.5734 review=0 pending=0",
+      "110|4098|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.94523|4.58894|tick-end cmd=UnitMoveTo#969326080 at=-1.4296,-51.4738 review=0 pending=0",
+      "111|4099|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.94523|4.58894|tick-begin cmd=UnitMoveTo#969326080 at=-1.4296,-51.4738 review=0 pending=0",
+      "112|4099|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.98523|4.54894|tick-end cmd=UnitMoveTo#969326080 at=-1.4256,-51.3519 review=0 pending=0",
+      "113|4100|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|0.98523|4.54894|tick-begin cmd=UnitMoveTo#969326080 at=-1.4256,-51.3519 review=0 pending=0",
+      "114|4100|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.01880|4.51537|tick-end cmd=UnitMoveTo#969326080 at=-1.4222,-51.2497 review=0 pending=0",
+      "115|4101|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.01880|4.51537|tick-begin cmd=UnitMoveTo#969326080 at=-1.4222,-51.2497 review=0 pending=0",
+      "116|4101|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.05880|4.47537|tick-end cmd=UnitMoveTo#969326080 at=-1.4183,-51.1278 review=0 pending=0",
+      "117|4102|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.05880|4.47537|tick-begin cmd=UnitMoveTo#969326080 at=-1.4183,-51.1278 review=0 pending=0",
+      "118|4102|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.09275|4.44142|tick-end cmd=UnitMoveTo#969326080 at=-1.4149,-51.0244 review=0 pending=0",
+      "119|4103|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.09275|4.44142|tick-begin cmd=UnitMoveTo#969326080 at=-1.4149,-51.0244 review=0 pending=0",
+      "120|4103|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.13275|4.40142|tick-end cmd=UnitMoveTo#969326080 at=-1.4109,-50.9025 review=0 pending=0",
+      "121|4104|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.13275|4.40142|tick-begin cmd=UnitMoveTo#969326080 at=-1.4109,-50.9025 review=0 pending=0",
+      "122|4104|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.16594|4.36823|tick-end cmd=UnitMoveTo#969326080 at=-1.4076,-50.8014 review=0 pending=0",
+      "123|4105|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.16594|4.36823|tick-begin cmd=UnitMoveTo#969326080 at=-1.4076,-50.8014 review=0 pending=0",
+      "124|4105|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.20594|4.32823|tick-end cmd=UnitMoveTo#969326080 at=-1.4036,-50.6796 review=0 pending=0",
+      "125|4106|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.20594|4.32823|tick-begin cmd=UnitMoveTo#969326080 at=-1.4036,-50.6796 review=0 pending=0",
+      "126|4106|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.23893|4.29524|tick-end cmd=UnitMoveTo#969326080 at=-1.4003,-50.5791 review=0 pending=0",
+      "127|4107|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.23893|4.29524|tick-begin cmd=UnitMoveTo#969326080 at=-1.4003,-50.5791 review=0 pending=0",
+      "128|4107|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.27893|4.25524|tick-end cmd=UnitMoveTo#969326080 at=-1.3963,-50.4572 review=0 pending=0",
+      "129|4108|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.27893|4.25524|tick-begin cmd=UnitMoveTo#969326080 at=-1.3963,-50.4572 review=0 pending=0",
+      "130|4108|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.31322|4.22095|tick-end cmd=UnitMoveTo#969326080 at=-1.3928,-50.3528 review=0 pending=0",
+      "131|4109|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.31322|4.22095|tick-begin cmd=UnitMoveTo#969326080 at=-1.3928,-50.3528 review=0 pending=0",
+      "132|4109|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.35322|4.18095|tick-end cmd=UnitMoveTo#969326080 at=-1.3888,-50.2309 review=0 pending=0",
+      "133|4110|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.35322|4.18095|tick-begin cmd=UnitMoveTo#969326080 at=-1.3888,-50.2309 review=0 pending=0",
+      "134|4110|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.38795|4.14622|tick-end cmd=UnitMoveTo#969326080 at=-1.3854,-50.1251 review=0 pending=0",
+      "135|4111|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.38795|4.14622|tick-begin cmd=UnitMoveTo#969326080 at=-1.3854,-50.1251 review=0 pending=0",
+      "136|4111|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.42795|4.10622|tick-end cmd=UnitMoveTo#969326080 at=-1.3814,-50.0033 review=0 pending=0",
+      "137|4112|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.42795|4.10622|tick-begin cmd=UnitMoveTo#969326080 at=-1.3814,-50.0033 review=0 pending=0",
+      "138|4112|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.46334|4.07083|tick-end cmd=UnitMoveTo#969326080 at=-1.3778,-49.8955 review=0 pending=0",
+      "139|4113|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.46334|4.07083|tick-begin cmd=UnitMoveTo#969326080 at=-1.3778,-49.8955 review=0 pending=0",
+      "140|4113|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.50334|4.03083|tick-end cmd=UnitMoveTo#969326080 at=-1.3739,-49.7736 review=0 pending=0",
+      "141|4114|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.50334|4.03083|tick-begin cmd=UnitMoveTo#969326080 at=-1.3739,-49.7736 review=0 pending=0",
+      "142|4114|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.53758|3.99660|tick-end cmd=UnitMoveTo#969326080 at=-1.3704,-49.6693 review=0 pending=0",
+      "143|4115|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.53758|3.99660|tick-begin cmd=UnitMoveTo#969326080 at=-1.3704,-49.6693 review=0 pending=0",
+      "144|4115|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.57758|3.95660|tick-end cmd=UnitMoveTo#969326080 at=-1.3664,-49.5474 review=0 pending=0",
+      "145|4116|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.57758|3.95660|tick-begin cmd=UnitMoveTo#969326080 at=-1.3664,-49.5474 review=0 pending=0",
+      "146|4116|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.61042|3.92375|tick-end cmd=UnitMoveTo#969326080 at=-1.3632,-49.4474 review=0 pending=0",
+      "147|4117|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.61042|3.92375|tick-begin cmd=UnitMoveTo#969326080 at=-1.3632,-49.4474 review=0 pending=0",
+      "148|4117|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.65042|3.88375|tick-end cmd=UnitMoveTo#969326080 at=-1.3592,-49.3255 review=0 pending=0",
+      "149|4118|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.65042|3.88375|tick-begin cmd=UnitMoveTo#969326080 at=-1.3592,-49.3255 review=0 pending=0",
+      "150|4118|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.68345|3.85072|tick-end cmd=UnitMoveTo#969326080 at=-1.3559,-49.2249 review=0 pending=0",
+      "151|4119|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.68345|3.85072|tick-begin cmd=UnitMoveTo#969326080 at=-1.3559,-49.2249 review=0 pending=0",
+      "152|4119|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.72345|3.81072|tick-end cmd=UnitMoveTo#969326080 at=-1.3519,-49.1031 review=0 pending=0",
+      "153|4120|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.72345|3.81072|tick-begin cmd=UnitMoveTo#969326080 at=-1.3519,-49.1031 review=0 pending=0",
+      "154|4120|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.75736|3.77681|tick-end cmd=UnitMoveTo#969326080 at=-1.3485,-48.9998 review=0 pending=0",
+      "155|4121|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.75736|3.77681|tick-begin cmd=UnitMoveTo#969326080 at=-1.3485,-48.9998 review=0 pending=0",
+      "156|4121|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.79736|3.73681|tick-end cmd=UnitMoveTo#969326080 at=-1.3445,-48.8779 review=0 pending=0",
+      "157|4122|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.79736|3.73681|tick-begin cmd=UnitMoveTo#969326080 at=-1.3445,-48.8779 review=0 pending=0",
+      "158|4122|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.83153|3.70264|tick-end cmd=UnitMoveTo#969326080 at=-1.3411,-48.7738 review=0 pending=0",
+      "159|4123|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.83153|3.70264|tick-begin cmd=UnitMoveTo#969326080 at=-1.3411,-48.7738 review=0 pending=0",
+      "160|4123|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.87153|3.66264|tick-end cmd=UnitMoveTo#969326080 at=-1.3371,-48.6520 review=0 pending=0",
+      "161|4124|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.87153|3.66264|tick-begin cmd=UnitMoveTo#969326080 at=-1.3371,-48.6520 review=0 pending=0",
+      "162|4124|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.90466|3.62951|tick-end cmd=UnitMoveTo#969326080 at=-1.3338,-48.5510 review=0 pending=0",
+      "163|4125|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.90466|3.62951|tick-begin cmd=UnitMoveTo#969326080 at=-1.3338,-48.5510 review=0 pending=0",
+      "164|4125|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.94466|3.58951|tick-end cmd=UnitMoveTo#969326080 at=-1.3298,-48.4292 review=0 pending=0",
+      "165|4126|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.94466|3.58951|tick-begin cmd=UnitMoveTo#969326080 at=-1.3298,-48.4292 review=0 pending=0",
+      "166|4126|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.97837|3.55580|tick-end cmd=UnitMoveTo#969326080 at=-1.3264,-48.3265 review=0 pending=0",
+      "167|4127|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1.97837|3.55580|tick-begin cmd=UnitMoveTo#969326080 at=-1.3264,-48.3265 review=0 pending=0",
+      "168|4127|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.01837|3.51580|tick-end cmd=UnitMoveTo#969326080 at=-1.3224,-48.2046 review=0 pending=0",
+      "169|4128|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.01837|3.51580|tick-begin cmd=UnitMoveTo#969326080 at=-1.3224,-48.2046 review=0 pending=0",
+      "170|4128|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.05300|3.48117|tick-end cmd=UnitMoveTo#969326080 at=-1.3190,-48.0991 review=0 pending=0",
+      "171|4129|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.05300|3.48117|tick-begin cmd=UnitMoveTo#969326080 at=-1.3190,-48.0991 review=0 pending=0",
+      "172|4129|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.09300|3.44117|tick-end cmd=UnitMoveTo#969326080 at=-1.3150,-47.9773 review=0 pending=0",
+      "173|4130|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.09300|3.44117|tick-begin cmd=UnitMoveTo#969326080 at=-1.3150,-47.9773 review=0 pending=0",
+      "174|4130|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.12676|3.40741|tick-end cmd=UnitMoveTo#969326080 at=-1.3116,-47.8744 review=0 pending=0",
+      "175|4131|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.12676|3.40741|tick-begin cmd=UnitMoveTo#969326080 at=-1.3116,-47.8744 review=0 pending=0",
+      "176|4131|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.16676|3.36741|tick-end cmd=UnitMoveTo#969326080 at=-1.3076,-47.7526 review=0 pending=0",
+      "177|4132|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.16676|3.36741|tick-begin cmd=UnitMoveTo#969326080 at=-1.3076,-47.7526 review=0 pending=0",
+      "178|4132|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.20253|3.33165|tick-end cmd=UnitMoveTo#969326080 at=-1.3040,-47.6436 review=0 pending=0",
+      "179|4133|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.20253|3.33165|tick-begin cmd=UnitMoveTo#969326080 at=-1.3040,-47.6436 review=0 pending=0",
+      "180|4133|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.24253|3.29165|tick-end cmd=UnitMoveTo#969326080 at=-1.3000,-47.5218 review=0 pending=0",
+      "181|4134|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.24253|3.29165|tick-begin cmd=UnitMoveTo#969326080 at=-1.3000,-47.5218 review=0 pending=0",
+      "182|4134|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.27777|3.25641|tick-end cmd=UnitMoveTo#969326080 at=-1.2965,-47.4144 review=0 pending=0",
+      "183|4135|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.27777|3.25641|tick-begin cmd=UnitMoveTo#969326080 at=-1.2965,-47.4144 review=0 pending=0",
+      "184|4135|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.31777|3.21641|tick-end cmd=UnitMoveTo#969326080 at=-1.2925,-47.2926 review=0 pending=0",
+      "185|4136|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.31777|3.21641|tick-begin cmd=UnitMoveTo#969326080 at=-1.2925,-47.2926 review=0 pending=0",
+      "186|4136|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.35192|3.18225|tick-end cmd=UnitMoveTo#969326080 at=-1.2891,-47.1885 review=0 pending=0",
+      "187|4137|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.35192|3.18225|tick-begin cmd=UnitMoveTo#969326080 at=-1.2891,-47.1885 review=0 pending=0",
+      "188|4137|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.39192|3.14225|tick-end cmd=UnitMoveTo#969326080 at=-1.2851,-47.0667 review=0 pending=0",
+      "189|4138|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.39192|3.14225|tick-begin cmd=UnitMoveTo#969326080 at=-1.2851,-47.0667 review=0 pending=0",
+      "190|4138|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.42590|3.10827|tick-end cmd=UnitMoveTo#969326080 at=-1.2817,-46.9632 review=0 pending=0",
+      "191|4139|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.42590|3.10827|tick-begin cmd=UnitMoveTo#969326080 at=-1.2817,-46.9632 review=0 pending=0",
+      "192|4139|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.46590|3.06827|tick-end cmd=UnitMoveTo#969326080 at=-1.2777,-46.8413 review=0 pending=0",
+      "193|4140|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.46590|3.06827|tick-begin cmd=UnitMoveTo#969326080 at=-1.2777,-46.8413 review=0 pending=0",
+      "194|4140|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.49951|3.03466|tick-end cmd=UnitMoveTo#969326080 at=-1.2744,-46.7389 review=0 pending=0",
+      "195|4141|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.49951|3.03466|tick-begin cmd=UnitMoveTo#969326080 at=-1.2744,-46.7389 review=0 pending=0",
+      "196|4141|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.53417|3.00000|tick-end cmd=UnitMoveTo#969326080 at=-1.2709,-46.6333 review=0 pending=0",
+      "197|4142|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.53417|3.00000|tick-begin cmd=UnitMoveTo#969326080 at=-1.2709,-46.6333 review=0 pending=0",
+      "198|4142|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.56875|2.96543|tick-end cmd=UnitMoveTo#969326080 at=-1.2674,-46.5280 review=0 pending=0",
+      "199|4143|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.56875|2.96543|tick-begin cmd=UnitMoveTo#969326080 at=-1.2674,-46.5280 review=0 pending=0",
+      "200|4143|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.60875|2.92543|tick-end cmd=UnitMoveTo#969326080 at=-1.2634,-46.4061 review=0 pending=0",
+      "201|4144|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.60875|2.92543|tick-begin cmd=UnitMoveTo#969326080 at=-1.2634,-46.4061 review=0 pending=0",
+      "202|4144|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.64434|2.88983|tick-end cmd=UnitMoveTo#969326080 at=-1.2599,-46.2977 review=0 pending=0",
+      "203|4145|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.64434|2.88983|tick-begin cmd=UnitMoveTo#969326080 at=-1.2599,-46.2977 review=0 pending=0",
+      "204|4145|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.68434|2.84983|tick-end cmd=UnitMoveTo#969326080 at=-1.2559,-46.1759 review=0 pending=0",
+      "205|4146|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.68434|2.84983|tick-begin cmd=UnitMoveTo#969326080 at=-1.2559,-46.1759 review=0 pending=0",
+      "206|4146|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.71756|2.81661|tick-end cmd=UnitMoveTo#969326080 at=-1.2526,-46.0747 review=0 pending=0",
+      "207|4147|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.71756|2.81661|tick-begin cmd=UnitMoveTo#969326080 at=-1.2526,-46.0747 review=0 pending=0",
+      "208|4147|6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|2.75756|2.77661|tick-end cmd=UnitMoveTo#969326080 at=-1.2501,-46.0000 review=0 pending=0"
+     ],
+     "nativeWalksStopped": 1,
+     "settlementAfterReturn": "vertical=altitude quote=1.4198 charged=1.4198 height=1.0802 outcome=arrived",
+     "balanceAfterReturn": 8.463111,
+     "commandEventsAfterReturn": [
+      "3679 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < TurnController.Prepare",
+      "3679 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "3681 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < DynamicMethodDefinition.TurnBased.Controllers.TurnController.End_Patch1",
+      "3935 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < TurnController.InterruptCommands < TurnController.Prepare",
+      "3935 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "4045 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "4046 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions",
+      "4051 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < ClickGroundHandler.RunCommand < ClickGroundHandler.MoveSelectedUnitsToPoint",
+      "4051 Flight Tester run UnitMoveTo from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.Run_Patch1 < ClickGroundHandler.RunCommand",
+      "4148 Flight Tester interrupt  from DynamicMethodDefinition.Kingmaker.UnitLogic.Commands.UnitCommands.InterruptAll_Patch1 < Temporary.Dispose < TurnController.UpdateActionPredictions"
+     ],
+     "approvedParts": [],
+     "orders": 0,
+     "settlements": 0,
+     "height": 1.08015144,
+     "rolls": 0,
+     "miss": 0.00013485727,
+     "returnWalk": 6.310031,
+     "returnFees": 0.0,
+     "charged": 6.31003141,
+     "speed": 3.048,
+     "orderSpeed": 3.048,
+     "observedSpeed": -3.01676178,
+     "stopAllowance": 0.1524,
+     "sameTurn": true,
+     "trace": [
+      "f3105 Flight Tester target=1.1 route#0 aim started at 0.33 m from 1.1 m",
+      "f3105 Flight Tester target=1.1 route#0 drawn neutral: finding the route...",
+      "f3106 Flight Tester target=1.1 route#0 aim started at 0.44 m from 1.1 m",
+      "f3106 Flight Tester target=1.1 route#0 drawn neutral: finding the route...",
+      "f3113 Flight Tester target=0.6 route#8 preview route asked",
+      "f3113 Flight Tester target=0.6 route#8 route answered #8: 1.21 m, 2 points",
+      "f3114 Flight Tester target=0.6 route#8 drawn allowed",
+      "f3114 Flight Tester target=0.6 route#9 execution route asked",
+      "f3114 Flight Tester target=0.6 route#9 drawn neutral",
+      "f3116 Flight Tester target=0.6 route#9 route answered #9: 1.43 m, 2 points",
+      "f3117 Flight Tester target=0.6 route#9 drawn allowed",
+      "f3123 Flight Tester target=0.6 route#10 execution route asked",
+      "f3123 Flight Tester target=0.6 route#10 drawn neutral",
+      "f3125 Flight Tester target=0.6 route#10 route answered #10: 1.66 m, 2 points",
+      "f4071 Flight Tester target=1.1 route#0 aim started at 0.30 m from 1.1 m",
+      "f4071 Flight Tester target=1.1 route#0 drawn neutral: finding the route...",
+      "f4072 Flight Tester target=1.1 route#0 aim started at 0.38 m from 1.1 m",
+      "f4072 Flight Tester target=1.1 route#0 drawn neutral: finding the route...",
+      "f4073 Flight Tester target=1.1 route#0 aim started at 0.46 m from 1.1 m",
+      "f4073 Flight Tester target=1.1 route#0 drawn neutral: finding the route...",
+      "f4079 Flight Tester target=0.6 route#7 preview route asked",
+      "f4079 Flight Tester target=0.6 route#7 route answered #7: 1.07 m, 2 points",
+      "f4080 Flight Tester target=0.6 route#7 drawn allowed",
+      "f4080 Flight Tester target=0.6 route#8 execution route asked",
+      "f4080 Flight Tester target=0.6 route#8 drawn neutral",
+      "f4082 Flight Tester target=0.6 route#8 route answered #8: 1.28 m, 2 points",
+      "f4083 Flight Tester target=0.6 route#8 drawn allowed",
+      "f4089 Flight Tester target=0.6 route#9 execution route asked",
+      "f4089 Flight Tester target=0.6 route#9 drawn neutral",
+      "f4091 Flight Tester target=0.6 route#9 route answered #9: 1.50 m, 2 points",
+      "f4092 Flight Tester target=0.6 route#10 drawn neutral: the character is still working out a move of its own; try again in a moment",
+      "f4093 Flight Tester target=0.6 route#11 drawn neutral: finding the route...",
+      "f4094 Flight Tester target=0.6 route#13 preview route asked",
+      "f4094 Flight Tester target=0.6 route#13 route answered #13: 1.73 m, 2 points",
+      "f4095 Flight Tester target=0.6 route#13 drawn allowed"
+     ],
+     "bytes": 1952305,
+     "landing": {
+      "action": "land",
+      "accepted": true,
+      "refusal": null,
+      "altitudeBefore": 1.08015132,
+      "altitudeAfter": 1.08015132,
+      "spentSeconds": 0.0,
+      "mode": "TurnBased",
+      "text": "land pending at 1.08 m"
+     },
+     "landWait": 1.1,
+     "landed": true
+    }
+   },
+   "stop": {
+    "armourRemoved": null,
+    "offHandRemoved": null,
+    "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+    "flyModifierTotal": 2,
+    "takeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": null,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "takeoff pending"
+    },
+    "climbs": [
+     "2.5: ok"
+    ],
+    "height": 2.5,
+    "settleBeforeSpawn": {
+     "surpriseAgesBefore": [
+      43304.79,
+      43304.79
+     ],
+     "surprisePartsBefore": [
+      44,
+      44
+     ],
+     "inCombatBeforeWait": false,
+     "surpriseWait": 0.0,
+     "surpriseAgesAfter": [
+      43304.79,
+      43304.79
+     ],
+     "surprisePartsAfter": [
+      44,
+      44
+     ],
+     "inCombatAfterWait": false
+    },
+    "enemy": true,
+    "combat": [
+     {
+      "t": 0.0,
+      "mode": "Default",
+      "inCombat": false,
+      "paused": false,
+      "turnBasedCombat": false,
+      "waitingForUI": false,
+      "waitingForUICount": 0,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 0,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "False",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "False",
+       "<Initialized>k__BackingField": "False",
+       "<RoundNumber>k__BackingField": "0",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "0",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [],
+      "units": []
+     },
+     {
+      "t": 1.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 2.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 3.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 4.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     }
+    ],
+    "secondTurn": true,
+    "turnHeld": true,
+    "selected": [
+     "Flight Tester"
+    ],
+    "heightAtTurn": 2.5,
+    "ownTurn": true,
+    "pointerBefore": {
+     "object": "Floor_041",
+     "handler": "ClickGroundHandler",
+     "hit": [
+      -1.2501,
+      -7.96386147,
+      -45.9998932
+     ]
+    },
+    "onScreen": true,
+    "click": {},
+    "walk": "UnitMoveTo#-2036276224",
+    "clicked": true,
+    "held": 1,
+    "resumed": true,
+    "trackedBefore": "UnitMoveTo#-2036276224 current",
+    "trackedAfter": "none",
+    "walkFinished": true,
+    "afterStop": 0.0,
+    "moveAfter": "none",
+    "afterStopOrder": {
+     "action": "altitude",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": 1.08081615,
+     "altitudeAfter": 1.08081615,
+     "spentSeconds": 0.0,
+     "mode": "TurnBased",
+     "text": "altitude pending at 1.08 m"
+    },
+    "nextAccepted": true
+   },
+   "other": {
+    "armourRemoved": null,
+    "offHandRemoved": null,
+    "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+    "flyModifierTotal": 2,
+    "takeoff": {
+     "action": "takeoff",
+     "accepted": true,
+     "refusal": null,
+     "altitudeBefore": null,
+     "altitudeAfter": null,
+     "spentSeconds": 0.0,
+     "mode": "OutOfCombat",
+     "text": "takeoff pending"
+    },
+    "climbs": [
+     "2.5: ok"
+    ],
+    "height": 2.5,
+    "settleBeforeSpawn": {
+     "surpriseAgesBefore": [
+      43316.1,
+      43316.1
+     ],
+     "surprisePartsBefore": [
+      56,
+      56
+     ],
+     "inCombatBeforeWait": false,
+     "surpriseWait": 0.0,
+     "surpriseAgesAfter": [
+      43316.1,
+      43316.1
+     ],
+     "surprisePartsAfter": [
+      56,
+      56
+     ],
+     "inCombatAfterWait": false
+    },
+    "enemy": true,
+    "combat": [
+     {
+      "t": 0.0,
+      "mode": "Default",
+      "inCombat": false,
+      "paused": false,
+      "turnBasedCombat": false,
+      "waitingForUI": false,
+      "waitingForUICount": 0,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 0,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "False",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "False",
+       "<Initialized>k__BackingField": "False",
+       "<RoundNumber>k__BackingField": "0",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "0",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [],
+      "units": []
+     },
+     {
+      "t": 1.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 2.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 3.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     },
+     {
+      "t": 4.0,
+      "mode": "Default",
+      "inCombat": true,
+      "paused": false,
+      "turnBasedCombat": true,
+      "waitingForUI": true,
+      "waitingForUICount": 1,
+      "currentTurnUnit": null,
+      "currentTurnStatus": null,
+      "round": 1,
+      "controller": {
+       "m_Enabled": "True",
+       "m_HasEnemyInCombat": "True",
+       "m_HasSurpriseRound": "False",
+       "m_IsUnitsChanged": "False",
+       "TimeScaleWhenIdle": "1",
+       "TimeScaleBetweenTurns": "3",
+       "IsManualPredictionChange": "False",
+       "MaxDelayBetweenIterativeAttacks": "1",
+       "m_NextUnitChosenThisTick": "False",
+       "<HadEnemyAtSomePoint>k__BackingField": "True",
+       "<Initialized>k__BackingField": "True",
+       "<RoundNumber>k__BackingField": "1",
+       "<TimeSinceStart>k__BackingField": "0",
+       "<TimeToNextRound>k__BackingField": "6",
+       "m_NavmeshUpdateTimer": "-1.601196"
+      },
+      "next": null,
+      "order": [
+       {
+        "name": "Flight Tester",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 0.0,
+        "initiative": 0.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       },
+       {
+        "name": "Kobold",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 3.0,
+        "initiative": 3.0,
+        "enemy": true,
+        "visible": true,
+        "party": false,
+        "faction": "Mobs"
+       },
+       {
+        "name": "Baron",
+        "surprising": false,
+        "surprised": false,
+        "acting": false,
+        "offensive": false,
+        "toNextTurn": 6.0,
+        "initiative": 6.0,
+        "enemy": false,
+        "visible": true,
+        "party": true,
+        "faction": "Player"
+       }
+      ],
+      "units": [
+       {
+        "name": "Flight Tester",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 2.50000024
+       },
+       {
+        "name": "Baron",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       },
+       {
+        "name": "Kobold",
+        "commands": [],
+        "moving": false,
+        "canAct": true,
+        "height": 0.0
+       }
+      ]
+     }
+    ],
+    "secondTurn": true,
+    "turnHeld": true,
+    "selected": [
+     "Flight Tester"
+    ],
+    "heightAtTurn": 2.5,
+    "ownTurn": true,
+    "pointerBefore": {
+     "object": "Floor_041",
+     "handler": "ClickGroundHandler",
+     "hit": [
+      -1.2501,
+      -7.96386147,
+      -45.9998932
+     ]
+    },
+    "onScreen": true,
+    "click": {},
+    "walk": "UnitMoveTo#610824704",
+    "clicked": true,
+    "held": 1,
+    "resumed": true,
+    "trackedBefore": "UnitMoveTo#610824704 current",
+    "otherPresent": true,
+    "otherCommand": "UnitMoveTo#-2029946880",
+    "trackedAfterOther": "UnitMoveTo#610824704 current",
+    "sameWalkAfterOther": true,
+    "finalToTarget": 0.0,
+    "walkResult": "Success",
+    "sameTurn": true
+   }
+  }
+ }
+}
