@@ -9,8 +9,19 @@ records (identities, guarded verdict, restoration and release, every check, the 
 
 Three kinds of reading are kept apart below: the **harness assertion** (a check in the run, pass, fail or not shown when
 its precondition was not met), the **guarded verdict** (the launcher's own outcome for the run: checks, restoration,
-release), and the **observed behaviour** (the recorded readings the check judged). All clicks are a player's clicks through
-the game's pointer (injected input); physical mouse and controller input are not tested here.
+release), and the **observed behaviour** (the recorded readings the check judged). The cells' clicks are a player's clicks
+through the game's pointer (injected input), except the five-foot step of `s19-next-open`, which the harness gives through
+the game's ground-click handler directly (`PlaytestAttackCellsScenario`); physical mouse and controller input are not tested.
+
+**Guarded verdicts, plainly (Codex R1-F14).** Every turn-based run from `r2-7` to `r4-1` has the guarded verdict **failed**:
+the launcher fails a run with any check not shown, and each of them has at least one (the obstructed target on every one).
+"No check failed" below means no harness assertion failed; it does not mean a passing guarded verdict. The real-time,
+height and next runs of `r3-1` and `r4-1` have passing guarded verdicts. The real-time run `20261229T085221Z` failed its
+approach check and its teardown ("did not leave the unit grounded and released"; the next run's restoration and release
+were clean). The walker boundary outcome is not universal: across the earlier candidates six of twenty walker rows placed
+inside a positive margin cast (both in `20261229T104744Z`), and the disabled walker of `134111Z` travelled 1.067 m with
+0.984 m left. The Fly boundary stop of `135020Z` was shown at a 0.093 m ground step, inside the restored 0.1 m limit only
+by that reading. `081453Z` (the per-tick stop on a longer path) is now in `records/`.
 
 ## What the player gets
 
