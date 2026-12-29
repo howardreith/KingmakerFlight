@@ -56,6 +56,12 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>No game cutscene lock, script zone entry or interruption from outside the cell during it.</summary>
         public static bool Uninterrupted(int cutsceneLocks, int zoneEntries) => cutsceneLocks == 0 && zoneEntries == 0;
 
+        /// <summary>
+        /// A player's ground order carried out: at least 85% of the asked travel and no more than 0.3 m beyond it (the game's
+        /// approach stops short of the clicked point by its own approach radius).
+        /// </summary>
+        public static bool OrderCarried(float asked, float travelled) => asked > 0f && travelled >= .85f * asked && travelled <= asked + .3f;
+
         /// <summary>A target already in range: one cast of the intended ability at it, no walk or flight first.</summary>
         public static bool InRangeCast(bool ownTurn, bool inRange, int intended, float moved) =>
             ownTurn && inRange && intended == 1 && moved < .3f;

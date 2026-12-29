@@ -85,6 +85,15 @@ namespace KingmakerFlight.Tests
             Assert.True(!CombatRules.SpentGroundedMatches(0, 1.63f, false, 0, 0, 0f, true, 1), "Flight changed the grounded walker's outcome");
         }
 
+        public static void AGroundOrderIsCarriedWhenItTravelsAsAsked()
+        {
+            Assert.True(CombatRules.OrderCarried(2f, 1.95f), "2 m asked, 1.95 m travelled");
+            Assert.True(!CombatRules.OrderCarried(2f, 0f), "refused or held: nothing travelled");
+            Assert.True(!CombatRules.OrderCarried(2f, 1.2f), "stopped short");
+            Assert.True(!CombatRules.OrderCarried(2f, 11.87f), "the stale turn-based path (base-10's 6.07 m order walked 11.87 m)");
+            Assert.True(!CombatRules.OrderCarried(0f, 0f), "nothing asked");
+        }
+
         public static void PauseAndGroundedComparisons()
         {
             Assert.True(CombatRules.PauseHeld(true, .01f, 1), "held through the pause, then one cast");

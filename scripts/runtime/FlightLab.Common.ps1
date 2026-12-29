@@ -6667,6 +6667,23 @@ $script:RequiredChecks = @{
         'combat walker on in range:' = 1; 'combat walker on approach:' = 1; 'combat walker on moving:' = 1
         'combat flyer in range:' = 1; 'combat flyer approach:' = 1; 'combat flyer moving:' = 1
     }
+    # Sprint 19 (A3): the next order after two moves, a Stop, a failed approach, a target's death and a five-foot step.
+    's19-next-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'next setup:' = 1; 'next no interruption:' = 1
+        'next walker off two moves:' = 1; 'next walker off stop:' = 1; 'next walker off turn after failure:' = 1; 'next walker off death:' = 1; 'next walker off five-foot step:' = 1
+        'next flyer two moves:' = 1; 'next flyer stop:' = 1; 'next flyer turn after failure:' = 1; 'next flyer death:' = 1; 'next flyer five-foot step:' = 1
+    }
+    # Sprint 19 (A4): height and reach, the enemies' AI with the flyer and then the whole party airborne, and landing.
+    's19-height-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'height setup:' = 1
+        'height low:' = 1; 'height high:' = 1; 'height enemy turns:' = 1; 'height party airborne:' = 1; 'height landing:' = 1
+    }
     's18-climb-checks-open' = [ordered]@{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

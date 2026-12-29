@@ -81,110 +81,15 @@ namespace KingmakerFlight.RuntimeHarness
                 ["controls"] = "pilot off, destination controls off (the defaults)",
             };
             stages.Add(new JObject { ["label"] = "combat19", ["record"] = record });
-            bool initialDestinations = product.DestinationControls, initialPilot = product.PilotEnabled;
-            record["controlsFound"] = new JObject { ["pilot"] = initialPilot, ["destinations"] = initialDestinations };
-            var counter = new CastCounter { Caster = a };
-            var swings = new AttackCounter { Attacker = a };
-            EventBus.Subscribe(counter);
-            EventBus.Subscribe(swings);
-            EventBus.Subscribe(zoneWatch);
-            record["probeInstalled"] = FormationProbe.Install(harmony);
-            FormationProbe.Events.Clear();
-            FormationProbe.Runs.Clear();
-            FormationProbe.Watched = new[] { a, b };
-            SettingsEntityBool turnBased = SettingsRoot.Instance.EnableTurnBasedMode;
-            bool turnBasedFound = turnBased.CurrentValue;
-            var autoEnd = SettingsRoot.Instance.AutoEndTurn;
-            bool autoEndBefore = autoEnd.CurrentValue;
-            autoEnd.CurrentValue = false;
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("auto end turn", () => autoEnd.CurrentValue = autoEndBefore));
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("combat19", () =>
-            {
-                EventBus.Unsubscribe(counter);
-                EventBus.Unsubscribe(swings);
-                EventBus.Unsubscribe(zoneWatch);
-                FormationProbe.Uninstall(harmony);
-                Game.Instance.IsPaused = false;
-                if (!product.Active) product.SetEnabled(true);
-                LandIfHeld(a, b);
-                product.SetPilot(initialPilot);
-                product.SetDestinationControls(initialDestinations);
-                if (combatRealTime) turnBased.CurrentValue = turnBasedFound;
-                try { a.AutoUseAbility = null; Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { }
-            }));
-            if (combatRealTime && turnBasedFound) turnBased.CurrentValue = false;
-
-            bool siteClear = false;
-            yield return CombatSite(a, b, record, ok => siteClear = ok);
-            if (!siteClear) yield break;
-
-            bool sourced = false;
-            yield return PlaytestSource(a, record, r => sourced = r);
-            if (!sourced) { Check("combat setup: the flight source", false, record); yield break; }
-            var acid = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(AcidSplashGuid);
-            var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
-            if (fact != null) a.AutoUseAbility = fact.Data;
-            product.SetPilot(false);
-            product.SetDestinationControls(false);
-            Select(a);
-            Game.Instance.UI.SelectionManager.UnselectUnit(b);
-            Focus(a);
-            yield return Seconds(.5f);
-            Vector3 home = GroundOf(a);
-            Vector3 forward = AwayFromCamera(a);
-            forward.y = 0f;
-            forward.Normalize();
-            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-            // The fight's first bearing points away from the nearest active zone (s19 base-2).
-            if (combatAway.HasValue) { right = combatAway.Value; forward = Vector3.Cross(right, Vector3.up).normalized; }
-            record["bearing"] = new JArray(Math.Round(right.x, 3), Math.Round(right.z, 3));
-            if (!combatRealTime) EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
-            UnitEntityData second = SpawnEnemy(MeleeEnemyName, home + right * 9f + forward * 3f);
-            if (enemy == null || second == null) { Check("combat setup: native opponents", false, record); yield break; }
-            foreach (var foe in new[] { enemy, second })
-            {
-                foe.IsBrainActive = false;
-                RaiseHitPoints(foe);
-                StartCombat(foe, a);
-            }
-            RaiseHitPoints(a);
-            RaiseHitPoints(b);
-            TurnController turn = null;
-            if (!combatRealTime)
-            {
-                var wait = new JArray();
-                record["combat"] = wait;
-                yield return WaitForTurnBased(45f, wait);
-                for (int round = 0; round < 4 && turn?.Unit != a; round++)
-                    yield return FlyerTurn(a, turn, found => turn = found);
-            }
-            else
-            {
-                yield return SecondsRealtime(2f);
-                record["autoPaused"] = Game.Instance.IsPaused;
-                Game.Instance.IsPaused = false;
-                yield return Seconds(1f);
-            }
-            Select(a);
-            yield return Seconds(.5f);
-            float range = fact == null ? 0f : fact.Data.GetApproachDistance(enemy);
-            record["approachRadius"] = range;
-            var setup = new JObject
-            {
-                ["inCombat"] = Game.Instance.Player.IsInCombat, ["turnBased"] = TurnBasedReady(), ["turnUnit"] = turn?.Unit?.CharacterName,
-                ["initiative"] = turn == null ? (float?)null : a.CombatState.Initiative, ["hostile"] = enemy.IsPlayersEnemy && second.IsPlayersEnemy,
-                ["defaultAbility"] = a.AutoUseAbility?.Blueprint?.name, ["available"] = fact?.Data.IsAvailableForCast,
-                ["movement"] = turn == null ? (float?)null : turn.GetRemainingTime() * a.CurrentSpeedMps, ["standard"] = a.HasStandardAction(),
-                ["secondAlive"] = !second.Descriptor.State.IsDead, ["flightActive"] = product.Active, ["grounded"] = !product.OwnedAltitude(a).HasValue,
-            };
-            record["setup"] = setup;
-            bool ready = fact != null && a.AutoUseAbility?.Blueprint == acid && enemy.IsPlayersEnemy && second.IsPlayersEnemy && Game.Instance.Player.IsInCombat
-                && (combatRealTime ? !TurnBasedReady() : TurnBasedReady() && turn?.Unit == a && turn.GetRemainingTime() * a.CurrentSpeedMps > 8f)
-                && a.HasStandardAction() && product.Active && !product.OwnedAltitude(a).HasValue;
-            Check("combat setup: the unit's own " + (combatRealTime ? "real-time fight" : "turn") + " with Acid Splash as its default ability, two hostile opponents, its movement and standard action, grounded with Flight active",
-                ready, setup);
-            if (!ready) yield break;
+            CombatFight fight = null;
+            yield return CombatOpening(a, b, record, "combat", false, f => fight = f);
+            if (fight == null) yield break;
+            UnitEntityData enemy = fight.Enemy, second = fight.Second;
+            Vector3 right = fight.Right;
+            float range = fight.Range;
+            CastCounter counter = fight.Counter;
+            AttackCounter swings = fight.Swings;
+            TurnController turn = fight.Turn;
 
             var rows = new JObject();
             record["actors"] = rows;
@@ -230,6 +135,132 @@ namespace KingmakerFlight.RuntimeHarness
             Check("combat no interruption: no cutscene lock and no script zone entered during any cell",
                 CombatRules.Uninterrupted(((JArray)interruptions["cutsceneLocks"]).Count, zoneWatch.Rows.Count), interruptions);
             evidence.WriteJson("combat19", record);
+        }
+
+        /// <summary>The fight a Sprint 19 scenario plays: its opponents, bearings, Acid Splash's approach radius, counters and turn.</summary>
+        private sealed class CombatFight
+        {
+            public UnitEntityData Enemy, Second, Third;
+            public Vector3 Right, Forward;
+            public float Range;
+            public CastCounter Counter;
+            public AttackCounter Swings;
+            public TurnController Turn;
+            public Kingmaker.UnitLogic.Abilities.Ability Fact;
+        }
+
+        // The Sprint 19 fight's opening (shared by s19-combat, s19-next and s19-height): probes and counters, the site, the flight
+        // source, Acid Splash as the auto-use ability, default controls, two opponents (a third with `third`), combat in the
+        // scenario's mode and the unit's own first turn; reported as "<label> setup".
+        private IEnumerator CombatOpening(UnitEntityData a, UnitEntityData b, JObject record, string label, bool third, Action<CombatFight> done)
+        {
+            bool initialDestinations = product.DestinationControls, initialPilot = product.PilotEnabled;
+            record["controlsFound"] = new JObject { ["pilot"] = initialPilot, ["destinations"] = initialDestinations };
+            var counter = new CastCounter { Caster = a };
+            var swings = new AttackCounter { Attacker = a };
+            EventBus.Subscribe(counter);
+            EventBus.Subscribe(swings);
+            EventBus.Subscribe(zoneWatch);
+            record["probeInstalled"] = FormationProbe.Install(harmony);
+            FormationProbe.Events.Clear();
+            FormationProbe.Runs.Clear();
+            FormationProbe.Watched = new[] { a, b };
+            SettingsEntityBool turnBased = SettingsRoot.Instance.EnableTurnBasedMode;
+            bool turnBasedFound = turnBased.CurrentValue;
+            var autoEnd = SettingsRoot.Instance.AutoEndTurn;
+            bool autoEndBefore = autoEnd.CurrentValue;
+            autoEnd.CurrentValue = false;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("auto end turn", () => autoEnd.CurrentValue = autoEndBefore));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("combat19", () =>
+            {
+                EventBus.Unsubscribe(counter);
+                EventBus.Unsubscribe(swings);
+                EventBus.Unsubscribe(zoneWatch);
+                FormationProbe.Uninstall(harmony);
+                Game.Instance.IsPaused = false;
+                if (!product.Active) product.SetEnabled(true);
+                LandIfHeld(a, b);
+                product.SetPilot(initialPilot);
+                product.SetDestinationControls(initialDestinations);
+                if (combatRealTime) turnBased.CurrentValue = turnBasedFound;
+                try { a.AutoUseAbility = null; Game.Instance.SelectedAbilityHandler.DropAbility(); } catch (Exception) { }
+            }));
+            if (combatRealTime && turnBasedFound) turnBased.CurrentValue = false;
+
+            bool siteClear = false;
+            yield return CombatSite(a, b, record, ok => siteClear = ok);
+            if (!siteClear) yield break;
+
+            bool sourced = false;
+            yield return PlaytestSource(a, record, r => sourced = r);
+            if (!sourced) { Check(label + " setup: the flight source", false, record); yield break; }
+            var acid = ResourcesLibrary.TryGetBlueprint<BlueprintAbility>(AcidSplashGuid);
+            var fact = acid == null ? null : a.Descriptor.AddFact(acid) as Kingmaker.UnitLogic.Abilities.Ability;
+            if (fact != null) a.AutoUseAbility = fact.Data;
+            product.SetPilot(false);
+            product.SetDestinationControls(false);
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            Focus(a);
+            yield return Seconds(.5f);
+            Vector3 home = GroundOf(a);
+            Vector3 forward = AwayFromCamera(a);
+            forward.y = 0f;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            // The fight's first bearing points away from the nearest active zone (s19 base-2).
+            if (combatAway.HasValue) { right = combatAway.Value; forward = Vector3.Cross(right, Vector3.up).normalized; }
+            record["bearing"] = new JArray(Math.Round(right.x, 3), Math.Round(right.z, 3));
+            if (!combatRealTime) EnableTurnBased();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, home + right * 8f);
+            UnitEntityData second = SpawnEnemy(MeleeEnemyName, home + right * 9f + forward * 3f);
+            UnitEntityData extra = third ? SpawnEnemy(MeleeEnemyName, home + right * 9f - forward * 3f) : null;
+            if (enemy == null || second == null || (third && extra == null)) { Check(label + " setup: native opponents", false, record); yield break; }
+            foreach (var foe in new[] { enemy, second, extra }.Where(u => u != null))
+            {
+                foe.IsBrainActive = false;
+                RaiseHitPoints(foe);
+                StartCombat(foe, a);
+            }
+            RaiseHitPoints(a);
+            RaiseHitPoints(b);
+            TurnController turn = null;
+            if (!combatRealTime)
+            {
+                var wait = new JArray();
+                record["combat"] = wait;
+                yield return WaitForTurnBased(45f, wait);
+                for (int round = 0; round < 4 && turn?.Unit != a; round++)
+                    yield return FlyerTurn(a, turn, found => turn = found);
+            }
+            else
+            {
+                yield return SecondsRealtime(2f);
+                record["autoPaused"] = Game.Instance.IsPaused;
+                Game.Instance.IsPaused = false;
+                yield return Seconds(1f);
+            }
+            Select(a);
+            yield return Seconds(.5f);
+            float range = fact == null ? 0f : fact.Data.GetApproachDistance(enemy);
+            record["approachRadius"] = range;
+            var setup = new JObject
+            {
+                ["inCombat"] = Game.Instance.Player.IsInCombat, ["turnBased"] = TurnBasedReady(), ["turnUnit"] = turn?.Unit?.CharacterName,
+                ["initiative"] = turn == null ? (float?)null : a.CombatState.Initiative, ["hostile"] = enemy.IsPlayersEnemy && second.IsPlayersEnemy,
+                ["defaultAbility"] = a.AutoUseAbility?.Blueprint?.name, ["available"] = fact?.Data.IsAvailableForCast,
+                ["movement"] = turn == null ? (float?)null : turn.GetRemainingTime() * a.CurrentSpeedMps, ["standard"] = a.HasStandardAction(),
+                ["secondAlive"] = !second.Descriptor.State.IsDead, ["flightActive"] = product.Active, ["grounded"] = !product.OwnedAltitude(a).HasValue,
+            };
+            record["setup"] = setup;
+            bool ready = fact != null && a.AutoUseAbility?.Blueprint == acid && enemy.IsPlayersEnemy && second.IsPlayersEnemy && Game.Instance.Player.IsInCombat
+                && (combatRealTime ? !TurnBasedReady() : TurnBasedReady() && turn?.Unit == a && turn.GetRemainingTime() * a.CurrentSpeedMps > 8f)
+                && a.HasStandardAction() && product.Active && !product.OwnedAltitude(a).HasValue;
+            Check(label + " setup: the unit's own " + (combatRealTime ? "real-time fight" : "turn") + " with Acid Splash as its default ability, " + (third ? "three" : "two")
+                + " hostile opponents, its movement and standard action, grounded with Flight active", ready, setup);
+            if (!ready) yield break;
+            done(new CombatFight { Enemy = enemy, Second = second, Third = extra, Right = right, Forward = forward, Range = range, Counter = counter, Swings = swings, Turn = turn, Fact = fact });
+
         }
 
         // The cells of one actor, each from a fresh turn in turn-based combat (the standard action of the last one spent).
