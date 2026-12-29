@@ -435,19 +435,19 @@ namespace KingmakerFlight.RuntimeHarness
         // The move action's own travel left (m): the game counts travel past it as a second move, which takes the standard action.
         private static float MoveActionLeft(UnitEntityData a) => Math.Max(0f, 3f - a.CombatState.Cooldown.MoveAction) * a.CurrentSpeedMps;
 
-        // The turn's move action spent through play (test setup): a ground order 30 m away through the game's ground click, its
-        // travel left to the game's own single-move limit, watched until the unit stops; repeated on other bearings while more
-        // than 0.1 m of the move action is left and the standard action is held. Where an order moves nothing (Flight refuses
-        // an airborne order beyond the move), the next is placed just inside what is left.
+        // The turn's move action spent through play (test setup): a ground order through the game's ground click to the move
+        // action's travel left, watched until the unit stops; repeated on other bearings while more than 0.1 m of the move
+        // action is left and the standard action is held.
         private IEnumerator CombatSpend(UnitEntityData a, TurnController turn, Vector3 right, JObject row)
         {
             var orders = new JArray();
             row["spendOrders"] = orders;
             row["moveActionLeftBeforeSpend"] = MoveActionLeft(a);
-            bool shortNext = false;
+            // s19 base-9 (20261229T042034Z): the game's turn-based ground click does not stop at the move action (a 30 m order
+            // walked 11.87 m and took the standard action), so each order asks for the move action's travel left less 3 cm.
             for (int k = 0; k < 5 && MoveActionLeft(a) > .1f && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
-                float reach = shortNext ? Math.Max(.2f, MoveActionLeft(a) - .03f) : 30f;
+                float reach = Math.Max(.2f, MoveActionLeft(a) - .03f);
                 Vector3 dir = -(Quaternion.Euler(0f, k * 90f, 0f) * right);
                 bool zoneFree = true;
                 for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
@@ -463,7 +463,6 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.5f);
                 float moved = (a.Position - from).To2D().magnitude;
                 orders.Add(new JArray(k * 90, Math.Round(reach, 2), Math.Round(moved, 2), Math.Round(MoveActionLeft(a), 3), a.HasStandardAction(), product.PlayerMessage));
-                shortNext = moved < .1f;
             }
             row["moveActionLeftAfterSpend"] = MoveActionLeft(a);
             row["standardAfterSpend"] = a.HasStandardAction();
