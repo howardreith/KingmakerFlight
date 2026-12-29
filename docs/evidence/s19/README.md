@@ -101,6 +101,10 @@ again with the whole party at 5 m (the ally's takeoff and climb on its own turns
 kobold attacking the grounded ally or doing nothing when no one is reachable. After a landing on its own turn the flyer's
 weapon hits again on the next.
 
+**Engagement** (`r2-9`: FA `20261229T122120Z`, CotW `122534Z`, 13/13 each). The melee kobold placed beside the actor, then a
+player's 4 m ground order straight out of its reach: the grounded control (Flight active, landed) draws the kobold's attack of
+opportunity on both stacks; the flyer at 0.5 m draws it the same; at 5 m it draws none.
+
 ## Runs
 
 | Block | Commit | Product DLL | Runs | Result |
@@ -116,7 +120,9 @@ weapon hits again on the next.
 `101225Z` (r2-7), CotW TB `114934Z`, CotW Fly `115832Z` (r2-8); the unshown readings are retained in `records/`. Every
 other cell passes on both stacks in r2-7/r2-8 except the obstructed target.
 
-Every run released its reservation, reported no leak and left the owner profile unchanged; no launch failure in r2-7 or r2-8.
+| **r2-9** | `da20eef` | `0c37ffce` | height FA `122120Z`, CotW `122534Z` (13/13 each); TB FA `123008Z` (24/25) | the engagement comparison; the wider obstructed search (24 bearings, 5 distances) still finds no obstructed point on the site |
+
+Every run released its reservation, reported no leak and left the owner profile unchanged; no launch failure in r2-7, r2-8 or r2-9.
 
 ## Codex round 1 · dispositions
 
@@ -133,7 +139,7 @@ Every run released its reservation, reported no leak and left the owner profile 
 | R1-F9 spent follow-up | Fixed: `SpentFollowUp` (same turn object, another opponent, pointer, in range and sight, action held, no approach). |
 | R1-F10 stationary and real-time spell | Fixed except the obstructed target (searched every run, not found on the site). |
 | R1-F11 A3 | Mostly delivered (above). Not covered: an aimed order (destination controls are experimental and off by default), loss of sight (no obstacle), forced movement, and the forced stopping tick (it belongs to the real-time climb confirmation with the pilot on, a different setup). |
-| R1-F12 A4 | Delivered: reach low and high, enemy AI choices and natural turn completion with one and all airborne, ranged opposition, landing and the next action, both stacks. Not covered: flank, opportunity attack, reach-weapon and touch boundaries, cover. |
+| R1-F12 A4 | Delivered: reach low and high, enemy AI choices and natural turn completion with one and all airborne, ranged opposition, landing and the next action, and the engagement (attack of opportunity) comparison, both stacks. Not covered: flank, reach-weapon and touch boundaries, cover. |
 | R1-F13 cleanup | Fixed: pause, automatic use and selected ability restored only while they hold the scenario's value, with the readback recorded; Flight's activation left to the harness teardown's own undo. |
 | R1-F14 records and reproduction | Fixed: `records/` and the reproduction below. |
 
@@ -174,5 +180,9 @@ way, and the next click after a refusal works.
 - The travel estimate is the straight horizontal distance less the approach radius; the per-tick stop covers a longer path,
   so the flyer stops early rather than spending the standard action.
 - The approach's sight branch, an obstructed target, loss of sight, forced movement, an aimed order, the forced stopping
-  tick, flank, opportunity attacks, reach weapons, touch delivery and cover are not covered natively in this sprint.
+  tick, flank, reach weapons, touch delivery and cover are not covered natively in this sprint. Smallest next probes: an
+  obstructed target and loss of sight need a qualified site with an obstacle inside Acid Splash's range (none on the Nettles
+  Crossing site; the tavern doorway of `s16-attack-indoor` is the nearest fixture); the aimed order needs the experimental
+  destination controls (off by default) on the same cells; the forced stopping tick needs the real-time climb confirmation
+  over a moving walk of `s18-climb-checks-open` with an external shove along the walk's heading.
 - All inputs are injected through the game's pointer and key messages; physical mouse and controller input are not tested.
