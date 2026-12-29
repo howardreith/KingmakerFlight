@@ -462,7 +462,9 @@ namespace KingmakerFlight.RuntimeHarness
             for (int k = 0; k < 8 && MoveActionLeft(a) >= CombatRules.SpentLeft && a.HasStandardAction() && ReferenceEquals(turn, CurrentTurn); k++)
             {
                 float leftBefore = MoveActionLeft(a);
-                float reach = k == 0 ? leftBefore * .5f : Math.Max(.2f, (leftBefore - .05f) / costPerMetre);
+                // cand-3 (20261229T054811Z): a 6.06 m order with 6.113 m left was charged past it (the final tick varies), so a
+                // later order leaves 0.12 m, still under CombatRules.SpentLeft.
+                float reach = k == 0 ? leftBefore * .5f : Math.Max(.2f, (leftBefore - .12f) / costPerMetre);
                 Vector3 dir = -(Quaternion.Euler(0f, k * 90f, 0f) * right);
                 bool zoneFree = true;
                 for (float d = 0f; d <= 12f && zoneFree; d += .5f) zoneFree = !InsideActiveZone(GroundOf(a) + dir * d, CombatRules.LineBuffer);
