@@ -1,0 +1,113 @@
+# Sprint 20 · fly through rooms and leave with the party · evidence
+
+Draft PR #49 on `claude/flight-s20-passage`, stacked on Sprint 19's draft (#48, `claude/flight-s19-combat`, merged in at
+`1d707a7d`). Version 0.1.6 and the defaults unchanged (spell flight, experimental destinations and the maneuverability pilot
+off); R29 (b), Q4 (b) and the save protections unchanged in this checkpoint. Native runs: the isolated DESKTOP lab, fixture
+`FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks` (sha256 `4735a069…f4d7`), Flight alone (FA) and Call of the Wild
+1.14.4c-2.1 (CotW), through the guarded launcher after the exact-commit gate and the no-launch preflight on both stacks. Run
+folders, logs and saves stay private; sanitized per-run records are in [`records/`](records/).
+
+Readings are kept apart as in Sprint 19: the **harness assertion** (pass, fail, or not shown when its precondition was not
+met), the **guarded verdict** (the launcher's outcome, which is *failed* for any run with a check not shown), and the
+**observed behaviour** (the recorded readings). Plain clicks go through the game's pointer (hover, press, release; injected
+input); the exit is clicked on its map overtip through the game's UI event system (an injected UI event, below); Ctrl motion
+and route answers for the returns are injected as in `s18-walk-owner-open`. Physical mouse and controller input are not
+tested.
+
+## What the player gets
+
+- A plain turn-based click beyond a doorway or arch, with the pilot and destination controls off, is the game's own walk.
+  Where the opening is too low for the flyer's height, Flight holds that walk once while the flyer descends (or lands where
+  no hover fits) and the same walk goes on through; it stays the player's walk, so a Ctrl return during it, Stop and other
+  units' commands behave as on open ground. Where the opening clears the height, nothing is held.
+- The combat log line for such a hold now names the movement Flight charges for the descent or landing in turn-based combat
+  ("Flight Tester descends to 1.25 m to pass the low passage (1.3 ft of movement for the descent)."); the walk is the game's
+  own and charged by it. Out of combat the line is as in 0.1.6.
+
+## Product change (against Sprint 19's head)
+
+| File | Change |
+|---|---|
+| `Core/PassageNotice.cs` (new) | The low-passage log line: descent or landing, with the movement charged now or due when the landing settles. |
+| `Native/FlightAim.cs` (`HoldFor`) | Writes `PassageNotice.Line(...)` with the order's receipt (spent and due metres) instead of the fixed sentence. |
+| `docs/CONTROLS.md` | The low-openings paragraph says the log names the cost in turn-based combat. |
+
+Offline: `PassageNoticeTests` (descent with its charge, a landing due later and charged, free out of combat in the 0.1.6
+wording); gate 913/913.
+
+## B1 · the walk through the threshold (`s20-passage`)
+
+Each cell is a turn-based fight of its own: a Wings flyer alone selected, the pilot and destination controls off, its own turn,
+the pointer on empty floor (the game's hit test returns `ClickGroundHandler`) beyond the opening.
+
+**Tavern doorway (TV5 → doorway → TV6).** TV3 is an estimated point; s20-1 showed the walk crossing about 1 m beside it, so the
+opening and the wall are measured (horizontal rays every 10 cm across ±3 m at 1 m height, from both sides; the open run nearest
+the estimate is the opening, the crossing plane midway between the wall faces, and an upward ray gives the lintel). From the
+room's indoor limit (1.1 m; 1.2–1.6 m are refused as unverified indoors):
+
+| Start | Observed |
+|---|---|
+| 2.2 m before the estimated TV3 (s20-1 `20261229T161412Z`) | the path ran along the jamb; Flight found no clearance at any hover and landed at once on the near side ("lands to walk through the low passage"); the same game walk went on through to the clicked point; Flight stopped tracking it when the flight ended (as designed); a fresh takeoff was accepted |
+| 2.2 m before the measured opening's centre (s20-2 onward) | no hold: the same walk went through at 1.1 m, its positions entry side → inside the opening (lateral 0.82 m of a 1.1 m half-width) → exit side, ending on the clicked point; a fresh order accepted |
+
+So from the indoor limit this doorway needs a landing only for a path along the jamb; the check accepts one hold where one
+happens or none at an unchanged height, and requires the ordered crossing, the end within 0.6 m and the fresh order.
+
+**Vordakai's arch from 2.5 m (South → North).** A lower hover fits under the arch, so the walk is held for a descent and
+goes on airborne. This is the cell Sprint 18 could not reach (s18-p1a, s18-p1b: the arch's fight never reached the flyer's
+turn by the walk's click). The materially new setup: the surprise window settled before the opponent appears and before the
+fight (as the tavern fights of `s16-passage-turn`), the flyer's second turn taken, the turn required to stay the flyer's for a
+second before the click, and (from s20-4) the flyer required to be directly controllable in the game's default mode before
+each fight. Observed in s20-3 FA (`20261229T164522Z`, every passage check passing):
+
+- The walk: one player's move from the click to the end, held once for a descent (2.50 → 1.08 m, no landing), tracked by
+  Flight as that walk and current at every walking reading up to the exit side, ordered south / under / north, lower under
+  the arch than at the start, ending on the clicked point; a fresh order accepted.
+- The Ctrl return during the walk going on after the descent (s18-walk-owner's native samples, delayed route answers): in
+  time and late, both passing their existing native checks.
+- Stop during the continuing walk ends it there; Flight no longer tracks it; nothing more is carried out; a new order is
+  taken. Another party member's command during the walk leaves it the flyer's, tracked, carried on to the clicked point.
+
+**Not shown or open in B1.** A genuine gamepad stick aim and Confirm through the doorway (`s17-pad-passage` exists; not
+re-run with the ordered crossing); a second ordinary click during the arch walk (shown on open ground in s18, not here); a
+real accepted replacement of the walk (the game ignores a second plain click in turn-based combat, s18); the arch's raised
+floor clearance and final cost are covered by `s16-indoor`'s arch cell, not re-run.
+
+## B2 · the room
+
+The existing headroom label, clamp and refusals (Sprint 16's `s16-indoor` indoor cap, `s16-passage-turn`) are unchanged.
+New: the low-passage combat log line names Flight's charge (above). The "land on the near side and continue on the ground"
+outcome is observed natively in s20-1 (tavern, jamb path): one landing, the same walk through, the flyer stays grounded.
+
+## B3 · leaving by the game's exit (`s16-gather-open`)
+
+The old result (s20-1 `20261229T161622Z`, as every pass since Sprint 16): the world pointer finds only ground at the exit, so
+the harness fell back to a scripted start, which began no walk. The game clicks an exit on its map overtip
+(`AreaTransitionController.OnClick` → `StartAreaTransition`). The harness now raycasts the game's UI at the overtip's own
+screen point and, when this exit's overtip is the topmost hit, executes the click on it through the UI event system as the
+input module does. In s20-2 (`20261229T163456Z`) that click started the game's `UnitAreaTransition` walk for all three
+members (two Wings flyers at 1.32 m and 0.96 m and a walker), and the cancelled-exit cell passed.
+
+Also found: the scripted re-placement of airborne flyers between cells left Flight unable to verify their floor ("cannot verify
+the supporting floor here") and the climbs back were refused; the flyers now land before being placed again. This reproduces
+Sprint 19's open observation (`20261229T085221Z`) as a harness-relocation effect.
+
+## B4 · saving on the grounded part
+
+Not delivered in this checkpoint. Flight's save guard (`FlightPersistence.Preflight`) steps aside when no unit is airborne,
+so a save during the grounded walk is the game's own; with a second member hovering, Flight's capture runs and its rules
+decide. Proving either outcome needs a new writer and fresh reader in the guarded S17 trial and a change to its protections
+(slot pattern, reader pairing, the optional-record rule, and a walking-save snapshot rule: the current rule requires the unit
+still and unchanged across the save). The mission requires that protection change to pass a reviewed checkpoint before use;
+it is being prepared for the next round.
+
+## Runs
+
+| Block | Commit | Product DLL | Runs | Result |
+|---|---|---|---|---|
+| s20-1 | `95cc845` | `d891f1af` | FA `161412Z`, `161622Z` | tavern landed on the jamb path; gather old result |
+| s20-2 | `7ebc9c2` | `d891f1af` | FA `163046Z`, `163456Z` | arch walk, Stop, other unit pass (new setup reaches the turn); reversals missed (harness read the hold after the click); overtip click starts the exit |
+| s20-3 | `106d1e2` | candidate | FA `164522Z` (all pass), `164927Z`; CotW `165120Z`, `165528Z` | FA passage passes; CotW first arch fight lost the turn and cascaded; gather exit cells not shown (overtip not hit) |
+| s20-4 | `a20c977` | candidate | FA `170509Z`, `170904Z`; CotW `171023Z`, `171434Z` | arch window without control on both stacks; gather site moved by a lane rule, setup failed |
+
+Every run released its reservation, reported no leak and left the owner profile unchanged.

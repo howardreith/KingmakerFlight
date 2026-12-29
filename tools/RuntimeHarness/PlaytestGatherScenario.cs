@@ -454,6 +454,25 @@ namespace KingmakerFlight.RuntimeHarness
             // executes a click (injected UI event).
             var overtip = UnityEngine.Object.FindObjectsOfType<AreaTransitionController>().FirstOrDefault(c => c != null && view != null && c.MapObjectView == view);
             row["overtip"] = overtip != null;
+            // s20-5 (both stacks): the overtip was hidden because the exit lay in the fog of war (its state: fog, not visible,
+            // alpha 0). A player walks toward an exit until its icon shows: up to three 2 m group moves toward it, stopping at
+            // least 8 m from it (the gather's descent is judged farther than 6.5 m), each recorded.
+            var approach = new JArray();
+            row["approachForIcon"] = approach;
+            for (int step = 0; overtip != null && step < 3 && !OvertipShown(overtip); step++)
+            {
+                Vector3 centre = Game.Instance.Player.Party.Aggregate(Vector3.zero, (sum, u) => sum + u.Position) / Math.Max(1, Game.Instance.Player.Party.Count);
+                Vector3 toward = point - centre;
+                toward.y = 0f;
+                if (toward.magnitude - 2f < 8f) break;
+                Vector3 to = ObstacleAnalyzer.GetNearestNode(centre + toward.normalized * 2f).clampedPosition;
+                Game.Instance.UI.SelectionManager.SelectAll();
+                ClickGroundHandler.MoveSelectedUnitsToPoint(to, true);
+                yield return Seconds(1.5f);
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(exit.transform.position);
+                yield return Seconds(.5f);
+                approach.Add(new JObject { ["step"] = step, ["distance"] = Math.Round((point - centre).To2D().magnitude, 2), ["shown"] = OvertipShown(overtip) });
+            }
             if (overtip != null && UnityEngine.EventSystems.EventSystem.current != null)
             {
                 // Two candidate screen points (the harness has no UI module reference for the canvas): the overtip's own position
@@ -515,6 +534,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.3f);
             row["commandsAfterStart"] = ExitCommands();
         }
+
+        private static bool OvertipShown(AreaTransitionController overtip) => (bool?)OvertipState(overtip)["isVisibleNow"] == true;
 
         private static JObject OvertipState(AreaTransitionController overtip)
         {
