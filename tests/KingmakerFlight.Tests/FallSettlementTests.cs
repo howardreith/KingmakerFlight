@@ -23,24 +23,36 @@ namespace KingmakerFlight.Tests
             Assert.True(!fall.Settle(10.2, true, false, 5.0) && fall.Settled && fall.Cancelled == null, "never twice");
         }
 
-        public static void APendingReleaseWaitsThenCompletes()
+        public static void AnUnsafeOrFailedPlacementEndsTheDamageEvenIfTheRestoreLaterSucceeds()
         {
-            var fall = new FallSettlement(7, 10.0);
-            fall.ReleaseStarting(7, FallSettlement.LandingReason);
-            fall.Event("release-pending", Restored + "; placement failed: no floor", -1);
-            Assert.True(fall.Live && !fall.Contact && !fall.Settle(12.0, true, false, 5.0), "a pending release is not contact");
-            fall.Event("released", Restored, -1);
-            Assert.True(fall.Settle(12.5, true, false, 5.0), "then the completed restore settles");
+            foreach (string detail in new[]
+            {
+                Restored + "; placement failed: no floor",
+                Restored + "; carrier restore failed: x",
+                Restored + "; placement state unreadable: x",
+                Restored + "; carrier restored, placement waits for the unit to return to the scene",
+            })
+            {
+                var fall = new FallSettlement(7, 10.0);
+                fall.ReleaseStarting(7, FallSettlement.LandingReason);
+                fall.Event("release-pending", detail, -1);
+                Assert.True(!fall.Live && !fall.Contact, "ended at once: " + detail);
+                fall.Event("released", Restored, -1);
+                Assert.True(!fall.Settle(10.5, true, false, 5.0) && !fall.Settled, "a later restore cannot revive it: " + detail);
+            }
         }
 
-        public static void APendingReleaseThatNeverCompletesEndsWithoutDamage()
+        public static void AfterContactAnyFurtherFlightEventEndsTheDamage()
         {
-            var fall = new FallSettlement(7, 10.0);
-            fall.ReleaseStarting(7, FallSettlement.LandingReason);
-            fall.Event("release-pending", Restored + "; placement failed", -1);
-            Assert.True(!fall.Settle(15.01, true, false, 5.0) && !fall.Live && !fall.Settled, "the time ran out: no damage");
-            fall.Event("released", Restored, -1);
-            Assert.True(!fall.Settle(15.2, true, false, 5.0) && !fall.Settled, "a late restore cannot revive it");
+            var flown = Landed();
+            flown.Event("altitude", null, 9);
+            Assert.True(!flown.Live && !flown.Settle(10.1, true, false, 5.0), "a new flight between contact and the damage");
+            var released = Landed();
+            released.ReleaseStarting(9, FallSettlement.LandingReason);
+            Assert.True(!released.Live && !released.Settled, "another release between contact and the damage");
+            var again = Landed();
+            again.Event("released", Restored, -1);
+            Assert.True(!again.Live && !again.Settled, "a second released event");
         }
 
         public static void YieldedForeignAndGoneReleasesNeverInjure()

@@ -10,8 +10,12 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     public sealed class FallFacts
     {
-        // Measured by the harness.
+        // Measured by the harness. Elevation is the entity above the engine's placement raycast surface (NativeProbe.GroundBelow);
+        // the carrier is the unit's native FlyHeight; the owned height is the product's (which the elevation must agree with).
         public float HeightBefore = float.NaN;
+        public float OwnedBefore = float.NaN;
+        public float CarrierBefore = float.NaN;
+        public float HeightAfter = float.NaN;
         public int IncomingRules;
         public int IncomingDamage;
         public int ImpactRules;
@@ -25,6 +29,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         // Reported by the product.
         public int Checks = -1;
+        public int Failures = -1;
         public int Drops = -1;
         public int Begun = -1;
         public int Applied = -1;
@@ -41,11 +46,17 @@ namespace KingmakerFlight.RuntimeHarness
         public static int ExpectedDice(float metres) =>
             float.IsNaN(metres) || metres <= 0f ? 0 : Math.Min(20, (int)Math.Floor(metres / TenFeetMetres + 1e-6));
 
-        private static bool OneHitOnly(FallFacts f) => f.IncomingRules == 1 && f.OtherRules == 0 && f.Checks == 1;
+        /// <summary>The measured elevation, the carrier and the product's owned height agree before the hit (within 2 cm).</summary>
+        public static bool HeightsAgree(FallFacts f) =>
+            !float.IsNaN(f.HeightBefore) && Math.Abs(f.HeightBefore - f.OwnedBefore) <= 0.02 && Math.Abs(f.HeightBefore - f.CarrierBefore) <= 0.02;
+
+        // One hit rule, no other, one failed check, heights agreeing.
+        private static bool OneHitOnly(FallFacts f) => f.IncomingRules == 1 && f.OtherRules == 0 && f.Checks == 1 && f.Failures == 1 && HeightsAgree(f);
 
         /// <summary>No fall: the 10 ft drop, the hit's own injury only, no impact rule, no fall row.</summary>
         public static bool NoFall(FallFacts f) =>
-            OneHitOnly(f) && f.Drops == 1 && f.Begun == 0 && f.Applied == 0 && f.ImpactRules == 0 && f.FallRows == 0 && f.HpLost == f.IncomingDamage;
+            OneHitOnly(f) && f.Drops == 1 && f.Begun == 0 && f.Applied == 0 && f.ImpactRules == 0 && f.FallRows == 0 && f.HpLost == f.IncomingDamage
+            && !f.Grounded && !float.IsNaN(f.HeightAfter) && Math.Abs(f.HeightAfter - (f.HeightBefore - TenFeetMetres)) <= 0.02;
 
         /// <summary>
         /// One fall: grounded (measured), exactly the impact rules its measured height calls for (one rule of that many d6, at or
@@ -66,12 +77,16 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool NoInjuryRecovery(FallFacts f) =>
             OneHitOnly(f) && f.Begun == 1 && f.Applied == 0 && f.ImpactRules == 0 && f.FallRows == 0 && f.HpLost == f.IncomingDamage;
 
+        /// <summary>The disable recovery: the fall pending at the disable, the disable and the re-enable each measured in effect.</summary>
+        public static bool DisabledRecovery(bool pendingAtDisable, bool disabledTookEffect, bool reenabled, FallFacts f) =>
+            pendingAtDisable && disabledTookEffect && reenabled && NoInjuryRecovery(f);
+
         /// <summary>
         /// The pause cell: the pause measured in effect throughout, the fall pending during it, no impact rule and no hit points
         /// lost while paused, and then one complete fall.
         /// </summary>
-        public static bool HeldWhilePaused(bool pausedThroughout, bool pendingDuringPause, int impactsDuringPause, int hpChangeDuringPause, FallFacts f) =>
-            pausedThroughout && pendingDuringPause && impactsDuringPause == 0 && hpChangeDuringPause == 0 && OneFall(f);
+        public static bool HeldWhilePaused(bool pausedThroughout, bool pendingDuringPause, int impactsDuringPause, int hpChangeDuringPause, bool resumed, FallFacts f) =>
+            pausedThroughout && pendingDuringPause && impactsDuringPause == 0 && hpChangeDuringPause == 0 && resumed && OneFall(f);
 
         /// <summary>
         /// The observer's hit cells: the product's row for this unit with the expected category; the current hit present in its
@@ -79,14 +94,20 @@ namespace KingmakerFlight.RuntimeHarness
         /// listener seeing exactly that one rule; the hit points lost equal to it; one check; and the movement measured: a 10 ft
         /// drop to exactly the height before less 3.048 m, or a touchdown measured on the floor and no longer held.
         /// </summary>
-        public static bool ObservedHit(bool rowMatches, double currentAgo, int currentDamage, bool currentFromAlly, int incomingRules, int ruleDamage,
-            int hpLost, int checks, int drops, int touchdowns, bool expectDrop, float heightBefore, float heightAfter, bool grounded)
+        /// <param name="rowAfter">The observation row's own height after the event (its <c>after=</c> field; NaN when absent).</param>
+        /// <param name="heightAfter">The measured elevation after the event (the entity above the placement raycast surface).</param>
+        /// <param name="ownedAfter">The product's owned height after the event (NaN when not held).</param>
+        public static bool ObservedHit(bool rowMatches, double currentAgo, int currentDamage, bool currentFromAlly, int incomingRules, int rulesToFlyer, int ruleDamage,
+            int hpLost, int checks, int failures, int drops, int touchdowns, bool expectDrop, float heightBefore, float rowAfter, float heightAfter, float ownedAfter, bool grounded)
         {
-            bool current = !double.IsNaN(currentAgo) && currentAgo <= 3.0 && currentDamage == ruleDamage && currentFromAlly && incomingRules == 1;
-            if (!rowMatches || !current || hpLost != ruleDamage || checks != 1) return false;
+            bool current = !double.IsNaN(currentAgo) && currentAgo >= 0.0 && currentAgo <= 3.0 && currentDamage == ruleDamage && currentFromAlly
+                && incomingRules == 1 && rulesToFlyer == 1;
+            if (!rowMatches || !current || hpLost != ruleDamage || checks != 1 || failures != 1 || float.IsNaN(rowAfter)) return false;
+            float dropped = heightBefore - (float)TenFeetMetres;
             return expectDrop
-                ? drops == 1 && touchdowns == 0 && !grounded && !float.IsNaN(heightAfter) && Math.Abs(heightAfter - (heightBefore - TenFeetMetres)) <= 0.01
-                : touchdowns == 1 && drops == 0 && grounded && float.IsNaN(heightAfter);
+                ? drops == 1 && touchdowns == 0 && !grounded && Math.Abs(rowAfter - dropped) <= 0.01 && Math.Abs(heightAfter - dropped) <= 0.02
+                    && Math.Abs(ownedAfter - dropped) <= 0.01
+                : touchdowns == 1 && drops == 0 && grounded && float.IsNaN(ownedAfter) && Math.Abs(rowAfter) <= 0.001 && Math.Abs(heightAfter) <= 0.05;
         }
     }
 }

@@ -52,8 +52,20 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
-        // Released by Flight and standing on the navigation floor (measured by the harness, not the product's report).
-        private bool OnFloor(UnitEntityData a) => !product.OwnedAltitude(a).HasValue && Math.Abs(a.Position.y - Node(a.Position).y) < .05f;
+        // Codex R3 (R2-F3): the entity's elevation above the engine's placement raycast surface (NativeProbe.GroundBelow; the
+        // navigation anchor keeps the query's height on this planar navmesh, NATIVE-CONTRACT), NaN without a surface.
+        private static float Elevation(UnitEntityData a)
+        {
+            float? ground = NativeProbe.GroundBelow(a.Position);
+            return ground.HasValue ? a.Position.y - ground.Value : float.NaN;
+        }
+
+        // Released by Flight, the native carrier back at zero, and the entity on the measured surface.
+        private bool OnFloor(UnitEntityData a)
+        {
+            float e = Elevation(a);
+            return !product.OwnedAltitude(a).HasValue && Math.Abs(a.FlyHeight) < .001f && !float.IsNaN(e) && Math.Abs(e) < .05f;
+        }
 
         private IEnumerator FallCells(UnitEntityData a, UnitEntityData b)
         {
@@ -63,7 +75,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ForcedDice.Only = null;
                 ForcedDice.Uninstall(harmony);
-                product.SetEnabled(true);
+                // Activation and pause are restored by the teardown only where the harness changed them (activationChange, pauseChange).
                 LandIfHeld(a, b);
                 product.SetFallingOption(false);
                 product.SetPilot(false);
@@ -130,7 +142,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return FallHit(a, b, 5f, 1, disabled, interrupt: "disable");
             CheckWhen(product.FallingOption && (bool)disabled["airborneBefore"], "the switch on and the flyer at 5 m",
                 "fall disabled: Flight disabled the frame a fall begins ends it with no engine impact and the hit's own injury only",
-                () => (bool)disabled["pendingAtDisable"] && FallEvidenceRules.NoInjuryRecovery(Facts(disabled)), disabled);
+                () => FallEvidenceRules.DisabledRecovery((bool)disabled["pendingAtDisable"], (bool)disabled["disableTookEffect"], (bool)disabled["reenabled"], Facts(disabled)), disabled);
 
             // F · on: paused the frame the fall begins: held while paused (measured), once after.
             var pause = new JObject();
@@ -138,7 +150,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return FallHit(a, b, 5f, 1, pause, interrupt: "pause");
             CheckWhen(product.FallingOption && (bool)pause["airborneBefore"], "the switch on and the flyer at 5 m",
                 "fall pause: a fall paused as it begins deals nothing while the pause is in effect and settles once after the resume",
-                () => FallEvidenceRules.HeldWhilePaused((bool)pause["pausedThroughout"], (bool)pause["pendingDuringPause"], (int)pause["impactsDuringPause"], (int)pause["hpChangeDuringPause"], Facts(pause)), pause);
+                () => FallEvidenceRules.HeldWhilePaused((bool)pause["pausedThroughout"], (bool)pause["pendingDuringPause"], (int)pause["impactsDuringPause"], (int)pause["hpChangeDuringPause"], (bool)pause["resumed"], Facts(pause)), pause);
 
             // G · the switch does not change while anyone is airborne.
             var change = new JObject();
@@ -159,7 +171,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static FallFacts Facts(JObject row) => new FallFacts
         {
-            HeightBefore = (float?)row["heightBefore"] ?? float.NaN,
+            HeightBefore = (float?)row["elevationBefore"] ?? float.NaN,
+            OwnedBefore = (float?)row["heightBefore"] ?? float.NaN,
+            CarrierBefore = (float?)row["carrierBefore"] ?? float.NaN,
+            HeightAfter = (float?)row["elevationAfter"] ?? float.NaN,
             IncomingRules = (int?)row["incomingRules"] ?? -1,
             IncomingDamage = (int?)row["incomingDamage"] ?? -1,
             ImpactRules = (int?)row["impactRules"] ?? -1,
@@ -171,6 +186,7 @@ namespace KingmakerFlight.RuntimeHarness
             GroundedFrame = (int?)row["groundedFrame"] ?? -1,
             ImpactFrame = (int?)row["impactFrame"] ?? -1,
             Checks = (int?)row["checks"] ?? -1,
+            Failures = (int?)row["failures"] ?? -1,
             Drops = (int?)row["drops"] ?? -1,
             Begun = (int?)row["begun"] ?? -1,
             Applied = (int?)row["applied"] ?? -1,
@@ -195,7 +211,8 @@ namespace KingmakerFlight.RuntimeHarness
             float before = product.OwnedAltitude(a) ?? -1f;
             row["airborneBefore"] = Math.Abs(before - height) < .02f;
             row["heightBefore"] = before;
-            row["aboveFloorBefore"] = a.Position.y - Node(a.Position).y;
+            row["elevationBefore"] = Elevation(a);
+            row["carrierBefore"] = a.FlyHeight;
             ForcedDice.Always = die;
             ForcedDice.Only = ForcedDice.FlightChecksOnly;
             var watch = new DamageWatch { Target = a.UniqueId };
@@ -220,8 +237,9 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                     row["framesToFall"] = waited;
                     row["pendingAtDisable"] = (product.FallCounts ?? new int[3])[0] - falls[0] == 1 && (product.FallCounts ?? new int[3])[1] == falls[1];
+                    activationChange.Record(product.Active, false);
                     product.SetEnabled(false);
-                    row["enabledAfterDisable"] = product.Entry.Active;
+                    row["disableTookEffect"] = !product.Active;
                 }
                 if (interrupt == "pause")
                 {
@@ -246,6 +264,9 @@ namespace KingmakerFlight.RuntimeHarness
                     row["impactsDuringPause"] = watch.Seen.Count(e => (bool)e["self"]) - seenPause;
                     row["hpChangeDuringPause"] = a.Descriptor.HPLeft - hpPause;
                     SetPaused(false);
+                    for (float w = 0f; w < 2f && Game.Instance.IsPaused; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+                    row["resumed"] = !Game.Instance.IsPaused;
+                    if (!Game.Instance.IsPaused) pauseChange.Settled();
                 }
                 // Each frame for six game seconds: the first frame the unit is released and on the floor.
                 int groundedFrame = -1;
@@ -257,11 +278,13 @@ namespace KingmakerFlight.RuntimeHarness
                 if (interrupt == "disable")
                 {
                     product.SetEnabled(true);
-                    row["reenabled"] = product.Entry.Active;
+                    row["reenabled"] = product.Active;
+                    if (product.Active) activationChange.Settled();
                 }
                 int[] hitsAfter = (int[])product.Optional("WingHitCounts") ?? new int[4];
                 int[] fallsAfter = product.FallCounts ?? new int[3];
                 row["checks"] = hitsAfter[0] - hits[0];
+                row["failures"] = hitsAfter[1] - hits[1];
                 row["drops"] = hitsAfter[2] - hits[2];
                 row["touchdowns"] = hitsAfter[3] - hits[3];
                 row["begun"] = fallsAfter[0] - falls[0];
@@ -272,6 +295,8 @@ namespace KingmakerFlight.RuntimeHarness
                 row["grounded"] = OnFloor(a);
                 row["groundedFrame"] = groundedFrame;
                 row["heightAfter"] = product.OwnedAltitude(a);
+                row["elevationAfter"] = Elevation(a);
+                row["carrierAfter"] = a.FlyHeight;
                 var incoming = watch.Seen.Where(e => (string)e["from"] == b.UniqueId).ToList();
                 var impact = watch.Seen.Where(e => (bool)e["self"] && (int)e["direct"] == 1 && (int)e["parts"] == 1).ToList();
                 row["rules"] = new JArray(watch.Seen.Cast<object>().ToArray());

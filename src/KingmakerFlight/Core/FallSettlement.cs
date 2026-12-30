@@ -6,7 +6,10 @@ namespace KingmakerFlight.Core
     /// Flight's own restore and placement (the controller's "released" event whose detail is exactly the reason, which it raises
     /// only after the carrier is restored and the unit placed). Anything else ends the fall with no damage: a release for another
     /// reason, a yielded, foreign or failed release, a later flight, the character gone, airborne again before the damage, or no
-    /// confirmed landing within the time allowed. A release still pending keeps waiting until that time.
+    /// confirmed landing within the time allowed. Codex R3 (R2-F2): a release that reports itself pending (a failed or unsafe
+    /// placement, a missing floor, an unreadable state) ends the damage authority at once: the controller still completes its
+    /// harmless restore, but no later success revives the fall. Between contact and the damage, any further release or flight
+    /// event of the character (a new flight, another release) ends it too.
     /// </summary>
     public sealed class FallSettlement
     {
@@ -44,7 +47,8 @@ namespace KingmakerFlight.Core
         /// <summary>A release of the unit is starting (FlightController.ReleaseStarting): its flight's serial and reason.</summary>
         public void ReleaseStarting(long serial, string reason)
         {
-            if (!Live || Contact) return;
+            if (!Live) return;
+            if (Contact) { Cancel("another release before the damage"); return; }
             if (serial != Serial) Cancel("a release of another flight");
             else if (Armed) return;
             else if (reason != LandingReason) Cancel("released for " + reason + " before the landing");
@@ -54,14 +58,23 @@ namespace KingmakerFlight.Core
         /// <summary>A controller event for the unit (FlightController.Changed) and the serial it holds now (-1 when none).</summary>
         public void Event(string kind, string detail, long heldSerial)
         {
-            if (!Live || Contact) return;
+            if (!Live) return;
+            if (Contact)
+            {
+                Cancel("a further flight event before the damage (" + kind + ")");
+                return;
+            }
+            if (kind == "release-pending")
+            {
+                Cancel("support not verified: " + detail);
+                return;
+            }
             if (kind == "released")
             {
                 if (Armed && detail == LandingReason) Contact = true;
                 else Cancel(Armed ? "the landing did not complete with Flight's restore (" + detail + ")" : "released before the landing (" + detail + ")");
                 return;
             }
-            if (kind == "release-pending") return;
             if (heldSerial >= 0 && heldSerial != Serial) Cancel("a later flight");
         }
 

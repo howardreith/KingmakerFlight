@@ -24,7 +24,7 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("fall observe", () =>
             {
                 ForcedDice.Uninstall(harmony);
-                product.SetEnabled(true);
+                // Activation is restored by the teardown only where the harness changed it (activationChange).
                 LandIfHeld(a, b);
                 product.SetPilot(false);
                 a.Descriptor.Damage = 0;
@@ -73,14 +73,17 @@ namespace KingmakerFlight.RuntimeHarness
                 // Codex R2 (R1-F5): the current hit in the row (its most recent entry), the measured movement.
                 CurrentEntry(row, b);
                 row["heightAfter"] = product.OwnedAltitude(a);
+                row["elevationAfter"] = Elevation(a);
+                row["carrierAfter"] = a.FlyHeight;
                 row["grounded"] = OnFloor(a);
                 bool expectDrop = hit.Name == "wingDrop";
                 CheckWhen((bool)row["airborneBefore"], "the flyer at " + hit.Height + " m, the pilot on",
                     hit.Name == "wingDrop" ? "observe wing drop: a failed wing check at 5 m is observed as a 10 ft drop with the hit's own damage listed, no other damage, no fall"
                         : "observe touchdown: a failed wing check at 0.5 m is observed as a safe landing with the hit's own damage listed, no other damage, no fall",
                     () => FallEvidenceRules.ObservedHit(Row(row, hit.Reason, hit.Expect), (double?)row["currentAgo"] ?? double.NaN, (int?)row["currentDamage"] ?? -1,
-                        (bool?)row["currentFromAlly"] ?? false, (int?)row["incomingRules"] ?? -1, (int?)row["ruleDamage"] ?? -1, -((int?)row["hpChange"] ?? 1),
-                        (int?)row["checks"] ?? -1, (int?)row["drops"] ?? -1, (int?)row["touchdowns"] ?? -1, expectDrop, (float?)row["heightBefore"] ?? float.NaN,
+                        (bool?)row["currentFromAlly"] ?? false, (int?)row["incomingRules"] ?? -1, (int?)row["rulesToFlyer"] ?? -1, (int?)row["ruleDamage"] ?? -1,
+                        -((int?)row["hpChange"] ?? 1), (int?)row["checks"] ?? -1, (int?)row["failures"] ?? -1, (int?)row["drops"] ?? -1, (int?)row["touchdowns"] ?? -1,
+                        expectDrop, (float?)row["heightBefore"] ?? float.NaN, (float?)row["rowAfter"] ?? float.NaN, (float?)row["elevationAfter"] ?? float.NaN,
                         (float?)row["heightAfter"] ?? float.NaN, (bool)row["grounded"]), row);
             }
             LandIfHeld(a, b);
@@ -93,10 +96,12 @@ namespace KingmakerFlight.RuntimeHarness
             yield return ObserveTakeoff(a, 2f, disable);
             int disableRows = Rows().Length;
             int hpDisable = a.Descriptor.HPLeft;
+            activationChange.Record(product.Active, false);
             product.SetEnabled(false);
             yield return Seconds(2f);
             ObservedRow(a, disableRows, disable, hpDisable);
             product.SetEnabled(true);
+            if (product.Active) activationChange.Settled();
             yield return Seconds(1f);
             CheckWhen((bool)disable["airborneBefore"], "the flyer at 2 m",
                 "observe disable: disabling Flight at 2 m is observed as a harmless recovery, no damage, no fall",
@@ -134,19 +139,27 @@ namespace KingmakerFlight.RuntimeHarness
             int[] before = (int[])product.Optional("WingHitCounts") ?? new int[4];
             var watch = new DamageWatch { Target = a.UniqueId };
             Kingmaker.PubSubSystem.EventBus.Subscribe(watch);
-            var rule = Kingmaker.RuleSystem.Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(b, a,
-                new Kingmaker.RuleSystem.Rules.Damage.DamageBundle(new Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage(new Kingmaker.RuleSystem.DiceFormula(1, Kingmaker.RuleSystem.DiceType.D4), Kingmaker.Enums.Damage.PhysicalDamageForm.Bludgeoning))));
-            lastHitDamage = rule.Damage;
-            row["ruleDamage"] = rule.Damage;
-            yield return Seconds(2f);
-            int[] after = (int[])product.Optional("WingHitCounts") ?? new int[4];
-            row["checks"] = after[0] - before[0];
-            row["drops"] = after[2] - before[2];
-            row["touchdowns"] = after[3] - before[3];
-            Kingmaker.PubSubSystem.EventBus.Unsubscribe(watch);
-            row["incomingRules"] = watch.Seen.Count(e => (string)e["from"] == b.UniqueId);
-            row["rulesToFlyer"] = watch.Seen.Count;
-            ForcedDice.Only = null;
+            // Codex R3-F1: the listener leaves on every exit, an interrupted iterator's disposal included.
+            try
+            {
+                var rule = Kingmaker.RuleSystem.Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(b, a,
+                    new Kingmaker.RuleSystem.Rules.Damage.DamageBundle(new Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage(new Kingmaker.RuleSystem.DiceFormula(1, Kingmaker.RuleSystem.DiceType.D4), Kingmaker.Enums.Damage.PhysicalDamageForm.Bludgeoning))));
+                lastHitDamage = rule.Damage;
+                row["ruleDamage"] = rule.Damage;
+                yield return Seconds(2f);
+                int[] after = (int[])product.Optional("WingHitCounts") ?? new int[4];
+                row["checks"] = after[0] - before[0];
+                row["failures"] = after[1] - before[1];
+                row["drops"] = after[2] - before[2];
+                row["touchdowns"] = after[3] - before[3];
+                row["incomingRules"] = watch.Seen.Count(e => (string)e["from"] == b.UniqueId);
+                row["rulesToFlyer"] = watch.Seen.Count;
+            }
+            finally
+            {
+                Kingmaker.PubSubSystem.EventBus.Unsubscribe(watch);
+                ForcedDice.Only = null;
+            }
         }
 
         private IEnumerator ObserveTakeoff(UnitEntityData a, float height, JObject row)
@@ -177,6 +190,8 @@ namespace KingmakerFlight.RuntimeHarness
             string[] f = mine.Split('|');
             row["kind"] = f[3];
             row["detail"] = f[4];
+            string rowAfter = f.FirstOrDefault(x => x.StartsWith("after=", StringComparison.Ordinal));
+            if (rowAfter != null && float.TryParse(rowAfter.Substring(6), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ra)) row["rowAfter"] = ra;
             row["category"] = f[f.Length - 1];
             string dmg = f.FirstOrDefault(x => x.StartsWith("damage=", StringComparison.Ordinal)) ?? "damage=";
             var events = dmg.Substring(7).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
