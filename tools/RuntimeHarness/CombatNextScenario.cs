@@ -400,6 +400,15 @@ namespace KingmakerFlight.RuntimeHarness
                 UnitEntityData enemy = current.Unit;
                 pending.Remove(enemy);
                 var row = new JObject { ["unit"] = enemy.CharacterName, ["flyerHeight"] = product.OwnedAltitude(a), ["allyHeight"] = product.OwnedAltitude(b) };
+                // Sprint 27 (Codex R1-F8): the decision snapshot at the enemy turn's start, for a direct game-free replay.
+                var limb = enemy.Body.AdditionalLimbs.Select(l => l?.MaybeWeapon).FirstOrDefault(w => w != null) ?? enemy.Body.PrimaryHand?.MaybeWeapon;
+                row["snapshot"] = new JObject
+                {
+                    ["enemyId"] = enemy.UniqueId, ["enemyFeet"] = new JArray(enemy.Position.x, enemy.Position.y, enemy.Position.z), ["enemyCorpulence"] = enemy.View?.Corpulence,
+                    ["aId"] = a.UniqueId, ["aFeet"] = new JArray(a.Position.x, a.Position.y, a.Position.z), ["aCorpulence"] = a.View?.Corpulence, ["aAirborne"] = product.OwnedAltitude(a).HasValue,
+                    ["bId"] = b.UniqueId, ["bFeet"] = new JArray(b.Position.x, b.Position.y, b.Position.z), ["bCorpulence"] = b.View?.Corpulence, ["bAirborne"] = product.OwnedAltitude(b).HasValue,
+                    ["weapon"] = limb?.Blueprint?.name, ["weaponRange"] = limb?.AttackRange.Meters, ["speedMps"] = enemy.CurrentSpeedMps, ["flightActive"] = product.Active,
+                };
                 rows.Add(row);
                 int before = attacks.Rows.Count;
                 var commands = new JArray();
@@ -421,6 +430,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["commands"] = commands;
                 row["attackRolls"] = new JArray(attacks.Rows.Skip(before).Cast<object>().ToArray());
                 row["moved"] = HorizontalDistance(start, enemy.Position);
+                row["endFeet"] = new JArray(enemy.Position.x, enemy.Position.y, enemy.Position.z);
                 row["refusalsOfThisEnemy"] = product.AttackRefusalLog.Count(r => r.StartsWith(enemy.UniqueId + "|"));
                 if (!ended) { yield return EndTurn(current); row["harnessEnded"] = true; }
             }
