@@ -64,6 +64,30 @@ graph verified" (`e0b0e560`). With Call of the Wild, option off: the provider's 
 option on: admitted, "provider graph verified" (`fc8b0064`). Then on each stack a Wizard 13 learns, prepares and casts it with one
 slot; A, B and the caster receive the 130-minute effect; the four independent steps and the natural loss pass.
 
+## F3 · four cold processes per stack
+
+The prescribed chain (`docs/SAVE-LIFECYCLE.md`, Sprint 15 restart trials) on one build per stack (`8e4d84c7`, round 1's
+corrections), each a fresh guarded process with the writer's run passed to the reader:
+
+| Step | FA | CotW |
+|---|---|---|
+| `s15-mass-pair-write`: A at 1.5 m and B at 3.5 m on one cast, saved | s24-10 `075611Z` passes, verdict passed | `080341Z` passes, verdict passed |
+| `s15-mass-pair-read` (reads P): both original effects resolved, each moves independently, lands and walks | `075735Z` passes, verdict passed | `080526Z` passes, verdict passed |
+| `s15-mass-one-write` (reads the original P again): A dispelled lands safely while B stays at 3.5 m, saved once (S) | `075823Z` passes, verdict passed | `080634Z` passes, verdict passed |
+| `s15-mass-one-read` (reads S): A grounded without the effect; B with its original cast, height, binding and controls moves, lands and walks | `075908Z` passes, verdict passed | `080739Z` passes, verdict passed |
+
+Each reader also passes "only the load counter changed" and "bounded operations". The first attempt (s24-9, before round 1's
+correction) had the pair writers pass on both stacks and the readers time out on the old landed predicate (Codex R1-F1).
+
+## Controls (round 1)
+
+- `s15-mass-baseline-open` on Call of the Wild is now the option-off control: the player's option turned off on the ground, no
+  admission, the provider's Mass Fly cast with no Flight recognition and no Flight command (s24-10 `080843Z`, verdict passed).
+- `s24-mass-ordinary-open` with the verdict reading the recorded option facts and both identities' counts in the Wizard's actual
+  seventh-level row (FA `075953Z`, CotW `081017Z`, verdicts passed).
+- The Wings-only default path: `r01-floor-guard` with spell flight, destinations, the pilot and the override recorded and off, a
+  granted Wings flyer (FA `080125Z`, CotW `081211Z`, verdicts passed).
+
 ## Regressions
 
 | Scenario | FA | CotW |
@@ -79,9 +103,9 @@ First tried and set aside: `s14-fly-ordinary-open` (the verdict's four "not a su
 ## Not delivered yet
 
 F2's Sorcerer cast, the per-level target cap and pairwise spacing cases with elevation and a tie, the provider's own selector,
-the 130-minute natural end through the clock, cancellation, another recipient flying on after a dispel of the caster's own, a
-new cast after rest; F3's four cold processes and the ordinary acquisition cases (option off/on cold, an interrupted cast,
-changing stacks after standalone learning, the two-ID case, a second book, reinstallation recovery); the formation reversal.
+the 130-minute natural end through the clock, a new cast after rest; the casting book's identity in the decision and simultaneous
+or staggered sources on one recipient; F3's ordinary acquisition cases (option off/on cold, an interrupted cast, changing stacks
+after standalone learning, the two-ID case, a second book, reinstallation recovery); the formation reversal.
 
 ## The no-result launch `20261230T045028Z` (s24-1, Flight alone, `s15-mass-turn-open`)
 
@@ -108,3 +132,5 @@ s24-4, are included, the first failures and the provider baseline among them).
 | s24-7base | `eef0a5f3` | `s14-fly-ordinary-open`, `s03-hover-open`, FA and CotW | the same failures without this change |
 | s24-7 | null read, own-check list | ordinary, FA and CotW | passes, verdicts passed |
 | s24-8 | the same | `s16-realtime-open`, `s16-realtime-spell-open`, `s13-fly-descent-open`, FA and CotW | every run passes, verdicts passed |
+| s24-9 | `0dffcf81` | the four-process chain, FA and CotW | pair writers pass; readers time out on the old landed predicate (R1-F1); the last reader refused at the gate (its writer failed) |
+| s24-10 | round 1 corrections | the chain, the ordinary rehearsal, `r01-floor-guard`, FA and CotW, and the provider baseline control | every run passes, verdicts passed |

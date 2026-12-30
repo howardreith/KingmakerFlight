@@ -281,3 +281,75 @@ Provider in `20261230T070939Z-s16-realtime-open`: CallOfTheWild, 1.14.4c-2.1; as
 Provider in `20261230T071241Z-s16-realtime-spell-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
 
 Provider in `20261230T071547Z-s13-fly-descent-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s24-9
+
+Gate (`0dffcf8`): RESULT total=940 passed=940 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=116 passed=116 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 0dffcf81ef27a83a5ca6aee6350469f9bd23f471 a1a97e5ed4e2094bf7bb300c4c2a0cea6bc507a5f8ba66ed5980ffb5312994f4
+    Package PASS product=c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4 harness=21e4ddc1e60f1c346e8004a4c172d43d3a6549dfc1b486ba5f879c90fcd2786e manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T071547Z-s13-fly-descent-open unchanged saves since run 20261230T071547Z-s13-fly-descent-open=True
+    Protected continuity PASS. WhatIf s15-mass-pair-write [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 0dffcf81ef27a83a5ca6aee6350469f9bd23f471 a1a97e5ed4e2094bf7bb300c4c2a0cea6bc507a5f8ba66ed5980ffb5312994f4
+    Package PASS product=c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4 harness=21e4ddc1e60f1c346e8004a4c172d43d3a6549dfc1b486ba5f879c90fcd2786e manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T071547Z-s13-fly-descent-open unchanged saves since run 20261230T071547Z-s13-fly-descent-open=True
+    Protected continuity PASS. WhatIf s15-mass-pair-write [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T073600Z-s15-mass-pair-write`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T073745Z-s15-mass-pair-read`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T073858Z-s15-mass-one-write`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s24-10
+
+Gate (`8e4d84c`): RESULT total=940 passed=940 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=117 passed=117 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 8e4d84c765312780f55a2729d21f094c75d50d4e 56a6f23ea4d3815f84942eb765a54840e9cf16267fe9561c2cfb64799277d387
+    Package PASS product=c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4 harness=2c2b50492567e4cc4298059d628543023e3f7bc469a17fb23b7547e51d14461b manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Interrupted run 20261230T074032Z-s15-mass-one-read recovered: 35dc143377e15047be904706378fc44f476241373809e33d9aa1ce98c1a589b6
+    Interrupted run 20261230T074023Z-s15-mass-one-read recovered: 2d11008232147a1bde796b54ef90add2646d40d10d41f59ab4f652d96c46c93e
+    Interrupted run 20261230T074016Z-s15-mass-one-read recovered: a26794a8bb4b5d3deb8fea56e6c0876ac7a7dbb27b42c62583dd35f2c7bc5071
+    Interrupted run 20261230T074008Z-s15-mass-one-read recovered: 3f9504ead025857b34955497569d6334c66c6420e0fdb56365cd554a51959015
+    Protected inventory stable across both transaction checks. Prior run=20261230T073858Z-s15-mass-one-write unchanged saves since run 20261230T073858Z-s15-mass-one-write=True
+    Protected continuity PASS. WhatIf s15-mass-pair-write [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 8e4d84c765312780f55a2729d21f094c75d50d4e 56a6f23ea4d3815f84942eb765a54840e9cf16267fe9561c2cfb64799277d387
+    Package PASS product=c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4 harness=2c2b50492567e4cc4298059d628543023e3f7bc469a17fb23b7547e51d14461b manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Interrupted run 20261230T074032Z-s15-mass-one-read recovered: 35dc143377e15047be904706378fc44f476241373809e33d9aa1ce98c1a589b6
+    Interrupted run 20261230T074023Z-s15-mass-one-read recovered: 2d11008232147a1bde796b54ef90add2646d40d10d41f59ab4f652d96c46c93e
+    Interrupted run 20261230T074016Z-s15-mass-one-read recovered: a26794a8bb4b5d3deb8fea56e6c0876ac7a7dbb27b42c62583dd35f2c7bc5071
+    Interrupted run 20261230T074008Z-s15-mass-one-read recovered: 3f9504ead025857b34955497569d6334c66c6420e0fdb56365cd554a51959015
+    Protected inventory stable across both transaction checks. Prior run=20261230T073858Z-s15-mass-one-write unchanged saves since run 20261230T073858Z-s15-mass-one-write=True
+    Protected continuity PASS. WhatIf s15-mass-pair-write [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T080341Z-s15-mass-pair-write`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T080526Z-s15-mass-pair-read`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T080634Z-s15-mass-one-write`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T080739Z-s15-mass-one-read`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T080843Z-s15-mass-baseline-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T081017Z-s24-mass-ordinary-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T081211Z-r01-floor-guard`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
