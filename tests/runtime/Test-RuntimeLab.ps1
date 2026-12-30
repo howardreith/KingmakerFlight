@@ -3399,6 +3399,35 @@ Test-Case 'Sprint 26 Glitterdust spread requires the selection applied, dust and
     }
 }
 
+Test-Case 'Sprint 27 census explains each record by its own mechanism and stack' {
+    # Codex S27 R1-F1: the published census (docs/evidence/s27/CENSUS.csv). Direct abilities are not flight evidence; the flight casts,
+    # toggles and effects are kept by identity; each class's sustained-flight explanation is its own (the base game trait's conditional
+    # bonuses only where the base game carries the trait; Call of the Wild's graph where only it does; the effect where there is no trait).
+    $rows = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot '..\..\docs\evidence\s27\CENSUS.csv'))
+    Assert-That ($rows.Count -eq 125) "census rows $($rows.Count)"
+    Assert-That (@($rows | Where-Object { $_.fa -ceq 'yes' }).Count -eq 67) 'Flight-alone records'
+    $guid = '^[0-9a-f]{32}$'
+    foreach ($r in $rows) {
+        foreach ($k in @('flight_casts', 'flight_toggles', 'flight_effects')) {
+            foreach ($id in @($r.$k -split ';' | Where-Object { $_ })) { Assert-That ($id -match $guid) "$($r.unit) $k is not an identity: $id" }
+        }
+        $trait = $r.innate_fa -ceq 'yes' -or $r.innate_cotw -ceq 'yes'
+        switch ($r.classification) {
+            'airborne-trait' {
+                Assert-That $trait "$($r.unit) classed by a trait it lacks"
+                $expected = if ($r.innate_fa -ceq 'yes') { 'the base game Airborne feature grants conditional bonuses only' } else { 'Call of the Wild' }
+                Assert-That ($r.sustained_flight -clike "*$expected*") "$($r.unit) explanation not its own: $($r.sustained_flight)"
+            }
+            'effect-only' {
+                Assert-That (-not $trait -and $r.flight_effects -and -not $r.flight_casts -and -not $r.flight_toggles) "$($r.unit) effect-only without its evidence"
+                Assert-That ($r.sustained_flight -notlike '*conditional bonuses*' -and $r.sustained_flight -clike '*effect*') "$($r.unit) effect-only explained by the trait"
+            }
+            default { Assert-That $false "$($r.unit) unexpected class $($r.classification)" }
+        }
+    }
+    Assert-That (@($rows | Where-Object { $_.classification -ceq 'effect-only' }).Count -eq 7) 'effect-only records'
+}
+
 Test-Case 'Sprint 27 observation stage requires the creature, both participants and each phase''s measured state' {
     function Snap($a, $high, $active) {
         [pscustomobject]@{ enemyId='E'; aId='A'; bId='B'; enemyBrain=$true; flightActive=$active; aAirborne=$high; bAirborne=$false
