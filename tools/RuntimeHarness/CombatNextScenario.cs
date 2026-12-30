@@ -413,20 +413,26 @@ namespace KingmakerFlight.RuntimeHarness
                     ["enemyAirborne"] = product.OwnedAltitude(enemy).HasValue, ["enemyCarrier"] = enemy.FlyHeight,
                 };
                 row["enemyHeight"] = product.OwnedAltitude(enemy);
+                row["statusAtStart"] = current.Status.ToString();
                 rows.Add(row);
-                // Sprint 28 (harness only): the lab pilot's one step at the turn's start, with the commands the AI had already issued.
-                if (pilot != null)
-                {
-                    row["commandsBeforePilot"] = new JArray(enemy.Commands.Raw.Where(c => c != null).Select(c => (object)(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"))).ToArray());
-                    row["pilot"] = pilot(enemy, row);
-                }
                 int before = attacks.Rows.Count;
                 var commands = new JArray();
                 var seen = new HashSet<int>();
                 float waited = 0f;
                 Vector3 start = enemy.Position;
+                bool piloted = false;
                 while (CurrentTurn == current && current.Status != TurnController.TurnStatus.Ended && waited < 25f)
                 {
+                    // Sprint 28 (harness only): the lab pilot's one step, once the turn is the unit's to act in (Flight's turn budget accepts
+                    // only Preparing or Acting; s28-1 called it at the switch and was refused), with the commands the AI had issued by then.
+                    if (pilot != null && !piloted && (current.Status == TurnController.TurnStatus.Preparing || current.Status == TurnController.TurnStatus.Acting))
+                    {
+                        piloted = true;
+                        row["statusAtPilot"] = current.Status.ToString();
+                        row["secondsAtPilot"] = Math.Round(waited, 2);
+                        row["commandsBeforePilot"] = new JArray(enemy.Commands.Raw.Where(c => c != null).Select(c => (object)(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"))).ToArray());
+                        row["pilot"] = pilot(enemy, row);
+                    }
                     foreach (var c in enemy.Commands.Raw.Where(c => c != null))
                         if (seen.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c)))
                             commands.Add(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"));

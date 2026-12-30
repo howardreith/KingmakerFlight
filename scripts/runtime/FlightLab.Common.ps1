@@ -6717,7 +6717,6 @@ $script:RequiredChecks = @{
     }
     # Sprint 28 (J1, harness-confined): a lab pilot's one height step from the shadow plan, with its own-AI controls.
     's28-pilot-open' = [ordered]@{
-        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'pilot setup:' = 1; 'pilot control:' = 1; 'pilot step:' = 1; 'pilot absent:' = 1

@@ -41,6 +41,13 @@ namespace KingmakerFlight.RuntimeHarness
             record["takeoff"] = product.TryTakeOff(creature, PilotStartAltitude);
             for (float w = 0f; w < 8f && Math.Abs((product.OwnedAltitude(creature) ?? 0f) - PilotStartAltitude) > .02f; w += .1f) yield return Seconds(.1f);
             record["creatureHeight"] = product.OwnedAltitude(creature);
+            // Its flight's own source (s28-1: the party's source watch does not follow it): the bound Wings buff, active, owned by it.
+            var bound = product.BoundSourceBuff(creature) as Kingmaker.UnitLogic.Buffs.Buff;
+            record["creatureSource"] = new JObject
+            {
+                ["bound"] = bound?.Blueprint?.name, ["ownedByCreature"] = bound?.Owner?.Unit == creature, ["active"] = bound != null && product.ActiveSourceBuffs(creature).Any(x => ReferenceEquals(x, bound)),
+                ["sourced"] = product.SourcedFlightOf(creature) != null, ["allowUnsourcedFlight"] = product.AllowUnsourcedFlight,
+            };
             StartCombat(creature, a);
             var wait = new JArray();
             record["combat"] = wait;
@@ -54,9 +61,11 @@ namespace KingmakerFlight.RuntimeHarness
                 ["inParty"] = Kingmaker.Game.Instance.Player.Party.Contains(creature), ["heldByFlight"] = product.OwnedAltitude(creature).HasValue,
                 ["carrier"] = creature.FlyHeight, ["pilotOption"] = product.PilotEnabled,
             };
-            bool ready = TurnBasedReady() && creature.IsInCombat && wings != null && creature.IsBrainActive && !product.PilotEnabled
+            var src = (JObject)record["creatureSource"];
+            bool ready = TurnBasedReady() && creature.IsInCombat && wings != null && creature.IsBrainActive && !product.PilotEnabled && (string)record["takeoff"] == null
+                && (string)src["bound"] != null && (bool?)src["ownedByCreature"] == true && (bool?)src["active"] == true && (bool?)src["sourced"] == true && (bool?)src["allowUnsourcedFlight"] == false
                 && Math.Abs((product.OwnedAltitude(creature) ?? 0f) - PilotStartAltitude) < .05f && product.OwnedAltitude(a) == null && product.OwnedAltitude(b) == null;
-            Check("pilot setup: the lead fights on its own AI, held by Flight at 6 m on lab Wings, the party on the ground", ready, record);
+            Check("pilot setup: the lead fights on its own AI, held by Flight at 6 m on its own bound lab Wings (override off), the party on the ground", ready, record);
             if (!ready) yield break;
             var attacks = new AttackRollLog();
             SubscribeForScenario(attacks);
