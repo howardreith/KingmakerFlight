@@ -342,6 +342,7 @@ namespace KingmakerFlight.RuntimeHarness
         public bool FallingOption => (bool?)Optional("FallingOption") ?? false;
         public int[] FallCounts => Optional("FallCounts") as int[];
         public string LastFall => (string)Optional("LastFall");
+        public Type ProductType(string name) => api.Assembly.GetType(name);
 
         // S22: the formation slot a unit's order holds (null without one, or where this build has no such reading).
         public UnityEngine.Vector3? LegSlotOf(UnitEntityData unit)

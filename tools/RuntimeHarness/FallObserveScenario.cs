@@ -70,10 +70,18 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return ObservedHit(a, b, hit.Height, row);
                 yield return Seconds(1.5f);
                 ObservedRow(a, rowsBefore, row, hpBefore);
-                CheckWhen((bool)row["airborneBefore"] && (int?)row["checks"] == 1, "the flyer at " + hit.Height + " m, the pilot on, one failed check",
+                // Codex R2 (R1-F5): the current hit in the row (its most recent entry), the measured movement.
+                CurrentEntry(row, b);
+                row["heightAfter"] = product.OwnedAltitude(a);
+                row["grounded"] = OnFloor(a);
+                bool expectDrop = hit.Name == "wingDrop";
+                CheckWhen((bool)row["airborneBefore"], "the flyer at " + hit.Height + " m, the pilot on",
                     hit.Name == "wingDrop" ? "observe wing drop: a failed wing check at 5 m is observed as a 10 ft drop with the hit's own damage listed, no other damage, no fall"
                         : "observe touchdown: a failed wing check at 0.5 m is observed as a safe landing with the hit's own damage listed, no other damage, no fall",
-                    () => Row(row, hit.Reason, hit.Expect) && (int)row["damageEvents"] >= 1 && -(int)row["hpChange"] == (int)row["ruleDamage"], row);
+                    () => FallEvidenceRules.ObservedHit(Row(row, hit.Reason, hit.Expect), (double?)row["currentAgo"] ?? double.NaN, (int?)row["currentDamage"] ?? -1,
+                        (bool?)row["currentFromAlly"] ?? false, (int?)row["incomingRules"] ?? -1, (int?)row["ruleDamage"] ?? -1, -((int?)row["hpChange"] ?? 1),
+                        (int?)row["checks"] ?? -1, (int?)row["drops"] ?? -1, (int?)row["touchdowns"] ?? -1, expectDrop, (float?)row["heightBefore"] ?? float.NaN,
+                        (float?)row["heightAfter"] ?? float.NaN, (bool)row["grounded"]), row);
             }
             LandIfHeld(a, b);
             yield return Seconds(1.5f);
@@ -124,6 +132,8 @@ namespace KingmakerFlight.RuntimeHarness
             ForcedDice.Always = 1;
             ForcedDice.Only = ForcedDice.FlightChecksOnly;
             int[] before = (int[])product.Optional("WingHitCounts") ?? new int[4];
+            var watch = new DamageWatch { Target = a.UniqueId };
+            Kingmaker.PubSubSystem.EventBus.Subscribe(watch);
             var rule = Kingmaker.RuleSystem.Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(b, a,
                 new Kingmaker.RuleSystem.Rules.Damage.DamageBundle(new Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage(new Kingmaker.RuleSystem.DiceFormula(1, Kingmaker.RuleSystem.DiceType.D4), Kingmaker.Enums.Damage.PhysicalDamageForm.Bludgeoning))));
             lastHitDamage = rule.Damage;
@@ -133,6 +143,9 @@ namespace KingmakerFlight.RuntimeHarness
             row["checks"] = after[0] - before[0];
             row["drops"] = after[2] - before[2];
             row["touchdowns"] = after[3] - before[3];
+            Kingmaker.PubSubSystem.EventBus.Unsubscribe(watch);
+            row["incomingRules"] = watch.Seen.Count(e => (string)e["from"] == b.UniqueId);
+            row["rulesToFlyer"] = watch.Seen.Count;
             ForcedDice.Only = null;
         }
 
@@ -169,6 +182,23 @@ namespace KingmakerFlight.RuntimeHarness
             var events = dmg.Substring(7).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
             row["damageEvents"] = events.Length;
             row["hitDamage"] = events.Select(e => int.TryParse(e.Split(' ').SkipWhile(w => !w.EndsWith("ago", StringComparison.Ordinal)).Skip(1).FirstOrDefault(), out int d) ? d : 0).Sum();
+        }
+
+        // The row's most recent damage entry ("X.Ys ago D from Name"): its age, damage and whether it is from the ally.
+        private static void CurrentEntry(JObject row, UnitEntityData ally)
+        {
+            string mine = (string)row["observed"];
+            string dmg = mine?.Split('|').FirstOrDefault(x => x.StartsWith("damage=", StringComparison.Ordinal));
+            var entries = (dmg ?? "damage=").Substring(7).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(e => e.Split(' ')).Where(w => w.Length >= 4 && w[0].EndsWith("s", StringComparison.Ordinal) && w[1] == "ago")
+                .Select(w => new { Ago = double.TryParse(w[0].TrimEnd('s'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double t) ? t : double.NaN,
+                    Damage = int.TryParse(w[2], out int d) ? d : -1, From = string.Join(" ", w.Skip(4).ToArray()) })
+                .Where(e => !double.IsNaN(e.Ago)).OrderBy(e => e.Ago).ToList();
+            row["damageEntries"] = entries.Count;
+            if (entries.Count == 0) return;
+            row["currentAgo"] = entries[0].Ago;
+            row["currentDamage"] = entries[0].Damage;
+            row["currentFromAlly"] = entries[0].From == ally.CharacterName;
         }
 
         private static bool Row(JObject row, string reason, string category) =>

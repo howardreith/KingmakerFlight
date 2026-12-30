@@ -55,6 +55,8 @@ namespace KingmakerFlight.Native
                 Controller.Changed += FallObserver.OnControllerEvent;
                 Controller.Changed += EndOrdersOnRelease;
                 Controller.ReleaseStarting += EndOrdersOnRelease;
+                Controller.ReleaseStarting += Falls.OnReleaseStarting;
+                Controller.Changed += Falls.OnControllerEvent;
                 // A Fly flight in its descent keeps its source until the descent ends (FlyDescent, Sprint 13 stage C).
                 Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit
                     && (FlightSourceRegistry.IsActive(unit.Unit, source) || FlyDescent.Holds(unit.Unit.UniqueId, source))
@@ -110,7 +112,7 @@ namespace KingmakerFlight.Native
             if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
             // Codex R1-F4 (S23): the fall observer leaves the global rulebook on unload; nothing pending is dealt.
-            try { FallObserver.Stop(); Falls.CancelAll(); }
+            try { FallObserver.Stop(); Falls.Shutdown(); }
             catch (Exception) { }
             // A hold of the open button still down keeps its protection (Pro S04-10-F1: a plain close here undid the one a
             // disable set): the unload is refused until the release hands the input back.
@@ -129,6 +131,8 @@ namespace KingmakerFlight.Native
             host = null;
             if (Controller != null) Controller.Changed -= EndOrdersOnRelease;
             if (Controller != null) Controller.ReleaseStarting -= EndOrdersOnRelease;
+            if (Controller != null) Controller.ReleaseStarting -= Falls.OnReleaseStarting;
+            if (Controller != null) Controller.Changed -= Falls.OnControllerEvent;
             if (Controller != null) Controller.Changed -= Record;
             Controller = null;
             Controls = null;
@@ -500,8 +504,8 @@ namespace KingmakerFlight.Native
         /// <summary>Sprint 23 (E2): falls begun, applied once, cancelled; the last outcome; and the Falling option for the lab.</summary>
         public static int[] FallCounts => new[] { Falls.Begun, Falls.Applied, Falls.Cancelled };
         public static string LastFall => Falls.Last;
-        public static string SetFallingOption(bool on) => Main.SetFallingOption(on);
-        public static bool FallingOption => Main.Settings?.Falling == true;
+        public static string SetFallingOption(bool on) => Falls.SetLabSwitch(on);
+        public static bool FallingOption => Falls.Enabled;
         /// <summary>Sprint 22 (the lab): the formation slot a unit's order holds, or null.</summary>
         public static Vector3? LegSlotOf(UnitEntityData unit) => FlightAim.LegSlotOf(unit);
         /// <summary>Codex R1-F3 (S21): interruptions handled, and empty predicated ones ignored, for one character with Flight work.</summary>

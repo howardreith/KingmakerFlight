@@ -25,13 +25,6 @@ namespace KingmakerFlight.Native
         /// </summary>
         public bool SpellFlight;
 
-        /// <summary>
-        /// Falling (Sprint 23, experimental): with the maneuverability pilot on, a Wings flyer that fails the check after a hit to
-        /// the wings by five or more falls to the floor beneath and takes 1d6 per complete 10 ft through the game's damage (at
-        /// most 20d6). Off by default; off keeps every path as before (a 10 ft drop or a safe landing).
-        /// </summary>
-        public bool Falling;
-
         public override void Save(UnityModManager.ModEntry modEntry) => Save(this, modEntry);
     }
 }

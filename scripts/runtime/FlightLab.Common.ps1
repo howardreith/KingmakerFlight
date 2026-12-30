@@ -6541,7 +6541,7 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'fall setup:' = 1; 'fall off:' = 1; 'fall miss by two:' = 1; 'fall at 5 m:' = 1; 'fall below 10 ft:' = 1; 'fall pause:' = 1; 'fall option:' = 1
+        'fall setup:' = 1; 'fall exposure:' = 1; 'fall off:' = 1; 'fall disabled:' = 1; 'fall miss by two:' = 1; 'fall at 5 m:' = 1; 'fall below 10 ft:' = 1; 'fall pause:' = 1; 'fall option:' = 1
     }
     # Sprint 23 (E1): the damage-free fall observer on real lift changes.
     's23-observe-open' = [ordered]@{

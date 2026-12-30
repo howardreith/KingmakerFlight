@@ -109,7 +109,7 @@ namespace KingmakerFlight.Native
             Failures++;
             // Sprint 23 (E2): with the Falling option on, a miss by five or more is a fall, not the 10 ft drop (one event, one
             // outcome): the safe landing now, the fall's damage once grounded (Falls).
-            if (FallRules.Falls(Main.Settings?.Falling == true, roll.Total, roll.Dc) && !Falls.PendingFor(unit))
+            if (FallRules.Falls(Falls.Enabled, roll.Total, roll.Dc) && !Falls.PendingFor(unit))
             {
                 FlightAim.StopVerticalFor(unit);
                 FlightAim.FloorStop(unit, "a hit to the wings: the flyer falls");

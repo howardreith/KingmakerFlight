@@ -5,6 +5,7 @@ using System.Linq;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Enums.Damage;
+using Kingmaker.PubSubSystem;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules.Damage;
 using Newtonsoft.Json.Linq;
@@ -13,22 +14,56 @@ using UnityEngine;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// Sprint 23 (E2), `s23-fall-open`: the first genuine fall behind the Falling option, with the maneuverability pilot on and a
-    /// Wings flyer in the open area. Hits are the game's own RuleDealDamage from the ally with the Fly check's d20 forced (the
-    /// fall's own d6 are the game's): the option off keeps the 10 ft drop for a miss by five or more; on, a miss by two still drops
-    /// 10 ft; a miss by five or more at 5 m falls once for 1d6 with exactly one wing check (the damage, dealt on the ground, starts
-    /// none); at 2.5 m it falls less than 10 ft for no damage; a fall paused the frame it begins applies nothing while paused and
-    /// once after; the option cannot change while anyone is airborne.
+    /// Sprint 23 (E2), `s23-fall-open`: the first genuine fall, available only to the lab, with the maneuverability pilot on and
+    /// a Wings flyer in the open area. Hits are the game's own RuleDealDamage from the ally with the Fly check's d20 forced (the
+    /// fall's own d6 are the game's). Every verdict (FallEvidenceRules) reconciles what the harness measures itself (Codex
+    /// R2-F3): every engine damage rule to the flyer through the harness's own rulebook listener, the hit points sampled before
+    /// and after, the height before the hit, and each frame whether the unit is released and on the navigation floor, with the
+    /// product's own report. Cells: no fall setting is saved and the switch starts off; the switch off keeps the 10 ft drop; on,
+    /// a miss by two still drops; a miss by five or more at 5 m falls once for 1d6 at or after contact; at 2.5 m no impact;
+    /// Flight disabled the frame the fall begins injures no further; a fall paused as it begins is held (the pause measured, the
+    /// harness's pause restored on any exit) and settles once after; the switch is refused while anyone is airborne.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
+        /// <summary>The harness's own record of every engine damage rule dealt to one unit.</summary>
+        private sealed class DamageWatch : IGlobalRulebookHandler<RuleDealDamage>
+        {
+            internal string Target;
+            internal readonly List<JObject> Seen = new List<JObject>();
+
+            public void OnEventAboutToTrigger(RuleDealDamage evt) { }
+
+            public void OnEventDidTrigger(RuleDealDamage evt)
+            {
+                if (evt?.Target == null || evt.Target.UniqueId != Target) return;
+                List<BaseDamage> parts = evt.DamageBundle.ToList();
+                List<DirectDamage> direct = parts.OfType<DirectDamage>().ToList();
+                Seen.Add(new JObject
+                {
+                    ["frame"] = Time.frameCount,
+                    ["from"] = evt.Initiator?.UniqueId,
+                    ["self"] = evt.Initiator != null && evt.Initiator.UniqueId == Target,
+                    ["damage"] = evt.Damage,
+                    ["parts"] = parts.Count,
+                    ["direct"] = direct.Count,
+                    ["d6"] = direct.Count == 1 && parts.Count == 1 && direct[0].Dice.Dice == DiceType.D6 ? direct[0].Dice.Rolls : -1,
+                });
+            }
+        }
+
+        // Released by Flight and standing on the navigation floor (measured by the harness, not the product's report).
+        private bool OnFloor(UnitEntityData a) => !product.OwnedAltitude(a).HasValue && Math.Abs(a.Position.y - Node(a.Position).y) < .05f;
+
         private IEnumerator FallCells(UnitEntityData a, UnitEntityData b)
         {
-            var record = new JObject { ["input"] = "the game's RuleDealDamage with the Fly check's d20 forced; the Falling option through the product" };
+            var record = new JObject { ["input"] = "the game's RuleDealDamage with the Fly check's d20 forced; the lab's Falling switch" };
             stages.Add(new JObject { ["label"] = "fall23", ["record"] = record });
             scenarioCleanups.Add(new KeyValuePair<string, Action>("falls", () =>
             {
+                ForcedDice.Only = null;
                 ForcedDice.Uninstall(harmony);
+                product.SetEnabled(true);
                 LandIfHeld(a, b);
                 product.SetFallingOption(false);
                 product.SetPilot(false);
@@ -39,57 +74,73 @@ namespace KingmakerFlight.RuntimeHarness
             Unarmour(a, record);
             RaiseHitPoints(a);
             record["diceInstalled"] = ForcedDice.Install(harmony);
-            record["optionAtStart"] = product.FallingOption;
             record["pilotSwitch"] = product.SetPilot(true);
-            int modifier = (int?)record["flyModifierTotal"] ?? 0;
-            bool ready = product.FallCounts != null && product.FallingOption == false && product.PilotEnabled;
-            Check("fall setup: a Wings flyer in the open area, the pilot on, the Falling option off by default", ready, record);
+            bool ready = product.FallCounts != null && product.PilotEnabled;
+            Check("fall setup: a Wings flyer in the open area, the pilot on", ready, record);
             if (!ready) yield break;
 
-            // A · the option off: a miss by five or more drops 10 ft, as before.
+            // Codex R2-F1: nothing saved or shown reaches the fall; the lab switch starts off.
+            var exposure = new JObject();
+            record["exposure"] = exposure;
+            Type settings = product.ProductType("KingmakerFlight.Native.FlightSettings");
+            exposure["settingsType"] = settings != null;
+            exposure["savedFallingMember"] = settings == null ? null : (JToken)(settings.GetMember("Falling").Length > 0);
+            exposure["switchAtStart"] = product.FallingOption;
+            Check("fall exposure: no saved setting holds the fall and the lab switch starts off",
+                settings != null && !(bool)exposure["savedFallingMember"] && !(bool)exposure["switchAtStart"], exposure);
+
+            // A · the switch off: a miss by five or more drops 10 ft, as before.
             var off = new JObject();
             record["off"] = off;
             yield return FallHit(a, b, 5f, 1, off);
-            Check("fall off: with the Falling option off a miss by five or more drops 10 ft and nothing falls",
-                (int)off["checks"] == 1 && (int)off["drops"] == 1 && (int)off["begun"] == 0, off);
+            Check("fall off: with the switch off a miss by five or more drops 10 ft, the hit's own injury only",
+                FallEvidenceRules.NoFall(Facts(off)), off);
             LandIfHeld(a, b);
             yield return Seconds(1.5f);
-            record["optionOn"] = product.SetFallingOption(true);
-            record["optionNow"] = product.FallingOption;
+            record["switchOn"] = product.SetFallingOption(true);
+            record["switchNow"] = product.FallingOption;
+            int modifier = (int?)record["flyModifierTotal"] ?? 0;
 
             // B · on: a miss by two drops 10 ft.
             var two = new JObject();
             record["missByTwo"] = two;
             yield return FallHit(a, b, 5f, Math.Max(1, 8 - modifier), two);
-            CheckWhen(product.FallingOption, "the Falling option on", "fall miss by two: with the option on a miss by one to four still drops 10 ft and nothing falls",
-                () => (int)two["checks"] == 1 && (int)two["drops"] == 1 && (int)two["begun"] == 0, two);
+            CheckWhen(product.FallingOption, "the switch on", "fall miss by two: with the switch on a miss by one to four still drops 10 ft, the hit's own injury only",
+                () => FallEvidenceRules.NoFall(Facts(two)), two);
 
             // C · on: a miss by five or more at 5 m falls once for 1d6.
             var five = new JObject();
             record["missByFive"] = five;
             yield return FallHit(a, b, 5f, 1, five);
-            CheckWhen(product.FallingOption && (bool)five["airborneBefore"], "the Falling option on and the flyer at 5 m",
-                "fall at 5 m: a miss by five or more falls once from 5 m for 1d6 through the game's damage, one wing check, grounded, the fall observed",
-                () => (int)five["checks"] == 1 && (int)five["drops"] == 0 && (int)five["begun"] == 1 && (int)five["applied"] == 1 && (bool)five["grounded"]
-                    && (int?)five["fallDice"] == 1 && (int)five["fallHp"] >= 1 && (int)five["fallHp"] <= 6 && (int)five["checksLater"] == 0, five);
+            CheckWhen(product.FallingOption && (bool)five["airborneBefore"], "the switch on and the flyer at 5 m",
+                "fall at 5 m: a miss by five or more falls once: grounded (measured), one engine impact of 1d6 at or after contact, hit points lost equal to the hit and the impact, one agreeing product row",
+                () => FallEvidenceRules.OneFall(Facts(five)) && (int)five["checksLater"] == 0, five);
 
-            // D · on: at 2.5 m less than 10 ft: no damage.
+            // D · on: at 2.5 m less than 10 ft: no impact.
             var low = new JObject();
             record["lowFall"] = low;
             yield return FallHit(a, b, 2.5f, 1, low);
-            CheckWhen(product.FallingOption && (bool)low["airborneBefore"], "the Falling option on and the flyer at 2.5 m",
-                "fall below 10 ft: a miss by five or more at 2.5 m lands the flyer with no falling damage",
-                () => (int)low["begun"] == 1 && (int)low["applied"] == 1 && (bool)low["grounded"] && (int?)low["fallDice"] == 0 && (int)low["fallHp"] == 0, low);
+            CheckWhen(product.FallingOption && (bool)low["airborneBefore"], "the switch on and the flyer at 2.5 m",
+                "fall below 10 ft: a miss by five or more at 2.5 m lands the flyer (measured) with no engine impact",
+                () => FallEvidenceRules.OneFall(Facts(low)), low);
 
-            // E · on: paused the frame the fall begins: nothing while paused, once after.
+            // E · on: Flight disabled the frame the fall begins: no injury beyond the hit (Codex R2-F2's recovery).
+            var disabled = new JObject();
+            record["disabled"] = disabled;
+            yield return FallHit(a, b, 5f, 1, disabled, interrupt: "disable");
+            CheckWhen(product.FallingOption && (bool)disabled["airborneBefore"], "the switch on and the flyer at 5 m",
+                "fall disabled: Flight disabled the frame a fall begins ends it with no engine impact and the hit's own injury only",
+                () => FallEvidenceRules.NoInjuryRecovery(Facts(disabled)), disabled);
+
+            // F · on: paused the frame the fall begins: held while paused (measured), once after.
             var pause = new JObject();
             record["pause"] = pause;
-            yield return FallHit(a, b, 5f, 1, pause, pauseAfter: true);
-            CheckWhen(product.FallingOption && (bool)pause["airborneBefore"], "the Falling option on and the flyer at 5 m",
-                "fall pause: a fall paused as it begins applies nothing while paused and its damage once after the game resumes",
-                () => (int)pause["appliedWhilePaused"] == 0 && (int)pause["applied"] == 1 && (int)pause["begun"] == 1, pause);
+            yield return FallHit(a, b, 5f, 1, pause, interrupt: "pause");
+            CheckWhen(product.FallingOption && (bool)pause["airborneBefore"], "the switch on and the flyer at 5 m",
+                "fall pause: a fall paused as it begins deals nothing while the pause is in effect and settles once after the resume",
+                () => FallEvidenceRules.HeldWhilePaused((bool)pause["pausedThroughout"], (bool)pause["pendingDuringPause"], (int)pause["impactsDuringPause"], (int)pause["hpChangeDuringPause"], Facts(pause)), pause);
 
-            // F · the option does not change while anyone is airborne.
+            // G · the switch does not change while anyone is airborne.
             var change = new JObject();
             record["change"] = change;
             Outcome(a, "ascend", change, "takeoff");
@@ -100,13 +151,35 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             change["offOnGround"] = product.SetFallingOption(false);
             change["nowOff"] = !product.FallingOption;
-            Check("fall option: the Falling option is refused while anyone is airborne and changes on the ground",
+            Check("fall option: the lab switch is refused while anyone is airborne and changes on the ground",
                 change["refusal"]?.Type == JTokenType.String && (bool)change["stillOn"] && string.IsNullOrEmpty((string)change["offOnGround"]) && (bool)change["nowOff"], change);
             record["rows"] = new JArray((product.Optional("FallObservations") as string[] ?? new string[0]).Cast<object>().ToArray());
             evidence.WriteJson("fall23", record);
         }
 
-        private IEnumerator FallHit(UnitEntityData a, UnitEntityData b, float height, int die, JObject row, bool pauseAfter = false)
+        private static FallFacts Facts(JObject row) => new FallFacts
+        {
+            HeightBefore = (float?)row["heightBefore"] ?? float.NaN,
+            IncomingRules = (int?)row["incomingRules"] ?? -1,
+            IncomingDamage = (int?)row["incomingDamage"] ?? -1,
+            ImpactRules = (int?)row["impactRules"] ?? -1,
+            ImpactDice = (int?)row["impactDice"] ?? -1,
+            ImpactDamage = (int?)row["impactDamage"] ?? -1,
+            OtherRules = (int?)row["otherRules"] ?? -1,
+            HpLost = (int?)row["hpLost"] ?? -1,
+            Grounded = (bool?)row["grounded"] ?? false,
+            GroundedFrame = (int?)row["groundedFrame"] ?? -1,
+            ImpactFrame = (int?)row["impactFrame"] ?? -1,
+            Checks = (int?)row["checks"] ?? -1,
+            Drops = (int?)row["drops"] ?? -1,
+            Begun = (int?)row["begun"] ?? -1,
+            Applied = (int?)row["applied"] ?? -1,
+            FallRows = (int?)row["fallRows"] ?? -1,
+            RowDice = (int?)row["rowDice"] ?? -1,
+            RowHpLost = (int?)row["rowHpLost"] ?? -1,
+        };
+
+        private IEnumerator FallHit(UnitEntityData a, UnitEntityData b, float height, int die, JObject row, string interrupt = null)
         {
             if (!product.OwnedAltitude(a).HasValue)
             {
@@ -119,50 +192,108 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return WaitFor("at " + height, 8, () => ReachedStep(a, height));
             }
             yield return Seconds(.5f);
-            row["airborneBefore"] = Math.Abs((product.OwnedAltitude(a) ?? -1f) - height) < .02f;
+            float before = product.OwnedAltitude(a) ?? -1f;
+            row["airborneBefore"] = Math.Abs(before - height) < .02f;
+            row["heightBefore"] = before;
+            row["aboveFloorBefore"] = a.Position.y - Node(a.Position).y;
             ForcedDice.Always = die;
             ForcedDice.Only = ForcedDice.FlightChecksOnly;
-            int[] hits = (int[])product.Optional("WingHitCounts") ?? new int[4];
-            int[] falls = product.FallCounts ?? new int[3];
-            int rows = (product.Optional("FallObservations") as string[] ?? new string[0]).Length;
-            row["die"] = die;
-            Rulebook.Trigger(new RuleDealDamage(b, a, new DamageBundle(new PhysicalDamage(new DiceFormula(1, DiceType.D4), PhysicalDamageForm.Bludgeoning))));
-            if (pauseAfter)
+            var watch = new DamageWatch { Target = a.UniqueId };
+            EventBus.Subscribe(watch);
+            try
             {
-                yield return null;
-                Game.Instance.IsPaused = true;
-                yield return SecondsRealtime(3f);
-                row["appliedWhilePaused"] = (product.FallCounts ?? new int[3])[1] - falls[1];
-                Game.Instance.IsPaused = false;
+                int[] hits = (int[])product.Optional("WingHitCounts") ?? new int[4];
+                int[] falls = product.FallCounts ?? new int[3];
+                int rows = (product.Optional("FallObservations") as string[] ?? new string[0]).Length;
+                int hpBefore = a.Descriptor.HPLeft;
+                row["die"] = die;
+                Rulebook.Trigger(new RuleDealDamage(b, a, new DamageBundle(new PhysicalDamage(new DiceFormula(1, DiceType.D4), PhysicalDamageForm.Bludgeoning))));
+                if (interrupt == "disable")
+                {
+                    product.SetEnabled(false);
+                    row["enabledAfterDisable"] = product.Entry.Active;
+                }
+                if (interrupt == "pause")
+                {
+                    yield return null;
+                    if (!Game.Instance.IsPaused)
+                    {
+                        pauseChange.Record(false, true);
+                        SetPaused(true);
+                    }
+                    int hpPause = a.Descriptor.HPLeft;
+                    int seenPause = watch.Seen.Count(e => (bool)e["self"]);
+                    int[] fallsPause = product.FallCounts ?? new int[3];
+                    bool throughout = Game.Instance.IsPaused;
+                    for (float w = 0f; w < 3f; w += 0.1f)
+                    {
+                        yield return new WaitForSecondsRealtime(0.1f);
+                        throughout &= Game.Instance.IsPaused;
+                    }
+                    int[] fallsEnd = product.FallCounts ?? new int[3];
+                    row["pausedThroughout"] = throughout;
+                    row["pendingDuringPause"] = fallsPause[0] - falls[0] == 1 && fallsEnd[1] - falls[1] == 0 && fallsEnd[2] - falls[2] == 0;
+                    row["impactsDuringPause"] = watch.Seen.Count(e => (bool)e["self"]) - seenPause;
+                    row["hpChangeDuringPause"] = a.Descriptor.HPLeft - hpPause;
+                    SetPaused(false);
+                }
+                // Each frame for six game seconds: the first frame the unit is released and on the floor.
+                int groundedFrame = -1;
+                for (float start = Time.time; Time.time - start < 6f;)
+                {
+                    if (groundedFrame < 0 && OnFloor(a)) groundedFrame = Time.frameCount;
+                    yield return null;
+                }
+                if (interrupt == "disable")
+                {
+                    product.SetEnabled(true);
+                    row["reenabled"] = product.Entry.Active;
+                }
+                int[] hitsAfter = (int[])product.Optional("WingHitCounts") ?? new int[4];
+                int[] fallsAfter = product.FallCounts ?? new int[3];
+                row["checks"] = hitsAfter[0] - hits[0];
+                row["drops"] = hitsAfter[2] - hits[2];
+                row["touchdowns"] = hitsAfter[3] - hits[3];
+                row["begun"] = fallsAfter[0] - falls[0];
+                row["applied"] = fallsAfter[1] - falls[1];
+                row["cancelled"] = fallsAfter[2] - falls[2];
+                row["lastFall"] = product.LastFall;
+                row["hpLost"] = hpBefore - a.Descriptor.HPLeft;
+                row["grounded"] = OnFloor(a);
+                row["groundedFrame"] = groundedFrame;
+                row["heightAfter"] = product.OwnedAltitude(a);
+                var incoming = watch.Seen.Where(e => (string)e["from"] == b.UniqueId).ToList();
+                var impact = watch.Seen.Where(e => (bool)e["self"] && (int)e["direct"] == 1 && (int)e["parts"] == 1).ToList();
+                row["rules"] = new JArray(watch.Seen.Cast<object>().ToArray());
+                row["incomingRules"] = incoming.Count;
+                row["incomingDamage"] = incoming.Sum(e => (int)e["damage"]);
+                row["impactRules"] = impact.Count;
+                row["impactDice"] = impact.Count == 1 ? (int)impact[0]["d6"] : -1;
+                row["impactDamage"] = impact.Sum(e => (int)e["damage"]);
+                row["impactFrame"] = impact.Count > 0 ? (int)impact[0]["frame"] : -1;
+                row["otherRules"] = watch.Seen.Count - incoming.Count - impact.Count;
+                string[] newRows = (product.Optional("FallObservations") as string[] ?? new string[0]).Skip(rows).ToArray();
+                row["observations"] = new JArray(newRows.Cast<object>().ToArray());
+                string[] fallRows = newRows.Where(r => r.Split('|').Length > 3 && r.Split('|')[3] == "fall" && r.Split('|')[1] == a.UniqueId).ToArray();
+                row["fallRows"] = fallRows.Length;
+                if (fallRows.Length > 0)
+                {
+                    string[] f = fallRows[0].Split('|');
+                    string dice = f.FirstOrDefault(x => x.StartsWith("dice=", StringComparison.Ordinal));
+                    string hp = f.FirstOrDefault(x => x.StartsWith("hp=", StringComparison.Ordinal));
+                    row["rowDice"] = dice != null && int.TryParse(dice.Substring(5), out int n) ? n : -1;
+                    string[] hpParts = hp?.Substring(3).Split(new[] { "->" }, StringSplitOptions.None);
+                    row["rowHpLost"] = hpParts != null && hpParts.Length == 2 && int.TryParse(hpParts[0], out int h0) && int.TryParse(hpParts[1], out int h1) ? h0 - h1 : -1;
+                }
+                // No second wing check after the impact (it is dealt on the ground).
+                yield return Seconds(1f);
+                row["checksLater"] = (((int[])product.Optional("WingHitCounts") ?? new int[4])[0]) - hitsAfter[0];
             }
-            yield return WaitFor("the hit resolved", 8, () => !product.OwnedAltitude(a).HasValue || (((int[])product.Optional("WingHitCounts") ?? new int[4])[0] > hits[0] && !a.View.MovementAgent.IsReallyMoving));
-            yield return Seconds(2f);
-            int[] hitsAfter = (int[])product.Optional("WingHitCounts") ?? new int[4];
-            int[] fallsAfter = product.FallCounts ?? new int[3];
-            row["checks"] = hitsAfter[0] - hits[0];
-            row["drops"] = hitsAfter[2] - hits[2];
-            row["begun"] = fallsAfter[0] - falls[0];
-            row["applied"] = fallsAfter[1] - falls[1];
-            row["cancelled"] = fallsAfter[2] - falls[2];
-            row["grounded"] = !product.OwnedAltitude(a).HasValue;
-            row["lastFall"] = product.LastFall;
-            var newRows = (product.Optional("FallObservations") as string[] ?? new string[0]).Skip(rows).ToArray();
-            row["rows"] = new JArray(newRows.Cast<object>().ToArray());
-            string fall = newRows.FirstOrDefault(r => r.Split('|').Length > 3 && r.Split('|')[3] == "fall" && r.Split('|')[1] == a.UniqueId);
-            row["fallRow"] = fall;
-            if (fall != null)
+            finally
             {
-                string[] f = fall.Split('|');
-                string dice = f.FirstOrDefault(x => x.StartsWith("dice=", StringComparison.Ordinal));
-                string hp = f.FirstOrDefault(x => x.StartsWith("hp=", StringComparison.Ordinal));
-                row["fallDice"] = dice != null && int.TryParse(dice.Substring(5), out int n) ? n : -1;
-                string[] hpParts = hp?.Substring(3).Split(new[] { "->" }, StringSplitOptions.None);
-                row["fallHp"] = hpParts != null && hpParts.Length == 2 && int.TryParse(hpParts[0], out int h0) && int.TryParse(hpParts[1], out int h1) ? h0 - h1 : -1;
+                EventBus.Unsubscribe(watch);
+                ForcedDice.Only = null;
             }
-            // No second wing check after the fall's damage (it is dealt on the ground).
-            yield return Seconds(1f);
-            row["checksLater"] = (((int[])product.Optional("WingHitCounts") ?? new int[4])[0]) - hitsAfter[0];
-            ForcedDice.Only = null;
         }
     }
 }

@@ -146,30 +146,6 @@ namespace KingmakerFlight
                 || FlySpell.Registration == FlySpellRegistration.ListUnavailable)
                 UnityEngine.GUILayout.Label("    " + FlySpell.Status);
             if (spellOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + spellOptionRefusal + ".");
-
-            bool falling = UnityEngine.GUILayout.Toggle(Settings.Falling, " " + FallingOptionLabel);
-            if (falling != Settings.Falling) SetFallingOption(falling);
-            if (fallingOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + fallingOptionRefusal + ".");
-        }
-
-        internal const string FallingOptionLabel = "Falling (experimental, can injure): with the maneuverability pilot on, a Wings flyer that "
-            + "fails the Fly check after a hit by 5 or more falls to the floor below and takes 1d6 falling damage per full 10 ft (at most "
-            + "20d6); Feather Fall prevents it. Off: a failed check drops 10 ft or lands safely. Land everyone before changing this option.";
-
-        private static string fallingOptionRefusal;
-
-        /// <summary>The Falling option (Sprint 23): refused, changing nothing, while anyone is airborne or an order is under way.</summary>
-        internal static string SetFallingOption(bool on)
-        {
-            string refusal = on == Settings.Falling ? null : FlightApi.FlightChangeRefusal("falling");
-            if (refusal == null && on != Settings.Falling)
-            {
-                Settings.Falling = on;
-                SaveSettings();
-                Log("Falling " + (on ? "on" : "off") + " (mod manager option).");
-            }
-            fallingOptionRefusal = refusal;
-            return refusal;
         }
 
         internal const string SpellFlightOptionLabel = "Spell flight (experimental): Flight offers its own Fly to Wizards and Sorcerers when no other mod "
