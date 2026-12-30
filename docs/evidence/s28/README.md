@@ -13,7 +13,7 @@ the harness compiles from the same file. Version 0.1.6, defaults unchanged.
 `s28-pilot-open` (`tools/RuntimeHarness/EnemyPilotScenario.cs`). The S27 lead, a Soul Eater (`CR7_SoulEaterStandart`, corpulence 0.9,
 `ClawLarge1d6` 0.6096 m, 3.048 m/s), spawned 9 m from the party (where it does not notice it), is given the Wings in the lab and lifted
 by Flight to 6 m on its own bound source with the developer override off; the party (on the ground) then walks 3 m closer and combat
-starts. Three of the creature's turns, its own AI throughout:
+starts. Three of the creature's turns, its own AI throughout ("moved" is the horizontal displacement from the turn's start to its end, not the path length):
 
 1. **Control**, pilot off, at 6 m.
 2. **Pilot**: once its turn is `Preparing` or `Acting`, the harness replays the live snapshot through `AerialShadow` (a Wings flyer,
@@ -28,7 +28,7 @@ taken in the acting turn and reaching its altitude within Flight's bounds. It re
 | Turn | s28-5 FA | s28-6 FA | s28-6 CotW |
 |---|---|---|---|
 | Control (6 m) | no command, no move, ended itself in 2.0 s; Flight refused 2 attacks (5.69 m counts 2.85 m; reach 2.01 m) | same, 2.1 s | same, 1.4 s |
-| Pilot | ordered 6 → 3.82 m at +0.64 s; walked 6.44 m; **hit the flyer**; no new refusal; ended itself in 5.6 s | 6 → 3.82 m; 6.55 m; hit; 5.3 s | 6 → 3.82 m; 6.45 m; hit; 5.4 s |
+| Pilot | ordered 6 → 3.82 m at +0.64 s; moved 6.44 m (horizontal displacement, start to end); **hit the flyer**; no new refusal; ended itself in 5.6 s | 6 → 3.82 m; 6.55 m displacement; hit; 5.3 s | 6 → 3.82 m; 6.45 m displacement; hit; 5.4 s |
 | Flight disabled | landed; attacked the flyer twice (hits); ended itself | same | same |
 
 ### What the runs discriminated (first failures preserved)
@@ -55,4 +55,4 @@ test (`AerialShadowTests.TheAltitudeIsPlannedOverTheTargetsGround`).
 
 ## Receipts
 
-`RECEIPTS.md` (sanitized: run IDs, commits, binary and fixture identities, verdicts) and `records/` (the sanitized `pilot28` stages).
+`RECEIPTS.md` (sanitized: run IDs, commits, binary and fixture identities, verdicts) and `records/` (the sanitized `pilot28` stages of every run, the early counterexamples s28-1 to s28-4 included).
