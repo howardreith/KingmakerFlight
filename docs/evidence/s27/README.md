@@ -70,7 +70,7 @@ body), 3.048 m/s (9.144 m for one move).
 | Disabled: A and B both in reach | attack B (kept from last turn) | kept on B, 0 m | A (a tie broken by persistence) |
 | Only A at 5 m (illustrative) | end the turn | — | A: unreachable |
 | A hypothetical flyer airborne at 0.5 m below A | climb only until the reach rule allows the attack (to 2 x 2.01 m below A's feet), priced by the Wings' rates | — | — |
-| The same actor on the ground (Wings, pilot off) | take off and attack, priced as `TryTakeOff` charges (the takeoff height) plus the route | — | the Fly spell's takeoff and the pilot's costs: refused explicitly as not modeled |
+| The same actor on the ground (Wings, pilot off) | take off to Flight's minimum hover (0.5 m, charged its height as `TryTakeOff` does), climb the rest at the Wings' rate, then the route; never below the minimum hover, never above the 9 m maximum | — | the Fly spell's takeoff and the pilot's costs: refused explicitly as not modeled |
 
 The disabled turn is the one genuine difference a plain nearest-first rule would show: both opponents are in reach, and the game stays
 on its previous target; the persistence factor is what reproduces it. A finer native difference: the game's walk ends a few
@@ -111,5 +111,6 @@ from stalls. I3: replaying a caster's cone, cover and check risk.
 | s27-2 | `99078e73` (checks bound, snapshots) | `s27-observe-open`, FA and CotW | every check passes, verdicts passed; the decision snapshots |
 | s27-3 | `9becd972` (phases bound to both participants, the creature's AI and the native carrier height) | `s27-observe-open`, FA and CotW | every check passes, verdicts passed; carrier heights 0 / 5.000 / 0 for A, 0 for B |
 | s27-4 | `f6687c97` (the launcher reads the observe27 stage: `Get-ObserveProblems`) | `s27-observe-open`, FA and CotW | every check passes, verdicts passed with the launcher's own stage check; replayed through it, s27-2 and s27-3's records are refused (participant identities missing), s27-4's accepted |
+| s27-5 | `b34afe27` (the launcher also reads the Wings source record, explicit fields and travel against positions) | `s27-observe-open`, FA and CotW | verdicts passed with the stricter launcher check |
 
 Offline: `AerialShadowTests` (gate 956/7/119).
