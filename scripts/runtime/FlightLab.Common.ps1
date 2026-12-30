@@ -3729,9 +3729,18 @@ function Get-FlyCrossingProblems($Result) {
 # the Airborne trait, not held by Flight, a weapon) and, in each phase, its own enemy-turn row whose snapshot names it, the flyer and the
 # ally, its AI on, Flight active or disabled as the phase requires, and the measured heights (Flight's ownership and the native carrier).
 # It records what the AI did (commands, travel, end position) without prescribing it.
-function Get-ObserveProblems($Record) {
+function Get-ObserveProblems($Record, $Source) {
     try {
         if ($null -eq $Record) { throw 'missing observe27 stage' }
+        # Codex S27 R4 (R1-F6): the source watch's own record: one successful Wings grant tagged observe27 to the flyer, the override off,
+        # every takeoff bound to the flyer's own active source, no fault or loss, airborne samples only bound.
+        $grants = Get-SpellArray $Source 'grants'; $takeoffs = Get-SpellArray $Source 'takeoffs'
+        $faults = Get-SpellArray $Source 'faultSamples'; $losses = Get-SpellArray $Source 'losses'; $air = Get-RawProperty $Source 'airborneSamples'
+        if ($null -eq $grants -or $grants.Count -ne 1 -or [string] $grants[0].tag -cne 'observe27' -or $grants[0].failed -ne $false) { throw 'flight source: not one successful Wings grant' }
+        if ((Get-RawProperty $Source 'allowUnsourcedFlight') -ne $false -or $null -ne (Get-RawProperty $Source 'probeFailure')) { throw 'flight source: override on or probe failed' }
+        if ($null -eq $takeoffs -or $takeoffs.Count -lt 1 -or @($takeoffs | Where-Object { $_.bound -ne $true -or $_.activeOwnedByFlyer -ne $true -or $_.activeIsBoundInstance -ne $true }).Count -gt 0) { throw 'flight source: a takeoff not bound to the flyer''s own source' }
+        if ($null -eq $faults -or $faults.Count -ne 0 -or $null -eq $losses -or $losses.Count -ne 0 -or -not ((Get-RawProperty $air 'bound') -gt 0) -or
+            @('lost', 'foreign', 'substituted', 'unbound' | Where-Object { (Get-RawProperty $air $_) -ne 0 }).Count -gt 0) { throw 'flight source: a fault, a loss or an unbound airborne sample' }
         $id = [string] (Get-RawProperty $Record 'creatureId'); $flyer = [string] (Get-RawProperty $Record 'flyerId'); $ally = [string] (Get-RawProperty $Record 'allyId')
         if ([string]::IsNullOrEmpty($id) -or [string]::IsNullOrEmpty($flyer) -or [string]::IsNullOrEmpty($ally) -or $flyer -ceq $ally) { throw 'participant identities missing' }
         $facts = Get-RawProperty $Record 'creature'
@@ -3743,6 +3752,9 @@ function Get-ObserveProblems($Record) {
             if ($rows.Count -ne 1) { throw "phase $($phase.n): not exactly one turn of the creature" }
             $row = $rows[0]; $s = Get-RawProperty $row 'snapshot'
             if ([string] (Get-RawProperty $s 'aId') -cne $flyer -or [string] (Get-RawProperty $s 'bId') -cne $ally) { throw "phase $($phase.n): wrong participants" }
+            if (@($takeoffs | Where-Object { [string] $_.recipientId -cne $flyer }).Count -gt 0) { throw 'flight source: a takeoff by another unit' }
+            # An omitted field is not a recorded null (Codex S27 R4).
+            foreach ($k in @('flyerHeight', 'allyHeight')) { if ($null -eq $row.PSObject.Properties[$k]) { throw "phase $($phase.n): $k not recorded" } }
             if ((Get-RawProperty $s 'enemyBrain') -ne $true) { throw "phase $($phase.n): the creature's AI was not on" }
             if ((Get-RawProperty $s 'flightActive') -ne $phase.active) { throw "phase $($phase.n): Flight active is not as the phase requires" }
             $bCarrier = Get-RawProperty $s 'bCarrier'
@@ -3755,6 +3767,9 @@ function Get-ObserveProblems($Record) {
             foreach ($k in @('enemyFeet', 'aFeet', 'bFeet')) { $v = Get-SpellArray $s $k; if ($null -eq $v -or $v.Count -ne 3) { throw "phase $($phase.n): no $k" } }
             $end = Get-SpellArray $row 'endFeet'; $commands = Get-SpellArray $row 'commands'
             if ($null -eq $end -or $end.Count -ne 3 -or $null -eq $commands -or $null -eq (Get-RawProperty $row 'moved') -or $null -eq (Get-RawProperty $row 'endedByItself')) { throw "phase $($phase.n): the turn's outcome is not recorded" }
+            $from = Get-SpellArray $s 'enemyFeet'
+            $walked = [math]::Sqrt([math]::Pow([double] $end[0] - [double] $from[0], 2) + [math]::Pow([double] $end[2] - [double] $from[2], 2))
+            if ([math]::Abs($walked - [double] (Get-RawProperty $row 'moved')) -gt 0.05) { throw "phase $($phase.n): the recorded travel disagrees with the positions" }
         }
         return @()
     } catch { return @("observe27: $($_.Exception.Message)") }
@@ -8213,7 +8228,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-DirectMovementProblems 's15-dust-open' (Get-StageRecord $Result 'dust') | ForEach-Object { "S15 prerequisites: $_" })
                 $problems += @(Get-SpreadProblems (Get-StageRecord $Result 'dust'))
             }
-            if ($Scenario -ceq 's27-observe-open') { $problems += @(Get-ObserveProblems (Get-StageRecord $Result 'observe27')) }
+            if ($Scenario -ceq 's27-observe-open') { $problems += @(Get-ObserveProblems (Get-StageRecord $Result 'observe27') (Get-OptionalValue $Result @('flightSource'))) }
             if ($Scenario -ceq 's25-overland-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
                 $problems += @(Get-OverlandProblems (Get-StageRecord $Result 'overland25') $provider)

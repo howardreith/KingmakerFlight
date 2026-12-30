@@ -33,6 +33,10 @@ namespace KingmakerFlight.Core
         public bool WingsTakeoff = true;
         /// <summary>Whether the maneuverability pilot judges the order (its ManeuverCost and checks): not modeled, so refused explicitly.</summary>
         public bool PilotOn;
+        /// <summary>The ground under the actor (feet height of its surface). Required for a flyer: altitudes are measured from it.</summary>
+        public float ActorGroundY = float.NaN;
+        /// <summary>Flight's supported altitudes (FlightDefaults.Limits: the takeoff goes to the minimum, the maximum caps every order).</summary>
+        public float MinimumAltitude = 0.5f, MaximumAltitude = 9f;
         /// <summary>The opponent it attacked last turn (null: none): kept on a near tie, as the s27 replays show the game's AI does.</summary>
         public string PreviousTarget;
         public List<ShadowBody> Others = new List<ShadowBody>();
@@ -103,14 +107,24 @@ namespace KingmakerFlight.Core
                         Reason = s.PilotOn ? "the pilot's maneuver cost is not modeled" : "the Fly spell's takeoff price is not modeled" });
                     continue;
                 }
-                float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * approach);
-                float to = target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed;
-                if (!s.Actor.Airborne && to <= s.Actor.Y)
+                float ground = s.Actor.Airborne ? s.ActorGroundY : s.Actor.Y;
+                if (float.IsNaN(ground))
                 {
-                    plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "a grounded actor cannot descend" });
+                    plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "the ground under the flyer is unknown" });
                     continue;
                 }
-                float price = s.Actor.Airborne ? s.Rates.Ordinary(travel, s.Actor.Y, to) : travel + (to - s.Actor.Y);
+                float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * approach);
+                // Never below the minimum hover (a higher height is only closer to a target above); never above the maximum.
+                float to = Math.Max(target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed, ground + s.MinimumAltitude);
+                if (to - ground > s.MaximumAltitude + 1e-4f)
+                {
+                    plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "the height needed is above the maximum altitude" });
+                    continue;
+                }
+                // From the ground: the takeoff to the minimum hover is charged its height (TryTakeOff), the rest of the climb at the source's
+                // rate (TrySetAltitude), then the route. Airborne: the route and the height change at the source's rates.
+                float price = s.Actor.Airborne ? s.Rates.Ordinary(travel, s.Actor.Y, to)
+                    : s.MinimumAltitude + s.Rates.Ordinary(travel, ground + s.MinimumAltitude, to);
                 bool fits = price <= s.MoveMetres;
                 plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to,
                     Score = fits ? 100 - price : 0, Reason = fits ? "changes height to " + to.ToString("0.00") + " m, priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });

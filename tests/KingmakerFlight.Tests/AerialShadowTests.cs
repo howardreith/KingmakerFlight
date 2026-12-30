@@ -69,17 +69,34 @@ namespace KingmakerFlight.Tests
             ShadowSituation s = Snapshot(new[] { -10.747f, 1.344f, 3.556f }, new[] { -10.676f, 5.853f, 1.614f }, true, B, "A");
             s.HypotheticalFlyer = true;
             s.Actor.Airborne = true;
+            s.ActorGroundY = .844f;
             s.Others.RemoveAll(o => o.Id == "B");
             ShadowPlan chosen = AerialShadow.Choose(s);
             float approach = .6096f + .9f + .5f;
             float expected = FlightRates.Wings.Ordinary(chosen.Travel, 1.344f, 5.853f - 2f * approach);
             Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.ToHeight - (5.853f - 2f * approach)) < 1e-4
                 && Math.Abs(chosen.PriceMetres - expected) < 1e-4, "climbs only what the reach rule needs, priced by Flight's rates (" + chosen + ")");
-            // The same actor on the ground: the Wings' takeoff charges its height (TryTakeOff), then the route.
+            // The same actor on its ground (0.844): the takeoff to the minimum hover charged its height (TryTakeOff), the rest of the
+            // climb at the Wings' rate, then the route.
             s.Actor.Airborne = false;
+            s.Actor.Y = .844f;
             ShadowPlan grounded = AerialShadow.Choose(s);
-            float takeoff = chosen.Travel + (5.853f - 2f * approach - 1.344f);
+            float takeoff = .5f + FlightRates.Wings.Ordinary(grounded.Travel, .844f + .5f, 5.853f - 2f * approach);
             Assert.True(grounded.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(grounded.PriceMetres - takeoff) < 1e-4, "takes off and attacks at the Wings' takeoff price (" + grounded + ")");
+            // A target barely above: the height is raised to the minimum hover, never a sub-minimum takeoff.
+            ShadowSituation low = Snapshot(new[] { -10.747f, .844f, 3.556f }, new[] { -10.676f, 3.0f, 1.614f }, true, B, "A");
+            low.HypotheticalFlyer = true;
+            low.Others.RemoveAll(o => o.Id == "B");
+            low.Others[0] = new ShadowBody { Id = "A", X = -10.676f, Y = 3.9f, Z = 1.614f, Corpulence = .5f, Hostile = true, Airborne = true };
+            low.WeaponRange = .1f;
+            ShadowPlan raised = AerialShadow.Plans(low).Single(p => p.Target == "A");
+            Assert.True(raised.ToHeight >= .844f + .5f - 1e-4f, "never below the minimum hover (" + raised + ", to " + raised.ToHeight + ")");
+            // A target beyond the maximum altitude: refused.
+            low.Others[0] = new ShadowBody { Id = "A", X = -10.676f, Y = 30f, Z = 1.614f, Corpulence = .5f, Hostile = true, Airborne = true };
+            Assert.True(AerialShadow.Plans(low).Single(p => p.Target == "A").Reason.Contains("maximum altitude"), "above the maximum altitude: refused");
+            // The shadow's altitude bounds are Flight's own.
+            var defaults = new ShadowSituation();
+            Assert.True(defaults.MinimumAltitude == FlightDefaults.Limits.Minimum && defaults.MaximumAltitude == FlightDefaults.Limits.Maximum, "the bounds are FlightDefaults.Limits");
             s.WingsTakeoff = false;
             Assert.True(AerialShadow.Plans(s).Single(p => p.Target == "A").Reason.Contains("Fly spell's takeoff"), "the Fly spell's takeoff price is not modeled: refused explicitly");
             s.WingsTakeoff = true;
