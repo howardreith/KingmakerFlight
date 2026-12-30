@@ -3780,7 +3780,8 @@ function Get-ObserveProblems($Record, $Source) {
 # with both participants, its AI on, Flight active or disabled, the creature's ownership and carrier heights at the start and the end,
 # the party's explicit grounded fields and zero carriers, travel consistent with the positions, and a turn that ended by itself (a turn the
 # harness had to end is a stall). Only the pilot turn has a pilot step: taken while the turn was Preparing or Acting with the creature
-# eligible, carried out ('ordered') in accepted 1 m steps each charged against the turn's movement, reaching the ordered altitude within
+# eligible, the player's own height key refused for the creature by this build's party boundary (nothing moved, nothing charged), then
+# carried out ('ordered') in accepted 1 m lab orders each charged against the turn's movement, reaching the ordered altitude within
 # Flight's bounds. Flight is restored afterwards. What the AI then did (commands, travel, attack rolls) is recorded, not prescribed.
 function Get-PilotProblems($Record) {
     try {
@@ -3834,13 +3835,17 @@ function Get-PilotProblems($Record) {
             if (@('Preparing', 'Acting') -cnotcontains [string] (Get-RawProperty $row 'statusAtPilot') -or [string] (Get-RawProperty $step 'eligibility') -cne 'eligible') { throw 'phase piloted: the step was not taken in the eligible creature''s acting turn' }
             $snap = Get-RawProperty $step 'snapshot'
             if ($null -eq $snap -or (Get-RawProperty $snap 'standardAction') -ne $true -or -not ([double] (Get-RawProperty $snap 'moveMetres') -gt 0)) { throw 'phase piloted: no fresh snapshot with movement and the standard action' }
+            $key = Get-RawProperty $step 'playerKey'
+            if ($null -eq $key -or (Get-RawProperty $key 'accepted') -ne $false -or [string] (Get-RawProperty $key 'refusal') -cne 'only controllable party members can fly in this build' -or
+                $null -eq $key.altitudeAfter -or [math]::Abs([double] $key.altitudeAfter - [double] (Get-RawProperty $step 'altitudeBefore')) -gt 0.001 -or
+                [double] $key.movementAfter -ne [double] $key.movementBefore) { throw 'phase piloted: the player''s key was not refused for the creature at no cost' }
             $ordered = Get-RawProperty $step 'altitudeOrdered'; $before = Get-RawProperty $step 'altitudeBefore'
             if ($null -eq $ordered -or $null -eq $before -or [double] $ordered -lt 0.5 - 1e-4 -or [double] $ordered -gt 9.0 + 1e-4) { throw 'phase piloted: the ordered altitude is outside Flight''s bounds' }
             $steps = Get-SpellArray $step 'steps'
             $count = [int] [math]::Round([math]::Abs([double] $before - [double] $ordered))
             if ($null -eq $steps -or $steps.Count -ne $count -or $count -lt 1) { throw 'phase piloted: the steps do not cover the ordered change' }
             foreach ($t in $steps) {
-                if ($t.accepted -ne $true -or $null -eq $t.altitudeAfter -or [math]::Abs([math]::Abs([double] $t.altitudeAfter - [double] $t.altitudeBefore) - 1.0) -gt 0.02 -or
+                if ($t.accepted -ne $true -or [string] $t.order -cne 'TrySetAltitude' -or $null -eq $t.altitudeAfter -or [math]::Abs([math]::Abs([double] $t.altitudeAfter - [double] $t.altitudeBefore) - 1.0) -gt 0.02 -or
                     -not ([double] $t.movementAfter -lt [double] $t.movementBefore)) { throw 'phase piloted: a step was not accepted, settled and charged' }
             }
             if ($null -eq $eh -or [math]::Abs([double] $eh - [double] $ordered) -gt 0.05 -or [math]::Abs([double] $ece - [double] $ordered) -gt 0.05) { throw 'phase piloted: the creature did not reach the ordered altitude' }

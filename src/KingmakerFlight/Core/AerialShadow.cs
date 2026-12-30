@@ -172,7 +172,7 @@ namespace KingmakerFlight.Core
                     : s.MinimumAltitude + s.Rates.Ordinary(travel, s.MinimumAltitude, toAltitude);
                 bool fits = price <= s.MoveMetres;
                 plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to, ToAltitude = toAltitude,
-                    Score = fits ? 100 - price : 0, Reason = fits ? "changes height to " + to.ToString("0.00") + " m, priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });
+                    Score = fits ? 100 - price : 0, Reason = fits ? "changes altitude to " + toAltitude.ToString("0.00") + " m (feet at " + to.ToString("0.00") + " m), priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });
             }
             if (considerArea)
                 foreach (ShadowBody target in s.Others.Where(o => o.Hostile))

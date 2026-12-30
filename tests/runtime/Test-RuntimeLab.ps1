@@ -3411,8 +3411,9 @@ Test-Case 'Sprint 28 pilot stage requires the creature''s own source, both parti
         if ($null -ne $step) { $row | Add-Member statusAtPilot 'Acting'; $row | Add-Member pilot $step }
         @([pscustomobject]@{ turnOrder=@('B', 'E'); enemies=@('E') }, $row)
     }
-    function Step($b, $a, $mb, $ma) { [pscustomobject]@{ key='descend'; accepted=$true; altitudeBefore=$b; altitudeAfter=$a; movementBefore=$mb; movementAfter=$ma } }
+    function Step($b, $a, $mb, $ma) { [pscustomobject]@{ order='TrySetAltitude'; accepted=$true; altitudeBefore=$b; altitudeAfter=$a; movementBefore=$mb; movementAfter=$ma } }
     $step = [pscustomobject]@{ plan='ChangeHeightAndAttack A'; action='ChangeHeightAndAttack'; executed='ordered'; eligibility='eligible'; altitudeBefore=6.0; altitudeOrdered=3.0
+        playerKey=[pscustomobject]@{ key='descend'; accepted=$false; refusal='only controllable party members can fly in this build'; altitudeAfter=6.0; movementBefore=3.0; movementAfter=3.0 }
         snapshot=[pscustomobject]@{ standardAction=$true; moveMetres=9.1 }; steps=@((Step 6.0 5.0 3.0 2.67), (Step 5.0 4.0 2.67 2.34), (Step 4.0 3.0 2.34 2.01)) }
     $record = [pscustomobject]@{ creatureId='E'; flyerId='A'; allyId='B'; takeoff=$null; creatureHeight=6.0; creatureHeldAtEnd=$false; flightRestored=$true
         creatureSource=[pscustomobject]@{ grantedAbility='b00344e4b4134bb42a374ad8971392fd'; bound='BuffWingsDraconicRed'; ownedByCreature=$true; active=$true; sourced=$true; allowUnsourcedFlight=$false }
@@ -3434,7 +3435,9 @@ Test-Case 'Sprint 28 pilot stage requires the creature''s own source, both parti
         { $bad.control[1] | Add-Member pilot $bad.piloted[1].pilot }, { $bad.piloted[1].PSObject.Properties.Remove('pilot') }, { $bad.piloted[1].statusAtPilot='Scrolling' },
         { $bad.piloted[1].pilot.eligibility='not hostile' }, { $bad.piloted[1].pilot.executed='refused' }, { $bad.piloted[1].pilot.snapshot.standardAction=$false },
         { $bad.piloted[1].pilot.altitudeOrdered=0.2 }, { $bad.piloted[1].enemyHeightEnd=6.0 }, { $bad.piloted[1].pilot.steps=@($bad.piloted[1].pilot.steps[0]) },
-        { $bad.piloted[1].pilot.steps[1].accepted=$false }, { $bad.piloted[1].pilot.steps[2].movementAfter=2.34 }, { $bad.piloted[1].pilot.steps[0].altitudeAfter=5.5 })) {
+        { $bad.piloted[1].pilot.steps[1].accepted=$false }, { $bad.piloted[1].pilot.steps[2].movementAfter=2.34 }, { $bad.piloted[1].pilot.steps[0].altitudeAfter=5.5 },
+        { $bad.piloted[1].pilot.PSObject.Properties.Remove('playerKey') }, { $bad.piloted[1].pilot.playerKey.accepted=$true }, { $bad.piloted[1].pilot.playerKey.refusal='other' },
+        { $bad.piloted[1].pilot.playerKey.altitudeAfter=5.0 }, { $bad.piloted[1].pilot.playerKey.movementAfter=2.0 }, { $bad.piloted[1].pilot.steps[1].order='descend' })) {
         $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
         & $change
         Assert-That (@(Get-PilotProblems $bad).Count -gt 0) "accepted $change"

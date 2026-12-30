@@ -134,9 +134,11 @@ namespace KingmakerFlight.RuntimeHarness
         private static bool TurnEndedItself(JObject row) => (bool?)row["endedByItself"] == true && row["harnessEnded"] == null;
 
         // The lab pilot, at dispatch (Codex S28 R1-F1, R1-F2, R1-F3): eligibility now; a fresh snapshot (positions, Flight's holds, the
-        // side of each unit, the movement left in this turn, the standard action); the shadow's plan in whole 1 m steps; each step through
-        // the player's own height key ("descend" or "ascend": Flight's timed, interruptible vertical motion, charged by its turn budget),
-        // waiting for it to settle. Any other plan, or an ineligible creature, changes nothing.
+        // side of each unit, the move action's own travel left, the standard action); the shadow's plan in whole 1 m steps. The player's
+        // own height key is tried once and recorded: this build refuses it for any unit outside the controllable party (s28-8:
+        // FlightControls.NotControllable), and opening it to a creature is the product pilot left to the owner. Each step is then one lab
+        // order (TrySetAltitude, charged by Flight's turn budget at the Wings' rates), waited until it settles. Any other plan, or an
+        // ineligible creature, changes nothing.
         private IEnumerator PilotStep(UnitEntityData enemy, JObject row, UnitEntityData a, UnitEntityData b)
         {
             var step = new JObject();
@@ -157,7 +159,9 @@ namespace KingmakerFlight.RuntimeHarness
             };
             var situation = new ShadowSituation
             {
-                Actor = Body(enemy, false), MoveMetres = turn.GetRemainingTime() * enemy.CurrentSpeedMps, WeaponRange = limb != null ? limb.AttackRange.Meters : 0f,
+                // The move action's own travel left, as the product's approach budget reads it (FlightAim; Sprint 19): the turn's remaining
+                // time also holds the standard action's movement, which an attack after the move cannot use (s28-8 read 18.288 m).
+                Actor = Body(enemy, false), MoveMetres = Math.Max(0f, 3f - enemy.CombatState.Cooldown.MoveAction) * enemy.CurrentSpeedMps, WeaponRange = limb != null ? limb.AttackRange.Meters : 0f,
                 HypotheticalFlyer = true, Rates = FlightRates.Wings, ActorGroundY = enemy.Position.y - owned, StepMetres = PilotStep1m, StandardAction = enemy.HasStandardAction(),
             };
             foreach (var u in new[] { a, b }) situation.Others.Add(Body(u, Game.Instance.Player.Group.IsEnemy(enemy) && !u.Descriptor.State.IsDead));
@@ -185,14 +189,23 @@ namespace KingmakerFlight.RuntimeHarness
             int count = (int)Math.Round(Math.Abs(plan.ToAltitude - owned) / PilotStep1m);
             string key = plan.ToAltitude < owned ? "descend" : "ascend";
             string failure = null;
+            // The player's key, once: refused for a creature in this build (nothing moves, nothing is charged).
+            float keyMovement = turn.GetRemainingTime();
+            CommandOutcome keyOutcome = Outcome(enemy, key);
+            step["playerKey"] = new JObject
+            {
+                ["key"] = key, ["accepted"] = keyOutcome?.Accepted, ["refusal"] = keyOutcome?.Refusal, ["altitudeAfter"] = product.OwnedAltitude(enemy),
+                ["movementBefore"] = keyMovement, ["movementAfter"] = turn.GetRemainingTime(),
+            };
+            if (keyOutcome == null || keyOutcome.Accepted) failure = "the player's key was not refused for a creature";
             for (int i = 0; i < count && failure == null; i++)
             {
                 float before = product.OwnedAltitude(enemy) ?? 0f;
                 float remainingBefore = turn.GetRemainingTime();
-                CommandOutcome outcome = Outcome(enemy, key);
                 float expected = before + (key == "descend" ? -PilotStep1m : PilotStep1m);
+                string refusal = product.TrySetAltitude(enemy, expected);
                 float w = 0f;
-                for (; w < 6f && outcome != null && outcome.Accepted && Math.Abs((product.OwnedAltitude(enemy) ?? 0f) - expected) > .02f; w += Time.unscaledDeltaTime)
+                for (; w < 6f && refusal == null && Math.Abs((product.OwnedAltitude(enemy) ?? 0f) - expected) > .02f; w += Time.unscaledDeltaTime)
                 {
                     foreach (var c in enemy.Commands.Raw.Where(c => c != null))
                         if (seen.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c))) during.Add(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"));
@@ -201,10 +214,10 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 steps.Add(new JObject
                 {
-                    ["key"] = key, ["accepted"] = outcome?.Accepted, ["refusal"] = outcome?.Refusal, ["spentSeconds"] = outcome?.SpentSeconds, ["altitudeBefore"] = before,
+                    ["order"] = "TrySetAltitude", ["accepted"] = refusal == null, ["refusal"] = refusal, ["altitudeBefore"] = before,
                     ["altitudeAfter"] = product.OwnedAltitude(enemy), ["settleSeconds"] = Math.Round(w, 2), ["movementBefore"] = remainingBefore, ["movementAfter"] = turn.GetRemainingTime(),
                 });
-                if (outcome == null || !outcome.Accepted) failure = outcome?.Refusal ?? "no outcome";
+                if (refusal != null) failure = refusal;
                 else if (Math.Abs((product.OwnedAltitude(enemy) ?? 0f) - expected) > .02f) failure = "the step did not settle";
             }
             step["executed"] = failure ?? "ordered";
