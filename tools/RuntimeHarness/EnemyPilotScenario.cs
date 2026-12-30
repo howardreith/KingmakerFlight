@@ -120,6 +120,7 @@ namespace KingmakerFlight.RuntimeHarness
             var situation = new ShadowSituation
             {
                 Actor = actor, MoveMetres = ((float?)snap["speedMps"] ?? 0f) * 3f, WeaponRange = (float?)snap["weaponRange"] ?? 0f, HypotheticalFlyer = true, Rates = FlightRates.Wings,
+                ActorGroundY = enemy.Position.y - (product.OwnedAltitude(enemy) ?? 0f),
             };
             situation.Others.Add(Body((string)snap["aId"], snap["aFeet"], snap["aCorpulence"], (bool?)snap["aAirborne"] == true));
             situation.Others.Add(Body((string)snap["bId"], snap["bFeet"], snap["bCorpulence"], (bool?)snap["bAirborne"] == true));

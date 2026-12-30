@@ -72,6 +72,12 @@ namespace KingmakerFlight.Core
         /// <summary>The score kept for last turn's opponent: breaks a near tie (half a metre of travel), never a real difference.</summary>
         public const double Persistence = 0.5;
 
+        /// <summary>
+        /// How far inside Flight's vertical reach a height change aims (Sprint 28): s28-2 aimed exactly at the boundary (4.02 m of height
+        /// counts 2.0096 m against a 2.0096 m approach) and the attack that followed was refused by the reach guard.
+        /// </summary>
+        public const float ReachMargin = 0.1f;
+
         private static float Horizontal(ShadowBody a, ShadowBody b) => (float)Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 
         public static List<ShadowPlan> Plans(ShadowSituation s, bool considerArea = false)
@@ -113,7 +119,7 @@ namespace KingmakerFlight.Core
                     plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "the ground under the flyer is unknown" });
                     continue;
                 }
-                float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * approach);
+                float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * (approach - ReachMargin));
                 // Never below the minimum hover (a higher height is only closer to a target above); never above the maximum.
                 float to = Math.Max(target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed, ground + s.MinimumAltitude);
                 if (to - ground > s.MaximumAltitude + 1e-4f)

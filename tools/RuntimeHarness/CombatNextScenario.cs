@@ -450,6 +450,7 @@ namespace KingmakerFlight.RuntimeHarness
                 row["enemyHeightEnd"] = product.OwnedAltitude(enemy);
                 row["enemyCarrierEnd"] = enemy.FlyHeight;
                 row["refusalsOfThisEnemy"] = product.AttackRefusalLog.Count(r => r.StartsWith(enemy.UniqueId + "|"));
+                row["lastRefusals"] = new JArray(product.AttackRefusalLog.Where(r => r.StartsWith(enemy.UniqueId + "|")).Reverse().Take(3).Select(r => (object)r.Substring(enemy.UniqueId.Length + 1)).ToArray());
                 if (!ended) { yield return EndTurn(current); row["harnessEnded"] = true; }
             }
             found(CurrentTurn);

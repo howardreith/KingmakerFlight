@@ -73,15 +73,15 @@ namespace KingmakerFlight.Tests
             s.Others.RemoveAll(o => o.Id == "B");
             ShadowPlan chosen = AerialShadow.Choose(s);
             float approach = .6096f + .9f + .5f;
-            float expected = FlightRates.Wings.Ordinary(chosen.Travel, 1.344f, 5.853f - 2f * approach);
-            Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.ToHeight - (5.853f - 2f * approach)) < 1e-4
+            float expected = FlightRates.Wings.Ordinary(chosen.Travel, 1.344f, 5.853f - 2f * (approach - AerialShadow.ReachMargin));
+            Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.ToHeight - (5.853f - 2f * (approach - AerialShadow.ReachMargin))) < 1e-4
                 && Math.Abs(chosen.PriceMetres - expected) < 1e-4, "climbs only what the reach rule needs, priced by Flight's rates (" + chosen + ")");
             // The same actor on its ground (0.844): the takeoff to the minimum hover charged its height (TryTakeOff), the rest of the
             // climb at the Wings' rate, then the route.
             s.Actor.Airborne = false;
             s.Actor.Y = .844f;
             ShadowPlan grounded = AerialShadow.Choose(s);
-            float takeoff = .5f + FlightRates.Wings.Ordinary(grounded.Travel, .844f + .5f, 5.853f - 2f * approach);
+            float takeoff = .5f + FlightRates.Wings.Ordinary(grounded.Travel, .844f + .5f, 5.853f - 2f * (approach - AerialShadow.ReachMargin));
             Assert.True(grounded.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(grounded.PriceMetres - takeoff) < 1e-4, "takes off and attacks at the Wings' takeoff price (" + grounded + ")");
             // A target barely above: the height is raised to the minimum hover, never a sub-minimum takeoff.
             ShadowSituation low = Snapshot(new[] { -10.747f, .844f, 3.556f }, new[] { -10.676f, 3.0f, 1.614f }, true, B, "A");
