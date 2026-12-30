@@ -86,7 +86,8 @@ namespace KingmakerFlight.RuntimeHarness
                 var attempts = new JArray();
                 trial["attempts"] = attempts;
                 yield return SharedDispel(flyer, caster, attempts, trial);
-                yield return WaitFor("selective descent", 10, () => LandedState(flyer) && !product.FlyDescending(flyer));
+                // Codex S24 R1-F1: the dispelled recipient lands while B stays at 3.5 m: the per-recipient landed state.
+                yield return WaitFor("selective descent", 10, () => RecipientLanded(flyer) && !product.FlyDescending(flyer));
                 RequireSave("removed just one", FlyBuffOn(flyer) == null && product.FlyCommandShown(flyer) == null
                     && ReferenceEquals(actor, product.BoundSourceBuff(second)) && ReachedStep(second, 3.5f)
                     && (bool?)attempts.Last?["success"] == true);
@@ -126,14 +127,14 @@ namespace KingmakerFlight.RuntimeHarness
                 RequireSave("shared move", ReachedStep(unit, height) && ReferenceEquals(buff, product.BoundSourceBuff(unit))
                     && (float)step["metres"] > 1 && (float)step["miss"] < .4f, step);
                 step["land"] = product.ClickFlyCommand(unit);
-                yield return WaitFor("shared landing", 10, () => LandedState(unit));
+                yield return WaitFor("shared landing", 10, () => RecipientLanded(unit));
                 step["bar"] = product.FlyCommandShown(unit);
                 Vector3 ground = unit.Position;
                 var walk = new UnitMoveTo(Node(ground + AwayFromCamera(unit) * 1.8f), .3f);
                 unit.Commands.Run(walk);
                 yield return WaitFor("ground movement", 12, () => walk.IsFinished);
                 step["walk"] = HorizontalDistance(ground, unit.Position);
-                RequireSave("shared land and walk", step["land"] != null && (float)step["walk"] > 1f && LandedState(unit)
+                RequireSave("shared land and walk", step["land"] != null && (float)step["walk"] > 1f && RecipientLanded(unit)
                     && ReferenceEquals(buff, FlyBuffOn(unit)) && product.FlyCommandShown(unit) != null
                     && (unit != flyer || (ReachedStep(second, 3.5f) && ReferenceEquals(actor, product.BoundSourceBuff(second)))), step);
             }

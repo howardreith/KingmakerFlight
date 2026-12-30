@@ -24,7 +24,10 @@ namespace KingmakerFlight.RuntimeHarness
                 PlacementProbe.Trace = null;
                 LandIfHeld(a, b);
             }));
-            Check("floor: ordinary settings", !product.DestinationControls && !product.PilotEnabled, new JObject());
+            // Sprint 24 (Codex R1-F9): the Wings-only default path, every experimental option recorded and off (spell flight too).
+            var settings = new JObject { ["destinations"] = product.DestinationControls, ["pilot"] = product.PilotEnabled, ["spellFlight"] = product.SpellFlightOption,
+                ["unsourcedOverride"] = product.AllowUnsourcedFlight };
+            Check("floor: ordinary settings", !product.DestinationControls && !product.PilotEnabled && !product.SpellFlightOption && !product.AllowUnsourcedFlight, settings);
             foreach (string id in new[] { "VT6", "TR2", "SL1" })
             {
                 var point = CeilingPoints.All.Single(p => p.Id == id);

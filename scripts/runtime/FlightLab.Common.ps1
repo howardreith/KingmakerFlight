@@ -3744,9 +3744,28 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
         Require-Flag $Record 'cancelActed' $false
         if ($baseline) {
             if (!$Provider -or $null -ne $Record.request) { throw 'provider baseline must not request integration' }
+            # Codex S24 R1-F4: since the graduation the baseline is the option-off control.
+            Require-Flag $Record 'baselineOption' $false
+            Require-Flag $Record 'baselineAdmitted' $false
         } elseif ($Scenario -ceq 's24-mass-ordinary-open') {
             if ($null -ne $Record.request) { throw 'the ordinary rehearsal must make no lab request' }
             Require-Flag $Record 'ordinary' $true
+            # Codex S24 R1-F4: the recorded option-off and option-on facts, and both identities counted in the actual row.
+            $off = Get-RawProperty $Record 'optionOff'
+            $on = Get-RawProperty $Record 'optionOn'
+            if ($null -eq $off -or $null -eq $on) { throw 'missing option facts' }
+            Require-Flag $off 'option' $false
+            Require-Flag $off 'admitted' $false
+            Require-Flag $on 'option' $true
+            Require-Flag $on 'admitted' $true
+            if ($off.refusal -or $on.refusal) { throw 'option change refused' }
+            $offCounts = Get-RawProperty $off 'counts'
+            $onCounts = Get-RawProperty $on 'counts'
+            $wantOwnOn = if ($Provider) { 0 } else { 1 }
+            $wantProvider = if ($Provider) { 1 } else { 0 }
+            if ($null -eq $offCounts -or $null -eq $onCounts -or (Number $offCounts 'own') -ne 0 -or (Number $offCounts 'provider') -ne $wantProvider -or
+                (Number $onCounts 'own') -ne $wantOwnOn -or (Number $onCounts 'provider') -ne $wantProvider) { throw 'wrong Mass Fly identities in the seventh-level row' }
+            if ($on.guid -cne $ability) { throw 'wrong Mass Fly for the stack' }
         } elseif ($Record.request -cne 'requested') { throw 'missing isolated experiment request' }
         if ($Record.ability -cne $ability -or $Record.action -cne 'Standard' -or $Record.targets -cne 'Ally' -or
             (Number $Record 'radius') -ne 30 -or $Record.range -cne 'Close') { throw 'wrong graph' }
