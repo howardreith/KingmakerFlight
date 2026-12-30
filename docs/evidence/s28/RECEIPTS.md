@@ -159,3 +159,99 @@ Preflight, Call of the Wild:
     WhatIf PASS
 
 Provider in `20261230T174816Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s28-8
+
+Gate (`c4b758b`): RESULT total=958 passed=958 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=122 passed=122 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS c4b758b7358f2564a5fba9fd599cccc67ffb0d4a 69594a18a4cb20c363d539ee791a8f8dfaebe1a31761b8e9c36deddb22e704a5
+    Package PASS product=fe31d7f1c51c73a52d0b68d79f7884887ac30ef716ed64c3bc38a4e19c9cd68e harness=69e46bb12bb5c2ed55f443b2db0b73899fc3bf7c4178791a1ce56d3bc3577904 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T204033Z-s17-save-fight-read unchanged saves since run 20261230T204033Z-s17-save-fight-read=True
+    Protected continuity PASS. WhatIf s28-pilot-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS c4b758b7358f2564a5fba9fd599cccc67ffb0d4a 69594a18a4cb20c363d539ee791a8f8dfaebe1a31761b8e9c36deddb22e704a5
+    Package PASS product=fe31d7f1c51c73a52d0b68d79f7884887ac30ef716ed64c3bc38a4e19c9cd68e harness=69e46bb12bb5c2ed55f443b2db0b73899fc3bf7c4178791a1ce56d3bc3577904 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T204033Z-s17-save-fight-read unchanged saves since run 20261230T204033Z-s17-save-fight-read=True
+    Protected continuity PASS. WhatIf s28-pilot-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T204900Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s28-9
+
+Gate (`74b3b5f`): RESULT total=958 passed=958 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=122 passed=122 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 74b3b5fcd1d60127d8a7403e07830c0a85f5a171 3d2f623da0aaabc9eaeedf80a0e49bba3e1dc1e8be97ef09debf7871232f2c6c
+    Package PASS product=b27dde01500bb39ea0bddee6780bfac3dd020245462130757bc7c77bb6474223 harness=3b2aa273f7829624d3265704861074f5517f375e7f6a70e54cbb68bdd7ec726b manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T204900Z-s28-pilot-open unchanged saves since run 20261230T204900Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 74b3b5fcd1d60127d8a7403e07830c0a85f5a171 3d2f623da0aaabc9eaeedf80a0e49bba3e1dc1e8be97ef09debf7871232f2c6c
+    Package PASS product=b27dde01500bb39ea0bddee6780bfac3dd020245462130757bc7c77bb6474223 harness=3b2aa273f7829624d3265704861074f5517f375e7f6a70e54cbb68bdd7ec726b manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T204900Z-s28-pilot-open unchanged saves since run 20261230T204900Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T210020Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s28-10
+
+Gate (`580d5bd`): RESULT total=958 passed=958 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=122 passed=122 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 580d5bd7e7b23617fd0733d57accc4c19aec74e6 63fb479ebcc23f012bfc1a9502e4c1173b3b8a5dc197c234d90744ae24d521a5
+    Package PASS product=b27dde01500bb39ea0bddee6780bfac3dd020245462130757bc7c77bb6474223 harness=649d588814cc08afd0bd56528a25ed4df1466d5bd006c2c7bda3e0ac87f4eddb manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T210020Z-s28-pilot-open unchanged saves since run 20261230T210020Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 580d5bd7e7b23617fd0733d57accc4c19aec74e6 63fb479ebcc23f012bfc1a9502e4c1173b3b8a5dc197c234d90744ae24d521a5
+    Package PASS product=b27dde01500bb39ea0bddee6780bfac3dd020245462130757bc7c77bb6474223 harness=649d588814cc08afd0bd56528a25ed4df1466d5bd006c2c7bda3e0ac87f4eddb manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T210020Z-s28-pilot-open unchanged saves since run 20261230T210020Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T210954Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s28-11
+
+Gate (`d236886`): RESULT total=958 passed=958 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=122 passed=122 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS d2368866981d51eb5964a8b95300abdd02c831ec c41f68a77b3169e1f70ce24064cea4bd5a503bcc0096dc55420c2053ea76632a
+    Package PASS product=b27dde01500bb39ea0bddee6780bfac3dd020245462130757bc7c77bb6474223 harness=8c31daf1b01a0b663a4026c2dd3d237a6c8341392e2145a1da19edf63cf22ab4 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T210954Z-s28-pilot-open unchanged saves since run 20261230T210954Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS d2368866981d51eb5964a8b95300abdd02c831ec c41f68a77b3169e1f70ce24064cea4bd5a503bcc0096dc55420c2053ea76632a
+    Package PASS product=b27dde01500bb39ea0bddee6780bfac3dd020245462130757bc7c77bb6474223 harness=8c31daf1b01a0b663a4026c2dd3d237a6c8341392e2145a1da19edf63cf22ab4 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T210954Z-s28-pilot-open unchanged saves since run 20261230T210954Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T212028Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
