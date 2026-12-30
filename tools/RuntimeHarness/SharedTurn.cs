@@ -131,11 +131,12 @@ namespace KingmakerFlight.RuntimeHarness
                     ["accepted"] = accepted, ["sameTurn"] = ReferenceEquals(CurrentTurn, turn), ["noLegs"] = product.AimLegCount == 0,
                     ["settlements"] = product.Settlements - count, ["boundB"] = ReferenceEquals(product.BoundSourceBuff(b), effects[1]),
                     ["bAt"] = ReachedStep(b, index == 2 ? 3.5f : 4.5f), ["bProbe"] = NativeProbe.Unit(b, product),
-                    ["aState"] = index == 0 ? ReachedStep(a, 1.5f) : LandedState(a) && FlyBuffOn(a) == null, ["aProbe"] = NativeProbe.Unit(a, product),
+                    ["aState"] = index == 0 ? ReachedStep(a, 1.5f) : RecipientLanded(a) && FlyBuffOn(a) == null, ["aProbe"] = NativeProbe.Unit(a, product),
                 };
                 bool ok = accepted && ReferenceEquals(CurrentTurn, turn) && product.AimLegCount == 0 && product.Settlements == count + 1
                     && ReferenceEquals(product.BoundSourceBuff(b), effects[1]) && ReachedStep(b, index == 2 ? 3.5f : 4.5f)
-                    && (index == 0 ? ReachedStep(a, 1.5f) : LandedState(a) && FlyBuffOn(a) == null)
+                    // The dispelled A lands while B flies on (s24-4): the per-recipient landed state, not LandedState's nobody airborne.
+                    && (index == 0 ? ReachedStep(a, 1.5f) : RecipientLanded(a) && FlyBuffOn(a) == null)
                     && (index != 1 || removed && (bool)row["drifting"] && (bool)row["orderRefused"]);
                 Check("shared turn actor: one controlled movement on the recipient's own turn", ok, row);
                 if (!ok) yield break;
