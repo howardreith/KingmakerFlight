@@ -53,11 +53,29 @@ s25-2 (`b1ec2d20`; FA `093518Z`, CotW `093636Z`, both passing with verdicts pass
 | In medium armour (`BreastplateStandard`) | takes off; 3.048 m/s (30 feet per move) | the same |
 | A targeted Dispel Magic at 3 m (forced d20: 1 fails, 20 succeeds) | the first cast fails and the flight holds; the second dispels: the protected descent from 3.00 m lands the caster in 0.989 game seconds (expected 0.984), uninjured (HP change 0), the effect gone | the same (0.987 s) |
 
-Known limitation: the bar's hint still says "on the Fly spell" for an Overland Flight caster (the text is the Fly spell's).
+## Round 1 corrections (Codex)
+
+| Finding | Correction |
+|---|---|
+| R1-F1 | Flight's own Overland Flight definitions are registered before any provider decision (as Mass Fly's), so a save that learned it still loads with a provider installed or the option off; offering and admission are decided separately. |
+| R1-F2 | `FlySelection`'s per-book duplicate guard (choice filtering, the pre-spend check, desktop and gamepad) covers the Overland pair. |
+| R1-F3 | One source-aware rule (`FlightApi.SpellSpeedFeet`) for the takeoff quote, the grounded and airborne speed, the profile and the readout; the profile gives Overland Flight average maneuverability and its own speed, load and duration texts (PF1: "as fly, except 40 feet, or 30, with average maneuverability"). |
+| R1-F4 | `FlySpellRules.PersonalHolds`: an Overland Flight effect carries only its own caster, live and on resume (offline negative control: a W-to-A Overland cast refused, Fly from another caster still eligible). |
+| R1-F5 | The scenario records the caster grounded right after casting, the cast's effect instance, that same instance bound in flight and present after landing, the engine's own speed reading and the command outcomes; `Get-OverlandProblems` validates the whole `overland25` stage per stack, with PowerShell replay tests rejecting each contradiction. |
+| R1-F6 | The Sorcerer learns with the option off to level 10 (Flight's own spell not offered on Flight alone; the provider's is its own) and gains level 11 after re-enabling it. |
+
+Also: the Fly command's hint names the spell it flies on (Fly, Mass Fly, Overland Flight); before, an Overland caster's hint said
+"on the Fly spell".
+
+s25-3 (`cf94251a`; FA `100804Z`, CotW `101341Z`) passes with verdicts passed, the stage validator included: the effect instance
+1 cast, bound in flight and present after landing; grounded right after the cast; Flight's speed and the engine's own reading both
+4.064 m/s; the Sorcerer: not known after levelling with the option off on Flight alone, known with it off on Call of the Wild (the
+provider's spell), known at level 5 after re-enabling (level 11) on both. The Fly spell's real-time regression and the Mass Fly
+ordinary rehearsal pass on both stacks in the same block (FA `100923Z`, `101207Z`; CotW `101520Z`, `101825Z`).
 
 ## Not delivered yet
 
-G1: the maneuverability and caster-level modifier under the pilot, a load change in flight, duration through rest, travel and an indoor transition, cold resume and the natural end,
+G1: the maneuverability and caster-level modifier under the pilot measured natively, a load change in flight, duration through rest, travel and an indoor transition, cold resume and the natural end,
 the acquisition cases (option off and re-enable, a second book, standalone learned then provider added, provider-only learner,
 duplicate refusal, recast after rest, existing two-ID books), the pre-learning recovery point and reinstallation. G2: the full
 catalogue reconciliation. G3: the next spell families.
@@ -69,3 +87,4 @@ catalogue reconciliation. G3: the next spell families.
 | s25-0 | `2d337de3` (S24 head) | `s13-spell-inventory`, FA and CotW | passes on both stacks |
 | s25-1 | `363bfef2` | `s25-overland-open`, `s16-realtime-spell-open`, FA and CotW | every run passes, verdicts passed |
 | s25-2 | `b1ec2d20` (Sorcerer, armour, dispel cells) | `s25-overland-open`, FA and CotW | every check passes, verdicts passed |
+| s25-3 | `cf94251a` (round 1 corrections) | `s25-overland-open`, `s16-realtime-spell-open`, `s24-mass-ordinary-open`, FA and CotW | every run passes, verdicts passed |

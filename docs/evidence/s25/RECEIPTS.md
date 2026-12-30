@@ -75,3 +75,31 @@ Preflight, Call of the Wild:
     WhatIf PASS
 
 Provider in `20261230T093636Z-s25-overland-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s25-3
+
+Gate (`cf94251`): RESULT total=947 passed=947 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=118 passed=118 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS cf94251add28ab94119b4604e66673281ec1ad90 931e066a9eb2799f6062ebcd52f8dc9b8965a10988b02febf34b775b401e16fa
+    Package PASS product=379a99da5c0597254f74c2684701ca3135309badd3d0f54c3b9c999e4938e683 harness=7e81bef5b61e15dd3b0d328fc8cd104984e2deb9db72e354fcf0442e3a0662f5 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T093636Z-s25-overland-open unchanged saves since run 20261230T093636Z-s25-overland-open=True
+    Protected continuity PASS. WhatIf s25-overland-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS cf94251add28ab94119b4604e66673281ec1ad90 931e066a9eb2799f6062ebcd52f8dc9b8965a10988b02febf34b775b401e16fa
+    Package PASS product=379a99da5c0597254f74c2684701ca3135309badd3d0f54c3b9c999e4938e683 harness=7e81bef5b61e15dd3b0d328fc8cd104984e2deb9db72e354fcf0442e3a0662f5 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T093636Z-s25-overland-open unchanged saves since run 20261230T093636Z-s25-overland-open=True
+    Protected continuity PASS. WhatIf s25-overland-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T101341Z-s25-overland-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T101520Z-s16-realtime-spell-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T101825Z-s24-mass-ordinary-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
