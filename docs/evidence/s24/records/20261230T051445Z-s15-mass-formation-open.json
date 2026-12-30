@@ -1,0 +1,749 @@
+{
+ "run": "20261230T051445Z-s15-mass-formation-open",
+ "scenario": "s15-mass-formation-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "19dc0fd610dc45587e4d9286a313398d896a62bc",
+ "dirty": false,
+ "dll_sha256": "2f67f234e5e42c355416c668763897a5e904cf5b7d94a74de6fa7f1ffb7b2dac",
+ "harness_sha256": "ccb6e43fc67f91743da35d1927bd1c30f710863a6ab7a1847d80f7056008312b",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: shared formation: two heights survived group reversal, Stop and a fresh order with destinations off",
+   "required check missing: shared formation:",
+   "scenario status 'failed'",
+   "Sprint 15 shared cast: wrong recipient, spell clock or binding"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass graph: close standard ally area on the requested stack",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass learn: Wizard and Sorcerer both learned the seventh level spell",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass cancel: no action, resource or effect",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass cast: one slot and distinct native recipients with expected eligibility",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; no Wings granted but the moving turn's deliberate second source; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's KingmakerFlightMassFlyBuff; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "shared formation: two heights survived group reversal, Stop and a fresh order with destinations off",
+   "passed": false,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "native level-up, injected UnitUseAbility, recipient bar clicks, diagnostic height setup",
+  "baseline": false,
+  "provider": false,
+  "request": "requested",
+  "override": false,
+  "graph": "standalone graph verified",
+  "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+  "action": "Standard",
+  "range": "Close",
+  "radius": 30,
+  "targets": "Ally",
+  "point": true,
+  "friends": false,
+  "enemy": false,
+  "recruit-prepared": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "recruit-spontaneous": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "armourRemoved": null,
+  "offHandRemoved": null,
+  "flyModifier": "unavailable (maneuverability profile)",
+  "flyModifierTotal": null,
+  "wizard": [
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": true,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "e0b0e5601bd3402fb2025ba9935c2fb6"
+    ],
+    "level3Choices": 21,
+    "selected": true
+   }
+  ],
+  "sorcerer": [
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 14,
+    "classLevel": 14,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": false,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "e0b0e5601bd3402fb2025ba9935c2fb6"
+    ],
+    "level3Choices": 21,
+    "selected": true
+   }
+  ],
+  "caster": "ef175cd0-7cff-478f-9193-334725d380b8",
+  "excluded": "815bed7f-2b01-4531-95c1-f647f9370717",
+  "level": 13,
+  "spontaneousLevel": 14,
+  "prepared": true,
+  "spontaneousUses": 3,
+  "before": 1,
+  "excludedMetres": 14.0010166,
+  "initialEffects": 0,
+  "cancelActed": false,
+  "afterCancel": 1,
+  "cancelEffects": 0,
+  "result": "Success",
+  "after": 0,
+  "barsBuilt": [
+   140,
+   140
+  ],
+  "recipients": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "instance": 1,
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "ef175cd0-7cff-478f-9193-334725d380b8",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.049999999999,
+    "end": 510563940000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "instance": 2,
+    "x": -1.5,
+    "y": -0.0187586546,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "ef175cd0-7cff-478f-9193-334725d380b8",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.049999999999,
+    "end": 510563940000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "ef175cd0-7cff-478f-9193-334725d380b8",
+    "owner": "ef175cd0-7cff-478f-9193-334725d380b8",
+    "instance": 3,
+    "x": 3.0,
+    "y": -0.0417590141,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "ef175cd0-7cff-478f-9193-334725d380b8",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.049999999999,
+    "end": 510563940000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": null
+   }
+  ],
+  "actors": [
+   "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "96903126-b7c1-4880-9eab-fb40d062fe75"
+  ],
+  "steps": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 0.0,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:56 left.|True",
+    "bound1": 0,
+    "bar1": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:56 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "click": "Baron|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:54 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:54 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|Land|landing...",
+    "a": 0.0,
+    "b": 3.50000024,
+    "bound0": 0,
+    "bar0": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:52 left.|False",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:52 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True"
+   }
+  ],
+  "off": {
+   "destination": false,
+   "stages": [
+    {
+     "stage": "ready",
+     "frame": 1481,
+     "orders": 0,
+     "legs": 0,
+     "waiting": false,
+     "selected": [
+      "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "ef175cd0-7cff-478f-9193-334725d380b8"
+     ],
+     "members": [
+      {
+       "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "x": -10.67646,
+       "z": 1.61368179,
+       "height": 1.50000012,
+       "owner": 1.5,
+       "binding": 1,
+       "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:49 left.|True",
+       "walking": false
+      },
+      {
+       "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+       "x": -12.17646,
+       "z": 1.61368179,
+       "height": 3.50000024,
+       "owner": 3.5,
+       "binding": 2,
+       "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:49 left.|True",
+       "walking": false
+      },
+      {
+       "id": "ef175cd0-7cff-478f-9193-334725d380b8",
+       "x": -7.67646027,
+       "z": 1.61368179,
+       "height": 0.0,
+       "owner": null,
+       "binding": 0,
+       "bar": null,
+       "walking": false
+      }
+     ]
+    },
+    {
+     "stage": "outbound",
+     "frame": 1489,
+     "orders": 2,
+     "legs": 2,
+     "waiting": false,
+     "selected": [
+      "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "ef175cd0-7cff-478f-9193-334725d380b8"
+     ],
+     "members": [
+      {
+       "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "x": -10.6840973,
+       "z": 1.623723,
+       "height": 1.50000012,
+       "owner": 1.5,
+       "binding": 1,
+       "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:49 left.|True",
+       "walking": true
+      },
+      {
+       "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+       "x": -12.3580065,
+       "z": 1.652469,
+       "height": 3.50000024,
+       "owner": 3.5,
+       "binding": 2,
+       "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:49 left.|True",
+       "walking": true
+      },
+      {
+       "id": "ef175cd0-7cff-478f-9193-334725d380b8",
+       "x": -7.88816261,
+       "z": 1.46179855,
+       "height": 0.0,
+       "owner": null,
+       "binding": 0,
+       "bar": null,
+       "walking": true
+      }
+     ]
+    },
+    {
+     "stage": "redirect",
+     "frame": 1502,
+     "orders": 4,
+     "legs": 2,
+     "waiting": false,
+     "selected": [
+      "ef175cd0-7cff-478f-9193-334725d380b8"
+     ],
+     "members": [
+      {
+       "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "x": -11.1608305,
+       "z": 2.007849,
+       "height": 1.50000012,
+       "owner": 1.5,
+       "binding": 1,
+       "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:49 left.|True",
+       "walking": true
+      },
+      {
+       "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+       "x": -12.3267975,
+       "z": 1.23227274,
+       "height": 3.50000024,
+       "owner": 3.5,
+       "binding": 2,
+       "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:49 left.|True",
+       "walking": true
+      },
+      {
+       "id": "ef175cd0-7cff-478f-9193-334725d380b8",
+       "x": -8.449918,
+       "z": 1.16404951,
+       "height": 0.0,
+       "owner": null,
+       "binding": 0,
+       "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:49 left.|False",
+       "walking": true
+      }
+     ]
+    },
+    {
+     "stage": "stop",
+     "frame": 1508,
+     "orders": 4,
+     "legs": 0,
+     "waiting": false,
+     "selected": [
+      "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "ef175cd0-7cff-478f-9193-334725d380b8"
+     ],
+     "members": [
+      {
+       "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "x": -11.1768055,
+       "z": 2.11853123,
+       "height": 1.50000012,
+       "owner": 1.5,
+       "binding": 1,
+       "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:48 left.|True",
+       "walking": false
+      },
+      {
+       "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+       "x": -12.2320366,
+       "z": 1.27352011,
+       "height": 3.50000024,
+       "owner": 3.5,
+       "binding": 2,
+       "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:48 left.|True",
+       "walking": false
+      },
+      {
+       "id": "ef175cd0-7cff-478f-9193-334725d380b8",
+       "x": -8.514972,
+       "z": 1.21649718,
+       "height": 0.0,
+       "owner": null,
+       "binding": 0,
+       "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:48 left.|False",
+       "walking": false
+      }
+     ]
+    },
+    {
+     "stage": "still",
+     "frame": 1512,
+     "orders": 4,
+     "legs": 0,
+     "waiting": false,
+     "selected": [
+      "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "ef175cd0-7cff-478f-9193-334725d380b8"
+     ],
+     "members": [
+      {
+       "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "x": -11.1768055,
+       "z": 2.11853123,
+       "height": 1.50000012,
+       "owner": 1.5,
+       "binding": 1,
+       "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:48 left.|True",
+       "walking": false
+      },
+      {
+       "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+       "x": -12.2320366,
+       "z": 1.27352011,
+       "height": 3.50000024,
+       "owner": 3.5,
+       "binding": 2,
+       "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:48 left.|True",
+       "walking": false
+      },
+      {
+       "id": "ef175cd0-7cff-478f-9193-334725d380b8",
+       "x": -8.514972,
+       "z": 1.21649718,
+       "height": 0.0,
+       "owner": null,
+       "binding": 0,
+       "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:48 left.|False",
+       "walking": false
+      }
+     ]
+    },
+    {
+     "stage": "recovered",
+     "frame": 1561,
+     "orders": 6,
+     "legs": 2,
+     "waiting": false,
+     "selected": [
+      "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "ef175cd0-7cff-478f-9193-334725d380b8"
+     ],
+     "members": [
+      {
+       "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+       "x": -9.918827,
+       "z": 0.279135734,
+       "height": 1.50000012,
+       "owner": 1.5,
+       "binding": 1,
+       "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:46 left.|True",
+       "walking": true
+      },
+      {
+       "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+       "x": -11.680584,
+       "z": -2.149605,
+       "height": 3.50000024,
+       "owner": 3.5,
+       "binding": 2,
+       "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:46 left.|True",
+       "walking": true
+      },
+      {
+       "id": "ef175cd0-7cff-478f-9193-334725d380b8",
+       "x": -9.727415,
+       "z": -0.554208338,
+       "height": 0.0,
+       "owner": null,
+       "binding": 0,
+       "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:46 left.|False",
+       "walking": false
+      }
+     ]
+    }
+   ],
+   "slots": [
+    {
+     "x": -9.776497,
+     "z": -2.394392
+    },
+    {
+     "x": -11.5764236,
+     "z": -2.3782444
+    },
+    {
+     "x": -9.760349,
+     "z": -0.59446454
+    }
+   ],
+   "bytes": 1746407
+  }
+ }
+}

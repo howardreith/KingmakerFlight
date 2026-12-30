@@ -83,6 +83,17 @@ the 130-minute natural end through the clock, cancellation, another recipient fl
 new cast after rest; F3's four cold processes and the ordinary acquisition cases (option off/on cold, an interrupted cast,
 changing stacks after standalone learning, the two-ID case, a second book, reinstallation recovery); the formation reversal.
 
+## The no-result launch `20261230T045028Z` (s24-1, Flight alone, `s15-mass-turn-open`)
+
+Its own transaction record (the guard's run summary, sanitized): commit `9b481762`, launched, exit code 0, not terminated, no
+contention; verdict failed with the single problem "no runtime result" (the harness wrote no result). Restoration clean, the owner
+digest after equal to the digest before, no leak, no owner file written, the copy's mods emptied and its launch parameters
+restored; the Flight lock and the reservation released. Retried once under the launch rule as `045049Z` (an observed gameplay
+failure at the time, kept separate); not rerun again.
+
+Every run of every block has its sanitized record in [`records/`](records/) (Codex R1-F10: the early blocks' records, s24-0 to
+s24-4, are included, the first failures and the provider baseline among them).
+
 ## Runs
 
 | Block | Commit | Runs | Result |

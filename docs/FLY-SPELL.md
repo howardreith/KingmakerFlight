@@ -1,6 +1,6 @@
 # The Fly spell
 
-**Releases 0.1.5 and 0.1.6.** 0.1.5 shipped the Sprint 15 rules in this paragraph: ordinary Fly and Wings use the [revised movement controls](CONTROLS.md#direct-flight-in-sprint-15). 0.1.6 keeps every Fly spell rule on this page; what it adds (planned courses through low passages, teleport arrival heights, real-time pacing, the wing-hit check, from which a flyer bound to the spell is exempt) is in [CONTROLS](CONTROLS.md) and [MANEUVERABILITY](MANEUVERABILITY.md). A paid landing spends the descent share on actual progress. Only the unpaid final portion follows a pending ground write. A later turn cannot pay it. An expiry or confirmed dispel during the voluntary descent hands off at the current height to the existing protected descent. The [shared Mass Fly trial](evidence/s15/INVENTORY.md#mass-fly) is restricted to an explicit isolated harness request. Keep a separate save before learning standalone spells. A learned spell still needs its defining build after landing or turning an option off.
+**Releases 0.1.5 and 0.1.6.** 0.1.5 shipped the Sprint 15 rules in this paragraph: ordinary Fly and Wings use the [revised movement controls](CONTROLS.md#direct-flight-in-sprint-15). 0.1.6 keeps every Fly spell rule on this page; what it adds (planned courses through low passages, teleport arrival heights, real-time pacing, the wing-hit check, from which a flyer bound to the spell is exempt) is in [CONTROLS](CONTROLS.md) and [MANEUVERABILITY](MANEUVERABILITY.md). A paid landing spends the descent share on actual progress. Only the unpaid final portion follows a pending ground write. A later turn cannot pay it. An expiry or confirmed dispel during the voluntary descent hands off at the current height to the existing protected descent. Mass Fly ([below](#mass-fly-sprint-24)) is offered under the same Spell flight option since Sprint 24 (unreleased); before that the [shared Mass Fly trial](evidence/s15/INVENTORY.md#mass-fly) was restricted to an explicit isolated harness request. Keep a separate save before learning standalone spells. A learned spell still needs its defining build after landing or turning an option off.
 
 **Sprint 14, isolated experiment.** See the [current rules](#flights-own-fly-in-ordinary-play-sprint-14), [candidate 5 results](evidence/s14/F4.md) and [level-up practice](evidence/s14/PRACTICE-5.md). The [candidate 4 flight practice](evidence/s14/PRACTICE-4.md) uses its own build and saves. Keep a separate save before learning. A character who learns standalone Fly needs Flight installed even when grounded and the option is off. The Stage A registration table below describes the earlier lab build.
 
@@ -72,7 +72,7 @@ Any other listed Fly, or Call of the Wild's with another graph, is incompatible.
 **An effect counts as Fly only if the spell itself made it.** The buff must be the recognized blueprint, and the buff's own context must name that spell's ability as its source.
 
 The following are not Fly and are not recognized:
-- Call of the Wild applies the same `FlyBuff` from Mass Fly, Overland Flight and copies of Fly in other features (skald spell kenning, shaman wishes, spell recollection, twinned eidolon). Those are out of scope.
+- Call of the Wild applies the same `FlyBuff` from Mass Fly, Overland Flight and copies of Fly in other features (skald spell kenning, shaman wishes, spell recollection, twinned eidolon). Except Mass Fly (recognized since Sprint 24, [below](#mass-fly-sprint-24)), those are out of scope.
 - A buff added with no spell. The native run checks this as a negative control.
 
 **In Stage A a Fly effect is not a flight source**, so no takeoff can start from it. The Wings sources and their validators (`FlightSources`, `FlightSourceRegistry`) are unchanged. Stage B gives magic its own recognition path into flight. It must generalize what the Wings code assumes:
@@ -123,6 +123,30 @@ The option is off by default, saved with the mod's other options, and can be cha
 Disabling or unloading Flight removes that protection. If a book already knows both spells, it keeps both. Adding Call of the Wild does not remove the original dependency on Flight.
 
 **Removing Flight.** Landing does not clear known spells, preparations, shortcuts or active casts. Reinstall the tested version to recover the untouched standalone archive, or use the pre-learning save. Adding Call of the Wild later leaves the original dependency intact. A character that learned only the provider spell can keep that provider installed throughout the tested Flight removal, walk, resave, cold reload and return. No trial removes the provider itself.
+
+## Mass Fly (Sprint 24)
+
+Unreleased (Sprint 24's draft). Mass Fly is the seventh-level Wizard and Sorcerer spell; it follows Flight's own Fly and the same
+**Spell flight** option (off by default):
+
+- **Which spell.** With Flight alone, Flight's own Mass Fly is offered on the seventh-level lists only while the option is on and
+  Flight is active. With the verified Call of the Wild provider installed, Flight offers no Mass Fly of its own; the provider's Mass
+  Fly is the game's one choice, and Flight recognizes its effect as a flight source only while the option is on. Turning the option
+  off takes Flight's Mass Fly off the lists for new choices; characters who learned it keep it.
+- **Casting.** One standard action on a point at close range. Flight's standalone spell chooses the nearest living, targetable
+  allies within 30 feet of the point, up to one per caster level, all within 30 feet of one another (in three dimensions); ties are
+  broken by the character's identity. While the spell is being aimed the readout lists the allies expected to receive it; it uses
+  the book's caster level, while the cast itself uses the effective level. Call of the Wild's Mass Fly keeps its own selector and
+  effects. Duration: 10 minutes per caster level (130 minutes at level 13).
+- **Flying.** Each recipient flies on its own effect, exactly as on Fly: its own **Fly** command on its own action bar, its own
+  speed, turn budget and landing. A dispel of one recipient's effect lands that recipient under the spell's protected descent; the
+  others fly on. Moving apart or landing does not end the spell.
+- **Saves.** A character who learns Flight's standalone Mass Fly needs Flight installed to load that save, as for Fly; keep a save
+  from before learning. Adding Call of the Wild later does not replace the learned spell. A provider spell learned with the provider
+  installed depends on the provider, not on Flight. Removing the provider is not supported.
+
+Evidence: [Sprint 24](evidence/s24/README.md). Not yet qualified: the Sorcerer's cast, the target cap and spacing cases, the four
+cold processes, and the ordinary acquisition and recovery cases listed there.
 
 ## Flying on the spell (Stage B)
 

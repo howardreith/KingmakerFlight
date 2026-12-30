@@ -1,0 +1,1705 @@
+{
+ "run": "20261230T055354Z-s15-mass-turn-open",
+ "scenario": "s15-mass-turn-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "dab63fbdd1a0743de91a7078338cc764f9ea2477",
+ "dirty": false,
+ "dll_sha256": "2f67f234e5e42c355416c668763897a5e904cf5b7d94a74de6fa7f1ffb7b2dac",
+ "harness_sha256": "db30478f0bfc4c3c1fc463123bdfc7c47d9857cb40f7335158c8d44daad3634a",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: shared turn actor: one controlled movement on the recipient's own turn",
+   "required check missing: shared turn actor:",
+   "required check missing: shared turn take:",
+   "scenario status 'failed'",
+   "Sprint 15 shared cast: missing turns or take"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass graph: close standard ally area on the requested stack",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass learn: Wizard and Sorcerer both learned the seventh level spell",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass cancel: no action, resource or effect",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass cast: one slot and distinct native recipients with expected eligibility",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; no Wings granted but the moving turn's deliberate second source; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's KingmakerFlightMassFlyBuff; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "shared turn setup: both recipients entered combat airborne",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "shared turn actor: one controlled movement on the recipient's own turn",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "shared turn actor: one controlled movement on the recipient's own turn",
+   "passed": false,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "native level-up, injected UnitUseAbility, recipient bar clicks, diagnostic height setup",
+  "baseline": false,
+  "provider": false,
+  "request": "requested",
+  "override": false,
+  "graph": "standalone graph verified",
+  "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+  "action": "Standard",
+  "range": "Close",
+  "radius": 30,
+  "targets": "Ally",
+  "point": true,
+  "friends": false,
+  "enemy": false,
+  "recruit-prepared": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "recruit-spontaneous": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "armourRemoved": null,
+  "offHandRemoved": null,
+  "flyModifier": "unavailable (maneuverability profile)",
+  "flyModifierTotal": null,
+  "wizard": [
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": true,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "e0b0e5601bd3402fb2025ba9935c2fb6"
+    ],
+    "level3Choices": 21,
+    "selected": true
+   }
+  ],
+  "sorcerer": [
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 14,
+    "classLevel": 14,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": false,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "e0b0e5601bd3402fb2025ba9935c2fb6"
+    ],
+    "level3Choices": 21,
+    "selected": true
+   }
+  ],
+  "caster": "7800d07c-0cd7-4159-a70c-456491ef2e10",
+  "excluded": "039ef5b1-cd67-466b-8744-8710affd6473",
+  "level": 13,
+  "spontaneousLevel": 14,
+  "prepared": true,
+  "spontaneousUses": 3,
+  "before": 1,
+  "excludedMetres": 14.0010166,
+  "initialEffects": 0,
+  "cancelActed": false,
+  "afterCancel": 1,
+  "cancelEffects": 0,
+  "result": "Success",
+  "after": 0,
+  "barsBuilt": [
+   140,
+   140,
+   140,
+   140
+  ],
+  "recipients": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "instance": 1,
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "7800d07c-0cd7-4159-a70c-456491ef2e10",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.093,
+    "end": 510561510000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "instance": 2,
+    "x": -1.5,
+    "y": -0.0187586546,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "7800d07c-0cd7-4159-a70c-456491ef2e10",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.093,
+    "end": 510561510000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "7800d07c-0cd7-4159-a70c-456491ef2e10",
+    "owner": "7800d07c-0cd7-4159-a70c-456491ef2e10",
+    "instance": 3,
+    "x": 3.0,
+    "y": -0.0417590141,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "7800d07c-0cd7-4159-a70c-456491ef2e10",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.093,
+    "end": 510561510000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   }
+  ],
+  "actors": [
+   "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "96903126-b7c1-4880-9eab-fb40d062fe75"
+  ],
+  "steps": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 0.0,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:56 left.|True",
+    "bound1": 0,
+    "bar1": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:56 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "click": "Baron|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:54 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:54 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|Land|landing...",
+    "a": 0.0,
+    "b": 3.50000024,
+    "bound0": 0,
+    "bar0": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:52 left.|False",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:52 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True"
+   }
+  ],
+  "turns": [
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "other": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "samples": [
+     {
+      "frame": 1712,
+      "game": 43271.329,
+      "height": 3.50000024,
+      "owner": 3.5,
+      "entity": 3.5,
+      "view": 3.5,
+      "drift": 0.0,
+      "pose": "posed frames=412; enabled=True; appliedFrame=1712; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.265; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 6.0,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.04
+     },
+     {
+      "frame": 1713,
+      "game": 43271.329,
+      "height": 3.54096913,
+      "owner": 3.540969,
+      "entity": 3.540969,
+      "view": 3.540969,
+      "drift": 0.0,
+      "pose": "posed frames=413; enabled=True; appliedFrame=1713; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.307; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.986559,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.039139
+     },
+     {
+      "frame": 1714,
+      "game": 43271.329,
+      "height": 3.64648438,
+      "owner": 3.64648461,
+      "entity": 3.64648438,
+      "view": 3.64648438,
+      "drift": 0.0,
+      "pose": "posed frames=414; enabled=True; appliedFrame=1714; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.415; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.95194054,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.04
+     },
+     {
+      "frame": 1716,
+      "game": 43271.329,
+      "height": 3.96767068,
+      "owner": 3.96767044,
+      "entity": 3.96767044,
+      "view": 3.96767044,
+      "drift": 0.0,
+      "pose": "posed frames=416; enabled=True; appliedFrame=1716; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.742; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.846565,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.04
+     },
+     {
+      "frame": 1717,
+      "game": 43271.329,
+      "height": 4.1485095,
+      "owner": 4.148509,
+      "entity": 4.1485095,
+      "view": 4.1485095,
+      "drift": 0.0,
+      "pose": "posed frames=417; enabled=True; appliedFrame=1717; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.927; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.78723431,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.0374046
+     },
+     {
+      "frame": 1718,
+      "game": 43271.329,
+      "height": 4.301844,
+      "owner": 4.30184364,
+      "entity": 4.301844,
+      "view": 4.301844,
+      "drift": 0.0,
+      "pose": "posed frames=418; enabled=True; appliedFrame=1718; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=4.083; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.736928,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.0363325
+     },
+     {
+      "frame": 1720,
+      "game": 43271.329,
+      "height": 4.48749065,
+      "owner": 4.487491,
+      "entity": 4.48749065,
+      "view": 4.48749065,
+      "drift": 0.0,
+      "pose": "posed frames=420; enabled=True; appliedFrame=1720; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=4.276; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.67602,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.04
+     },
+     {
+      "frame": 1721,
+      "game": 43271.329,
+      "height": 4.50000048,
+      "owner": 4.5,
+      "entity": 4.50000048,
+      "view": 4.50000048,
+      "drift": 0.0,
+      "pose": "posed frames=421; enabled=True; appliedFrame=1721; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=4.291; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.671916,
+      "protected": false,
+      "other": 1.50000012,
+      "peerEffect": 1,
+      "delta": 0.0353212
+     }
+    ],
+    "effect": 2,
+    "from": 3.50000024,
+    "peerBefore": 1.50000012,
+    "before": {
+     "turn": 4,
+     "sameTurn": true,
+     "ownTurn": true,
+     "remainingSeconds": 6.0,
+     "moveCooldown": 0.0,
+     "standard": true,
+     "hasStandard": true,
+     "canUseAbility": true,
+     "standardCooldown": 0.0,
+     "standardPrediction": "Available",
+     "previewAvailable": true,
+     "move": true,
+     "settlements": 0,
+     "lastSettlement": null,
+     "position": [
+      -12.1765,
+      1.6137
+     ]
+    },
+    "speed": 6.096,
+    "command": "ascend",
+    "accepted": true,
+    "after": {
+     "turn": 4,
+     "sameTurn": true,
+     "ownTurn": true,
+     "remainingSeconds": 5.671916,
+     "moveCooldown": 0.328084052,
+     "standard": true,
+     "hasStandard": true,
+     "canUseAbility": true,
+     "standardCooldown": 0.0,
+     "standardPrediction": "Available",
+     "previewAvailable": true,
+     "move": false,
+     "settlements": 1,
+     "lastSettlement": "vertical=altitude quote=2.0000 charged=2.0000 height=4.5000 outcome=arrived",
+     "position": [
+      -12.1765,
+      1.6137
+     ]
+    },
+    "final": 4.50000048,
+    "otherFinal": 1.50000012,
+    "legs": 0,
+    "afterA": 1,
+    "afterB": 2,
+    "barA": "3|Fly|Click to land from 1.5 m (the spell goes on). Refused: in turn-based combat, altitude changes only on this character's own turn. Fly: 129:44 left.|True",
+    "barB": "0|Fly|Click to land from 4.5 m (the spell goes on). Costs 7.4 ft of movement; 113.4 ft left this turn. Fly: 129:44 left.|True",
+    "conditions": {
+     "accepted": true,
+     "sameTurn": true,
+     "noLegs": true,
+     "settlements": 1,
+     "boundB": true,
+     "bAt": true,
+     "bProbe": {
+      "unit": "Baron",
+      "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "entity": [
+       -12.1765,
+       5.3339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       5.3339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 4.50000048,
+      "productOwnedAltitude": 4.5,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 4.50000048,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       5.3339,
+       1.6137
+      ],
+      "modelBoundsMinY": 5.089497,
+      "modelBoundsMaxY": 7.37563324,
+      "modelLowestAboveSurface": 4.255614
+     },
+     "aState": true,
+     "aProbe": {
+      "unit": "Flight Tester",
+      "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "entity": [
+       -10.6765,
+       2.3526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       2.3526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 1.50000012,
+      "productOwnedAltitude": 1.5,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 1.50000012,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       2.3526,
+       1.6137
+      ],
+      "modelBoundsMinY": 2.13074183,
+      "modelBoundsMaxY": 4.157649,
+      "modelLowestAboveSurface": 1.27809989
+     }
+    }
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "other": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "samples": [
+     {
+      "frame": 1775,
+      "game": 43272.829,
+      "height": 1.50000012,
+      "owner": 1.5,
+      "entity": 1.5,
+      "view": 1.5,
+      "drift": 0.0,
+      "pose": "posed frames=360; enabled=True; appliedFrame=1775; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.290; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 6.0,
+      "protected": false,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1776,
+      "game": 43272.829,
+      "height": 1.48662543,
+      "owner": 1.48662555,
+      "entity": 1.48662519,
+      "view": 1.48662519,
+      "drift": 0.0,
+      "pose": "posed frames=361; enabled=True; appliedFrame=1776; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.276; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.99835443,
+      "protected": false,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1777,
+      "game": 43272.829,
+      "height": 1.44855952,
+      "owner": 1.44855964,
+      "entity": 1.44855928,
+      "view": 1.44855928,
+      "drift": 0.0,
+      "pose": "posed frames=362; enabled=True; appliedFrame=1777; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.238; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.99367142,
+      "protected": false,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1779,
+      "game": 43272.829,
+      "height": 1.31069946,
+      "owner": 1.31069958,
+      "entity": 1.31069946,
+      "view": 1.31069946,
+      "drift": 0.0,
+      "pose": "posed frames=364; enabled=True; appliedFrame=1779; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.101; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.97671032,
+      "protected": false,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1780,
+      "game": 43272.829,
+      "height": 1.21707833,
+      "owner": 1.21707821,
+      "entity": 1.21707821,
+      "view": 1.21707821,
+      "drift": 0.0,
+      "pose": "posed frames=365; enabled=True; appliedFrame=1780; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.008; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.965192,
+      "protected": false,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1781,
+      "game": 43272.829,
+      "height": 1.11111128,
+      "owner": 1.11111116,
+      "entity": 1.11111116,
+      "view": 1.11111116,
+      "drift": 0.0,
+      "pose": "posed frames=366; enabled=True; appliedFrame=1781; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.902; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.952154,
+      "protected": false,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.0362441
+     },
+     {
+      "frame": 1783,
+      "game": 43272.829,
+      "height": 0.8787191,
+      "owner": 0.878719151,
+      "entity": 0.878719,
+      "view": 0.878719,
+      "drift": 0.0,
+      "pose": "posed frames=368; enabled=True; appliedFrame=1783; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.671; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.952154,
+      "protected": true,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1784,
+      "game": 43272.829,
+      "height": 0.7567991,
+      "owner": 0.756799161,
+      "entity": 0.756799,
+      "view": 0.756799,
+      "drift": 0.0,
+      "pose": "posed frames=369; enabled=True; appliedFrame=1784; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.550; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.952154,
+      "protected": true,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.0367391
+     },
+     {
+      "frame": 1785,
+      "game": 43272.829,
+      "height": 0.6448183,
+      "owner": 0.644818366,
+      "entity": 0.6448182,
+      "view": 0.6448182,
+      "drift": 0.0,
+      "pose": "posed frames=370; enabled=True; appliedFrame=1785; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.439; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.952154,
+      "protected": true,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.0350291
+     },
+     {
+      "frame": 1787,
+      "game": 43272.829,
+      "height": 0.416129649,
+      "owner": 0.416129678,
+      "entity": 0.4161296,
+      "view": 0.4161296,
+      "drift": 0.0,
+      "pose": "posed frames=372; enabled=True; appliedFrame=1787; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=0.080; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.952154,
+      "protected": true,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1788,
+      "game": 43272.829,
+      "height": 0.294209659,
+      "owner": 0.2942097,
+      "entity": 0.29420948,
+      "view": 0.29420948,
+      "drift": 0.0,
+      "pose": "posed frames=373; enabled=True; appliedFrame=1788; weight=1.000; fold=0.560; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.952154,
+      "protected": true,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1789,
+      "game": 43272.829,
+      "height": 0.1722897,
+      "owner": 0.172289714,
+      "entity": 0.17228961,
+      "view": 0.17228961,
+      "drift": 0.0,
+      "pose": "posed frames=374; enabled=True; appliedFrame=1789; weight=1.000; fold=0.712; travel=0.000; upper=True; lean=0.00; clearance=0.055; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+      "remaining": 5.952154,
+      "protected": true,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.0379287
+     },
+     {
+      "frame": 1791,
+      "game": 43272.829,
+      "height": 0.0,
+      "owner": null,
+      "entity": -1.1920929e-07,
+      "view": -1.1920929e-07,
+      "drift": 0.0,
+      "pose": "not posed",
+      "remaining": 5.952154,
+      "protected": true,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     },
+     {
+      "frame": 1792,
+      "game": 43272.829,
+      "height": 0.0,
+      "owner": null,
+      "entity": -1.1920929e-07,
+      "view": -1.1920929e-07,
+      "drift": 0.0,
+      "pose": "not posed",
+      "remaining": 5.952154,
+      "protected": false,
+      "other": 4.50000048,
+      "peerEffect": 2,
+      "delta": 0.04
+     }
+    ],
+    "effect": 1,
+    "from": 1.50000012,
+    "peerBefore": 4.50000048,
+    "before": {
+     "turn": 5,
+     "sameTurn": true,
+     "ownTurn": true,
+     "remainingSeconds": 6.0,
+     "moveCooldown": 0.0,
+     "standard": true,
+     "hasStandard": true,
+     "canUseAbility": true,
+     "standardCooldown": 0.0,
+     "standardPrediction": "Available",
+     "previewAvailable": true,
+     "move": true,
+     "settlements": 1,
+     "lastSettlement": "vertical=altitude quote=2.0000 charged=2.0000 height=4.5000 outcome=arrived",
+     "position": [
+      -10.6765,
+      1.6137
+     ]
+    },
+    "speed": 4.064,
+    "command": "land",
+    "accepted": true,
+    "atLoss": 1.11111128,
+    "lossFrame": 1781,
+    "beforeLoss": {
+     "turn": 5,
+     "sameTurn": true,
+     "ownTurn": true,
+     "remainingSeconds": 5.952154,
+     "moveCooldown": 0.04784577,
+     "standard": true,
+     "hasStandard": true,
+     "canUseAbility": true,
+     "standardCooldown": 0.0,
+     "standardPrediction": "Available",
+     "previewAvailable": true,
+     "move": true,
+     "settlements": 1,
+     "lastSettlement": "vertical=altitude quote=2.0000 charged=2.0000 height=4.5000 outcome=arrived",
+     "position": [
+      -10.6765,
+      1.6137
+     ]
+    },
+    "rules": [
+     {
+      "frame": 1781,
+      "initiator": "7800d07c-0cd7-4159-a70c-456491ef2e10",
+      "target": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "instance": 1,
+      "buff": "KingmakerFlightMassFlyBuff#-1033428480",
+      "check": "None",
+      "resolved": true,
+      "resolvedFrame": 1781,
+      "success": true,
+      "roll": 0,
+      "dc": 0,
+      "casterLevel": 0
+     }
+    ],
+    "sameFrame": 1.11111128,
+    "drifting": true,
+    "report": "Flight Tester|Dispelled|from 1.11|descending",
+    "atSettlement": {
+     "turn": 5,
+     "sameTurn": true,
+     "ownTurn": true,
+     "remainingSeconds": 5.952154,
+     "moveCooldown": 0.04784577,
+     "standard": true,
+     "hasStandard": true,
+     "canUseAbility": true,
+     "standardCooldown": 0.0,
+     "standardPrediction": "Available",
+     "previewAvailable": true,
+     "move": true,
+     "settlements": 2,
+     "lastSettlement": "vertical=land quote=0.7500 charged=0.1944 height=1.1111 outcome=transferred",
+     "position": [
+      -10.6765,
+      1.6137
+     ]
+    },
+    "orderRefused": true,
+    "after": {
+     "turn": 5,
+     "sameTurn": true,
+     "ownTurn": true,
+     "remainingSeconds": 5.952154,
+     "moveCooldown": 0.04784577,
+     "standard": true,
+     "hasStandard": true,
+     "canUseAbility": true,
+     "standardCooldown": 0.0,
+     "standardPrediction": "Available",
+     "previewAvailable": true,
+     "move": true,
+     "settlements": 2,
+     "lastSettlement": "vertical=land quote=0.7500 charged=0.1944 height=1.1111 outcome=transferred",
+     "position": [
+      -10.6765,
+      1.6137
+     ]
+    },
+    "final": 0.0,
+    "otherFinal": 4.50000048,
+    "legs": 0,
+    "afterA": 0,
+    "afterB": 2,
+    "barA": null,
+    "barB": "0|Fly|Click to land from 4.5 m (the spell goes on). Refused: in turn-based combat, altitude changes only on this character's own turn. Fly: 129:43 left.|True",
+    "conditions": {
+     "accepted": true,
+     "sameTurn": true,
+     "noLegs": true,
+     "settlements": 1,
+     "boundB": true,
+     "bAt": true,
+     "bProbe": {
+      "unit": "Baron",
+      "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "entity": [
+       -12.1765,
+       5.3339,
+       1.6137
+      ],
+      "view": [
+       -12.1765,
+       5.3339,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 4.50000048,
+      "productOwnedAltitude": 4.5,
+      "referenceSurfaceY": 0.8338833,
+      "entityAboveSurface": 4.50000048,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -12.1765,
+       5.3339,
+       1.6137
+      ],
+      "modelBoundsMinY": 5.08418846,
+      "modelBoundsMaxY": 7.35820866,
+      "modelLowestAboveSurface": 4.250305
+     },
+     "aState": false,
+     "aProbe": {
+      "unit": "Flight Tester",
+      "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "entity": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "view": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "entityViewDelta": 0.0,
+      "flyHeight": 0.0,
+      "productOwnedAltitude": null,
+      "referenceSurfaceY": 0.85264194,
+      "entityAboveSurface": 0.0,
+      "moving": false,
+      "canMove": true,
+      "overheadClearanceGroundMask": null,
+      "overheadClearanceAnyLayer": null,
+      "navAnchor": [
+       -10.6765,
+       0.8526,
+       1.6137
+      ],
+      "modelBoundsMinY": 0.620544434,
+      "modelBoundsMaxY": 2.64725614,
+      "modelLowestAboveSurface": -0.2320975
+     }
+    }
+   }
+  ],
+  "stimulus": "product commands and injected RuleDispelMagic with no check",
+  "combat": [
+   {
+    "t": 0.0,
+    "mode": "Default",
+    "inCombat": false,
+    "paused": false,
+    "turnBasedCombat": false,
+    "waitingForUI": false,
+    "waitingForUICount": 0,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 0,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "False",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "False",
+     "<Initialized>k__BackingField": "False",
+     "<RoundNumber>k__BackingField": "0",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "0",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [],
+    "units": []
+   },
+   {
+    "t": 1.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 1.5,
+      "initiative": 1.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 4.5,
+      "initiative": 4.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 1.50000012
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 3.50000024
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 2.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 1.5,
+      "initiative": 1.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 4.5,
+      "initiative": 4.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 1.50000012
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 3.50000024
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 3.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 1.5,
+      "initiative": 1.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 4.5,
+      "initiative": 4.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 1.50000012
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 3.50000024
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   },
+   {
+    "t": 4.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Kobold",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 1.5,
+      "initiative": 1.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 4.5,
+      "initiative": 4.5,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 1.50000012
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 3.50000024
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Kobold",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     }
+    ]
+   }
+  ]
+ }
+}

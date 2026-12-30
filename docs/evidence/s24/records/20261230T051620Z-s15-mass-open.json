@@ -1,0 +1,1172 @@
+{
+ "run": "20261230T051620Z-s15-mass-open",
+ "scenario": "s15-mass-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "19dc0fd610dc45587e4d9286a313398d896a62bc",
+ "dirty": false,
+ "dll_sha256": "2f67f234e5e42c355416c668763897a5e904cf5b7d94a74de6fa7f1ffb7b2dac",
+ "harness_sha256": "ccb6e43fc67f91743da35d1927bd1c30f710863a6ab7a1847d80f7056008312b",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "Sprint 15 shared cast: wrong recipient, spell clock or binding"
+  ],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass graph: close standard ally area on the requested stack",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass learn: Wizard and Sorcerer both learned the seventh level spell",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass cancel: no action, resource or effect",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass cast: one slot and distinct native recipients with expected eligibility",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; no Wings granted but the moving turn's deliberate second source; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's FlyBuff; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "mass loss: observe individual descents and each remaining binding",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "native level-up, injected UnitUseAbility, recipient bar clicks, diagnostic height setup",
+  "baseline": false,
+  "provider": true,
+  "request": "requested",
+  "override": false,
+  "graph": "provider graph verified",
+  "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+  "action": "Standard",
+  "range": "Close",
+  "radius": 30,
+  "targets": "Ally",
+  "point": true,
+  "friends": true,
+  "enemy": true,
+  "recruit-prepared": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "recruit-spontaneous": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "armourRemoved": null,
+  "offHandRemoved": null,
+  "flyModifier": "unavailable (maneuverability profile)",
+  "flyModifierTotal": null,
+  "wizard": [
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13,
+    "flyChoices": [
+     "e70ed627e4ea48ceb44bb9c314d99994"
+    ],
+    "thirdLevelRow": true,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "fc8b00640b5d409abce2f12678e9a9ac"
+    ],
+    "level3Choices": 49,
+    "selected": true
+   }
+  ],
+  "sorcerer": [
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 14,
+    "classLevel": 14,
+    "flyChoices": [
+     "e70ed627e4ea48ceb44bb9c314d99994"
+    ],
+    "thirdLevelRow": false,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "fc8b00640b5d409abce2f12678e9a9ac"
+    ],
+    "level3Choices": 49,
+    "selected": true
+   }
+  ],
+  "caster": "1288699d-36cf-474d-9934-dab21dee276e",
+  "excluded": "748570c4-461a-4d43-94ce-a0777515458c",
+  "level": 13,
+  "spontaneousLevel": 14,
+  "prepared": true,
+  "spontaneousUses": 3,
+  "before": 1,
+  "excludedMetres": 14.0010166,
+  "initialEffects": 0,
+  "cancelActed": false,
+  "afterCancel": 1,
+  "cancelEffects": 0,
+  "result": "Success",
+  "after": 0,
+  "barsBuilt": [
+   140,
+   140
+  ],
+  "recipients": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "instance": 1,
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "caster": "1288699d-36cf-474d-9934-dab21dee276e",
+    "level": 13,
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "stacking": "Replace",
+    "seconds": 7799.0419999999995,
+    "end": 510561160000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "instance": 2,
+    "x": -1.5,
+    "y": -0.0187586546,
+    "z": 0.0,
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "caster": "1288699d-36cf-474d-9934-dab21dee276e",
+    "level": 13,
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "stacking": "Replace",
+    "seconds": 7799.0419999999995,
+    "end": 510561160000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "1288699d-36cf-474d-9934-dab21dee276e",
+    "owner": "1288699d-36cf-474d-9934-dab21dee276e",
+    "instance": 3,
+    "x": 3.0,
+    "y": -0.0417590141,
+    "z": 0.0,
+    "ability": "fc8b00640b5d409abce2f12678e9a9ac",
+    "caster": "1288699d-36cf-474d-9934-dab21dee276e",
+    "level": 13,
+    "buff": "bc91b41bb7ff4e7b886dc96c171dd5fb",
+    "stacking": "Replace",
+    "seconds": 7799.0419999999995,
+    "end": 510561160000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": null
+   }
+  ],
+  "actors": [
+   "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "96903126-b7c1-4880-9eab-fb40d062fe75"
+  ],
+  "steps": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 0.0,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:57 left.|True",
+    "bound1": 0,
+    "bar1": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:57 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "click": "Baron|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:55 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:55 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|Land|landing...",
+    "a": 0.0,
+    "b": 3.50000024,
+    "bound0": 0,
+    "bar0": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:53 left.|False",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:53 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:51 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:51 left.|True"
+   }
+  ],
+  "clock": "equal end times shortened to .5 game seconds after timing the unmodified spell",
+  "shortened": true,
+  "loss": [
+   [
+    1443,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1445,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1447,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1448,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1450,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1451,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1452,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1453,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1455,
+    1.50000012,
+    3.50000024,
+    false,
+    false
+   ],
+   [
+    1457,
+    1.37807989,
+    3.37808013,
+    true,
+    true
+   ],
+   [
+    1459,
+    1.13423991,
+    3.13423967,
+    true,
+    true
+   ],
+   [
+    1460,
+    1.01232016,
+    3.01232028,
+    true,
+    true
+   ],
+   [
+    1462,
+    0.7684801,
+    2.76847982,
+    true,
+    true
+   ],
+   [
+    1464,
+    0.524640143,
+    2.52464032,
+    true,
+    true
+   ],
+   [
+    1465,
+    0.406983048,
+    2.40698314,
+    true,
+    true
+   ],
+   [
+    1466,
+    0.285063058,
+    2.28506279,
+    true,
+    true
+   ],
+   [
+    1468,
+    0.0412230827,
+    2.04122329,
+    true,
+    true
+   ],
+   [
+    1469,
+    0.0,
+    1.91930294,
+    true,
+    true
+   ],
+   [
+    1472,
+    0.0,
+    1.56216,
+    false,
+    true
+   ],
+   [
+    1474,
+    0.0,
+    1.32794547,
+    false,
+    true
+   ],
+   [
+    1476,
+    0.0,
+    1.08856,
+    false,
+    true
+   ],
+   [
+    1478,
+    0.0,
+    0.8447198,
+    false,
+    true
+   ],
+   [
+    1480,
+    0.0,
+    0.60087955,
+    false,
+    true
+   ],
+   [
+    1482,
+    0.0,
+    0.357039452,
+    false,
+    true
+   ],
+   [
+    1484,
+    0.0,
+    0.114842065,
+    false,
+    true
+   ],
+   [
+    1485,
+    0.0,
+    0.0,
+    false,
+    true
+   ],
+   [
+    1487,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1489,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1491,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1493,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1495,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1497,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1499,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1501,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1502,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1504,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1506,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1508,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1509,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1510,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1512,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1514,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1515,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1516,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1518,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1519,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1520,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1522,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1524,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1526,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1528,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1529,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1530,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1531,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1533,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1535,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1537,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1538,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1539,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1540,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1541,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1543,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1544,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1545,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1546,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1548,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1550,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1551,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1552,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1553,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1554,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1556,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1558,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1560,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1561,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1563,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1565,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1567,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1569,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1570,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1571,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1572,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1574,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1576,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1578,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1580,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1582,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1584,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1586,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1587,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1589,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1590,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1592,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1594,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1596,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1598,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1599,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1600,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1602,
+    0.0,
+    0.0,
+    false,
+    false
+   ],
+   [
+    1603,
+    0.0,
+    0.0,
+    false,
+    false
+   ]
+  ],
+  "afterA": 0,
+  "afterB": 0,
+  "barA": null,
+  "barB": null
+ }
+}

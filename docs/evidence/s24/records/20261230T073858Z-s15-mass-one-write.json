@@ -1,0 +1,91 @@
+{
+ "run": "20261230T073858Z-s15-mass-one-write",
+ "scenario": "s15-mass-one-write",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "0dffcf81ef27a83a5ca6aee6350469f9bd23f471",
+ "dirty": false,
+ "dll_sha256": "c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4",
+ "harness_sha256": "21e4ddc1e60f1c346e8004a4c172d43d3a6549dfc1b486ba5f879c90fcd2786e",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "required check missing: save: only the load counter changed",
+   "required check missing: save: bounded operations",
+   "required check missing: save: removed just one",
+   "required check missing: save: legal before request",
+   "required check missing: save: live snapshot",
+   "required check missing: save: settled archive",
+   "required check missing: save: independent party",
+   "required check missing: save: shared reference before",
+   "required check missing: save: shared reference other",
+   "scenario status 'error'",
+   "Shared save: The property 'before' cannot be found on this object. Verify that the property exists.",
+   "save trial: The property 'requests' cannot be found on this object. Verify that the property exists."
+  ],
+  "not_shown": [],
+  "status": "error",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: roster and process",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: first control",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: shared stack",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: shared reference first",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: shared reference companion",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "save: shared bindings",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}
