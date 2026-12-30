@@ -73,9 +73,24 @@ s25-3 (`cf94251a`; FA `100804Z`, CotW `101341Z`) passes with verdicts passed, th
 provider's spell), known at level 5 after re-enabling (level 11) on both. The Fly spell's real-time regression and the Mass Fly
 ordinary rehearsal pass on both stacks in the same block (FA `100923Z`, `101207Z`; CotW `101520Z`, `101825Z`).
 
+## Round 2 corrections (Codex) and the natural end
+
+| Finding | Correction |
+|---|---|
+| R2-F1 | `Get-OverlandProblems` reads the dispel attempts as one array (it had nested them, so a reversed sequence could pass); every attempt before the last must have failed and held the flight, and the last dispelled; the reversed order is now a replay negative. |
+| R1-F5 | Command outcomes are taken only by their exact decision field; the takeoff must settle at 0.5 m by owned height, measured elevation and carrier, the landing on the surface; the engine's own airborne speed is read in medium armour too. |
+| R1-F6 | The Sorcerer's spontaneous cast spends one use; the level-up record keeps the fifth-level choices and whether a fifth-level row stays open. |
+| R1-F7 (part) | The natural end: the Sorcerer's own cast (ten hours at caster level 11 by its spontaneous use) taken to 3 m and run out: the protected descent lands it, uninjured, the effect gone. |
+| R1-F9 (part) | Sanitized inventory receipts for both stacks in [`records/inventory/`](records/inventory/) (every check with its data, the creature survey); FLY-SPELL.md names Overland among the recognized shared-buff origins, its average maneuverability and its named hint; CONTROLS.md gives how each provider spell is cast. |
+
+s25-4 (FA `103316Z`, CotW `103445Z`): the natural end passes on both stacks (39 599 s from the spontaneous cast; from 3.00 m
+landed in 0.998 / 1.022 game seconds against 0.984 expected; HP change 0; the report `Expired`). s25-5 (`b075293c`; FA
+`104836Z`, CotW `105001Z`) passes every check with verdicts passed under the corrected validator: takeoff at 0.500 m (owned,
+elevation 0.5000, carrier 0.5000), landing at 0.000; the engine's speed 4.064 m/s, 3.048 in armour; the Sorcerer's uses 5 to 4.
+
 ## Not delivered yet
 
-G1: the maneuverability and caster-level modifier under the pilot measured natively, a load change in flight, duration through rest, travel and an indoor transition, cold resume and the natural end,
+G1: the maneuverability and caster-level modifier under the pilot measured natively, a takeoff and travel charged on the acting turn and in real time, a load change in flight, duration through rest, travel and an indoor transition, a recast, cold resume,
 the acquisition cases (option off and re-enable, a second book, standalone learned then provider added, provider-only learner,
 duplicate refusal, recast after rest, existing two-ID books), the pre-learning recovery point and reinstallation. G2: the full
 catalogue reconciliation. G3: the next spell families.
@@ -87,4 +102,6 @@ catalogue reconciliation. G3: the next spell families.
 | s25-0 | `2d337de3` (S24 head) | `s13-spell-inventory`, FA and CotW | passes on both stacks |
 | s25-1 | `363bfef2` | `s25-overland-open`, `s16-realtime-spell-open`, FA and CotW | every run passes, verdicts passed |
 | s25-2 | `b1ec2d20` (Sorcerer, armour, dispel cells) | `s25-overland-open`, FA and CotW | every check passes, verdicts passed |
+| s25-4 | `e94f027f` (natural-end cell) | `s25-overland-open`, FA and CotW | every check passes, verdicts passed |
+| s25-5 | `b075293c` (round 2 corrections) | `s25-overland-open`, FA and CotW | every check passes, verdicts passed |
 | s25-3 | `cf94251a` (round 1 corrections) | `s25-overland-open`, `s16-realtime-spell-open`, `s24-mass-ordinary-open`, FA and CotW | every run passes, verdicts passed |
