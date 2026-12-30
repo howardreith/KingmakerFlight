@@ -16,14 +16,22 @@ by Flight to 6 m on its own bound source with the developer override off; the pa
 starts. Three of the creature's turns, its own AI throughout ("moved" is the horizontal displacement from the turn's start to its end, not the path length):
 
 1. **Control**, pilot off, at 6 m.
-2. **Pilot**: once its turn is `Preparing` or `Acting`, the harness replays the live snapshot through `AerialShadow` (a Wings flyer,
-   pilot off) and carries out the chosen height change as one Flight order (`TrySetAltitude`, charged to its turn by Flight's own turn
-   budget). Any attack is still its own AI's.
+2. **Pilot**: once its turn is `Preparing` or `Acting`, the harness checks eligibility (its turn, AI on, alive, in combat, not in the
+   party, hostile to the party, held by Flight, the maneuverability pilot off), takes a fresh snapshot (positions, Flight's holds, each
+   unit's side, the movement left in this turn, the standard action) and replays it through `AerialShadow` (a Wings flyer, pilot off,
+   reach kept over both the floor where the order is given and the floor at the target, whole 1 m steps). The chosen height change is
+   carried out through the player's own height key, one 1 m step at a time (Flight's timed, interruptible vertical motion, each step
+   charged by its turn budget and waited until it settles). Any attack is still its own AI's. (Round 1 used one `TrySetAltitude` order;
+   Codex S28 R1-F3.)
 3. **Flight disabled**: it lands; its own AI.
 
-The launcher reads the stage itself (`Get-PilotProblems`, 34 negative controls): the creature's own source, both participants, each
-phase's ownership and carrier heights and the party's explicit grounded fields, travel consistent with positions, exactly one pilot step
-taken in the acting turn and reaching its altitude within Flight's bounds. It records what the AI did without prescribing it.
+The launcher reads the stage itself (`Get-PilotProblems`, with negative controls in `tests/runtime/Test-RuntimeLab.ps1`): the
+creature's own granted Wings and bound buff (`b00344e4…`, `BuffWingsDraconicRed`, developer override off), its blueprint, hostility and
+carriers, both participants, each phase's ownership and carrier heights at the start and end, the party's explicit grounded fields,
+travel consistent with positions, every turn ended by itself (a turn the harness had to end is a stall, R1-F7), and in the pilot turn
+only a step taken in the eligible creature's acting turn from a fresh snapshot with movement and the standard action, carried out in
+accepted 1 m steps each charged against the turn's movement and reaching the ordered altitude within Flight's bounds. It records what
+the AI did without prescribing it.
 
 | Turn | s28-5 FA | s28-6 FA | s28-6 CotW |
 |---|---|---|---|
