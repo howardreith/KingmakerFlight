@@ -66,13 +66,14 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return ObserveTakeoff(a, hit.Height, row);
                 int rowsBefore = Rows().Length;
                 int hpBefore = a.Descriptor.HPLeft;
-                yield return PlaytestHit(a, b, hit.Height, 1, 1, row);
+                // Codex R1-F5: the hit's own damage, read from its rule, must equal the hit points lost (no other injury).
+                yield return ObservedHit(a, b, hit.Height, row);
                 yield return Seconds(1.5f);
                 ObservedRow(a, rowsBefore, row, hpBefore);
                 CheckWhen((bool)row["airborneBefore"] && (int?)row["checks"] == 1, "the flyer at " + hit.Height + " m, the pilot on, one failed check",
                     hit.Name == "wingDrop" ? "observe wing drop: a failed wing check at 5 m is observed as a 10 ft drop with the hit's own damage listed, no other damage, no fall"
                         : "observe touchdown: a failed wing check at 0.5 m is observed as a safe landing with the hit's own damage listed, no other damage, no fall",
-                    () => Row(row, hit.Reason, hit.Expect) && (int)row["damageEvents"] >= 1 && -(int)row["hpChange"] <= (int)row["hitDamage"], row);
+                    () => Row(row, hit.Reason, hit.Expect) && (int)row["damageEvents"] >= 1 && -(int)row["hpChange"] == (int)row["ruleDamage"], row);
             }
             LandIfHeld(a, b);
             yield return Seconds(1.5f);
@@ -114,6 +115,26 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private string[] Rows() => product.Optional("FallObservations") as string[] ?? new string[0];
+
+        private int lastHitDamage;
+
+        // One hit at `height`: the game's RuleDealDamage from the ally with the Fly check's d20 forced to 1; its dealt damage kept.
+        private IEnumerator ObservedHit(UnitEntityData a, UnitEntityData b, float height, JObject row)
+        {
+            ForcedDice.Always = 1;
+            ForcedDice.Only = ForcedDice.FlightChecksOnly;
+            int[] before = (int[])product.Optional("WingHitCounts") ?? new int[4];
+            var rule = Kingmaker.RuleSystem.Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(b, a,
+                new Kingmaker.RuleSystem.Rules.Damage.DamageBundle(new Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage(new Kingmaker.RuleSystem.DiceFormula(1, Kingmaker.RuleSystem.DiceType.D4), Kingmaker.Enums.Damage.PhysicalDamageForm.Bludgeoning))));
+            lastHitDamage = rule.Damage;
+            row["ruleDamage"] = rule.Damage;
+            yield return Seconds(2f);
+            int[] after = (int[])product.Optional("WingHitCounts") ?? new int[4];
+            row["checks"] = after[0] - before[0];
+            row["drops"] = after[2] - before[2];
+            row["touchdowns"] = after[3] - before[3];
+            ForcedDice.Only = null;
+        }
 
         private IEnumerator ObserveTakeoff(UnitEntityData a, float height, JObject row)
         {

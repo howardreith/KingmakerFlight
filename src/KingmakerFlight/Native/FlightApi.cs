@@ -91,7 +91,7 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
             try { FlyActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Fly command could not cancel: " + exception.Message); }
-            try { FlyDescent.CancelAll(); }
+            try { FlyDescent.CancelAll(); Falls.CancelAll(); }
             catch (Exception exception) { Main.Log("Fly descent could not cancel: " + exception.Message); }
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
@@ -109,6 +109,9 @@ namespace KingmakerFlight.Native
             // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
             if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
+            // Codex R1-F4 (S23): the fall observer leaves the global rulebook on unload; nothing pending is dealt.
+            try { FallObserver.Stop(); Falls.CancelAll(); }
+            catch (Exception) { }
             // A hold of the open button still down keeps its protection (Pro S04-10-F1: a plain close here undid the one a
             // disable set): the unload is refused until the release hands the input back.
             try { GamepadFlightInput.Close("Flight was unloaded", finishRelease: true); }
@@ -494,6 +497,11 @@ namespace KingmakerFlight.Native
         public static string[] FallObservations => FallObserver.Rows;
         public static int FallDamageToFlyers => FallObserver.DamageToFlyers;
         public static int FallsObserved => FallObserver.Falls;
+        /// <summary>Sprint 23 (E2): falls begun, applied once, cancelled; the last outcome; and the Falling option for the lab.</summary>
+        public static int[] FallCounts => new[] { Falls.Begun, Falls.Applied, Falls.Cancelled };
+        public static string LastFall => Falls.Last;
+        public static string SetFallingOption(bool on) => Main.SetFallingOption(on);
+        public static bool FallingOption => Main.Settings?.Falling == true;
         /// <summary>Sprint 22 (the lab): the formation slot a unit's order holds, or null.</summary>
         public static Vector3? LegSlotOf(UnitEntityData unit) => FlightAim.LegSlotOf(unit);
         /// <summary>Codex R1-F3 (S21): interruptions handled, and empty predicated ones ignored, for one character with Flight work.</summary>
@@ -1911,6 +1919,8 @@ namespace KingmakerFlight.Native
             // A Fly spell's descent goes down first (its hold ends at the bottom), then the source check releases what has
             // lost its source, before the controller's upkeep, so a lost source is seen before a pending landing is retried
             // (and charged) or a lost view chooses another release reason.
+            try { Falls.Tick(); }
+            catch (Exception exception) { Main.Log("Falls: " + exception.Message); }
             try { WingHits.Tick(); }
             catch (Exception exception) { Main.Log("Wing hits failed: " + exception.Message); }
             try { SettleRelocations(); }
@@ -1987,7 +1997,7 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Wings action could not cancel at the area unload: " + exception.Message); }
             try { FlyActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Fly command could not cancel at the area unload: " + exception.Message); }
-            try { FlyDescent.CancelAll(); }
+            try { FlyDescent.CancelAll(); Falls.CancelAll(); }
             catch (Exception exception) { Main.Log("Fly descent could not cancel at the area unload: " + exception.Message); }
             try { GamepadFlightInput.Close("The area is unloading", finishRelease: true); }
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close at the area unload: " + exception.Message); }

@@ -6536,6 +6536,13 @@ $script:RequiredChecks = @{
         'fly controls setup:' = 1; 'formation setup:' = 1
         'formation off:' = 1; 'formation off-held:' = 1; 'formation on:' = 1; 'formation on-held:' = 1; 'formation off-side:' = 1; 'formation on-side:' = 1; 'formation stop one:' = 2; 'formation replace one:' = 2; 'formation take:' = 1
     }
+    # Sprint 23 (E2): the first genuine fall behind the Falling option.
+    's23-fall-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'fall setup:' = 1; 'fall off:' = 1; 'fall miss by two:' = 1; 'fall at 5 m:' = 1; 'fall below 10 ft:' = 1; 'fall pause:' = 1; 'fall option:' = 1
+    }
     # Sprint 23 (E1): the damage-free fall observer on real lift changes.
     's23-observe-open' = [ordered]@{
         'flight source:' = 1

@@ -618,6 +618,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s23-fall")
+            {
+                yield return WithSourceWatch(FallCells(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s23-observe")
             {
                 yield return WithSourceWatch(FallObserve(flyer, ally), flyer, ally);

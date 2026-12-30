@@ -27,6 +27,11 @@ namespace KingmakerFlight.Native
         private static readonly Dictionary<string, List<KeyValuePair<double, string>>> damage = new Dictionary<string, List<KeyValuePair<double, string>>>(StringComparer.Ordinal);
         private static readonly Dictionary<string, float> lastAltitude = new Dictionary<string, float>(StringComparer.Ordinal);
 
+        // Codex R1-F1 (S23): each flyer's flight serial and source as its own events last saw them (a release reads them after
+        // the flight has ended), and R1-F3: units released in the last five game seconds, whose damage still counts.
+        private static readonly Dictionary<string, KeyValuePair<long, string>> flightOf = new Dictionary<string, KeyValuePair<long, string>>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, KeyValuePair<double, long>> released = new Dictionary<string, KeyValuePair<double, long>>(StringComparer.Ordinal);
+
         /// <summary>The rows recorded since load, oldest first (at most 64).</summary>
         public static string[] Rows { get { lock (rows) return rows.ToArray(); } }
 
@@ -49,6 +54,8 @@ namespace KingmakerFlight.Native
             instance = null;
             damage.Clear();
             lastAltitude.Clear();
+            flightOf.Clear();
+            released.Clear();
         }
 
         private static double Now() => Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0.0;
@@ -60,14 +67,33 @@ namespace KingmakerFlight.Native
             try
             {
                 UnitEntityData unit = evt?.Target;
-                if (unit == null || !(FlightApi.IsHeldAirborne(unit) || lastAltitude.ContainsKey(unit.UniqueId))) return;
-                DamageToFlyers++;
-                if (!damage.TryGetValue(unit.UniqueId, out var list)) damage[unit.UniqueId] = list = new List<KeyValuePair<double, string>>();
                 double now = Now();
+                bool recent = unit != null && released.TryGetValue(unit.UniqueId, out var rel) && now - rel.Key <= DamageWindowSeconds;
+                if (unit == null || !(FlightApi.IsHeldAirborne(unit) || lastAltitude.ContainsKey(unit.UniqueId) || recent)) return;
+                DamageToFlyers++;
+                // R1-F3: keyed by the flight the damage belongs to (the current one, or the one just released).
+                long serial = FlightApi.IsHeldAirborne(unit) ? FlightApi.FlightSerialOf(unit) : recent ? released[unit.UniqueId].Value : FlightApi.FlightSerialOf(unit);
+                string key = unit.UniqueId + "#" + serial;
+                if (!damage.TryGetValue(key, out var list)) damage[key] = list = new List<KeyValuePair<double, string>>();
                 list.RemoveAll(e => now - e.Key > DamageWindowSeconds);
                 list.Add(new KeyValuePair<double, string>(now, evt.Damage + " from " + (evt.Initiator?.CharacterName ?? "?")));
             }
             catch (Exception exception) { Main.Log("Fall observer: damage not recorded: " + exception.Message); }
+        }
+
+        /// <summary>Sprint 23 (E2): a fall's damage was resolved (or prevented): its own row, classified as a fall.</summary>
+        internal static void RecordFall(UnitEntityData unit, float metres, int dice, int missedBy, bool protectedFall, int hpBefore)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            Falls++;
+            string row = Now().ToString("0.000", ci) + "|" + unit.UniqueId + "|" + unit.CharacterName + "|fall|missed by " + missedBy
+                + "|before=" + metres.ToString("0.000", ci) + "|after=0.000|dice=" + dice + "|protected=" + protectedFall
+                + "|hp=" + hpBefore + "->" + unit.Descriptor.HPLeft + "|fall: " + dice + "d6 from " + metres.ToString("0.00", ci) + " m";
+            lock (rows)
+            {
+                rows.AddLast(row);
+                while (rows.Count > Capacity) rows.RemoveFirst();
+            }
         }
 
         /// <summary>One change of a flyer, from the flight controller.</summary>
@@ -81,19 +107,24 @@ namespace KingmakerFlight.Native
                 bool known = lastAltitude.ContainsKey(change.UnitId);
                 float step = known ? before - change.Altitude : 0f;
                 if (!release) lastAltitude[change.UnitId] = change.Altitude;
+                UnitEntityData seen = Game.Instance?.State?.Units?.FirstOrDefault(u => u != null && u.UniqueId == change.UnitId);
+                if (!release && seen != null && FlightApi.IsHeldAirborne(seen))
+                    flightOf[change.UnitId] = new KeyValuePair<long, string>(FlightApi.FlightSerialOf(seen), FlightApi.SourcedFlightOf(seen) ?? "none");
                 if (!release && !(step >= 0.5f)) return;
-                UnitEntityData unit = Game.Instance?.State?.Units?.FirstOrDefault(u => u != null && u.UniqueId == change.UnitId);
+                UnitEntityData unit = seen;
                 string id = change.UnitId;
                 double now = Now();
-                List<KeyValuePair<double, string>> hits = damage.TryGetValue(id, out var list) ? list.Where(e => now - e.Key <= DamageWindowSeconds).ToList() : new List<KeyValuePair<double, string>>();
+                bool cached = flightOf.TryGetValue(id, out var flight);
+                long serialNow = cached ? flight.Key : unit == null ? -1 : FlightApi.FlightSerialOf(unit);
+                List<KeyValuePair<double, string>> hits = damage.TryGetValue(id + "#" + serialNow, out var list) ? list.Where(e => now - e.Key <= DamageWindowSeconds).ToList() : new List<KeyValuePair<double, string>>();
                 bool descent = FlyDescent.Descending(unit);
                 string category = LiftEvents.Category(release ? change.Detail ?? "" : null, descent, step);
                 if (LiftEvents.IsFall(category)) Falls++;
                 var ci = CultureInfo.InvariantCulture;
                 string row = now.ToString("0.000", ci) + "|" + id + "|" + (unit?.CharacterName ?? "?") + "|" + change.Kind + "|" + (change.Detail ?? "")
                     + "|before=" + (known ? before.ToString("0.000", ci) : "?") + "|after=" + change.Altitude.ToString("0.000", ci)
-                    + "|serial=" + (unit == null ? "?" : FlightApi.FlightSerialOf(unit).ToString(ci))
-                    + "|source=" + (unit == null ? "?" : FlightApi.SourcedFlightOf(unit) ?? "none")
+                    + "|serial=" + (serialNow < 0 ? "?" : serialNow.ToString(ci))
+                    + "|source=" + (cached ? flight.Value : unit == null ? "?" : FlightApi.SourcedFlightOf(unit) ?? "none")
                     + "|pos=" + (unit == null ? "?" : unit.Position.x.ToString("0.00", ci) + "," + unit.Position.y.ToString("0.00", ci) + "," + unit.Position.z.ToString("0.00", ci))
                     + "|hp=" + (unit == null ? "?" : unit.Descriptor.HPLeft.ToString(ci) + "/" + unit.Descriptor.Stats.HitPoints.ModifiedValue.ToString(ci))
                     + "|descent=" + descent + "|damage=" + string.Join(";", hits.Select(h => (now - h.Key).ToString("0.0", ci) + "s ago " + h.Value).ToArray())
@@ -103,7 +134,12 @@ namespace KingmakerFlight.Native
                     rows.AddLast(row);
                     while (rows.Count > Capacity) rows.RemoveFirst();
                 }
-                if (release) lastAltitude.Remove(id);
+                if (release)
+                {
+                    lastAltitude.Remove(id);
+                    flightOf.Remove(id);
+                    released[id] = new KeyValuePair<double, long>(now, serialNow);
+                }
             }
             catch (Exception exception) { Main.Log("Fall observer: change not recorded: " + exception.Message); }
         }

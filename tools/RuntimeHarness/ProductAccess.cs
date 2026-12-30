@@ -337,6 +337,12 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Sprint 16: a property an earlier product may not have (the comparison build reports null, never throws).</summary>
         public object Optional(string name) => api.GetProperty(name)?.GetValue(null, null);
 
+        // S23: the Falling option and the falls' counts (null where this build has none).
+        public string SetFallingOption(bool on) => api.GetMethod("SetFallingOption") == null ? "no Falling option in this build" : (string)Call("SetFallingOption", on);
+        public bool FallingOption => (bool?)Optional("FallingOption") ?? false;
+        public int[] FallCounts => Optional("FallCounts") as int[];
+        public string LastFall => (string)Optional("LastFall");
+
         // S22: the formation slot a unit's order holds (null without one, or where this build has no such reading).
         public UnityEngine.Vector3? LegSlotOf(UnitEntityData unit)
         {

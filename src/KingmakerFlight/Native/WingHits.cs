@@ -107,6 +107,16 @@ namespace KingmakerFlight.Native
                 return;
             }
             Failures++;
+            // Sprint 23 (E2): with the Falling option on, a miss by five or more is a fall, not the 10 ft drop (one event, one
+            // outcome): the safe landing now, the fall's damage once grounded (Falls).
+            if (FallRules.Falls(Main.Settings?.Falling == true, roll.Total, roll.Dc) && !Falls.PendingFor(unit))
+            {
+                FlightAim.StopVerticalFor(unit);
+                FlightAim.FloorStop(unit, "a hit to the wings: the flyer falls");
+                FlightCombatLog.Write(PilotLog.Line(unit.CharacterName, "hit while flying", roll, "Falls " + height.Value.ToString("0.00") + " m."), PilotLog.Breakdown(modifier));
+                Falls.Begin(unit, flight, height.Value, roll.Dc - roll.Total);
+                return;
+            }
             // Travel under way cannot continue from a lower height: it ends, settling what it earned; a paid ascent too
             // (S16-08: only the height actually climbed is charged).
             FlightAim.StopVerticalFor(unit);
