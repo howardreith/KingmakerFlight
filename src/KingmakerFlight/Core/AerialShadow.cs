@@ -86,8 +86,17 @@ namespace KingmakerFlight.Core
                     plans.Add(new ShadowPlan { Action = ShadowAction.Attack, Target = target.Id, Legal = false, Travel = travel, Reason = "refused by Flight's reach rule: " + refusal });
                     continue;
                 }
-                // A hypothetical flyer: rise or sink until the height difference is in the engine's dead band, priced by Flight's rates.
-                float to = target.Y > s.Actor.Y ? target.Y - AttackReach.VerticalDeadBand : target.Y + AttackReach.VerticalDeadBand;
+                // A hypothetical flyer already airborne: change height only until Flight's reach rule allows the attack (the height
+                // difference counts half above the dead band, so twice the approach radius suffices), priced by Flight's rates.
+                // A grounded actor would first need a takeoff, whose price (and the pilot's) is not modeled here (Codex S27 R2, R1-F9).
+                if (!s.Actor.Airborne)
+                {
+                    plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel,
+                        Reason = "a takeoff's price is not modeled (the actor is on the ground)" });
+                    continue;
+                }
+                float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * approach);
+                float to = target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed;
                 float price = s.Rates.Ordinary(travel, s.Actor.Y, to);
                 bool fits = price <= s.MoveMetres;
                 plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to,

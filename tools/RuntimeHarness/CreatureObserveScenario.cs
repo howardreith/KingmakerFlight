@@ -23,14 +23,17 @@ namespace KingmakerFlight.RuntimeHarness
 
         // Codex S27 R1-F6: the enemy-turn row of this creature (by its identity in the snapshot) whose measured state at the turn's
         // start is the phase's: the flyer airborne at 5 m or grounded, the ally grounded, Flight active or disabled. Null otherwise.
-        private static JObject PhaseRow(JArray rows, UnitEntityData creature, bool flyerHigh, bool allyAirborne, bool flightActive) =>
+        private static JObject PhaseRow(JArray rows, UnitEntityData creature, string flyerId, string allyId, bool flyerHigh, bool allyAirborne, bool flightActive) =>
             rows.OfType<JObject>().FirstOrDefault(r =>
             {
                 var snap = r["snapshot"] as JObject;
                 if (snap == null || (string)snap["enemyId"] != creature.UniqueId || (bool?)snap["flightActive"] != flightActive) return false;
-                if ((bool?)snap["bAirborne"] != allyAirborne || r["allyHeight"]?.Type != JTokenType.Null) return false;
-                return flyerHigh ? (bool?)snap["aAirborne"] == true && Math.Abs(((float?)r["flyerHeight"] ?? 0f) - 5f) < .05f
-                    : (bool?)snap["aAirborne"] == false && r["flyerHeight"]?.Type == JTokenType.Null;
+                // Codex S27 R2 (R1-F6): both participants by identity, the creature's own AI on at its turn, and the native carrier height
+                // (not only Flight's ownership): the ally on the ground, the flyer at 5 m or on the ground.
+                if ((string)snap["aId"] != flyerId || (string)snap["bId"] != allyId || (bool?)snap["enemyBrain"] != true) return false;
+                if ((bool?)snap["bAirborne"] != allyAirborne || r["allyHeight"]?.Type != JTokenType.Null || Math.Abs((float?)snap["bCarrier"] ?? 1f) > .001f) return false;
+                return flyerHigh ? (bool?)snap["aAirborne"] == true && Math.Abs(((float?)r["flyerHeight"] ?? 0f) - 5f) < .05f && Math.Abs(((float?)snap["aCarrier"] ?? 0f) - 5f) < .05f
+                    : (bool?)snap["aAirborne"] == false && r["flyerHeight"]?.Type == JTokenType.Null && Math.Abs((float?)snap["aCarrier"] ?? 1f) < .001f;
             });
 
         private IEnumerator CreatureObserve(UnitEntityData a, UnitEntityData b)
@@ -74,7 +77,7 @@ namespace KingmakerFlight.RuntimeHarness
             var ground = new JArray();
             record["ground"] = ground;
             yield return EnemyRound(a, b, new[] { creature }, attacks, ground, t => turn = t);
-            Check("observe ground: the lead's own turn is recorded with both party members on the ground", PhaseRow(ground, creature, false, false, true) != null, record);
+            Check("observe ground: the lead's own turn is recorded with both party members on the ground", PhaseRow(ground, creature, a.UniqueId, b.UniqueId, false, false, true) != null, record);
 
             // 2 · The flyer at 5 m (its own turn), the ally on the ground.
             var high = new JArray();
@@ -92,7 +95,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return EndTurn(flyerTurn);
             }
             yield return EnemyRound(a, b, new[] { creature }, attacks, high, t => turn = t);
-            Check("observe high: the lead's own turn is recorded with the flyer at 5 m and the ally on the ground", PhaseRow(high, creature, true, false, true) != null, record);
+            Check("observe high: the lead's own turn is recorded with the flyer at 5 m and the ally on the ground", PhaseRow(high, creature, a.UniqueId, b.UniqueId, true, false, true) != null, record);
 
             // 3 · Flight disabled: the flyer lands; the lead's turn again.
             var absent = new JArray();
@@ -102,7 +105,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["flyerHeightDisabled"] = a.FlyHeight;
             yield return EnemyRound(a, b, new[] { creature }, attacks, absent, t => turn = t);
             product.SetEnabled(true);
-            Check("observe absent: the lead's own turn is recorded with Flight disabled", PhaseRow(absent, creature, false, false, false) != null, record);
+            Check("observe absent: the lead's own turn is recorded with Flight disabled", PhaseRow(absent, creature, a.UniqueId, b.UniqueId, false, false, false) != null, record);
             record["creatureHeldByFlight"] = product.OwnedAltitude(creature).HasValue;
             evidence.WriteJson("observe27", record);
         }

@@ -6,7 +6,7 @@ namespace KingmakerFlight.Tests
 {
     /// <summary>
     /// Sprint 27 (I3, Codex R1-F8): the shadow decisions replay the decision snapshots of s27-2 (FA run 20261230T142756Z; the CotW
-    /// run agrees to the millimetre) directly: each enemy turn's start, the creature (corpulence 0.9, ClawLarge1d6 of 0.6096 m range,
+    /// run's start positions differ by up to about 23 mm) directly: each enemy turn's start, the creature (corpulence 0.9, ClawLarge1d6 of 0.6096 m range,
     /// 3.048 m/s, so 9.144 m for one move), the flyer A and the ally B (corpulence 0.5). They compare the chosen target and the predicted
     /// travel with what the game's own AI did. A separate, explicitly hypothetical flyer shows the priced height change.
     /// </summary>
@@ -64,13 +64,20 @@ namespace KingmakerFlight.Tests
 
         public static void AHypotheticalFlyerPaysFlightsPriceForTheHeight()
         {
-            // Hypothetical (no observed creature is held by Flight): the high snapshot with a flying actor at the Wings' rates.
-            ShadowSituation s = Snapshot(new[] { -10.747f, .844f, 3.556f }, new[] { -10.676f, 5.853f, 1.614f }, true, B, "A");
+            // Hypothetical (no observed creature is held by Flight): the high snapshot with a flying actor already airborne at 0.5 m,
+            // at the Wings' rates: it climbs only until the reach rule allows the attack (2 x the 2.01 m approach below A's feet).
+            ShadowSituation s = Snapshot(new[] { -10.747f, 1.344f, 3.556f }, new[] { -10.676f, 5.853f, 1.614f }, true, B, "A");
             s.HypotheticalFlyer = true;
+            s.Actor.Airborne = true;
             s.Others.RemoveAll(o => o.Id == "B");
             ShadowPlan chosen = AerialShadow.Choose(s);
-            float expected = FlightRates.Wings.Ordinary(chosen.Travel, .844f, 5.853f - AttackReach.VerticalDeadBand);
-            Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.PriceMetres - expected) < 1e-4, "climbs, priced by Flight's rates (" + chosen + ")");
+            float approach = .6096f + .9f + .5f;
+            float expected = FlightRates.Wings.Ordinary(chosen.Travel, 1.344f, 5.853f - 2f * approach);
+            Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.ToHeight - (5.853f - 2f * approach)) < 1e-4
+                && Math.Abs(chosen.PriceMetres - expected) < 1e-4, "climbs only what the reach rule needs, priced by Flight's rates (" + chosen + ")");
+            s.Actor.Airborne = false;
+            ShadowPlan grounded = AerialShadow.Plans(s).Single(p => p.Target == "A");
+            Assert.True(!grounded.Legal && grounded.Reason.Contains("takeoff"), "a grounded actor's takeoff price is not modeled: rejected (" + grounded + ")");
         }
 
         public static void AreaAttacksAreRejectedUnverified()

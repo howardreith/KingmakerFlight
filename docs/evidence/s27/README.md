@@ -15,7 +15,7 @@ effects.
 
 | | Flight alone | Call of the Wild |
 |---|---|---|
-| Unit blueprints scanned | 2,986 | 3,028 (42 more: the provider's own) |
+| Unit blueprints scanned | 2,986 | 3,028 (a net 42 more; which blueprints, not reconciled by identity here) |
 | Records | 67 (exactly Sprint 15's 67 GUIDs) | 125 |
 | With the Airborne trait | 67 | 118 |
 | Effect-only (a direct effect the survey lists as a flight grant, no trait, cast or toggle) | 0 | 7 |
@@ -59,8 +59,8 @@ radius fits the turn's move; a hypothetical flyer may first change height, price
 score by the travel they need, last turn's opponent kept on a near tie (half a metre); area attacks are rejected because their
 geometry, range and allies in the volume are not verified (R1-F11); ending the turn is the finite fallback.
 
-`AerialShadowTests` replay the **decision snapshots** s27-2 captured at each enemy turn's start (FA `142756Z`; CotW `142934Z` agrees
-to the millimetre) directly (R1-F8): the creature's corpulence 0.9, `ClawLarge1d6` range 0.6096 m (approach 2.01 m to a corpulence-0.5
+`AerialShadowTests` replay the **decision snapshots** s27-2 captured at each enemy turn's start (FA `142756Z`; CotW `142934Z`'s start
+positions differ by up to about 23 mm, the same choices and travel within 3 cm) directly (R1-F8): the creature's corpulence 0.9, `ClawLarge1d6` range 0.6096 m (approach 2.01 m to a corpulence-0.5
 body), 3.048 m/s (9.144 m for one move).
 
 | Turn (snapshot) | Shadow | Game | Rejected by the shadow |
@@ -69,7 +69,7 @@ body), 3.048 m/s (9.144 m for one move).
 | High: A at 5.00 m, B 2.41 m away | attack B after 0.40 m | attacked B after 0.49 m | A: refused by the reach rule (5 m counts as 2.5 m; approach 2.01 m) |
 | Disabled: A and B both in reach | attack B (kept from last turn) | kept on B, 0 m | A (a tie broken by persistence) |
 | Only A at 5 m (illustrative) | end the turn | — | A: unreachable |
-| A hypothetical flyer below A | change height, priced by the Wings' rates | — | — |
+| A hypothetical flyer airborne at 0.5 m below A | climb only until the reach rule allows the attack (to 2 x 2.01 m below A's feet), priced by the Wings' rates | — | the same actor on the ground: a takeoff's price is not modeled |
 
 The disabled turn is the one genuine difference a plain nearest-first rule would show: both opponents are in reach, and the game stays
 on its previous target; the persistence factor is what reproduces it. A finer native difference: the game's walk ends a few

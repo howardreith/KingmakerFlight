@@ -408,6 +408,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["aId"] = a.UniqueId, ["aFeet"] = new JArray(a.Position.x, a.Position.y, a.Position.z), ["aCorpulence"] = a.View?.Corpulence, ["aAirborne"] = product.OwnedAltitude(a).HasValue,
                     ["bId"] = b.UniqueId, ["bFeet"] = new JArray(b.Position.x, b.Position.y, b.Position.z), ["bCorpulence"] = b.View?.Corpulence, ["bAirborne"] = product.OwnedAltitude(b).HasValue,
                     ["weapon"] = limb?.Blueprint?.name, ["weaponRange"] = limb?.AttackRange.Meters, ["speedMps"] = enemy.CurrentSpeedMps, ["flightActive"] = product.Active,
+                    ["aCarrier"] = a.FlyHeight, ["bCarrier"] = b.FlyHeight, ["enemyBrain"] = enemy.IsBrainActive,
                 };
                 rows.Add(row);
                 int before = attacks.Rows.Count;
