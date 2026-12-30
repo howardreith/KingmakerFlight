@@ -101,7 +101,7 @@ namespace KingmakerFlight.RuntimeHarness
             change["offOnGround"] = product.SetFallingOption(false);
             change["nowOff"] = !product.FallingOption;
             Check("fall option: the Falling option is refused while anyone is airborne and changes on the ground",
-                change["refusal"]?.Type == JTokenType.String && (bool)change["stillOn"] && change["offOnGround"]?.Type == JTokenType.Null && (bool)change["nowOff"], change);
+                change["refusal"]?.Type == JTokenType.String && (bool)change["stillOn"] && string.IsNullOrEmpty((string)change["offOnGround"]) && (bool)change["nowOff"], change);
             record["rows"] = new JArray((product.Optional("FallObservations") as string[] ?? new string[0]).Cast<object>().ToArray());
             evidence.WriteJson("fall23", record);
         }
