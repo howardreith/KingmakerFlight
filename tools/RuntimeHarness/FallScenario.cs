@@ -7,6 +7,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Enums.Damage;
 using Kingmaker.PubSubSystem;
 using Kingmaker.RuleSystem;
+using Kingmaker.RuleSystem.Rules;
 using Kingmaker.RuleSystem.Rules.Damage;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -49,6 +50,20 @@ namespace KingmakerFlight.RuntimeHarness
                     ["direct"] = direct.Count,
                     ["d6"] = direct.Count == 1 && parts.Count == 1 && direct[0].Dice.Dice == DiceType.D6 ? direct[0].Dice.Rolls : -1,
                 });
+            }
+        }
+
+        /// <summary>Codex R4 (R2-F3): the harness's own record of every d20 the unit rolls (the Fly check's resolved die).</summary>
+        private sealed class D20Watch : IGlobalRulebookHandler<RuleRollD20>
+        {
+            internal string Target;
+            internal readonly List<int> Results = new List<int>();
+
+            public void OnEventAboutToTrigger(RuleRollD20 evt) { }
+
+            public void OnEventDidTrigger(RuleRollD20 evt)
+            {
+                if (evt?.Initiator != null && evt.Initiator.UniqueId == Target) Results.Add(evt.Result);
             }
         }
 
@@ -118,7 +133,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["missByTwo"] = two;
             yield return FallHit(a, b, 5f, Math.Max(1, 8 - modifier), two);
             CheckWhen(product.FallingOption, "the switch on", "fall miss by two: with the switch on a miss by one to four still drops 10 ft, the hit's own injury only",
-                () => FallEvidenceRules.NoFall(Facts(two)), two);
+                () => FallEvidenceRules.NoFall(Facts(two)) && FallEvidenceRules.MissedByOneToFour(Facts(two)), two);
 
             // C · on: a miss by five or more at 5 m falls once for 1d6.
             var five = new JObject();
@@ -187,6 +202,8 @@ namespace KingmakerFlight.RuntimeHarness
             ImpactFrame = (int?)row["impactFrame"] ?? -1,
             Checks = (int?)row["checks"] ?? -1,
             Failures = (int?)row["failures"] ?? -1,
+            D20Rolls = (int?)row["d20Rolls"] ?? -1,
+            Margin = (int?)row["margin"] ?? int.MinValue,
             Drops = (int?)row["drops"] ?? -1,
             Begun = (int?)row["begun"] ?? -1,
             Applied = (int?)row["applied"] ?? -1,
@@ -197,6 +214,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator FallHit(UnitEntityData a, UnitEntityData b, float height, int die, JObject row, string interrupt = null)
         {
+            bool activeBefore = false, harnessPaused = false;
             if (!product.OwnedAltitude(a).HasValue)
             {
                 Outcome(a, "ascend", row, "takeoff");
@@ -216,7 +234,10 @@ namespace KingmakerFlight.RuntimeHarness
             ForcedDice.Always = die;
             ForcedDice.Only = ForcedDice.FlightChecksOnly;
             var watch = new DamageWatch { Target = a.UniqueId };
+            var d20 = new D20Watch { Target = a.UniqueId };
+            row["flyModifier"] = product.FlyModifierTotal(a);
             EventBus.Subscribe(watch);
+            EventBus.Subscribe(d20);
             try
             {
                 int[] hits = (int[])product.Optional("WingHitCounts") ?? new int[4];
@@ -237,14 +258,16 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                     row["framesToFall"] = waited;
                     row["pendingAtDisable"] = (product.FallCounts ?? new int[3])[0] - falls[0] == 1 && (product.FallCounts ?? new int[3])[1] == falls[1];
-                    activationChange.Record(product.Active, false);
+                    activeBefore = product.Active;
+                    activationChange.Record(activeBefore, false);
                     product.SetEnabled(false);
-                    row["disableTookEffect"] = !product.Active;
+                    row["disableTookEffect"] = activeBefore && !product.Active;
                 }
                 if (interrupt == "pause")
                 {
                     yield return null;
-                    if (!Game.Instance.IsPaused)
+                    harnessPaused = !Game.Instance.IsPaused;
+                    if (harnessPaused)
                     {
                         pauseChange.Record(false, true);
                         SetPaused(true);
@@ -263,10 +286,11 @@ namespace KingmakerFlight.RuntimeHarness
                     row["pendingDuringPause"] = fallsPause[0] - falls[0] == 1 && fallsEnd[1] - falls[1] == 0 && fallsEnd[2] - falls[2] == 0;
                     row["impactsDuringPause"] = watch.Seen.Count(e => (bool)e["self"]) - seenPause;
                     row["hpChangeDuringPause"] = a.Descriptor.HPLeft - hpPause;
-                    SetPaused(false);
-                    for (float w = 0f; w < 2f && Game.Instance.IsPaused; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
-                    row["resumed"] = !Game.Instance.IsPaused;
-                    if (!Game.Instance.IsPaused) pauseChange.Settled();
+                    // Codex R4 (R3-F1): only a pause the harness made is undone; an existing pause fails the cell instead.
+                    row["harnessPaused"] = harnessPaused;
+                    if (harnessPaused && HarnessUndo.Begin(pauseChange, () => Game.Instance.IsPaused, SetPaused))
+                        for (float w = 0f; w < 2f && Game.Instance.IsPaused; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+                    row["resumed"] = harnessPaused && !Game.Instance.IsPaused && HarnessUndo.Verify(pauseChange, true, () => Game.Instance.IsPaused, "pause") == null;
                 }
                 // Each frame for six game seconds: the first frame the unit is released and on the floor.
                 int groundedFrame = -1;
@@ -277,14 +301,17 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 if (interrupt == "disable")
                 {
-                    product.SetEnabled(true);
-                    row["reenabled"] = product.Active;
-                    if (product.Active) activationChange.Settled();
+                    // Codex R4 (R3-F1): the owned change restored to its captured value, read back.
+                    bool undone = HarnessUndo.Begin(activationChange, () => product.Active, product.SetEnabled);
+                    row["reenabled"] = undone && product.Active == activeBefore && HarnessUndo.Verify(activationChange, true, () => product.Active, "product activation") == null;
                 }
                 int[] hitsAfter = (int[])product.Optional("WingHitCounts") ?? new int[4];
                 int[] fallsAfter = product.FallCounts ?? new int[3];
                 row["checks"] = hitsAfter[0] - hits[0];
                 row["failures"] = hitsAfter[1] - hits[1];
+                row["d20Results"] = new JArray(d20.Results.Cast<object>().ToArray());
+                row["d20Rolls"] = d20.Results.Count;
+                if (d20.Results.Count == 1 && row["flyModifier"]?.Type == JTokenType.Integer) row["margin"] = 10 - (d20.Results[0] + (int)row["flyModifier"]);
                 row["drops"] = hitsAfter[2] - hits[2];
                 row["touchdowns"] = hitsAfter[3] - hits[3];
                 row["begun"] = fallsAfter[0] - falls[0];
@@ -327,6 +354,7 @@ namespace KingmakerFlight.RuntimeHarness
             finally
             {
                 EventBus.Unsubscribe(watch);
+                EventBus.Unsubscribe(d20);
                 ForcedDice.Only = null;
             }
         }

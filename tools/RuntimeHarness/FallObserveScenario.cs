@@ -84,7 +84,8 @@ namespace KingmakerFlight.RuntimeHarness
                         (bool?)row["currentFromAlly"] ?? false, (int?)row["incomingRules"] ?? -1, (int?)row["rulesToFlyer"] ?? -1, (int?)row["ruleDamage"] ?? -1,
                         -((int?)row["hpChange"] ?? 1), (int?)row["checks"] ?? -1, (int?)row["failures"] ?? -1, (int?)row["drops"] ?? -1, (int?)row["touchdowns"] ?? -1,
                         expectDrop, (float?)row["heightBefore"] ?? float.NaN, (float?)row["rowAfter"] ?? float.NaN, (float?)row["elevationAfter"] ?? float.NaN,
-                        (float?)row["heightAfter"] ?? float.NaN, (bool)row["grounded"]), row);
+                        (float?)row["heightAfter"] ?? float.NaN, (bool)row["grounded"], (float?)row["rowBefore"] ?? float.NaN,
+                        (float?)row["elevationBefore"] ?? float.NaN, (float?)row["carrierAfter"] ?? float.NaN), row);
             }
             LandIfHeld(a, b);
             yield return Seconds(1.5f);
@@ -96,12 +97,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return ObserveTakeoff(a, 2f, disable);
             int disableRows = Rows().Length;
             int hpDisable = a.Descriptor.HPLeft;
-            activationChange.Record(product.Active, false);
+            bool activeBefore = product.Active;
+            activationChange.Record(activeBefore, false);
             product.SetEnabled(false);
             yield return Seconds(2f);
             ObservedRow(a, disableRows, disable, hpDisable);
-            product.SetEnabled(true);
-            if (product.Active) activationChange.Settled();
+            // Codex R4 (R3-F1): the owned change restored to its captured value, read back.
+            bool undone = HarnessUndo.Begin(activationChange, () => product.Active, product.SetEnabled);
+            disable["restored"] = undone && HarnessUndo.Verify(activationChange, true, () => product.Active, "product activation") == null;
             yield return Seconds(1f);
             CheckWhen((bool)disable["airborneBefore"], "the flyer at 2 m",
                 "observe disable: disabling Flight at 2 m is observed as a harmless recovery, no damage, no fall",
@@ -177,6 +180,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.5f);
             row["airborneBefore"] = Math.Abs((product.OwnedAltitude(a) ?? -1f) - height) < .02f;
             row["heightBefore"] = product.OwnedAltitude(a);
+            row["elevationBefore"] = Elevation(a);
+            row["carrierBefore"] = a.FlyHeight;
         }
 
         // The first new observation row for this unit since `before`, split into fields; the hit points' change.
@@ -191,6 +196,8 @@ namespace KingmakerFlight.RuntimeHarness
             row["kind"] = f[3];
             row["detail"] = f[4];
             string rowAfter = f.FirstOrDefault(x => x.StartsWith("after=", StringComparison.Ordinal));
+            string rowBefore = f.FirstOrDefault(x => x.StartsWith("before=", StringComparison.Ordinal));
+            if (rowBefore != null && float.TryParse(rowBefore.Substring(7), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rb)) row["rowBefore"] = rb;
             if (rowAfter != null && float.TryParse(rowAfter.Substring(6), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ra)) row["rowAfter"] = ra;
             row["category"] = f[f.Length - 1];
             string dmg = f.FirstOrDefault(x => x.StartsWith("damage=", StringComparison.Ordinal)) ?? "damage=";

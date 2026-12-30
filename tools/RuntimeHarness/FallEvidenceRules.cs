@@ -27,6 +27,11 @@ namespace KingmakerFlight.RuntimeHarness
         public int GroundedFrame = -1;
         public int ImpactFrame = -1;
 
+        // Codex R4 (R2-F3): the Fly check as the harness observed it: the flyer's d20 rules seen by its own listener and the
+        // margin from the resolved die and the Fly modifier the harness read before the hit (DC 10 less die and modifier).
+        public int D20Rolls = -1;
+        public int Margin = int.MinValue;
+
         // Reported by the product.
         public int Checks = -1;
         public int Failures = -1;
@@ -50,8 +55,12 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool HeightsAgree(FallFacts f) =>
             !float.IsNaN(f.HeightBefore) && Math.Abs(f.HeightBefore - f.OwnedBefore) <= 0.02 && Math.Abs(f.HeightBefore - f.CarrierBefore) <= 0.02;
 
-        // One hit rule, no other, one failed check, heights agreeing.
-        private static bool OneHitOnly(FallFacts f) => f.IncomingRules == 1 && f.OtherRules == 0 && f.Checks == 1 && f.Failures == 1 && HeightsAgree(f);
+        // One hit rule, no other, one failed check (one d20 observed, missed by at least one), heights agreeing.
+        private static bool OneHitOnly(FallFacts f) =>
+            f.IncomingRules == 1 && f.OtherRules == 0 && f.Checks == 1 && f.Failures == 1 && f.D20Rolls == 1 && f.Margin >= 1 && HeightsAgree(f);
+
+        /// <summary>The observed check missed by one to four (the 10 ft drop's margin with the switch on).</summary>
+        public static bool MissedByOneToFour(FallFacts f) => f.Margin >= 1 && f.Margin <= 4;
 
         /// <summary>No fall: the 10 ft drop, the hit's own injury only, no impact rule, no fall row.</summary>
         public static bool NoFall(FallFacts f) =>
@@ -66,7 +75,7 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool OneFall(FallFacts f)
         {
             int dice = ExpectedDice(f.HeightBefore);
-            if (!OneHitOnly(f) || f.Drops != 0 || f.Begun != 1 || f.Applied != 1 || !f.Grounded || f.GroundedFrame < 0) return false;
+            if (!OneHitOnly(f) || f.Margin < 5 || f.Drops != 0 || f.Begun != 1 || f.Applied != 1 || !f.Grounded || f.GroundedFrame < 0) return false;
             bool impact = dice == 0
                 ? f.ImpactRules == 0 && f.ImpactDamage == 0
                 : f.ImpactRules == 1 && f.ImpactDice == dice && f.ImpactFrame >= f.GroundedFrame && f.ImpactDamage >= dice && f.ImpactDamage <= 6 * dice;
@@ -75,7 +84,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>A recovery: the fall began and ended with no injury beyond the hit's own, no impact rule, no fall row.</summary>
         public static bool NoInjuryRecovery(FallFacts f) =>
-            OneHitOnly(f) && f.Begun == 1 && f.Applied == 0 && f.ImpactRules == 0 && f.FallRows == 0 && f.HpLost == f.IncomingDamage;
+            OneHitOnly(f) && f.Margin >= 5 && f.Begun == 1 && f.Applied == 0 && f.ImpactRules == 0 && f.FallRows == 0 && f.HpLost == f.IncomingDamage
+            && f.Grounded && f.GroundedFrame >= 0;
 
         /// <summary>The disable recovery: the fall pending at the disable, the disable and the re-enable each measured in effect.</summary>
         public static bool DisabledRecovery(bool pendingAtDisable, bool disabledTookEffect, bool reenabled, FallFacts f) =>
@@ -97,9 +107,17 @@ namespace KingmakerFlight.RuntimeHarness
         /// <param name="rowAfter">The observation row's own height after the event (its <c>after=</c> field; NaN when absent).</param>
         /// <param name="heightAfter">The measured elevation after the event (the entity above the placement raycast surface).</param>
         /// <param name="ownedAfter">The product's owned height after the event (NaN when not held).</param>
+        /// <param name="rowBefore">The observation row's own height before the event (its <c>before=</c> field).</param>
+        /// <param name="elevationBefore">The measured elevation before the hit.</param>
+        /// <param name="carrierAfter">The native carrier after the event.</param>
         public static bool ObservedHit(bool rowMatches, double currentAgo, int currentDamage, bool currentFromAlly, int incomingRules, int rulesToFlyer, int ruleDamage,
-            int hpLost, int checks, int failures, int drops, int touchdowns, bool expectDrop, float heightBefore, float rowAfter, float heightAfter, float ownedAfter, bool grounded)
+            int hpLost, int checks, int failures, int drops, int touchdowns, bool expectDrop, float heightBefore, float rowAfter, float heightAfter, float ownedAfter, bool grounded,
+            float rowBefore, float elevationBefore, float carrierAfter)
         {
+            // Codex R4 (R1-F5): the starting height from three sources (owned, measured, the row's own) and the carrier after.
+            if (float.IsNaN(rowBefore) || Math.Abs(rowBefore - heightBefore) > 0.01 || Math.Abs(elevationBefore - heightBefore) > 0.02) return false;
+            float expectedCarrier = expectDrop ? heightBefore - (float)TenFeetMetres : 0f;
+            if (float.IsNaN(carrierAfter) || Math.Abs(carrierAfter - expectedCarrier) > 0.01) return false;
             bool current = !double.IsNaN(currentAgo) && currentAgo >= 0.0 && currentAgo <= 3.0 && currentDamage == ruleDamage && currentFromAlly
                 && incomingRules == 1 && rulesToFlyer == 1;
             if (!rowMatches || !current || hpLost != ruleDamage || checks != 1 || failures != 1 || float.IsNaN(rowAfter)) return false;
