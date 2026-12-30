@@ -84,6 +84,16 @@ an authenticated involuntary support loss as a second positive case, a ledge und
 floor beneath), prone on lethal damage, saves during the event, a Feather Fall source qualified natively, the reaction rules, and
 E3's notice and preview before use beyond the option's label.
 
+## The no-result launch `20261230T013151Z` (s23-2, Flight alone, observer)
+
+Its own transaction record (the guard's run summary, sanitized): launched `True`, exit code `0`, not
+terminated, no contention; verdict failed with the single problem "no runtime result" (the harness wrote no result).
+Restoration: clean `True`, the owner digest after equal to the digest before (`True`), no leak
+(`False`), no remaining differences, no owner file written (`False`), no owner snapshot, the copy's mods
+emptied (`True`) and its launch parameters restored (`True`). Release: the Flight lock
+released (`True`), the reservation `released`. Commit `7732ea38`, Flight alone, the
+fixture as above. It was retried once under the launch rule as `013213Z`, which passed; it was not rerun again.
+
 ## Runs
 
 | Block | Commit | Runs | Result |

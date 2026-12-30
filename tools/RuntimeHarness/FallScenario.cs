@@ -130,7 +130,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return FallHit(a, b, 5f, 1, disabled, interrupt: "disable");
             CheckWhen(product.FallingOption && (bool)disabled["airborneBefore"], "the switch on and the flyer at 5 m",
                 "fall disabled: Flight disabled the frame a fall begins ends it with no engine impact and the hit's own injury only",
-                () => FallEvidenceRules.NoInjuryRecovery(Facts(disabled)), disabled);
+                () => (bool)disabled["pendingAtDisable"] && FallEvidenceRules.NoInjuryRecovery(Facts(disabled)), disabled);
 
             // F · on: paused the frame the fall begins: held while paused (measured), once after.
             var pause = new JObject();
@@ -210,6 +210,16 @@ namespace KingmakerFlight.RuntimeHarness
                 Rulebook.Trigger(new RuleDealDamage(b, a, new DamageBundle(new PhysicalDamage(new DiceFormula(1, DiceType.D4), PhysicalDamageForm.Bludgeoning))));
                 if (interrupt == "disable")
                 {
+                    // The wing check resolves on a later frame (s23-4: a disable in the hit's own frame came before any fall):
+                    // Flight is disabled on the first frame a fall is pending.
+                    int waited = 0;
+                    while (waited < 180 && (product.FallCounts ?? new int[3])[0] == falls[0])
+                    {
+                        waited++;
+                        yield return null;
+                    }
+                    row["framesToFall"] = waited;
+                    row["pendingAtDisable"] = (product.FallCounts ?? new int[3])[0] - falls[0] == 1 && (product.FallCounts ?? new int[3])[1] == falls[1];
                     product.SetEnabled(false);
                     row["enabledAfterDisable"] = product.Entry.Active;
                 }
