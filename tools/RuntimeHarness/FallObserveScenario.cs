@@ -1,0 +1,156 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker.EntitySystem.Entities;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 23 (E1), `s23-observe-open`: the damage-free fall observer on real lift changes of a Wings flyer in the open area,
+    /// before any injury exists: the Wings switched off at 3 m; a failed DC 10 wing check at 5 m (the game's own RuleDealDamage
+    /// from the ally, forced dice) dropping 10 ft; a failed check at 0.5 m touching down; Flight disabled at 2 m; an ordinary
+    /// landing. For each, the product's own observation row (FlightApi.FallObservations) must name the event with its category,
+    /// the hit points must change only by the hit itself, and no row may be a fall.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator FallObserve(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject { ["input"] = "the Wings toggle, the game's RuleDealDamage with forced dice, Flight's enable switch and the land command" };
+            stages.Add(new JObject { ["label"] = "observe23", ["record"] = record });
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("fall observe", () =>
+            {
+                ForcedDice.Uninstall(harmony);
+                product.SetEnabled(true);
+                LandIfHeld(a, b);
+                product.SetPilot(false);
+                a.Descriptor.Damage = 0;
+            }));
+            if (!openSpot.HasValue) { Check("observe setup: an open spot", false, record); yield break; }
+            yield return WorldStart(a, openSpot.Value, "s23-observe");
+            var wings = a.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(x => x.Blueprint.AssetGuid == DiagnoseWings[0][2]);
+            Unarmour(a, record);
+            RaiseHitPoints(a);
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            record["observerPresent"] = product.Optional("FallObservations") is string[];
+            Check("observe setup: a Wings flyer in the open area, the product's fall observer present", wings != null && (bool)record["observerPresent"], record);
+            if (wings == null || !(bool)record["observerPresent"]) yield break;
+
+            // 1 · Wings off at 3 m.
+            var off = new JObject();
+            record["wingsOff"] = off;
+            yield return ObserveTakeoff(a, 3f, off);
+            int before = Rows().Length;
+            int hp = a.Descriptor.HPLeft;
+            wings.IsOn = false;
+            yield return Seconds(2.5f);
+            ObservedRow(a, before, off, hp);
+            CheckWhen((bool)off["airborneBefore"], "the flyer at 3 m on its Wings",
+                "observe wings off: switching the Wings off at 3 m is observed as a source loss with a safe restore, no damage, no fall",
+                () => Row(off, "SourceLost", "source lost, safe restore; no fall") && (int)off["hpChange"] == 0, off);
+            wings.IsOn = true;
+            yield return Seconds(1f);
+
+            // 2 · A failed wing check at 5 m drops 10 ft; 3 · a failed check at 0.5 m touches down.
+            LandIfHeld(a, b);
+            yield return Seconds(1.5f);
+            record["pilotSwitch"] = product.SetPilot(true);
+            foreach (var hit in new[] { new { Name = "wingDrop", Height = 5f, Expect = "wing drop of 10 ft; no fall", Reason = (string)null },
+                new { Name = "touchdown", Height = .5f, Expect = "failed check, safe landing; no fall", Reason = "FlyCheckFailed" } })
+            {
+                var row = new JObject();
+                record[hit.Name] = row;
+                yield return ObserveTakeoff(a, hit.Height, row);
+                int rowsBefore = Rows().Length;
+                int hpBefore = a.Descriptor.HPLeft;
+                yield return PlaytestHit(a, b, hit.Height, 1, 1, row);
+                yield return Seconds(1.5f);
+                ObservedRow(a, rowsBefore, row, hpBefore);
+                CheckWhen((bool)row["airborneBefore"] && (int?)row["checks"] == 1, "the flyer at " + hit.Height + " m, the pilot on, one failed check",
+                    hit.Name == "wingDrop" ? "observe wing drop: a failed wing check at 5 m is observed as a 10 ft drop with the hit's own damage listed, no other damage, no fall"
+                        : "observe touchdown: a failed wing check at 0.5 m is observed as a safe landing with the hit's own damage listed, no other damage, no fall",
+                    () => Row(row, hit.Reason, hit.Expect) && (int)row["damageEvents"] >= 1 && -(int)row["hpChange"] <= (int)row["hitDamage"], row);
+            }
+            LandIfHeld(a, b);
+            yield return Seconds(1.5f);
+            product.SetPilot(false);
+
+            // 4 · Flight disabled at 2 m; 5 · an ordinary landing.
+            var disable = new JObject();
+            record["disable"] = disable;
+            yield return ObserveTakeoff(a, 2f, disable);
+            int disableRows = Rows().Length;
+            int hpDisable = a.Descriptor.HPLeft;
+            product.SetEnabled(false);
+            yield return Seconds(2f);
+            ObservedRow(a, disableRows, disable, hpDisable);
+            product.SetEnabled(true);
+            yield return Seconds(1f);
+            CheckWhen((bool)disable["airborneBefore"], "the flyer at 2 m",
+                "observe disable: disabling Flight at 2 m is observed as a harmless recovery, no damage, no fall",
+                () => Row(disable, "Disabled", "harmless recovery (Disabled); no fall") && (int)disable["hpChange"] == 0, disable);
+
+            var land = new JObject();
+            record["land"] = land;
+            yield return ObserveTakeoff(a, 1.5f, land);
+            int landRows = Rows().Length;
+            int hpLand = a.Descriptor.HPLeft;
+            Outcome(a, "land", land, "landCommand");
+            yield return WaitFor("landed", 15, () => !product.OwnedAltitude(a).HasValue && !a.View.MovementAgent.IsReallyMoving);
+            yield return Seconds(.5f);
+            ObservedRow(a, landRows, land, hpLand);
+            CheckWhen((bool)land["airborneBefore"], "the flyer at 1.5 m",
+                "observe land: an ordinary landing is observed as such, no damage, no fall",
+                () => Row(land, "Landed", "ordinary landing; no fall") && (int)land["hpChange"] == 0, land);
+
+            record["rows"] = new JArray(Rows().Cast<object>().ToArray());
+            record["falls"] = (int?)product.Optional("FallsObserved");
+            record["damageToFlyers"] = (int?)product.Optional("FallDamageToFlyers");
+            Check("observe falls: no observed lift change is a fall (positive evidence is required, none exists yet)", (int?)record["falls"] == 0, record);
+            evidence.WriteJson("observe23", record);
+        }
+
+        private string[] Rows() => product.Optional("FallObservations") as string[] ?? new string[0];
+
+        private IEnumerator ObserveTakeoff(UnitEntityData a, float height, JObject row)
+        {
+            if (!product.OwnedAltitude(a).HasValue)
+            {
+                Outcome(a, "ascend", row, "takeoff");
+                yield return WaitFor("takeoff", 8, () => ReachedStep(a, .5f));
+            }
+            if (Math.Abs((product.OwnedAltitude(a) ?? 0f) - height) > .01f)
+            {
+                row["climb"] = product.TrySetAltitude(a, height);
+                yield return WaitFor("at " + height, 8, () => ReachedStep(a, height));
+            }
+            yield return Seconds(.5f);
+            row["airborneBefore"] = Math.Abs((product.OwnedAltitude(a) ?? -1f) - height) < .02f;
+            row["heightBefore"] = product.OwnedAltitude(a);
+        }
+
+        // The first new observation row for this unit since `before`, split into fields; the hit points' change.
+        private void ObservedRow(UnitEntityData a, int before, JObject row, int hpBefore)
+        {
+            var rows = Rows();
+            string mine = rows.Skip(Math.Min(before, rows.Length)).FirstOrDefault(r => r.Split('|').Length > 2 && r.Split('|')[1] == a.UniqueId);
+            row["observed"] = mine;
+            row["hpChange"] = a.Descriptor.HPLeft - hpBefore;
+            if (mine == null) return;
+            string[] f = mine.Split('|');
+            row["kind"] = f[3];
+            row["detail"] = f[4];
+            row["category"] = f[f.Length - 1];
+            string dmg = f.FirstOrDefault(x => x.StartsWith("damage=", StringComparison.Ordinal)) ?? "damage=";
+            var events = dmg.Substring(7).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+            row["damageEvents"] = events.Length;
+            row["hitDamage"] = events.Select(e => int.TryParse(e.Split(' ').SkipWhile(w => !w.EndsWith("ago", StringComparison.Ordinal)).Skip(1).FirstOrDefault(), out int d) ? d : 0).Sum();
+        }
+
+        private static bool Row(JObject row, string reason, string category) =>
+            row["observed"]?.Type == JTokenType.String && (string)row["category"] == category && (reason == null || ((string)row["detail"] ?? "").StartsWith(reason, StringComparison.Ordinal));
+    }
+}

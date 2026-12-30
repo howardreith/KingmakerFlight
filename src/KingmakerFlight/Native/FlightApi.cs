@@ -51,6 +51,8 @@ namespace KingmakerFlight.Native
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
                 Controller.Changed += FlyDescent.OnControllerEvent;
+                // Sprint 23 (E1): the damage-free fall observer records every release and one-step lowering.
+                Controller.Changed += FallObserver.OnControllerEvent;
                 Controller.Changed += EndOrdersOnRelease;
                 Controller.ReleaseStarting += EndOrdersOnRelease;
                 // A Fly flight in its descent keeps its source until the descent ends (FlyDescent, Sprint 13 stage C).
@@ -72,6 +74,7 @@ namespace KingmakerFlight.Native
             FlightTravel.Start();
             FlightPilot.Start();
             WingHits.Start();
+            FallObserver.Start();
             Active = true;
         }
 
@@ -487,6 +490,10 @@ namespace KingmakerFlight.Native
         /// <summary>Sprint 21 (C3): predicated interruptions that matched nothing and would not stop a player's move (the lab).</summary>
         public static int EmptyInterruptsIgnored => FlightAim.EmptyInterruptsIgnored;
         public static string LastEmptyInterrupt => FlightAim.LastEmptyInterrupt;
+        /// <summary>Sprint 23 (E1): the damage-free fall observer's rows, its count of damage events dealt to flyers, and falls.</summary>
+        public static string[] FallObservations => FallObserver.Rows;
+        public static int FallDamageToFlyers => FallObserver.DamageToFlyers;
+        public static int FallsObserved => FallObserver.Falls;
         /// <summary>Sprint 22 (the lab): the formation slot a unit's order holds, or null.</summary>
         public static Vector3? LegSlotOf(UnitEntityData unit) => FlightAim.LegSlotOf(unit);
         /// <summary>Codex R1-F3 (S21): interruptions handled, and empty predicated ones ignored, for one character with Flight work.</summary>

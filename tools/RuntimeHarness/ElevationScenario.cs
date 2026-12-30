@@ -618,6 +618,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s23-observe")
+            {
+                yield return WithSourceWatch(FallObserve(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s21-interrupt")
             {
                 // Codex R1-F2 (S21): under the source watch, which produces the required flight source check.
