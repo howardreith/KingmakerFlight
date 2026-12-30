@@ -7,8 +7,19 @@ the defaults unchanged (the owner's launch instruction keeps the existing versio
 Sanitized per-run records are in [`records/`](records/). Readings are kept apart as before (harness assertion, guarded verdict,
 observed behaviour); inputs are injected; physical mouse and controller input are not tested.
 
-This checkpoint is a partial S22: D3's verifier and site, and D1's Shift diagnostic. No product behaviour changes; one lab reading
-is added to the product (`FlightApi.LegSlotOf`, the formation slot a unit's order holds).
+This checkpoint is a partial S22: one product correction (formation and other Flight moves arriving within their own approach
+radius, Codex R1-F6), D3's verifier and site, and D1's Shift diagnostic. One lab reading is added to the product
+(`FlightApi.LegSlotOf`, the formation slot a unit's order holds).
+
+## Product change (against Sprint 21's head)
+
+| File | Change |
+|---|---|
+| `Core/Trajectory.cs` | `NativeArrivalMetres` (0.3 m): the approach radius Flight issues its native moves with, and how far from its point a move the game ended on its own still arrived. |
+| `Native/FlightAim.cs` | Flight's leg moves use it as their approach radius (unchanged value); a route point and the end count as reached when the game ended the move on its own within it (nothing else run for the unit; the connector check still keeps a stop short of a corner from cutting across it); the glide's final correction uses the same radius, still bounded to 25 cm of height and charged as before. Corner crediting keeps 0.15 m. |
+
+Offline: `TrajectoryTests.AFormationEndInsideTheMovesApproachRadiusCompletesTheClimb` (the s22-3 case reaches 2.65 m by a bounded
+change; the 0.15 m rule left it short; a flyer 30 cm behind still gets no catch-up). Gate 923/7/116.
 
 ## Old results (s22-base, on S21's head `26a9a1eb`)
 
@@ -46,7 +57,16 @@ the leg's `ArrivalRadius` of 0.15 m (set from arrivals of 0.004–0.05 m in Spri
 radius. On Nettles Crossing's crowded, uneven slots the game finishes the Wings flyer's move 0.15–0.18 m from its point, inside the
 move's own approach radius, with no other command; Flight then abandons the rest of the diagonal climb. The Fly recipient's moves
 end closer and reach 2.65 m. A correct repair touches move completion and the glide's accounting together (which radius counts as
-arrival, the final correction, the charge); it is proposed for review, not made in this checkpoint.
+arrival, the final correction, the charge); it was proposed for review in round 1, and made after it (Codex R1-F6, above).
+
+**After the correction (s22-4 `232545Z` FA, `232942Z` CotW; s22-5 `000008Z` FA, `000354Z` CotW).** The four ordinary cells (off,
+off-held, on, on-held) pass on both stacks with the Wings flyer at 2.650 m. With the resumed order judged like the outbound (every
+dispatch Flight's own route, the last at its slot; s22-4 showed one flyer's side redirect in three segments), off-side passes too:
+8 of 11 formation checks pass on both stacks in s22-5. Still failing: on-side, where the Wings flyer's outbound was never dispatched
+(no move, travel 0, three orders committed of four; the reason is not yet read), and stop-one and replace-one with destination
+controls on. Regressions on the corrected product: `s16-passage-turn-off` passes every check (an order through the doorway charged
+what it was quoted); `s09-destinations-open` fails the same nine checks on the candidate and on S21's head (`s22-4base`), a
+pre-existing state; the camp's `s18-formation-open` shows the cutscene interruption as before.
 
 ## D1 · Shift (diagnostic)
 
@@ -63,3 +83,6 @@ D1, D2's controller observations and D4's visual polish are not exercised in thi
 | s22-1 | site and camera | S21 + reading | FA `220609Z`; CotW `221004Z`, `221234Z` | Nettles Crossing; the outbound segment expectation found; Shift still without a handler |
 | s22-2 | `c020373` | | FA `223540Z`, CotW `223924Z` | the outbound verdict passes but for one stationary member; the height term open |
 | s22-3 | diagnostics | | FA `224915Z`, CotW `225313Z` | the short heights traced to the 0.15 m arrival radius against the moves' 0.3 m approach radius (Flight's own reports); CotW off-held and on-held pass |
+| s22-4 | `7762fdc` (R1-F6) | corrected | FA `232545Z`, CotW `232942Z`, regressions FA `233350Z` (camp), `233735Z` (s09), passage-turn-off | the four ordinary cells pass on both stacks at 2.650 m; regressions as above |
+| s22-4base | `24bbb26` (S21) | S21 | FA s09-destinations-open, s16-passage-turn-off | the base comparison: the same nine s09 failures; passage-turn-off passes |
+| s22-5 | resumed rule | corrected | FA `000008Z`, CotW `000354Z` | 8 of 11 formation checks pass on both stacks |
