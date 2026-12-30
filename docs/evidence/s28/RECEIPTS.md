@@ -255,3 +255,40 @@ Preflight, Call of the Wild:
     WhatIf PASS
 
 Provider in `20261230T212028Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s28-12
+
+Gate (`fdb98d4`): RESULT total=959 passed=959 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=122 passed=122 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS fdb98d4fc2c2b7587b3d7fdc6e87276604640f51 0f488ac5812cdf128922674fb5d1e8de1ff0d3238e8c0461c124efbb143c5f23
+    Package PASS product=85e27e43bd909231a2618f9261d5b2a3b86689e9ad5a5e67de7ae3a164b93836 harness=c6b93f3e8c649d7a061788540cf8b766beabce34ca9540e347084429037b9371 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T213420Z-s22-formation-open unchanged saves since run 20261230T213420Z-s22-formation-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS fdb98d4fc2c2b7587b3d7fdc6e87276604640f51 0f488ac5812cdf128922674fb5d1e8de1ff0d3238e8c0461c124efbb143c5f23
+    Package PASS product=85e27e43bd909231a2618f9261d5b2a3b86689e9ad5a5e67de7ae3a164b93836 harness=c6b93f3e8c649d7a061788540cf8b766beabce34ca9540e347084429037b9371 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T213420Z-s22-formation-open unchanged saves since run 20261230T213420Z-s22-formation-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T215521Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s28-8 · the no-result launch `20261230T204706Z-s28-pilot-open` (Flight alone)
+
+From its own guarded run summary (private paths and the process ID removed). It was the block's first launch on Flight alone; the batch
+relaunched once under the existing no-result launch rule, as `20261230T204729Z`, whose result is in `records/`. The original failure is kept.
+
+    commit c4b758b7358f2564a5fba9fd599cccc67ffb0d4a (clean), build commit the same
+    dll sha256 fe31d7f1c51c73a52d0b68d79f7884887ac30ef716ed64c3bc38a4e19c9cd68e, harness sha256 69e46bb12bb5c2ed55f443b2db0b73899fc3bf7c4178791a1ce56d3bc3577904
+    fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks sha256 4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7 (staged copy identical), third-party mods none
+    exit: launched True, terminated False, exit code 0, no contention (started 20:47:06Z, finished 20:47:22Z)
+    verdict: failed, outcome fail, problem "no runtime result", window input missing
+    restoration: owner digest before = after (868cac4d6bbd860fe937cf116255315182c65ba478b9ddf3b273776e437ae566), leak False, no remaining differences, owner files written False, no owner snapshot, copy mods empty, copy parameters restored, clean, owner matches baseline
+    release: Flight lock released, reservation released

@@ -36,6 +36,23 @@ only: a step taken in the eligible creature's acting turn from a fresh snapshot 
 refused for the creature at no cost, then accepted 1 m lab orders each charged against the turn's movement, reaching the ordered
 altitude within Flight's bounds. It records what the AI did without prescribing it.
 
+### Round 3 result (s28-12, commit `fdb98d4f`)
+
+The pilot bound to the census creature (`2fa5425c75b55b5488bfc99d81538cca`) with each target's eligibility read from its own relationship
+to the creature, no committed command at dispatch and both rechecked before every step; the launcher's stricter reading (the planned
+target's weapon rule, continuous one-metre charges, the control's starting positions, the bound source instance at each active turn's
+start and end).
+
+| Turn | FA `20261230T215341Z` | CotW `20261230T215521Z` |
+|---|---|---|
+| Control (5 m) | no command, no move, no weapon rule; ended itself in 2.0 s; Flight refused 2 attacks (4.69 m counts 2.35 m, 4.67 m counts 2.33 m; reach 2.01 m); the standard action kept, move cooldown 0 | same, 1.5 s |
+| Pilot | at +0.71 s: eligible, move action 9.144 m, plan "altitude 3.00 m (feet at 3.86 m), priced 7.96 m" on Flight Tester; the player's key refused at no cost; 5 → 4 → 3 m, each charged 0.3281 s; its own AI moved 6.06 m and made one weapon attack on Flight Tester (**miss**; distance 1.91 m within 2.01 m, sight clear, 2.96 m of height inside the reach rule); the standard action spent; ended itself in 5.7 s | priced 8.41 m; the same; moved 6.43 m; one attack on Flight Tester (**hit**; 1.98 m within 2.01 m, 2.97 m of height); 5.3 s |
+| Flight disabled | landed; two weapon attacks on Baron (hits); ended itself | landed; two on Flight Tester (hits); 4.0 s |
+
+The bound source instance was the same at the setup and at both active turns' start and end on both stacks. The move cooldown read at the
+end of the pilot turn is 3.0 on both stacks: the engine fills it when the attack is made, so that reading does not itself show the move
+fitting; the fit is the plan's price against the move action (7.96 / 8.41 of 9.144 m) and the charges (0.656 s) plus the walk.
+
 ### Round 2 result (s28-11, commit `d2368866`)
 
 | Turn | FA `20261230T211854Z` | CotW `20261230T212028Z` |
@@ -50,13 +67,14 @@ altitude within Flight's bounds. It records what the AI did without prescribing 
 |---|---|---|---|
 | s28-1 | | fail | The pilot step called at the turn switch (status `Scrolling`) is refused by Flight's turn budget, which accepts only `Preparing` or `Acting`; the party's source watch does not follow an enemy flyer. |
 | s28-2 | | pass | Called in the acting turn the order is carried out (6 → 4.35 m); the AI's attack is then refused **at the boundary** (4.02 m counts 2.0096 m against 2.0096 m): the plan now aims 0.1 m inside the reach. |
-| s28-3 | | pass | The AI attacks **mid-descent** (refused at 4.02 m), and Flight holds the altitude over the ground under the flyer: walking from its spawn ground (0.525) onto the party's (≈ 0.85) raised its feet 0.32 m and the retry was refused at 4.04 m. The plan now sets the altitude over the target's ground and prices the change of altitude Flight charges. |
+| s28-3 | | pass | Measured: round 1's single order (an immediate setter) set 6 → 4.147 m at +0.51 s (feet at 4.672 m: planned over the spawn floor, 0.525 m). The creature's own AI then walked 3.86 m; its end feet were at 4.872 m at the same altitude, so the floor under it rose from 0.525 m to about 0.726 m (+0.201 m, inferred as feet minus altitude). Flight refused an attack on A at 4.02 m (counts 2.01 m against 2.0096 m), then one on B at 4.04 m; no attack was rolled. (This memo earlier called it a mid-descent attack and a 0.32 m rise: the setter is immediate and the rise is 0.201 m.) The plan now keeps the reach over both floors, and since round 3 also refuses an unchanged-height attack that would leave the reach at the target (`AerialShadowTests.TheUnchangedHeightAttackKeepsReachAtTheTarget`). |
 | s28-4 | | fail | Spawned at 6 m the creature started combat before the lab takeoff, which Flight refused outside its turn (fixture order; corrected by spawning at 9 m and walking the party closer). |
 | s28-5, s28-6, s28-7 | `51cdfbaf` (s28-7) | pass | Round 1 (reviewed): one `TrySetAltitude` order 6 → 3.82 m, then the AI walked about 6.5 m and hit. Codex R1 found the snapshot stale, the budget unread, the order neither stepped nor timed, and the reach checked over one floor only. |
-| s28-8 | `c4b758b7` | fail, both | The round-2 pilot pressed the player's height key: refused for the creature by this build's party boundary. The snapshot read 18.288 m: the turn's remaining time also holds the standard action's movement. (The first FA launch, `204706Z`, produced no result and was relaunched by the batch.) |
+| s28-8 | `c4b758b7` | fail, both | The round-2 pilot pressed the player's height key: refused for the creature by this build's party boundary. The snapshot read 18.288 m: the turn's remaining time also holds the standard action's movement. (The first FA launch, `204706Z`, produced no result and was relaunched by the batch; its own transaction is in `RECEIPTS.md`.) |
 | s28-9 | `74b3b5fc` | CotW pass, FA fail | The key refusal recorded, lab steps charged 0.328 s each, the move action's own 9.144 m. On FA the party stood 8.49 m away: the walk and the 3 m whole-step descent, 9.49 m, exceeded the move, and the shadow ended the turn (the turn ended by itself, idle, like the control). |
 | s28-10 | `580d5bd7` | fail, both | A 4 m party walk changed nothing: the creature notices the party at 8.49 m and combat starts there. From 6 m the plan is 9.49 m on both stacks: the shadow ends the turn. |
 | s28-11 | `d2368866` | pass, both | From 5 m (the control still out of reach) the plan is 8.49 / 8.41 m: two charged steps, a walk and a hit (table above). |
+| s28-12 | `fdb98d4f` | pass, both | Round 3: the same turns under the stricter binding and reading; FA's attack missed, CotW's hit (table above). |
 
 From 9 m the corrected plan (6.99 m walk plus a 2.18 m descent) exceeds one move (9.144 m), and the shadow ends the turn; that case is a
 test (`AerialShadowTests.TheAltitudeIsPlannedOverTheTargetsGround`). s28-9 FA and s28-10 are its native counterpart: when the plan
@@ -72,8 +90,12 @@ does not fit the move action the shadow changes nothing and the creature's turn 
 - J2 (ranged or caster) and J3 (campaign non-interference across several decisions, scripted entry, summoning, loading).
 - The pilot's own costs (maneuverability pilot on) and the Fly spell's takeoff remain refused in the shadow, as in S27.
 - The planned route is straight-line travel to the approach radius; the creature's own AI chooses its actual path.
+- Exercised natively only on the valid path: the per-step invalidation (a target changing sides, charm or possession, the creature's
+  control or turn changing) and a move restriction exist in the harness and are not provoked; the approach is not revalidated while
+  the creature's own AI walks; facing at the attack is not recorded.
+- The packet's literal version (0.1.5) against the released 0.1.6 baseline: kept at 0.1.6 pending the owner's disposition.
 
 ## Receipts
 
-`RECEIPTS.md` (sanitized: gate, preflight and provider identity per block s28-1 to s28-11) and `records/` (the sanitized `pilot28`
+`RECEIPTS.md` (sanitized: gate, preflight and provider identity per block s28-1 to s28-12, and the s28-8 no-result launch's own guarded transaction) and `records/` (the sanitized `pilot28`
 stages of every run, with run IDs, commits, binary and fixture identities and verdicts; the counterexamples included).
