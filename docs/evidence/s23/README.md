@@ -65,7 +65,8 @@ without positive evidence).
 | An ordinary landing | "ordinary landing; no fall", HP unchanged | the same |
 | Any row a fall | none | none |
 
-Both runs pass every check with passing guarded verdicts. Since round 3 (s23-6: FA `032303Z`, CotW `032645Z`, passing) each hit cell also requires the row's own after-height (1.952 m for
+Both runs pass every check with passing guarded verdicts. Since round 4 (s23-7: FA `040155Z`, CotW `040535Z`, passing) the cells also compare the row's own before= height with the owned and
+measured start, and the carrier after the drop (1.952 m) or touchdown (0.000). Since round 3 (s23-6: FA `032303Z`, CotW `032645Z`, passing) each hit cell also requires the row's own after-height (1.952 m for
 the drop, 0.000 for the touchdown, matching the measured elevation and carrier), one rule to the flyer in all, the failed check and
 a non-negative age; the touchdown is measured on the placement surface. Since round 2 (s23-4: FA `023324Z`, CotW `023706Z`, passing) each hit
 cell also requires the current hit as the row's most recent entry (its damage, from the ally, within the window), the harness's own
@@ -88,7 +89,11 @@ records), grounded as released with the native carrier at zero on that surface; 
 height must agree before the hit, and the dice follow the measured elevation. s23-6 (FA `032435Z`, CotW `032836Z`), every check
 passing with guarded verdicts passed: before each hit elevation, carrier and owned height 5.000 m (2.500 m in the low cell); the
 drops measured at 1.952 m (elevation and carrier); every fall measured on the surface with the carrier at 0.000; the 5 m impacts
-4 and 3 (FA, CotW), the paused ones 4 and 1. s23-5 (FA `024720Z`, CotW `024931Z`), before round 3's measurement:
+4 and 3 (FA, CotW), the paused ones 4 and 1. Since round 4 (s23-7: FA `040325Z`, CotW `040726Z`, every check passing) the
+harness also observes the Fly check itself through its own d20 listener: one die per hit, the margin DC 10 less the die and the Fly
+modifier read before the hit (7 for every miss by five or more, 2 for the miss-by-two cell, on both stacks); the disable recovery
+requires completed, measured contact; the pause is undone only where the harness made it, and the activation change is restored to
+its captured value and read back. s23-5 (FA `024720Z`, CotW `024931Z`), before round 3's measurement:
 
 | Cell | FA | CotW |
 |---|---|---|
@@ -130,3 +135,13 @@ fixture as above. It was retried once under the launch rule as `013213Z`, which 
 | s23-4 | `a098733` | observe FA `023324Z`, CotW `023706Z`; fall FA `023455Z`, CotW `023858Z` | the observer passes on both stacks with the independent hit verdicts; every fall check passes on both stacks but the disable cell (the cell's own timing) |
 | s23-5 | disable cell | fall FA `024720Z`, CotW `024931Z` | every fall check passes on both stacks; guarded verdicts passed |
 | s23-6 | round 3 corrections | observe FA `032303Z`, CotW `032645Z`; fall FA `032435Z`, CotW `032836Z` | every check passes on both stacks; guarded verdicts passed |
+| s23-7 | round 4 harness corrections | observe FA `040155Z`, CotW `040535Z`; fall FA `040325Z`, CotW `040726Z` | every check passes on both stacks; guarded verdicts passed |
+
+## Status (parked for the owner)
+
+After four review rounds the fall's safety defects are closed (Codex rounds 3 and 4 cleared R2-F1, R2-F2 and R2-F4) and the
+harness verdict refinements of round 4 are corrected and run (s23-7, not yet reviewed). What remains is E1-E3 scope not delivered
+in this draft: the observer's complete event provenance and rule identity (R1-F1, R1-F3), the second positive fall cause (R1-F2),
+the protected spell and gameplay controls (R1-F6), a measured descent with saves (R1-F7), first contact with ledges and prone
+(R1-F8), a qualified Feather Fall with its reaction (R1-F9), and consent, previews and player outcome reporting (R1-F10). The fall
+stays available only to the isolated lab; no player can reach it.
