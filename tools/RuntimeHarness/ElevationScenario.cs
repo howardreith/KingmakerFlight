@@ -587,7 +587,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s15-dust")
+            if (scenario == "s15-dust" || scenario == "s26-dust")
             {
                 yield return WithSourceWatch(DustProbe(flyer, ally), flyer, ally);
                 yield break;
