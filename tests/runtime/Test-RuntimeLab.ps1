@@ -3447,7 +3447,8 @@ Test-Case 'Sprint 28 pilot stage requires the creature''s own source, both parti
         { $bad.piloted[1].attackRules[0].sightClear=$false }, { $bad.piloted[1].attackRules[0].mechanicsDistance=2.5 }, { $bad.piloted[1].attackRules[0].complete=$false },
         { $bad.piloted[1].attackRules[0].initiatorY=5.85 }, { $bad.control[1].attackRules=@([pscustomobject]@{ initiatorId='E'; targetId='A'; complete=$true; reachRadius=2.0096; initiatorY=5.85; targetY=0.85 }) },
         { $bad.piloted[1].pilot.target='X' }, { $bad.piloted[1].pilot.action='Attack' }, { $bad.piloted[1].pilot.steps[1]=$bad.piloted[1].pilot.steps[0] },
-        { $bad.piloted[1].pilot.steps[1].movementAfter=2.2 }, { $bad.piloted[1].pilot.steps[0].movementBefore=2.9 }, { $bad.piloted[1].standardActionEnd=$true }, { $bad.piloted[1].moveCooldownEnd=3.5 })) {
+        { $bad.piloted[1].pilot.steps[1].movementAfter=2.2 }, { $bad.piloted[1].pilot.steps[0].movementBefore=2.9 }, { $bad.piloted[1].standardActionEnd=$true }, { $bad.piloted[1].moveCooldownEnd=3.5 },
+        { $bad.piloted[1].attackRules=@($bad.piloted[1].attackRules[0], $bad.piloted[1].attackRules[0]) })) {
         $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
         & $change
         Assert-That (@(Get-PilotProblems $bad).Count -gt 0) "accepted $change"

@@ -3883,7 +3883,7 @@ function Get-PilotProblems($Record) {
             }
             if ($null -eq $eh -or [math]::Abs([double] $eh - [double] $ordered) -gt 0.05 -or [math]::Abs([double] $ece - [double] $ordered) -gt 0.05) { throw 'phase piloted: the creature did not reach the ordered altitude' }
             $hits = @($rules | Where-Object { [string] $_.targetId -ceq $target -and $_.sightClear -eq $true -and $null -ne $_.mechanicsDistance -and [double] $_.mechanicsDistance -le [double] $_.reachRadius + 0.01 -and $null -ne $_.hit })
-            if ($hits.Count -lt 1) { throw 'phase piloted: no attack on the planned target inside its reach and sight' }
+            if ($rules.Count -ne 1 -or $hits.Count -ne 1) { throw 'phase piloted: not exactly one attack, on the planned target inside its reach and sight' }
             if ((Get-RawProperty $row 'standardActionEnd') -ne $false -or $null -eq (Get-RawProperty $row 'moveCooldownEnd') -or [double] (Get-RawProperty $row 'moveCooldownEnd') -gt 3.01) { throw 'phase piloted: the attack did not spend the standard action or the movement exceeded the move action' }
         }
         return @()
