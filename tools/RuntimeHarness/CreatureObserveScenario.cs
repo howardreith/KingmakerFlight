@@ -64,6 +64,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["combat"] = wait;
             yield return WaitForTurnBased(45f, wait);
             record["creatureId"] = creature.UniqueId;
+            record["flyerId"] = a.UniqueId;
+            record["allyId"] = b.UniqueId;
             JObject facts = (JObject)record["creature"];
             bool ready = TurnBasedReady() && creature.IsInCombat && !product.PilotEnabled && wings != null && (bool?)facts["brain"] == true
                 && (bool?)facts["airborneTrait"] == true && (bool?)facts["heldByFlight"] == false && ((JArray)facts["weapons"]).Count > 0;

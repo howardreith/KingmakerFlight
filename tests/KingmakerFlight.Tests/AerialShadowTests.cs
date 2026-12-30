@@ -75,9 +75,17 @@ namespace KingmakerFlight.Tests
             float expected = FlightRates.Wings.Ordinary(chosen.Travel, 1.344f, 5.853f - 2f * approach);
             Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.ToHeight - (5.853f - 2f * approach)) < 1e-4
                 && Math.Abs(chosen.PriceMetres - expected) < 1e-4, "climbs only what the reach rule needs, priced by Flight's rates (" + chosen + ")");
+            // The same actor on the ground: the Wings' takeoff charges its height (TryTakeOff), then the route.
             s.Actor.Airborne = false;
-            ShadowPlan grounded = AerialShadow.Plans(s).Single(p => p.Target == "A");
-            Assert.True(!grounded.Legal && grounded.Reason.Contains("takeoff"), "a grounded actor's takeoff price is not modeled: rejected (" + grounded + ")");
+            ShadowPlan grounded = AerialShadow.Choose(s);
+            float takeoff = chosen.Travel + (5.853f - 2f * approach - 1.344f);
+            Assert.True(grounded.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(grounded.PriceMetres - takeoff) < 1e-4, "takes off and attacks at the Wings' takeoff price (" + grounded + ")");
+            s.WingsTakeoff = false;
+            Assert.True(AerialShadow.Plans(s).Single(p => p.Target == "A").Reason.Contains("Fly spell's takeoff"), "the Fly spell's takeoff price is not modeled: refused explicitly");
+            s.WingsTakeoff = true;
+            s.PilotOn = true;
+            s.Actor.Airborne = true;
+            Assert.True(AerialShadow.Plans(s).Single(p => p.Target == "A").Reason.Contains("pilot"), "the pilot's maneuver cost is not modeled: refused explicitly");
         }
 
         public static void AreaAttacksAreRejectedUnverified()

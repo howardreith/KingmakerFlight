@@ -3399,6 +3399,35 @@ Test-Case 'Sprint 26 Glitterdust spread requires the selection applied, dust and
     }
 }
 
+Test-Case 'Sprint 27 observation stage requires the creature, both participants and each phase''s measured state' {
+    function Snap($a, $high, $active) {
+        [pscustomobject]@{ enemyId='E'; aId='A'; bId='B'; enemyBrain=$true; flightActive=$active; aAirborne=$high; bAirborne=$false
+            aCarrier=$(if ($high) { 5.0 } else { 0.0 }); bCarrier=0.0; enemyFeet=@(0.0, 0.0, 9.0); aFeet=@(0.0, $(if ($high) { 5.0 } else { 0.0 }), 0.0); bFeet=@(-1.5, 0.0, 0.0) }
+    }
+    function Row($high, $active) {
+        @([pscustomobject]@{ turnOrder=@('B', 'E'); enemies=@('E') },
+          [pscustomobject]@{ unit='Soul Eater'; flyerHeight=$(if ($high) { 5.0 } else { $null }); allyHeight=$null; snapshot=(Snap 'A' $high $active)
+            endedByItself=$true; commands=@('UnitAttack->B'); moved=0.5; endFeet=@(0.0, 0.0, 2.0) })
+    }
+    $record = [pscustomobject]@{ creatureId='E'; flyerId='A'; allyId='B'; creatureHeldByFlight=$false
+        creature=[pscustomobject]@{ brain=$true; airborneTrait=$true; heldByFlight=$false; weapons=@('ClawLarge1d6') }
+        ground=(Row $false $true); high=(Row $true $true); absent=(Row $false $false) }
+    $valid = @(Get-ObserveProblems $record)
+    Assert-That ($valid.Count -eq 0) "synthetic observation control failed $valid"
+    Assert-That (@(Get-ObserveProblems $null).Count -gt 0) 'accepted a missing stage'
+    foreach ($change in @({ $bad.flyerId=$null }, { $bad.allyId='A' }, { $bad.creature.brain=$false }, { $bad.creature.heldByFlight=$true }, { $bad.creature.weapons=@() },
+        { $bad.creatureHeldByFlight=$true }, { $bad.high=@($bad.high[0]) }, { $bad.high[1].snapshot.enemyId='X' }, { $bad.ground[1].snapshot.aId='B' },
+        { $bad.absent[1].snapshot.enemyBrain=$false }, { $bad.absent[1].snapshot.flightActive=$true }, { $bad.ground[1].snapshot.flightActive=$false },
+        { $bad.high[1].snapshot.aCarrier=0.0 }, { $bad.high[1].flyerHeight=$null }, { $bad.high[1].snapshot.aAirborne=$false }, { $bad.ground[1].snapshot.aCarrier=5.0 },
+        { $bad.ground[1].flyerHeight=5.0 }, { $bad.absent[1].snapshot.bCarrier=2.0 }, { $bad.high[1].allyHeight=3.0 }, { $bad.high[1].snapshot.bAirborne=$true },
+        { $bad.ground[1].snapshot.aCarrier=$null }, { $bad.ground[1].endFeet=@() }, { $bad.high[1].commands=$null }, { $bad.absent[1].snapshot.enemyFeet=@(0.0) },
+        { $bad.high=@($bad.high) + @($bad.high[1]) })) {
+        $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+        & $change
+        Assert-That (@(Get-ObserveProblems $bad).Count -gt 0) "accepted $change"
+    }
+}
+
 Test-Case 'Sprint 25 Overland Flight stage requires the measured cast, the carrying effect, speeds, option learning and the dispel' {
     param($lab)
     foreach ($provider in $false, $true) {

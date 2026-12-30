@@ -3725,6 +3725,41 @@ function Get-FlyCrossingProblems($Result) {
 # Sprint 26 (H3, Codex R1-F5): each Glitterdust cast after the S15 prerequisites: both subjects in order, the selection applied
 # and dusted, blindness by each recipient's own failed save, and the spread recomputed from the recorded bodies and centre for every
 # judged body (airborne, or grounded under a centre more than 1.5 m above its feet); the overhead flyer excluded.
+# Codex S27 R3 (R1-F6): the launcher's own reading of the observe27 stage, independent of the harness checks: the creature (its own AI,
+# the Airborne trait, not held by Flight, a weapon) and, in each phase, its own enemy-turn row whose snapshot names it, the flyer and the
+# ally, its AI on, Flight active or disabled as the phase requires, and the measured heights (Flight's ownership and the native carrier).
+# It records what the AI did (commands, travel, end position) without prescribing it.
+function Get-ObserveProblems($Record) {
+    try {
+        if ($null -eq $Record) { throw 'missing observe27 stage' }
+        $id = [string] (Get-RawProperty $Record 'creatureId'); $flyer = [string] (Get-RawProperty $Record 'flyerId'); $ally = [string] (Get-RawProperty $Record 'allyId')
+        if ([string]::IsNullOrEmpty($id) -or [string]::IsNullOrEmpty($flyer) -or [string]::IsNullOrEmpty($ally) -or $flyer -ceq $ally) { throw 'participant identities missing' }
+        $facts = Get-RawProperty $Record 'creature'
+        $weapons = Get-SpellArray $facts 'weapons'
+        if ((Get-RawProperty $facts 'brain') -ne $true -or (Get-RawProperty $facts 'airborneTrait') -ne $true -or (Get-RawProperty $facts 'heldByFlight') -ne $false -or $null -eq $weapons -or $weapons.Count -lt 1) { throw 'creature setup not as required' }
+        if ((Get-RawProperty $Record 'creatureHeldByFlight') -ne $false) { throw 'the creature became held by Flight' }
+        foreach ($phase in @(@{ n='ground'; high=$false; active=$true }, @{ n='high'; high=$true; active=$true }, @{ n='absent'; high=$false; active=$false })) {
+            $rows = @(Get-SpellItems $Record $phase.n | Where-Object { $null -ne (Get-RawProperty $_ 'snapshot') -and [string] (Get-RawProperty (Get-RawProperty $_ 'snapshot') 'enemyId') -ceq $id })
+            if ($rows.Count -ne 1) { throw "phase $($phase.n): not exactly one turn of the creature" }
+            $row = $rows[0]; $s = Get-RawProperty $row 'snapshot'
+            if ([string] (Get-RawProperty $s 'aId') -cne $flyer -or [string] (Get-RawProperty $s 'bId') -cne $ally) { throw "phase $($phase.n): wrong participants" }
+            if ((Get-RawProperty $s 'enemyBrain') -ne $true) { throw "phase $($phase.n): the creature's AI was not on" }
+            if ((Get-RawProperty $s 'flightActive') -ne $phase.active) { throw "phase $($phase.n): Flight active is not as the phase requires" }
+            $bCarrier = Get-RawProperty $s 'bCarrier'
+            if ((Get-RawProperty $s 'bAirborne') -ne $false -or $null -ne (Get-RawProperty $row 'allyHeight') -or $null -eq $bCarrier -or [math]::Abs([double] $bCarrier) -gt 0.001) { throw "phase $($phase.n): the ally was not on the ground" }
+            $aCarrier = Get-RawProperty $s 'aCarrier'; $owned = Get-RawProperty $row 'flyerHeight'
+            if ($null -eq $aCarrier) { throw "phase $($phase.n): no carrier height for the flyer" }
+            if ($phase.high) {
+                if ((Get-RawProperty $s 'aAirborne') -ne $true -or $null -eq $owned -or [math]::Abs([double] $owned - 5.0) -gt 0.05 -or [math]::Abs([double] $aCarrier - 5.0) -gt 0.05) { throw 'phase high: the flyer was not at 5 m' }
+            } elseif ((Get-RawProperty $s 'aAirborne') -ne $false -or $null -ne $owned -or [math]::Abs([double] $aCarrier) -gt 0.001) { throw "phase $($phase.n): the flyer was not on the ground" }
+            foreach ($k in @('enemyFeet', 'aFeet', 'bFeet')) { $v = Get-SpellArray $s $k; if ($null -eq $v -or $v.Count -ne 3) { throw "phase $($phase.n): no $k" } }
+            $end = Get-SpellArray $row 'endFeet'; $commands = Get-SpellArray $row 'commands'
+            if ($null -eq $end -or $end.Count -ne 3 -or $null -eq $commands -or $null -eq (Get-RawProperty $row 'moved') -or $null -eq (Get-RawProperty $row 'endedByItself')) { throw "phase $($phase.n): the turn's outcome is not recorded" }
+        }
+        return @()
+    } catch { return @("observe27: $($_.Exception.Message)") }
+}
+
 function Get-SpreadProblems($Record) {
     try {
         if ($null -eq $Record) { throw 'missing dust stage' }
@@ -8178,6 +8213,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 $problems += @(Get-DirectMovementProblems 's15-dust-open' (Get-StageRecord $Result 'dust') | ForEach-Object { "S15 prerequisites: $_" })
                 $problems += @(Get-SpreadProblems (Get-StageRecord $Result 'dust'))
             }
+            if ($Scenario -ceq 's27-observe-open') { $problems += @(Get-ObserveProblems (Get-StageRecord $Result 'observe27')) }
             if ($Scenario -ceq 's25-overland-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
                 $problems += @(Get-OverlandProblems (Get-StageRecord $Result 'overland25') $provider)

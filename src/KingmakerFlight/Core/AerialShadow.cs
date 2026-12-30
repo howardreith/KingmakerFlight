@@ -26,6 +26,13 @@ namespace KingmakerFlight.Core
         public bool HypotheticalFlyer;
         /// <summary>The flight rates a hypothetical flyer's vertical change is priced at (Flight's own pricing).</summary>
         public FlightRates Rates = FlightRates.Wings;
+        /// <summary>
+        /// Whether the hypothetical source's takeoff is Flight's Wings takeoff with the pilot off, whose price is the takeoff height
+        /// (FlightApi.TryTakeOff charges the altitude through CombatMovement). False: the Fly spell's own takeoff price applies.
+        /// </summary>
+        public bool WingsTakeoff = true;
+        /// <summary>Whether the maneuverability pilot judges the order (its ManeuverCost and checks): not modeled, so refused explicitly.</summary>
+        public bool PilotOn;
         /// <summary>The opponent it attacked last turn (null: none): kept on a near tie, as the s27 replays show the game's AI does.</summary>
         public string PreviousTarget;
         public List<ShadowBody> Others = new List<ShadowBody>();
@@ -86,18 +93,24 @@ namespace KingmakerFlight.Core
                     plans.Add(new ShadowPlan { Action = ShadowAction.Attack, Target = target.Id, Legal = false, Travel = travel, Reason = "refused by Flight's reach rule: " + refusal });
                     continue;
                 }
-                // A hypothetical flyer already airborne: change height only until Flight's reach rule allows the attack (the height
-                // difference counts half above the dead band, so twice the approach radius suffices), priced by Flight's rates.
-                // A grounded actor would first need a takeoff, whose price (and the pilot's) is not modeled here (Codex S27 R2, R1-F9).
-                if (!s.Actor.Airborne)
+                // A hypothetical flyer changes height only until Flight's reach rule allows the attack (the height difference counts
+                // half above the dead band, so twice the approach radius suffices), priced by Flight's rates. From the ground, the Wings'
+                // takeoff costs its height (FlightApi.TryTakeOff charges the altitude), then the route; the Fly spell's takeoff and the
+                // pilot's maneuver costs are not modeled and are refused explicitly (Codex S27 R3, R1-F9).
+                if (s.PilotOn || !s.Actor.Airborne && !s.WingsTakeoff)
                 {
                     plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel,
-                        Reason = "a takeoff's price is not modeled (the actor is on the ground)" });
+                        Reason = s.PilotOn ? "the pilot's maneuver cost is not modeled" : "the Fly spell's takeoff price is not modeled" });
                     continue;
                 }
                 float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * approach);
                 float to = target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed;
-                float price = s.Rates.Ordinary(travel, s.Actor.Y, to);
+                if (!s.Actor.Airborne && to <= s.Actor.Y)
+                {
+                    plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "a grounded actor cannot descend" });
+                    continue;
+                }
+                float price = s.Actor.Airborne ? s.Rates.Ordinary(travel, s.Actor.Y, to) : travel + (to - s.Actor.Y);
                 bool fits = price <= s.MoveMetres;
                 plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to,
                     Score = fits ? 100 - price : 0, Reason = fits ? "changes height to " + to.ToString("0.00") + " m, priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });
