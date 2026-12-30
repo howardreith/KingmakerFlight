@@ -18,15 +18,19 @@ effects.
 | Unit blueprints scanned | 2,986 | 3,028 (42 more: the provider's own) |
 | Records | 67 (exactly Sprint 15's 67 GUIDs) | 125 |
 | With the Airborne trait | 67 | 118 |
-| Conditional (a flight ability or effect, no trait) | 0 | 7 |
+| Effect-only (a direct effect the survey lists as a flight grant, no trait, cast or toggle) | 0 | 7 |
 
 Differences, explained: Call of the Wild adds 58 records and removes none. 51 carry the trait it adds: base-game manticores,
 wyverns, gargoyles, the adult black dragon (Illthuliak among them) and jabberwocks, which the base game leaves without the trait, and
-its own spell units (arcane eye, mage's sword, spiritual ally and weapon, twilight knife). 7 are conditional: the Movanic Devas and
-Erinyes devils (Siroket among them) with a flight ability or effect. No Flight-alone record is missing on Call of the Wild.
+units such as the arcane eye, mage's sword, spiritual ally and weapon and twilight knife (the trait appears in Call of the Wild's
+loaded graph only; which of these are its own blueprints is not established here). 7 are effect-only: the Movanic Devas and Erinyes
+devils (Siroket among them) carry a direct effect the survey lists as a flight grant, with no trait, flight cast or toggle; what that
+effect does in play is not established. No Flight-alone record is missing on Call of the Wild.
 
-Classification, limited to what the metadata supports: 118 `airborne-trait` (the feature, which in the base game grants conditional
-bonuses only and proves neither sustained flight nor height), 7 `conditional-magical`, 0 `unknown`. Every row's existence in play
+Classification, limited to what the metadata supports (Codex R1-F1): 118 `airborne-trait` (the feature in the final fact array, on
+both stacks or on Call of the Wild's graph only, recorded per stack; the base game's feature grants conditional bonuses and proves
+neither sustained flight nor height), 7 `effect-only`, 0 `unknown`. The CSV's `direct_abilities` counts every direct ability (not flight
+evidence); `flight_casts`, `flight_toggles` and `flight_effects` keep the survey's flight evidence by identity. Every row's existence in play
 and actual sustained flight are recorded as not established: the census reads metadata, not encounters. Levitation, visual-only
 wings, transformations, summon links beyond Sprint 15's spawn column, NPC and companion states and scripted encounters are not
 classified in this draft.
@@ -40,7 +44,7 @@ walks: the trait does not lift it).
 
 | Situation | Its turn | Moved | Attacks | Ended by itself |
 |---|---|---|---|---|
-| Both party members on the ground | approached the flyer A and attacked it (one hit); a second attack queued on the ally B | 7.0 m | 1 on A | yes (5.1 s) |
+| Both party members on the ground (9.0 m from A at the turn's start) | approached the flyer A and attacked it (one hit); a second attack queued on the ally B | 7.0 m | 1 on A | yes (5.1 s) |
 | A at 5 m on granted Wings, B on the ground | switched to B: two attacks, both hits; no attempt on A, no attack refused by Flight | 0.5 m | 2 on B | yes (4.4 s) |
 | Flight disabled (A landed) | kept attacking B | 0 m | 2 on B | yes (4.1 s) |
 
@@ -49,19 +53,27 @@ turn. The lead `CR14_Ankou` is not observed in this draft.
 
 ## I3 · shadow decisions (`Core/AerialShadow.cs`, game-free)
 
-A bounded planner, never wired into play: for one turn of a creature it enumerates attacking each opponent after the walk it needs,
-climbing or descending first when the creature flies (priced twice the height up, half down, as Flight prices a climb), an area
-attack, and ending the turn; it rejects illegal plans with the reason, scores the rest (in reach first, then the shorter move), refuses
-an area attack with an ally inside, and ends the turn when nothing is legal. `AerialShadowTests` replay s27-1's two measured situations
-and agree with the game's own AI:
+A bounded planner, never wired into play, judged by Flight's player rules (Codex R1-F9): an attack is legal when `AttackReach.Refusal`
+allows it for the engine's approach radius (the equipped weapon's range plus both corpulences) and the horizontal walk beyond that
+radius fits the turn's move; a hypothetical flyer may first change height, priced by Flight's own rates (`FlightRates.Ordinary`); plans
+score by the travel they need, last turn's opponent kept on a near tie (half a metre); area attacks are rejected because their
+geometry, range and allies in the volume are not verified (R1-F11); ending the turn is the finite fallback.
 
-| Situation (s27-1) | Chosen | Rejected |
-|---|---|---|
-| Both on the ground, the creature 7 m from A | attack A after a walk of about 6 m into reach (observed: 7.0 m, attacked A) | attack B (farther), end turn |
-| A at 5 m, B on the ground | attack B (observed: switched to B) | attack A: out of reach vertically (5 m) and it cannot fly |
-| Only A, at 5 m | end the turn (the finite fallback) | attack A: unreachable |
-| Hypothetical flying pilot 1.5 m from below A | climb and attack A (priced within its move) | from 9 m away: end the turn |
-| An area attack with an ally beside the target | — | both area plans: an ally inside |
+`AerialShadowTests` replay the **decision snapshots** s27-2 captured at each enemy turn's start (FA `142756Z`; CotW `142934Z` agrees
+to the millimetre) directly (R1-F8): the creature's corpulence 0.9, `ClawLarge1d6` range 0.6096 m (approach 2.01 m to a corpulence-0.5
+body), 3.048 m/s (9.144 m for one move).
+
+| Turn (snapshot) | Shadow | Game | Rejected by the shadow |
+|---|---|---|---|
+| Ground: A 9.00 m away on the ground | attack A after 6.99 m | attacked A after 7.06 m | B (7.11 m) |
+| High: A at 5.00 m, B 2.41 m away | attack B after 0.40 m | attacked B after 0.49 m | A: refused by the reach rule (5 m counts as 2.5 m; approach 2.01 m) |
+| Disabled: A and B both in reach | attack B (kept from last turn) | kept on B, 0 m | A (a tie broken by persistence) |
+| Only A at 5 m (illustrative) | end the turn | — | A: unreachable |
+| A hypothetical flyer below A | change height, priced by the Wings' rates | — | — |
+
+The disabled turn is the one genuine difference a plain nearest-first rule would show: both opponents are in reach, and the game stays
+on its previous target; the persistence factor is what reproduces it. A finer native difference: the game's walk ends a few
+centimetres past the shadow's (its path's own approach).
 
 ## Ranked plan for Sprint 28 (recommendation, not shipped)
 
@@ -76,6 +88,12 @@ and agree with the game's own AI:
    variant, which needs its own observation first; `CR14_Ankou` is a caster lead (prismatic spray) and needs the friendly-fire rule
    proven natively before any use.
 
+## Version (Codex R1-F12)
+
+The mission text says keep 0.1.5; the owner released 0.1.6 (#47) after the packet was written and the launch instruction preserves the
+existing version and defaults, so this draft keeps 0.1.6. No owner amendment through the controller exists; the conflict is recorded
+for the owner.
+
 ## Not delivered yet
 
 I1: in-play existence per encounter, the movement profile, attack geometry, rig, indoor limits, triggers, save behaviour, story
@@ -89,5 +107,6 @@ from stalls. I3: replaying a caster's cone, cover and check risk.
 |---|---|---|---|
 | s25-0 (reused) | `2d337de3` | `s13-spell-inventory`, FA and CotW | the creature surveys |
 | s27-1 | `cfa64724` | `s27-observe-open`, FA and CotW | every check passes, verdicts passed |
+| s27-2 | `99078e73` (checks bound, snapshots) | `s27-observe-open`, FA and CotW | every check passes, verdicts passed; the decision snapshots |
 
-Offline: `AerialShadowTests` (gate 955/7/119).
+Offline: `AerialShadowTests` (gate 956/7/119).

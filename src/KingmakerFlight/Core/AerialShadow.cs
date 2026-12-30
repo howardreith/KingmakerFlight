@@ -4,108 +4,103 @@ using System.Linq;
 
 namespace KingmakerFlight.Core
 {
-    /// <summary>One body in a replayed situation: where it stands (its feet), its radius, its side, whether it is airborne.</summary>
+    /// <summary>One body in a replayed situation: its feet, its corpulence, its side, whether Flight holds it airborne.</summary>
     public struct ShadowBody
     {
         public string Id;
         public float X, Y, Z;
-        public float Radius;
+        public float Corpulence;
         public bool Hostile;
         public bool Airborne;
     }
 
-    /// <summary>The acting creature's situation for one turn.</summary>
+    /// <summary>The acting creature's situation at its turn's start (a decision snapshot, or an explicitly hypothetical one).</summary>
     public sealed class ShadowSituation
     {
         public ShadowBody Actor;
-        /// <summary>Movement left this turn, in metres (one move action at the creature's speed).</summary>
+        /// <summary>Movement for this turn, in metres (one move action at the creature's measured speed).</summary>
         public float MoveMetres;
-        /// <summary>Its melee reach beyond its own radius, in metres.</summary>
-        public float Reach;
-        /// <summary>Whether it can fly (only then may it climb or descend).</summary>
-        public bool CanFly;
-        /// <summary>An area attack's radius around a target (0: none), for the friendly-fire rule.</summary>
-        public float AreaRadius;
+        /// <summary>The equipped attack's range (the weapon's AttackRange, before corpulences).</summary>
+        public float WeaponRange;
+        /// <summary>Whether this replay lets the actor fly. Only a hypothetical profile: no observed creature is held by Flight.</summary>
+        public bool HypotheticalFlyer;
+        /// <summary>The flight rates a hypothetical flyer's vertical change is priced at (Flight's own pricing).</summary>
+        public FlightRates Rates = FlightRates.Wings;
+        /// <summary>The opponent it attacked last turn (null: none): kept on a near tie, as the s27 replays show the game's AI does.</summary>
+        public string PreviousTarget;
         public List<ShadowBody> Others = new List<ShadowBody>();
     }
 
-    public enum ShadowAction { Attack, ClimbAndAttack, DescendAndAttack, AreaAttack, EndTurn }
+    public enum ShadowAction { Attack, ChangeHeightAndAttack, AreaAttack, EndTurn }
 
-    /// <summary>A plan, legal or rejected, with its score and the reasons for both.</summary>
+    /// <summary>A plan, legal or rejected, with its score, the travel it needs and the reasons for both.</summary>
     public sealed class ShadowPlan
     {
         public ShadowAction Action;
         public string Target;
         public bool Legal;
         public double Score;
-        public float Moved;
-        public float Vertical;
+        public float Travel;
+        public float PriceMetres;
+        public float ToHeight;
         public string Reason;
 
         public override string ToString() => Action + (Target == null ? "" : " " + Target) + (Legal ? " " + Score.ToString("0.00") : " rejected") + ": " + Reason;
     }
 
     /// <summary>
-    /// Sprint 27 (I3): shadow decisions, game-free and never wired into play. For one turn of a creature it enumerates a bounded set
-    /// of plans (attack each opponent after the walk it needs, climb or descend first when it flies, an area attack, end the turn),
-    /// rejects the illegal ones with the reason, scores the rest (closer and already in reach first; a vertical change costs twice its
-    /// height up, half down, as Flight's pricing does; an area attack is refused with an ally inside), and chooses the best, ending the
-    /// turn when nothing is legal (a finite fallback). It issues no order, rolls nothing and changes nothing.
+    /// Sprint 27 (I3): shadow decisions, game-free and never wired into play. For one turn it enumerates a bounded set of plans and
+    /// judges them by Flight's player rules (Codex S27 R1-F9): an attack is legal when <see cref="AttackReach.Refusal"/> allows it for
+    /// the engine's approach radius (the weapon's range plus both corpulences) and the horizontal walk beyond that radius fits the turn's
+    /// move; a hypothetical flyer may first change height, priced by Flight's own rates (<see cref="FlightRates.Ordinary"/>). Plans are
+    /// scored by the travel they need (the shorter first). Area attacks are rejected: their effect geometry is not verified (R1-F11).
+    /// Ending the turn is the finite fallback. It issues no order, rolls nothing and changes nothing.
     /// </summary>
     public static class AerialShadow
     {
+        /// <summary>The score kept for last turn's opponent: breaks a near tie (half a metre of travel), never a real difference.</summary>
+        public const double Persistence = 0.5;
+
         private static float Horizontal(ShadowBody a, ShadowBody b) => (float)Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 
-        public static List<ShadowPlan> Plans(ShadowSituation s)
+        public static List<ShadowPlan> Plans(ShadowSituation s, bool considerArea = false)
         {
             var plans = new List<ShadowPlan>();
             foreach (ShadowBody target in s.Others.Where(o => o.Hostile))
             {
-                float across = Math.Max(0f, Horizontal(s.Actor, target) - s.Actor.Radius - target.Radius - s.Reach);
+                float approach = s.WeaponRange + s.Actor.Corpulence + target.Corpulence;
                 float gap = Math.Abs(target.Y - s.Actor.Y);
-                float verticalReach = s.Reach + 1f; // a body's own height lets it strike that far up or down
-                float climb = Math.Max(0f, gap - verticalReach);
-                if (climb <= 0f)
+                bool involved = target.Airborne || s.Actor.Airborne || s.HypotheticalFlyer;
+                float travel = Math.Max(0f, Horizontal(s.Actor, target) - approach);
+                string refusal = AttackReach.Refusal(gap, approach, involved);
+                if (refusal == null)
                 {
-                    bool ok = across <= s.MoveMetres;
-                    plans.Add(new ShadowPlan
-                    {
-                        Action = ShadowAction.Attack, Target = target.Id, Legal = ok, Moved = across, Score = ok ? 10 - across : 0,
-                        Reason = ok ? (across > 0 ? "walks " + across.ToString("0.0") + " m into reach" : "already in reach") : "out of this turn's move",
-                    });
+                    bool ok = travel <= s.MoveMetres;
+                    double keep = target.Id == s.PreviousTarget ? Persistence : 0;
+                    plans.Add(new ShadowPlan { Action = ShadowAction.Attack, Target = target.Id, Legal = ok, Travel = travel, PriceMetres = travel, Score = ok ? 100 - travel + keep : 0,
+                        Reason = ok ? (travel > 0 ? "walks " + travel.ToString("0.00") + " m into reach" : "already in reach") : "out of this turn's move" });
+                    continue;
                 }
-                else if (!s.CanFly)
+                if (!s.HypotheticalFlyer)
                 {
-                    plans.Add(new ShadowPlan { Action = ShadowAction.Attack, Target = target.Id, Legal = false, Vertical = climb,
-                        Reason = "out of reach vertically (" + gap.ToString("0.0") + " m) and it cannot fly" });
+                    plans.Add(new ShadowPlan { Action = ShadowAction.Attack, Target = target.Id, Legal = false, Travel = travel, Reason = "refused by Flight's reach rule: " + refusal });
+                    continue;
                 }
-                else
-                {
-                    bool up = target.Y > s.Actor.Y;
-                    float cost = across + (up ? 2f * climb : climb / 2f);
-                    bool ok = cost <= s.MoveMetres;
-                    plans.Add(new ShadowPlan
-                    {
-                        Action = up ? ShadowAction.ClimbAndAttack : ShadowAction.DescendAndAttack, Target = target.Id, Legal = ok, Moved = across, Vertical = climb,
-                        Score = ok ? 10 - cost : 0, Reason = ok ? (up ? "climbs " : "descends ") + climb.ToString("0.0") + " m, priced " + cost.ToString("0.0") + " m" : "the vertical change costs more than this turn's move",
-                    });
-                }
+                // A hypothetical flyer: rise or sink until the height difference is in the engine's dead band, priced by Flight's rates.
+                float to = target.Y > s.Actor.Y ? target.Y - AttackReach.VerticalDeadBand : target.Y + AttackReach.VerticalDeadBand;
+                float price = s.Rates.Ordinary(travel, s.Actor.Y, to);
+                bool fits = price <= s.MoveMetres;
+                plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to,
+                    Score = fits ? 100 - price : 0, Reason = fits ? "changes height to " + to.ToString("0.00") + " m, priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });
             }
-            if (s.AreaRadius > 0f)
-            {
+            if (considerArea)
                 foreach (ShadowBody target in s.Others.Where(o => o.Hostile))
-                {
-                    bool friendly = s.Others.Any(o => !o.Hostile && Math.Sqrt(Math.Pow(o.X - target.X, 2) + Math.Pow(o.Y - target.Y, 2) + Math.Pow(o.Z - target.Z, 2)) <= s.AreaRadius + o.Radius);
-                    int caught = s.Others.Count(o => o.Hostile && Math.Sqrt(Math.Pow(o.X - target.X, 2) + Math.Pow(o.Y - target.Y, 2) + Math.Pow(o.Z - target.Z, 2)) <= s.AreaRadius + o.Radius);
-                    plans.Add(new ShadowPlan { Action = ShadowAction.AreaAttack, Target = target.Id, Legal = !friendly, Score = friendly ? 0 : 8 + caught,
-                        Reason = friendly ? "an ally inside the area" : caught + " opponent(s) inside the area" });
-                }
-            }
+                    plans.Add(new ShadowPlan { Action = ShadowAction.AreaAttack, Target = target.Id, Legal = false, Reason = "the effect's geometry, range and allies in its volume are not verified" });
             plans.Add(new ShadowPlan { Action = ShadowAction.EndTurn, Legal = true, Score = 0, Reason = "the finite fallback" });
             return plans;
         }
 
         /// <summary>The best legal plan; ties go to the earlier plan (the opponent order given), then to ending the turn.</summary>
-        public static ShadowPlan Choose(ShadowSituation s) => Plans(s).Where(p => p.Legal).OrderByDescending(p => p.Score).First();
+        public static ShadowPlan Choose(ShadowSituation s, bool considerArea = false) => Plans(s, considerArea).Where(p => p.Legal).OrderByDescending(p => p.Score).First();
     }
 }

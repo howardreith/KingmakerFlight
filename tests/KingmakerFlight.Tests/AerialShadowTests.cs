@@ -1,72 +1,83 @@
+using System;
 using System.Linq;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Tests
 {
     /// <summary>
-    /// Sprint 27 (I3): the shadow decisions replay s27-1's two measured situations (the Soul Eater: Medium, corpulence 0.9, two claws,
-    /// a walker) and agree with what the game's own AI chose; a third, hypothetical flying pilot shows the vertical and friendly-fire rules.
+    /// Sprint 27 (I3, Codex R1-F8): the shadow decisions replay the decision snapshots of s27-2 (FA run 20261230T142756Z; the CotW
+    /// run agrees to the millimetre) directly: each enemy turn's start, the creature (corpulence 0.9, ClawLarge1d6 of 0.6096 m range,
+    /// 3.048 m/s, so 9.144 m for one move), the flyer A and the ally B (corpulence 0.5). They compare the chosen target and the predicted
+    /// travel with what the game's own AI did. A separate, explicitly hypothetical flyer shows the priced height change.
     /// </summary>
     public static class AerialShadowTests
     {
-        private static ShadowSituation SoulEater(float flyerHeight)
+        private static ShadowSituation Snapshot(float[] e, float[] a, bool aAirborne, float[] b, string previous)
         {
-            // s27-1: the creature 7.0 m from the flyer A, the ally B 1.5 m beside A; 30 ft (9.144 m) of move; 1.5 m claws.
-            return new ShadowSituation
+            var s = new ShadowSituation
             {
-                Actor = new ShadowBody { Id = "SoulEater", X = 0, Y = 0, Z = 0, Radius = .9f, Hostile = false },
-                MoveMetres = 9.144f, Reach = 1.524f, CanFly = false,
-                Others =
-                {
-                    new ShadowBody { Id = "A", X = 9.0f, Y = flyerHeight, Z = 0, Radius = .5f, Hostile = true, Airborne = flyerHeight > 0 },
-                    new ShadowBody { Id = "B", X = 9.5f, Y = 0, Z = 1.5f, Radius = .5f, Hostile = true },
-                },
+                Actor = new ShadowBody { Id = "SoulEater", X = e[0], Y = e[1], Z = e[2], Corpulence = .9f },
+                MoveMetres = 3.048f * 3f, WeaponRange = .6096f, PreviousTarget = previous,
             };
+            s.Others.Add(new ShadowBody { Id = "A", X = a[0], Y = a[1], Z = a[2], Corpulence = .5f, Hostile = true, Airborne = aAirborne });
+            s.Others.Add(new ShadowBody { Id = "B", X = b[0], Y = b[1], Z = b[2], Corpulence = .5f, Hostile = true });
+            return s;
         }
 
-        public static void OnTheGroundItApproachesAndAttacksTheNearest()
+        private static readonly float[] B = { -12.176f, .834f, 1.614f };
+
+        public static void TheGroundTurnApproachesAndAttacksAAsObserved()
         {
-            ShadowPlan chosen = AerialShadow.Choose(SoulEater(0f));
-            Assert.True(chosen.Action == ShadowAction.Attack && chosen.Target == "A", "as observed: approaches and attacks A (" + chosen + ")");
-            Assert.True(chosen.Moved > 5f && chosen.Moved < 7.5f, "walks about the observed 7 m into reach");
+            // s27-2 ground: E (-10.676, 0.525, 10.614), A (-10.676, 0.853, 1.614) on the ground. Native: attacked A after moving 7.058 m.
+            ShadowPlan chosen = AerialShadow.Choose(Snapshot(new[] { -10.676f, .525f, 10.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null));
+            Assert.True(chosen.Action == ShadowAction.Attack && chosen.Target == "A", "attacks A (" + chosen + ")");
+            Assert.True(Math.Abs(chosen.Travel - 7.058f) < .15f, "predicted travel " + chosen.Travel.ToString("0.000") + " m against the observed 7.058 m");
         }
 
-        public static void WithTheFlyerAtFiveMetresItTurnsToTheGroundedAlly()
+        public static void TheHighTurnRefusesAByReachAndTakesBAsObserved()
         {
-            var plans = AerialShadow.Plans(SoulEater(5f));
-            ShadowPlan onA = plans.Single(p => p.Target == "A");
-            Assert.True(!onA.Legal && onA.Reason.Contains("cannot fly"), "A rejected: out of reach vertically, a walker (" + onA + ")");
-            ShadowPlan chosen = AerialShadow.Choose(SoulEater(5f));
-            Assert.True(chosen.Action == ShadowAction.Attack && chosen.Target == "B", "as observed: switches to B (" + chosen + ")");
+            // s27-2 high: E (-10.747, 0.844, 3.556), A at 5.000 m (feet 5.853), B on the ground. Native: switched to B, moved 0.485 m.
+            ShadowSituation s = Snapshot(new[] { -10.747f, .844f, 3.556f }, new[] { -10.676f, 5.853f, 1.614f }, true, B, "A");
+            ShadowPlan onA = AerialShadow.Plans(s).Single(p => p.Target == "A");
+            Assert.True(!onA.Legal && onA.Reason.Contains("reach rule"), "A refused by Flight's reach rule: 5 m counts as 2.5 m against a 2.01 m approach (" + onA + ")");
+            ShadowPlan chosen = AerialShadow.Choose(s);
+            Assert.True(chosen.Action == ShadowAction.Attack && chosen.Target == "B", "takes B (" + chosen + ")");
+            Assert.True(Math.Abs(chosen.Travel - .485f) < .15f, "predicted travel " + chosen.Travel.ToString("0.000") + " m against the observed 0.485 m");
         }
 
-        public static void NothingLegalEndsTheTurn()
+        public static void TheDisabledTurnKeepsBByPersistenceAsObserved()
         {
-            ShadowSituation s = SoulEater(5f);
+            // s27-2 absent (Flight disabled, A landed): E (-11.161, 0.838, 3.304); both A and B already in reach. Native: kept on B, 0 m.
+            ShadowSituation s = Snapshot(new[] { -11.161f, .838f, 3.304f }, new[] { -10.676f, .853f, 1.614f }, false, B, "B");
+            ShadowPlan chosen = AerialShadow.Choose(s);
+            Assert.True(chosen.Target == "B" && chosen.Travel == 0f, "both in reach: keeps last turn's B (" + chosen + ")");
+            s.PreviousTarget = null;
+            Assert.True(AerialShadow.Choose(s).Target == "A", "without persistence the tie would go to A: the factor is what reproduces the game here");
+        }
+
+        public static void AnUnreachableFlyerAloneEndsTheTurn()
+        {
+            ShadowSituation s = Snapshot(new[] { -10.747f, .844f, 3.556f }, new[] { -10.676f, 5.853f, 1.614f }, true, B, "A");
+            s.Others.RemoveAll(o => o.Id == "B");
+            Assert.True(AerialShadow.Choose(s).Action == ShadowAction.EndTurn, "only the flyer at 5 m: the finite fallback");
+        }
+
+        public static void AHypotheticalFlyerPaysFlightsPriceForTheHeight()
+        {
+            // Hypothetical (no observed creature is held by Flight): the high snapshot with a flying actor at the Wings' rates.
+            ShadowSituation s = Snapshot(new[] { -10.747f, .844f, 3.556f }, new[] { -10.676f, 5.853f, 1.614f }, true, B, "A");
+            s.HypotheticalFlyer = true;
             s.Others.RemoveAll(o => o.Id == "B");
             ShadowPlan chosen = AerialShadow.Choose(s);
-            Assert.True(chosen.Action == ShadowAction.EndTurn, "only an unreachable flyer: the finite fallback (" + chosen + ")");
+            float expected = FlightRates.Wings.Ordinary(chosen.Travel, .844f, 5.853f - AttackReach.VerticalDeadBand);
+            Assert.True(chosen.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(chosen.PriceMetres - expected) < 1e-4, "climbs, priced by Flight's rates (" + chosen + ")");
         }
 
-        public static void AFlyingPilotClimbsWhenItsMoveCoversThePrice()
+        public static void AreaAttacksAreRejectedUnverified()
         {
-            ShadowSituation s = SoulEater(5f);
-            s.CanFly = true;
-            s.Others.RemoveAll(o => o.Id == "B");
-            s.Actor.X = 7.5f;
-            ShadowPlan chosen = AerialShadow.Choose(s);
-            Assert.True(chosen.Action == ShadowAction.ClimbAndAttack && chosen.Target == "A", "climbs to the flyer (" + chosen + ")");
-            s.Actor.X = 0f;
-            Assert.True(AerialShadow.Choose(s).Action == ShadowAction.EndTurn, "too far to walk and climb this turn: ends the turn");
-        }
-
-        public static void AnAreaAttackIsRefusedWithAnAllyInside()
-        {
-            ShadowSituation s = SoulEater(0f);
-            s.AreaRadius = 3.048f;
-            s.Others.Add(new ShadowBody { Id = "Imp", X = 9.2f, Y = 0, Z = .5f, Radius = .3f, Hostile = false });
-            var area = AerialShadow.Plans(s).Where(p => p.Action == ShadowAction.AreaAttack).ToList();
-            Assert.True(area.Count == 2 && area.All(p => !p.Legal && p.Reason.Contains("ally")), "both area plans rejected: an ally inside");
+            ShadowSituation s = Snapshot(new[] { -10.676f, .525f, 10.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            var area = AerialShadow.Plans(s, considerArea: true).Where(p => p.Action == ShadowAction.AreaAttack).ToList();
+            Assert.True(area.Count == 2 && area.All(p => !p.Legal && p.Reason.Contains("not verified")), "every area plan rejected: geometry unverified");
         }
     }
 }
