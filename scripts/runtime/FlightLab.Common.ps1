@@ -3757,19 +3757,31 @@ function Get-OverlandProblems($Record, [bool] $Provider) {
         if (-not $Record.bar) { throw 'no Fly command' }
         $instance = Num $Record 'effectInstance'
         if ($instance -le 0 -or (Num $Record 'boundInstance') -ne $instance -or (Num $Record 'instanceAfterLanding') -ne $instance) { throw 'the flight was not carried by the cast effect' }
-        if (-not ([string]$Record.takeoff).Contains('TakeOff') -or -not ([string]$Record.land).Contains('Land')) { throw 'wrong command outcome' }
+        $t = ([string]$Record.takeoff).Split('|'); $l = ([string]$Record.land).Split('|')
+        if ($t.Count -lt 3 -or $t[1] -cne 'TakeOff' -or -not $t[2].StartsWith('taking off') -or $l.Count -lt 3 -or $l[1] -cne 'Land' -or -not $l[2].StartsWith('landing')) { throw 'wrong command outcome' }
+        if ([math]::Abs((Num $Record 'height') - 0.5) -gt .01 -or [math]::Abs((Num $Record 'elevation') - 0.5) -gt .05 -or [math]::Abs((Num $Record 'carrier') - 0.5) -gt .01 -or
+            [math]::Abs((Num $Record 'elevationAfterLanding')) -gt .05) { throw 'takeoff or landing not settled' }
         if ([math]::Abs((Num $Record 'speed') - 4.064) -gt .001 -or [math]::Abs((Num $Record 'nativeSpeed') - 4.064) -gt .01) { throw 'not 40 feet per move' }
         Flag $Record 'effectAfterLanding' $true
         Flag $Record 'knownWithOptionOff' $Provider; Flag $Record 'knownAfterReenable' $true
         if ((Num $Record 'sorcererLevel') -ne 11) { throw 'wrong Sorcerer level' }
         $armoured = Get-RawProperty $Record 'armoured'
-        if ($null -eq $armoured -or [math]::Abs((Num $armoured 'speed') - 3.048) -gt .001) { throw 'not 30 feet per move in armour' }
+        if ($null -eq $armoured -or [math]::Abs((Num $armoured 'speed') - 3.048) -gt .001 -or [math]::Abs((Num $armoured 'nativeSpeed') - 3.048) -gt .01) { throw 'not 30 feet per move in armour' }
         $dispel = Get-RawProperty $Record 'dispel'
         if ($null -eq $dispel) { throw 'missing dispel' }
         Flag $dispel 'landed' $true; Flag $dispel 'effectAfter' $false
         if ((Num $dispel 'hpChange') -ne 0) { throw 'injured by the dispelled descent' }
-        $attempts = @(Get-RawProperty $dispel 'attempts')
-        if ($attempts.Count -lt 1 -or $attempts[-1].success -ne $true -or $attempts[-1].descendingAfter -ne $true) { throw 'no successful dispel descent' }
+        # Codex S25 R2-F1: the attempts as one array (no nesting); every attempt before the last failed and held the flight.
+        $attempts = Get-RawProperty $dispel 'attempts'
+        if ($attempts -isnot [array]) { $attempts = @($attempts) }
+        if ($attempts.Count -lt 1 -or $attempts[$attempts.Count - 1].success -ne $true -or $attempts[$attempts.Count - 1].descendingAfter -ne $true) { throw 'no successful dispel descent' }
+        for ($i = 0; $i -lt $attempts.Count - 1; $i++) {
+            if ($attempts[$i].success -ne $false -or $attempts[$i].heldAfterFailure -ne $true) { throw 'an earlier dispel attempt did not fail and hold the flight' }
+        }
+        $expiry = Get-RawProperty $Record 'expiry'
+        if ($null -eq $expiry -or $expiry.result -cne 'Success' -or (Num $expiry 'usesAfter') -ne (Num $expiry 'usesBefore') - 1 -or
+            [math]::Abs((Num $expiry 'seconds') - 39600) -gt 30 -or $expiry.landed -ne $true -or $expiry.effectAfter -ne $false -or (Num $expiry 'hpChange') -ne 0 -or
+            -not ([string]$expiry.report).Contains('|Expired|')) { throw 'no spontaneous cast run out to a protected landing' }
     }
     catch { return @("Sprint 25 Overland: $($_.Exception.Message)") }
     return @()

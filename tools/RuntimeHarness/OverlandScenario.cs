@@ -33,6 +33,13 @@ namespace KingmakerFlight.RuntimeHarness
         private const string OwnOverlandBuff = "a92f759556bc4999a4443d72d3b5c31f";
         private const string ProviderOverland = "3433e2f772c647df9bf0ac09d0a483d9";
 
+        // Codex S25 R2 (R1-F5): a command outcome "name|decision|text" taken only when its decision is exactly the one asked for.
+        private static bool Outcome(JToken outcome, string decision, string text)
+        {
+            string[] parts = ((string)outcome ?? "").Split('|');
+            return parts.Length >= 3 && parts[1] == decision && parts[2].StartsWith(text, StringComparison.Ordinal);
+        }
+
         private IEnumerator OverlandCast(UnitEntityData a, UnitEntityData b)
         {
             var record = new JObject
@@ -147,17 +154,22 @@ namespace KingmakerFlight.RuntimeHarness
             record["speed"] = product.FlySpellSpeedOf(wizard);
             // Codex S25 R1-F5: the engine's own speed reading and the exact effect carrying the flight.
             record["nativeSpeed"] = wizard.CurrentSpeedMps;
+            record["elevation"] = Elevation(wizard);
+            record["carrier"] = wizard.FlyHeight;
             record["boundInstance"] = InstanceOfEffect(product.BoundSourceBuff(wizard) as Buff);
             record["barFlying"] = product.FlyCommandShown(wizard);
             Check("overland fly: the caster takes off on its own command at Overland Flight's 40 feet per move (4.064 m/s)",
-                ((string)record["takeoff"] ?? "").Contains("TakeOff") && product.OwnedAltitude(wizard).HasValue
+                Outcome(record["takeoff"], "TakeOff", "taking off") && Math.Abs(((float?)record["height"] ?? 0f) - .5f) < .01f
+                && Math.Abs(((float?)record["elevation"] ?? 0f) - .5f) < .05f && Math.Abs(((float?)record["carrier"] ?? 0f) - .5f) < .01f
                 && Math.Abs(((float?)record["speed"] ?? 0f) - 4.064f) < .001f && Math.Abs(((float?)record["nativeSpeed"] ?? 0f) - 4.064f) < .01f
                 && (long?)record["boundInstance"] == (long?)record["effectInstance"], record);
             record["land"] = product.ClickFlyCommand(wizard);
             yield return WaitFor("overland landing", 10, () => RecipientLanded(wizard));
             record["effectAfterLanding"] = Effect(wizard) != null;
             record["instanceAfterLanding"] = InstanceOfEffect(Effect(wizard));
-            Check("overland land: the caster lands on its own command and the spell goes on", ((string)record["land"] ?? "").Contains("Land")
+            record["elevationAfterLanding"] = Elevation(wizard);
+            Check("overland land: the caster lands on its own command and the spell goes on", Outcome(record["land"], "Land", "landing")
+                && Math.Abs(((float?)record["elevationAfterLanding"] ?? 1f)) < .05f
                 && RecipientLanded(wizard) && (bool)record["effectAfterLanding"] && (long?)record["instanceAfterLanding"] == (long?)record["effectInstance"], record);
 
             // The Sorcerer's access: a Sorcerer 10 learns it at the fifth level through the level-up selection.
@@ -192,9 +204,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitFor("armoured takeoff", 8, () => product.OwnedAltitude(wizard).HasValue && !wizard.View.MovementAgent.IsReallyMoving);
             yield return Seconds(1f);
             armoured["speed"] = product.FlySpellSpeedOf(wizard);
+            armoured["nativeSpeed"] = wizard.CurrentSpeedMps;
             Check("overland armour: in medium armour the caster flies at Overland Flight's 30 feet per move (3.048 m/s)",
-                armoured["mediumArmour"]?["armour"]?.Type == JTokenType.String && product.OwnedAltitude(wizard).HasValue
-                && Math.Abs(((float?)armoured["speed"] ?? 0f) - 3.048f) < .001f, armoured);
+                armoured["mediumArmour"]?["armour"]?.Type == JTokenType.String && product.OwnedAltitude(wizard).HasValue && Outcome(armoured["takeoff"], "TakeOff", "taking off")
+                && Math.Abs(((float?)armoured["speed"] ?? 0f) - 3.048f) < .001f && Math.Abs(((float?)armoured["nativeSpeed"] ?? 0f) - 3.048f) < .01f, armoured);
 
             // A dispel at 3 m: the protected descent lands the caster without injury and the effect is gone.
             var dispel = new JObject();
@@ -230,6 +243,7 @@ namespace KingmakerFlight.RuntimeHarness
                     for (float w = 0; w < 20f && !cast2.IsFinished; w += .1f) yield return Seconds(.1f);
                     yield return Seconds(.6f);
                     expiry["result"] = cast2.Result.ToString();
+                    expiry["usesAfter"] = sorcBook.GetAvailableForCastSpellCount(spontaneous);
                 }
                 Buff own = Effect(sorcerer);
                 expiry["seconds"] = own?.TimeLeft.TotalSeconds;
@@ -252,8 +266,9 @@ namespace KingmakerFlight.RuntimeHarness
                 expiry["report"] = product.FlyDescentLast;
             }
             Check("overland expiry: the Sorcerer's own cast (ten hours at level 11), run out at 3 m, lands it by the protected descent, uninjured, the effect gone",
-                (string)expiry["result"] == "Success" && Math.Abs(((double?)expiry["seconds"] ?? 0) - 11 * 3600) < 30 && (int?)expiry["casterLevel"] == 11
-                && ((string)expiry["takeoff"] ?? "").Contains("TakeOff") && Math.Abs(((float?)expiry["heightBefore"] ?? 0f) - 3f) < .02f
+                (string)expiry["result"] == "Success" && (int?)expiry["usesAfter"] == (int?)expiry["usesBefore"] - 1
+                && Math.Abs(((double?)expiry["seconds"] ?? 0) - 11 * 3600) < 30 && (int?)expiry["casterLevel"] == 11
+                && Outcome(expiry["takeoff"], "TakeOff", "taking off") && Math.Abs(((float?)expiry["heightBefore"] ?? 0f) - 3f) < .02f
                 && (bool?)expiry["shortened"] == true && (bool?)expiry["landed"] == true && (bool?)expiry["effectAfter"] == false
                 && (int?)expiry["hpChange"] == 0 && ((string)expiry["report"] ?? "").Contains("Expired"), expiry);
             evidence.WriteJson("overland25", record);

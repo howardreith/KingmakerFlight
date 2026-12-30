@@ -263,6 +263,12 @@ namespace KingmakerFlight.RuntimeHarness
                     json["overlandChoices"] = new JArray(selection.SpellList.GetSpells(5)
                         .Where(x => x != null && (x.AssetGuid == OwnOverland || x.AssetGuid == ProviderOverland)).Select(x => x.AssetGuid));
                 json["level3Choices"] = selection == null || level < 0 ? 0 : selection.SpellList.GetSpells(3).Count();
+                // Sprint 25 (Codex R1-F6): the fifth-level choices still open (a legal choice remains when Flight's spell is withdrawn).
+                if (selection != null && selection.LevelCount.Length > 5)
+                {
+                    json["level5Choices"] = selection.SpellList.GetSpells(5).Count();
+                    json["fifthLevelRow"] = selection.LevelCount[5]?.SpellSelections?.Any(x => x == null) == true;
+                }
                 if (challenge != null)
                 {
                     if (level == 3 && index >= 0) challenge(controller, selection, index, json);
