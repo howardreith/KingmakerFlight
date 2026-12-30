@@ -662,6 +662,13 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s19-practice")
+            {
+                // FINAL K3: the owner's guarded combat practice on Sprint 19's fight (setup and timer only).
+                yield return WithSourceWatch(CombatPractice(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s19-next")
             {
                 yield return WithSourceWatch(CombatNextOrders(flyer, ally), flyer, ally);

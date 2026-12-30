@@ -6830,6 +6830,13 @@ $script:RequiredChecks = @{
         'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
         'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
     }
+    # FINAL K3: the owner's guarded combat practice on Sprint 19's fight (setup, a five-minute timer and a calm end; no input judged).
+    's19-practice-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat site:' = 1; 'practice setup:' = 1; 'practice combat:' = 2
+    }
     # Sprint 28 (J1, harness-confined): a lab pilot's one height step from the shadow plan, with its own-AI controls.
     's28-pilot-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
