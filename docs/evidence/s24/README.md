@@ -76,7 +76,26 @@ corrections), each a fresh guarded process with the writer's run passed to the r
 | `s15-mass-one-write` (reads the original P again): A dispelled lands safely while B stays at 3.5 m, saved once (S) | `075823Z` passes, verdict passed | `080634Z` passes, verdict passed |
 | `s15-mass-one-read` (reads S): A grounded without the effect; B with its original cast, height, binding and controls moves, lands and walks | `075908Z` passes, verdict passed | `080739Z` passes, verdict passed |
 
-Each reader also passes "only the load counter changed" and "bounded operations". The first attempt (s24-9, before round 1's
+Each reader also passes "only the load counter changed" and "bounded operations". The transfer receipts (Codex R1-F1) are in
+[`records/chain/`](records/chain/): per run, the guard's writer reference, transfer digest, fixture and binary identities, the saved
+per-recipient observations (unit, carrier, the Mass Fly effect instance and binding, caster, ability, buff, level, end clock,
+book), restoration and release, and the harness's trial record (the writer, first and companion observations, the cast's spent
+preparation, the selective dispel's attempts and result, the surviving binding, each move, landing and walk). Summary (a reader's
+columns are the writer's save as the guard transferred it; the writers' own observations are in their records):
+
+| Stack | Run | Step | Writer | Transfer | First recipient (A) in the save | Second recipient (B) in the save | Verdict |
+|---|---|---|---|---|---|---|---|
+| FA | `20261230T075611Z` | pair-write | `-` | `-` | - | - | passed |
+| FA | `20261230T075735Z` | pair-read | `20261230T075611Z` | `38fbdd111b31` | 6d7ff5bd… 1.50 m, effect #1 bound #1, caster 40561636…, end 510517900000 | 96903126… 3.50 m, effect #2 bound #2, caster 40561636…, end 510517900000 | passed |
+| FA | `20261230T075823Z` | one-write | `20261230T075611Z` | `38fbdd111b31` | 6d7ff5bd… 1.50 m, effect #1 bound #1, caster 40561636…, end 510517900000 | 96903126… 3.50 m, effect #2 bound #2, caster 40561636…, end 510517900000 | passed |
+| FA | `20261230T075908Z` | one-read | `20261230T075823Z` | `56749259c5e6` | 6d7ff5bd… 0.00 m, effect #0 bound #0, caster -…, end None | 96903126… 3.50 m, effect #2 bound #2, caster 40561636…, end 510517900000 | passed |
+| CotW | `20261230T080341Z` | pair-write | `-` | `-` | - | - | passed |
+| CotW | `20261230T080526Z` | pair-read | `20261230T080341Z` | `ecb81cea554a` | 6d7ff5bd… 1.50 m, effect #1 bound #1, caster ea3d8ca5…, end 510518560000 | 96903126… 3.50 m, effect #2 bound #2, caster ea3d8ca5…, end 510518560000 | passed |
+| CotW | `20261230T080634Z` | one-write | `20261230T080341Z` | `ecb81cea554a` | 6d7ff5bd… 1.50 m, effect #1 bound #1, caster ea3d8ca5…, end 510518560000 | 96903126… 3.50 m, effect #2 bound #2, caster ea3d8ca5…, end 510518560000 | passed |
+| CotW | `20261230T080739Z` | one-read | `20261230T080634Z` | `eb84392f34b6` | 6d7ff5bd… 0.00 m, effect #0 bound #0, caster -…, end None | 96903126… 3.50 m, effect #2 bound #2, caster ea3d8ca5…, end 510518560000 | passed |
+
+Both consumers of the pair save read the same transfer (FA `38fbdd111b31`, CotW `ecb81cea554a`); the survivor save holds A grounded
+without the effect and B with its original effect (#2), caster and end clock. The first attempt (s24-9, before round 1's
 correction) had the pair writers pass on both stacks and the readers time out on the old landed predicate (Codex R1-F1).
 
 ## Controls (round 1)
