@@ -72,6 +72,24 @@ s26-2 (`082aa2e3`; FA `124528Z`, CotW `124846Z`) passes every check with verdict
 strengthened verdict (the S15 prerequisites, the application, dust and blindness by save, the shape for judged bodies): the same
 membership as s26-1; in the raised case the grounded B is now judged by its space under the mid-air centre and stays inside.
 
+## Round 2 corrections (Codex)
+
+| Finding | Correction |
+|---|---|
+| R2-F1 | The guard filters only while Flight is active; the mid-air branch also needs a flyer Flight holds. |
+| R1-F2 | A centre counts as in mid-air more than 0.25 m above the floor below it (the s26 floor centres sit 0.00-0.02 m above it, the raised one 3.50 m), so a low flyer's point is judged too; the harness and the verifier use the same threshold. |
+| R1-F4 | A failed installation is always recorded (removal uncertain, retried on unload), even when its rollback throws. |
+| R1-F5 | The verifier binds each case's centre and the flyer's height (beside A on the floor, under A on the floor, at A's feet), rejects any save, effect or blindness on an excluded body and reconciles the buff events with the recipients and their saves; replay negatives for each; the real s26-1, s26-2 and s26-3 records replay clean. |
+
+s26-3 (`0f99c7dc`; FA `131826Z`, CotW `132141Z`) passes every check with verdicts passed and the same membership.
+
+## Status (parked for the owner)
+
+After two review rounds the round 1 and 2 defects are corrected (the round 2 corrections not yet reviewed); R1-F6 is accepted. What
+remains is H1-H3 scope not delivered in this draft: the height gesture and visible slices (R1-F1), obstruction and cross-floor cases
+(R1-F3), the remaining Glitterdust and blindness lifecycle (R1-F7), combat targeting, interruption and economy (R1-F8), the hazard, ray
+or touch and unrelated area controls (R1-F9), and the owner's confirmation of the version (R1-F10).
+
 ## Not delivered yet
 
 The aiming slices and a height gesture in the targeting context (H2), body sizes other than Medium, walls, a sealed floor, an
@@ -86,3 +104,4 @@ control (H3), and the annotated clip.
 | s26-0 | `5633b00b` (S25 head) | `s15-dust-open`, FA and CotW | passes on both stacks (the before table) |
 | s26-1 | `17bce6e6` | `s26-dust-open`, `s16-realtime-open`, FA and CotW | every run passes, verdicts passed (the after table) |
 | s26-2 | `082aa2e3` (round 1 corrections) | `s26-dust-open`, FA and CotW | every check passes, verdicts passed |
+| s26-3 | `0f99c7dc` (round 2 corrections) | `s26-dust-open`, FA and CotW | every check passes, verdicts passed |
