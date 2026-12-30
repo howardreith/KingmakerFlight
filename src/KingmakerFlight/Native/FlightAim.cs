@@ -37,7 +37,7 @@ namespace KingmakerFlight.Native
         // Sprint 21 (C3): the predicated InterruptAll(Func<UnitCommand, bool>) has its own prefix, which sees the predicate.
         private static readonly MethodInfo interruptPredicatePrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPredicatePrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo interruptPredicatePostfix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPredicatePostfix), BindingFlags.NonPublic | BindingFlags.Static);
-        private static MethodInfo playerStop;
+        private static MethodInfo playerStop, controlLock;
         private static readonly MethodInfo groundClickPostfix = typeof(FlightAim).GetMethod(nameof(GroundClickPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo edgeScrollPostfix = typeof(FlightAim).GetMethod(nameof(EdgeScrollPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
@@ -109,12 +109,19 @@ namespace KingmakerFlight.Native
                     if (playerStop != null) harmony.Patch(playerStop, new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(PlayerStopPrefix), BindingFlags.NonPublic | BindingFlags.Static)),
                         new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(PlayerStopPostfix), BindingFlags.NonPublic | BindingFlags.Static)), null);
                     Main.Log("Flight aim: the player's Stop " + (playerStop != null ? "observed" : "not observed: SelectionManagerBase.Stop was not found"));
+                    controlLock = typeof(Kingmaker.AreaLogic.Cutscenes.Commands.CommandLockControls).GetMethod("OnRun", any);
+                    if (controlLock != null) harmony.Patch(controlLock, new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(ControlLockPrefix), BindingFlags.NonPublic | BindingFlags.Static)),
+                        new HarmonyMethod(typeof(FlightAim).GetMethod(nameof(ControlLockPostfix), BindingFlags.NonPublic | BindingFlags.Static)), null);
+                    Main.Log("Flight aim: cutscene control locks " + (controlLock != null ? "observed" : "not observed: CommandLockControls.OnRun was not found"));
                 }
                 catch (Exception exception)
                 {
-                    Main.Log("Flight aim: the player's Stop could not be observed: " + exception.Message);
-                    playerStop = null;
+                    Main.Log("Flight aim: the player's Stop or control locks could not be observed: " + exception.Message);
                 }
+                // Codex R3-F1: the empty-interruption rule applies only with both observers verified installed.
+                interruptObserversReady = playerStop != null && controlLock != null && Owned(playerStop) && OwnedPostfix(playerStop)
+                    && Owned(controlLock) && OwnedPostfix(controlLock) && commandInterrupts.Where(Predicated).All(OwnedPostfix);
+                Main.Log("Flight aim: empty interruptions " + (interruptObserversReady ? "told apart" : "handled as interruptions (an observer is missing)"));
                 // Optional, and on its own: a failure here leaves the aim as it was before this hook existed.
                 try
                 {
@@ -194,7 +201,8 @@ namespace KingmakerFlight.Native
         // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
         internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (groundClick != null && OwnedPostfix(groundClick)) || (edgeScroll != null && OwnedPostfix(edgeScroll))
             || (exitCanStart != null && OwnedPostfix(exitCanStart)) || (teleportDeliver != null && Owned(teleportDeliver)) || (teleportClick != null && Owned(teleportClick))
-            || commandInterrupts.Any(m => Predicated(m) && OwnedPostfix(m)) || (playerStop != null && (Owned(playerStop) || OwnedPostfix(playerStop))));
+            || commandInterrupts.Any(m => Predicated(m) && OwnedPostfix(m)) || (playerStop != null && (Owned(playerStop) || OwnedPostfix(playerStop)))
+            || (controlLock != null && (Owned(controlLock) || OwnedPostfix(controlLock))));
 
         private static MethodInfo teleportDeliver, teleportClick;
 
@@ -217,10 +225,16 @@ namespace KingmakerFlight.Native
                 try { harmony.Unpatch(hook.Key, HarmonyPatchType.Postfix, harmony.Id); }
                 catch (Exception exception) { Main.Log("Flight aim: the interruption observer could not be removed: " + exception.Message); }
             }
+            interruptObserversReady = false;
             if (playerStop != null)
             {
                 try { harmony.Unpatch(playerStop, HarmonyPatchType.All, harmony.Id); }
                 catch (Exception exception) { Main.Log("Flight aim: the player's Stop observer could not be removed: " + exception.Message); }
+            }
+            if (controlLock != null)
+            {
+                try { harmony.Unpatch(controlLock, HarmonyPatchType.All, harmony.Id); }
+                catch (Exception exception) { Main.Log("Flight aim: the control lock observer could not be removed: " + exception.Message); }
             }
 
             if (exitCanStart != null)
@@ -517,6 +531,24 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        // Codex R3-F2 (S21): whether this list carries any pending Flight work the ordinary interruption handling would end or
+        // invalidate: a height order, leg or course; a click awaiting its route or a preview; the order marker; the pad aim; a
+        // formation slot; a tracked native walk; a Wings takeoff not yet submitted.
+        private static bool FlightWorkOnList(UnitCommands commands)
+        {
+            if (commands == null) return false;
+            if (FlightWorkOn(commands) != null || WingsActionBar.PendingOn(commands)) return true;
+            AimState waiting = aim;
+            if (waiting != null && IsOwnList(waiting.Unit, commands)) return true;
+            OrderMarker marker = orderMarker;
+            if (marker != null && IsOwnList(marker.Unit, commands)) return true;
+            if (OffFloor && IsOwnList(padUnit, commands)) return true;
+            NativeWalk walk = walks.Tracked;
+            if (walk != null && ReferenceEquals(walk.Commands, commands)) return true;
+            foreach (var slot in slots.Values) if (IsOwnList(slot.Unit, commands)) return true;
+            return false;
+        }
+
         // Sprint 21 (C3): a predicated interruption (the game's Stop, an inactive brain's tick, a cutscene's lock, polymorph) ends
         // Flight's order as any interruption does, unless it matched none of the character's commands and its predicate would not
         // stop a player's unstarted move: an inactive brain's tick (cmd => cmd.AiAction != null) with no AI command on the
@@ -532,7 +564,9 @@ namespace KingmakerFlight.Native
             __state = null;
             try
             {
-                if (__instance == null) return;
+                // Codex R3: only while Flight is active, its observers installed, and this list carries Flight work; every other
+                // list takes the ordinary handling in the postfix, unobserved.
+                if (__instance == null || !FlightApi.Active || !interruptObserversReady || !FlightWorkOnList(__instance)) return;
                 __state = new List<UnitCommand>();
                 foreach (UnitCommand c in __instance.Raw) if (c != null && !c.IsFinished) __state.Add(c);
                 foreach (UnitCommand c in __instance.Queue) if (c != null && !c.IsFinished) __state.Add(c);
@@ -548,7 +582,7 @@ namespace KingmakerFlight.Native
                 if (__instance != null && __state != null)
                 {
                     int removed = __state.Count(c => c.IsFinished || (!__instance.Raw.Contains(c) && !__instance.Queue.Contains(c)));
-                    handle = InterruptRule.EndsFlightOrder(true, removed, playerStops > 0);
+                    handle = InterruptRule.EndsFlightOrder(true, removed, playerStops > 0 || controlLocks > 0);
                     if (!handle)
                     {
                         EmptyInterruptsIgnored++;
@@ -567,6 +601,15 @@ namespace KingmakerFlight.Native
         private static int playerStops;
         private static void PlayerStopPrefix() => playerStops++;
         private static void PlayerStopPostfix() => playerStops = Math.Max(0, playerStops - 1);
+
+        // Codex R3-F1: a cutscene's control lock (CommandLockControls.OnRun, c => !c.Cutscene) is under way: genuine control
+        // loss, an interruption even on an empty list.
+        private static int controlLocks;
+        private static void ControlLockPrefix() => controlLocks++;
+        private static void ControlLockPostfix() => controlLocks = Math.Max(0, controlLocks - 1);
+
+        // Both observers installed; without either, every predicated interruption is handled as before Sprint 21 (the safe side).
+        private static bool interruptObserversReady;
 
         // An interruption of a unit's commands (the game's Stop and Hold among them).
         private static void CommandInterruptPrefix(UnitCommands __instance)
