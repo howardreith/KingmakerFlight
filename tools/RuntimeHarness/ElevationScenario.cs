@@ -593,6 +593,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s28-pilot")
+            {
+                yield return WithSourceWatch(EnemyPilot(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s27-observe")
             {
                 yield return WithSourceWatch(CreatureObserve(flyer, ally), flyer, ally);

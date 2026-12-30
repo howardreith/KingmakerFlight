@@ -379,7 +379,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         // One round of the enemies' turns under their own AI: the party's turns are ended, each enemy turn is watched until the
         // engine ends it (25 s, the harness ends it only after that and records it), with its commands, its attacks and on whom.
-        private IEnumerator EnemyRound(UnitEntityData a, UnitEntityData b, UnitEntityData[] enemies, AttackRollLog attacks, JArray rows, Action<TurnController> found)
+        private IEnumerator EnemyRound(UnitEntityData a, UnitEntityData b, UnitEntityData[] enemies, AttackRollLog attacks, JArray rows, Action<TurnController> found,
+            Func<UnitEntityData, JObject, JObject> pilot = null)
         {
             var pending = new HashSet<UnitEntityData>(enemies.Where(e => e != null && !e.Descriptor.State.IsDead));
             // r2-2 (20261229T072731Z): one enemy acted per round and the ally's turn never came; every turn passed is recorded.
@@ -409,8 +410,16 @@ namespace KingmakerFlight.RuntimeHarness
                     ["bId"] = b.UniqueId, ["bFeet"] = new JArray(b.Position.x, b.Position.y, b.Position.z), ["bCorpulence"] = b.View?.Corpulence, ["bAirborne"] = product.OwnedAltitude(b).HasValue,
                     ["weapon"] = limb?.Blueprint?.name, ["weaponRange"] = limb?.AttackRange.Meters, ["speedMps"] = enemy.CurrentSpeedMps, ["flightActive"] = product.Active,
                     ["aCarrier"] = a.FlyHeight, ["bCarrier"] = b.FlyHeight, ["enemyBrain"] = enemy.IsBrainActive,
+                    ["enemyAirborne"] = product.OwnedAltitude(enemy).HasValue, ["enemyCarrier"] = enemy.FlyHeight,
                 };
+                row["enemyHeight"] = product.OwnedAltitude(enemy);
                 rows.Add(row);
+                // Sprint 28 (harness only): the lab pilot's one step at the turn's start, with the commands the AI had already issued.
+                if (pilot != null)
+                {
+                    row["commandsBeforePilot"] = new JArray(enemy.Commands.Raw.Where(c => c != null).Select(c => (object)(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"))).ToArray());
+                    row["pilot"] = pilot(enemy, row);
+                }
                 int before = attacks.Rows.Count;
                 var commands = new JArray();
                 var seen = new HashSet<int>();
@@ -432,6 +441,8 @@ namespace KingmakerFlight.RuntimeHarness
                 row["attackRolls"] = new JArray(attacks.Rows.Skip(before).Cast<object>().ToArray());
                 row["moved"] = HorizontalDistance(start, enemy.Position);
                 row["endFeet"] = new JArray(enemy.Position.x, enemy.Position.y, enemy.Position.z);
+                row["enemyHeightEnd"] = product.OwnedAltitude(enemy);
+                row["enemyCarrierEnd"] = enemy.FlyHeight;
                 row["refusalsOfThisEnemy"] = product.AttackRefusalLog.Count(r => r.StartsWith(enemy.UniqueId + "|"));
                 if (!ended) { yield return EndTurn(current); row["harnessEnded"] = true; }
             }
