@@ -108,5 +108,6 @@ from stalls. I3: replaying a caster's cone, cover and check risk.
 | s25-0 (reused) | `2d337de3` | `s13-spell-inventory`, FA and CotW | the creature surveys |
 | s27-1 | `cfa64724` | `s27-observe-open`, FA and CotW | every check passes, verdicts passed |
 | s27-2 | `99078e73` (checks bound, snapshots) | `s27-observe-open`, FA and CotW | every check passes, verdicts passed; the decision snapshots |
+| s27-3 | `9becd972` (phases bound to both participants, the creature's AI and the native carrier height) | `s27-observe-open`, FA and CotW | every check passes, verdicts passed; carrier heights 0 / 5.000 / 0 for A, 0 for B |
 
 Offline: `AerialShadowTests` (gate 956/7/119).

@@ -49,3 +49,27 @@ Preflight, Call of the Wild:
     WhatIf PASS
 
 Provider in `20261230T142934Z-s27-observe-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s27-3
+
+Gate (`9becd97`): RESULT total=956 passed=956 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=119 passed=119 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 9becd97223e201a609980d68c9f07e7463d7431b 8e32008839699009b828cbe5da2c48fd7e15eda107fa15f46a6fbbd17aaa07a8
+    Package PASS product=e38e8053f66ccbaf38835930cd01a14744121e3c50970f0e2cfda50186693f69 harness=322225b07e8ba65fcdbb4e37b3238f172997862b77c65eb9e244e1e04ea836e7 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T142934Z-s27-observe-open unchanged saves since run 20261230T142934Z-s27-observe-open=True
+    Protected continuity PASS. WhatIf s27-observe-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 9becd97223e201a609980d68c9f07e7463d7431b 8e32008839699009b828cbe5da2c48fd7e15eda107fa15f46a6fbbd17aaa07a8
+    Package PASS product=e38e8053f66ccbaf38835930cd01a14744121e3c50970f0e2cfda50186693f69 harness=322225b07e8ba65fcdbb4e37b3238f172997862b77c65eb9e244e1e04ea836e7 manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T142934Z-s27-observe-open unchanged saves since run 20261230T142934Z-s27-observe-open=True
+    Protected continuity PASS. WhatIf s27-observe-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T150558Z-s27-observe-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
