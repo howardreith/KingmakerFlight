@@ -2,33 +2,38 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using KingmakerFlight.Core;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
+using UnityEngine;
 
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// Sprint 28 (J1, harness-confined), `s28-pilot-open`. No creature is held by Flight in play (S27's census and observation), so the
     /// pilot exists only in this disposable harness: nothing in the product gives any unit an AI controller. The S27 lead, a Soul Eater on
-    /// its own AI, is given the Wings in the lab and lifted to 6 m by Flight before combat; both party members stay on the ground, beyond
-    /// its reach by Flight's rule (6 m counts 3 m against a 2.01 m approach). Three of its turns are recorded:
-    /// control (the pilot off: its own AI alone at 6 m); pilot (at its turn's start the harness replays the live snapshot through the
-    /// game-free AerialShadow and carries out the chosen height change through Flight's own TrySetAltitude, charged to its turn; the
-    /// attack, if any, is still the creature's own AI); and Flight disabled (it lands; its own AI). The checks record what each turn did;
-    /// the pilot's plan, its execution and the outcome are measured, not prescribed.
+    /// its own AI, spawned 9 m from the party (where it does not notice it), is given the Wings in the lab and lifted to 6 m by Flight
+    /// before combat; the party (on the ground) then walks 3 m closer. Three of its turns are recorded: control (the pilot off: its own AI
+    /// alone at 6 m); pilot (once its turn is Preparing or Acting the harness checks its eligibility, takes a fresh snapshot with its
+    /// remaining movement and standard action, replays it through the game-free AerialShadow and carries out the chosen height change with
+    /// the player's own height key, one 1 m step at a time, each timed and charged by Flight; the attack, if any, is still the creature's own
+    /// AI's); and Flight disabled (it lands; its own AI). The checks record what each turn did; the AI's choices are measured, not prescribed.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
         private const float PilotStartAltitude = 6f;
+        private const string PilotWingsBuff = "BuffWingsDraconicRed";
+        private const float PilotStep1m = 1f;
 
         private IEnumerator EnemyPilot(UnitEntityData a, UnitEntityData b)
         {
-            var record = new JObject { ["input"] = "the creature's own AI; in the pilot turn only, one height change from the shadow plan through Flight; the party's turns ended by the harness", ["lead"] = ObservedLead };
+            var record = new JObject { ["input"] = "the creature's own AI; in the pilot turn only, the shadow plan's height change through the player's height key, 1 m steps; the party's turns ended by the harness", ["lead"] = ObservedLead };
             stages.Add(new JObject { ["label"] = "pilot28", ["record"] = record });
             UnitEntityData creature = null;
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("pilot28", () => { product.SetEnabled(true); if (creature != null && product.OwnedAltitude(creature).HasValue) product.Land(creature); LandIfHeld(a, b); }));
+            // The activation change is recorded (activationChange) and restored and verified at teardown; only the landing is cleaned here.
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("pilot28", () => { if (creature != null && product.Active && product.OwnedAltitude(creature).HasValue) product.Land(creature); LandIfHeld(a, b); }));
             EnableTurnBased();
             // Spawned 9 m away, where it does not notice the party (s28-4: spawned at 6 m it started combat before the lab takeoff, which
             // Flight then refused outside its turn); the party walks 3 m closer after the takeoff (from 9 m the walk and the descent
@@ -44,6 +49,14 @@ namespace KingmakerFlight.RuntimeHarness
             record["takeoff"] = product.TryTakeOff(creature, PilotStartAltitude);
             for (float w = 0f; w < 8f && Math.Abs((product.OwnedAltitude(creature) ?? 0f) - PilotStartAltitude) > .02f; w += .1f) yield return Seconds(.1f);
             record["creatureHeight"] = product.OwnedAltitude(creature);
+            // Its flight's own source (s28-1: the party's source watch does not follow it): the granted Wings ability and the bound buff.
+            var bound = product.BoundSourceBuff(creature) as Kingmaker.UnitLogic.Buffs.Buff;
+            record["creatureSource"] = new JObject
+            {
+                ["grantedAbility"] = wings?.Blueprint?.AssetGuid, ["bound"] = bound?.Blueprint?.name, ["ownedByCreature"] = bound?.Owner?.Unit == creature,
+                ["active"] = bound != null && product.ActiveSourceBuffs(creature).Any(x => ReferenceEquals(x, bound)),
+                ["sourced"] = product.SourcedFlightOf(creature) != null, ["allowUnsourcedFlight"] = product.AllowUnsourcedFlight,
+            };
             if (!creature.IsInCombat)
             {
                 var toward = creature.Position - a.Position;
@@ -54,13 +67,6 @@ namespace KingmakerFlight.RuntimeHarness
                 for (float w = 0f; w < 5f && !creature.IsInCombat && (a.Commands.HasUnfinished() || b.Commands.HasUnfinished()); w += .1f) yield return Seconds(.1f);
             }
             record["separationAtCombat"] = HorizontalDistance(creature.Position, a.Position);
-            // Its flight's own source (s28-1: the party's source watch does not follow it): the bound Wings buff, active, owned by it.
-            var bound = product.BoundSourceBuff(creature) as Kingmaker.UnitLogic.Buffs.Buff;
-            record["creatureSource"] = new JObject
-            {
-                ["bound"] = bound?.Blueprint?.name, ["ownedByCreature"] = bound?.Owner?.Unit == creature, ["active"] = bound != null && product.ActiveSourceBuffs(creature).Any(x => ReferenceEquals(x, bound)),
-                ["sourced"] = product.SourcedFlightOf(creature) != null, ["allowUnsourcedFlight"] = product.AllowUnsourcedFlight,
-            };
             StartCombat(creature, a);
             var wait = new JArray();
             record["combat"] = wait;
@@ -71,14 +77,15 @@ namespace KingmakerFlight.RuntimeHarness
             record["creature"] = new JObject
             {
                 ["name"] = creature.CharacterName, ["blueprint"] = creature.Blueprint.name, ["corpulence"] = creature.View?.Corpulence, ["brain"] = creature.IsBrainActive,
-                ["inParty"] = Kingmaker.Game.Instance.Player.Party.Contains(creature), ["heldByFlight"] = product.OwnedAltitude(creature).HasValue,
+                ["inParty"] = Game.Instance.Player.Party.Contains(creature), ["hostile"] = Game.Instance.Player.Group.IsEnemy(creature), ["heldByFlight"] = product.OwnedAltitude(creature).HasValue,
                 ["carrier"] = creature.FlyHeight, ["pilotOption"] = product.PilotEnabled,
             };
             var src = (JObject)record["creatureSource"];
             bool ready = TurnBasedReady() && creature.IsInCombat && wings != null && creature.IsBrainActive && !product.PilotEnabled && (string)record["takeoff"] == null
-                && (string)src["bound"] != null && (bool?)src["ownedByCreature"] == true && (bool?)src["active"] == true && (bool?)src["sourced"] == true && (bool?)src["allowUnsourcedFlight"] == false
+                && Game.Instance.Player.Group.IsEnemy(creature) && (string)src["bound"] == PilotWingsBuff && (bool?)src["ownedByCreature"] == true && (bool?)src["active"] == true
+                && (bool?)src["sourced"] == true && (bool?)src["allowUnsourcedFlight"] == false
                 && Math.Abs((product.OwnedAltitude(creature) ?? 0f) - PilotStartAltitude) < .05f && product.OwnedAltitude(a) == null && product.OwnedAltitude(b) == null;
-            Check("pilot setup: the lead fights on its own AI, held by Flight at 6 m on its own bound lab Wings (override off), the party on the ground", ready, record);
+            Check("pilot setup: the hostile lead fights on its own AI, held by Flight at 6 m on its own bound lab Wings (override off), the party on the ground", ready, record);
             if (!ready) yield break;
             var attacks = new AttackRollLog();
             SubscribeForScenario(attacks);
@@ -89,29 +96,33 @@ namespace KingmakerFlight.RuntimeHarness
             record["control"] = control;
             yield return EnemyRound(a, b, new[] { creature }, attacks, control, t => turn = t);
             JObject controlRow = PilotRow(control, creature);
-            Check("pilot control: the lead's own turn at 6 m is recorded without any pilot step", controlRow != null && controlRow["pilot"] == null
-                && Math.Abs(((float?)controlRow["enemyHeight"] ?? 0f) - PilotStartAltitude) < .05f, record);
+            Check("pilot control: the lead's own turn at 6 m is recorded without any pilot step and ends by itself", controlRow != null && controlRow["pilot"] == null
+                && Math.Abs(((float?)controlRow["enemyHeight"] ?? 0f) - PilotStartAltitude) < .05f && TurnEndedItself(controlRow), record);
 
-            // 2 · The pilot: one height change from the shadow plan at its turn's start, through Flight.
+            // 2 · The pilot: at dispatch, eligibility, a fresh snapshot and the plan's height change through the player's height key.
             var piloted = new JArray();
             record["piloted"] = piloted;
-            yield return EnemyRound(a, b, new[] { creature }, attacks, piloted, t => turn = t, PilotStep);
+            yield return EnemyRound(a, b, new[] { creature }, attacks, piloted, t => turn = t, (e, r) => PilotStep(e, r, a, b));
             JObject pilotRow = PilotRow(piloted, creature);
             JObject step = pilotRow?["pilot"] as JObject;
-            Check("pilot step: the shadow's plan at the turn's start is recorded with its execution through Flight", step != null && step["plan"] != null
-                && step["executed"] != null && pilotRow["enemyHeightEnd"] != null, record);
+            Check("pilot step: in its acting turn the eligible creature's plan was carried out step by step through Flight, reaching the planned altitude, and the turn ended by itself",
+                step != null && (string)step["executed"] == "ordered" && step["altitudeOrdered"] != null && pilotRow["enemyHeightEnd"] != null
+                && Math.Abs((float)pilotRow["enemyHeightEnd"] - (float)step["altitudeOrdered"]) < .05f && TurnEndedItself(pilotRow), record);
 
-            // 3 · Flight disabled: it lands; its own AI.
+            // 3 · Flight disabled (a recorded harness change, restored and verified at teardown): it lands; its own AI.
             var absent = new JArray();
             record["absent"] = absent;
+            activationChange.Record(product.Active, false);
             product.SetEnabled(false);
             yield return Seconds(1.5f);
             record["creatureCarrierDisabled"] = creature.FlyHeight;
             yield return EnemyRound(a, b, new[] { creature }, attacks, absent, t => turn = t);
-            product.SetEnabled(true);
+            product.SetEnabled(activationChange.Before);
+            if (product.Active == activationChange.Before) activationChange.Settled();
+            record["flightRestored"] = product.Active;
             JObject absentRow = PilotRow(absent, creature);
-            Check("pilot absent: the lead's own turn with Flight disabled is recorded on the ground", absentRow != null && absentRow["enemyHeight"]?.Type == JTokenType.Null
-                && Math.Abs(creature.FlyHeight) < .001f, record);
+            Check("pilot absent: the lead's own turn with Flight disabled is recorded on the ground and ends by itself; Flight is restored", absentRow != null
+                && absentRow["enemyHeight"]?.Type == JTokenType.Null && Math.Abs(creature.FlyHeight) < .001f && TurnEndedItself(absentRow) && product.Active, record);
             record["creatureHeldAtEnd"] = product.OwnedAltitude(creature).HasValue;
             evidence.WriteJson("pilot28", record);
         }
@@ -119,41 +130,84 @@ namespace KingmakerFlight.RuntimeHarness
         private static JObject PilotRow(JArray rows, UnitEntityData creature) =>
             rows.OfType<JObject>().FirstOrDefault(r => (string)r["snapshot"]?["enemyId"] == creature.UniqueId);
 
-        // The lab pilot: the live snapshot replayed through AerialShadow (a hypothetical Wings flyer already airborne, the pilot off), and
-        // a ChangeHeightAndAttack plan carried out as one Flight height order; any other plan changes nothing.
-        private JObject PilotStep(UnitEntityData enemy, JObject row)
+        // Codex S28 R1-F7: a turn the harness had to end (25 s) is a stall, not a completed turn.
+        private static bool TurnEndedItself(JObject row) => (bool?)row["endedByItself"] == true && row["harnessEnded"] == null;
+
+        // The lab pilot, at dispatch (Codex S28 R1-F1, R1-F2, R1-F3): eligibility now; a fresh snapshot (positions, Flight's holds, the
+        // side of each unit, the movement left in this turn, the standard action); the shadow's plan in whole 1 m steps; each step through
+        // the player's own height key ("descend" or "ascend": Flight's timed, interruptible vertical motion, charged by its turn budget),
+        // waiting for it to settle. Any other plan, or an ineligible creature, changes nothing.
+        private IEnumerator PilotStep(UnitEntityData enemy, JObject row, UnitEntityData a, UnitEntityData b)
         {
-            var snap = (JObject)row["snapshot"];
-            ShadowBody Body(string id, JToken feet, JToken corpulence, bool airborne) => new ShadowBody
+            var step = new JObject();
+            row["pilot"] = step;
+            TurnController turn = CurrentTurn;
+            string ineligible = turn?.Unit != enemy ? "not its turn" : !enemy.IsBrainActive ? "its AI is off" : enemy.Descriptor.State.IsDead ? "dead"
+                : !enemy.IsInCombat ? "not in combat" : Game.Instance.Player.Party.Contains(enemy) ? "a party member"
+                : !Game.Instance.Player.Group.IsEnemy(enemy) ? "not hostile to the party" : !product.OwnedAltitude(enemy).HasValue ? "not held by Flight"
+                : product.PilotEnabled ? "the maneuverability pilot is on" : null;
+            step["eligibility"] = ineligible ?? "eligible";
+            if (ineligible != null) { step["executed"] = "not eligible: " + ineligible; yield break; }
+            float owned = product.OwnedAltitude(enemy).Value;
+            var limb = enemy.Body.AdditionalLimbs.Select(l => l?.MaybeWeapon).FirstOrDefault(w => w != null) ?? enemy.Body.PrimaryHand?.MaybeWeapon;
+            ShadowBody Body(UnitEntityData u, bool hostile) => new ShadowBody
             {
-                Id = id, X = (float)feet[0], Y = (float)feet[1], Z = (float)feet[2], Corpulence = (float?)corpulence ?? .5f, Hostile = true, Airborne = airborne,
+                Id = u.UniqueId, X = u.Position.x, Y = u.Position.y, Z = u.Position.z, Corpulence = u.View != null ? u.View.Corpulence : .5f,
+                Hostile = hostile, Airborne = product.OwnedAltitude(u).HasValue,
             };
-            var actor = Body(enemy.UniqueId, snap["enemyFeet"], snap["enemyCorpulence"], true);
-            actor.Hostile = false;
             var situation = new ShadowSituation
             {
-                Actor = actor, MoveMetres = ((float?)snap["speedMps"] ?? 0f) * 3f, WeaponRange = (float?)snap["weaponRange"] ?? 0f, HypotheticalFlyer = true, Rates = FlightRates.Wings,
-                ActorGroundY = enemy.Position.y - (product.OwnedAltitude(enemy) ?? 0f),
+                Actor = Body(enemy, false), MoveMetres = turn.GetRemainingTime() * enemy.CurrentSpeedMps, WeaponRange = limb != null ? limb.AttackRange.Meters : 0f,
+                HypotheticalFlyer = true, Rates = FlightRates.Wings, ActorGroundY = enemy.Position.y - owned, StepMetres = PilotStep1m, StandardAction = enemy.HasStandardAction(),
             };
-            situation.Others.Add(Body((string)snap["aId"], snap["aFeet"], snap["aCorpulence"], (bool?)snap["aAirborne"] == true));
-            situation.Others.Add(Body((string)snap["bId"], snap["bFeet"], snap["bCorpulence"], (bool?)snap["bAirborne"] == true));
-            ShadowPlan plan = AerialShadow.Choose(situation);
-            var step = new JObject
+            foreach (var u in new[] { a, b }) situation.Others.Add(Body(u, Game.Instance.Player.Group.IsEnemy(enemy) && !u.Descriptor.State.IsDead));
+            step["snapshot"] = new JObject
             {
-                ["plan"] = plan.ToString(), ["action"] = plan.Action.ToString(), ["target"] = plan.Target, ["travel"] = plan.Travel, ["price"] = plan.PriceMetres,
-                ["toFeet"] = plan.ToHeight, ["moveMetres"] = situation.MoveMetres,
-                ["rejected"] = new JArray(AerialShadow.Plans(situation).Where(p => !p.Legal).Select(p => (object)p.ToString()).ToArray()),
+                ["status"] = turn.Status.ToString(), ["moveMetres"] = situation.MoveMetres, ["standardAction"] = situation.StandardAction, ["altitude"] = owned, ["ground"] = situation.ActorGroundY,
+                ["feet"] = new JArray(enemy.Position.x, enemy.Position.y, enemy.Position.z), ["weaponRange"] = situation.WeaponRange,
+                ["others"] = new JArray(situation.Others.Select(o => (object)new JObject { ["id"] = o.Id, ["hostile"] = o.Hostile, ["airborne"] = o.Airborne, ["feet"] = new JArray(o.X, o.Y, o.Z) }).ToArray()),
             };
-            if (plan.Action != ShadowAction.ChangeHeightAndAttack) { step["executed"] = "no height change (plan " + plan.Action + ")"; return step; }
-            float owned = product.OwnedAltitude(enemy) ?? 0f;
-            // The altitude over the ground at the approach (s28-3: ordering by the spawn ground arrived too high).
-            float altitude = plan.ToAltitude;
+            ShadowPlan plan = AerialShadow.Choose(situation);
+            step["plan"] = plan.ToString();
+            step["action"] = plan.Action.ToString();
+            step["target"] = plan.Target;
+            step["travel"] = plan.Travel;
+            step["price"] = plan.PriceMetres;
+            step["rejected"] = new JArray(AerialShadow.Plans(situation).Where(p => !p.Legal).Select(p => (object)p.ToString()).ToArray());
+            if (plan.Action != ShadowAction.ChangeHeightAndAttack) { step["executed"] = "no height change (plan " + plan.Action + ")"; yield break; }
             step["altitudeBefore"] = owned;
-            step["groundUnderActor"] = enemy.Position.y - owned;
-            step["altitudeOrdered"] = altitude;
-            string refusal = product.TrySetAltitude(enemy, altitude);
-            step["executed"] = refusal ?? "ordered";
-            return step;
+            step["altitudeOrdered"] = plan.ToAltitude;
+            var steps = new JArray();
+            step["steps"] = steps;
+            var during = new JArray();
+            step["commandsDuring"] = during;
+            var seen = new HashSet<int>();
+            int count = (int)Math.Round(Math.Abs(plan.ToAltitude - owned) / PilotStep1m);
+            string key = plan.ToAltitude < owned ? "descend" : "ascend";
+            string failure = null;
+            for (int i = 0; i < count && failure == null; i++)
+            {
+                float before = product.OwnedAltitude(enemy) ?? 0f;
+                float remainingBefore = turn.GetRemainingTime();
+                CommandOutcome outcome = Outcome(enemy, key);
+                float expected = before + (key == "descend" ? -PilotStep1m : PilotStep1m);
+                float w = 0f;
+                for (; w < 6f && outcome != null && outcome.Accepted && Math.Abs((product.OwnedAltitude(enemy) ?? 0f) - expected) > .02f; w += Time.unscaledDeltaTime)
+                {
+                    foreach (var c in enemy.Commands.Raw.Where(c => c != null))
+                        if (seen.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c))) during.Add(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"));
+                    if (Game.Instance.IsPaused) { pauseChange.Record(true, false); Game.Instance.IsPaused = false; }
+                    yield return null;
+                }
+                steps.Add(new JObject
+                {
+                    ["key"] = key, ["accepted"] = outcome?.Accepted, ["refusal"] = outcome?.Refusal, ["spentSeconds"] = outcome?.SpentSeconds, ["altitudeBefore"] = before,
+                    ["altitudeAfter"] = product.OwnedAltitude(enemy), ["settleSeconds"] = Math.Round(w, 2), ["movementBefore"] = remainingBefore, ["movementAfter"] = turn.GetRemainingTime(),
+                });
+                if (outcome == null || !outcome.Accepted) failure = outcome?.Refusal ?? "no outcome";
+                else if (Math.Abs((product.OwnedAltitude(enemy) ?? 0f) - expected) > .02f) failure = "the step did not settle";
+            }
+            step["executed"] = failure ?? "ordered";
         }
     }
 }

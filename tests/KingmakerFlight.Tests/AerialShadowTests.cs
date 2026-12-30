@@ -130,6 +130,37 @@ namespace KingmakerFlight.Tests
             Assert.True(AttackReach.Refusal(plan.ToHeight - .853f, .6096f + .9f + .5f, true) == null, "inside Flight's reach at the attack");
         }
 
+        public static void TheAltitudeKeepsReachOverBothFloorsAndTakesWholeSteps()
+        {
+            // s28 round 2: the order is given over the actor's floor (0.525) and the attack lands over A's (0.853); a lower floor under the
+            // actor would let it start out of reach if the altitude were planned over A's floor alone (Codex S28 R1-F4).
+            ShadowSituation s = Snapshot(new[] { -10.676f, 6.525f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            s.HypotheticalFlyer = true;
+            s.Actor.Airborne = true;
+            s.ActorGroundY = .525f;
+            s.Others.RemoveAll(o => o.Id == "B");
+            float approach = .6096f + .9f + .5f;
+            ShadowPlan plan = AerialShadow.Choose(s);
+            Assert.True(plan.Action == ShadowAction.ChangeHeightAndAttack && AttackReach.Refusal(.525f + plan.ToAltitude - .853f, approach, true) == null
+                && AttackReach.Refusal(.853f + plan.ToAltitude - .853f, approach, true) == null, "inside the reach over both floors (" + plan + ")");
+            // A target on a floor 1 m below the actor's: the altitude is the lower of the two (the order's floor is the binding one).
+            ShadowSituation raised = Snapshot(new[] { -10.676f, 7.525f, 7.614f }, new[] { -10.676f, .525f, 1.614f }, false, B, null);
+            raised.HypotheticalFlyer = true;
+            raised.Actor.Airborne = true;
+            raised.ActorGroundY = 1.525f;
+            raised.Others.RemoveAll(o => o.Id == "B");
+            ShadowPlan lower = AerialShadow.Choose(raised);
+            Assert.True(lower.Action == ShadowAction.ChangeHeightAndAttack && AttackReach.Refusal(1.525f + lower.ToAltitude - .525f, approach, true) == null, "inside the reach where the order is given (" + lower + ")");
+            // Whole steps of 1 m from 6 m: 6 -> 3 m (three steps), inside the reach on both floors, priced as the 3 m descent.
+            s.StepMetres = 1f;
+            ShadowPlan stepped = AerialShadow.Choose(s);
+            Assert.True(stepped.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(stepped.ToAltitude - 3f) < 1e-4
+                && Math.Abs(stepped.PriceMetres - FlightRates.Wings.Ordinary(stepped.Travel, 6f, 3f)) < 1e-4, "whole steps (" + stepped + ", altitude " + stepped.ToAltitude + ")");
+            // No standard action left: the turn ends.
+            s.StandardAction = false;
+            Assert.True(AerialShadow.Choose(s).Action == ShadowAction.EndTurn && AerialShadow.Plans(s).Count == 1, "no standard action: the turn ends");
+        }
+
         public static void AreaAttacksAreRejectedUnverified()
         {
             ShadowSituation s = Snapshot(new[] { -10.676f, .525f, 10.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);

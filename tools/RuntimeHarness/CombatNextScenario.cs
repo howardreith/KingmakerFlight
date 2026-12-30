@@ -380,7 +380,7 @@ namespace KingmakerFlight.RuntimeHarness
         // One round of the enemies' turns under their own AI: the party's turns are ended, each enemy turn is watched until the
         // engine ends it (25 s, the harness ends it only after that and records it), with its commands, its attacks and on whom.
         private IEnumerator EnemyRound(UnitEntityData a, UnitEntityData b, UnitEntityData[] enemies, AttackRollLog attacks, JArray rows, Action<TurnController> found,
-            Func<UnitEntityData, JObject, JObject> pilot = null)
+            Func<UnitEntityData, JObject, IEnumerator> pilot = null)
         {
             var pending = new HashSet<UnitEntityData>(enemies.Where(e => e != null && !e.Descriptor.State.IsDead));
             // r2-2 (20261229T072731Z): one enemy acted per round and the ally's turn never came; every turn passed is recorded.
@@ -431,12 +431,16 @@ namespace KingmakerFlight.RuntimeHarness
                         row["statusAtPilot"] = current.Status.ToString();
                         row["secondsAtPilot"] = Math.Round(waited, 2);
                         row["commandsBeforePilot"] = new JArray(enemy.Commands.Raw.Where(c => c != null).Select(c => (object)(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"))).ToArray());
-                        row["pilot"] = pilot(enemy, row);
+                        float pilotStart = Time.unscaledTime;
+                        yield return pilot(enemy, row);
+                        waited += Time.unscaledTime - pilotStart;
+                        continue;
                     }
                     foreach (var c in enemy.Commands.Raw.Where(c => c != null))
                         if (seen.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c)))
                             commands.Add(c.GetType().Name + "->" + (c.TargetUnit?.CharacterName ?? "point"));
-                    if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                    // Clearing the pause is a recorded harness change, restored and verified at teardown (Codex S28 R1-F9).
+                    if (Game.Instance.IsPaused) { pauseChange.Record(true, false); Game.Instance.IsPaused = false; }
                     waited += Time.unscaledDeltaTime;
                     yield return null;
                 }
