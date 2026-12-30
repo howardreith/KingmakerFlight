@@ -15,7 +15,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// Sprint 28 (J1, harness-confined), `s28-pilot-open`. No creature is held by Flight in play (S27's census and observation), so the
     /// pilot exists only in this disposable harness: nothing in the product gives any unit an AI controller. The S27 lead, a Soul Eater on
     /// its own AI, spawned 9 m from the party (where it does not notice it), is given the Wings in the lab and lifted to 6 m by Flight
-    /// before combat; the party (on the ground) then walks 3 m closer. Three of its turns are recorded: control (the pilot off: its own AI
+    /// before combat; the party (on the ground) then walks 4 m closer. Three of its turns are recorded: control (the pilot off: its own AI
     /// alone at 6 m); pilot (once its turn is Preparing or Acting the harness checks its eligibility, takes a fresh snapshot with its
     /// remaining movement and standard action, replays it through the game-free AerialShadow and carries out the chosen height change with
     /// the player's own height key, one 1 m step at a time, each timed and charged by Flight; the attack, if any, is still the creature's own
@@ -36,8 +36,9 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("pilot28", () => { if (creature != null && product.Active && product.OwnedAltitude(creature).HasValue) product.Land(creature); LandIfHeld(a, b); }));
             EnableTurnBased();
             // Spawned 9 m away, where it does not notice the party (s28-4: spawned at 6 m it started combat before the lab takeoff, which
-            // Flight then refused outside its turn); the party walks 3 m closer after the takeoff (from 9 m the walk and the descent
-            // exceed one move: s28-3, now a test).
+            // Flight then refused outside its turn); the party walks 4 m closer after the takeoff (from 9 m the walk and the descent
+            // exceed one move: s28-3, now a test; after a 3 m walk, priced by the move action alone, the walk and the whole-step descent
+            // were 8.92 m on CotW but 9.49 m on FA in s28-9, beyond its 9.144 m, and the shadow ended the turn: the margin was the walk's).
             creature = SpawnEnemy(ObservedLead, GroundOf(a) - AwayFromCamera(a) * 9f);
             record["spawned"] = creature != null;
             if (creature == null) { Check("pilot setup: the lead could not be spawned", false, record); yield break; }
@@ -61,7 +62,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 var toward = creature.Position - a.Position;
                 toward.y = 0f;
-                toward = toward.normalized * 3f;
+                toward = toward.normalized * 4f;
                 a.Commands.Run(new Kingmaker.UnitLogic.Commands.UnitMoveTo(Node(a.Position + toward), 0.3f));
                 b.Commands.Run(new Kingmaker.UnitLogic.Commands.UnitMoveTo(Node(b.Position + toward), 0.3f));
                 for (float w = 0f; w < 5f && !creature.IsInCombat && (a.Commands.HasUnfinished() || b.Commands.HasUnfinished()); w += .1f) yield return Seconds(.1f);
