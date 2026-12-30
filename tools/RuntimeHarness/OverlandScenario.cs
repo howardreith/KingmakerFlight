@@ -214,6 +214,48 @@ namespace KingmakerFlight.RuntimeHarness
             Check("overland dispel: a dispel at 3 m lands the caster by the protected descent, uninjured, the effect gone",
                 (bool?)attempts.Last?["success"] == true && (bool?)attempts.Last?["descendingAfter"] == true && (bool)dispel["landed"]
                 && !(bool)dispel["effectAfter"] && (int)dispel["hpChange"] == 0, dispel);
+            // Codex S25 R1-F7: the natural end. The Sorcerer, rested, casts it on itself, takes off, and its effect is let run out:
+            // the protected descent lands it, uninjured, the effect gone.
+            var expiry = new JObject();
+            record["expiry"] = expiry;
+            if (sorcerer != null && sorcBook != null && sorcBook.IsKnown(ability))
+            {
+                RestController.ApplyRest(sorcerer.Descriptor);
+                var spontaneous = sorcBook.GetKnownSpells(5).SingleOrDefault(sp => sp.Blueprint == ability);
+                expiry["usesBefore"] = spontaneous == null ? -1 : sorcBook.GetAvailableForCastSpellCount(spontaneous);
+                if (spontaneous != null)
+                {
+                    var cast2 = UnitUseAbility.CreateCastCommand(spontaneous, new TargetWrapper(sorcerer));
+                    sorcerer.Commands.Run(cast2);
+                    for (float w = 0; w < 20f && !cast2.IsFinished; w += .1f) yield return Seconds(.1f);
+                    yield return Seconds(.6f);
+                    expiry["result"] = cast2.Result.ToString();
+                }
+                Buff own = Effect(sorcerer);
+                expiry["seconds"] = own?.TimeLeft.TotalSeconds;
+                expiry["casterLevel"] = own?.Context?.Params?.CasterLevel;
+                sorcerer.UISettings.TryToInitialize(sorcerer);
+                Select(sorcerer);
+                yield return Seconds(.4f);
+                expiry["takeoff"] = product.ClickFlyCommand(sorcerer);
+                scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("overland expiry", () => LandIfHeld(sorcerer, a)));
+                yield return WaitFor("sorcerer takeoff", 8, () => product.OwnedAltitude(sorcerer).HasValue && !sorcerer.View.MovementAgent.IsReallyMoving);
+                expiry["climb"] = product.TrySetAltitude(sorcerer, 3f);
+                yield return WaitFor("sorcerer at 3 m", 10, () => Math.Abs((product.OwnedAltitude(sorcerer) ?? 0f) - 3f) < .02f && !sorcerer.View.MovementAgent.IsReallyMoving);
+                expiry["heightBefore"] = product.OwnedAltitude(sorcerer);
+                int hpBeforeExpiry = sorcerer.Descriptor.HPLeft;
+                expiry["shortened"] = ShortenEffect(own, .5f);
+                yield return WaitFor("expired descent", 12, () => RecipientLanded(sorcerer) && !product.FlyDescending(sorcerer));
+                expiry["landed"] = RecipientLanded(sorcerer);
+                expiry["effectAfter"] = Effect(sorcerer) != null;
+                expiry["hpChange"] = sorcerer.Descriptor.HPLeft - hpBeforeExpiry;
+                expiry["report"] = product.FlyDescentLast;
+            }
+            Check("overland expiry: the Sorcerer's own cast (ten hours at level 11), run out at 3 m, lands it by the protected descent, uninjured, the effect gone",
+                (string)expiry["result"] == "Success" && Math.Abs(((double?)expiry["seconds"] ?? 0) - 11 * 3600) < 30 && (int?)expiry["casterLevel"] == 11
+                && ((string)expiry["takeoff"] ?? "").Contains("TakeOff") && Math.Abs(((float?)expiry["heightBefore"] ?? 0f) - 3f) < .02f
+                && (bool?)expiry["shortened"] == true && (bool?)expiry["landed"] == true && (bool?)expiry["effectAfter"] == false
+                && (int?)expiry["hpChange"] == 0 && ((string)expiry["report"] ?? "").Contains("Expired"), expiry);
             evidence.WriteJson("overland25", record);
         }
     }
