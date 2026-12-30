@@ -321,7 +321,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// Waits up to the timeout for turn-based combat to hand a turn to a unit, recording once a second what the
         /// controller's tick needs: default game mode, the party in combat, the game unpaused, no UI wait, a current turn.
         /// </summary>
-        private static IEnumerator WaitForTurnBased(float timeout, JArray diagnostics)
+        private static IEnumerator WaitForTurnBased(float timeout, JArray diagnostics, Action unpausing = null)
         {
             float next = 0f, holding = 0f;
             // R48: every change of a combatant's commands in the first 10 s, frame by frame (a surprise round's command that
@@ -340,7 +340,8 @@ namespace KingmakerFlight.RuntimeHarness
                         if (seen == null && commands.Length == 0) continue;
                         diagnostics.Add(new JObject { ["t"] = Math.Round(waited, 3), ["frame"] = Time.frameCount, ["unit"] = u.CharacterName, ["inCombat"] = u.IsInCombat, ["commands"] = commands });
                     }
-                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                // A caller that tracks its pause changes records this one before it is made (Codex S28 R1-F9).
+                if (Game.Instance.IsPaused) { unpausing?.Invoke(); Game.Instance.IsPaused = false; }
                 // Pro review R22: the console interface's combat start window holds the first turn (WaitingForUI) until its
                 // button closes it; held for 5 s, it is closed as its button closes it (its view model's Close).
                 holding = Game.Instance.TurnBasedCombatController?.WaitingForUI.Value == true ? holding + Time.unscaledDeltaTime : 0f;

@@ -3783,6 +3783,10 @@ function Get-ObserveProblems($Record, $Source) {
 # eligible, the player's own height key refused for the creature by this build's party boundary (nothing moved, nothing charged), then
 # carried out ('ordered') in accepted 1 m lab orders each charged against the turn's movement, reaching the ordered altitude within
 # Flight's bounds. Flight is restored afterwards. What the AI then did (commands, travel, attack rolls) is recorded, not prescribed.
+# Codex S28 R2: the census identity of the creature; its bound source instance at the start and end of each active turn; the control and
+# pilot turns from the same positions; every weapon attack rule of the creature complete and inside Flight's reach rule while Flight is
+# active; the pilot's plan an attack on a participant, its steps continuous and each charged one metre at the creature's speed, then one
+# complete attack rule on the planned target inside its reach and sight, the standard action spent and the movement inside the move action.
 function Get-PilotProblems($Record) {
     try {
         if ($null -eq $Record) { throw 'missing pilot28 stage' }
@@ -3801,6 +3805,10 @@ function Get-PilotProblems($Record) {
             (Get-RawProperty $c 'hostile') -ne $true -or (Get-RawProperty $c 'pilotOption') -ne $false -or (Get-RawProperty $c 'heldByFlight') -ne $true -or
             $null -eq $carrier -or [math]::Abs([double] $carrier - 5.0) -gt 0.05) { throw 'creature setup not as required' }
         if ((Get-RawProperty $Record 'creatureHeldAtEnd') -ne $false -or (Get-RawProperty $Record 'flightRestored') -ne $true) { throw 'the creature was still held or Flight was not restored' }
+        if ([string] (Get-RawProperty $Record 'creatureGuid') -cne '2fa5425c75b55b5488bfc99d81538cca') { throw 'the creature is not the census lead' }
+        $token = Get-RawProperty $src 'boundToken'
+        if ($null -eq $token) { throw 'the bound source instance was not identified' }
+        $origin = $null
         $ordered = $null
         foreach ($phase in @(@{ n='control'; active=$true; pilot=$false }, @{ n='piloted'; active=$true; pilot=$true }, @{ n='absent'; active=$false; pilot=$false })) {
             $rows = @(Get-SpellItems $Record $phase.n | Where-Object { $null -ne (Get-RawProperty $_ 'snapshot') -and [string] (Get-RawProperty (Get-RawProperty $_ 'snapshot') 'enemyId') -ceq $id })
@@ -3814,7 +3822,22 @@ function Get-PilotProblems($Record) {
             if ((Get-RawProperty $s 'aAirborne') -ne $false -or (Get-RawProperty $s 'bAirborne') -ne $false -or $null -ne $row.flyerHeight -or $null -ne $row.allyHeight -or
                 $null -eq $ac -or $null -eq $bc -or [math]::Abs([double] $ac) -gt 0.001 -or [math]::Abs([double] $bc) -gt 0.001) { throw "phase $($phase.n): the party was not on the ground" }
             $ec = Get-RawProperty $s 'enemyCarrier'
+            $rules = Get-SpellArray $row 'attackRules'
+            if ($null -eq $rules) { throw "phase $($phase.n): the attack rules were not recorded" }
             if ($phase.active) {
+                foreach ($k in @('Start', 'End')) {
+                    if ($null -eq (Get-RawProperty $row "boundToken$k") -or [string] (Get-RawProperty $row "boundToken$k") -cne [string] $token -or (Get-RawProperty $row "boundActive$k") -ne $true) { throw "phase $($phase.n): the bound source instance changed or was inactive" }
+                }
+                foreach ($r in $rules) {
+                    $d = [math]::Abs([double] $r.initiatorY - [double] $r.targetY)
+                    if ([string] $r.initiatorId -cne $id -or $r.complete -ne $true -or $null -eq $r.reachRadius -or ($d -gt 1.5 -and $d / 2 -gt [double] $r.reachRadius + 0.001)) { throw "phase $($phase.n): an attack rule incomplete or outside Flight's reach rule" }
+                }
+                # The control and the pilot turns start from the same positions.
+                $feet = @((Get-SpellArray $s 'enemyFeet'), (Get-SpellArray $s 'aFeet'), (Get-SpellArray $s 'bFeet'))
+                if ($null -eq $origin) { $origin = $feet }
+                else {
+                    for ($u = 0; $u -lt 3; $u++) { for ($x = 0; $x -lt 3; $x++) { if ([math]::Abs([double] $feet[$u][$x] - [double] $origin[$u][$x]) -gt 0.05) { throw "phase $($phase.n): not the control's starting positions" } } }
+                }
                 if ((Get-RawProperty $s 'enemyAirborne') -ne $true -or $null -eq $row.enemyHeight -or [math]::Abs([double] $row.enemyHeight - 5.0) -gt 0.05 -or $null -eq $ec -or [math]::Abs([double] $ec - 5.0) -gt 0.05) { throw "phase $($phase.n): the creature was not at 5 m at its turn's start" }
             } elseif ((Get-RawProperty $s 'enemyAirborne') -ne $false -or $null -ne $row.enemyHeight -or $null -eq $ec -or [math]::Abs([double] $ec) -gt 0.001) { throw "phase $($phase.n): the creature was not on the ground" }
             foreach ($k in @('enemyFeet', 'aFeet', 'bFeet')) { $v = Get-SpellArray $s $k; if ($null -eq $v -or $v.Count -ne 3) { throw "phase $($phase.n): no $k" } }
@@ -3835,6 +3858,8 @@ function Get-PilotProblems($Record) {
             if (@('Preparing', 'Acting') -cnotcontains [string] (Get-RawProperty $row 'statusAtPilot') -or [string] (Get-RawProperty $step 'eligibility') -cne 'eligible') { throw 'phase piloted: the step was not taken in the eligible creature''s acting turn' }
             $snap = Get-RawProperty $step 'snapshot'
             if ($null -eq $snap -or (Get-RawProperty $snap 'standardAction') -ne $true -or -not ([double] (Get-RawProperty $snap 'moveMetres') -gt 0)) { throw 'phase piloted: no fresh snapshot with movement and the standard action' }
+            $target = [string] (Get-RawProperty $step 'target')
+            if ([string] (Get-RawProperty $step 'action') -cne 'ChangeHeightAndAttack' -or ($target -cne $flyer -and $target -cne $ally)) { throw 'phase piloted: the plan is not a height change and attack on a participant' }
             $key = Get-RawProperty $step 'playerKey'
             if ($null -eq $key -or (Get-RawProperty $key 'accepted') -ne $false -or [string] (Get-RawProperty $key 'refusal') -cne 'only controllable party members can fly in this build' -or
                 $null -eq $key.altitudeAfter -or [math]::Abs([double] $key.altitudeAfter - [double] (Get-RawProperty $step 'altitudeBefore')) -gt 0.001 -or
@@ -3844,11 +3869,22 @@ function Get-PilotProblems($Record) {
             $steps = Get-SpellArray $step 'steps'
             $count = [int] [math]::Round([math]::Abs([double] $before - [double] $ordered))
             if ($null -eq $steps -or $steps.Count -ne $count -or $count -lt 1) { throw 'phase piloted: the steps do not cover the ordered change' }
+            # Continuous steps from the refused key's reading, each charged one metre at the creature's speed (the Wings: one metre per metre).
+            $speed = [double] (Get-RawProperty $s 'speedMps')
+            $altitude = [double] $before; $movement = [double] $key.movementAfter
+            foreach ($t in $steps) {
+                if ([math]::Abs([double] $t.altitudeBefore - $altitude) -gt 0.001 -or [math]::Abs([double] $t.movementBefore - $movement) -gt 0.0001 -or -not ($speed -gt 0) -or
+                    [math]::Abs(([double] $t.movementBefore - [double] $t.movementAfter) - 1.0 / $speed) -gt 0.005) { throw 'phase piloted: the steps are not continuous or not each charged one metre' }
+                $altitude = [double] $t.altitudeAfter; $movement = [double] $t.movementAfter
+            }
             foreach ($t in $steps) {
                 if ($t.accepted -ne $true -or [string] $t.order -cne 'TrySetAltitude' -or $null -eq $t.altitudeAfter -or [math]::Abs([math]::Abs([double] $t.altitudeAfter - [double] $t.altitudeBefore) - 1.0) -gt 0.02 -or
                     -not ([double] $t.movementAfter -lt [double] $t.movementBefore)) { throw 'phase piloted: a step was not accepted, settled and charged' }
             }
             if ($null -eq $eh -or [math]::Abs([double] $eh - [double] $ordered) -gt 0.05 -or [math]::Abs([double] $ece - [double] $ordered) -gt 0.05) { throw 'phase piloted: the creature did not reach the ordered altitude' }
+            $hits = @($rules | Where-Object { [string] $_.targetId -ceq $target -and $_.sightClear -eq $true -and $null -ne $_.mechanicsDistance -and [double] $_.mechanicsDistance -le [double] $_.reachRadius + 0.01 -and $null -ne $_.hit })
+            if ($hits.Count -lt 1) { throw 'phase piloted: no attack on the planned target inside its reach and sight' }
+            if ((Get-RawProperty $row 'standardActionEnd') -ne $false -or $null -eq (Get-RawProperty $row 'moveCooldownEnd') -or [double] (Get-RawProperty $row 'moveCooldownEnd') -gt 3.01) { throw 'phase piloted: the attack did not spend the standard action or the movement exceeded the move action' }
         }
         return @()
     } catch { return @("pilot28: $($_.Exception.Message)") }

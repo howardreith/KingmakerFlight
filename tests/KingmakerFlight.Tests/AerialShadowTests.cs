@@ -130,6 +130,33 @@ namespace KingmakerFlight.Tests
             Assert.True(AttackReach.Refusal(plan.ToHeight - .853f, .6096f + .9f + .5f, true) == null, "inside Flight's reach at the attack");
         }
 
+        public static void TheUnchangedHeightAttackKeepsReachAtTheTarget()
+        {
+            // s28-3 (Codex S28 R2, R1-F4): 4.146645 m over the 0.525197 m spawn floor, A on its 0.853 m floor. The departure gap (3.819 m)
+            // counts 1.91 m, inside 2.0096 m; over A's floor the same altitude counts 2.07 m: an unchanged-height attack is not offered.
+            float approach = .6096f + .9f + .5f;
+            ShadowSituation s = Snapshot(new[] { -10.676f, .525197f + 4.146645f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            s.HypotheticalFlyer = true;
+            s.Actor.Airborne = true;
+            s.ActorGroundY = .525197f;
+            s.Others.RemoveAll(o => o.Id == "B");
+            Assert.True(AttackReach.Refusal(s.Actor.Y - .853f, approach, true) == null && AttackReach.Refusal(4.146645f, approach, true) != null, "the measured relief (departure inside, target outside)");
+            ShadowPlan plan = AerialShadow.Choose(s);
+            Assert.True(plan.Action == ShadowAction.ChangeHeightAndAttack && AttackReach.Refusal(.525197f + plan.ToAltitude - .853f, approach, true) == null
+                && AttackReach.Refusal(plan.ToAltitude, approach, true) == null, "a height change inside the reach at both positions (" + plan + ")");
+            Assert.True(!AerialShadow.Plans(s).Any(p => p.Action == ShadowAction.Attack && p.Legal), "no unchanged-height attack is offered");
+            // The correction unaffordable: the turn ends, never the unchanged-height attack.
+            s.MoveMetres = 4f;
+            Assert.True(AerialShadow.Choose(s).Action == ShadowAction.EndTurn, "an unaffordable correction ends the turn (" + AerialShadow.Choose(s) + ")");
+            // A reachable neighbour: 3 m over the spawn floor stays inside at both positions and attacks at its height.
+            ShadowSituation near = Snapshot(new[] { -10.676f, .525197f + 3f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            near.HypotheticalFlyer = true;
+            near.Actor.Airborne = true;
+            near.ActorGroundY = .525197f;
+            near.Others.RemoveAll(o => o.Id == "B");
+            Assert.True(AerialShadow.Choose(near).Action == ShadowAction.Attack, "inside at both positions: the attack at its height (" + AerialShadow.Choose(near) + ")");
+        }
+
         public static void TheAltitudeKeepsReachOverBothFloorsAndTakesWholeSteps()
         {
             // s28 round 2: the order is given over the actor's floor (0.525) and the attack lands over A's (0.853); a lower floor under the

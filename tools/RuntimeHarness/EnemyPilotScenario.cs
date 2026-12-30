@@ -17,9 +17,10 @@ namespace KingmakerFlight.RuntimeHarness
     /// its own AI, spawned 9 m from the party (where it does not notice it), is given the Wings in the lab and lifted to 5 m by Flight
     /// before combat; the party (on the ground) then walks 4 m closer. Three of its turns are recorded: control (the pilot off: its own AI
     /// alone at 5 m); pilot (once its turn is Preparing or Acting the harness checks its eligibility, takes a fresh snapshot with its
-    /// remaining movement and standard action, replays it through the game-free AerialShadow and carries out the chosen height change with
-    /// the player's own height key, one 1 m step at a time, each timed and charged by Flight; the attack, if any, is still the creature's own
-    /// AI's); and Flight disabled (it lands; its own AI). The checks record what each turn did; the AI's choices are measured, not prescribed.
+    /// move action's travel left and standard action, replays it through the game-free AerialShadow, presses the player's own height key
+    /// once (this build refuses it for a creature) and carries out the chosen height change as 1 m lab orders (TrySetAltitude), each charged
+    /// by Flight's turn budget and landing at once; the attack, if any, is still the creature's own AI's); and Flight disabled (it lands; its
+    /// own AI). The checks record what each turn did; the AI's choices are measured, not prescribed.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -29,10 +30,12 @@ namespace KingmakerFlight.RuntimeHarness
         private const float PilotStartAltitude = 5f;
         private const string PilotWingsBuff = "BuffWingsDraconicRed";
         private const float PilotStep1m = 1f;
+        // The S27 census identity of the lead (docs/evidence/s27/CENSUS.csv): the spawn selects by name, the pilot binds to this.
+        private const string PilotLeadGuid = "2fa5425c75b55b5488bfc99d81538cca";
 
         private IEnumerator EnemyPilot(UnitEntityData a, UnitEntityData b)
         {
-            var record = new JObject { ["input"] = "the creature's own AI; in the pilot turn only, the shadow plan's height change through the player's height key, 1 m steps; the party's turns ended by the harness", ["lead"] = ObservedLead };
+            var record = new JObject { ["input"] = "the creature's own AI; in the pilot turn only, the player's height key pressed once (refused for a creature) and the shadow plan's height change as 1 m lab orders (TrySetAltitude, charged, immediate); the party's turns ended by the harness", ["lead"] = ObservedLead };
             stages.Add(new JObject { ["label"] = "pilot28", ["record"] = record });
             UnitEntityData creature = null;
             // The activation change is recorded (activationChange) and restored and verified at teardown; only the landing is cleaned here.
@@ -46,6 +49,7 @@ namespace KingmakerFlight.RuntimeHarness
             creature = SpawnEnemy(ObservedLead, GroundOf(a) - AwayFromCamera(a) * 9f);
             record["spawned"] = creature != null;
             if (creature == null) { Check("pilot setup: the lead could not be spawned", false, record); yield break; }
+            record["creatureGuid"] = creature.Blueprint.AssetGuid;
             yield return Seconds(1f);
             foreach (var unit in new[] { creature, a, b }) RaiseHitPoints(unit);
             var wings = GrantWingsAbility(creature, DiagnoseWings[0][2], "pilot28");
@@ -56,8 +60,11 @@ namespace KingmakerFlight.RuntimeHarness
             record["creatureHeight"] = product.OwnedAltitude(creature);
             // Its flight's own source (s28-1: the party's source watch does not follow it): the granted Wings ability and the bound buff.
             var bound = product.BoundSourceBuff(creature) as Kingmaker.UnitLogic.Buffs.Buff;
+            // The bound instance's identity for this process (Codex S28 R1-F8): each active turn reads it again at its start and end.
+            Func<object, int?> token = o => o == null ? (int?)null : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o);
             record["creatureSource"] = new JObject
             {
+                ["boundToken"] = token(bound),
                 ["grantedAbility"] = wings?.Blueprint?.AssetGuid, ["bound"] = bound?.Blueprint?.name, ["ownedByCreature"] = bound?.Owner?.Unit == creature,
                 ["active"] = bound != null && product.ActiveSourceBuffs(creature).Any(x => ReferenceEquals(x, bound)),
                 ["sourced"] = product.SourcedFlightOf(creature) != null, ["allowUnsourcedFlight"] = product.AllowUnsourcedFlight,
@@ -75,7 +82,7 @@ namespace KingmakerFlight.RuntimeHarness
             StartCombat(creature, a);
             var wait = new JArray();
             record["combat"] = wait;
-            yield return WaitForTurnBased(45f, wait);
+            yield return WaitForTurnBased(45f, wait, () => pauseChange.Record(true, false));
             record["creatureId"] = creature.UniqueId;
             record["flyerId"] = a.UniqueId;
             record["allyId"] = b.UniqueId;
@@ -86,7 +93,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["carrier"] = creature.FlyHeight, ["pilotOption"] = product.PilotEnabled,
             };
             var src = (JObject)record["creatureSource"];
-            bool ready = TurnBasedReady() && creature.IsInCombat && wings != null && creature.IsBrainActive && !product.PilotEnabled && (string)record["takeoff"] == null
+            bool ready = TurnBasedReady() && creature.IsInCombat && wings != null && (string)record["creatureGuid"] == PilotLeadGuid && creature.IsBrainActive && !product.PilotEnabled && (string)record["takeoff"] == null
                 && Game.Instance.Player.Group.IsEnemy(creature) && (string)src["bound"] == PilotWingsBuff && (bool?)src["ownedByCreature"] == true && (bool?)src["active"] == true
                 && (bool?)src["sourced"] == true && (bool?)src["allowUnsourcedFlight"] == false
                 && Math.Abs((product.OwnedAltitude(creature) ?? 0f) - PilotStartAltitude) < .05f && product.OwnedAltitude(a) == null && product.OwnedAltitude(b) == null;
@@ -94,12 +101,30 @@ namespace KingmakerFlight.RuntimeHarness
             if (!ready) yield break;
             var attacks = new AttackRollLog();
             SubscribeForScenario(attacks);
+            // Every weapon attack rule with its identities, distance, reach, sight and heights (Codex S28 R1-F6), per phase.
+            var rules = new AttackLog();
+            Kingmaker.PubSubSystem.EventBus.Subscribe(rules);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("pilot28 rules", () => Kingmaker.PubSubSystem.EventBus.Unsubscribe(rules)));
+            Action<UnitEntityData, JObject, string> annotate = (e, r, when) =>
+            {
+                if (e != creature) return;
+                object now = product.BoundSourceBuff(e);
+                r["boundToken" + when] = token(now);
+                r["boundActive" + when] = now != null && product.ActiveSourceBuffs(e).Any(x => ReferenceEquals(x, now));
+            };
+            Action<JArray, int> ruled = (rows, from) =>
+            {
+                JObject r = PilotRow(rows, creature);
+                if (r != null) r["attackRules"] = new JArray(rules.Attacks.Skip(from).Where(x => (string)x["initiatorId"] == creature.UniqueId).Cast<object>().ToArray());
+            };
             TurnController turn = null;
 
             // 1 · Control: its own AI at 5 m, the pilot off.
             var control = new JArray();
             record["control"] = control;
-            yield return EnemyRound(a, b, new[] { creature }, attacks, control, t => turn = t);
+            int ruleStart = rules.Attacks.Count;
+            yield return EnemyRound(a, b, new[] { creature }, attacks, control, t => turn = t, null, annotate);
+            ruled(control, ruleStart);
             JObject controlRow = PilotRow(control, creature);
             Check("pilot control: the lead's own turn at 5 m is recorded without any pilot step and ends by itself", controlRow != null && controlRow["pilot"] == null
                 && Math.Abs(((float?)controlRow["enemyHeight"] ?? 0f) - PilotStartAltitude) < .05f && TurnEndedItself(controlRow), record);
@@ -107,7 +132,9 @@ namespace KingmakerFlight.RuntimeHarness
             // 2 · The pilot: at dispatch, eligibility, a fresh snapshot and the plan's height change through the player's height key.
             var piloted = new JArray();
             record["piloted"] = piloted;
-            yield return EnemyRound(a, b, new[] { creature }, attacks, piloted, t => turn = t, (e, r) => PilotStep(e, r, a, b));
+            ruleStart = rules.Attacks.Count;
+            yield return EnemyRound(a, b, new[] { creature }, attacks, piloted, t => turn = t, (e, r) => PilotStep(e, r, a, b, creature), annotate);
+            ruled(piloted, ruleStart);
             JObject pilotRow = PilotRow(piloted, creature);
             JObject step = pilotRow?["pilot"] as JObject;
             Check("pilot step: in its acting turn the eligible creature's plan was carried out step by step through Flight, reaching the planned altitude, and the turn ended by itself",
@@ -121,7 +148,9 @@ namespace KingmakerFlight.RuntimeHarness
             product.SetEnabled(false);
             yield return Seconds(1.5f);
             record["creatureCarrierDisabled"] = creature.FlyHeight;
-            yield return EnemyRound(a, b, new[] { creature }, attacks, absent, t => turn = t);
+            ruleStart = rules.Attacks.Count;
+            yield return EnemyRound(a, b, new[] { creature }, attacks, absent, t => turn = t, null, annotate);
+            ruled(absent, ruleStart);
             product.SetEnabled(activationChange.Before);
             if (product.Active == activationChange.Before) activationChange.Settled();
             record["flightRestored"] = product.Active;
@@ -144,15 +173,25 @@ namespace KingmakerFlight.RuntimeHarness
         // FlightControls.NotControllable), and opening it to a creature is the product pilot left to the owner. Each step is then one lab
         // order (TrySetAltitude, charged by Flight's turn budget at the Wings' rates), waited until it settles. Any other plan, or an
         // ineligible creature, changes nothing.
-        private IEnumerator PilotStep(UnitEntityData enemy, JObject row, UnitEntityData a, UnitEntityData b)
+        // The confined pilot's eligibility (Codex S28 R1-F1): the verified creature itself, on its own turn and AI, alive, in combat, outside
+        // the party, hostile to it, held by Flight, the maneuverability pilot off, with no command already committed. Read at dispatch and
+        // again before every step.
+        private string PilotIneligible(UnitEntityData enemy, UnitEntityData creature, TurnController turn) =>
+            enemy != creature || enemy.Blueprint.AssetGuid != PilotLeadGuid ? "not the verified creature" : CurrentTurn != turn || turn?.Unit != enemy ? "not its turn"
+                : !enemy.IsBrainActive ? "its AI is off" : enemy.Descriptor.State.IsDead ? "dead" : !enemy.IsInCombat ? "not in combat"
+                : Game.Instance.Player.Party.Contains(enemy) ? "a party member" : !Game.Instance.Player.Group.IsEnemy(enemy) ? "not hostile to the party"
+                : !product.OwnedAltitude(enemy).HasValue ? "not held by Flight" : product.PilotEnabled ? "the maneuverability pilot is on" : null;
+
+        // A target is eligible on its own relationship to the creature (Codex S28 R1-F1): alive, in combat, and an enemy of the creature's group.
+        private static bool PilotTarget(UnitEntityData enemy, UnitEntityData u) => u != null && !u.Descriptor.State.IsDead && u.IsInCombat && enemy.Group.IsEnemy(u);
+
+        private IEnumerator PilotStep(UnitEntityData enemy, JObject row, UnitEntityData a, UnitEntityData b, UnitEntityData creature)
         {
             var step = new JObject();
             row["pilot"] = step;
             TurnController turn = CurrentTurn;
-            string ineligible = turn?.Unit != enemy ? "not its turn" : !enemy.IsBrainActive ? "its AI is off" : enemy.Descriptor.State.IsDead ? "dead"
-                : !enemy.IsInCombat ? "not in combat" : Game.Instance.Player.Party.Contains(enemy) ? "a party member"
-                : !Game.Instance.Player.Group.IsEnemy(enemy) ? "not hostile to the party" : !product.OwnedAltitude(enemy).HasValue ? "not held by Flight"
-                : product.PilotEnabled ? "the maneuverability pilot is on" : null;
+            string ineligible = PilotIneligible(enemy, creature, turn)
+                ?? (enemy.Commands.Raw.Any(c => c != null && !c.IsFinished) ? "a command is already committed" : null);
             step["eligibility"] = ineligible ?? "eligible";
             if (ineligible != null) { step["executed"] = "not eligible: " + ineligible; yield break; }
             float owned = product.OwnedAltitude(enemy).Value;
@@ -164,15 +203,17 @@ namespace KingmakerFlight.RuntimeHarness
             };
             var situation = new ShadowSituation
             {
-                // The move action's own travel left, as the product's approach budget reads it (FlightAim; Sprint 19): the turn's remaining
-                // time also holds the standard action's movement, which an attack after the move cannot use (s28-8 read 18.288 m).
-                Actor = Body(enemy, false), MoveMetres = Math.Max(0f, 3f - enemy.CombatState.Cooldown.MoveAction) * enemy.CurrentSpeedMps, WeaponRange = limb != null ? limb.AttackRange.Meters : 0f,
+                // The move action's own travel left, as the product's approach budget reads it (ReachGuard; Sprint 19): none under a move
+                // restriction; the turn's remaining time also holds the standard action's movement, which an attack after the move cannot use
+                // (s28-8 read 18.288 m).
+                Actor = Body(enemy, false), MoveMetres = enemy.IsMoveActionRestricted() ? 0f : Math.Max(0f, 3f - enemy.CombatState.Cooldown.MoveAction) * enemy.CurrentSpeedMps, WeaponRange = limb != null ? limb.AttackRange.Meters : 0f,
                 HypotheticalFlyer = true, Rates = FlightRates.Wings, ActorGroundY = enemy.Position.y - owned, StepMetres = PilotStep1m, StandardAction = enemy.HasStandardAction(),
             };
-            foreach (var u in new[] { a, b }) situation.Others.Add(Body(u, Game.Instance.Player.Group.IsEnemy(enemy) && !u.Descriptor.State.IsDead));
+            foreach (var u in new[] { a, b }) situation.Others.Add(Body(u, PilotTarget(enemy, u)));
             step["snapshot"] = new JObject
             {
-                ["status"] = turn.Status.ToString(), ["moveMetres"] = situation.MoveMetres, ["standardAction"] = situation.StandardAction, ["altitude"] = owned, ["ground"] = situation.ActorGroundY,
+                ["status"] = turn.Status.ToString(), ["moveMetres"] = situation.MoveMetres, ["moveRestricted"] = enemy.IsMoveActionRestricted(), ["speedMps"] = enemy.CurrentSpeedMps,
+                ["standardAction"] = situation.StandardAction, ["altitude"] = owned, ["ground"] = situation.ActorGroundY,
                 ["feet"] = new JArray(enemy.Position.x, enemy.Position.y, enemy.Position.z), ["weaponRange"] = situation.WeaponRange,
                 ["others"] = new JArray(situation.Others.Select(o => (object)new JObject { ["id"] = o.Id, ["hostile"] = o.Hostile, ["airborne"] = o.Airborne, ["feet"] = new JArray(o.X, o.Y, o.Z) }).ToArray()),
             };
@@ -203,8 +244,12 @@ namespace KingmakerFlight.RuntimeHarness
                 ["movementBefore"] = keyMovement, ["movementAfter"] = turn.GetRemainingTime(),
             };
             if (keyOutcome == null || keyOutcome.Accepted) failure = "the player's key was not refused for a creature";
+            UnitEntityData chosen = new[] { a, b }.FirstOrDefault(u => u.UniqueId == plan.Target);
             for (int i = 0; i < count && failure == null; i++)
             {
+                // Before every step: the creature still eligible and its target still one (control, faction, death or turn changes stop it).
+                string invalid = PilotIneligible(enemy, creature, turn) ?? (!PilotTarget(enemy, chosen) ? "the target is no longer eligible" : null);
+                if (invalid != null) { failure = "invalidated: " + invalid; break; }
                 float before = product.OwnedAltitude(enemy) ?? 0f;
                 float remainingBefore = turn.GetRemainingTime();
                 float expected = before + (key == "descend" ? -PilotStep1m : PilotStep1m);

@@ -380,7 +380,7 @@ namespace KingmakerFlight.RuntimeHarness
         // One round of the enemies' turns under their own AI: the party's turns are ended, each enemy turn is watched until the
         // engine ends it (25 s, the harness ends it only after that and records it), with its commands, its attacks and on whom.
         private IEnumerator EnemyRound(UnitEntityData a, UnitEntityData b, UnitEntityData[] enemies, AttackRollLog attacks, JArray rows, Action<TurnController> found,
-            Func<UnitEntityData, JObject, IEnumerator> pilot = null)
+            Func<UnitEntityData, JObject, IEnumerator> pilot = null, Action<UnitEntityData, JObject, string> annotate = null)
         {
             var pending = new HashSet<UnitEntityData>(enemies.Where(e => e != null && !e.Descriptor.State.IsDead));
             // r2-2 (20261229T072731Z): one enemy acted per round and the ally's turn never came; every turn passed is recorded.
@@ -414,6 +414,12 @@ namespace KingmakerFlight.RuntimeHarness
                 };
                 row["enemyHeight"] = product.OwnedAltitude(enemy);
                 row["statusAtStart"] = current.Status.ToString();
+                // Sprint 28 (Codex R1-F6): the turn's action account at its start and its end (the move action's cooldown, a move
+                // restriction, the standard action).
+                row["moveCooldownStart"] = enemy.CombatState.Cooldown.MoveAction;
+                row["moveRestrictedStart"] = enemy.IsMoveActionRestricted();
+                row["standardActionStart"] = enemy.HasStandardAction();
+                annotate?.Invoke(enemy, row, "Start");
                 rows.Add(row);
                 int before = attacks.Rows.Count;
                 var commands = new JArray();
@@ -421,8 +427,12 @@ namespace KingmakerFlight.RuntimeHarness
                 float waited = 0f;
                 Vector3 start = enemy.Position;
                 bool piloted = false;
+                float moveCooldown = enemy.CombatState.Cooldown.MoveAction;
+                bool standard = enemy.HasStandardAction();
                 while (CurrentTurn == current && current.Status != TurnController.TurnStatus.Ended && waited < 25f)
                 {
+                    moveCooldown = enemy.CombatState.Cooldown.MoveAction;
+                    standard = enemy.HasStandardAction();
                     // Sprint 28 (harness only): the lab pilot's one step, once the turn is the unit's to act in (Flight's turn budget accepts
                     // only Preparing or Acting; s28-1 called it at the switch and was refused), with the commands the AI had issued by then.
                     if (pilot != null && !piloted && (current.Status == TurnController.TurnStatus.Preparing || current.Status == TurnController.TurnStatus.Acting))
@@ -447,6 +457,10 @@ namespace KingmakerFlight.RuntimeHarness
                 bool ended = CurrentTurn != current || current.Status == TurnController.TurnStatus.Ended;
                 row["endedByItself"] = ended;
                 row["seconds"] = Math.Round(waited, 1);
+                // The last reading inside the turn (the next turn resets the cooldowns).
+                row["moveCooldownEnd"] = moveCooldown;
+                row["standardActionEnd"] = standard;
+                annotate?.Invoke(enemy, row, "End");
                 row["commands"] = commands;
                 row["attackRolls"] = new JArray(attacks.Rows.Skip(before).Cast<object>().ToArray());
                 row["moved"] = HorizontalDistance(start, enemy.Position);

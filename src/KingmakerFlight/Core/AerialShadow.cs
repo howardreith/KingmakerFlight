@@ -108,6 +108,15 @@ namespace KingmakerFlight.Core
                 bool involved = target.Airborne || s.Actor.Airborne || s.HypotheticalFlyer;
                 float travel = Math.Max(0f, Horizontal(s.Actor, target) - approach);
                 string refusal = AttackReach.Refusal(gap, approach, involved);
+                // A held flyer keeps its altitude over the ground under it, so walking onto the target's floor changes the gap: the
+                // attack must also be inside the reach at the approach (Codex S28 R2, R1-F4: s28-3's 4.147 m over the 0.525 m spawn floor
+                // counts 1.91 m at departure but 2.07 m over A's 0.853 m floor, against 2.01 m). Otherwise a height change is planned.
+                if (refusal == null && s.Actor.Airborne && !float.IsNaN(s.ActorGroundY))
+                {
+                    float approachFloor = target.Airborne ? s.ActorGroundY : target.Y;
+                    string atTarget = AttackReach.Refusal(Math.Abs(approachFloor + (s.Actor.Y - s.ActorGroundY) - target.Y), approach, involved);
+                    if (atTarget != null) refusal = "at the target: " + atTarget;
+                }
                 if (refusal == null)
                 {
                     bool ok = travel <= s.MoveMetres;

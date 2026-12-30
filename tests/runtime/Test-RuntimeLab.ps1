@@ -3401,24 +3401,27 @@ Test-Case 'Sprint 26 Glitterdust spread requires the selection applied, dust and
 
 Test-Case 'Sprint 28 pilot stage requires the creature''s own source, both participants, each phase''s measured state and one in-turn pilot step' {
     function Snap($active) {
-        [pscustomobject]@{ enemyId='E'; aId='A'; bId='B'; enemyBrain=$true; flightActive=$active; aAirborne=$false; bAirborne=$false; enemyAirborne=$active
+        [pscustomobject]@{ enemyId='E'; aId='A'; bId='B'; enemyBrain=$true; flightActive=$active; aAirborne=$false; bAirborne=$false; enemyAirborne=$active; speedMps=3.048
             enemyCarrier=$(if ($active) { 5.0 } else { 0.0 }); aCarrier=0.0; bCarrier=0.0
             enemyFeet=$(if ($active) { @(0.0, 5.5, 8.4) } else { @(0.0, 0.5, 2.0) }); aFeet=@(0.0, 0.8, 0.0); bFeet=@(-1.5, 0.8, 0.0) }
     }
-    function Row($active, $step, $endHeight, $endCarrier, $moved, $endFeet) {
+    function Rule($y) { [pscustomobject]@{ initiatorId='E'; targetId='A'; complete=$true; hit=$true; sightClear=$true; mechanicsDistance=1.9; reachRadius=2.0096; initiatorY=$y; targetY=0.85 } }
+    function Row($active, $step, $endHeight, $endCarrier, $moved, $endFeet, $rules) {
         $row = [pscustomobject]@{ unit='Soul Eater'; flyerHeight=$null; allyHeight=$null; enemyHeight=$(if ($active) { 5.0 } else { $null }); enemyHeightEnd=$endHeight; enemyCarrierEnd=$endCarrier
-            snapshot=(Snap $active); endedByItself=$true; commands=@('UnitAttack->A'); attackRolls=@('Soul Eater->A (hit)'); moved=$moved; endFeet=$endFeet }
+            snapshot=(Snap $active); endedByItself=$true; commands=@(if ($rules.Count) { 'UnitAttack->A' }); attackRolls=@(if ($rules.Count) { 'Soul Eater->A (hit)' }); moved=$moved; endFeet=$endFeet
+            attackRules=$rules; standardActionEnd=($rules.Count -eq 0); moveCooldownEnd=$(if ($null -ne $step) { 2.8 } else { 0.0 }) }
+        if ($active) { foreach ($k in @('Start', 'End')) { $row | Add-Member "boundToken$k" 12345; $row | Add-Member "boundActive$k" $true } }
         if ($null -ne $step) { $row | Add-Member statusAtPilot 'Acting'; $row | Add-Member pilot $step }
         @([pscustomobject]@{ turnOrder=@('B', 'E'); enemies=@('E') }, $row)
     }
     function Step($b, $a, $mb, $ma) { [pscustomobject]@{ order='TrySetAltitude'; accepted=$true; altitudeBefore=$b; altitudeAfter=$a; movementBefore=$mb; movementAfter=$ma } }
-    $step = [pscustomobject]@{ plan='ChangeHeightAndAttack A'; action='ChangeHeightAndAttack'; executed='ordered'; eligibility='eligible'; altitudeBefore=5.0; altitudeOrdered=3.0
+    $step = [pscustomobject]@{ plan='ChangeHeightAndAttack A'; action='ChangeHeightAndAttack'; target='A'; executed='ordered'; eligibility='eligible'; altitudeBefore=5.0; altitudeOrdered=3.0
         playerKey=[pscustomobject]@{ key='descend'; accepted=$false; refusal='only controllable party members can fly in this build'; altitudeAfter=5.0; movementBefore=3.0; movementAfter=3.0 }
-        snapshot=[pscustomobject]@{ standardAction=$true; moveMetres=9.1 }; steps=@((Step 5.0 4.0 3.0 2.67), (Step 4.0 3.0 2.67 2.34)) }
-    $record = [pscustomobject]@{ creatureId='E'; flyerId='A'; allyId='B'; takeoff=$null; creatureHeight=5.0; creatureHeldAtEnd=$false; flightRestored=$true
-        creatureSource=[pscustomobject]@{ grantedAbility='b00344e4b4134bb42a374ad8971392fd'; bound='BuffWingsDraconicRed'; ownedByCreature=$true; active=$true; sourced=$true; allowUnsourcedFlight=$false }
+        snapshot=[pscustomobject]@{ standardAction=$true; moveMetres=9.1 }; steps=@((Step 5.0 4.0 3.0 2.671916), (Step 4.0 3.0 2.671916 2.343832)) }
+    $record = [pscustomobject]@{ creatureId='E'; creatureGuid='2fa5425c75b55b5488bfc99d81538cca'; flyerId='A'; allyId='B'; takeoff=$null; creatureHeight=5.0; creatureHeldAtEnd=$false; flightRestored=$true
+        creatureSource=[pscustomobject]@{ boundToken=12345; grantedAbility='b00344e4b4134bb42a374ad8971392fd'; bound='BuffWingsDraconicRed'; ownedByCreature=$true; active=$true; sourced=$true; allowUnsourcedFlight=$false }
         creature=[pscustomobject]@{ blueprint='CR7_SoulEaterStandart'; brain=$true; inParty=$false; hostile=$true; pilotOption=$false; heldByFlight=$true; carrier=5.0 }
-        control=(Row $true $null 5.0 5.0 0.0 @(0.0, 5.5, 8.4)); piloted=(Row $true $step 3.0 3.0 6.4 @(0.0, 3.8, 2.0)); absent=(Row $false $null $null 0.0 0.0 @(0.0, 0.5, 2.0)) }
+        control=(Row $true $null 5.0 5.0 0.0 @(0.0, 5.5, 8.4) @()); piloted=(Row $true $step 3.0 3.0 6.4 @(0.0, 3.8, 2.0) @(Rule 3.85)); absent=(Row $false $null $null 0.0 0.0 @(0.0, 0.5, 2.0) @((Rule 0.5), (Rule 0.5))) }
     $valid = @(Get-PilotProblems $record)
     Assert-That ($valid.Count -eq 0) "synthetic pilot control failed $valid"
     Assert-That (@(Get-PilotProblems $null).Count -gt 0) 'accepted a missing stage'
@@ -3437,7 +3440,14 @@ Test-Case 'Sprint 28 pilot stage requires the creature''s own source, both parti
         { $bad.piloted[1].pilot.altitudeOrdered=0.2 }, { $bad.piloted[1].enemyHeightEnd=5.0 }, { $bad.piloted[1].pilot.steps=@($bad.piloted[1].pilot.steps[0]) },
         { $bad.piloted[1].pilot.steps[1].accepted=$false }, { $bad.piloted[1].pilot.steps[1].movementAfter=2.67 }, { $bad.piloted[1].pilot.steps[0].altitudeAfter=5.5 },
         { $bad.piloted[1].pilot.PSObject.Properties.Remove('playerKey') }, { $bad.piloted[1].pilot.playerKey.accepted=$true }, { $bad.piloted[1].pilot.playerKey.refusal='other' },
-        { $bad.piloted[1].pilot.playerKey.altitudeAfter=4.0 }, { $bad.piloted[1].pilot.playerKey.movementAfter=2.0 }, { $bad.piloted[1].pilot.steps[1].order='descend' })) {
+        { $bad.piloted[1].pilot.playerKey.altitudeAfter=4.0 }, { $bad.piloted[1].pilot.playerKey.movementAfter=2.0 }, { $bad.piloted[1].pilot.steps[1].order='descend' },
+        { $bad.creatureGuid='6a878d7e0440316468ff56bf65bc5ee5' }, { $bad.creatureSource.boundToken=$null }, { $bad.control[1].boundTokenEnd=999 }, { $bad.piloted[1].boundTokenStart=999 },
+        { $bad.piloted[1].boundActiveEnd=$false }, { $bad.piloted[1].snapshot.aFeet=@(0.0, 0.8, 1.0) }, { $bad.control[1].snapshot.enemyFeet=@(0.0, 5.5, 9.4) },
+        { $bad.piloted[1].attackRules=@() }, { $bad.piloted[1].PSObject.Properties.Remove('attackRules') }, { $bad.piloted[1].attackRules[0].targetId='B' },
+        { $bad.piloted[1].attackRules[0].sightClear=$false }, { $bad.piloted[1].attackRules[0].mechanicsDistance=2.5 }, { $bad.piloted[1].attackRules[0].complete=$false },
+        { $bad.piloted[1].attackRules[0].initiatorY=5.85 }, { $bad.control[1].attackRules=@([pscustomobject]@{ initiatorId='E'; targetId='A'; complete=$true; reachRadius=2.0096; initiatorY=5.85; targetY=0.85 }) },
+        { $bad.piloted[1].pilot.target='X' }, { $bad.piloted[1].pilot.action='Attack' }, { $bad.piloted[1].pilot.steps[1]=$bad.piloted[1].pilot.steps[0] },
+        { $bad.piloted[1].pilot.steps[1].movementAfter=2.2 }, { $bad.piloted[1].pilot.steps[0].movementBefore=2.9 }, { $bad.piloted[1].standardActionEnd=$true }, { $bad.piloted[1].moveCooldownEnd=3.5 })) {
         $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
         & $change
         Assert-That (@(Get-PilotProblems $bad).Count -gt 0) "accepted $change"
