@@ -30,8 +30,10 @@ namespace KingmakerFlight.RuntimeHarness
             UnitEntityData creature = null;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("pilot28", () => { product.SetEnabled(true); if (creature != null && product.OwnedAltitude(creature).HasValue) product.Land(creature); LandIfHeld(a, b); }));
             EnableTurnBased();
-            // 6 m away (s28-3 started at 9 m, where the walk and the corrected descent exceed one move).
-            creature = SpawnEnemy(ObservedLead, GroundOf(a) - AwayFromCamera(a) * 6f);
+            // Spawned 9 m away, where it does not notice the party (s28-4: spawned at 6 m it started combat before the lab takeoff, which
+            // Flight then refused outside its turn); the party walks 3 m closer after the takeoff (from 9 m the walk and the descent
+            // exceed one move: s28-3, now a test).
+            creature = SpawnEnemy(ObservedLead, GroundOf(a) - AwayFromCamera(a) * 9f);
             record["spawned"] = creature != null;
             if (creature == null) { Check("pilot setup: the lead could not be spawned", false, record); yield break; }
             yield return Seconds(1f);
@@ -42,6 +44,16 @@ namespace KingmakerFlight.RuntimeHarness
             record["takeoff"] = product.TryTakeOff(creature, PilotStartAltitude);
             for (float w = 0f; w < 8f && Math.Abs((product.OwnedAltitude(creature) ?? 0f) - PilotStartAltitude) > .02f; w += .1f) yield return Seconds(.1f);
             record["creatureHeight"] = product.OwnedAltitude(creature);
+            if (!creature.IsInCombat)
+            {
+                var toward = creature.Position - a.Position;
+                toward.y = 0f;
+                toward = toward.normalized * 3f;
+                a.Commands.Run(new Kingmaker.UnitLogic.Commands.UnitMoveTo(Node(a.Position + toward), 0.3f));
+                b.Commands.Run(new Kingmaker.UnitLogic.Commands.UnitMoveTo(Node(b.Position + toward), 0.3f));
+                for (float w = 0f; w < 5f && !creature.IsInCombat && (a.Commands.HasUnfinished() || b.Commands.HasUnfinished()); w += .1f) yield return Seconds(.1f);
+            }
+            record["separationAtCombat"] = HorizontalDistance(creature.Position, a.Position);
             // Its flight's own source (s28-1: the party's source watch does not follow it): the bound Wings buff, active, owned by it.
             var bound = product.BoundSourceBuff(creature) as Kingmaker.UnitLogic.Buffs.Buff;
             record["creatureSource"] = new JObject
