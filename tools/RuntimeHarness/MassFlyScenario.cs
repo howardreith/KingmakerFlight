@@ -60,10 +60,42 @@ namespace KingmakerFlight.RuntimeHarness
             record["point"] = ability?.CanTargetPoint;
             record["friends"] = ability?.CanTargetFriends;
             record["enemy"] = ability?.CanTargetEnemies;
+            // Sprint 24 (F1): the ordinary rehearsal makes no lab request; with the option off Flight offers no Mass Fly and admits
+            // no spell flight, and the player's own option turns both on.
+            bool ordinary = request.Scenario == "s24-mass-ordinary-open";
+            record["ordinary"] = ordinary;
+            if (ordinary)
+            {
+                var wizardList = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<Kingmaker.Blueprints.Classes.Spells.BlueprintSpellList>().SingleOrDefault(l => l.name == "WizardSpellList");
+                bool OnWizard7() => wizardList?.SpellsByLevel?.Length > 7 && wizardList.SpellsByLevel[7].Spells.Any(s => s != null && s.AssetGuid == expected);
+                bool Admitted() => (bool?)product.Optional("FlySpellFlightAdmitted") == true;
+                var off = new JObject { ["optionBefore"] = product.SpellFlightOption };
+                record["optionOff"] = off;
+                off["refusal"] = product.SetSpellFlightOption(false);
+                off["option"] = product.SpellFlightOption;
+                off["onWizard7"] = OnWizard7();
+                off["admitted"] = Admitted();
+                off["status"] = product.MassFlyStatus;
+                Check("mass ordinary off: with no lab request and the spell-flight option off, no Mass Fly is offered by Flight and no spell flight is admitted",
+                    off["refusal"]?.Type == JTokenType.Null && !product.SpellFlightOption && !(bool)off["admitted"]
+                    && (WithCallOfTheWild || !(bool)off["onWizard7"]), off);
+                var on = new JObject();
+                record["optionOn"] = on;
+                on["refusal"] = product.SetSpellFlightOption(true);
+                on["option"] = product.SpellFlightOption;
+                on["onWizard7"] = OnWizard7();
+                on["admitted"] = Admitted();
+                on["status"] = product.MassFlyStatus;
+                on["guid"] = product.MassFlyGuid;
+                Check("mass ordinary on: the player's option offers the stack's one Mass Fly on the seventh-level list and admits its flight",
+                    on["refusal"]?.Type == JTokenType.Null && product.SpellFlightOption && (bool)on["admitted"] && (bool)on["onWizard7"]
+                    && product.MassFlyGuid == expected, on);
+            }
             bool valid = ability != null && area?.Targets == TargetType.Ally && area.AoERadius == new Feet(30)
                 && ability.Range == AbilityRange.Close && ability.ActionType == UnitCommand.CommandType.Standard && !ability.IsFullRoundAction
                 && product.SpellFlightOption && !product.AllowUnsourcedFlight
                 && (baseline ? WithCallOfTheWild && result["massRequest"] == null
+                    : ordinary ? result["massRequest"] == null && product.MassFlyGuid == expected
                     : (string)result["massRequest"] == "requested" && product.MassFlyGuid == expected);
             Check("mass graph: close standard ally area on the requested stack", valid, record);
             if (!valid) yield break;

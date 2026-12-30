@@ -107,7 +107,7 @@ namespace KingmakerFlight.Native
             // each flyer's line is kept while its name, height and keys are, and the text is joined only when a line changed.
             List<string> lines = readoutLines;
             lines.Clear();
-            if (FlySpell.MassRequested)
+            if (FlySpell.MassEnabled)
             {
                 string recipients = MassFlyArea.Preview();
                 if (recipients != null) lines.Add(recipients);
