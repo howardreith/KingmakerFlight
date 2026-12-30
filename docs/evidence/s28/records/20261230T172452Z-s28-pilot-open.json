@@ -1,0 +1,810 @@
+{
+ "run": "20261230T172452Z-s28-pilot-open",
+ "scenario": "s28-pilot-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "f9bbfc8a06a4536deef15a5f28f2454dec275dfd",
+ "dirty": false,
+ "dll_sha256": "91763a42d9d8eaae342aa8d05e35fb6b0704a4e9faafb81f32b50516d7c3fff2",
+ "harness_sha256": "e74e3f3e74689056cb9462a54ba88b37c9980672199fedb85894555602f76e59",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pilot setup: the lead fights on its own AI, held by Flight at 6 m on its own bound lab Wings (override off), the party on the ground",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pilot control: the lead's own turn at 6 m is recorded without any pilot step",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pilot step: the shadow's plan at the turn's start is recorded with its execution through Flight",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "pilot absent: the lead's own turn with Flight disabled is recorded on the ground",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": {
+  "input": "the creature's own AI; in the pilot turn only, one height change from the shadow plan through Flight; the party's turns ended by the harness",
+  "lead": "CR7_SoulEaterStandart",
+  "spawned": true,
+  "takeoff": null,
+  "creatureHeight": 6.0,
+  "separationAtCombat": 8.419852,
+  "creatureSource": {
+   "bound": "BuffWingsDraconicRed",
+   "ownedByCreature": true,
+   "active": true,
+   "sourced": true,
+   "allowUnsourcedFlight": false
+  },
+  "combat": [
+   {
+    "t": 0.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "False",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "True",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "False",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Soul Eater",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Soul Eater",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 6.00000048
+     }
+    ]
+   },
+   {
+    "t": 1.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Soul Eater",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Soul Eater",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 6.00000048
+     }
+    ]
+   },
+   {
+    "t": 2.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Soul Eater",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Soul Eater",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 6.00000048
+     }
+    ]
+   },
+   {
+    "t": 3.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Soul Eater",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Soul Eater",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 6.00000048
+     }
+    ]
+   },
+   {
+    "t": 4.0,
+    "mode": "Default",
+    "inCombat": true,
+    "paused": false,
+    "turnBasedCombat": true,
+    "waitingForUI": true,
+    "waitingForUICount": 1,
+    "currentTurnUnit": null,
+    "currentTurnStatus": null,
+    "round": 1,
+    "controller": {
+     "m_Enabled": "True",
+     "m_HasEnemyInCombat": "True",
+     "m_HasSurpriseRound": "False",
+     "m_IsUnitsChanged": "False",
+     "TimeScaleWhenIdle": "1",
+     "TimeScaleBetweenTurns": "3",
+     "IsManualPredictionChange": "False",
+     "MaxDelayBetweenIterativeAttacks": "1",
+     "m_NextUnitChosenThisTick": "False",
+     "<HadEnemyAtSomePoint>k__BackingField": "True",
+     "<Initialized>k__BackingField": "True",
+     "<RoundNumber>k__BackingField": "1",
+     "<TimeSinceStart>k__BackingField": "0",
+     "<TimeToNextRound>k__BackingField": "6",
+     "m_NavmeshUpdateTimer": "0"
+    },
+    "next": null,
+    "order": [
+     {
+      "name": "Baron",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 0.0,
+      "initiative": 0.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     },
+     {
+      "name": "Soul Eater",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 3.0,
+      "initiative": 3.0,
+      "enemy": true,
+      "visible": true,
+      "party": false,
+      "faction": "Mobs"
+     },
+     {
+      "name": "Flight Tester",
+      "surprising": false,
+      "surprised": false,
+      "acting": false,
+      "offensive": false,
+      "toNextTurn": 6.0,
+      "initiative": 6.0,
+      "enemy": false,
+      "visible": true,
+      "party": true,
+      "faction": "Player"
+     }
+    ],
+    "units": [
+     {
+      "name": "Flight Tester",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Baron",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 0.0
+     },
+     {
+      "name": "Soul Eater",
+      "commands": [],
+      "moving": false,
+      "canAct": true,
+      "height": 6.00000048
+     }
+    ]
+   }
+  ],
+  "creatureId": "e8ca496d-a96f-48af-ae0d-4b61d0db7fff",
+  "flyerId": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+  "allyId": "96903126-b7c1-4880-9eab-fb40d062fe75",
+  "creature": {
+   "name": "Soul Eater",
+   "blueprint": "CR7_SoulEaterStandart",
+   "corpulence": 0.9,
+   "brain": true,
+   "inParty": false,
+   "heldByFlight": true,
+   "carrier": 6.00000048,
+   "pilotOption": false
+  },
+  "control": [
+   {
+    "turnOrder": [
+     "Baron#96903126",
+     "Soul Eater#e8ca496d"
+    ],
+    "enemies": [
+     "Soul Eater#e8ca496d"
+    ]
+   },
+   {
+    "unit": "Soul Eater",
+    "flyerHeight": null,
+    "allyHeight": null,
+    "snapshot": {
+     "enemyId": "e8ca496d-a96f-48af-ae0d-4b61d0db7fff",
+     "enemyFeet": [
+      -10.67646,
+      6.52519655,
+      10.6136818
+     ],
+     "enemyCorpulence": 0.9,
+     "aId": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "aFeet": [
+      -10.70574,
+      0.856316745,
+      2.19388127
+     ],
+     "aCorpulence": 0.5,
+     "aAirborne": false,
+     "bId": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "bFeet": [
+      -12.2062645,
+      0.832867742,
+      2.10863376
+     ],
+     "bCorpulence": 0.5,
+     "bAirborne": false,
+     "weapon": "ClawLarge1d6",
+     "weaponRange": 0.6096,
+     "speedMps": 3.048,
+     "flightActive": true,
+     "aCarrier": 0.0,
+     "bCarrier": 0.0,
+     "enemyBrain": true,
+     "enemyAirborne": true,
+     "enemyCarrier": 6.00000048
+    },
+    "enemyHeight": 6.0,
+    "statusAtStart": "Scrolling",
+    "endedByItself": true,
+    "seconds": 2.0,
+    "commands": [],
+    "attackRolls": [],
+    "moved": 0.0,
+    "endFeet": [
+     -10.67646,
+     6.52519655,
+     10.6136818
+    ],
+    "enemyHeightEnd": 6.0,
+    "enemyCarrierEnd": 6.00000048,
+    "refusalsOfThisEnemy": 2,
+    "lastRefusals": [
+     "96903126-b7c1-4880-9eab-fb40d062fe75|-591361536|0|target is beyond vertical reach (height difference 5.69 m counts as 2.85 m; reach 2.01 m)",
+     "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1628725504|0|target is beyond vertical reach (height difference 5.67 m counts as 2.83 m; reach 2.01 m)"
+    ]
+   }
+  ],
+  "piloted": [
+   {
+    "turnOrder": [
+     "Flight Tester#6d7ff5bd",
+     "Baron#96903126",
+     "Soul Eater#e8ca496d"
+    ],
+    "enemies": [
+     "Soul Eater#e8ca496d"
+    ]
+   },
+   {
+    "unit": "Soul Eater",
+    "flyerHeight": null,
+    "allyHeight": null,
+    "snapshot": {
+     "enemyId": "e8ca496d-a96f-48af-ae0d-4b61d0db7fff",
+     "enemyFeet": [
+      -10.67646,
+      6.52519655,
+      10.6136818
+     ],
+     "enemyCorpulence": 0.9,
+     "aId": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "aFeet": [
+      -10.70574,
+      0.856316745,
+      2.19388127
+     ],
+     "aCorpulence": 0.5,
+     "aAirborne": false,
+     "bId": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "bFeet": [
+      -12.2062645,
+      0.832867742,
+      2.10863376
+     ],
+     "bCorpulence": 0.5,
+     "bAirborne": false,
+     "weapon": "ClawLarge1d6",
+     "weaponRange": 0.6096,
+     "speedMps": 3.048,
+     "flightActive": true,
+     "aCarrier": 0.0,
+     "bCarrier": 0.0,
+     "enemyBrain": true,
+     "enemyAirborne": true,
+     "enemyCarrier": 6.00000048
+    },
+    "enemyHeight": 6.0,
+    "statusAtStart": "Scrolling",
+    "statusAtPilot": "Acting",
+    "secondsAtPilot": 0.64,
+    "commandsBeforePilot": [],
+    "pilot": {
+     "plan": "ChangeHeightAndAttack 6d7ff5bd-ba62-4177-a2bd-fdbef2c71946 91.41: changes height to 4.68 m, priced 8.59 m",
+     "action": "ChangeHeightAndAttack",
+     "target": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "travel": 6.41025162,
+     "price": 8.591052,
+     "toFeet": 4.67551661,
+     "moveMetres": 9.144,
+     "rejected": [],
+     "altitudeBefore": 6.0,
+     "groundUnderActor": 0.525196552,
+     "altitudeOrdered": 3.8191998,
+     "executed": "ordered"
+    },
+    "endedByItself": true,
+    "seconds": 5.6,
+    "commands": [
+     "UnitAttack->Flight Tester",
+     "UnitAttack->Baron"
+    ],
+    "attackRolls": [
+     "Soul Eater->Flight Tester (hit)"
+    ],
+    "moved": 6.44032049,
+    "endFeet": [
+     -10.7454615,
+     4.64613771,
+     4.173731
+    ],
+    "enemyHeightEnd": 3.8191998,
+    "enemyCarrierEnd": 3.81919956,
+    "refusalsOfThisEnemy": 2,
+    "lastRefusals": [
+     "96903126-b7c1-4880-9eab-fb40d062fe75|-591361536|0|target is beyond vertical reach (height difference 5.69 m counts as 2.85 m; reach 2.01 m)",
+     "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1628725504|0|target is beyond vertical reach (height difference 5.67 m counts as 2.83 m; reach 2.01 m)"
+    ]
+   }
+  ],
+  "absent": [
+   {
+    "turnOrder": [
+     "Flight Tester#6d7ff5bd",
+     "Baron#96903126",
+     "Soul Eater#e8ca496d"
+    ],
+    "enemies": [
+     "Soul Eater#e8ca496d"
+    ]
+   },
+   {
+    "unit": "Soul Eater",
+    "flyerHeight": null,
+    "allyHeight": null,
+    "snapshot": {
+     "enemyId": "e8ca496d-a96f-48af-ae0d-4b61d0db7fff",
+     "enemyFeet": [
+      -10.7454615,
+      0.826678336,
+      4.173731
+     ],
+     "enemyCorpulence": 0.9,
+     "aId": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+     "aFeet": [
+      -10.70574,
+      0.856316745,
+      2.19388127
+     ],
+     "aCorpulence": 0.5,
+     "aAirborne": false,
+     "bId": "96903126-b7c1-4880-9eab-fb40d062fe75",
+     "bFeet": [
+      -12.2062645,
+      0.832867742,
+      2.10863376
+     ],
+     "bCorpulence": 0.5,
+     "bAirborne": false,
+     "weapon": "ClawLarge1d6",
+     "weaponRange": 0.6096,
+     "speedMps": 3.048,
+     "flightActive": false,
+     "aCarrier": 0.0,
+     "bCarrier": 0.0,
+     "enemyBrain": true,
+     "enemyAirborne": false,
+     "enemyCarrier": 0.0
+    },
+    "enemyHeight": null,
+    "statusAtStart": "Scrolling",
+    "endedByItself": true,
+    "seconds": 4.3,
+    "commands": [
+     "UnitAttack->Flight Tester"
+    ],
+    "attackRolls": [
+     "Soul Eater->Flight Tester (hit)",
+     "Soul Eater->Flight Tester (hit)"
+    ],
+    "moved": 0.0,
+    "endFeet": [
+     -10.7454615,
+     0.826678336,
+     4.173731
+    ],
+    "enemyHeightEnd": null,
+    "enemyCarrierEnd": 0.0,
+    "refusalsOfThisEnemy": 2,
+    "lastRefusals": [
+     "96903126-b7c1-4880-9eab-fb40d062fe75|-591361536|0|target is beyond vertical reach (height difference 5.69 m counts as 2.85 m; reach 2.01 m)",
+     "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946|1628725504|0|target is beyond vertical reach (height difference 5.67 m counts as 2.83 m; reach 2.01 m)"
+    ]
+   }
+  ],
+  "creatureCarrierDisabled": 0.0,
+  "creatureHeldAtEnd": false
+ }
+}
