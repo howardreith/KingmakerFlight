@@ -16,7 +16,7 @@ radius, Codex R1-F6), D3's verifier and site, and D1's Shift diagnostic. One lab
 | File | Change |
 |---|---|
 | `Core/Trajectory.cs` | `NativeArrivalMetres` (0.3 m): the approach radius Flight issues its native moves with, and how far from its point a move the game ended on its own still arrived. |
-| `Native/FlightAim.cs` | Flight's leg moves use it as their approach radius (unchanged value); a route point and the end count as reached when the game ended the move on its own within it (nothing else run for the unit; the connector check still keeps a stop short of a corner from cutting across it); the glide's final correction uses the same radius, still bounded to 25 cm of height and charged as before. Corner crediting keeps 0.15 m. |
+| `Native/FlightAim.cs` | Flight's leg moves use it as their approach radius (unchanged value); a route point and the end count as reached when the game itself finished the move without failing it within it (Codex R2-F1: the still-frame fallback for an unfinished move and a failed move keep 0.15 m; a planned landing's wider approach keeps its own radius; the corner credit uses the same radius) (nothing else run for the unit; the connector check still keeps a stop short of a corner from cutting across it); the glide's final correction uses the same radius, still bounded to 25 cm of height and charged as before. Corner crediting keeps 0.15 m. |
 
 Offline: `TrajectoryTests.AFormationEndInsideTheMovesApproachRadiusCompletesTheClimb` (the s22-3 case reaches 2.65 m by a bounded
 change; the 0.15 m rule left it short; a flyer 30 cm behind still gets no catch-up). Gate 923/7/116.
@@ -86,3 +86,4 @@ D1, D2's controller observations and D4's visual polish are not exercised in thi
 | s22-4 | `7762fdc` (R1-F6) | corrected | FA `232545Z`, CotW `232942Z`, regressions FA `233350Z` (camp), `233735Z` (s09), passage-turn-off | the four ordinary cells pass on both stacks at 2.650 m; regressions as above |
 | s22-4base | `24bbb26` (S21) | S21 | FA s09-destinations-open, s16-passage-turn-off | the base comparison: the same nine s09 failures; passage-turn-off passes |
 | s22-5 | resumed rule | corrected | FA `000008Z`, CotW `000354Z` | 8 of 11 formation checks pass on both stacks |
+| s22-6 | R2 (AcceptRadius) | corrected | FA `003733Z`, CotW `004130Z`, passage-turn-off FA `004531Z` | the wider radius only for a move the game finished without failing, corner credit by the same radius: every height exact (2.650 m for both flyers in every cell on both stacks, on-side included); 8 of 11 formation checks pass on both stacks; passage-turn-off passes every check |

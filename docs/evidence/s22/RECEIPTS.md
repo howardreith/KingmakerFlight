@@ -171,3 +171,27 @@ Preflight, Call of the Wild:
     WhatIf PASS
 
 Provider in `20261230T000354Z-s22-formation-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s22-6
+
+Gate (`06600c7`): RESULT total=923 passed=923 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=116 passed=116 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 06600c7f674ed9a8d4a278eebd4e615e215804fe 86ee368eb6e1a471b74c79f4b0a040a9e8f93f1826f84894d29bd2c4c46ccfba
+    Package PASS product=2252dfaa93e8c9fc37e349f9e3a7c7d918ec013671d46c313b3a0ce789508b6e harness=9a282e0ba56f49990b006e4f62c99687c04eced976d0243349977b7fb6465dba manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T000354Z-s22-formation-open unchanged saves since run 20261230T000354Z-s22-formation-open=True
+    Protected continuity PASS. WhatIf s22-formation-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 06600c7f674ed9a8d4a278eebd4e615e215804fe 86ee368eb6e1a471b74c79f4b0a040a9e8f93f1826f84894d29bd2c4c46ccfba
+    Package PASS product=2252dfaa93e8c9fc37e349f9e3a7c7d918ec013671d46c313b3a0ce789508b6e harness=9a282e0ba56f49990b006e4f62c99687c04eced976d0243349977b7fb6465dba manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T000354Z-s22-formation-open unchanged saves since run 20261230T000354Z-s22-formation-open=True
+    Protected continuity PASS. WhatIf s22-formation-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T004130Z-s22-formation-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
