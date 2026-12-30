@@ -72,7 +72,10 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.35f);
                 Snap("ready");
                 handler.OnClick(null, input.Ground.Value, 0, false, false);
-                yield return clip.Record(1f);
+                // Sprint 24 (s24-3, both stacks): 1 s after the order the members had moved 0.00-0.33 m (A not yet, the walking
+                // caster 0.25-0.33 m), below the verifier's 0.4 m, and 0.85 s after the redirect none had turned yet: the windows
+                // are 2.5 s and 2 s (targets 9 m and 6-7 m away, so no one arrives early); the thresholds are unchanged.
+                yield return clip.Record(2.5f);
                 Snap("outbound");
                 input.X += 70;
                 input.Ground = Node(home - direction * (enabled ? -8f : 4f));
@@ -80,7 +83,7 @@ namespace KingmakerFlight.RuntimeHarness
                 handler.OnClick(null, input.Ground.Value, 0, false, false);
                 yield return clip.Record(.3f);
                 Select(caster);
-                yield return clip.Record(.55f);
+                yield return clip.Record(1.7f);
                 Snap("redirect");
                 Group();
                 selection.Stop();
