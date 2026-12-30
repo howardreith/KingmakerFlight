@@ -14,16 +14,19 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>
     /// Sprint 28 (J1, harness-confined), `s28-pilot-open`. No creature is held by Flight in play (S27's census and observation), so the
     /// pilot exists only in this disposable harness: nothing in the product gives any unit an AI controller. The S27 lead, a Soul Eater on
-    /// its own AI, spawned 9 m from the party (where it does not notice it), is given the Wings in the lab and lifted to 6 m by Flight
+    /// its own AI, spawned 9 m from the party (where it does not notice it), is given the Wings in the lab and lifted to 5 m by Flight
     /// before combat; the party (on the ground) then walks 4 m closer. Three of its turns are recorded: control (the pilot off: its own AI
-    /// alone at 6 m); pilot (once its turn is Preparing or Acting the harness checks its eligibility, takes a fresh snapshot with its
+    /// alone at 5 m); pilot (once its turn is Preparing or Acting the harness checks its eligibility, takes a fresh snapshot with its
     /// remaining movement and standard action, replays it through the game-free AerialShadow and carries out the chosen height change with
     /// the player's own height key, one 1 m step at a time, each timed and charged by Flight; the attack, if any, is still the creature's own
     /// AI's); and Flight disabled (it lands; its own AI). The checks record what each turn did; the AI's choices are measured, not prescribed.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
-        private const float PilotStartAltitude = 6f;
+        // 5 m (s28-10: the creature notices the party at 8.49 m and combat starts there, whatever the party walk; from 6 m the walk and the
+        // 3 m whole-step descent, 9.49 m, exceed the move action's 9.144 m and the shadow ends the turn on both stacks). At 5 m the control
+        // is still out of Flight's vertical reach (about 4.7 m counts 2.35 m against 2.01 m).
+        private const float PilotStartAltitude = 5f;
         private const string PilotWingsBuff = "BuffWingsDraconicRed";
         private const float PilotStep1m = 1f;
 
@@ -38,7 +41,8 @@ namespace KingmakerFlight.RuntimeHarness
             // Spawned 9 m away, where it does not notice the party (s28-4: spawned at 6 m it started combat before the lab takeoff, which
             // Flight then refused outside its turn); the party walks 4 m closer after the takeoff (from 9 m the walk and the descent
             // exceed one move: s28-3, now a test; after a 3 m walk, priced by the move action alone, the walk and the whole-step descent
-            // were 8.92 m on CotW but 9.49 m on FA in s28-9, beyond its 9.144 m, and the shadow ended the turn: the margin was the walk's).
+            // were 8.92 m on CotW but 9.49 m on FA in s28-9; s28-10 showed the walk is cut where the creature notices the party, 8.49 m, so
+            // the start altitude was lowered instead: see PilotStartAltitude).
             creature = SpawnEnemy(ObservedLead, GroundOf(a) - AwayFromCamera(a) * 9f);
             record["spawned"] = creature != null;
             if (creature == null) { Check("pilot setup: the lead could not be spawned", false, record); yield break; }
@@ -86,18 +90,18 @@ namespace KingmakerFlight.RuntimeHarness
                 && Game.Instance.Player.Group.IsEnemy(creature) && (string)src["bound"] == PilotWingsBuff && (bool?)src["ownedByCreature"] == true && (bool?)src["active"] == true
                 && (bool?)src["sourced"] == true && (bool?)src["allowUnsourcedFlight"] == false
                 && Math.Abs((product.OwnedAltitude(creature) ?? 0f) - PilotStartAltitude) < .05f && product.OwnedAltitude(a) == null && product.OwnedAltitude(b) == null;
-            Check("pilot setup: the hostile lead fights on its own AI, held by Flight at 6 m on its own bound lab Wings (override off), the party on the ground", ready, record);
+            Check("pilot setup: the hostile lead fights on its own AI, held by Flight at 5 m on its own bound lab Wings (override off), the party on the ground", ready, record);
             if (!ready) yield break;
             var attacks = new AttackRollLog();
             SubscribeForScenario(attacks);
             TurnController turn = null;
 
-            // 1 · Control: its own AI at 6 m, the pilot off.
+            // 1 · Control: its own AI at 5 m, the pilot off.
             var control = new JArray();
             record["control"] = control;
             yield return EnemyRound(a, b, new[] { creature }, attacks, control, t => turn = t);
             JObject controlRow = PilotRow(control, creature);
-            Check("pilot control: the lead's own turn at 6 m is recorded without any pilot step and ends by itself", controlRow != null && controlRow["pilot"] == null
+            Check("pilot control: the lead's own turn at 5 m is recorded without any pilot step and ends by itself", controlRow != null && controlRow["pilot"] == null
                 && Math.Abs(((float?)controlRow["enemyHeight"] ?? 0f) - PilotStartAltitude) < .05f && TurnEndedItself(controlRow), record);
 
             // 2 · The pilot: at dispatch, eligibility, a fresh snapshot and the plan's height change through the player's height key.

@@ -3776,7 +3776,7 @@ function Get-ObserveProblems($Record, $Source) {
 }
 
 # Sprint 28 (J1, harness-confined): the launcher's own reading of the pilot28 stage. The hostile Soul Eater on the granted lab Wings ability
-# and its bound Wings buff (override off), held at 6 m on its own AI, the party on the ground; per phase exactly one turn of the creature,
+# and its bound Wings buff (override off), held at 5 m on its own AI, the party on the ground; per phase exactly one turn of the creature,
 # with both participants, its AI on, Flight active or disabled, the creature's ownership and carrier heights at the start and the end,
 # the party's explicit grounded fields and zero carriers, travel consistent with the positions, and a turn that ended by itself (a turn the
 # harness had to end is a stall). Only the pilot turn has a pilot step: taken while the turn was Preparing or Acting with the creature
@@ -3790,7 +3790,7 @@ function Get-PilotProblems($Record) {
         if ([string]::IsNullOrEmpty($id) -or [string]::IsNullOrEmpty($flyer) -or [string]::IsNullOrEmpty($ally) -or $flyer -ceq $ally -or $id -ceq $flyer -or $id -ceq $ally) { throw 'participant identities missing' }
         if ($null -eq $Record.PSObject.Properties['takeoff'] -or $null -ne $Record.takeoff) { throw 'the lab takeoff was not carried out' }
         $h = Get-RawProperty $Record 'creatureHeight'
-        if ($null -eq $h -or [math]::Abs([double] $h - 6.0) -gt 0.05) { throw 'the creature was not held at 6 m' }
+        if ($null -eq $h -or [math]::Abs([double] $h - 5.0) -gt 0.05) { throw 'the creature was not held at 5 m' }
         $src = Get-RawProperty $Record 'creatureSource'
         if ([string] (Get-RawProperty $src 'grantedAbility') -cne 'b00344e4b4134bb42a374ad8971392fd' -or [string] (Get-RawProperty $src 'bound') -cne 'BuffWingsDraconicRed' -or
             (Get-RawProperty $src 'ownedByCreature') -ne $true -or (Get-RawProperty $src 'active') -ne $true -or (Get-RawProperty $src 'sourced') -ne $true -or
@@ -3799,7 +3799,7 @@ function Get-PilotProblems($Record) {
         $carrier = Get-RawProperty $c 'carrier'
         if ([string] (Get-RawProperty $c 'blueprint') -cne 'CR7_SoulEaterStandart' -or (Get-RawProperty $c 'brain') -ne $true -or (Get-RawProperty $c 'inParty') -ne $false -or
             (Get-RawProperty $c 'hostile') -ne $true -or (Get-RawProperty $c 'pilotOption') -ne $false -or (Get-RawProperty $c 'heldByFlight') -ne $true -or
-            $null -eq $carrier -or [math]::Abs([double] $carrier - 6.0) -gt 0.05) { throw 'creature setup not as required' }
+            $null -eq $carrier -or [math]::Abs([double] $carrier - 5.0) -gt 0.05) { throw 'creature setup not as required' }
         if ((Get-RawProperty $Record 'creatureHeldAtEnd') -ne $false -or (Get-RawProperty $Record 'flightRestored') -ne $true) { throw 'the creature was still held or Flight was not restored' }
         $ordered = $null
         foreach ($phase in @(@{ n='control'; active=$true; pilot=$false }, @{ n='piloted'; active=$true; pilot=$true }, @{ n='absent'; active=$false; pilot=$false })) {
@@ -3815,7 +3815,7 @@ function Get-PilotProblems($Record) {
                 $null -eq $ac -or $null -eq $bc -or [math]::Abs([double] $ac) -gt 0.001 -or [math]::Abs([double] $bc) -gt 0.001) { throw "phase $($phase.n): the party was not on the ground" }
             $ec = Get-RawProperty $s 'enemyCarrier'
             if ($phase.active) {
-                if ((Get-RawProperty $s 'enemyAirborne') -ne $true -or $null -eq $row.enemyHeight -or [math]::Abs([double] $row.enemyHeight - 6.0) -gt 0.05 -or $null -eq $ec -or [math]::Abs([double] $ec - 6.0) -gt 0.05) { throw "phase $($phase.n): the creature was not at 6 m at its turn's start" }
+                if ((Get-RawProperty $s 'enemyAirborne') -ne $true -or $null -eq $row.enemyHeight -or [math]::Abs([double] $row.enemyHeight - 5.0) -gt 0.05 -or $null -eq $ec -or [math]::Abs([double] $ec - 5.0) -gt 0.05) { throw "phase $($phase.n): the creature was not at 5 m at its turn's start" }
             } elseif ((Get-RawProperty $s 'enemyAirborne') -ne $false -or $null -ne $row.enemyHeight -or $null -eq $ec -or [math]::Abs([double] $ec) -gt 0.001) { throw "phase $($phase.n): the creature was not on the ground" }
             foreach ($k in @('enemyFeet', 'aFeet', 'bFeet')) { $v = Get-SpellArray $s $k; if ($null -eq $v -or $v.Count -ne 3) { throw "phase $($phase.n): no $k" } }
             $end = Get-SpellArray $row 'endFeet'; $commands = Get-SpellArray $row 'commands'; $rolls = Get-SpellArray $row 'attackRolls'
@@ -3824,10 +3824,10 @@ function Get-PilotProblems($Record) {
             $from = Get-SpellArray $s 'enemyFeet'
             $walked = [math]::Sqrt([math]::Pow([double] $end[0] - [double] $from[0], 2) + [math]::Pow([double] $end[2] - [double] $from[2], 2))
             if ([math]::Abs($walked - [double] (Get-RawProperty $row 'moved')) -gt 0.05) { throw "phase $($phase.n): the recorded travel disagrees with the positions" }
-            # The end heights: unchanged at 6 m in the control, on the ground with Flight disabled, the ordered altitude in the pilot turn.
+            # The end heights: unchanged at 5 m in the control, on the ground with Flight disabled, the ordered altitude in the pilot turn.
             $eh = $row.enemyHeightEnd; $ece = $row.enemyCarrierEnd
             if ($null -eq $ece) { throw "phase $($phase.n): no end carrier" }
-            if ($phase.n -ceq 'control' -and ($null -eq $eh -or [math]::Abs([double] $eh - 6.0) -gt 0.05 -or [math]::Abs([double] $ece - 6.0) -gt 0.05)) { throw 'phase control: the creature did not stay at 6 m' }
+            if ($phase.n -ceq 'control' -and ($null -eq $eh -or [math]::Abs([double] $eh - 5.0) -gt 0.05 -or [math]::Abs([double] $ece - 5.0) -gt 0.05)) { throw 'phase control: the creature did not stay at 5 m' }
             if ($phase.n -ceq 'absent' -and ($null -ne $eh -or [math]::Abs([double] $ece) -gt 0.001)) { throw 'phase absent: the creature did not stay on the ground' }
             if (-not $phase.pilot) { if ($null -ne $row.PSObject.Properties['pilot']) { throw "phase $($phase.n): a pilot step outside the pilot turn" }; continue }
             $step = Get-RawProperty $row 'pilot'
