@@ -131,6 +131,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.6f);
             record["result"] = command.Result.ToString();
             record["after"] = Uses();
+            // Sprint 24 (s24-0): each recipient's bar as the game builds it when the UI first shows the character (TryToInitialize,
+            // as on selection). Without it a recruit's empty bar hid its Fly command on both stacks while the cast, the slot and every
+            // effect were correct (the fixture's defect, not the spell's).
+            foreach (var unit in subjects) unit.UISettings.TryToInitialize(unit);
+            record["barsBuilt"] = new JArray(subjects.Select(u => (u.UISettings.Slots?.Length ?? 0)));
             var recipients = new JArray();
             record["recipients"] = recipients;
             var effects = subjects.Select(Effect).ToArray();
