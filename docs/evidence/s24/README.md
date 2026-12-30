@@ -41,6 +41,8 @@ shows a character and the other spell scenarios already call), so its Fly comman
 | `s15-mass-dispel-open` (A dispelled lands, B flies on with its own effect) | s24-3 `053357Z` passes, verdict passed | s24-3 `054048Z` passes, verdict passed |
 | `s15-mass-turn-open` (B climbs on its own turn; A's paid landing interrupted by a dispel, protected; B again) | s24-5 `060812Z` passes, verdict passed | s24-5 `061002Z` passes, verdict passed |
 | `s15-mass-formation-open` | open (below) | open (below) |
+| `s24-mass-ordinary-open` (no lab request: option off, option on, then the cast cells) | s24-7 `065124Z` passes, verdict passed | s24-7 `065257Z` passes, verdict passed |
+| `s15-mass-open` on the graduated build (the lab request still works) | s24-6 `062255Z` passes, verdict passed | s24-6 `063028Z` passes, verdict passed |
 
 **Formation, open.** Both heights hold through the outbound order, the redirect, Stop and the fresh order, and every member reaches
 its slot within 0.5 m (s24-3: by 5.4 s). The reversal test does not pass: in s24-4, with Flight alone A and B turned back within
@@ -56,7 +58,23 @@ the same admission. The lab's isolated request still forces it; a lab run that s
 it out. No spell or buff identity changes; no save migration.
 
 `s24-mass-ordinary-open` makes no lab request: with the player's option off Flight offers no Mass Fly and admits no spell flight;
-with it on, the stack's one Mass Fly is on the seventh-level list and admitted; then the s15 cast cells.
+with it on, the stack's one Mass Fly is on the seventh-level list and admitted; then the s15 cast cells. Measured (s24-7): with
+Flight alone, option off: not on the Wizard 7 list, not admitted, "definitions only"; option on: on the list, admitted, "standalone
+graph verified" (`e0b0e560`). With Call of the Wild, option off: the provider's Mass Fly on the list (its own spell), not admitted;
+option on: admitted, "provider graph verified" (`fc8b0064`). Then on each stack a Wizard 13 learns, prepares and casts it with one
+slot; A, B and the caster receive the 130-minute effect; the four independent steps and the natural loss pass.
+
+## Regressions
+
+| Scenario | FA | CotW |
+|---|---|---|
+| `s16-realtime-open` (Wings, the default source) | s24-8 `070026Z` passes, verdict passed | `070939Z` passes, verdict passed |
+| `s16-realtime-spell-open` (Fly spell, real time) | `070306Z` passes, verdict passed | `071241Z` passes, verdict passed |
+| `s13-fly-descent-open` (Fly spell's protected descent) | `070553Z` passes, verdict passed | `071547Z` passes, verdict passed |
+
+First tried and set aside: `s14-fly-ordinary-open` (the verdict's four "not a successful command" problems) and `s03-hover-open`
+(the leg pose checks) fail identically on Sprint 23's head without this change (s24-7base, FA `063842Z`/`064001Z`, CotW
+`064207Z`/`064347Z`): pre-existing, not regressions of this draft.
 
 ## Not delivered yet
 
@@ -75,3 +93,7 @@ changing stacks after standalone learning, the two-ID case, a second book, reins
 | s24-3 | bars, opponent, arrival | the suite | open and dispel pass with verdicts passed on both stacks; turn and formation fail later |
 | s24-4 | windows, conditions | turn and formation | turn fails on `LandedState`; formation reversal open |
 | s24-5 | turn landed fix | turn | passes on both stacks, verdicts passed |
+| s24-6 | `d3de0a17` (graduation) | ordinary, `s14-fly-ordinary-open`, `s03-hover-open`, `s15-mass-open`, FA and CotW | ordinary: every cast cell passes, the off/on cells' values right but a null token misread and the verdict in the generic branch; `s15-mass-open` passes with verdicts passed |
+| s24-7base | `eef0a5f3` | `s14-fly-ordinary-open`, `s03-hover-open`, FA and CotW | the same failures without this change |
+| s24-7 | null read, own-check list | ordinary, FA and CotW | passes, verdicts passed |
+| s24-8 | the same | `s16-realtime-open`, `s16-realtime-spell-open`, `s13-fly-descent-open`, FA and CotW | every run passes, verdicts passed |
