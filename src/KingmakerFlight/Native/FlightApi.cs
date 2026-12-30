@@ -282,6 +282,10 @@ namespace KingmakerFlight.Native
         public static string RequestMassFlyForLab() => FlySpell.RequestMassFromLab();
         public static string MassFlyStatus => FlySpell.MassStatus;
         public static string MassFlyGuid => (FlySpell.MassProvider ?? FlySpell.MassAbility)?.AssetGuid;
+        /// <summary>Sprint 25 (G1): Overland Flight's resolution and the stack's one Overland Flight (the lab); a flyer's spell speed.</summary>
+        public static string OverlandFlightStatus => FlySpell.OverlandStatus;
+        public static string OverlandFlightGuid => (FlySpell.OverlandProvider ?? FlySpell.OverlandAbility)?.AssetGuid;
+        public static float? FlySpellSpeedOf(UnitEntityData unit) => FlySpellSpeed(unit);
 
         /// <summary>The native lab inventory's request to read the library without Flight's spell (Sprint 14); null when accepted.</summary>
         public static string SuppressFlySpellForLab() => FlySpell.SuppressFromLab();
@@ -1599,7 +1603,11 @@ namespace KingmakerFlight.Native
         {
             if (unit == null || !Active || Controls == null) return null;
             string token = Controls.SourceOf(unit.UniqueId);
-            if (token == null || FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token)) == null || !(Controller?.OwnedAltitude(unit.UniqueId)).HasValue) return null;
+            SpellSource spell = token == null ? null : FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token));
+            if (spell == null || !(Controller?.OwnedAltitude(unit.UniqueId)).HasValue) return null;
+            // Sprint 25 (G1): Overland Flight's own speed, 40 feet per move or 30 in medium or heavy armor or load.
+            if (SpellSources.IsOverland(spell))
+                return FlySpellRules.MetresPerSecond(OverlandFlight.SpeedFeet(FlyLoad.MediumOrHeavyArmor(unit), FlyLoad.MediumOrHeavyLoad(unit)));
             return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit));
         }
 

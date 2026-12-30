@@ -65,7 +65,22 @@ namespace KingmakerFlight.Core
         public static readonly SpellSource CallOfTheWildMass = new SpellSource(SpellOwner.CallOfTheWild,
             "FlyMassAbility", "fc8b00640b5d409abce2f12678e9a9ac", "FlyBuff", CallOfTheWildFly.BuffGuid, 7);
 
-        private static readonly SpellSource[] all = { FlightFly, CallOfTheWildFly, FlightMass, CallOfTheWildMass };
+        /// <summary>
+        /// Sprint 25 (G1): Flight's own Overland Flight (project-owned GUIDs, new in this draft), the fifth-level personal spell
+        /// offered only when no provider supplies one.
+        /// </summary>
+        public static readonly SpellSource FlightOverland = new SpellSource(SpellOwner.Flight,
+            "KingmakerFlightOverlandFlightAbility", "b1bb9cc01fdd442fb70d7c6c7b7d9cbf",
+            "KingmakerFlightOverlandFlightBuff", "a92f759556bc4999a4443d72d3b5c31f", 5);
+
+        /// <summary>Call of the Wild 1.14.4c's Overland Flight: its own ability on the shared FlyBuff (s25-0's inventory).</summary>
+        public static readonly SpellSource CallOfTheWildOverland = new SpellSource(SpellOwner.CallOfTheWild,
+            "OverlandFlightAbility", "3433e2f772c647df9bf0ac09d0a483d9", "FlyBuff", CallOfTheWildFly.BuffGuid, 5);
+
+        private static readonly SpellSource[] all = { FlightFly, CallOfTheWildFly, FlightMass, CallOfTheWildMass, FlightOverland, CallOfTheWildOverland };
+
+        /// <summary>Whether the source is an Overland Flight (Flight's or the provider's): its own speed and duration.</summary>
+        public static bool IsOverland(SpellSource source) => source == FlightOverland || source == CallOfTheWildOverland;
 
         public static readonly IReadOnlyList<SpellSource> All = new ReadOnlyCollection<SpellSource>(all);
 
@@ -289,6 +304,8 @@ namespace KingmakerFlight.Core
         public bool StandardAction;
 
         public bool TouchRange;
+        /// <summary>Sprint 25: the ability's range is Personal (Overland Flight).</summary>
+        public bool PersonalRange;
         public bool TargetsSelf;
         public bool TargetsFriends;
         public bool TargetsEnemies;
@@ -358,10 +375,32 @@ namespace KingmakerFlight.Core
             if (f.RunActions != 1 || f.Actions != 1 || !f.AppliesTheBuff) return "its effect is not one application of its buff";
             if (f.ToCaster) return "its buff goes to the caster, not the target";
             if (f.Permanent || f.FixedSeconds || f.DurationRate != rate || !f.DurationScalesWithCasterLevel || !f.DurationRankIsCasterLevel)
-                return "its duration is not " + (rate == "Minutes" ? "minutes" : "ten minutes") + " per caster level";
+                return "its duration is not " + (rate == "Minutes" ? "minutes" : rate == "Hours" ? "hours" : "ten minutes") + " per caster level";
             if (!f.FromSpell || f.NotDispelable) return "its buff is not a dispellable spell effect";
             if (provider && !f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Sprint 25 (G1): Overland Flight's rules that do not need the game. A fifth-level personal transmutation lasting one hour per
+    /// caster level; the caster alone flies, at 40 feet per move, or 30 in medium or heavy armor or with a medium or heavy load
+    /// (PF1 Overland Flight). Its maneuverability and caster-level Fly modifier follow the Fly spell's.
+    /// </summary>
+    public static class OverlandFlight
+    {
+        public const int Level = 5;
+
+        public static int SpeedFeet(bool mediumOrHeavyArmor, bool mediumOrHeavyLoad) => mediumOrHeavyArmor || mediumOrHeavyLoad ? 30 : 40;
+
+        public static TimeSpan Duration(int casterLevel) => TimeSpan.FromHours(Math.Max(0, casterLevel));
+
+        /// <summary>Why the ability is not this spell, or null: a personal, self-only spell whose effect is the Fly spell's own shape.</summary>
+        public static string GraphProblem(FlyGraphFacts f, bool provider)
+        {
+            if (!f.PersonalRange) return "not a personal spell";
+            if (!f.TargetsSelf || f.TargetsFriends || f.TargetsEnemies || f.TargetsPoint) return "not cast on the caster alone";
+            return FlyGraph.EffectProblem(f, Level, "Hours", provider);
         }
     }
 
