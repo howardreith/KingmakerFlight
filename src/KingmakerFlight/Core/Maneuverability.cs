@@ -219,12 +219,15 @@ namespace KingmakerFlight.Core
         public static ManeuverProfile ForSpell(SpellSource spell, int casterLevel, int flySpeedFeet)
         {
             int bonus = Math.Max(0, casterLevel) / 2;
+            bool overland = SpellSources.IsOverland(spell);
             var profile = new ManeuverProfile(spell.BuffName, spell.BuffGuid, ProfileStatus.Qualified,
-                "The Fly spell (Sprint 13): played natively on Flight alone (Flight's own Fly) and with Call of the Wild 1.14.4c-2.1 (its Fly).",
-                Propulsion.Magical, ManeuverabilityCategory.Good, automaticHover: false, sourceBonus: bonus,
-                speedSource: "The spell: 60 ft, or 40 ft in medium or heavy armor or with a medium or heavy load (once).",
-                loadRestrictions: "Medium or heavy armor or load: 40 ft; an overload refuses the takeoff.",
-                duration: "1 minute per effective caster level of the real cast; landing does not end it.",
+                overland ? "Overland Flight (Sprint 25): as the Fly spell, but 40 or 30 ft, average maneuverability and an hour per caster level."
+                    : "The Fly spell (Sprint 13): played natively on Flight alone (Flight's own Fly) and with Call of the Wild 1.14.4c-2.1 (its Fly).",
+                Propulsion.Magical, overland ? ManeuverabilityCategory.Average : ManeuverabilityCategory.Good, automaticHover: false, sourceBonus: bonus,
+                speedSource: overland ? "The spell: 40 ft, or 30 ft in medium or heavy armor or with a medium or heavy load."
+                    : "The spell: 60 ft, or 40 ft in medium or heavy armor or with a medium or heavy load (once).",
+                loadRestrictions: overland ? "Medium or heavy armor or load: 30 ft; an overload refuses the takeoff." : "Medium or heavy armor or load: 40 ft; an overload refuses the takeoff.",
+                duration: overland ? "1 hour per effective caster level of the real cast; landing does not end it." : "1 minute per effective caster level of the real cast; landing does not end it.",
                 lossBehaviour: "Expiry or a successful dispel: the flight's end (a controlled descent is Stage C).",
                 unsupported: "Collision (DC 25) and wind are not implemented; falling is not simulated.",
                 adaptations: new[]

@@ -38,6 +38,44 @@ namespace KingmakerFlight.Tests
             Assert.True(OverlandFlight.Duration(9) == TimeSpan.FromHours(9) && OverlandFlight.Duration(0) == TimeSpan.Zero, "hours per level");
         }
 
+        private static FlyCastFacts Cast(string caster, string recipient, string ability) => new FlyCastFacts
+        {
+            Recognized = true, CasterResolved = true, CasterLevel = 9, Active = true, Admitted = true,
+            Caster = caster, Recipient = recipient, Ability = ability, Remaining = TimeSpan.FromHours(9)
+        };
+
+        private static FlightSnapshot Saved(string caster, string recipient, string ability) => new FlightSnapshot
+        {
+            Unit = recipient, Area = "outdoors", Part = "part", Scene = "map", Surface = "path", Source = SpellSources.CallOfTheWildFly.BuffGuid,
+            Reference = "1", SpellAbility = ability, SpellRecipient = recipient, SpellCaster = caster, SpellCasterLevel = 9,
+            Height = 1.5f, EndTicks = 635000000000000000, Radius = .5f
+        };
+
+        // Codex S25 R1-F4: the personal spell carries only its own caster, live and on resume (the former W-to-A example).
+        public static void ItCarriesOnlyItsOwnCaster()
+        {
+            string provider = SpellSources.CallOfTheWildOverland.AbilityGuid, own = SpellSources.FlightOverland.AbilityGuid;
+            Assert.True(FlySpellRules.EligibleFor("A", Cast("A", "A", provider)) && FlySpellRules.EligibleFor("A", Cast("A", "A", own)), "self cast: eligible");
+            Assert.True(!FlySpellRules.EligibleFor("A", Cast("W", "A", provider)) && !FlySpellRules.EligibleFor("A", Cast("W", "A", own)), "another caster's Overland Flight: not eligible");
+            Assert.True(FlySpellRules.EligibleFor("A", Cast("W", "A", SpellSources.CallOfTheWildFly.AbilityGuid)), "Fly from another caster stays eligible");
+            Assert.Null(FlySpellRules.SavedCastRefusal(Saved("A", "A", provider), Cast("A", "A", provider)), "a saved self cast resumes");
+            Assert.Equal(FlySpellRules.SavedCastChanged, FlySpellRules.SavedCastRefusal(Saved("W", "A", provider), Cast("W", "A", provider)), "a saved W-to-A Overland Flight is refused");
+        }
+
+        public static void ItsProfileIsAverageAtItsOwnSpeed()
+        {
+            ManeuverProfile p = ManeuverProfile.ForSpell(SpellSources.CallOfTheWildOverland, 9, 40);
+            Assert.True(p.Maneuverability == ManeuverabilityCategory.Average && p.FlySpeedFeet == 40 && p.Propulsion == Propulsion.Magical, "average, 40 ft, magical");
+            Assert.True(ManeuverProfile.ForSpell(SpellSources.FlightFly, 9, 60).Maneuverability == ManeuverabilityCategory.Good, "Fly stays good");
+        }
+
+        public static void TheHintNamesTheSpell()
+        {
+            var state = new FlyClickState { FlightActive = true, PartyControllable = true, EffectActive = true, SecondsLeft = 32399, SpellName = "Overland Flight" };
+            string hint = FlyAction.Hint(state, default(FlightQuote));
+            Assert.True(hint != null && hint.Contains("on the Overland Flight spell.") && hint.EndsWith("Overland Flight: 539:59 left."), hint ?? "null");
+        }
+
         public static void OnlyAPersonalHoursSpellQualifies()
         {
             Assert.Null(OverlandFlight.GraphProblem(Graph(false), false), "Flight's own graph");

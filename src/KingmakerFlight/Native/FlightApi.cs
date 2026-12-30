@@ -1587,7 +1587,7 @@ namespace KingmakerFlight.Native
             Kingmaker.UnitLogic.Buffs.Buff buff = token != null ? FlightSourceRegistry.BuffFor(token) : FlightSourceRegistry.ActiveSource(unit);
             // A Fly spell effect has its own profile, built from the live effect: the caster's level and the flyer's load.
             SpellSource spell = FlySpell.SourceOf(buff);
-            if (spell != null) return ManeuverProfile.ForSpell(spell, buff.Context?.Params?.CasterLevel ?? 0, FlyLoad.SpeedFeet(unit));
+            if (spell != null) return ManeuverProfile.ForSpell(spell, buff.Context?.Params?.CasterLevel ?? 0, SpellSpeedFeet(unit, spell));
             return ManeuverProfiles.ForBuffGuid(buff?.Blueprint?.AssetGuid);
         }
 
@@ -1605,11 +1605,15 @@ namespace KingmakerFlight.Native
             string token = Controls.SourceOf(unit.UniqueId);
             SpellSource spell = token == null ? null : FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token));
             if (spell == null || !(Controller?.OwnedAltitude(unit.UniqueId)).HasValue) return null;
-            // Sprint 25 (G1): Overland Flight's own speed, 40 feet per move or 30 in medium or heavy armor or load.
-            if (SpellSources.IsOverland(spell))
-                return FlySpellRules.MetresPerSecond(OverlandFlight.SpeedFeet(FlyLoad.MediumOrHeavyArmor(unit), FlyLoad.MediumOrHeavyLoad(unit)));
-            return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit));
+            return FlySpellRules.MetresPerSecond(SpellSpeedFeet(unit, spell));
         }
+
+        /// <summary>
+        /// Sprint 25 (G1, Codex R1-F3): the spell's own speed in feet per move for this unit: Overland Flight's 40 or 30, the Fly
+        /// spell's (and Mass Fly's) 60 or 40. One rule for the takeoff quote, the grounded and airborne speed, the profile and the readout.
+        /// </summary>
+        internal static int SpellSpeedFeet(UnitEntityData unit, SpellSource spell) => SpellSources.IsOverland(spell)
+            ? OverlandFlight.SpeedFeet(FlyLoad.MediumOrHeavyArmor(unit), FlyLoad.MediumOrHeavyLoad(unit)) : FlyLoad.SpeedFeet(unit);
 
         /// <summary>
         /// The speed a flight's movement is measured at in turn-based combat (Codex R1-F1, R2-F1): the engine's own effective
@@ -1641,10 +1645,11 @@ namespace KingmakerFlight.Native
 
         private static float GroundedSpeed(UnitEntityData unit, Kingmaker.UnitLogic.Buffs.Buff source)
         {
-            if (FlySpell.SourceOf(source) == null) return unit.CurrentSpeedMps;
+            SpellSource spell = FlySpell.SourceOf(source);
+            if (spell == null) return unit.CurrentSpeedMps;
             float baseGround = unit.BaseSpeedMps;
             float restrictions = baseGround > 0f ? unit.ModifiedSpeedMps / baseGround : 1f;
-            return FlySpellRules.MetresPerSecond(FlyLoad.SpeedFeet(unit)) * restrictions;
+            return FlySpellRules.MetresPerSecond(SpellSpeedFeet(unit, spell)) * restrictions;
         }
 
         /// <summary>
@@ -1679,7 +1684,11 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>The airborne Fly speed in feet now, or null (tests: see <see cref="FlySpellSpeed"/>).</summary>
-        public static int? FlySpellSpeedFeet(UnitEntityData unit) => FlySpellSpeed(unit).HasValue ? FlyLoad.SpeedFeet(unit) : (int?)null;
+        public static int? FlySpellSpeedFeet(UnitEntityData unit)
+        {
+            if (!FlySpellSpeed(unit).HasValue) return null;
+            return SpellSpeedFeet(unit, FlySpell.SourceOf(FlightSourceRegistry.BuffFor(Controls?.SourceOf(unit.UniqueId))));
+        }
 
         /// <summary>The profile's buff name and status ("BuffWingsDraconicRed Qualified"), or null (diagnostics and tests).</summary>
         public static string ManeuverProfileName(UnitEntityData unit)

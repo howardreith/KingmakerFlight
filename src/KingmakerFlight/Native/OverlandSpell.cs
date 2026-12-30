@@ -60,6 +60,10 @@ namespace KingmakerFlight.Native
                 strings[OverlandDescriptionKey] =
                     "You gain the ability to fly. You stay on the ground until you choose to take off, and can land and take off again " +
                     "while the spell lasts. Speed is 40 feet per move, or 30 with medium or heavy armor or load. Flight ends in a gentle descent.";
+                // Codex S25 R1-F1: the definitions first, whatever the provider decision, so a save that learned Flight's own spell
+                // still loads with a provider installed (or the option off); offering and admission are decided separately below.
+                Register(library, own);
+                OverlandRegistration = FlySpellRegistration.Withheld;
                 var wizard = assets.TryGetValue(SpellSources.WizardSpellList, out var l) ? l as BlueprintSpellList : null;
                 if (Row(wizard, OverlandFlight.Level) == null) { OverlandStatus = "missing Wizard 5 list"; return; }
                 bool found = assets.TryGetValue(id.AbilityGuid, out var a);
@@ -90,8 +94,6 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
-                Register(library, own);
-                OverlandRegistration = FlySpellRegistration.Withheld;
                 overlandLists.AddRange(CandidateLists(library, OverlandFlight.Level)
                     .Where(c => FlySpellRules.ListRefusal(c.Key) == null).Select(c => c.Value));
                 if (!overlandLists.Contains(wizard)) { OverlandStatus = "no eligible shared list"; return; }

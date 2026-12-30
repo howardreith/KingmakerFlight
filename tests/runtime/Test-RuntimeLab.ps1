@@ -3362,6 +3362,38 @@ Test-Case 'Sprint 15 distinguishes Glitterdust inclusion from a successful save 
     }
 }
 
+Test-Case 'Sprint 25 Overland Flight stage requires the measured cast, the carrying effect, speeds, option learning and the dispel' {
+    param($lab)
+    foreach ($provider in $false, $true) {
+        $guid = if ($provider) { '3433e2f772c647df9bf0ac09d0a483d9' } else { 'b1bb9cc01fdd442fb70d7c6c7b7d9cbf' }
+        $wantProvider = if ($provider) { 1 } else { 0 }
+        $wantOwn = if ($provider) { 0 } else { 1 }
+        $record = [pscustomobject]@{
+            provider=$provider; request=$null; guid=$guid; ability=$guid; range='Personal'; self=$true; friends=$false
+            optionOff=[pscustomobject]@{ refusal=$null; option=$false; admitted=$false; counts=[pscustomobject]@{ own=0; provider=$wantProvider } }
+            optionOn=[pscustomobject]@{ refusal=$null; option=$true; admitted=$true; counts=[pscustomobject]@{ own=$wantOwn; provider=$wantProvider } }
+            level=9; before=1; after=0; result='Success'; casterLevel=9; seconds=32399.08; allyTargetable=$false; selfTargetable=$true
+            caster=$true; onAlly=$false; recognized=$true; groundedAfterCast=$true; bar='0|Fly|...'; effectInstance=3; boundInstance=3; instanceAfterLanding=3
+            takeoff='Baron|TakeOff|taking off...'; land='Baron|Land|landing...'; speed=4.064; nativeSpeed=4.064; effectAfterLanding=$true
+            knownWithOptionOff=$provider; knownAfterReenable=$true; sorcererLevel=11
+            armoured=[pscustomobject]@{ speed=3.048 }
+            dispel=[pscustomobject]@{ landed=$true; effectAfter=$false; hpChange=0; attempts=@([pscustomobject]@{ success=$false; descendingAfter=$false }, [pscustomobject]@{ success=$true; descendingAfter=$true }) }
+        }
+        $valid = @(Get-OverlandProblems $record $provider)
+        Assert-That ($valid.Count -eq 0) "synthetic Overland control failed (provider $provider) $valid"
+        Assert-That (@(Get-OverlandProblems $null $provider).Count -gt 0) 'accepted a missing stage'
+        foreach ($change in @({ $bad.request='requested' }, { $bad.guid='x' }, { $bad.range='Touch' }, { $bad.friends=$true }, { $bad.optionOff.admitted=$true },
+            { $bad.optionOn.counts.own=2 }, { $bad.after=1 }, { $bad.seconds=600 }, { $bad.allyTargetable=$true }, { $bad.onAlly=$true },
+            { $bad.groundedAfterCast=$false }, { $bad.boundInstance=4 }, { $bad.instanceAfterLanding=0 }, { $bad.takeoff='Baron|Refused|' },
+            { $bad.speed=6.096 }, { $bad.nativeSpeed=6.096 }, { $bad.knownWithOptionOff=(-not $provider) }, { $bad.knownAfterReenable=$false },
+            { $bad.armoured.speed=4.064 }, { $bad.dispel.hpChange=-3 }, { $bad.dispel.effectAfter=$true }, { $bad.dispel.attempts=@() })) {
+            $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-OverlandProblems $bad $provider).Count -gt 0) "accepted (provider $provider) $change"
+        }
+    }
+}
+
 Test-Case 'Sprint 24 ordinary Mass Fly rehearsal requires no request, the recorded option facts and both identities per stack' {
     param($lab)
     foreach ($provider in $false, $true) {

@@ -126,12 +126,14 @@ namespace KingmakerFlight.RuntimeHarness
             record["caster"] = effect?.Context?.MaybeCaster?.UniqueId == wizard.UniqueId;
             record["casterLevel"] = effect?.Context?.Params?.CasterLevel;
             record["onAlly"] = Effect(a) != null || Effect(b) != null;
+            record["effectInstance"] = InstanceOfEffect(effect);
+            record["groundedAfterCast"] = RecipientLanded(wizard);
             wizard.UISettings.TryToInitialize(wizard);
             record["recognized"] = product.FlyEffectIsFlightSource(wizard);
             record["bar"] = product.FlyCommandShown(wizard);
             bool cast = command.Result == UnitCommand.ResultType.Success && (int)record["before"] == 1 && Uses() == 0 && effect != null
                 && (bool)record["caster"] && (int?)record["casterLevel"] == 9 && Math.Abs(((double?)record["seconds"] ?? 0) - 9 * 3600) < 30
-                && !(bool)record["onAlly"] && (bool)record["recognized"] && record["bar"]?.Type == JTokenType.String;
+                && !(bool)record["onAlly"] && (bool)record["recognized"] && record["bar"]?.Type == JTokenType.String && (bool)record["groundedAfterCast"];
             Check("overland cast: one slot, nine hours on the caster alone, recognized with its own Fly command", cast, record);
             if (!cast) yield break;
 
@@ -143,30 +145,44 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             record["height"] = product.OwnedAltitude(wizard);
             record["speed"] = product.FlySpellSpeedOf(wizard);
+            // Codex S25 R1-F5: the engine's own speed reading and the exact effect carrying the flight.
+            record["nativeSpeed"] = wizard.CurrentSpeedMps;
+            record["boundInstance"] = InstanceOfEffect(product.BoundSourceBuff(wizard) as Buff);
             record["barFlying"] = product.FlyCommandShown(wizard);
             Check("overland fly: the caster takes off on its own command at Overland Flight's 40 feet per move (4.064 m/s)",
-                record["takeoff"]?.Type == JTokenType.String && product.OwnedAltitude(wizard).HasValue
-                && Math.Abs(((float?)record["speed"] ?? 0f) - 4.064f) < .001f, record);
+                ((string)record["takeoff"] ?? "").Contains("TakeOff") && product.OwnedAltitude(wizard).HasValue
+                && Math.Abs(((float?)record["speed"] ?? 0f) - 4.064f) < .001f && Math.Abs(((float?)record["nativeSpeed"] ?? 0f) - 4.064f) < .01f
+                && (long?)record["boundInstance"] == (long?)record["effectInstance"], record);
             record["land"] = product.ClickFlyCommand(wizard);
             yield return WaitFor("overland landing", 10, () => RecipientLanded(wizard));
             record["effectAfterLanding"] = Effect(wizard) != null;
-            Check("overland land: the caster lands on its own command and the spell goes on", RecipientLanded(wizard) && (bool)record["effectAfterLanding"], record);
+            record["instanceAfterLanding"] = InstanceOfEffect(Effect(wizard));
+            Check("overland land: the caster lands on its own command and the spell goes on", ((string)record["land"] ?? "").Contains("Land")
+                && RecipientLanded(wizard) && (bool)record["effectAfterLanding"] && (long?)record["instanceAfterLanding"] == (long?)record["effectInstance"], record);
 
             // The Sorcerer's access: a Sorcerer 10 learns it at the fifth level through the level-up selection.
             var sorc = classes.Single(c => c.name == "SorcererClass");
             UnitEntityData sorcerer = null;
             yield return RecruitBody(pregen, a, Node(a.Position + Vector3.left * 3f), u => sorcerer = u, record, "overland-sorcerer");
             var sorcLevels = new JArray();
+            // Codex S25 R1-F6: with the option off to level 10 (Flight's own spell not offered; the provider's is its own), then on for level 11.
+            record["sorcererOptionOff"] = product.SetSpellFlightOption(false);
+            Spellbook sorcBook = null;
             if (sorcerer != null)
             {
                 sorcerer.Stats.Charisma.BaseValue = 20;
                 for (int i = sorcerer.Descriptor.Progression.GetClassLevel(sorc) + 1; i <= 10; i++) sorcLevels.Add(LevelUp(sorcerer, sorc, i == 10 ? ability : null));
+                sorcBook = sorcerer.Descriptor.GetSpellbook(sorc.Spellbook);
+                record["knownWithOptionOff"] = sorcBook != null && sorcBook.IsKnown(ability);
+                record["sorcererOptionOn"] = product.SetSpellFlightOption(true);
+                sorcLevels.Add(LevelUp(sorcerer, sorc, WithCallOfTheWild ? null : ability));
             }
             record["sorcerer"] = sorcLevels;
-            Spellbook sorcBook = sorcerer?.Descriptor.GetSpellbook(sorc.Spellbook);
             record["sorcererLevel"] = sorcBook?.CasterLevel;
-            Check("overland sorcerer: a Sorcerer 10 learned the fifth-level spell through the level-up selection",
-                sorcBook != null && sorcBook.CasterLevel == 10 && sorcBook.IsKnown(ability) && sorcBook.GetSpellLevel(ability) == 5, record);
+            record["knownAfterReenable"] = sorcBook != null && sorcBook.IsKnown(ability) && sorcBook.GetSpellLevel(ability) == 5;
+            Check("overland sorcerer: with the option off a Sorcerer 10 is offered Flight's spell only where it is the provider's; after re-enabling, a Sorcerer 11 knows it at level 5",
+                sorcBook != null && sorcBook.CasterLevel == 11 && string.IsNullOrEmpty((string)record["sorcererOptionOff"]) && string.IsNullOrEmpty((string)record["sorcererOptionOn"])
+                && (bool)record["knownWithOptionOff"] == WithCallOfTheWild && (bool)record["knownAfterReenable"], record);
 
             // Medium armour: Overland Flight's 30 feet per move (3.048 m/s).
             var armoured = new JObject();

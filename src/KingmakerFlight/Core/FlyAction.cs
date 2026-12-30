@@ -20,6 +20,9 @@ namespace KingmakerFlight.Core
         /// <summary>A takeoff or landing still being completed.</summary>
         public bool TransitionPending;
 
+        /// <summary>Sprint 25: the spell's name in the hint ("Fly", "Mass Fly", "Overland Flight"); null reads as "Fly".</summary>
+        public string SpellName;
+
         public string PendingWhat;
 
         /// <summary>The command's Fly effect is still on the character, active and unsuppressed.</summary>
@@ -92,7 +95,8 @@ namespace KingmakerFlight.Core
         public static string Hint(FlyClickState state, FlightQuote quote)
         {
             WingsClick click = Decide(state, out string refusal);
-            string left = state.EffectActive ? " Fly: " + TimeLeft(state.SecondsLeft) + " left." : "";
+            string name = string.IsNullOrEmpty(state.SpellName) ? "Fly" : state.SpellName;
+            string left = state.EffectActive ? " " + name + ": " + TimeLeft(state.SecondsLeft) + " left." : "";
             switch (click)
             {
                 case WingsClick.Native:
@@ -104,7 +108,7 @@ namespace KingmakerFlight.Core
                 case WingsClick.Land:
                     return "Click to land from " + FlightPanelText.Height(quote.From) + " (the spell goes on). " + FlightPanelText.Cost(quote) + left;
                 default:
-                    return "Click to take off to " + FlightPanelText.Height(quote.To) + " on the Fly spell. " + FlightPanelText.Cost(quote) + left;
+                    return "Click to take off to " + FlightPanelText.Height(quote.To) + " on the " + name + " spell. " + FlightPanelText.Cost(quote) + left;
             }
         }
     }

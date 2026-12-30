@@ -3721,6 +3721,60 @@ function Get-FlyCrossingProblems($Result) {
     }
 }
 
+# Sprint 25 (Codex R1-F5): the measured Overland Flight stage, independent of the scenario's check labels.
+function Get-OverlandProblems($Record, [bool] $Provider) {
+    function Num($Row, [string] $Key) {
+        $v = Get-RawProperty $Row $Key
+        if (($v -isnot [int] -and $v -isnot [long] -and $v -isnot [single] -and $v -isnot [double] -and $v -isnot [decimal]) -or
+            [double]::IsNaN($v) -or [double]::IsInfinity($v)) { throw "missing or invalid $Key" }
+        return [double]$v
+    }
+    function Flag($Row, [string] $Key, [bool] $Expected) {
+        $v = Get-RawProperty $Row $Key
+        if ($v -isnot [bool] -or $v -ne $Expected) { throw "wrong $Key" }
+    }
+    try {
+        if ($null -eq $Record) { throw 'missing overland25 stage' }
+        $guid = if ($Provider) { '3433e2f772c647df9bf0ac09d0a483d9' } else { 'b1bb9cc01fdd442fb70d7c6c7b7d9cbf' }
+        Flag $Record 'provider' $Provider
+        if ($null -ne $Record.request) { throw 'a lab request was made' }
+        if ($Record.guid -cne $guid -or $Record.ability -cne $guid -or $Record.range -cne 'Personal') { throw 'wrong Overland Flight for the stack' }
+        Flag $Record 'self' $true; Flag $Record 'friends' $false
+        $wantProvider = if ($Provider) { 1 } else { 0 }
+        $wantOwn = if ($Provider) { 0 } else { 1 }
+        $off = Get-RawProperty $Record 'optionOff'; $on = Get-RawProperty $Record 'optionOn'
+        if ($null -eq $off -or $null -eq $on) { throw 'missing option facts' }
+        Flag $off 'option' $false; Flag $off 'admitted' $false; Flag $on 'option' $true; Flag $on 'admitted' $true
+        if ($off.refusal -or $on.refusal) { throw 'option change refused' }
+        if ((Num $off.counts 'own') -ne 0 -or (Num $off.counts 'provider') -ne $wantProvider -or
+            (Num $on.counts 'own') -ne $wantOwn -or (Num $on.counts 'provider') -ne $wantProvider) { throw 'wrong identities in the fifth-level row' }
+        if ((Num $Record 'level') -ne 9 -or (Num $Record 'before') -ne 1 -or (Num $Record 'after') -ne 0 -or $Record.result -cne 'Success' -or
+            (Num $Record 'casterLevel') -ne 9) { throw 'cast or resource mismatch' }
+        $seconds = Num $Record 'seconds'
+        if ($seconds -lt 32370 -or $seconds -gt 32400) { throw 'not nine hours' }
+        Flag $Record 'allyTargetable' $false; Flag $Record 'selfTargetable' $true; Flag $Record 'caster' $true; Flag $Record 'onAlly' $false
+        Flag $Record 'recognized' $true; Flag $Record 'groundedAfterCast' $true
+        if (-not $Record.bar) { throw 'no Fly command' }
+        $instance = Num $Record 'effectInstance'
+        if ($instance -le 0 -or (Num $Record 'boundInstance') -ne $instance -or (Num $Record 'instanceAfterLanding') -ne $instance) { throw 'the flight was not carried by the cast effect' }
+        if (-not ([string]$Record.takeoff).Contains('TakeOff') -or -not ([string]$Record.land).Contains('Land')) { throw 'wrong command outcome' }
+        if ([math]::Abs((Num $Record 'speed') - 4.064) -gt .001 -or [math]::Abs((Num $Record 'nativeSpeed') - 4.064) -gt .01) { throw 'not 40 feet per move' }
+        Flag $Record 'effectAfterLanding' $true
+        Flag $Record 'knownWithOptionOff' $Provider; Flag $Record 'knownAfterReenable' $true
+        if ((Num $Record 'sorcererLevel') -ne 11) { throw 'wrong Sorcerer level' }
+        $armoured = Get-RawProperty $Record 'armoured'
+        if ($null -eq $armoured -or [math]::Abs((Num $armoured 'speed') - 3.048) -gt .001) { throw 'not 30 feet per move in armour' }
+        $dispel = Get-RawProperty $Record 'dispel'
+        if ($null -eq $dispel) { throw 'missing dispel' }
+        Flag $dispel 'landed' $true; Flag $dispel 'effectAfter' $false
+        if ((Num $dispel 'hpChange') -ne 0) { throw 'injured by the dispelled descent' }
+        $attempts = @(Get-RawProperty $dispel 'attempts')
+        if ($attempts.Count -lt 1 -or $attempts[-1].success -ne $true -or $attempts[-1].descendingAfter -ne $true) { throw 'no successful dispel descent' }
+    }
+    catch { return @("Sprint 25 Overland: $($_.Exception.Message)") }
+    return @()
+}
+
 function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
     function Number($Row, [string] $Key) {
         $v = Get-RawProperty $Row $Key
@@ -8019,6 +8073,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
+            if ($Scenario -ceq 's25-overland-open') {
+                $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
+                $problems += @(Get-OverlandProblems (Get-StageRecord $Result 'overland25') $provider)
+            }
             if ($Scenario -clike 's15-mass-*' -or $Scenario -ceq 's24-mass-ordinary-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
             if ($Scenario -cin $script:SaveTrials) {

@@ -579,7 +579,11 @@ namespace KingmakerFlight.Core
 
         public static bool EligibleFor(string recipient, FlyCastFacts cast) =>
             !string.IsNullOrEmpty(recipient) && recipient == cast.Recipient && !string.IsNullOrEmpty(cast.Caster)
-            && !string.IsNullOrEmpty(cast.Ability) && CastRefusal(cast) == null;
+            && !string.IsNullOrEmpty(cast.Ability) && PersonalHolds(cast.Ability, cast.Caster, cast.Recipient) && CastRefusal(cast) == null;
+
+        /// <summary>Codex S25 R1-F4: a personal spell (Overland Flight) carries only its own caster.</summary>
+        public static bool PersonalHolds(string ability, string caster, string recipient) =>
+            !SpellSources.IsOverland(SpellSources.ByAbilityGuid(ability)) || (!string.IsNullOrEmpty(caster) && caster == recipient);
 
         // A held effect remains bound to its recipient even if another cast lasts
         // longer. Caller supplies actual object identity, never a time or a hash.
@@ -622,7 +626,7 @@ namespace KingmakerFlight.Core
             if (SpellSources.ByPair(saved.SpellAbility, saved.Source) == null || string.IsNullOrEmpty(saved.SpellCaster)
                 || string.IsNullOrEmpty(saved.Unit) || saved.Unit != saved.SpellRecipient
                 || saved.SpellAbility != loaded.Ability || saved.SpellCaster != loaded.Caster || saved.SpellRecipient != loaded.Recipient
-                || saved.SpellCasterLevel != loaded.CasterLevel)
+                || saved.SpellCasterLevel != loaded.CasterLevel || !PersonalHolds(saved.SpellAbility, saved.SpellCaster, saved.SpellRecipient))
                 return SavedCastChanged;
             return null;
         }
