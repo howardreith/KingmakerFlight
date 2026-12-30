@@ -148,10 +148,10 @@ namespace KingmakerFlight
             if (spellOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + spellOptionRefusal + ".");
         }
 
-        internal const string SpellFlightOptionLabel = "Spell flight (experimental): Flight offers its own Fly (level 3) and Mass Fly (level 7) to Wizards "
-            + "and Sorcerers when no other mod supplies them, and a Fly or Mass Fly spell lets each target take off from its own action bar. A "
-            + "character who learns Flight's Fly or Mass Fly needs Flight installed to load that save. Keep a separate save before learning. Land "
-            + "everyone before changing this option.";
+        internal const string SpellFlightOptionLabel = "Spell flight (experimental): Flight offers its own Fly (level 3), Overland Flight (level 5) and "
+            + "Mass Fly (level 7) to Wizards and Sorcerers when no other mod supplies them, and such a spell lets each target take off from its own "
+            + "action bar. A character who learns one of Flight's own spells needs Flight installed to load that save. Keep a separate save before "
+            + "learning. Land everyone before changing this option.";
 
         /// <summary>The last refusal of the spell-flight option, shown under it until the next change.</summary>
         private static string spellOptionRefusal;

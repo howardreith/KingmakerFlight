@@ -124,6 +124,25 @@ Disabling or unloading Flight removes that protection. If a book already knows b
 
 **Removing Flight.** Landing does not clear known spells, preparations, shortcuts or active casts. Reinstall the tested version to recover the untouched standalone archive, or use the pre-learning save. Adding Call of the Wild later leaves the original dependency intact. A character that learned only the provider spell can keep that provider installed throughout the tested Flight removal, walk, resave, cold reload and return. No trial removes the provider itself.
 
+## Overland Flight (Sprint 25)
+
+Unreleased (Sprint 25's draft). Overland Flight is the fifth-level Wizard and Sorcerer spell that lets its caster alone fly for an
+hour per caster level. It follows Flight's own Fly and the same **Spell flight** option (off by default):
+
+- **Which spell.** With Flight alone, Flight's own Overland Flight is offered on the eligible fifth-level lists only while the option
+  is on and Flight is active. With the verified Call of the Wild provider installed, Flight offers none of its own; the provider's
+  Overland Flight is the game's one choice and Flight recognizes its effect as a flight source only while the option is on. Turning
+  the option off takes Flight's spell off the lists for new choices; characters who learned it keep it.
+- **Casting.** One standard action on the caster; an ally cannot be chosen. Duration: one hour per caster level.
+- **Flying.** The caster's own **Fly** command on its action bar takes off and lands, as for Fly, at 40 feet per move, or 30 in
+  medium or heavy armor or with a medium or heavy load. Landing does not end the spell. The command's hint still names the Fly
+  spell. Overland travel on the world map is the game's own and unchanged.
+- **Saves.** A character who learns Flight's standalone Overland Flight needs Flight installed to load that save, as for Fly; keep a
+  save from before learning. A provider spell learned with the provider installed depends on the provider, not on Flight.
+
+Evidence: [Sprint 25](evidence/s25/README.md). Not yet qualified: the Sorcerer's access, the reduced speed in play, a dispel, rest,
+area transitions, cold resume, the natural end and the acquisition and recovery cases listed there.
+
 ## Mass Fly (Sprint 24)
 
 Unreleased (Sprint 24's draft). Mass Fly is the seventh-level Wizard and Sorcerer spell; it follows Flight's own Fly and the same

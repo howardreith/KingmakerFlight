@@ -11,8 +11,8 @@ tested.
 ## The provider's spell first (G2's refresh)
 
 `s13-spell-inventory` on Sprint 24's head (s25-0, FA `084909Z`, CotW `084955Z`, both passing) records Call of the Wild's
-`OverlandFlightAbility` (`3433e2f7…`) applying the shared `FlyBuff` (`bc91b41b…`), not to the caster's target but to the cast's
-own target, permanent false, duration rate Hours, on 25 lists at level 5 (the Wizard's among them), alongside its Fly (23 lists at
+`OverlandFlightAbility` (`3433e2f7…`) applying the shared `FlyBuff` (`bc91b41b…`) to its target (not to the caster by a separate
+route), not permanent, duration rate Hours, on 25 lists at level 5 (the Wizard's among them), alongside its Fly (23 lists at
 level 3) and Mass Fly (12 lists at level 7) on the same buff. A buff identity alone therefore cannot tell the three apart: Flight
 binds each flight to the casting ability and the exact effect instance (unchanged since Sprint 13).
 
