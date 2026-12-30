@@ -125,3 +125,29 @@ Preflight, Call of the Wild:
     WhatIf PASS
 
 Provider in `20261230T024931Z-s23-fall-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+## s23-6
+
+Gate (`78cde4d`): RESULT total=940 passed=940 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=116 passed=116 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 78cde4d3bd056c2d4b36f06e7cecd794bf901cfe 9741372fab2c0d4fb9700a0026e387cbc579bea37b40d4db55ce48836a04c7f3
+    Package PASS product=2f67f234e5e42c355416c668763897a5e904cf5b7d94a74de6fa7f1ffb7b2dac harness=9f61fe89b2b54dbd453a3e2ea02ba8875e8ddf41d152606c6d47960bd15a37af manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T024931Z-s23-fall-open unchanged saves since run 20261230T024931Z-s23-fall-open=True
+    Protected continuity PASS. WhatIf s23-fall-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 78cde4d3bd056c2d4b36f06e7cecd794bf901cfe 9741372fab2c0d4fb9700a0026e387cbc579bea37b40d4db55ce48836a04c7f3
+    Package PASS product=2f67f234e5e42c355416c668763897a5e904cf5b7d94a74de6fa7f1ffb7b2dac harness=9f61fe89b2b54dbd453a3e2ea02ba8875e8ddf41d152606c6d47960bd15a37af manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T024931Z-s23-fall-open unchanged saves since run 20261230T024931Z-s23-fall-open=True
+    Protected continuity PASS. WhatIf s23-fall-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T032645Z-s23-observe-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
+Provider in `20261230T032836Z-s23-fall-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`

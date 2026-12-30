@@ -37,7 +37,7 @@ check drops 10 ft or touches down safely below the minimum hover. No path makes 
 | `Native/FallObserver.cs` (new) | Subscribes to the game's `RuleDealDamage` and to Flight's controller events; for every release and every one-step lowering of 0.5 m or more records the unit, source, serial, the release's detail, the height before and after, the position, the hit points, the protected descent, every native damage event dealt to the unit in the five game seconds before, and the category. Changes nothing. |
 | `Native/FlightApi.cs` | Starts it (and stops it on unload, Codex R1-F4); `FallObservations`, `FallDamageToFlyers`, `FallsObserved`; the Falling option and the falls' counts for the lab. |
 | `Core/FallRules.cs` (new) | When a failed wing check is a fall (the option on, missed by five or more); its dice, exact at the game's unit boundaries (the distance to the micrometre, divided exactly); the log line. |
-| `Core/FallSettlement.cs` (new, Codex R2-F2) | When a pending fall may deal its damage: only when the same flight's release started for the failed check's landing and completed with Flight's restore and placement (the controller's `released` event whose detail is exactly the reason). Another reason, a yielded, foreign, gone or failed release, a later flight, the character gone, airborne again, or no confirmed landing within five game seconds ends it with no damage; a pending release waits until then. |
+| `Core/FallSettlement.cs` (new, Codex R2-F2) | When a pending fall may deal its damage: only when the same flight's release started for the failed check's landing and completed with Flight's restore and placement (the controller's `released` event whose detail is exactly the reason). Another reason, a yielded, foreign, gone or failed release, any release reported pending (a failed or unsafe placement, a missing floor: round 3, no later success revives it), a later flight, any further release or flight event between contact and the damage, the character gone, airborne again, or no confirmed landing within five game seconds ends it with no damage. |
 | `Native/Falls.cs` (new) | One fall per character at a time: Flight's safe landing now; the settlement fed from `ReleaseStarting` and `Changed`; on confirmed contact, the dice through the game's `RuleDealDamage` as direct damage, once; held while paused; cleared on disable and unload. The lab switch: never saved, accepted only while the lab's harness assembly is loaded, refused while anyone is airborne, cleared on unload. |
 | `Native/WingHits.cs` | A failed check that is a fall begins it instead of the 10 ft drop. |
 | `Native/FlightSettings.cs`, `Main.cs` | Unchanged from Sprint 22 (round 2 removed the saved option and its menu toggle). |
@@ -65,7 +65,9 @@ without positive evidence).
 | An ordinary landing | "ordinary landing; no fall", HP unchanged | the same |
 | Any row a fall | none | none |
 
-Both runs pass every check with passing guarded verdicts. Since round 2 (s23-4: FA `023324Z`, CotW `023706Z`, passing) each hit
+Both runs pass every check with passing guarded verdicts. Since round 3 (s23-6: FA `032303Z`, CotW `032645Z`, passing) each hit cell also requires the row's own after-height (1.952 m for
+the drop, 0.000 for the touchdown, matching the measured elevation and carrier), one rule to the flyer in all, the failed check and
+a non-negative age; the touchdown is measured on the placement surface. Since round 2 (s23-4: FA `023324Z`, CotW `023706Z`, passing) each hit
 cell also requires the current hit as the row's most recent entry (its damage, from the ally, within the window), the harness's own
 listener seeing exactly that one rule, the hit points lost equal to it, and the movement measured: the 10 ft drop to exactly the
 height before less 3.048 m, or the touchdown released and on the navigation floor.
@@ -80,7 +82,13 @@ The pilot on, a Wings flyer in the open area, hits by the game's own `RuleDealDa
 forced (the fall's own d6 are the game's). Since round 2 every verdict (`tools/RuntimeHarness/FallEvidenceRules.cs`) reconciles
 what the harness measures itself (every engine damage rule to the flyer through its own rulebook listener, hit points before and
 after, the height before the hit, and each frame whether the unit is released and on the navigation floor) with the product's
-report. s23-5 (FA `024720Z`, CotW `024931Z`), every check passing with guarded verdicts passed:
+report. Since round 3 elevation is measured as the entity above the engine's placement raycast surface
+(`NativeProbe.GroundBelow`; the navigation anchor keeps the query's height on this planar navmesh, as the native contract
+records), grounded as released with the native carrier at zero on that surface; the measured elevation, the carrier and the owned
+height must agree before the hit, and the dice follow the measured elevation. s23-6 (FA `032435Z`, CotW `032836Z`), every check
+passing with guarded verdicts passed: before each hit elevation, carrier and owned height 5.000 m (2.500 m in the low cell); the
+drops measured at 1.952 m (elevation and carrier); every fall measured on the surface with the carrier at 0.000; the 5 m impacts
+4 and 3 (FA, CotW), the paused ones 4 and 1. s23-5 (FA `024720Z`, CotW `024931Z`), before round 3's measurement:
 
 | Cell | FA | CotW |
 |---|---|---|
@@ -121,3 +129,4 @@ fixture as above. It was retried once under the launch rule as `013213Z`, which 
 | s23-3 | `2747b54` | fall FA `014521Z`, CotW `014656Z` | every fall check passes on both stacks; guarded verdicts passed |
 | s23-4 | `a098733` | observe FA `023324Z`, CotW `023706Z`; fall FA `023455Z`, CotW `023858Z` | the observer passes on both stacks with the independent hit verdicts; every fall check passes on both stacks but the disable cell (the cell's own timing) |
 | s23-5 | disable cell | fall FA `024720Z`, CotW `024931Z` | every fall check passes on both stacks; guarded verdicts passed |
+| s23-6 | round 3 corrections | observe FA `032303Z`, CotW `032645Z`; fall FA `032435Z`, CotW `032836Z` | every check passes on both stacks; guarded verdicts passed |
