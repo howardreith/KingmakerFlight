@@ -30,12 +30,16 @@ namespace KingmakerFlight.RuntimeHarness
             EnableTurnBased();
             var enemy = SpawnEnemy(MeleeEnemyName, GroundOf(a) - AwayFromCamera(a) * 9f);
             if (enemy == null) { Check("shared turn setup: opponent missing", false, record); yield break; }
-            enemy.IsBrainActive = false;
+            // Sprint 24 (s24-2: combat never started on either stack, no enemy ever in combat): as s02-encounter and the S19
+            // reliability cells do, the spawned opponent gets a second before the fight starts and keeps its AI until turn-based
+            // combat runs; then its AI is off for the recipients' turns.
+            yield return Seconds(1f);
             foreach (var unit in new[] { enemy, a, b }) RaiseHitPoints(unit);
             StartCombat(enemy, a);
             var wait = new JArray();
             record["combat"] = wait;
             yield return WaitForTurnBased(45f, wait);
+            enemy.IsBrainActive = false;
             TurnController turn = null;
             bool launched = TurnBasedReady() && !product.PilotEnabled && !product.DestinationControls
                 && ReachedStep(a, 1.5f) && ReachedStep(b, 3.5f);

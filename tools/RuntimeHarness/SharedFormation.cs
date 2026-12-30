@@ -94,6 +94,21 @@ namespace KingmakerFlight.RuntimeHarness
                 var slots = ExpectedFormation(group, input.Ground.Value);
                 handler.OnClick(null, input.Ground.Value, 0, false, false);
                 yield return clip.Record(4.5f);
+                // Sprint 24 (s24-2: at 4.5 s A was still walking 2.7 m short of its slot while B and the caster stood in theirs, on
+                // both stacks): the members are given until every one stands within 0.5 m of its slot (at most 15 s in all), and
+                // each one's arrival time is recorded; the tolerance is unchanged.
+                var arrived = new JArray();
+                cell["arrivalSeconds"] = arrived;
+                float waited = 4.5f;
+                var at = new float?[group.Length];
+                for (; waited < 15f; waited += .1f)
+                {
+                    for (int i = 0; i < group.Length; i++)
+                        if (!at[i].HasValue && (group[i].Position - slots[i]).To2D().magnitude < .5f && !group[i].View.MovementAgent.IsReallyMoving) at[i] = waited;
+                    if (at.All(t => t.HasValue)) break;
+                    yield return Seconds(.1f);
+                }
+                foreach (var t in at) arrived.Add(t.HasValue ? (JToken)Math.Round(t.Value, 1) : null);
                 Snap("recovered");
                 cell["slots"] = new JArray(slots.Select(p => new JObject { ["x"] = p.x, ["z"] = p.z }));
                 cell["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "shared-group-" + mode + ".gif"));
