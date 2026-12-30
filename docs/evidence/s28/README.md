@@ -75,6 +75,7 @@ fitting; the fit is the plan's price against the move action (7.96 / 8.41 of 9.1
 | s28-10 | `580d5bd7` | fail, both | A 4 m party walk changed nothing: the creature notices the party at 8.49 m and combat starts there. From 6 m the plan is 9.49 m on both stacks: the shadow ends the turn. |
 | s28-11 | `d2368866` | pass, both | From 5 m (the control still out of reach) the plan is 8.49 / 8.41 m: two charged steps, a walk and a hit (table above). |
 | s28-12 | `fdb98d4f` | pass, both | Round 3: the same turns under the stricter binding and reading; FA's attack missed, CotW's hit (table above). |
+| s28-13 | `157a2b87` | pass, both | The parked candidate (exactly one attack required; the committed-command check per step): FA `221808Z` and CotW `221943Z` each priced 8.41 m, two charged steps, a 6.45 m walk and one hit on Flight Tester at 1.97 m. |
 
 From 9 m the corrected plan (6.99 m walk plus a 2.18 m descent) exceeds one move (9.144 m), and the shadow ends the turn; that case is a
 test (`AerialShadowTests.TheAltitudeIsPlannedOverTheTargetsGround`). s28-9 FA and s28-10 are its native counterpart: when the plan
@@ -97,5 +98,5 @@ does not fit the move action the shadow changes nothing and the creature's turn 
 
 ## Receipts
 
-`RECEIPTS.md` (sanitized: gate, preflight and provider identity per block s28-1 to s28-12, and the s28-8 no-result launch's own guarded transaction) and `records/` (the sanitized `pilot28`
+`RECEIPTS.md` (sanitized: gate, preflight and provider identity per block s28-1 to s28-13, and the s28-8 no-result launch's own guarded transaction) and `records/` (the sanitized `pilot28`
 stages of every run, with run IDs, commits, binary and fixture identities and verdicts; the counterexamples included).

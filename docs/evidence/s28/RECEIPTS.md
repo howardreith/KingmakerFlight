@@ -280,6 +280,30 @@ Preflight, Call of the Wild:
 
 Provider in `20261230T215521Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
 
+## s28-13
+
+Gate (`157a2b8`): RESULT total=959 passed=959 failed=0; RESULT total=7 passed=7 failed=0; RESULT total=122 passed=122 failed=0; Gate passed.
+
+Preflight, Flight alone:
+
+    Source PASS 157a2b87f6eb3a5af23f2a041508e9bd5c8a62c8 a5cd1e8c988ca423f3038c3bc3c3504a0ba0380199950ec0845bd8f84bb9181c
+    Package PASS product=85e27e43bd909231a2618f9261d5b2a3b86689e9ad5a5e67de7ae3a164b93836 harness=d21a3da656eb8701938d443ef4ab21bb82fa2cb5ad8e69cac65ce792866fa5fa manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T215521Z-s28-pilot-open unchanged saves since run 20261230T215521Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Preflight, Call of the Wild:
+
+    Source PASS 157a2b87f6eb3a5af23f2a041508e9bd5c8a62c8 a5cd1e8c988ca423f3038c3bc3c3504a0ba0380199950ec0845bd8f84bb9181c
+    Package PASS product=85e27e43bd909231a2618f9261d5b2a3b86689e9ad5a5e67de7ae3a164b93836 harness=d21a3da656eb8701938d443ef4ab21bb82fa2cb5ad8e69cac65ce792866fa5fa manifest=bf75931bb322ed9ae416f02b2213cb59cc35f40d1dbd68c5dcf424c012f56741
+    Protected inventory stable across both transaction checks. Prior run=20261230T215521Z-s28-pilot-open unchanged saves since run 20261230T215521Z-s28-pilot-open=True
+    Protected continuity PASS. WhatIf s28-pilot-open [CallOfTheWild] copy identity, loader baseline and immutable fixture verified. No game started.
+    Preflight lock and reservation released.
+    WhatIf PASS
+
+Provider in `20261230T221943Z-s28-pilot-open`: CallOfTheWild, 1.14.4c-2.1; assembly sha256 `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915`; settings sha256 `24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8`
+
 ## s28-8 · the no-result launch `20261230T204706Z-s28-pilot-open` (Flight alone)
 
 From its own guarded run summary (private paths and the process ID removed). It was the block's first launch on Flight alone; the batch
