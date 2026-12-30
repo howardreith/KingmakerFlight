@@ -68,6 +68,10 @@ on both stacks in the same block (FA `115819Z`, CotW `120435Z`).
 | R1-F6 | The raised case's centre corrected above (a point at A's feet). |
 | R1-F10 | The version: the mission text says keep 0.1.5; the owner released 0.1.6 (#47) after the packet was written and the launch instruction is to keep the existing version and defaults, so this draft keeps 0.1.6 unchanged. No owner amendment through the controller exists for this; the conflict is recorded here for the owner. |
 
+s26-2 (`082aa2e3`; FA `124528Z`, CotW `124846Z`) passes every check with verdicts passed under the corrected guard and the
+strengthened verdict (the S15 prerequisites, the application, dust and blindness by save, the shape for judged bodies): the same
+membership as s26-1; in the raised case the grounded B is now judged by its space under the mid-air centre and stays inside.
+
 ## Not delivered yet
 
 The aiming slices and a height gesture in the targeting context (H2), body sizes other than Medium, walls, a sealed floor, an
@@ -81,3 +85,4 @@ control (H3), and the annotated clip.
 |---|---|---|---|
 | s26-0 | `5633b00b` (S25 head) | `s15-dust-open`, FA and CotW | passes on both stacks (the before table) |
 | s26-1 | `17bce6e6` | `s26-dust-open`, `s16-realtime-open`, FA and CotW | every run passes, verdicts passed (the after table) |
+| s26-2 | `082aa2e3` (round 1 corrections) | `s26-dust-open`, FA and CotW | every check passes, verdicts passed |
