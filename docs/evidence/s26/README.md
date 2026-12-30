@@ -1,0 +1,69 @@
+# Sprint 26 · Height counts for Glitterdust · evidence
+
+Draft PR #55 on `claude/flight-s26-effects`, stacked on Sprint 25's draft (#54, `claude/flight-s25-overland` at `5633b00b`).
+Version 0.1.6 and the defaults unchanged. Native runs: the isolated DESKTOP lab, fixture
+`FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`, Flight alone (FA) and the pinned Call of the Wild 1.14.4c-2.1 (CotW);
+each block's gate, both no-launch preflights and the provider pin are in [`RECEIPTS.md`](RECEIPTS.md). Sanitized per-run records
+are in [`records/`](records/). Inputs: a Wizard 3 with the base game's Glitterdust (`ce7dad2b…`) prepared through the native
+level-up, the native ability handler's target for a point (or a unit view), an injected cast command, and the flyer's height set
+through Flight's own call; physical input and the rendered decal are not tested (the highlight is read through the same
+`AbilityData.WouldCurrentlyTarget` the game's decal uses).
+
+## H1 · the installed game first (s26-0)
+
+`s15-dust-open` on Sprint 25's head (`5633b00b`, no change; FA `112848Z`, CotW `113206Z`, both passing). Two Medium bodies
+(corpulence 0.5, eye 1 m above the feet): the flyer A and a grounded control B. The engine previews and dusts every body in every
+case, including A in the overhead case: 3.5 m straight above the point, where its range test (vertical differences up to 1.5 m
+ignored, above that the larger of the horizontal distance and half the vertical) gives 1.75 m. A true 10 ft (3.048 m) spread does
+not reach A's space there under any body convention. Every other case agrees with the spread once a body is the space it occupies.
+
+## H2 · one shape
+
+A sphere of the spell's radius around the effect's centre (the anchor unit's eye or the point, as the engine selects); a body is
+the vertical segment from its feet to its eye with its corpulence as radius, inside when the nearest point of that space is within
+the radius (`Core/SpreadShape.cs`). With a point body it gives the mission's reference cases: (2 across, 2 up) inside, (2, 2.5) and
+(0, 3.5) outside, a 2.300 m section at an offset of 2 m (`SpreadShapeTests`). Open space only: walls, floors and corner paths
+remain the engine's line-of-sight test, which this does not replace.
+
+## H3 · the smallest fix
+
+`Native/SpreadGuard.cs`: two postfixes, on `AbilityTargetsAround.Select` (the units the cast affects) and on
+`AbilityData.WouldCurrentlyTarget` (the highlight while aiming), remove only a **Glitterdust** target that Flight holds
+**airborne** and whose space lies outside the spread. Grounded bodies, units Flight does not hold, other spells, line of sight,
+conditions, saves and resources stay the engine's (no-flyer parity is exact). Installed and removed like the ground hazard guard;
+unload is refused until it is removed.
+
+## Membership before and after
+
+| Case (centre) | Body | Offset (across, up) | Engine range | Before: preview / cast (s26-0) | After: preview / cast (s26-1) | Spread |
+|---|---|---|---|---|---|---|
+| floor (2 m beside A) | A at 0 m | 2.00, 0.00 | 2.00 | yes / yes | yes / yes | inside |
+| | B grounded | 0.50, −0.02 | 0.50 | yes / yes | yes / yes | inside |
+| low | A at 2 m | 2.00, 2.00 | 2.00 | yes / yes | yes / yes | inside |
+| high | A at 2.5 m | 2.00, 2.50 | 2.00 | yes / yes | yes / yes | inside (its body reaches in) |
+| **overhead** (under A) | **A at 3.5 m** | **0.00, 3.50** | **1.75** | **yes / yes** | **no / no** | **outside** |
+| | B grounded | 1.50, −0.02 | 1.50 | yes / yes | yes / yes | inside |
+| raised (A's eye) | A (the anchor) | 0.00, 0.00 | 0.00 | yes / yes | yes / yes | inside |
+| | B grounded | 1.50, −3.52 | 1.76 | yes / yes | yes / yes | inside (its eye within the spread) |
+
+B in the low and high cases and both stacks' rows are identical (FA `115501Z`, CotW `120100Z`; s26-1 on `17bce6e6`). Dust,
+blindness saves and buffs on the included bodies stay native (recorded per cast in the records).
+
+`s26-dust-open` checks per cast that the preview equals the cast's selection for every body and that an airborne body is inside
+exactly when its space meets the spread (the harness's own computation from the recorded bodies and centre); `Get-SpreadProblems`
+re-verifies each cast and requires the overhead flyer excluded from preview and cast. The Wings regression `s16-realtime-open` passes
+on both stacks in the same block (FA `115819Z`, CotW `120435Z`).
+
+## Not delivered yet
+
+The aiming slices and a height gesture in the targeting context (H2), body sizes other than Medium, walls, a sealed floor, an
+open stair and measured corner paths, a visually obscured target, caster or target movement after the preview, a cancel, an
+interrupted spell, a recast, both combat modes, one genuine persistent surface hazard, one ray or touch and an unrelated area
+control (H3), and the annotated clip.
+
+## Runs
+
+| Block | Commit | Runs | Result |
+|---|---|---|---|
+| s26-0 | `5633b00b` (S25 head) | `s15-dust-open`, FA and CotW | passes on both stacks (the before table) |
+| s26-1 | `17bce6e6` | `s26-dust-open`, `s16-realtime-open`, FA and CotW | every run passes, verdicts passed (the after table) |

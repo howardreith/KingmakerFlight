@@ -1,0 +1,113 @@
+{
+ "run": "20261230T120435Z-s16-realtime-open",
+ "scenario": "s16-realtime-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "17bce6e60fdd8785ad877f662f3811667ad6029d",
+ "dirty": false,
+ "dll_sha256": "9c1593d97a1dddb6724f26cf6d3393d7d7bac7441ac300a9081846e4a38c1794",
+ "harness_sha256": "0672d8bcabcab6822a5fd6314e1df275a2ea5a0e9c0c30e7993cd1b58bfeccb1",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime entry: a flyer airborne when real-time combat starts stays airborne at its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime order: a real-time order flies to its point at its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime pause: a paused order is replaced, nothing moves while paused, and only the final order runs after resume",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime rounds: each completed 6 s round is judged once, every roll logged once, the flyer stays aloft and the enemy acts",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime takeoff: a landing and a takeoff in real-time combat",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime pace: the CONTROLS example (2 m ahead, 4 m up) takes as long in game time as a level order of its price, its paced speed held while it moves, the pilot on",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime modes: real time to turn-based and back keeps the flyer airborne at its height",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime own: the flyer's own attack and its own spell in real-time combat, airborne throughout",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime stop: Stop during a real-time order ends it where it is and nothing more of it runs",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime winghit: a hit to the wings in real-time combat makes one DC 10 check, logged, and the flyer stays aloft on a success",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "realtime exit: combat ending keeps the flyer airborne at the height it fought at",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}
