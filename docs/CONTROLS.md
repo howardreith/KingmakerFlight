@@ -7,6 +7,28 @@ rewritten Wings in Call of the Wild (1.14.4c-2.1). Flight recognizes the 13 togg
 mutagen's lifetime remains unqualified. In turn-based combat voluntary altitude changes cost movement. A flying
 humanoid holds a hover stance (see `HOVER-POSE.md`).
 
+## Which build this page describes
+
+- **Installed release and source on main: 0.1.6** (tag-free release merge `9b5cb3c`). Everything below is 0.1.6 unless it is
+  marked *unreleased candidate*.
+- **The unreleased candidate** (branch `claude/flight-final`, stacked on the draft pull requests #48 to #57, none merged or
+  released; version still 0.1.6). It adds, with no new setting and the same defaults (all three experimental options off):
+  - *turn-based combat, Sprint 19*: a flyer whose move action is spent is refused before it moves, or stopped on the way, when an
+    attack or spell would need the standard action's movement to reach; the standard action is kept and the message says what it
+    needs; an approach that ends short names why; repeated identical floor notices are shown once;
+  - *leaving an area, Sprint 20*: flyers really reach 0.5 m while converging on the exit (0.1.6 only approached it); the combat log
+    names the movement charged for a low-passage descent or landing in turn-based combat;
+  - *Sprint 21*: a climb or descent you ordered is no longer cancelled by the game's empty AI interruptions; the player's Stop and a
+    cutscene's control lock still end it;
+  - *Sprint 22*: party members ordered together on uneven ground reach the ordered height instead of stopping just short;
+  - *Sprint 26*: Glitterdust aimed below a high flyer leaves a Flight-held body outside its 10 ft spread untouched, in its preview
+    and its cast;
+  - *with **Spell flight** on, Sprints 24 and 25*: [Mass Fly](FLY-SPELL.md#mass-fly-sprint-24) and
+    [Overland Flight](FLY-SPELL.md#overland-flight-sprint-25).
+  - Not player-visible: Sprint 23's falling damage exists only in the lab (no setting, save or menu reaches it); Sprints 27 and 28
+    are research and a lab-only enemy pilot (no unit gets an AI controller).
+  The candidate's playtest guide, its qualification and its known failures are in [PLAYTEST-CANDIDATE.md](PLAYTEST-CANDIDATE.md).
+
 ## Spell flight
 
 On a disposable profile, keep a save from before learning the spell. Enable **Spell flight (experimental)** in Unity Mod Manager while grounded. A Wizard or Sorcerer can learn the third-level [Fly spell](FLY-SPELL.md), the fifth-level [Overland Flight](FLY-SPELL.md#overland-flight-sprint-25) on themselves (Sprint 25, unreleased), and (Sprint 24, unreleased) the seventh-level [Mass Fly](FLY-SPELL.md#mass-fly-sprint-24), whose every recipient then has its own **Fly** command. With the verified Call of the Wild provider installed, use its Fly, Overland Flight and Mass Fly. Cast Fly on a party member (touch), Overland Flight on the caster only, and Mass Fly on a point near the party. Select each recipient and click **Fly** on their action bar to take off or land. The spell has [its own speed and movement costs](FLY-SPELL.md#speed). The Wings controls and prices below describe Wings unless specified.
@@ -45,7 +67,7 @@ New in 0.1.6 (Sprints 16 to 18).
 - **Teleports.** Dimension Door, its party form and (with Call of the Wild, which adds it) the Teleportation school's Shift keep a flyer at its height above the destination floor, including a floor higher or lower than where it started, within that floor's headroom. While you aim one of them for a flying caster, the arrival height is chosen as a destination's is: hold Ctrl over the floor point to pin it, move the mouse up or down for the height (the same green height guide and the game's indicator show the point), and click to cast there; the cast goes to the pinned floor point, not wherever the pointer has moved. Releasing Ctrl keeps the height and the pin until you move the pointer more than six pixels. The wheel stays the camera's, and there is no controller equivalent in this release (the game's controller targeting keeps its buttons). The chosen point stays within the spell's range counted in three dimensions. Escape leaves the targeting and the chosen height. Other ways of moving a character (scripted moves, cutscenes) are the game's own.
 - **Real-time combat with pause.** Flyers stay airborne when combat starts in either mode and when you switch modes. In real time, orders take game time and no turn movement: an order pays its turn-based price in time, so 2 m forward and 4 m up takes as long as 8 m of travel, not as long as a 2 m walk. With the pilot on, each flyer's flight is judged once per 6 s round of game time (hover DC 15 or slow flight DC 10), and sharp turns and steep climbs are checked as in turn-based combat: a new order that turns a flyer already moving is judged from its current heading (a reversal given as a new order is a reversal), while a flyer hovering still turns freely. A maneuver you failed, with any control, stays unavailable until the flyer has completed a round of combat time (its next turn-based turn ending, or a 6 s real-time round, which pause does not run); switching modes does not reset it, and a real-time refusal says so. When an idle flyer has a target, the game's party AI may attack with it, as it does with a walker.
 - **Hits to physical wings.** With the pilot on, a flyer held up by Wings that takes damage makes one DC 10 Fly check per damaging hit. A failure drops it 10 ft, or lands it safely when that would go below 0.5 m. Magical Fly is exempt.
-- **Leaving an area.** As soon as the party heads for an exit, flyers descend to 0.5 m on the way (or land where they cannot hover lower); once everyone has gathered, the exit waits for descents still under way, at most six seconds of game time, so a pause never runs it out. Each flyer keeps walking toward the exit while it descends. Pauses never run out a descent or landing for a low opening or a teleport's arrival either.
+- **Leaving an area.** As soon as the party heads for an exit, flyers descend toward 0.5 m on the way (or land where they cannot hover lower; in 0.1.6 the descent only approaches 0.5 m, and the *unreleased candidate* reaches it, Sprint 20); once everyone has gathered, the exit waits for descents still under way, at most six seconds of game time, so a pause never runs it out. Each flyer keeps walking toward the exit while it descends. Pauses never run out a descent or landing for a low opening or a teleport's arrival either.
 - **Formation members.** Party members ordered as a formation show the game's green indicator at their own aerial endpoints, and follow a planned course through low openings like the leader.
 
 ## Experimental mouse and keyboard destinations
@@ -271,14 +293,16 @@ Since 0.1.6 a level order through a low opening descends before it on its own, p
 
 ## Support boundary of this build
 
-- Controllable party members only. Prior native checks apply to the earlier build. The current branch needs its own gameplay run.
+- Controllable party members only. Native checks are per build: 0.1.6's are in `evidence/s16` to `evidence/s18`; the unreleased
+  candidate's in `evidence/s19` to `evidence/s28` and [PLAYTEST-CANDIDATE.md](PLAYTEST-CANDIDATE.md).
 - **Combat: turn-based and, since 0.1.6, real time with pause.** A character flying when combat starts
   stays airborne in either mode, and switching modes keeps it airborne. In real time, flight orders and height changes
   take game time and no turn movement, paying their turn-based price in elapsed time; the maneuverability pilot judges
   each order's maneuvers and each flyer once per 6 s round. (0.1.5 and earlier land every flyer in real-time combat.)
 - **Altitude costs movement in turn-based combat.** See [turn-based prices](#turn-based-prices). Voluntary orders use the acting character's movement budget. A refusal spends nothing. Automatic safety landings have no fee.
 - **Ground hazards.** A character Flight holds in the air is not inside the named ground hazard (Grease) below it; after
-  landing, it is. Other area effects are unchanged.
+  landing, it is. On the *unreleased candidate* (Sprint 26) Glitterdust also leaves a Flight-held body outside its 10 ft spread
+  untouched, in its preview and its cast. Other area effects are unchanged.
 - **Reach.** Height counts toward reach as the game already measures it: a height difference up to 1.5 m counts as
   nothing, and above that as half its size. A melee attack that height alone keeps out of reach is refused at once,
   before the attacker moves, whether the flying character attacks or is attacked. When you order such an attack,
@@ -333,7 +357,7 @@ out of the scene), the mod retries every frame until it completes.
    (lab cells `s17-save-*`: after a passage ending between steps, a teleport to another floor and a real-time fight).
 5. Never remove Flight from a campaign whose characters learned the standalone Fly spell ([FLY-SPELL](FLY-SPELL.md)).
 
-An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used. When
+*Unreleased candidate (Sprint 19).* An attack or spell a flying character was ordered to approach for can end at the edge of reach without being used. When
 that happens Flight says why: the target was out of range or out of sight when the approach ended, or no action was left
 (for example "Acid Splash was not used: the target was out of range when the approach ended."); the game itself says
 nothing. It adds "Click the target again" only when the character still has the action and, for a target out of range, the
@@ -343,14 +367,14 @@ meanwhile is not followed, for a walking character too (lab cell `s19-combat-ope
 movement left approaches it where it now is. In real time the lab's approaches followed a target that moved 1 m away
 and cast.
 
-In turn-based combat, once a flying character's move action is spent the game would let an approach use the standard action's
+*Unreleased candidate (Sprint 19).* In turn-based combat, once a flying character's move action is spent the game would let an approach use the standard action's
 movement and then leave nothing to cast or attack with. Flight refuses such an order before the character moves, or stops it
 on the way if its path proves longer than the straight line, and says what it needs ("Acid Splash was not used: not enough
 movement left to reach range and still act (needs 4.9 ft, 0.2 ft left before the standard action)"). The standard action
 is kept: a target already in range can still be attacked or cast at on that turn. An approach the move action can afford
 runs as before. A walking character is left to the game, which spends the action on the approach.
 
-A takeoff or height change you ordered keeps going when, in real-time combat, the party AI gives the character an attack
+*Unreleased candidate (Sprint 21).* A takeoff or height change you ordered keeps going when, in real-time combat, the party AI gives the character an attack
 of its own; your own commands and the game's Stop still end it. A takeoff stopped before the lowest hover lands the
 character, and the message says so ("the takeoff stopped below the lowest hover; landed").
 
