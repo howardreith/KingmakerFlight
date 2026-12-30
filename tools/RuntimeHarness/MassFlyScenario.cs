@@ -77,7 +77,8 @@ namespace KingmakerFlight.RuntimeHarness
                 off["admitted"] = Admitted();
                 off["status"] = product.MassFlyStatus;
                 Check("mass ordinary off: with no lab request and the spell-flight option off, no Mass Fly is offered by Flight and no spell flight is admitted",
-                    off["refusal"]?.Type == JTokenType.Null && !product.SpellFlightOption && !(bool)off["admitted"]
+                    // A null refusal is read as a string (S23's null-token lesson): s24-6 misread it on both stacks.
+                    string.IsNullOrEmpty((string)off["refusal"]) && !product.SpellFlightOption && !(bool)off["admitted"]
                     && (WithCallOfTheWild || !(bool)off["onWizard7"]), off);
                 var on = new JObject();
                 record["optionOn"] = on;
@@ -88,7 +89,7 @@ namespace KingmakerFlight.RuntimeHarness
                 on["status"] = product.MassFlyStatus;
                 on["guid"] = product.MassFlyGuid;
                 Check("mass ordinary on: the player's option offers the stack's one Mass Fly on the seventh-level list and admits its flight",
-                    on["refusal"]?.Type == JTokenType.Null && product.SpellFlightOption && (bool)on["admitted"] && (bool)on["onWizard7"]
+                    string.IsNullOrEmpty((string)on["refusal"]) && product.SpellFlightOption && (bool)on["admitted"] && (bool)on["onWizard7"]
                     && product.MassFlyGuid == expected, on);
             }
             bool valid = ability != null && area?.Targets == TargetType.Ally && area.AoERadius == new Feet(30)

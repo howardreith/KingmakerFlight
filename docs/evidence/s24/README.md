@@ -1,0 +1,77 @@
+# Sprint 24 · Mass Fly as a normal player spell · evidence
+
+Draft PR #53 on `claude/flight-s24-mass-fly`, stacked on Sprint 23's draft (#52, `claude/flight-s23-falling` at `eef0a5f3`).
+Version 0.1.6 and the defaults unchanged: spell flight, experimental destinations and maneuverability stay off by default. Native
+runs: the isolated DESKTOP lab, fixture `FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`, Flight alone (FA) and the pinned
+Call of the Wild 1.14.4c-2.1 (CotW); each block's gate, both no-launch preflights and the provider pin are in
+[`RECEIPTS.md`](RECEIPTS.md). Sanitized per-run records are in [`records/`](records/). Inputs are the game's own level-up, an
+injected `UnitUseAbility` cast, the recipients' Fly bar clicks through the slot's own click, the game's selection and ground-click
+handler, and a targeted `RuleDispelMagic`; physical input is not tested.
+
+## The old result first (F1)
+
+Sprint 15 built the Mass Fly experiment and its scenarios but never ran them. Block s24-0 ran them on Sprint 23's head (`eef0a5f3`,
+no product change) on both stacks:
+
+| Scenario | FA | CotW |
+|---|---|---|
+| `s15-mass-baseline-open` (provider, no request: the control) | — | passes |
+| `s15-mass-open`, `-dispel-open`, `-turn-open`, `-formation-open` | each fails first at "mass cast" | the same |
+
+The failure was the fixture's, not the spell's: the cast itself was correct on both stacks (Wizard 13, one prepared seventh-level
+slot spent, 1 to 0; the 130-minute effect from the caster on A, B and the caster within 30 ft; the unit 14 m away untouched; A's
+Fly command shown), but B's action bar had never been built (`UISettings.TryToInitialize`, which the game calls when the UI first
+shows a character and the other spell scenarios already call), so its Fly command read as absent.
+
+## Fixture corrections, each from a run's evidence
+
+| Block | What the run showed | Correction |
+|---|---|---|
+| s24-0 | B's bar unbuilt | each recipient's bar built as on selection (`9b481762`) |
+| s24-1 | A's landing correct (A to 0.0, B at 3.5 bound, A's bar offering takeoff), but `LandedState` also requires nobody airborne | the shared cast's recipient judged landed by itself (`RecipientLanded`) |
+| s24-2 | cast and dispel pass every check, the guarded verdict wants every recipient's command and the caster (a recipient) had no bar; the shared turn never reached combat (opponent's AI off at the start, no delay); the formation's A 2.7 m short of its slot at the fixed 4.5 s sample | every party bar built; the opponent given a second and its AI until turn-based combat runs (the S19 reliability pattern); the formation measured to arrival (at most 15 s, the 0.5 m tolerance unchanged) |
+| s24-3 | the formation's verifier saw 0.00-0.33 m in the 1 s after the order and no turn in the 0.85 s after the redirect | windows of 2.5 s and 2 s, thresholds unchanged |
+| s24-4 | the shared turn's A: paid landing, dispel at 1.11 m, protected descent to 0.0, order refused while drifting, B at 4.5 m: all correct, but `LandedState` again | `RecipientLanded` there too |
+
+## Results so far
+
+| Scenario | FA | CotW |
+|---|---|---|
+| `s15-mass-open` (learn, cancel, cast, four independent steps, natural loss) | s24-3 `053225Z` passes, verdict passed | s24-3 `053853Z` passes, verdict passed |
+| `s15-mass-dispel-open` (A dispelled lands, B flies on with its own effect) | s24-3 `053357Z` passes, verdict passed | s24-3 `054048Z` passes, verdict passed |
+| `s15-mass-turn-open` (B climbs on its own turn; A's paid landing interrupted by a dispel, protected; B again) | s24-5 `060812Z` passes, verdict passed | s24-5 `061002Z` passes, verdict passed |
+| `s15-mass-formation-open` | open (below) | open (below) |
+
+**Formation, open.** Both heights hold through the outbound order, the redirect, Stop and the fresh order, and every member reaches
+its slot within 0.5 m (s24-3: by 5.4 s). The reversal test does not pass: in s24-4, with Flight alone A and B turned back within
+2 s of the redirect but the walking caster did not; with Call of the Wild none of the three had turned within 2 s, the caster
+(on the game's own move) included. The cause is not established; the windows were not widened further.
+
+## F1 · graduation
+
+`FlySpell.MassEnabled` replaces the lab-only gate where Mass Fly is resolved, re-offered, recognized as a cast source and previewed:
+Mass Fly now resolves whenever Flight's own Fly registers. Flight's standalone Mass Fly reaches the seventh-level lists only under
+the same spell-flight option (off by default) and activation, and a provider's Mass Fly is recognized as a flight source only under
+the same admission. The lab's isolated request still forces it; a lab run that suppresses Flight's Fly or requests it alone keeps
+it out. No spell or buff identity changes; no save migration.
+
+`s24-mass-ordinary-open` makes no lab request: with the player's option off Flight offers no Mass Fly and admits no spell flight;
+with it on, the stack's one Mass Fly is on the seventh-level list and admitted; then the s15 cast cells.
+
+## Not delivered yet
+
+F2's Sorcerer cast, the per-level target cap and pairwise spacing cases with elevation and a tie, the provider's own selector,
+the 130-minute natural end through the clock, cancellation, another recipient flying on after a dispel of the caster's own, a
+new cast after rest; F3's four cold processes and the ordinary acquisition cases (option off/on cold, an interrupted cast,
+changing stacks after standalone learning, the two-ID case, a second book, reinstallation recovery); the formation reversal.
+
+## Runs
+
+| Block | Commit | Runs | Result |
+|---|---|---|---|
+| s24-0 | `eef0a5f3` (S23 head) | the s15 mass suite, FA and CotW, and the provider baseline | every scenario fails first at "mass cast" (the fixture); the baseline passes |
+| s24-1 | `9b481762` | the suite, FA and CotW | cast passes; the landing step fails (`LandedState`) |
+| s24-2 | landed fix | the suite | open and dispel pass every check (verdict: the caster's bar); turn: no combat; formation: A short at 4.5 s |
+| s24-3 | bars, opponent, arrival | the suite | open and dispel pass with verdicts passed on both stacks; turn and formation fail later |
+| s24-4 | windows, conditions | turn and formation | turn fails on `LandedState`; formation reversal open |
+| s24-5 | turn landed fix | turn | passes on both stacks, verdicts passed |
