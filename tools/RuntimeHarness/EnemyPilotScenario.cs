@@ -30,7 +30,8 @@ namespace KingmakerFlight.RuntimeHarness
             UnitEntityData creature = null;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("pilot28", () => { product.SetEnabled(true); if (creature != null && product.OwnedAltitude(creature).HasValue) product.Land(creature); LandIfHeld(a, b); }));
             EnableTurnBased();
-            creature = SpawnEnemy(ObservedLead, GroundOf(a) - AwayFromCamera(a) * 9f);
+            // 6 m away (s28-3 started at 9 m, where the walk and the corrected descent exceed one move).
+            creature = SpawnEnemy(ObservedLead, GroundOf(a) - AwayFromCamera(a) * 6f);
             record["spawned"] = creature != null;
             if (creature == null) { Check("pilot setup: the lead could not be spawned", false, record); yield break; }
             yield return Seconds(1f);
@@ -133,8 +134,10 @@ namespace KingmakerFlight.RuntimeHarness
             };
             if (plan.Action != ShadowAction.ChangeHeightAndAttack) { step["executed"] = "no height change (plan " + plan.Action + ")"; return step; }
             float owned = product.OwnedAltitude(enemy) ?? 0f;
-            float altitude = owned + (plan.ToHeight - enemy.Position.y);
+            // The altitude over the ground at the approach (s28-3: ordering by the spawn ground arrived too high).
+            float altitude = plan.ToAltitude;
             step["altitudeBefore"] = owned;
+            step["groundUnderActor"] = enemy.Position.y - owned;
             step["altitudeOrdered"] = altitude;
             string refusal = product.TrySetAltitude(enemy, altitude);
             step["executed"] = refusal ?? "ordered";

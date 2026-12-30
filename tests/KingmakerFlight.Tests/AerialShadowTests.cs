@@ -105,6 +105,31 @@ namespace KingmakerFlight.Tests
             Assert.True(AerialShadow.Plans(s).Single(p => p.Target == "A").Reason.Contains("pilot"), "the pilot's maneuver cost is not modeled: refused explicitly");
         }
 
+        public static void TheAltitudeIsPlannedOverTheTargetsGround()
+        {
+            // s28-3 (20261230T170340Z): the lab flyer at 6 m over its spawn ground (0.525), the flyer A on the party's ground (0.853).
+            // The altitude to order is over A's ground, so the feet at the attack sit 2 x (2.0096 - 0.1) above A's feet. From s28-3's
+            // 9 m the walk (6.99 m) and the descent (2.18 m) exceed one move (9.144 m): the turn ends. From 6 m (s28-4's spawn) it fits.
+            ShadowSituation far = Snapshot(new[] { -10.676f, 6.525f, 10.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            far.HypotheticalFlyer = true;
+            far.Actor.Airborne = true;
+            far.ActorGroundY = .525f;
+            far.Others.RemoveAll(o => o.Id == "B");
+            ShadowPlan tooFar = AerialShadow.Plans(far).Single(p => p.Target == "A");
+            Assert.True(!tooFar.Legal && tooFar.Reason.Contains("exceeds") && AerialShadow.Choose(far).Action == ShadowAction.EndTurn, "from 9 m: unaffordable, the turn ends (" + tooFar + ")");
+            ShadowSituation s = Snapshot(new[] { -10.676f, 6.525f, 7.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);
+            s.HypotheticalFlyer = true;
+            s.Actor.Airborne = true;
+            s.ActorGroundY = .525f;
+            s.Others.RemoveAll(o => o.Id == "B");
+            ShadowPlan plan = AerialShadow.Choose(s);
+            float allowed = 2f * (.6096f + .9f + .5f - AerialShadow.ReachMargin);
+            Assert.True(plan.Action == ShadowAction.ChangeHeightAndAttack && Math.Abs(plan.ToAltitude - allowed) < 1e-4 && Math.Abs(plan.ToHeight - (.853f + allowed)) < 1e-4,
+                "the altitude over A's ground (" + plan + ", altitude " + plan.ToAltitude + ")");
+            Assert.True(Math.Abs(plan.PriceMetres - FlightRates.Wings.Ordinary(plan.Travel, 6f, allowed)) < 1e-4, "priced by the change of altitude Flight charges");
+            Assert.True(AttackReach.Refusal(plan.ToHeight - .853f, .6096f + .9f + .5f, true) == null, "inside Flight's reach at the attack");
+        }
+
         public static void AreaAttacksAreRejectedUnverified()
         {
             ShadowSituation s = Snapshot(new[] { -10.676f, .525f, 10.614f }, new[] { -10.676f, .853f, 1.614f }, false, B, null);

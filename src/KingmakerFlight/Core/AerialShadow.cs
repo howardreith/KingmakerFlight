@@ -54,6 +54,12 @@ namespace KingmakerFlight.Core
         public float Travel;
         public float PriceMetres;
         public float ToHeight;
+        /// <summary>
+        /// The altitude to order (above the ground at the approach: the grounded target's own ground, otherwise the actor's). Flight holds
+        /// the altitude above the ground under the flyer as it moves, so the feet height at the attack is that ground plus this altitude
+        /// (s28-3: a flyer ordered by its spawn ground arrived 0.32 m too high over the party's ground and was refused).
+        /// </summary>
+        public float ToAltitude;
         public string Reason;
 
         public override string ToString() => Action + (Target == null ? "" : " " + Target) + (Legal ? " " + Score.ToString("0.00") : " rejected") + ": " + Reason;
@@ -120,19 +126,25 @@ namespace KingmakerFlight.Core
                     continue;
                 }
                 float allowed = Math.Max(AttackReach.VerticalDeadBand, 2f * (approach - ReachMargin));
-                // Never below the minimum hover (a higher height is only closer to a target above); never above the maximum.
-                float to = Math.Max(target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed, ground + s.MinimumAltitude);
-                if (to - ground > s.MaximumAltitude + 1e-4f)
+                // The altitude is held above the ground under the flyer, so it is planned over the ground at the approach: a grounded
+                // target's own; the actor's when the target is airborne (its ground is not in the snapshot). Never below the minimum
+                // hover (a higher height is only closer to a target above); never above the maximum.
+                float approachGround = target.Airborne ? ground : target.Y;
+                float to = Math.Max(target.Y > s.Actor.Y ? target.Y - allowed : target.Y + allowed, approachGround + s.MinimumAltitude);
+                float toAltitude = to - approachGround;
+                float fromAltitude = s.Actor.Airborne ? s.Actor.Y - ground : 0f;
+                if (toAltitude > s.MaximumAltitude + 1e-4f)
                 {
                     plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = false, Travel = travel, Reason = "the height needed is above the maximum altitude" });
                     continue;
                 }
-                // From the ground: the takeoff to the minimum hover is charged its height (TryTakeOff), the rest of the climb at the source's
-                // rate (TrySetAltitude), then the route. Airborne: the route and the height change at the source's rates.
-                float price = s.Actor.Airborne ? s.Rates.Ordinary(travel, s.Actor.Y, to)
-                    : s.MinimumAltitude + s.Rates.Ordinary(travel, ground + s.MinimumAltitude, to);
+                // Flight charges the change of altitude. From the ground: the takeoff to the minimum hover is charged its height
+                // (TryTakeOff), the rest of the climb at the source's rate (TrySetAltitude), then the route. Airborne: the route and the
+                // altitude change at the source's rates.
+                float price = s.Actor.Airborne ? s.Rates.Ordinary(travel, fromAltitude, toAltitude)
+                    : s.MinimumAltitude + s.Rates.Ordinary(travel, s.MinimumAltitude, toAltitude);
                 bool fits = price <= s.MoveMetres;
-                plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to,
+                plans.Add(new ShadowPlan { Action = ShadowAction.ChangeHeightAndAttack, Target = target.Id, Legal = fits, Travel = travel, PriceMetres = price, ToHeight = to, ToAltitude = toAltitude,
                     Score = fits ? 100 - price : 0, Reason = fits ? "changes height to " + to.ToString("0.00") + " m, priced " + price.ToString("0.00") + " m" : "the priced move (" + price.ToString("0.00") + " m) exceeds this turn's" });
             }
             if (considerArea)
