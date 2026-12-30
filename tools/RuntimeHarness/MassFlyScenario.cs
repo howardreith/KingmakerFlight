@@ -199,7 +199,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["afterB"] = InstanceOfEffect(Effect(b));
             record["barA"] = product.FlyCommandShown(a);
             record["barB"] = product.FlyCommandShown(b);
-            Check("mass loss: observe individual descents and each remaining binding", LandedState(a) && Effect(a) == null &&
+            // A dispelled recipient lands while the other flies on: the per-recipient landed state (s24-1).
+            Check("mass loss: observe individual descents and each remaining binding", RecipientLanded(a) && Effect(a) == null &&
                 (dispel ? ReachedStep(b, 3.5f) && ReferenceEquals(effects[1], product.BoundSourceBuff(b))
                 : LandedState(b) && Effect(b) == null), record);
         }
@@ -213,6 +214,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return DispelAttempts(a, wizard, attempts);
             record["forced"] = ForcedDice.Forced - before;
             ForcedDice.Always = null;
+        }
+
+        // Sprint 24 (s24-1): this recipient grounded (measured) and no longer held by Flight. LandedState also requires that
+        // nobody at all is airborne, which a shared cast's other recipient legitimately is (B at 3.5 m while A lands).
+        private bool RecipientLanded(UnitEntityData unit)
+        {
+            JObject o = NativeProbe.Unit(unit, product);
+            return ScenarioChecks.Grounded(F(o["flyHeight"]), F(o["entityAboveSurface"])) && !product.OwnedAltitude(unit).HasValue;
         }
 
         private IEnumerator MassTakeoff(UnitEntityData[] units, Buff[] effects, JObject record)
@@ -236,7 +245,7 @@ namespace KingmakerFlight.RuntimeHarness
                     row["bar" + i] = product.FlyCommandShown(units[i]);
                 }
                 steps.Add(row);
-                Check("mass step: command bound to the right recipient", click != null && (landing ? LandedState(unit)
+                Check("mass step: command bound to the right recipient", click != null && (landing ? RecipientLanded(unit)
                     : ReferenceEquals(product.BoundSourceBuff(unit), effects[index])), row);
             }
             yield return Shot("s15-mass-independent");
