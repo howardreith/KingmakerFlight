@@ -88,6 +88,18 @@ landed in 0.998 / 1.022 game seconds against 0.984 expected; HP change 0; the re
 `104836Z`, CotW `105001Z`) passes every check with verdicts passed under the corrected validator: takeoff at 0.500 m (owned,
 elevation 0.5000, carrier 0.5000), landing at 0.000; the engine's speed 4.064 m/s, 3.048 in armour; the Sorcerer's uses 5 to 4.
 
+Round 3's two verifier corrections (Codex R2-F1, R3-F1): every dispel attempt must carry its own resolved rule on the one bound
+effect (the earlier ones failed, the last succeeded), and both the dispel's and the natural end's reports must say the protected
+descent landed from 3.00 m (a report of a plain release no longer passes). Replayed through the corrected verifier, the s25-5
+records of both stacks (FA `104836Z`, CotW `105001Z`) have no problems; the replay tests reject each counterexample.
+
+## Status (parked for the owner)
+
+After three review rounds the product defects are closed (R1-F1, F3, F4 accepted) and the verifier corrections of round 3 are made
+(not yet reviewed). What remains is G1-G3 scope not delivered in this draft: the fifth-level duplicate challenge (R1-F2), acting-turn,
+load and pilot measurements (R1-F5), rest, transitions and a recast (R1-F7), cold resume and save recovery (R1-F8), the distinct-source
+catalogue (R1-F9) and the next families (R1-F10). Overland Flight stays behind the Spell flight option, off by default.
+
 ## Not delivered yet
 
 G1: the maneuverability and caster-level modifier under the pilot measured natively, a takeoff and travel charged on the acting turn and in real time, a load change in flight, duration through rest, travel and an indoor transition, a recast, cold resume,

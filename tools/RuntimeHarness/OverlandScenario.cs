@@ -226,7 +226,7 @@ namespace KingmakerFlight.RuntimeHarness
             dispel["report"] = product.FlyDescentLast;
             Check("overland dispel: a dispel at 3 m lands the caster by the protected descent, uninjured, the effect gone",
                 (bool?)attempts.Last?["success"] == true && (bool?)attempts.Last?["descendingAfter"] == true && (bool)dispel["landed"]
-                && !(bool)dispel["effectAfter"] && (int)dispel["hpChange"] == 0, dispel);
+                && !(bool)dispel["effectAfter"] && (int)dispel["hpChange"] == 0 && ((string)dispel["report"] ?? "").Contains("|Dispelled|from 3.00|landed|"), dispel);
             // Codex S25 R1-F7: the natural end. The Sorcerer, rested, casts it on itself, takes off, and its effect is let run out:
             // the protected descent lands it, uninjured, the effect gone.
             var expiry = new JObject();
@@ -270,7 +270,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && Math.Abs(((double?)expiry["seconds"] ?? 0) - 11 * 3600) < 30 && (int?)expiry["casterLevel"] == 11
                 && Outcome(expiry["takeoff"], "TakeOff", "taking off") && Math.Abs(((float?)expiry["heightBefore"] ?? 0f) - 3f) < .02f
                 && (bool?)expiry["shortened"] == true && (bool?)expiry["landed"] == true && (bool?)expiry["effectAfter"] == false
-                && (int?)expiry["hpChange"] == 0 && ((string)expiry["report"] ?? "").Contains("Expired"), expiry);
+                && (int?)expiry["hpChange"] == 0 && ((string)expiry["report"] ?? "").Contains("|Expired|from 3.00|landed|"), expiry);
             evidence.WriteJson("overland25", record);
         }
     }

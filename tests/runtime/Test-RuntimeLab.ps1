@@ -3378,8 +3378,10 @@ Test-Case 'Sprint 25 Overland Flight stage requires the measured cast, the carry
             height=0.5; elevation=0.5; carrier=0.5; elevationAfterLanding=0.0
             knownWithOptionOff=$provider; knownAfterReenable=$true; sorcererLevel=11
             armoured=[pscustomobject]@{ speed=3.048; nativeSpeed=3.048 }
-            dispel=[pscustomobject]@{ landed=$true; effectAfter=$false; hpChange=0; attempts=@([pscustomobject]@{ success=$false; descendingAfter=$false; heldAfterFailure=$true }, [pscustomobject]@{ success=$true; descendingAfter=$true }) }
-            expiry=[pscustomobject]@{ result='Success'; usesBefore=5; usesAfter=4; seconds=39599; landed=$true; effectAfter=$false; hpChange=0; report='Baron|Expired|from 3.00|landed' }
+            dispel=[pscustomobject]@{ landed=$true; effectAfter=$false; hpChange=0; report='Baron|Dispelled|from 3.00|landed|game seconds 0.994'
+                attempts=@([pscustomobject]@{ success=$false; descendingAfter=$false; heldAfterFailure=$true; boundRule=[pscustomobject]@{ resolved=$true; success=$false; target='w'; instance=1 } },
+                    [pscustomobject]@{ success=$true; descendingAfter=$true; boundRule=[pscustomobject]@{ resolved=$true; success=$true; target='w'; instance=1 } }) }
+            expiry=[pscustomobject]@{ result='Success'; usesBefore=5; usesAfter=4; seconds=39599; landed=$true; effectAfter=$false; hpChange=0; report='Baron|Expired|from 3.00|landed|game seconds 0.997' }
         }
         $valid = @(Get-OverlandProblems $record $provider)
         Assert-That ($valid.Count -eq 0) "synthetic Overland control failed (provider $provider) $valid"
@@ -3392,7 +3394,9 @@ Test-Case 'Sprint 25 Overland Flight stage requires the measured cast, the carry
             { $bad.dispel.attempts=@($bad.dispel.attempts[1], $bad.dispel.attempts[0]) }, { $bad.dispel.attempts[0].heldAfterFailure=$false },
             { $bad.takeoff='Baron|Refuse|taking off' }, { $bad.land='Baron|TakeOff|landing' }, { $bad.height=1.5 }, { $bad.elevation=0.0 },
             { $bad.elevationAfterLanding=0.5 }, { $bad.armoured.nativeSpeed=4.064 }, { $bad.expiry.usesAfter=5 }, { $bad.expiry.report='Baron|Dispelled|' },
-            { $bad.expiry.hpChange=-2 })) {
+            { $bad.expiry.hpChange=-2 }, { $bad.expiry.report='Baron|Expired|released' }, { $bad.dispel.report='Baron|Dispelled|released' },
+            { $bad.dispel.attempts[1].boundRule=$null }, { $bad.dispel.attempts[1].boundRule.success=$false }, { $bad.dispel.attempts[0].boundRule.success=$true },
+            { $bad.dispel.attempts[1].boundRule.instance=2 }, { $bad.dispel.attempts[1].boundRule.target='a' }, { $bad.dispel.attempts[0].boundRule.resolved=$false })) {
             $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
             & $change
             Assert-That (@(Get-OverlandProblems $bad $provider).Count -gt 0) "accepted (provider $provider) $change"

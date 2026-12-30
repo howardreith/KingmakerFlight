@@ -3778,10 +3778,19 @@ function Get-OverlandProblems($Record, [bool] $Provider) {
         for ($i = 0; $i -lt $attempts.Count - 1; $i++) {
             if ($attempts[$i].success -ne $false -or $attempts[$i].heldAfterFailure -ne $true) { throw 'an earlier dispel attempt did not fail and hold the flight' }
         }
+        # Codex S25 R3 (R2-F1): every attempt's own resolved rule on the one bound effect; the earlier ones failed, the last succeeded.
+        $first = $attempts[0].boundRule
+        for ($i = 0; $i -lt $attempts.Count; $i++) {
+            $rule = $attempts[$i].boundRule
+            if ($null -eq $rule -or $rule.resolved -ne $true -or -not $rule.target -or $rule.target -cne $first.target -or $rule.instance -ne $first.instance) { throw 'a dispel attempt without its resolved rule on the bound effect' }
+            if ($rule.success -ne ($i -eq $attempts.Count - 1)) { throw 'a dispel rule disagrees with its attempt' }
+        }
+        # Codex S25 R3-F1: the descent itself reported landed from 3.00 m.
+        if (-not ([string]$dispel.report).Contains('|Dispelled|from 3.00|landed|')) { throw 'no protected descent after the dispel' }
         $expiry = Get-RawProperty $Record 'expiry'
         if ($null -eq $expiry -or $expiry.result -cne 'Success' -or (Num $expiry 'usesAfter') -ne (Num $expiry 'usesBefore') - 1 -or
             [math]::Abs((Num $expiry 'seconds') - 39600) -gt 30 -or $expiry.landed -ne $true -or $expiry.effectAfter -ne $false -or (Num $expiry 'hpChange') -ne 0 -or
-            -not ([string]$expiry.report).Contains('|Expired|')) { throw 'no spontaneous cast run out to a protected landing' }
+            -not ([string]$expiry.report).Contains('|Expired|from 3.00|landed|')) { throw 'no spontaneous cast run out to a protected landing' }
     }
     catch { return @("Sprint 25 Overland: $($_.Exception.Message)") }
     return @()
