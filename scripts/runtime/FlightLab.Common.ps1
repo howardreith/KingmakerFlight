@@ -3722,34 +3722,48 @@ function Get-FlyCrossingProblems($Result) {
 }
 
 # Sprint 25 (Codex R1-F5): the measured Overland Flight stage, independent of the scenario's check labels.
-# Sprint 26 (H3): the membership of each Glitterdust cast, recomputed from the recorded bodies and centre.
+# Sprint 26 (H3, Codex R1-F5): each Glitterdust cast after the S15 prerequisites: both subjects in order, the selection applied
+# and dusted, blindness by each recipient's own failed save, and the spread recomputed from the recorded bodies and centre for every
+# judged body (airborne, or grounded under a centre more than 1.5 m above its feet); the overhead flyer excluded.
 function Get-SpreadProblems($Record) {
     try {
         if ($null -eq $Record) { throw 'missing dust stage' }
-        if ($Record.guid -cne 'ce7dad2b25acf85429b6c9550787b2d9') { throw 'not Glitterdust' }
-        $takes = @(Get-RawProperty $Record 'samples')
-        if ($takes.Count -eq 1 -and $takes[0] -is [array]) { $takes = $takes[0] }
-        if ($takes.Count -ne 5) { throw 'not five casts' }
+        $takes = Get-SpellArray $Record 'samples'
+        if ($null -eq $takes -or $takes.Count -ne 5) { throw 'not five casts' }
         $names = @('floor','low','high','overhead','raised')
         for ($k = 0; $k -lt 5; $k++) {
             $take = $takes[$k]
             if ($take.case -cne $names[$k] -or $take.result -cne 'Success' -or $take.shapeAgrees -ne $true) { throw "cast $($names[$k]) disagrees" }
-            $c = @($take.resolved)
-            $attempted = @($take.attempted)
-            foreach ($u in @($take.units)) {
-                $f = @($u.feet); $e = @($u.eye)
+            $c = Get-SpellArray $take 'resolved'
+            # Get-SpellArray already returns one array (never wrap it in @(): Codex S25 R2-F1).
+            if ($null -eq $c -or $c.Count -ne 3) { throw "no resolved centre in $($names[$k])" }
+            $attempted = Get-SpellArray $take 'attempted'
+            $applied = Get-SpellArray $take 'applied'
+            $saves = Get-SpellArray $take 'saves'
+            $units = Get-SpellArray $take 'units'
+            if ($null -eq $units -or $units.Count -ne 2 -or $units[0].id -cne $Record.subject -or $units[1].id -cne $Record.control) { throw "wrong subjects in $($names[$k])" }
+            foreach ($u in $units) {
+                $f = Get-SpellArray $u 'feet'; $e = Get-SpellArray $u 'eye'
                 $dx = [double]$f[0] - [double]$c[0]; $dz = [double]$f[2] - [double]$c[2]
                 $across = [math]::Max(0.0, [math]::Sqrt($dx * $dx + $dz * $dz) - [double]$u.corpulence)
                 $nearest = [math]::Min([math]::Max([double]$c[1], [math]::Min([double]$f[1], [double]$e[1])), [math]::Max([double]$f[1], [double]$e[1]))
                 $up = $nearest - [double]$c[1]
                 $shape = ($across * $across + $up * $up) -le (3.048 * 3.048 + 1e-6)
                 $inCast = $attempted -contains $u.id
+                $judged = ($u.airborne -eq $true) -or (([double]$c[1] - [double]$f[1]) -gt 1.5)
                 if ($u.preview -ne $inCast) { throw "the preview disagrees with the cast in $($names[$k])" }
-                if ($u.airborne -eq $true -and $inCast -ne $shape) { throw "an airborne body outside the shape in $($names[$k])" }
+                if ($judged -and $inCast -ne $shape) { throw "a judged body outside the shape in $($names[$k])" }
+                if (($applied -contains $u.id) -ne $inCast) { throw "the application disagrees with the selection in $($names[$k])" }
+                $effects = Get-SpellArray $u 'effects'
+                if (($effects -contains 'GlitterdustBuff') -ne $inCast) { throw "the dust disagrees with the selection in $($names[$k])" }
+                if ($inCast) {
+                    $save = @($saves | Where-Object { $_.who -ceq $u.id })
+                    if ($save.Count -ne 1 -or ($effects -contains 'GlitterdustBlindnessBuff') -ne ($save[0].passed -eq $false)) { throw "blindness without its own failed save in $($names[$k])" }
+                }
             }
             if ($names[$k] -ceq 'overhead') {
-                $flyer = @($take.units) | Where-Object { $_.airborne -eq $true }
-                if (@($flyer).Count -ne 1 -or $attempted -contains $flyer.id -or $flyer.preview -ne $false) { throw 'the overhead flyer was not excluded' }
+                $flyer = @($units | Where-Object { $_.airborne -eq $true })
+                if ($flyer.Count -ne 1 -or $attempted -contains $flyer[0].id -or $flyer[0].preview -ne $false) { throw 'the overhead flyer was not excluded' }
             }
         }
     }
@@ -8136,7 +8150,11 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
-            if ($Scenario -ceq 's26-dust-open') { $problems += @(Get-SpreadProblems (Get-StageRecord $Result 'dust')) }
+            if ($Scenario -ceq 's26-dust-open') {
+                # Codex S26 R1-F5: the S15 prerequisites (subjects, heights, origins, selector observations, the grounded hit), then the spread.
+                $problems += @(Get-DirectMovementProblems 's15-dust-open' (Get-StageRecord $Result 'dust') | ForEach-Object { "S15 prerequisites: $_" })
+                $problems += @(Get-SpreadProblems (Get-StageRecord $Result 'dust'))
+            }
             if ($Scenario -ceq 's25-overland-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
                 $problems += @(Get-OverlandProblems (Get-StageRecord $Result 'overland25') $provider)

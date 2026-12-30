@@ -17,6 +17,10 @@ case, including A in the overhead case: 3.5 m straight above the point, where it
 ignored, above that the larger of the horizontal distance and half the vertical) gives 1.75 m. A true 10 ft (3.048 m) spread does
 not reach A's space there under any body convention. Every other case agrees with the spread once a body is the space it occupies.
 
+Correction (Codex R1-F6): in the raised case the handler gives a **point at A's feet** (chosen, context target and resolved centre
+at A's feet height; `originUnit` and `anchorUnit` false in every record), not A's eye and not a unit anchor; no unit-eye anchor is
+exercised in this draft.
+
 ## H2 · one shape
 
 A sphere of the spell's radius around the effect's centre (the anchor unit's eye or the point, as the engine selects); a body is
@@ -43,7 +47,7 @@ unload is refused until it is removed.
 | high | A at 2.5 m | 2.00, 2.50 | 2.00 | yes / yes | yes / yes | inside (its body reaches in) |
 | **overhead** (under A) | **A at 3.5 m** | **0.00, 3.50** | **1.75** | **yes / yes** | **no / no** | **outside** |
 | | B grounded | 1.50, −0.02 | 1.50 | yes / yes | yes / yes | inside |
-| raised (A's eye) | A (the anchor) | 0.00, 0.00 | 0.00 | yes / yes | yes / yes | inside |
+| raised (a point at A's feet) | A at 3.5 m | 0.00, 0.00 | 0.00 | yes / yes | yes / yes | inside |
 | | B grounded | 1.50, −3.52 | 1.76 | yes / yes | yes / yes | inside (its eye within the spread) |
 
 B in the low and high cases and both stacks' rows are identical (FA `115501Z`, CotW `120100Z`; s26-1 on `17bce6e6`). Dust,
@@ -53,6 +57,16 @@ blindness saves and buffs on the included bodies stay native (recorded per cast 
 exactly when its space meets the spread (the harness's own computation from the recorded bodies and centre); `Get-SpreadProblems`
 re-verifies each cast and requires the overhead flyer excluded from preview and cast. The Wings regression `s16-realtime-open` passes
 on both stacks in the same block (FA `115819Z`, CotW `120435Z`).
+
+## Round 1 corrections (Codex)
+
+| Finding | Correction |
+|---|---|
+| R1-F2 | Under a centre in mid-air (no floor within the engine's 1.5 m vertical tolerance below it, by the engine's ground raycast; only a point on a flyer gives that) every recipient is judged by the space it occupies, grounded ones included; a centre on the floor keeps the engine's answer for grounded bodies. The harness and the verifier judge a grounded body under a centre more than 1.5 m above its feet. |
+| R1-F4 | Removal is confirmed only when neither owned postfix remains, each target unpatched on its own; readiness needs both; a partial installation is undone, and the postfixes act only while the guard is ready. |
+| R1-F5 | The S26 verdict runs the S15 prerequisites (subjects, heights, origins, selector observations, the grounded hit) and then `Get-SpreadProblems`: both subjects in order, the application equal to the selection, every recipient dusted, blindness exactly with its own failed save, the shape for every judged body, the overhead flyer excluded; the harness check also requires the application, the dust and the blindness-by-save; PowerShell replay tests reject each contradiction. |
+| R1-F6 | The raised case's centre corrected above (a point at A's feet). |
+| R1-F10 | The version: the mission text says keep 0.1.5; the owner released 0.1.6 (#47) after the packet was written and the launch instruction is to keep the existing version and defaults, so this draft keeps 0.1.6 unchanged. No owner amendment through the controller exists for this; the conflict is recorded here for the owner. |
 
 ## Not delivered yet
 

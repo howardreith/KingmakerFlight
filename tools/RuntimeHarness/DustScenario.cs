@@ -227,10 +227,28 @@ namespace KingmakerFlight.RuntimeHarness
                         bool shape = DustShapeInside((float)feet[0] - (float)centre[0], (float)feet[2] - (float)centre[2], (float)centre[1],
                             (float)feet[1], (float)eye[1], (float)row["corpulence"], 3.048f);
                         row["shape"] = shape;
-                        agree &= (bool)row["preview"] == inCast && (!(bool)row["airborne"] || inCast == shape);
+                        // Codex S26 R1-F2: under a centre in mid-air (more than 1.5 m above the body's feet on the floor) a grounded body
+                        // is judged by its space as well.
+                        bool judged = (bool)row["airborne"] || (float)centre[1] - (float)feet[1] > 1.5f;
+                        row["judged"] = judged;
+                        agree &= (bool)row["preview"] == inCast && (!judged || inCast == shape);
                     }
                     cell["shapeAgrees"] = agree;
-                    Check("dust shape: " + name + " - the preview equals the cast's selection and an airborne body is inside exactly when its space meets the 10 ft spread",
+                    // Codex S26 R1-F5: the cast's application is the selection, every recipient carries the dust, and blindness follows its own failed save.
+                    var appliedSet = new HashSet<string>((cell["applied"] as JArray ?? new JArray()).Select(x => (string)x));
+                    var saves = (cell["saves"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+                    foreach (JObject row in subjects)
+                    {
+                        string id = (string)row["id"];
+                        bool inCast = (bool)row["inCast"];
+                        bool dusted = (row["effects"] as JArray ?? new JArray()).Any(e => (string)e == "GlitterdustBuff");
+                        bool blind = (row["effects"] as JArray ?? new JArray()).Any(e => (string)e == "GlitterdustBlindnessBuff");
+                        var save = saves.FirstOrDefault(sv => (string)sv["who"] == id);
+                        agree &= appliedSet.Contains(id) == inCast && dusted == inCast
+                            && (!inCast || (save != null && blind == ((bool?)save["passed"] == false)));
+                    }
+                    cell["shapeAgrees"] = agree;
+                    Check("dust shape: " + name + " - the preview equals the cast's selection, the dust and blindness follow it, and a judged body is inside exactly when its space meets the 10 ft spread",
                         agree, cell);
                 }
                 yield return Shot("s15-dust-" + name);

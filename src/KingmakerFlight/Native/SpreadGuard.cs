@@ -19,7 +19,8 @@ namespace KingmakerFlight.Native
     /// the spread (SpreadShape): on AbilityTargetsAround.Select (the units the cast affects, around the anchor unit's eye or the
     /// point, as the engine selects) and on AbilityData.WouldCurrentlyTarget (the highlight the player sees while aiming, at the
     /// aimed position). Only the Glitterdust ability is touched; grounded units, units Flight does not hold, other spells, line of
-    /// sight, conditions, saves and resources stay the engine's. Removal is confirmed like the other hooks.
+    /// sight, conditions, saves and resources stay the engine's. Under a centre in mid-air (a point on a flyer) every recipient is
+    /// judged by its space. Removal is confirmed like the other hooks: both owned postfixes absent; a partial installation is undone.
     /// </summary>
     internal static class SpreadGuard
     {
@@ -58,36 +59,61 @@ namespace KingmakerFlight.Native
                 harmony = harmony ?? HarmonyInstance.Create(harmonyId);
                 harmony.Patch(select, null, new HarmonyMethod(selectPostfix), null);
                 harmony.Patch(preview, null, new HarmonyMethod(previewPostfix), null);
-                bool listed = OwnPostfixesPresent();
+                bool listed = BothPresent();
                 lifecycle.Installed(listed, "postfixes installed on AbilityTargetsAround.Select and AbilityData.WouldCurrentlyTarget" + (listed ? "" : " (not listed)"));
             }
             catch (Exception exception)
             {
+                // Codex S26 R1-F4: a partial installation is undone (each target on its own); the postfixes act only when Ready.
+                UnpatchEach();
                 lifecycle.InstallFailed("installation failed: " + exception.GetType().Name + ": " + exception.Message);
             }
         }
 
-        internal static bool Remove() => lifecycle.TryRemove(() =>
-        {
-            harmony.Unpatch(select, HarmonyPatchType.Postfix, harmony.Id);
-            harmony.Unpatch(preview, HarmonyPatchType.Postfix, harmony.Id);
-        }, OwnPostfixesPresent);
+        // Codex S26 R1-F4: removal is confirmed only when neither owned postfix remains (each target unpatched on its own);
+        // readiness needs both present.
+        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, AnyPresent);
 
-        private static bool OwnPostfixesPresent()
+        private static void UnpatchEach()
         {
-            if (harmony == null || select == null || preview == null) return false;
-            Patches a = harmony.GetPatchInfo(select), b = harmony.GetPatchInfo(preview);
-            return a != null && b != null && a.Postfixes.Any(p => p.owner == harmony.Id) && b.Postfixes.Any(p => p.owner == harmony.Id);
+            if (harmony == null) return;
+            Exception failure = null;
+            foreach (MethodInfo target in new[] { select, preview })
+            {
+                if (target == null) continue;
+                try { harmony.Unpatch(target, HarmonyPatchType.Postfix, harmony.Id); }
+                catch (Exception exception) { failure = failure ?? exception; }
+            }
+            if (failure != null) throw failure;
         }
+
+        private static bool Owned(MethodInfo target)
+        {
+            if (harmony == null || target == null) return false;
+            Patches info = harmony.GetPatchInfo(target);
+            return info != null && info.Postfixes.Any(p => p.owner == harmony.Id);
+        }
+
+        private static bool BothPresent() => Owned(select) && Owned(preview);
+
+        private static bool AnyPresent() => Owned(select) || Owned(preview);
 
         /// <summary>The shared decision: false only for a unit Flight holds airborne whose occupied space is outside the spread.</summary>
         internal static bool Keeps(UnitEntityData unit, Vector3 centre)
         {
-            if (unit == null || !FlightApi.IsHeldAirborne(unit)) return true;
+            if (unit == null) return true;
+            // Codex S26 R1-F2: a body Flight holds airborne, or any body under a centre in mid-air (no floor within the engine's 1.5 m
+            // vertical tolerance below it, which only a point on a flyer gives), is judged by the space it occupies; any other
+            // recipient of a centre on the floor stays the engine's (no-flyer parity).
+            if (!FlightApi.IsHeldAirborne(unit) && !Elevated(centre)) return true;
             Vector3 feet = unit.Position;
             float body = unit.View != null ? unit.View.Corpulence : 0.5f;
             return SpreadShape.Inside(feet.x - centre.x, feet.z - centre.z, centre.y, feet.y, unit.EyePosition.y, body, SpreadShape.GlitterdustMetres);
         }
+
+        /// <summary>A centre with no floor within 1.5 m below it (the engine's own vertical tolerance), by the engine's ground raycast.</summary>
+        internal static bool Elevated(Vector3 centre) =>
+            !Physics.Raycast(centre + Vector3.up * 0.05f, Vector3.down, out RaycastHit _, 1.55f, FloorProbe.Ground);
 
         private static bool IsGlitterdust(Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility blueprint) => blueprint != null && blueprint.AssetGuid == GlitterdustGuid;
 
@@ -96,7 +122,7 @@ namespace KingmakerFlight.Native
         {
             try
             {
-                if (__result == null || anchor == null || !IsGlitterdust(context?.AbilityBlueprint)) return;
+                if (!lifecycle.Ready || __result == null || anchor == null || !IsGlitterdust(context?.AbilityBlueprint)) return;
                 Vector3 centre = anchor.IsUnit ? anchor.Unit.EyePosition : anchor.Point;
                 List<TargetWrapper> all = __result.ToList();
                 List<TargetWrapper> kept = all.Where(t => t?.Unit == null || Keeps(t.Unit, centre)).ToList();
@@ -112,7 +138,7 @@ namespace KingmakerFlight.Native
         {
             try
             {
-                if (!__result || !IsGlitterdust(__instance?.Blueprint) || Keeps(unit, targetPos)) return;
+                if (!lifecycle.Ready || !__result || !IsGlitterdust(__instance?.Blueprint) || Keeps(unit, targetPos)) return;
                 __result = false;
                 PreviewExclusions++;
             }
