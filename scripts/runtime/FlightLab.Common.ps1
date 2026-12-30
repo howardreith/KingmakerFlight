@@ -3750,17 +3750,33 @@ function Get-SpreadProblems($Record) {
                 $up = $nearest - [double]$c[1]
                 $shape = ($across * $across + $up * $up) -le (3.048 * 3.048 + 1e-6)
                 $inCast = $attempted -contains $u.id
-                $judged = ($u.airborne -eq $true) -or (([double]$c[1] - [double]$f[1]) -gt 1.5)
+                $judged = ($u.airborne -eq $true) -or (([double]$c[1] - [double]$f[1]) -gt .25)
                 if ($u.preview -ne $inCast) { throw "the preview disagrees with the cast in $($names[$k])" }
                 if ($judged -and $inCast -ne $shape) { throw "a judged body outside the shape in $($names[$k])" }
                 if (($applied -contains $u.id) -ne $inCast) { throw "the application disagrees with the selection in $($names[$k])" }
                 $effects = Get-SpellArray $u 'effects'
                 if (($effects -contains 'GlitterdustBuff') -ne $inCast) { throw "the dust disagrees with the selection in $($names[$k])" }
+                $save = @($saves | Where-Object { $_.who -ceq $u.id })
                 if ($inCast) {
-                    $save = @($saves | Where-Object { $_.who -ceq $u.id })
                     if ($save.Count -ne 1 -or ($effects -contains 'GlitterdustBlindnessBuff') -ne ($save[0].passed -eq $false)) { throw "blindness without its own failed save in $($names[$k])" }
+                } elseif ($save.Count -ne 0 -or $effects.Count -ne 0 -or $u.afterBlind -eq $true) {
+                    # Codex S26 R2 (R1-F5): an excluded body carries no save, effect or blindness.
+                    throw "an excluded body was affected in $($names[$k])"
                 }
+                # The buff events agree with the recipients and their saves.
+                $events = @($take.buffs | Where-Object { $_.who -ceq $u.id })
+                if (@($events | Where-Object { $_.name -ceq 'GlitterdustBuff' }).Count -ne [int]$inCast -or
+                    @($events | Where-Object { $_.name -ceq 'GlitterdustBlindnessBuff' }).Count -ne [int]($inCast -and $save.Count -eq 1 -and $save[0].passed -eq $false) -or
+                    @($events | Where-Object { $_.name -cne 'GlitterdustBuff' -and $_.name -cne 'GlitterdustBlindnessBuff' }).Count -ne 0) { throw "buff events disagree in $($names[$k])" }
             }
+            # Codex S26 R2 (R1-F5): each case's centre and height bound: beside A on the floor, under A on the floor, or at A's feet.
+            $aF = Get-SpellArray $units[0] 'feet'; $bF = Get-SpellArray $units[1] 'feet'
+            $across = [math]::Sqrt([math]::Pow([double]$aF[0] - [double]$c[0], 2) + [math]::Pow([double]$aF[2] - [double]$c[2], 2))
+            $aUp = [double]$aF[1] - [double]$bF[1]
+            if ([math]::Abs($aUp - @(0, 2, 2.5, 3.5, 3.5)[$k]) -gt .06) { throw "wrong flyer height in $($names[$k])" }
+            if ($k -le 2 -and ([math]::Abs($across - 2) -gt .05 -or [math]::Abs([double]$c[1] - [double]$bF[1]) -gt .1)) { throw "the centre is not 2 m beside the flyer on the floor in $($names[$k])" }
+            if ($k -eq 3 -and ($across -gt .05 -or [math]::Abs([double]$c[1] - [double]$bF[1]) -gt .1)) { throw 'the overhead centre is not under the flyer on the floor' }
+            if ($k -eq 4 -and ($across -gt .05 -or [math]::Abs([double]$c[1] - [double]$aF[1]) -gt .01)) { throw "the raised centre is not at the flyer's feet" }
             if ($names[$k] -ceq 'overhead') {
                 $flyer = @($units | Where-Object { $_.airborne -eq $true })
                 if ($flyer.Count -ne 1 -or $attempted -contains $flyer[0].id -or $flyer[0].preview -ne $false) { throw 'the overhead flyer was not excluded' }

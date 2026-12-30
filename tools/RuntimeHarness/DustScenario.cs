@@ -229,7 +229,7 @@ namespace KingmakerFlight.RuntimeHarness
                         row["shape"] = shape;
                         // Codex S26 R1-F2: under a centre in mid-air (more than 1.5 m above the body's feet on the floor) a grounded body
                         // is judged by its space as well.
-                        bool judged = (bool)row["airborne"] || (float)centre[1] - (float)feet[1] > 1.5f;
+                        bool judged = (bool)row["airborne"] || (float)centre[1] - (float)feet[1] > .25f;
                         row["judged"] = judged;
                         agree &= (bool)row["preview"] == inCast && (!judged || inCast == shape);
                     }

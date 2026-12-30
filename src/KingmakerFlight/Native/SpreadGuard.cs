@@ -65,8 +65,11 @@ namespace KingmakerFlight.Native
             catch (Exception exception)
             {
                 // Codex S26 R1-F4: a partial installation is undone (each target on its own); the postfixes act only when Ready.
-                UnpatchEach();
-                lifecycle.InstallFailed("installation failed: " + exception.GetType().Name + ": " + exception.Message);
+                string rollback = "";
+                try { UnpatchEach(); }
+                catch (Exception cleanup) { rollback = "; rollback failed: " + cleanup.GetType().Name + ": " + cleanup.Message; }
+                // Codex S26 R2 (R1-F4): recorded whatever the rollback did: removal stays uncertain and is retried on unload.
+                lifecycle.InstallFailed("installation failed: " + exception.GetType().Name + ": " + exception.Message + rollback);
             }
         }
 
@@ -101,19 +104,22 @@ namespace KingmakerFlight.Native
         /// <summary>The shared decision: false only for a unit Flight holds airborne whose occupied space is outside the spread.</summary>
         internal static bool Keeps(UnitEntityData unit, Vector3 centre)
         {
-            if (unit == null) return true;
-            // Codex S26 R1-F2: a body Flight holds airborne, or any body under a centre in mid-air (no floor within the engine's 1.5 m
-            // vertical tolerance below it, which only a point on a flyer gives), is judged by the space it occupies; any other
-            // recipient of a centre on the floor stays the engine's (no-flyer parity).
-            if (!FlightApi.IsHeldAirborne(unit) && !Elevated(centre)) return true;
+            if (unit == null || !FlightApi.Active) return true;
+            // Codex S26 R1-F2, R2-F1: while Flight is active, a body Flight holds airborne, or any body under a centre in mid-air
+            // (more than 0.25 m above the floor below it) while Flight holds a flyer, is judged by the space it occupies; any other
+            // recipient of a centre on the floor, and every recipient while Flight is disabled, stays the engine's.
+            if (!FlightApi.IsHeldAirborne(unit) && !(FlightApi.OwnedCount > 0 && Elevated(centre))) return true;
             Vector3 feet = unit.Position;
             float body = unit.View != null ? unit.View.Corpulence : 0.5f;
             return SpreadShape.Inside(feet.x - centre.x, feet.z - centre.z, centre.y, feet.y, unit.EyePosition.y, body, SpreadShape.GlitterdustMetres);
         }
 
-        /// <summary>A centre with no floor within 1.5 m below it (the engine's own vertical tolerance), by the engine's ground raycast.</summary>
+        /// <summary>A centre more than 0.25 m above the floor below it (or with none), by the engine's ground raycast.</summary>
         internal static bool Elevated(Vector3 centre) =>
-            !Physics.Raycast(centre + Vector3.up * 0.05f, Vector3.down, out RaycastHit _, 1.55f, FloorProbe.Ground);
+            !Physics.Raycast(centre + Vector3.up * 0.05f, Vector3.down, out RaycastHit floor, 100f, FloorProbe.Ground) || floor.distance - 0.05f > MidAirMetres;
+
+        /// <summary>How far above the floor a centre counts as in mid-air (the s26 casts: 0.00-0.02 on the floor, 3.50 on a flyer).</summary>
+        internal const float MidAirMetres = 0.25f;
 
         private static bool IsGlitterdust(Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility blueprint) => blueprint != null && blueprint.AssetGuid == GlitterdustGuid;
 
