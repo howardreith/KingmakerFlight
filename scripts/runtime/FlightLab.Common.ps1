@@ -6491,6 +6491,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'overland graph:' = 1; 'overland off:' = 1; 'overland on:' = 1; 'overland learn:' = 1; 'overland ally:' = 1
         'overland cast:' = 1; 'overland fly:' = 1; 'overland land:' = 1
+        'overland sorcerer:' = 1; 'overland armour:' = 1; 'overland dispel:' = 1
     }
     # Sprint 24 (F1): the ordinary rehearsal of Mass Fly, no lab request, the player's option off then on.
     's24-mass-ordinary-open' = [ordered]@{

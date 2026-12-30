@@ -151,6 +151,53 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitFor("overland landing", 10, () => RecipientLanded(wizard));
             record["effectAfterLanding"] = Effect(wizard) != null;
             Check("overland land: the caster lands on its own command and the spell goes on", RecipientLanded(wizard) && (bool)record["effectAfterLanding"], record);
+
+            // The Sorcerer's access: a Sorcerer 10 learns it at the fifth level through the level-up selection.
+            var sorc = classes.Single(c => c.name == "SorcererClass");
+            UnitEntityData sorcerer = null;
+            yield return RecruitBody(pregen, a, Node(a.Position + Vector3.left * 3f), u => sorcerer = u, record, "overland-sorcerer");
+            var sorcLevels = new JArray();
+            if (sorcerer != null)
+            {
+                sorcerer.Stats.Charisma.BaseValue = 20;
+                for (int i = sorcerer.Descriptor.Progression.GetClassLevel(sorc) + 1; i <= 10; i++) sorcLevels.Add(LevelUp(sorcerer, sorc, i == 10 ? ability : null));
+            }
+            record["sorcerer"] = sorcLevels;
+            Spellbook sorcBook = sorcerer?.Descriptor.GetSpellbook(sorc.Spellbook);
+            record["sorcererLevel"] = sorcBook?.CasterLevel;
+            Check("overland sorcerer: a Sorcerer 10 learned the fifth-level spell through the level-up selection",
+                sorcBook != null && sorcBook.CasterLevel == 10 && sorcBook.IsKnown(ability) && sorcBook.GetSpellLevel(ability) == 5, record);
+
+            // Medium armour: Overland Flight's 30 feet per move (3.048 m/s).
+            var armoured = new JObject();
+            record["armoured"] = armoured;
+            yield return WearMediumArmour(wizard, armoured);
+            armoured["takeoff"] = product.ClickFlyCommand(wizard);
+            yield return WaitFor("armoured takeoff", 8, () => product.OwnedAltitude(wizard).HasValue && !wizard.View.MovementAgent.IsReallyMoving);
+            yield return Seconds(1f);
+            armoured["speed"] = product.FlySpellSpeedOf(wizard);
+            Check("overland armour: in medium armour the caster flies at Overland Flight's 30 feet per move (3.048 m/s)",
+                armoured["mediumArmour"]?["armour"]?.Type == JTokenType.String && product.OwnedAltitude(wizard).HasValue
+                && Math.Abs(((float?)armoured["speed"] ?? 0f) - 3.048f) < .001f, armoured);
+
+            // A dispel at 3 m: the protected descent lands the caster without injury and the effect is gone.
+            var dispel = new JObject();
+            record["dispel"] = dispel;
+            dispel["climb"] = product.TrySetAltitude(wizard, 3f);
+            yield return WaitFor("overland at 3 m", 10, () => Math.Abs((product.OwnedAltitude(wizard) ?? 0f) - 3f) < .02f && !wizard.View.MovementAgent.IsReallyMoving);
+            dispel["heightBefore"] = product.OwnedAltitude(wizard);
+            int hpBefore = wizard.Descriptor.HPLeft;
+            var attempts = new JArray();
+            dispel["attempts"] = attempts;
+            yield return SharedDispel(wizard, a, attempts, dispel);
+            yield return WaitFor("dispelled descent", 12, () => RecipientLanded(wizard) && !product.FlyDescending(wizard));
+            dispel["landed"] = RecipientLanded(wizard);
+            dispel["effectAfter"] = Effect(wizard) != null;
+            dispel["hpChange"] = wizard.Descriptor.HPLeft - hpBefore;
+            dispel["report"] = product.FlyDescentLast;
+            Check("overland dispel: a dispel at 3 m lands the caster by the protected descent, uninjured, the effect gone",
+                (bool?)attempts.Last?["success"] == true && (bool?)attempts.Last?["descendingAfter"] == true && (bool)dispel["landed"]
+                && !(bool)dispel["effectAfter"] && (int)dispel["hpChange"] == 0, dispel);
             evidence.WriteJson("overland25", record);
         }
     }
