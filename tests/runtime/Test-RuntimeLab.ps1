@@ -3362,6 +3362,46 @@ Test-Case 'Sprint 15 distinguishes Glitterdust inclusion from a successful save 
     }
 }
 
+Test-Case 'Sprint 24 ordinary Mass Fly rehearsal requires no request, the recorded option facts and both identities per stack' {
+    param($lab)
+    foreach ($provider in $false, $true) {
+        $ability = if ($provider) { 'fc8b00640b5d409abce2f12678e9a9ac' } else { 'e0b0e5601bd3402fb2025ba9935c2fb6' }
+        $buff = if ($provider) { 'bc91b41bb7ff4e7b886dc96c171dd5fb' } else { '4b06cfe9f2484ec0973658834ffd4a2c' }
+        $learn = [pscustomobject]@{ selected=$true; listLevel=7; massChoices=@($ability) }
+        $wantProvider = if ($provider) { 1 } else { 0 }
+        $wantOwn = if ($provider) { 0 } else { 1 }
+        $record = [pscustomobject]@{
+            provider=$provider; baseline=$false; override=$false; prepared=$true; cancelActed=$false; request=$null; ordinary=$true
+            optionOff=[pscustomobject]@{ refusal=$null; option=$false; admitted=$false; counts=[pscustomobject]@{ own=0; provider=$wantProvider } }
+            optionOn=[pscustomobject]@{ refusal=$null; option=$true; admitted=$true; guid=$ability; counts=[pscustomobject]@{ own=$wantOwn; provider=$wantProvider } }
+            ability=$ability; action='Standard'; targets='Ally'; radius=30; range='Close'; wizard=@($learn); sorcerer=@($learn)
+            level=13; spontaneousLevel=14; spontaneousUses=2; before=1; afterCancel=1; after=0; result='Success'; initialEffects=0; cancelEffects=0
+            actors=@('a','b'); caster='w'; excluded='c'; excludedMetres=15; recipients=@(); steps=@(); diceInstalled=$true; forced=2
+            loss=@(@(1,1.5,3.5,$false,$false),@(2,1,3,$true,$true),@(3,0,0,$false,$false))
+            afterA=0; afterB=0; barA=$null; barB=$null; shortened=$true
+        }
+        foreach ($i in 0,1) {
+            $id = $record.actors[$i]
+            $record.recipients += [pscustomobject]@{ id=$id; owner=$id; ability=$ability; caster='w'; level=13; instance=($i+1)
+                seconds=7799; end=8000; stacking='Replace'; buff=$buff; active=$true; spell=$true
+                dispel=$true; grounded=$true; recognized=$true; bar='Fly'; x=($i*2); y=0; z=0 }
+        }
+        foreach ($i in 0..3) {
+            $record.steps += [pscustomobject]@{ id=@('a','b','a','a')[$i]; click=@('a|TakeOff|','b|TakeOff|','a|Land|','a|TakeOff|')[$i]
+                a=@(1.5,1.5,0,1.5)[$i]; b=@(0,3.5,3.5,3.5)[$i]; bound0=@(1,1,0,1)[$i]; bound1=@(0,2,2,2)[$i]; bar0='Fly'; bar1='Fly' }
+        }
+        $valid = @(Get-SharedCastProblems 's24-mass-ordinary-open' $record $provider)
+        Assert-That ($valid.Count -eq 0) "synthetic ordinary control failed (provider $provider) $valid"
+        foreach ($change in @({ $bad.request='requested' }, { $bad.ordinary=$false }, { $bad.optionOff.admitted=$true }, { $bad.optionOff.option=$true },
+            { $bad.optionOn.admitted=$false }, { $bad.optionOn.option=$false }, { $bad.optionOff.counts.own=1 }, { $bad.optionOn.counts.own=2 },
+            { $bad.optionOn.counts.provider=2 }, { $bad.optionOn.guid='x' }, { $bad.optionOn.refusal='refused' }, { $bad.optionOn=$null })) {
+            $bad = $record | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+            & $change
+            Assert-That (@(Get-SharedCastProblems 's24-mass-ordinary-open' $bad $provider).Count -gt 0) "accepted (provider $provider) $change"
+        }
+    }
+}
+
 Test-Case 'Sprint 15 checks each real cast receipt against its resources, sibling bindings and loss samples' {
     param($lab)
     $ability = 'e0b0e5601bd3402fb2025ba9935c2fb6'
@@ -3480,9 +3520,18 @@ Test-Case 'Sprint 15 checks each real cast receipt against its resources, siblin
     Assert-That (@(Get-SharedCastProblems 's15-mass-dispel-open' $record $true).Count -gt 0) 'accepted a dispel of B'
     $record.request = $null
     $record.baseline = $true
+    # Sprint 24 (Codex R1-F4): the baseline is the option-off control since the graduation.
+    Add-Member -InputObject $record -NotePropertyName baselineOption -NotePropertyValue $false
+    Add-Member -InputObject $record -NotePropertyName baselineAdmitted -NotePropertyValue $false
     foreach ($u in $record.recipients) { $u.bar=$null; $u.recognized=$false }
     $valid = @(Get-SharedCastProblems 's15-mass-baseline-open' $record $true)
     Assert-That ($valid.Count -eq 0) "synthetic baseline failed $valid"
+    $record.baselineAdmitted = $true
+    Assert-That (@(Get-SharedCastProblems 's15-mass-baseline-open' $record $true).Count -gt 0) 'credited a baseline that admits spell flight'
+    $record.baselineAdmitted = $false
+    $record.baselineOption = $true
+    Assert-That (@(Get-SharedCastProblems 's15-mass-baseline-open' $record $true).Count -gt 0) 'credited a baseline with the option on'
+    $record.baselineOption = $false
     $record.recipients[0].recognized = $true
     Assert-That (@(Get-SharedCastProblems 's15-mass-baseline-open' $record $true).Count -gt 0) 'credited a baseline that grants flight'
 }

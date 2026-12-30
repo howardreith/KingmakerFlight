@@ -1,0 +1,78 @@
+{
+ "run": "20261230T064207Z-s14-fly-ordinary-open",
+ "scenario": "s14-fly-ordinary-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "eef0a5f3bce266192eaa1aa603604cd28bb9c1ff",
+ "dirty": false,
+ "dll_sha256": "2f67f234e5e42c355416c668763897a5e904cf5b7d94a74de6fa7f1ffb7b2dac",
+ "harness_sha256": "c1b74e33b0a18abcc77e49e6698779c85812d69c72939169a27029d387b8576d",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "ordinary: takeoff was not a successful command for the recipient",
+   "ordinary: again was not a successful command for the recipient",
+   "ordinary: land was not a successful command for the recipient",
+   "ordinary: landAgain was not a successful command for the recipient"
+  ],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly ordinary: the defaults: no lab request, the option off, Flight's own Fly registered for saves but not offered, spell flight not admitted",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly ordinary: the option offers exactly one Fly: Flight's own alone, that mod's verified Fly with Call of the Wild",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly ordinary: the Wizard learns Fly from the list's own level-up offer, prepares it and casts it on the wingless recipient, who stays on the floor",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly ordinary: the recipient's Fly command shows its time left, takes off, lands and takes off again on the spell",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

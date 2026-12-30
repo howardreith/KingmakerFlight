@@ -60,10 +60,61 @@ namespace KingmakerFlight.RuntimeHarness
             record["point"] = ability?.CanTargetPoint;
             record["friends"] = ability?.CanTargetFriends;
             record["enemy"] = ability?.CanTargetEnemies;
+            // Sprint 24 (F1): the ordinary rehearsal makes no lab request; with the option off Flight offers no Mass Fly and admits
+            // no spell flight, and the player's own option turns both on.
+            bool ordinary = request.Scenario == "s24-mass-ordinary-open";
+            record["ordinary"] = ordinary;
+            if (ordinary)
+            {
+                var wizardList = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<Kingmaker.Blueprints.Classes.Spells.BlueprintSpellList>().SingleOrDefault(l => l.name == "WizardSpellList");
+                bool OnWizard7() => wizardList?.SpellsByLevel?.Length > 7 && wizardList.SpellsByLevel[7].Spells.Any(s => s != null && s.AssetGuid == expected);
+                // Codex S24 R1-F4: both Mass Fly identities counted in the Wizard's actual seventh-level row.
+                JObject Counts() => new JObject
+                {
+                    ["own"] = wizardList?.SpellsByLevel?.Length > 7 ? wizardList.SpellsByLevel[7].Spells.Count(s => s != null && s.AssetGuid == OwnMass) : -1,
+                    ["provider"] = wizardList?.SpellsByLevel?.Length > 7 ? wizardList.SpellsByLevel[7].Spells.Count(s => s != null && s.AssetGuid == ProviderMass) : -1,
+                };
+                bool Admitted() => (bool?)product.Optional("FlySpellFlightAdmitted") == true;
+                var off = new JObject { ["optionBefore"] = product.SpellFlightOption };
+                record["optionOff"] = off;
+                off["refusal"] = product.SetSpellFlightOption(false);
+                off["option"] = product.SpellFlightOption;
+                off["onWizard7"] = OnWizard7();
+                off["counts"] = Counts();
+                off["admitted"] = Admitted();
+                off["status"] = product.MassFlyStatus;
+                Check("mass ordinary off: with no lab request and the spell-flight option off, no Mass Fly is offered by Flight and no spell flight is admitted",
+                    // A null refusal is read as a string (S23's null-token lesson): s24-6 misread it on both stacks.
+                    string.IsNullOrEmpty((string)off["refusal"]) && !product.SpellFlightOption && !(bool)off["admitted"]
+                    && (WithCallOfTheWild || !(bool)off["onWizard7"]), off);
+                var on = new JObject();
+                record["optionOn"] = on;
+                on["refusal"] = product.SetSpellFlightOption(true);
+                on["option"] = product.SpellFlightOption;
+                on["onWizard7"] = OnWizard7();
+                on["counts"] = Counts();
+                on["admitted"] = Admitted();
+                on["status"] = product.MassFlyStatus;
+                on["guid"] = product.MassFlyGuid;
+                Check("mass ordinary on: the player's option offers the stack's one Mass Fly on the seventh-level list and admits its flight",
+                    string.IsNullOrEmpty((string)on["refusal"]) && product.SpellFlightOption && (bool)on["admitted"] && (bool)on["onWizard7"]
+                    && product.MassFlyGuid == expected, on);
+            }
+            // Codex S24 R1-F4: since the graduation the provider baseline is the current option-off control (the player's
+            // spell-flight option turned off on the ground, so Flight admits no spell flight and recognizes no provider Mass Fly);
+            // the historic pre-graduation comparison is the s24-0 record on Sprint 23's head.
+            if (baseline)
+            {
+                record["baselineOptionRefusal"] = product.SetSpellFlightOption(false);
+                record["baselineOption"] = product.SpellFlightOption;
+                record["baselineAdmitted"] = (bool?)product.Optional("FlySpellFlightAdmitted") == true;
+            }
             bool valid = ability != null && area?.Targets == TargetType.Ally && area.AoERadius == new Feet(30)
                 && ability.Range == AbilityRange.Close && ability.ActionType == UnitCommand.CommandType.Standard && !ability.IsFullRoundAction
-                && product.SpellFlightOption && !product.AllowUnsourcedFlight
+                && product.SpellFlightOption != baseline && !product.AllowUnsourcedFlight
+                && (!baseline || string.IsNullOrEmpty((string)record["baselineOptionRefusal"]) && !(bool)record["baselineAdmitted"])
                 && (baseline ? WithCallOfTheWild && result["massRequest"] == null
+                    : ordinary ? result["massRequest"] == null && product.MassFlyGuid == expected
                     : (string)result["massRequest"] == "requested" && product.MassFlyGuid == expected);
             Check("mass graph: close standard ally area on the requested stack", valid, record);
             if (!valid) yield break;
@@ -131,6 +182,12 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(.6f);
             record["result"] = command.Result.ToString();
             record["after"] = Uses();
+            // Sprint 24 (s24-0): each recipient's bar as the game builds it when the UI first shows the character (TryToInitialize,
+            // as on selection). Without it a recruit's empty bar hid its Fly command on both stacks while the cast, the slot and every
+            // effect were correct (the fixture's defect, not the spell's).
+            // Every party member (any of them can be a recipient: s24-2's caster was, with an unbuilt bar).
+            foreach (var unit in party) unit.UISettings.TryToInitialize(unit);
+            record["barsBuilt"] = new JArray(party.Select(u => (u.UISettings.Slots?.Length ?? 0)));
             var recipients = new JArray();
             record["recipients"] = recipients;
             var effects = subjects.Select(Effect).ToArray();
@@ -194,7 +251,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["afterB"] = InstanceOfEffect(Effect(b));
             record["barA"] = product.FlyCommandShown(a);
             record["barB"] = product.FlyCommandShown(b);
-            Check("mass loss: observe individual descents and each remaining binding", LandedState(a) && Effect(a) == null &&
+            // A dispelled recipient lands while the other flies on: the per-recipient landed state (s24-1).
+            Check("mass loss: observe individual descents and each remaining binding", RecipientLanded(a) && Effect(a) == null &&
                 (dispel ? ReachedStep(b, 3.5f) && ReferenceEquals(effects[1], product.BoundSourceBuff(b))
                 : LandedState(b) && Effect(b) == null), record);
         }
@@ -208,6 +266,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return DispelAttempts(a, wizard, attempts);
             record["forced"] = ForcedDice.Forced - before;
             ForcedDice.Always = null;
+        }
+
+        // Sprint 24 (s24-1): this recipient grounded (measured) and no longer held by Flight. LandedState also requires that
+        // nobody at all is airborne, which a shared cast's other recipient legitimately is (B at 3.5 m while A lands).
+        private bool RecipientLanded(UnitEntityData unit)
+        {
+            JObject o = NativeProbe.Unit(unit, product);
+            return ScenarioChecks.Grounded(F(o["flyHeight"]), F(o["entityAboveSurface"])) && !product.OwnedAltitude(unit).HasValue;
         }
 
         private IEnumerator MassTakeoff(UnitEntityData[] units, Buff[] effects, JObject record)
@@ -231,7 +297,7 @@ namespace KingmakerFlight.RuntimeHarness
                     row["bar" + i] = product.FlyCommandShown(units[i]);
                 }
                 steps.Add(row);
-                Check("mass step: command bound to the right recipient", click != null && (landing ? LandedState(unit)
+                Check("mass step: command bound to the right recipient", click != null && (landing ? RecipientLanded(unit)
                     : ReferenceEquals(product.BoundSourceBuff(unit), effects[index])), row);
             }
             yield return Shot("s15-mass-independent");

@@ -72,7 +72,10 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(.35f);
                 Snap("ready");
                 handler.OnClick(null, input.Ground.Value, 0, false, false);
-                yield return clip.Record(1f);
+                // Sprint 24 (s24-3, both stacks): 1 s after the order the members had moved 0.00-0.33 m (A not yet, the walking
+                // caster 0.25-0.33 m), below the verifier's 0.4 m, and 0.85 s after the redirect none had turned yet: the windows
+                // are 2.5 s and 2 s (targets 9 m and 6-7 m away, so no one arrives early); the thresholds are unchanged.
+                yield return clip.Record(2.5f);
                 Snap("outbound");
                 input.X += 70;
                 input.Ground = Node(home - direction * (enabled ? -8f : 4f));
@@ -80,7 +83,7 @@ namespace KingmakerFlight.RuntimeHarness
                 handler.OnClick(null, input.Ground.Value, 0, false, false);
                 yield return clip.Record(.3f);
                 Select(caster);
-                yield return clip.Record(.55f);
+                yield return clip.Record(1.7f);
                 Snap("redirect");
                 Group();
                 selection.Stop();
@@ -94,6 +97,21 @@ namespace KingmakerFlight.RuntimeHarness
                 var slots = ExpectedFormation(group, input.Ground.Value);
                 handler.OnClick(null, input.Ground.Value, 0, false, false);
                 yield return clip.Record(4.5f);
+                // Sprint 24 (s24-2: at 4.5 s A was still walking 2.7 m short of its slot while B and the caster stood in theirs, on
+                // both stacks): the members are given until every one stands within 0.5 m of its slot (at most 15 s in all), and
+                // each one's arrival time is recorded; the tolerance is unchanged.
+                var arrived = new JArray();
+                cell["arrivalSeconds"] = arrived;
+                float waited = 4.5f;
+                var at = new float?[group.Length];
+                for (; waited < 15f; waited += .1f)
+                {
+                    for (int i = 0; i < group.Length; i++)
+                        if (!at[i].HasValue && (group[i].Position - slots[i]).To2D().magnitude < .5f && !group[i].View.MovementAgent.IsReallyMoving) at[i] = waited;
+                    if (at.All(t => t.HasValue)) break;
+                    yield return Seconds(.1f);
+                }
+                foreach (var t in at) arrived.Add(t.HasValue ? (JToken)Math.Round(t.Value, 1) : null);
                 Snap("recovered");
                 cell["slots"] = new JArray(slots.Select(p => new JObject { ["x"] = p.x, ["z"] = p.z }));
                 cell["bytes"] = clip.Save(Path.Combine(evidence.Directory, "clips", "shared-group-" + mode + ".gif"));

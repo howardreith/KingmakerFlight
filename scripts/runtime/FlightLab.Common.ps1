@@ -2863,7 +2863,7 @@ function Get-FlyPairProblems([string] $Scenario, $Trial) {
 }
 
 function Get-PlayerOptionProblems([string] $Scenario, $Result) {
-    if (($Scenario -cnotlike 's13-*' -and $Scenario -cnotlike 's15-mass-*' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's18-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
+    if (($Scenario -cnotlike 's13-*' -and $Scenario -cnotlike 's15-mass-*' -and $Scenario -cne 's24-mass-ordinary-open' -and $Scenario -cne 's15-formation-open' -and $Scenario -cne 's18-formation-open' -and $Scenario -cne 's15-pose-open' -and $Scenario -cnotlike 's15-turn-spell*') -or $Scenario -cin @('s13-spell-inventory','s13-spell-survey','s13-fly-unrequested-open') -or
         $Scenario -cin $script:FlightAbsentTrials) { return }
     $p = @()
     $choice = Get-RawProperty $Result 'playerOption'
@@ -3744,6 +3744,28 @@ function Get-SharedCastProblems([string] $Scenario, $Record, [bool] $Provider) {
         Require-Flag $Record 'cancelActed' $false
         if ($baseline) {
             if (!$Provider -or $null -ne $Record.request) { throw 'provider baseline must not request integration' }
+            # Codex S24 R1-F4: since the graduation the baseline is the option-off control.
+            Require-Flag $Record 'baselineOption' $false
+            Require-Flag $Record 'baselineAdmitted' $false
+        } elseif ($Scenario -ceq 's24-mass-ordinary-open') {
+            if ($null -ne $Record.request) { throw 'the ordinary rehearsal must make no lab request' }
+            Require-Flag $Record 'ordinary' $true
+            # Codex S24 R1-F4: the recorded option-off and option-on facts, and both identities counted in the actual row.
+            $off = Get-RawProperty $Record 'optionOff'
+            $on = Get-RawProperty $Record 'optionOn'
+            if ($null -eq $off -or $null -eq $on) { throw 'missing option facts' }
+            Require-Flag $off 'option' $false
+            Require-Flag $off 'admitted' $false
+            Require-Flag $on 'option' $true
+            Require-Flag $on 'admitted' $true
+            if ($off.refusal -or $on.refusal) { throw 'option change refused' }
+            $offCounts = Get-RawProperty $off 'counts'
+            $onCounts = Get-RawProperty $on 'counts'
+            $wantOwnOn = if ($Provider) { 0 } else { 1 }
+            $wantProvider = if ($Provider) { 1 } else { 0 }
+            if ($null -eq $offCounts -or $null -eq $onCounts -or (Number $offCounts 'own') -ne 0 -or (Number $offCounts 'provider') -ne $wantProvider -or
+                (Number $onCounts 'own') -ne $wantOwnOn -or (Number $onCounts 'provider') -ne $wantProvider) { throw 'wrong Mass Fly identities in the seventh-level row' }
+            if ($on.guid -cne $ability) { throw 'wrong Mass Fly for the stack' }
         } elseif ($Record.request -cne 'requested') { throw 'missing isolated experiment request' }
         if ($Record.ability -cne $ability -or $Record.action -cne 'Standard' -or $Record.targets -cne 'Ally' -or
             (Number $Record 'radius') -ne 30 -or $Record.range -cne 'Close') { throw 'wrong graph' }
@@ -6463,6 +6485,14 @@ $script:RequiredChecks = @{
         'save: shared reference first' = 1; 'save: shared reference companion' = 1; 'save: shared bindings' = 1
         'save: shared move' = 1; 'save: shared land and walk' = 1
     }
+    # Sprint 24 (F1): the ordinary rehearsal of Mass Fly, no lab request, the player's option off then on.
+    's24-mass-ordinary-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'mass ordinary off:' = 1; 'mass ordinary on:' = 1
+        'mass graph:' = 1; 'mass learn:' = 1; 'mass cancel:' = 1; 'mass cast:' = 1
+        'flight source:' = 1; 'mass step:' = 4; 'mass loss:' = 1
+    }
     's15-mass-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -7974,14 +8004,14 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -like 's13-*' -or $Scenario -like 's14-*' -or $Scenario -like 's15-*' -or $Scenario -like 's16-*' -or $Scenario -like 's17-*' -or $Scenario -like 's18-*' -or $Scenario -like 's19-*' -or $Scenario -like 's20-*' -or $Scenario -like 's21-*' -or $Scenario -like 's22-*' -or $Scenario -like 's23-*' -or $Scenario -like 's24-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
-            if ($Scenario -clike 's15-mass-*') {
+            if ($Scenario -clike 's15-mass-*' -or $Scenario -ceq 's24-mass-ordinary-open') {
                 $provider = @((Get-OptionalValue $Result @('modStack','requestedMods'))) -ccontains 'CallOfTheWild'
             if ($Scenario -cin $script:SaveTrials) {
                 try { Assert-SharedSave $Scenario (Get-RawProperty $Result 'trial') $provider (Get-StageRecord $Result 'mass-cast') }

@@ -30,12 +30,16 @@ namespace KingmakerFlight.RuntimeHarness
             EnableTurnBased();
             var enemy = SpawnEnemy(MeleeEnemyName, GroundOf(a) - AwayFromCamera(a) * 9f);
             if (enemy == null) { Check("shared turn setup: opponent missing", false, record); yield break; }
-            enemy.IsBrainActive = false;
+            // Sprint 24 (s24-2: combat never started on either stack, no enemy ever in combat): as s02-encounter and the S19
+            // reliability cells do, the spawned opponent gets a second before the fight starts and keeps its AI until turn-based
+            // combat runs; then its AI is off for the recipients' turns.
+            yield return Seconds(1f);
             foreach (var unit in new[] { enemy, a, b }) RaiseHitPoints(unit);
             StartCombat(enemy, a);
             var wait = new JArray();
             record["combat"] = wait;
             yield return WaitForTurnBased(45f, wait);
+            enemy.IsBrainActive = false;
             TurnController turn = null;
             bool launched = TurnBasedReady() && !product.PilotEnabled && !product.DestinationControls
                 && ReachedStep(a, 1.5f) && ReachedStep(b, 3.5f);
@@ -121,9 +125,18 @@ namespace KingmakerFlight.RuntimeHarness
                 row["afterB"] = InstanceOfEffect(product.BoundSourceBuff(b) as Buff);
                 row["barA"] = product.FlyCommandShown(a);
                 row["barB"] = product.FlyCommandShown(b);
+                // Sprint 24 (s24-3 failed this on B's first turn with every recorded value as expected): each condition recorded.
+                row["conditions"] = new JObject
+                {
+                    ["accepted"] = accepted, ["sameTurn"] = ReferenceEquals(CurrentTurn, turn), ["noLegs"] = product.AimLegCount == 0,
+                    ["settlements"] = product.Settlements - count, ["boundB"] = ReferenceEquals(product.BoundSourceBuff(b), effects[1]),
+                    ["bAt"] = ReachedStep(b, index == 2 ? 3.5f : 4.5f), ["bProbe"] = NativeProbe.Unit(b, product),
+                    ["aState"] = index == 0 ? ReachedStep(a, 1.5f) : RecipientLanded(a) && FlyBuffOn(a) == null, ["aProbe"] = NativeProbe.Unit(a, product),
+                };
                 bool ok = accepted && ReferenceEquals(CurrentTurn, turn) && product.AimLegCount == 0 && product.Settlements == count + 1
                     && ReferenceEquals(product.BoundSourceBuff(b), effects[1]) && ReachedStep(b, index == 2 ? 3.5f : 4.5f)
-                    && (index == 0 ? ReachedStep(a, 1.5f) : LandedState(a) && FlyBuffOn(a) == null)
+                    // The dispelled A lands while B flies on (s24-4): the per-recipient landed state, not LandedState's nobody airborne.
+                    && (index == 0 ? ReachedStep(a, 1.5f) : RecipientLanded(a) && FlyBuffOn(a) == null)
                     && (index != 1 || removed && (bool)row["drifting"] && (bool)row["orderRefused"]);
                 Check("shared turn actor: one controlled movement on the recipient's own turn", ok, row);
                 if (!ok) yield break;

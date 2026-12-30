@@ -127,7 +127,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitFor("main menu", 240, () => UnityEngine.Object.FindObjectOfType<MainMenu>() != null && Game.Instance?.SaveManager != null);
             if ((request.Scenario.StartsWith("s13-fly-", StringComparison.Ordinal) && request.Scenario != "s13-fly-unrequested-open")
                 || (request.Scenario.StartsWith("s13-air-", StringComparison.Ordinal) && request.Scenario != "s13-air-absent-write")
-                || request.Scenario.StartsWith("s15-mass-", StringComparison.Ordinal)
+                || request.Scenario.StartsWith("s15-mass-", StringComparison.Ordinal) || request.Scenario == "s24-mass-ordinary-open"
                 || request.Scenario == "s15-pose-open" || request.Scenario == "s15-formation-open" || request.Scenario == "s18-formation-open" || request.Scenario == "s22-formation-open" || request.Scenario.StartsWith("s15-turn-spell", StringComparison.Ordinal)
                 || request.Scenario == "s13-spell-cast" || request.Scenario == "s13-learn-write" || PlaytestSpellScenario(request.Scenario)
                 || request.Scenario == "s16-configs-open")
@@ -593,7 +593,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario.StartsWith("s15-mass", StringComparison.Ordinal))
+            if (scenario.StartsWith("s15-mass", StringComparison.Ordinal) || scenario == "s24-mass-ordinary")
             {
                 yield return SharedCast(flyer, ally, scenario == "s15-mass-baseline", scenario == "s15-mass-dispel");
                 yield break;

@@ -252,7 +252,7 @@ namespace KingmakerFlight.Native
             if (Resolution.Registered)
             {
                 Register(library, SpellSources.FlightFly);
-                if (MassRequested) ResolveMass(library);
+                if (MassEnabled) ResolveMass(library);
                 // The spell's text, only now that Flight's own Fly exists: in the current pack and in any pack loaded later.
                 AddStrings(LocalizationManager.CurrentPack);
                 harmony.Patch(loadPack, null, new HarmonyMethod(packPostfix), null);
@@ -380,7 +380,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static string Reoffer()
         {
-            if (MassRequested) ReofferMass();
+            if (MassEnabled) ReofferMass();
             if (Ability == null || !(Registration == FlySpellRegistration.Listed || Registration == FlySpellRegistration.RegisteredNotOffered))
                 return "not changed: " + Status;
             bool offer = FlySpellRules.Admitted(LabRequested, Main.Settings.SpellFlight, FlightApi.Active);
@@ -642,7 +642,7 @@ namespace KingmakerFlight.Native
                     || !ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.BuffGuid), blueprint)) return null;
                 if (source == SpellSources.FlightFly && ReferenceEquals(blueprint, Buff) && ReferenceEquals(spell, Ability)) return source;
                 if (source == SpellSources.CallOfTheWildFly && CallOfTheWildVerified && ReferenceEquals(spell, VerifiedProvider)) return source;
-                if (MassRequested && MassGraphReady)
+                if (MassEnabled && MassGraphReady)
                 {
                     if (source == SpellSources.FlightMass && ReferenceEquals(blueprint, MassBuff) && ReferenceEquals(spell, MassAbility)) return source;
                     if (source == SpellSources.CallOfTheWildMass && ReferenceEquals(spell, MassProvider)

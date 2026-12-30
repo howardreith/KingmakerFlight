@@ -1,0 +1,133 @@
+{
+ "run": "20261230T071547Z-s13-fly-descent-open",
+ "scenario": "s13-fly-descent-open",
+ "stack": [
+  "Call of the Wild"
+ ],
+ "commit": "8aa0bc2ad890842ad0c503055bc52c45bff9b668",
+ "dirty": false,
+ "dll_sha256": "c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4",
+ "harness_sha256": "21e4ddc1e60f1c346e8004a4c172d43d3a6549dfc1b486ba5f879c90fcd2786e",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent setup: the Wizard's Fly on the main character, airborne on it at the highest legal height (9 m, else 6 m)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent expiry: when the spell expires the flyer keeps its owner and drifts down at 60 ft per round of game time to the ground (the samples' game time within two frames of height / 3.048, continuous through the last half metre), straight down, refusing orders meanwhile, and still while the game is paused",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent walk: after the descent the character walks away on the ground",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent low: from 0.5 m the spell's expiry drifts the flyer down the same way, continuously to the ground (no stop at 0.5 m, no drop)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent dispel: a failed Dispel Magic rule on the bound effect leaves the flight as it was (its token and height); the successful one, classified Dispelled for that exact effect, starts the same descent to the ground",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent recast: a recast while airborne replaces the effect; the flight on the old one takes the existing free release (no descent), and the new effect takes off again",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent second caster: another caster's Fly on the flyer replaces its effect; the flight on the old one takes the free release (no descent, no transfer), and the Fly command takes off again on the second caster's effect",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent wings: with Wings on as well, the Fly flight's expiry descends on the spell (never moved onto the Wings); the Wings stay on and take off afterwards",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent controls: a move underway at the expiry stops at the removal; during the descent a new move, a direct height change and the ascend command are refused with its reason and move nothing; after landing the character walks",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent helpless: a movement-only restriction leaves the spell flight up; a loss of all actions on a live effect releases it free to the ground (no descent, the same effect, no new spell); afterwards the command takes off again on it",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent interrupted: another writer of the carrier during the descent is never overwritten; the flight is let go and the descent reported as released by another cause, not landed; afterwards the character walks",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent aim: with the Wings still on, a fresh level Ctrl aim started and confirmed during the descent (the game paused) is refused with the descent's reason: no order, no leg, no move, no roll; after landing the Wings take off normally",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent wings action: during the spell's descent with the Wings available, the Wings action's hint and its click through the bar slot give the descent's reason first: no toggle, order, move or charge",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent spell-only aim: with no Wings, a fresh level Ctrl aim started and confirmed during the descent (the game paused) is refused with the descent's reason, not a missing source: no order dispatched, no leg, no move, no roll, nothing spent; after landing the character walks",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fly descent unpaused press: during an unpaused descent a press and release on the Wings slot and on the Fly command's slot, a measured descent step apart, give the descent's reason (the toggle unchanged, nothing dispatched or spent); a press held across the descent's end is refused as changed",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

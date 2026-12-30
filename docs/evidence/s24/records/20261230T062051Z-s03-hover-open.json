@@ -1,0 +1,141 @@
+{
+ "run": "20261230T062051Z-s03-hover-open",
+ "scenario": "s03-hover-open",
+ "stack": [
+  "Flight alone"
+ ],
+ "commit": "d3de0a17839d24a3de4077f4074cc501714c6dcf",
+ "dirty": false,
+ "dll_sha256": "c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4",
+ "harness_sha256": "8789ee7607db60db7efc9036eee7b1c13049e2b095e8a67b85df2a86ee922f67",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "verdict": {
+  "passed": false,
+  "outcome": "fail",
+  "problems": [
+   "check failed: hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (from the last grounded frame, every consecutive frame for 1 s, at most 30 degrees between frames, the stance's weight rising from under half through intermediate values to full over 0.3 s of game time)",
+   "check failed: hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep (thighs within 20 degrees of straight down, knees bent at most 35 degrees, feet below the knees, trailing more than at rest and at most 0.35 m, every foot bone clear; with the sweep fully in, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
+   "check failed: hover combat: the stance changes neither the engine's reach decision (both ways, at 0.5 m and 1.5 m) nor the distance, nor the movement charged for a 1 m climb",
+   "required check missing: hover: the flyer is held at the lowest airborne altitude",
+   "required check missing: hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep",
+   "required check missing: hover combat: the stance changes neither the engine's reach decision",
+   "scenario status 'failed'"
+  ],
+  "not_shown": [],
+  "status": "failed",
+  "window_input": "missing"
+ },
+ "restoration": {
+  "leak": false,
+  "clean": true,
+  "owner_files_written": false,
+  "owner_matches_baseline": true
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "checks": [
+  {
+   "name": "product loaded and enabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "fixture is inside the isolated profile",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover setup: Wings active and recognized, the stance enabled, the developer override off",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (from the last grounded frame, every consecutive frame for 1 s, at most 30 degrees between frames, the stance's weight rising from under half through intermediate values to full over 0.3 s of game time)",
+   "passed": false,
+   "notShown": null
+  },
+  {
+   "name": "hover: at 0.5 m the legs hang beneath the hips (thighs within 15 degrees of straight down, knees bent at most 30 degrees, feet below the knees and trailing the hips by at most 0.3 m, nothing drawn up) with every foot bone at least 0.05 m above the surface beneath the unit, every sampled frame",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: the stance moves no mechanical height (entity at 0.5 m above the ground, view on the entity, carrier and owned altitude unchanged)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude (every leg rotation written by the animator that frame, equal to its output, and none the stance's last, on each stance-off frame), and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: at 3 m the legs hang free beneath the hips (thighs within 15 degrees of straight down, knees bent at most 30 degrees, feet below the knees, nothing drawn up) with the flyer held at 3 m, every sampled frame",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: back at 0.5 m after the 3 m clip",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: with the hips lowered 0.6 m at 0.5 m (a test component moving the pelvis after the animation) the legs are drawn up, never into a seat, and every complete foot stays 5 cm clear of the surface on every frame",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld: nothing is written (all six leg bones hold the animator's own rotations at the end of every frame, and the product reports the stance withheld on that frame); released, the legs hang free again with nothing drawn up",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep (thighs within 20 degrees of straight down, knees bent at most 35 degrees, feet below the knees, trailing more than at rest and at most 0.35 m, every foot bone clear; with the sweep fully in, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
+   "passed": false,
+   "notShown": null
+  },
+  {
+   "name": "hover combat setup: a kobold warrior spawned beside the flyer",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover combat setup: native turn-based combat started with the flyer still at 0.5 m",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep hanging, drawn up no further than clearance needs and never into a seat (credit bounded to the issued command: its only rule, the pre-rule command frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover combat: the stance changes neither the engine's reach decision (both ways, at 0.5 m and 1.5 m) nor the distance, nor the movement charged for a 1 m climb",
+   "passed": false,
+   "notShown": null
+  },
+  {
+   "name": "hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied: all six leg bones hold the animator's own rotations; both feet back at the floor)",
+   "passed": true,
+   "notShown": null
+  },
+  {
+   "name": "hover: the review clips were recorded without a capture error, with the leg mesh's renderer visibility flag set and every leg joint projected inside the crop in every captured frame (occlusion is judged by viewing the clips)",
+   "passed": true,
+   "notShown": null
+  }
+ ],
+ "record": null
+}

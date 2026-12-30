@@ -1,0 +1,981 @@
+{
+ "runId": "20261230T075611Z-s15-mass-pair-write",
+ "scenario": "s15-mass-pair-write",
+ "commit": "8e4d84c765312780f55a2729d21f094c75d50d4e",
+ "build_commit": "8e4d84c765312780f55a2729d21f094c75d50d4e",
+ "dll_sha256": "c30e4e55ecf88761a8e921c59f93372ccdde6b0f16595c3ba93b0c5cf17ebfa4",
+ "dll_mvid": "9e90e2cb-f1d0-49ba-985b-0fbc676aad8b",
+ "harness_sha256": "2c2b50492567e4cc4298059d628543023e3f7bc469a17fb23b7547e51d14461b",
+ "fixture_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "fixture_staged_sha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+ "third_party_mods": [],
+ "exit": {
+  "launched": true,
+  "terminated": false,
+  "exit_code": 0,
+  "contention": null
+ },
+ "outcome": "final",
+ "verdict": {
+  "passed": true,
+  "outcome": "pass",
+  "problems": [],
+  "not_shown": [],
+  "status": "passed",
+  "window_input": "missing"
+ },
+ "release": {
+  "flight_lock_released": true,
+  "reservation": "released"
+ },
+ "restoration": {
+  "clean": true,
+  "leak": false,
+  "owner_matches_baseline": true,
+  "owner_files_written": false,
+  "copy_mods_empty": true,
+  "copy_params_restored": true
+ },
+ "savesAfter": 2,
+ "trial": {
+  "writer": "",
+  "startUtc": "2026-12-30T07:56:16.4746288Z",
+  "harness": "2c2b50492567e4cc4298059d628543023e3f7bc469a17fb23b7547e51d14461b",
+  "firstFrame": 374,
+  "inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
+  "loadFrame": 374,
+  "first": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 455,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "mass": {
+    "instance": 0,
+    "bound": 0,
+    "owner": null,
+    "caster": null,
+    "ability": null,
+    "buff": null,
+    "level": null,
+    "end": null,
+    "seconds": null,
+    "clock": 432304570000,
+    "bar": null,
+    "admitted": false,
+    "book": null
+   },
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "companion": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 455,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.690237,
+   "y": 1.40839732,
+   "z": -0.521959662,
+   "view": [
+    20.6902,
+    1.4084,
+    -0.522
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_03",
+   "active": null,
+   "source": null,
+   "mass": {
+    "instance": 0,
+    "bound": 0,
+    "owner": null,
+    "caster": null,
+    "ability": null,
+    "buff": null,
+    "level": null,
+    "end": null,
+    "seconds": null,
+    "clock": 432304570000,
+    "bar": null,
+    "admitted": false,
+    "book": null
+   },
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "countedHash": "52dd233d4c93ca5002646c80d890f6f12548a4cd517b3dad6ef11a90de3811fa",
+  "idle": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 465,
+   "area": "0a89ba823d7eab045949d98cf22dcd2c",
+   "x": 20.008,
+   "y": 1.40839732,
+   "z": -2.402,
+   "view": [
+    20.008,
+    1.4084,
+    -2.402
+   ],
+   "carrier": 0.0,
+   "support": 1.40839732,
+   "scene": "JamandisMansionThroneroom_Static",
+   "surface": "cover_01",
+   "active": null,
+   "source": null,
+   "mass": {
+    "instance": 0,
+    "bound": 0,
+    "owner": null,
+    "caster": null,
+    "ability": null,
+    "buff": null,
+    "level": null,
+    "end": null,
+    "seconds": null,
+    "clock": 432308350000,
+    "bar": null,
+    "admitted": false,
+    "book": null
+   },
+   "heightBits": null,
+   "owned": null,
+   "serial": -1,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "not posed",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "before": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1338,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -10.67646,
+   "y": 2.352642,
+   "z": 1.61368179,
+   "view": [
+    -10.6765,
+    2.3526,
+    1.6137
+   ],
+   "carrier": 1.50000012,
+   "support": 0.85264194,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "KingmakerFlightMassFlyBuff",
+   "source": "KingmakerFlightMassFlyBuff#1",
+   "mass": {
+    "instance": 1,
+    "bound": 1,
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "level": 13,
+    "end": 510517900000,
+    "seconds": 7790.277,
+    "clock": 432615130000,
+    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 3,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=46; enabled=True; appliedFrame=1337; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.380; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "archive": {
+    "rule": "archive-v1",
+    "gameTime": "12:01:01.5130000",
+    "units": [
+     {
+      "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+      "found": true,
+      "flyHeight": 0,
+      "position": {
+       "x": -10.67646,
+       "y": 0.85264194,
+       "z": 1.61368179
+      },
+      "previous": {
+       "x": -10.67646,
+       "y": 0.85264194,
+       "z": 1.61368179
+      }
+     }
+    ],
+    "effects": [
+     {
+      "reference": "3193",
+      "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+      "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+      "casterLevel": 13,
+      "endTime": "14:10:51.7900000",
+      "active": true,
+      "suppressed": false,
+      "fromSpell": true
+     }
+    ],
+    "spellbook": {
+     "owner": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   }
+  },
+  "other": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 1338,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.17646,
+   "y": 4.33388329,
+   "z": 1.61368179,
+   "view": [
+    -12.1765,
+    4.3339,
+    1.6137
+   ],
+   "carrier": 3.50000024,
+   "support": 0.8338833,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "KingmakerFlightMassFlyBuff",
+   "source": "KingmakerFlightMassFlyBuff#2",
+   "mass": {
+    "instance": 2,
+    "bound": 2,
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "level": 13,
+    "end": 510517900000,
+    "seconds": 7790.277,
+    "clock": 432615130000,
+    "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1080033280,
+   "owned": 3.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=157; enabled=True; appliedFrame=1337; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.392; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false,
+   "archive": {
+    "rule": "archive-v1",
+    "gameTime": "12:01:01.5130000",
+    "units": [
+     {
+      "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+      "found": true,
+      "flyHeight": 0,
+      "position": {
+       "x": -12.17646,
+       "y": 0.8338833,
+       "z": 1.61368179
+      },
+      "previous": {
+       "x": -12.17646,
+       "y": 0.8338833,
+       "z": 1.61368179
+      }
+     }
+    ],
+    "effects": [
+     {
+      "reference": "554",
+      "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+      "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+      "casterLevel": 13,
+      "endTime": "14:10:51.7900000",
+      "active": true,
+      "suppressed": false,
+      "fromSpell": true
+     }
+    ],
+    "spellbook": {
+     "owner": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   }
+  },
+  "requestFrame": 1338,
+  "callbackFrame": 1344,
+  "after": {
+   "unit": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "frame": 1388,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -10.67646,
+   "y": 2.352642,
+   "z": 1.61368179,
+   "view": [
+    -10.6765,
+    2.3526,
+    1.6137
+   ],
+   "carrier": 1.50000012,
+   "support": 0.85264194,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "KingmakerFlightMassFlyBuff",
+   "source": "KingmakerFlightMassFlyBuff#1",
+   "mass": {
+    "instance": 1,
+    "bound": 1,
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "level": 13,
+    "end": 510517900000,
+    "seconds": 7788.531,
+    "clock": 432632590000,
+    "bar": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:48 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1069547520,
+   "owned": 1.5,
+   "serial": 3,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=96; enabled=True; appliedFrame=1387; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=1.384; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "frames": 6,
+  "settled": true,
+  "afterOther": {
+   "unit": "96903126-b7c1-4880-9eab-fb40d062fe75",
+   "frame": 1388,
+   "area": "7d72372ade2f14448a3fec6d61e06bd8",
+   "x": -12.17646,
+   "y": 4.33388329,
+   "z": 1.61368179,
+   "view": [
+    -12.1765,
+    4.3339,
+    1.6137
+   ],
+   "carrier": 3.50000024,
+   "support": 0.8338833,
+   "scene": "ThornRiverCamp_Static",
+   "surface": "torn_river_camp_chunk0_2_3",
+   "active": "KingmakerFlightMassFlyBuff",
+   "source": "KingmakerFlightMassFlyBuff#2",
+   "mass": {
+    "instance": 2,
+    "bound": 2,
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "level": 13,
+    "end": 510517900000,
+    "seconds": 7788.531,
+    "clock": 432632590000,
+    "bar": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:48 left.|True",
+    "admitted": true,
+    "book": {
+     "owner": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+     "known": 1,
+     "slots": 1,
+     "available": 0
+    }
+   },
+   "heightBits": 1080033280,
+   "owned": 3.5,
+   "serial": 2,
+   "orders": 0,
+   "checks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pose": "posed frames=207; enabled=True; appliedFrame=1387; weight=1.000; fold=0.000; travel=0.000; upper=True; lean=0.00; clearance=3.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "hint": null,
+   "ok": true,
+   "moving": false,
+   "groundedWalking": false
+  },
+  "archive": {
+   "sha256": "38fbdd111b31d797b30acff67f7e544a41b4a27fd5bdff1f9784cb3df6f0bd35",
+   "bytes": 655865,
+   "problem": null,
+   "frame": 1388
+  },
+  "requests": 1,
+  "prepared": 1,
+  "denied": 0
+ },
+ "massCast": {
+  "input": "native level-up, injected UnitUseAbility, recipient bar clicks, diagnostic height setup",
+  "baseline": false,
+  "provider": false,
+  "request": "requested",
+  "override": false,
+  "graph": "standalone graph verified",
+  "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+  "action": "Standard",
+  "range": "Close",
+  "radius": 30,
+  "targets": "Ally",
+  "point": true,
+  "friends": false,
+  "enemy": false,
+  "ordinary": false,
+  "recruit-prepared": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "recruit-spontaneous": {
+   "blueprint": "StartGameSorcererPregenUnit",
+   "name": "Baron",
+   "gender": "Male",
+   "inParty": true,
+   "view": true,
+   "armour": null
+  },
+  "armourRemoved": null,
+  "offHandRemoved": null,
+  "flyModifier": "unavailable (maneuverability profile)",
+  "flyModifierTotal": null,
+  "wizard": [
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "WizardClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": true,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "e0b0e5601bd3402fb2025ba9935c2fb6"
+    ],
+    "level3Choices": 21,
+    "selected": true
+   }
+  ],
+  "sorcerer": [
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 1,
+    "classLevel": 1
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 2,
+    "classLevel": 2
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 3,
+    "classLevel": 3
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 4,
+    "classLevel": 4
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 5,
+    "classLevel": 5
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 6,
+    "classLevel": 6
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 7,
+    "classLevel": 7
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 8,
+    "classLevel": 8
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 9,
+    "classLevel": 9
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 10,
+    "classLevel": 10
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 11,
+    "classLevel": 11
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 12,
+    "classLevel": 12
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 13,
+    "classLevel": 13
+   },
+   {
+    "class": "SorcererClass",
+    "classSelected": true,
+    "characterLevel": 14,
+    "classLevel": 14,
+    "flyChoices": [
+     "5c121d81ab314118ae6ef78c45a4fd1a"
+    ],
+    "thirdLevelRow": false,
+    "listLevel": 7,
+    "list": "WizardSpellList",
+    "offeredAtLevel3": false,
+    "massChoices": [
+     "e0b0e5601bd3402fb2025ba9935c2fb6"
+    ],
+    "level3Choices": 21,
+    "selected": true
+   }
+  ],
+  "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+  "excluded": "a0395326-198b-4bae-befb-6710589fda57",
+  "level": 13,
+  "spontaneousLevel": 14,
+  "prepared": true,
+  "spontaneousUses": 3,
+  "before": 1,
+  "excludedMetres": 14.0010166,
+  "initialEffects": 0,
+  "cancelActed": false,
+  "afterCancel": 1,
+  "cancelEffects": 0,
+  "result": "Success",
+  "after": 0,
+  "barsBuilt": [
+   140,
+   140,
+   140,
+   140
+  ],
+  "recipients": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "owner": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "instance": 1,
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.125,
+    "end": 510517900000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "owner": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "instance": 2,
+    "x": -1.5,
+    "y": -0.0187586546,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.125,
+    "end": 510517900000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   },
+   {
+    "id": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "owner": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "instance": 3,
+    "x": 3.0,
+    "y": -0.0417590141,
+    "z": 0.0,
+    "ability": "e0b0e5601bd3402fb2025ba9935c2fb6",
+    "caster": "40561636-ac0f-42ca-a0fd-d5a3c5eb4fae",
+    "level": 13,
+    "buff": "4b06cfe9f2484ec0973658834ffd4a2c",
+    "stacking": "Replace",
+    "seconds": 7799.125,
+    "end": 510517900000,
+    "active": true,
+    "spell": true,
+    "dispel": true,
+    "grounded": true,
+    "recognized": true,
+    "bar": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:59 left.|False"
+   }
+  ],
+  "actors": [
+   "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+   "96903126-b7c1-4880-9eab-fb40d062fe75"
+  ],
+  "steps": [
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 0.0,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:56 left.|True",
+    "bound1": 0,
+    "bar1": "0|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:56 left.|False"
+   },
+   {
+    "id": "96903126-b7c1-4880-9eab-fb40d062fe75",
+    "click": "Baron|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:54 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:54 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|Land|landing...",
+    "a": 0.0,
+    "b": 3.50000024,
+    "bound0": 0,
+    "bar0": "3|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 129:52 left.|False",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:52 left.|True"
+   },
+   {
+    "id": "6d7ff5bd-ba62-4177-a2bd-fdbef2c71946",
+    "click": "Flight Tester|TakeOff|taking off...",
+    "a": 1.50000012,
+    "b": 3.50000024,
+    "bound0": 1,
+    "bar0": "3|Fly|Click to land from 1.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True",
+    "bound1": 2,
+    "bar1": "0|Fly|Click to land from 3.5 m (the spell goes on). Free out of combat. Fly: 129:50 left.|True"
+   }
+  ]
+ },
+ "checks": [
+  {
+   "name": "save: ordinary option",
+   "passed": true
+  },
+  {
+   "name": "save: roster and process",
+   "passed": true
+  },
+  {
+   "name": "save: immutable input",
+   "passed": true
+  },
+  {
+   "name": "save: first control",
+   "passed": true
+  },
+  {
+   "name": "save: stable before input",
+   "passed": true
+  },
+  {
+   "name": "save: shared stack",
+   "passed": true
+  },
+  {
+   "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+   "passed": true
+  },
+  {
+   "name": "save: shared site",
+   "passed": true
+  },
+  {
+   "name": "mass graph: close standard ally area on the requested stack",
+   "passed": true
+  },
+  {
+   "name": "mass learn: Wizard and Sorcerer both learned the seventh level spell",
+   "passed": true
+  },
+  {
+   "name": "mass cancel: no action, resource or effect",
+   "passed": true
+  },
+  {
+   "name": "mass cast: one slot and distinct native recipients with expected eligibility",
+   "passed": true
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true
+  },
+  {
+   "name": "mass step: command bound to the right recipient",
+   "passed": true
+  },
+  {
+   "name": "flight source: the developer override off; no Wings granted but the moving turn's deliberate second source; every takeoff of the flyers was bound to the very Fly spell effect active on that flyer (by identity, not name), the stack's KingmakerFlightMassFlyBuff; every airborne sample still bound to it while it stayed an active, unsuppressed source; any source lost in flight followed by its completed landing",
+   "passed": true
+  },
+  {
+   "name": "save: shared airborne pair",
+   "passed": true
+  },
+  {
+   "name": "save: legal before request",
+   "passed": true
+  },
+  {
+   "name": "save: independent party",
+   "passed": true
+  },
+  {
+   "name": "save: live snapshot",
+   "passed": true
+  },
+  {
+   "name": "save: settled archive",
+   "passed": true
+  },
+  {
+   "name": "save: shared reference before",
+   "passed": true
+  },
+  {
+   "name": "save: shared reference other",
+   "passed": true
+  },
+  {
+   "name": "save: only the load counter changed",
+   "passed": true
+  },
+  {
+   "name": "save: bounded operations",
+   "passed": true
+  }
+ ]
+}

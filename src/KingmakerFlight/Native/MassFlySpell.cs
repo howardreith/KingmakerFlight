@@ -19,7 +19,13 @@ using UnityEngine;
 
 namespace KingmakerFlight.Native
 {
-    /// <summary>Only installed by the isolated Mass Fly scenario. Normal players keep the movement candidate's spell lists.</summary>
+    /// <summary>
+    /// Mass Fly (Sprint 15 experiment, graduated in Sprint 24 F1): it follows Flight's own Fly. In ordinary play it is resolved
+    /// whenever Flight's Fly registers; Flight's standalone Mass Fly is put on the seventh-level lists only under the same
+    /// spell-flight option (off by default) and activation, and a provider's Mass Fly (Call of the Wild) is recognized as a flight
+    /// source only under the same admission (FlySpell.FlightAdmitted). The lab's isolated request still forces it; a lab run that
+    /// suppresses Flight's Fly or requests Flight's Fly alone keeps it out, so the historic spell scenarios see their own library.
+    /// </summary>
     internal static partial class FlySpell
     {
         private const string MassNameKey = "KingmakerFlight.MassFly.Name";
@@ -27,6 +33,9 @@ namespace KingmakerFlight.Native
         private const string MassDurationKey = "KingmakerFlight.MassFly.Duration";
         private static readonly List<BlueprintSpellList> massLists = new List<BlueprintSpellList>();
         internal static bool MassRequested { get; private set; }
+
+        /// <summary>Sprint 24 (F1): Mass Fly resolves in ordinary play, or on the lab's isolated request.</summary>
+        internal static bool MassEnabled => MassRequested || !(LabSuppressed || LabRequested);
         internal static BlueprintAbility MassAbility { get; private set; }
         internal static BlueprintAbility MassProvider { get; private set; }
         private static BlueprintBuff MassBuff, MassProviderBuff;
