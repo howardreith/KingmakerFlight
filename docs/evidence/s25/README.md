@@ -45,12 +45,19 @@ tests that assumed Overland was unsupported now name an ability no source owns i
 Both runs pass with guarded verdicts passed; the Fly spell's real-time regression `s16-realtime-spell-open` passes on both stacks
 in the same block (FA `090957Z`, CotW `091418Z`).
 
+s25-2 (`b1ec2d20`; FA `093518Z`, CotW `093636Z`, both passing with verdicts passed) adds three cells:
+
+| Cell | FA | CotW |
+|---|---|---|
+| A Sorcerer 10 learns it (level-up selection) | learned at level 5, caster level 10 | the same |
+| In medium armour (`BreastplateStandard`) | takes off; 3.048 m/s (30 feet per move) | the same |
+| A targeted Dispel Magic at 3 m (forced d20: 1 fails, 20 succeeds) | the first cast fails and the flight holds; the second dispels: the protected descent from 3.00 m lands the caster in 0.989 game seconds (expected 0.984), uninjured (HP change 0), the effect gone | the same (0.987 s) |
+
 Known limitation: the bar's hint still says "on the Fly spell" for an Overland Flight caster (the text is the Fly spell's).
 
 ## Not delivered yet
 
-G1: the Sorcerer's access, the 30-foot speed under armor or load, the maneuverability and caster-level modifier under the pilot,
-armor and load changes in flight, a dispel, duration through rest, travel and an indoor transition, cold resume and the natural end,
+G1: the maneuverability and caster-level modifier under the pilot, a load change in flight, duration through rest, travel and an indoor transition, cold resume and the natural end,
 the acquisition cases (option off and re-enable, a second book, standalone learned then provider added, provider-only learner,
 duplicate refusal, recast after rest, existing two-ID books), the pre-learning recovery point and reinstallation. G2: the full
 catalogue reconciliation. G3: the next spell families.
@@ -61,3 +68,4 @@ catalogue reconciliation. G3: the next spell families.
 |---|---|---|---|
 | s25-0 | `2d337de3` (S24 head) | `s13-spell-inventory`, FA and CotW | passes on both stacks |
 | s25-1 | `363bfef2` | `s25-overland-open`, `s16-realtime-spell-open`, FA and CotW | every run passes, verdicts passed |
+| s25-2 | `b1ec2d20` (Sorcerer, armour, dispel cells) | `s25-overland-open`, FA and CotW | every check passes, verdicts passed |
